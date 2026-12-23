@@ -99,10 +99,6 @@
     <value>스토리지</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
-    <data name="MainWindow_08" xml:space="preserve">
-    <value>아래 목록에서 VM/CT를 선택하면 상세 정보와 그래프가 표시됩니다.</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
     <data name="MainWindow_09" xml:space="preserve">
     <value>콘솔</value>
         <comment>MainWindow.xaml · Content</comment>
@@ -123,24 +119,8 @@
     <value>최대 절전</value>
         <comment>MainWindow.xaml · Header</comment>
   </data>
-    <data name="MainWindow_14" xml:space="preserve">
-    <value>게스트 복제...</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_15" xml:space="preserve">
-    <value>백업...</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_16" xml:space="preserve">
-    <value>방화벽...</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
     <data name="MainWindow_17" xml:space="preserve">
     <value> · 노드 </value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_18" xml:space="preserve">
-    <value> 코어</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
     <data name="MainWindow_19" xml:space="preserve">
@@ -191,10 +171,6 @@
     <value>새 게스트</value>
         <comment>MainWindow.xaml · Content</comment>
   </data>
-    <data name="MainWindow_31" xml:space="preserve">
-    <value>게스트 목록</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
     <data name="MainWindow_32" xml:space="preserve">
     <value>개</value>
         <comment>MainWindow.xaml · Text</comment>
@@ -209,18 +185,6 @@
   </data>
     <data name="MainWindow_35" xml:space="preserve">
     <value>종료</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_36" xml:space="preserve">
-    <value>강제 정지</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_37" xml:space="preserve">
-    <value>스냅숏...</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_38" xml:space="preserve">
-    <value>설정...</value>
         <comment>MainWindow.xaml · Header</comment>
   </data>
     <data name="MainWindow_39" xml:space="preserve">
@@ -243,28 +207,12 @@
     <value>템플릿</value>
         <comment>MainWindow.xaml · Header</comment>
   </data>
-    <data name="MainWindow_44" xml:space="preserve">
-    <value> · 코어 </value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_45" xml:space="preserve">
-    <value>메모리 </value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
     <data name="MainWindow_46" xml:space="preserve">
     <value>커널</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
     <data name="MainWindow_47" xml:space="preserve">
     <value>CPU 코어</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_52" xml:space="preserve">
-    <value>노드 그래프 (rrd)</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_53" xml:space="preserve">
-    <value>기간:</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
     <data name="MainWindow_54" xml:space="preserve">
@@ -277,14 +225,6 @@
   </data>
     <data name="MainWindow_56" xml:space="preserve">
     <value>사용량</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_57" xml:space="preserve">
-    <value>사용</value>
-        <comment>MainWindow.xaml · Header</comment>
-  </data>
-    <data name="MainWindow_58" xml:space="preserve">
-    <value>총 용량</value>
         <comment>MainWindow.xaml · Header</comment>
   </data>
     <data name="MainWindow_59" xml:space="preserve">
@@ -471,14 +411,6 @@
     <value>QEMU 확장 키 이벤트 사용 (권장)</value>
         <comment>ConsoleSettingsWindow.xaml · Content</comment>
   </data>
-    <data name="ConsoleSettingsWindow_12" xml:space="preserve">
-    <value>화면 스케일링</value>
-        <comment>ConsoleSettingsWindow.xaml · Label</comment>
-  </data>
-    <data name="ConsoleSettingsWindow_13" xml:space="preserve">
-    <value>맞춤 모드에서 부드럽게 축소 (글자 뭉개짐 감소)</value>
-        <comment>ConsoleSettingsWindow.xaml · Content</comment>
-  </data>
     <data name="ConsoleSettingsWindow_14" xml:space="preserve">
     <value>터미널 (CT)</value>
         <comment>ConsoleSettingsWindow.xaml · Text</comment>
@@ -502,10 +434,6 @@
     <data name="ConsoleWindow_01" xml:space="preserve">
     <value>강제 정지</value>
         <comment>ConsoleWindow.xaml · ToolTip</comment>
-  </data>
-    <data name="ConsoleWindow_02" xml:space="preserve">
-    <value>재연결</value>
-        <comment>ConsoleWindow.xaml · Content</comment>
   </data>
     <data name="ConsoleWindow_03" xml:space="preserve">
     <value>클립보드 전송</value>
@@ -1171,24 +1099,8 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>새로 고침 실패: {0}</value>
         <comment>MainViewModel.cs · 메시지</comment>
   </data>
-    <data name="MainViewModel_M08" xml:space="preserve">
-    <value>{0} {1}({2}) {3} 요청 전송됨</value>
-        <comment>MainViewModel.cs · 메시지</comment>
-  </data>
     <data name="MainViewModel_M09" xml:space="preserve">
     <value>{0} 실패: {1}</value>
-        <comment>MainViewModel.cs · 메시지</comment>
-  </data>
-    <data name="MainViewModel_M10" xml:space="preserve">
-    <value>작업 완료: {0} {1}</value>
-        <comment>MainViewModel.cs · 메시지</comment>
-  </data>
-    <data name="MainViewModel_M11" xml:space="preserve">
-    <value>작업 실패: {0} {1} - {2}</value>
-        <comment>MainViewModel.cs · 메시지</comment>
-  </data>
-    <data name="MainViewModel_M12" xml:space="preserve">
-    <value>작업 추적 실패: {0}</value>
         <comment>MainViewModel.cs · 메시지</comment>
   </data>
     <data name="MainViewModel_M13" xml:space="preserve">
@@ -1423,10 +1335,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>사용자 이름과 비밀번호를 입력하세요.</value>
         <comment>LoginWindow.cs · 메시지</comment>
   </data>
-    <data name="LoginWindow_M07" xml:space="preserve">
-    <value>인증 영역을 선택하세요.</value>
-        <comment>LoginWindow.cs · 메시지</comment>
-  </data>
     <data name="LoginWindow_M08" xml:space="preserve">
     <value>이 서버는 VPN 터널이 필요합니다. 메인 화면에서 연결을 진행합니다.</value>
         <comment>LoginWindow.cs · 메시지</comment>
@@ -1535,10 +1443,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>삭제됨: {0}</value>
         <comment>ServerManagerWindow.cs · 메시지</comment>
   </data>
-    <data name="TerminalWindow_M01" xml:space="preserve">
-    <value>연결됨 - 복사/붙여넣기는 도구 모음 버튼을 사용하세요 (Ctrl+C 는 셸로 전달됩니다)</value>
-        <comment>TerminalWindow.cs · 메시지</comment>
-  </data>
     <data name="TerminalWindow_M02" xml:space="preserve">
     <value>복사할 글자를 먼저 고르세요. 끌거나 길게 눌러 고릅니다.</value>
         <comment>TerminalWindow.cs · 메시지</comment>
@@ -1604,10 +1508,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <data name="VirtViewerSetupWindow_M11" xml:space="preserve">
     <value>설치 파일을 준비하는 중...</value>
         <comment>VirtViewerSetupWindow.cs · 메시지</comment>
-  </data>
-    <data name="MainWindow_Snapshots" xml:space="preserve">
-    <value>스냅숏</value>
-        <comment>MainWindow.xaml</comment>
   </data>
     <data name="MainWindow_NodeList" xml:space="preserve">
     <value>클러스터 노드</value>
@@ -2047,10 +1947,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcTab_Pools" xml:space="preserve">
     <value>풀</value>
-    <comment>DatacenterNavigator</comment>
-  </data>
-  <data name="DcTasks_Hint" xml:space="preserve">
-    <value>클러스터 전체의 최근 작업입니다.</value>
     <comment>DatacenterNavigator</comment>
   </data>
   <data name="DcSummary_Hint" xml:space="preserve">
@@ -4546,10 +4442,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>저장소 {0} ({1})</value>
     <comment>Storage</comment>
   </data>
-  <data name="StorageSummary_Total" xml:space="preserve">
-    <value>전체</value>
-    <comment>Storage</comment>
-  </data>
   <data name="StorageContent_Iso" xml:space="preserve">
     <value>ISO 이미지</value>
     <comment>Storage</comment>
@@ -5966,9 +5858,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="CephGate_NotInstalledUser" xml:space="preserve">
     <value>Ceph 가 설치되지 않았습니다. 설치하려면 root 로 로그인하세요.</value>
   </data>
-  <data name="GuestPower_ShutdownNeedsRunning" xml:space="preserve">
-    <value>{0} 은(는) 실행 중이 아닙니다 - 일시정지 상태면 ▾ 에서 재개하거나 강제 정지하세요.</value>
-  </data>
   <data name="Console_SpecialKeys" xml:space="preserve">
     <value>특수 키</value>
   </data>
@@ -5986,12 +5875,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="ConsoleSettings_Clipboard" xml:space="preserve">
     <value>클립보드</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardAuto" xml:space="preserve">
-    <value>자동 동기화 (창 전환 시)</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardHint" xml:space="preserve">
-    <value>VM 이 VNC 클립보드(디스플레이 clipboard=vnc, 게스트에 spice-vdagent)를 쓸 때만 동작합니다. 콘솔 창으로 돌아오면 PC 클립보드를 게스트로 보내고, 떠나면 게스트 클립보드를 PC 로 가져옵니다.</value>
   </data>
   <data name="Console_ModifiersHint" xml:space="preserve">
     <value>게스트에 눌려 있는 조합키 - 특수 키로 누른 채 둔 키와 키보드로 누르고 있는 키</value>
@@ -6022,9 +5905,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="ConsoleSettings_RdpResolutionHint" xml:space="preserve">
     <value>맞춤 모드에서 콘솔 창 크기를 바꾸면 게스트 화면 해상도도 따라 바뀝니다. 끄면 게스트 해상도 그대로 창에 맞춰 축소해 보입니다.</value>
-  </data>
-  <data name="ConsoleSettings_RdpCursorHint" xml:space="preserve">
-    <value>RDP 서버는 게스트 커서 모양을 늘 보내므로 'PC 커서만'이면 지연 없는 커서 하나만 보입니다. '둘 다'는 PC 화살표를 함께 보입니다.</value>
   </data>
   <data name="Console_KindRdp" xml:space="preserve">
     <value>그래픽 콘솔 (RDP)</value>
@@ -7199,14 +7079,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>대상 게스트</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwDisk_TargetId" xml:space="preserve">
-    <value>대상 번호</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwDisk_TargetIdHint" xml:space="preserve">
-    <value>대상 VM 에서 쓸 버스 번호(0 이상). 비어 있는 번호여야 합니다.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwDisk_SizeIncrement" xml:space="preserve">
     <value>늘릴 크기 (GiB)</value>
     <comment>Views/Guest/Hardware</comment>
@@ -8294,30 +8166,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="Wz_NoOnlineNode" xml:space="preserve">
     <value>온라인 노드가 없습니다.</value>
     <comment>Views/Create</comment>
-  </data>
-  <data name="ConsoleSettings_LocalCursor" xml:space="preserve">
-    <value>커서 표시</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
-  </data>
-  <data name="ConsoleSettings_LocalCursorHint" xml:space="preserve">
-    <value>둘 다: PC 화살표와 게스트 커서를 함께 보입니다. PC 커서만: 게스트가 커서 모양을 보내면(VirtIO-GPU·QXL 등) 그 모양을 지연 없는 PC 커서로 쓰고, 안 보내면(표준 VGA 등) 화살표나 점을 씁니다 - 이때 게스트가 화면에 그린 커서도 함께 보입니다.</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
-  </data>
-  <data name="ConsoleSettings_CursorArrow" xml:space="preserve">
-    <value>PC 커서만 (없으면 화살표)</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
-  </data>
-  <data name="ConsoleSettings_CursorDot" xml:space="preserve">
-    <value>PC 커서만 (없으면 점)</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
-  </data>
-  <data name="ConsoleSettings_CursorHidden" xml:space="preserve">
-    <value>게스트 커서만 (PC 커서 숨김)</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
-  </data>
-  <data name="ConsoleSettings_CursorBoth" xml:space="preserve">
-    <value>둘 다 보기 (PC 화살표 + 게스트 커서)</value>
-    <comment>Views/ConsoleSettingsWindow</comment>
   </data>
   <data name="DcOpt_AllowNone" xml:space="preserve">
     <value>없음 - 사용자는 태그를 못 붙임</value>

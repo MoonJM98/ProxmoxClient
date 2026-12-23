@@ -47,7 +47,6 @@ public sealed class FormField
 
     /// <summary>
     ///     다른 칸에 따라 달라지는 선택지(고른 저장소가 받는 형식 등) — 그 칸이 바뀔 때마다 다시 채운다.
-    ///     WPF 는 보지 않아 빈 목록이 된다.
     /// </summary>
     public ChoiceSource? ChoicesFrom { get; init; }
 
@@ -107,23 +106,22 @@ public sealed class FormField
 
     /// <summary>
     ///     숫자만 받는 Text 칸 — 휴대폰은 숫자 자판이 뜨고, 범위를 벗어나면 칸 아래에 알리고 보내지 않는다.
-    ///     비워도 되는 칸이면 빈 값은 그대로 받는다. WPF 는 보통 글자 칸이다.
+    ///     비워도 되는 칸이면 빈 값은 그대로 받는다.
     /// </summary>
     public NumberRange? Number { get; init; }
 
-    /// <summary>적은 값의 형식 검사 — 문제(이미 번역된 글)를 돌려주면 칸 아래에 보이고 보내지 않는다. 빈 값은 보지 않는다. WPF 는 보지 않는다.</summary>
+    /// <summary>적은 값의 형식 검사 — 문제(이미 번역된 글)를 돌려주면 칸 아래에 보이고 보내지 않는다. 빈 값은 보지 않는다.</summary>
     public Func<string, string?>? Check { get; init; }
 
     /// <summary>
     ///     지금 값들로 볼 때 필요한 칸인가 — 아니면 숨기고 빈 값(Bool 은 "0")으로 넘긴다. 필수·범위도 보지 않는다.
-    ///     WPF 는 늘 보인다.
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? VisibleWhen { get; init; }
 
-    /// <summary>Notice 의 글을 지금 값들로 정한다 — null 이면 숨긴다. 보내기 전 확인에도 넣는다. WPF 는 늘 <see cref="LabelKey" /> 를 보인다.</summary>
+    /// <summary>Notice 의 글을 지금 값들로 정한다 — null 이면 숨긴다. 보내기 전 확인에도 넣는다(WPF 는 창에만).</summary>
     public Func<IReadOnlyDictionary<string, string>, string?>? NoticeText { get; init; }
 
-    /// <summary>지금 보낼 수 없는 까닭을 알리는 Notice — 보이는 동안 [확인]을 끈다. WPF 는 끄지 않는다.</summary>
+    /// <summary>지금 보낼 수 없는 까닭을 알리는 Notice — 보이는 동안 보내지 않는다.</summary>
     public bool IsBlocking { get; init; }
 
     /// <summary>

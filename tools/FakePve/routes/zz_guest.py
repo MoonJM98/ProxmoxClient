@@ -5,11 +5,10 @@
 #   guest_task_fail=유형       그 유형(qmrestore 등)의 작업을 실패로 끝낸다
 #   guest_storage_down=이름    그 저장소의 파일 목록을 읽을 수 없다
 #   fw_datacenter=0           데이터센터 방화벽이 꺼진 상태로 답한다
-#   tag_ordering=alphabetical  태그를 가나다순으로 두는 데이터센터(이 가짜 서버의 기본은 적은 순서대로)
+#   tag_ordering=alphabetical  태그의 순서를 정한 데이터센터(config 면 적은 순서대로)
 #   guest_no_files=1          ISO·CT 템플릿이 아직 없는 노드(여기서 받은 파일만 보인다)
 #   /__fake/config?vmid=100&키=값   게스트 설정을 서버 쪽에서 바꾼다(다른 사람이 고친 것처럼)
 #   /__fake/node?node=pve2&키=값    노드 목록(GET /nodes)의 값을 바꾼다. 없는 이름이면 노드를 더한다
-import re
 import time
 import urllib.parse
 
@@ -27,18 +26,6 @@ def _record(self, method, path, body=None):
 
 
 STATE.H.ext = _record
-
-
-def front(method, pattern):
-    def deco(fn):
-        STATE.ROUTES.insert(0, (method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
-def original(method, path):
-    """다른 파일이 그 경로에 답하는 함수 — 답을 조금만 바꿀 때 쓴다(front 로 넣기 전에 찾는다)."""
-    return next(fn for name, rx, fn in STATE.ROUTES if name == method and rx.fullmatch(path))
 
 
 @front('GET', r'/__fake/requests')
@@ -123,8 +110,7 @@ def destroy_guest(m, query, body):
 
 
 # ---- 백업 목록: storage.py 의 목록에 지워진 게스트(150 old-mail)의 백업을 더하고, vmid 로 거른다 ----
-_content = original('GET', '/nodes/pve1/storage/local/content')
-_content.__globals__['CONTENT'][('iscsi', 'images')] = [
+shared('GET', '/nodes/pve1/storage/local/content', 'CONTENT')[('iscsi', 'images')] = [
     dict(volid=f'iscsi:0.0.{lun}.scsi-36001405a7b3c4d5e6f7081920a1b2c3d', content='images', format='raw', size=lun * 200 * 2**30)
     for lun in (1, 2)]
 DELETED_BACKUP = dict(volid='local:backup/vzdump-qemu-150-2026_10_12-02_00_00.vma.zst', content='backup', vmid=150,
@@ -139,7 +125,7 @@ def content(m, query, body):
     storage = m.group(2)
     if STATE.STATE_FLAGS.get('guest_storage_down') == storage:
         raise STATE.PveError(500, f"storage '{storage}' is not online")
-    rows = _content(m, query, body)
+    rows = answer('GET', m.string, query, body)
     if query.get('content') in ('iso', 'vztmpl'):
         rows = [] if STATE.STATE_FLAGS.get('guest_no_files') == '1' else rows
         rows += [f for f in GOT_FILES if f['volid'].startswith(f"{storage}:{query['content']}/")]
@@ -169,24 +155,22 @@ def download_template(m, query, body):
 
 
 # ---- 노드·저장소 목록: 실서버처럼 메모리 사용량·남은 공간도 준다 ----
-_node_storages = original('GET', '/nodes/pve1/storage')
-STORAGE_STATUS = original('GET', '/nodes/pve1/storage/local/status').__globals__['STATUS']
+STORAGE_STATUS = shared('GET', '/nodes/pve1/storage/local/status', 'STATUS')
 
 
 @front('GET', r'/nodes/([^/]+)/storage')
 def node_storages(m, query, body):
     return [{**{k: v for k, v in STORAGE_STATUS.get(s['storage'], {}).items() if k in ('total', 'used', 'avail')}, **s}
-            for s in _node_storages(m, query, body)]
+            for s in answer('GET', m.string, query, body)]
 
 
-_nodes = original('GET', '/nodes')
 NODE_VALUES = {}  # /__fake/node 로 바꾼 값
 
 
 @front('GET', r'/nodes')
 def nodes(m, query, body):
     status = {n['node']: n for n in STATE.NODES}
-    rows = {n['node']: {**status.get(n['node'], {}), **n} for n in _nodes(m, query, body)}
+    rows = {n['node']: {**status.get(n['node'], {}), **n} for n in answer('GET', m.string, query, body)}
     for name, values in NODE_VALUES.items():
         rows[name] = {**rows.get(name, {}), **values}
     return list(rows.values())
@@ -199,13 +183,9 @@ def fake_node(m, query, body):
 
 
 # ---- 백업·복제·이전: 끝나면 백업 목록·게스트 목록이 바뀐다 ----
-_backup_now = original('POST', '/nodes/pve1/vzdump')
-_clone = original('POST', '/nodes/pve1/qemu/100/clone')
-
-
 @front('POST', r'/nodes/([^/]+)/vzdump')
 def backup_now(m, query, body):
-    _backup_now(m, query, body)
+    answer('POST', m.string, query, body)
     vmid = body.get('vmid', '')
 
     def apply():
@@ -218,7 +198,7 @@ def backup_now(m, query, body):
 
 @front('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/clone')
 def clone(m, query, body):
-    _clone(m, query, body)
+    answer('POST', m.string, query, body)
     node, kind, vmid = m.groups()
     new = int(body['newid'])
     if _guest(new):
@@ -236,15 +216,14 @@ def migrate(m, query, body):
 
 
 # ---- 스냅숏: 만들기·되돌리기·삭제가 이어진 순서를 바꾼다. "current" 의 부모가 지금 상태가 이어진 스냅숏이다 ----
-_create_snapshot = original('POST', '/nodes/pve1/qemu/100/snapshot')
-SNAPSHOTS = _create_snapshot.__globals__['_SNAPSHOTS']
+SNAPSHOTS = shared('POST', '/nodes/pve1/qemu/100/snapshot', '_SNAPSHOTS')
 SNAPSHOTS[102] = [dict(name='snap-orphan', description='부모 스냅숏이 목록에 없음', snaptime=NOW - 86400, parent='gone'),
                   dict(name='current', description='You are here!', parent='snap-orphan')]
 
 
 @front('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/snapshot')
 def create_snapshot(m, query, body):
-    _create_snapshot(m, query, body)
+    answer('POST', m.string, query, body)
     node, kind, vmid = m.groups()
     rows = SNAPSHOTS.setdefault(int(vmid), [dict(name='current', description='You are here!')])
 
@@ -280,16 +259,14 @@ def delete_snapshot(m, query, body):
 
 
 # ---- 설정: 켜진 게스트의 CPU·메모리·네트워크 변경은 재부팅할 때까지 대기한다 ----
-_put_config = original('PUT', '/nodes/pve1/qemu/100/config')
-_hardware = original('GET', '/nodes/pve1/qemu/100/pending').__globals__
-CONFIGS = {100: (_hardware['VM_CONFIG'], _hardware['VM_PENDING']), 200: (_hardware['CT_CONFIG'], _hardware['CT_PENDING'])}
+CONFIGS = {vmid: tuple(shared('GET', '/nodes/pve1/qemu/100/pending', f'{kind}_{name}') for name in ('CONFIG', 'PENDING')) for vmid, kind in ((100, 'VM'), (200, 'CT'))}
 CONFIGS[100][0]['tags'] = 'web;prod'
 WAITS_FOR_REBOOT = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'net0')
 
 
 @front('PUT', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/config')
 def set_config(m, query, body):
-    _put_config(m, query, body)
+    answer('PUT', m.string, query, body)
     vmid = int(m.group(3))
     if vmid not in CONFIGS:
         return None
@@ -327,12 +304,9 @@ def fake_config(m, query, body):
 
 
 # ---- 태그: 붙일 수 있는 태그(등록·허용 목록 + 게스트가 쓰는 것)와 데이터센터가 정한 색 ----
-_cluster_options = original('GET', '/cluster/options')
-
-
 @front('GET', r'/cluster/options')
 def cluster_options(m, query, body):
-    options = _cluster_options(m, query, body)
+    options = answer('GET', m.string, query, body)
     used = {tag for g in STATE.GUESTS for tag in g.get('tags', '').split(';') if tag}
     listed = options.get('user-tag-access', {}).get('user-allow-list', '')
     allowed = used | set(options.get('registered-tags', [])) | set(filter(None, listed.split(';')))
@@ -342,9 +316,6 @@ def cluster_options(m, query, body):
     return {**options, 'allowed-tags': sorted(allowed), 'tag-style': style}
 
 
-_cluster_firewall = original('GET', '/cluster/firewall/options')
-
-
 @front('GET', r'/cluster/firewall/options')
 def cluster_firewall(m, query, body):
-    return {**_cluster_firewall(m, query, body), 'enable': int(STATE.STATE_FLAGS.get('fw_datacenter', '1'))}
+    return {**answer('GET', m.string, query, body), 'enable': int(STATE.STATE_FLAGS.get('fw_datacenter', '1'))}

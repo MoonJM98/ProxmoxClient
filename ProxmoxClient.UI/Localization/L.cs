@@ -31,7 +31,7 @@ public static class L
         .Select(name => new ResourceManager(name, typeof(L).Assembly))
         .ToArray();
 
-    /// <summary>기기에 맞춘 문구가 따로 있는 키(예: CtNet_Hint_Mobile) — 없는 키를 문구마다 찾아보지 않게 모아 둔다.</summary>
+    /// <summary>기기에 맞춘 문구가 따로 있는 키(예: Gs_CtNetHint_Mobile) — 없는 키를 문구마다 찾아보지 않게 모아 둔다.</summary>
     private static readonly Lazy<HashSet<string>> DeviceKeys = new(() => Keys(string.Empty)
         .Where(key => key.EndsWith("_Mobile", StringComparison.Ordinal) || key.EndsWith("_Mac", StringComparison.Ordinal))
         .ToHashSet());

@@ -42,20 +42,11 @@ STATE.H.do_POST = _join_repeated(STATE.H.do_POST)
 STATE.H.do_PUT = _join_repeated(STATE.H.do_PUT)
 
 
-def _others(method, m, query, body, mine):
-    """이 경로를 다음 차례로 답할 파일의 응답 — 거기에 칸을 더할 때."""
-    after = [fn for _, _, fn in STATE.ROUTES].index(mine) + 1
-    other = next(fn for kind, rx, fn in STATE.ROUTES[after:] if kind == method and rx.fullmatch(m.string))
-    return other(m, query, body)
-
-
+@front('GET', '/version')
 def version(m, query, body):
     text = FLAGS.get('pve_version')
-    plain = _others('GET', m, query, body, version)
+    plain = answer('GET', m.string, query, body)
     return dict(plain, version=text, release='.'.join(text.split('.')[:2])) if text else plain
-
-
-STATE.ROUTES.insert(0, ('GET', re.compile('/version'), version))  # access.py 가 먼저 답한다
 
 
 def _version():
@@ -597,7 +588,7 @@ _MAPPINGS = {
 def host_pci(m, query, body):
     if FLAGS.get('node_off') == m.group(1):
         raise STATE.PveError(595, 'No route to host')
-    rows = _others('GET', m, query, body, host_pci)
+    rows = answer('GET', m.string, query, body)
     return [dict(r, vendor='0x' + r['vendor'].removeprefix('0x'), device='0x' + r['device'].removeprefix('0x'),
                  subsystem_vendor='0x1462', subsystem_device='0x8c96') for r in rows] + \
         [dict(id='0000:41:00.0', vendor='0x10de', device='0x2235', vendor_name='NVIDIA Corporation', device_name='GA102GL [A40]',
@@ -768,7 +759,7 @@ _OPTION_OBJECTS = 'migration replication ha crs next-id u2f webauthn tag-style u
 
 @route('GET', r'/cluster/options')
 def options(m, query, body):
-    merged = {**_others('GET', m, query, body, options), **_OPTIONS}
+    merged = {**answer('GET', m.string, query, body), **_OPTIONS}
     return {k: v for k, v in merged.items() if v is not None}
 
 
@@ -808,7 +799,7 @@ def bulk_on_cluster(m, query, body):
 
 @route('GET', r'/cluster/log')
 def cluster_log(m, query, body):
-    rows = [dict(row, pid=2212) for row in _others('GET', m, query, body, cluster_log)]
+    rows = [dict(row, pid=2212) for row in answer('GET', m.string, query, body)]
     return rows + [
         dict(uid='9', time=NOW - 60, node='pve2', user='root@pam', tag='pmxcfs', pid=981, pri='3', msg='[status] crit: cpg_send_message failed: 6'),
         dict(uid='8', time=NOW - 90, node='pve1', user='root@pam', tag='pve-firewall', pid=1204, pri='4', msg='firewall update time (6.1 seconds)')]
@@ -835,16 +826,16 @@ def _member(name):
 
 @route('GET', r'/cluster/status')
 def cluster_status(m, query, body):
-    rows = _others('GET', m, query, body, cluster_status)
+    rows = answer('GET', m.string, query, body)
     return [dict(row, **{'cluster-id': '8d3c1f0a6b2e4c5d'}) if row['type'] == 'cluster' and _version() >= (9, 2) else row for row in rows]
 
 
 @route('GET', r'/cluster/resources')
 def cluster_resources(m, query, body):
-    rows = _others('GET', m, query, body, cluster_resources)
+    rows = answer('GET', m.string, query, body)
     node, _, level = FLAGS.get('node_level', '').partition(':')
     rows = [dict(r, level=level) if r['type'] == 'node' and r['node'] == node else r for r in rows]
-    if not FLAGS.get('pools'):
+    if FLAGS.get('pools') != '1':
         return rows
     pool_of = {name: pool for pool, row in _POOLS.items() for name in row['members']}
     rows = [dict(r, pool=pool_of[str(r['vmid'])]) if str(r.get('vmid')) in pool_of else r for r in rows]

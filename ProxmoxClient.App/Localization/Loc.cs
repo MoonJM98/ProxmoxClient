@@ -17,8 +17,20 @@ public sealed class Loc : INotifyPropertyChanged
     /// <summary>설정에 저장하는 "시스템 언어 따름" 값.</summary>
     public const string AutoLanguage = "auto";
 
+    private const string SharedPrefix = "ProxmoxClient.App.Localization.Shared.";
+    private const string Suffix = ".resources";
+
     private static readonly ResourceManager Resources =
         new("ProxmoxClient.App.Localization.Strings", typeof(Loc).Assembly);
+
+    /// <summary>Avalonia 앱의 문구 파일들 — 찾는 차례도 그 앱과 같다(Strings → App → 기능별).</summary>
+    private static readonly ResourceManager[] SharedResources = typeof(Loc).Assembly.GetManifestResourceNames()
+        .Where(name => name.StartsWith(SharedPrefix, StringComparison.Ordinal) && name.EndsWith(Suffix, StringComparison.Ordinal))
+        .Select(name => name[..^Suffix.Length])
+        .OrderBy(name => name switch { SharedPrefix + "Strings" => 0, SharedPrefix + "App" => 1, _ => 2 })
+        .ThenBy(name => name, StringComparer.Ordinal)
+        .Select(name => new ResourceManager(name, typeof(Loc).Assembly))
+        .ToArray();
 
     private static bool _wpfLanguageOverridden;
 
@@ -33,7 +45,7 @@ public sealed class Loc : INotifyPropertyChanged
     public static CultureInfo Culture { get; private set; } = CultureInfo.CurrentUICulture;
 
     /// <summary>키로 문자열 조회 — 바인딩 경로 <c>[키]</c> 가 여기로 들어온다.</summary>
-    public string this[string key] => Resources.GetString(key, Culture) ?? key;
+    public string this[string key] => Resources.GetString(key, Culture) ?? FindShared(key) ?? key;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -47,6 +59,22 @@ public sealed class Loc : INotifyPropertyChanged
     public static string T(string key, params object?[] args)
     {
         return string.Format(Culture, Current[key], args);
+    }
+
+    /// <summary>공용 화면(Presentation)의 문구 — 자리표({0})가 맞도록 Avalonia 앱의 글을 먼저 본다.</summary>
+    public static string Shared(string key)
+    {
+        return FindShared(key) ?? Current[key];
+    }
+
+    public static string Shared(string key, params object?[] args)
+    {
+        return string.Format(Culture, Shared(key), args);
+    }
+
+    private static string? FindShared(string key)
+    {
+        return SharedResources.Select(manager => manager.GetString(key, Culture)).FirstOrDefault(text => text is not null);
     }
 
     /// <summary>

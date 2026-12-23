@@ -6,7 +6,6 @@
 #   wake_fail           1 이면 노드 깨우기를 거절한다
 #   trouble             1 이면 꺼진 노드 · 바쁜 노드와 게스트 · 가득 찬 스토리지를 더한다(문제 목록, 80/90% 색)
 # 도는 작업 멈추기(DELETE …/tasks/{upid})도 여기 있다 — 실서버처럼 종료가 도는 동안의 강제 정지는 잠금에 막힌다.
-import re
 import time
 
 GB = 1_000_000_000
@@ -23,13 +22,13 @@ def flag(key):
     return STATE.STATE_FLAGS.get(key) == '1'
 
 
-# 맨 앞에 끼워 두고, 다른 경로 파일이 주는 목록에 위 값만 덧씌운다
+# 다른 파일이 주는 목록에 위 값만 덧씌운다
+@front('GET', r'/cluster/resources')
 def resources(m, query, body):
     time.sleep(int(STATE.STATE_FLAGS.get('resources_delay_ms', '0')) / 1000)
     if flag('resources_fail'):
         raise STATE.PveError(500, 'unable to read cluster state')
-    rows = next(fn for method, rx, fn in STATE.ROUTES
-                if method == 'GET' and fn is not resources and rx.fullmatch(m.string))(m, query, body)
+    rows = answer('GET', m.string, query, body)
     if flag('resources_empty'):
         rows = [r for r in rows if r['type'] not in ('qemu', 'lxc')]
     vmid, _, cpu = STATE.STATE_FLAGS.get('guest_cpu', '').partition(':')
@@ -40,9 +39,6 @@ def resources(m, query, body):
                 if r.get('id') in busy and r['status'] in ('online', 'running') else r for r in rows]
         rows += [r for r in TROUBLE if query.get('type', r['type']) == r['type']]
     return rows
-
-
-STATE.ROUTES.insert(0, ('GET', re.compile(r'/cluster/resources'), resources))
 
 
 @route('GET', r'/nodes/pve1/qemu/101/config')

@@ -2,7 +2,6 @@
 #   /__fake/phone?offline=pve2     그 노드를 꺼진 것으로(online=pve2 면 다시 켜진 것으로)
 #   /__fake/phone?full=local-lvm   그 스토리지를 97% 로
 #   /__fake/phone?backup=200       이 앱이 시작하지 않은 긴 백업이 그 게스트에서 도는 것으로
-import re
 import time
 
 
@@ -65,7 +64,7 @@ def migrate(m, query, body):
     def move():
         _guest(vmid)['node'] = body['target']
         # 실서버처럼, 옮긴 뒤 옛 노드에 물으면 오류다
-        STATE.ROUTES.insert(0, ('GET', re.compile(f'/nodes/{node}/{kind}/{vmid}/.+'), missing))
+        front('GET', f'/nodes/{node}/{kind}/{vmid}/.+')(missing)
 
     return _start(node, 'qmigrate' if kind == 'qemu' else 'vzmigrate', vmid, move)
 

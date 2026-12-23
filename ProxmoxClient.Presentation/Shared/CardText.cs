@@ -73,8 +73,6 @@ internal static partial class CardText
     [GeneratedRegex(@"UPID:\S+")]
     private static partial Regex Upid();
 
-    // ------------------------------------------------------------ 노드
-
     // ------------------------------------------------------------ 접근 제어
 
     /// <summary>만료가 지난 사용자의 상태 낱말 — 아니면 비워 사용·사용 안 함을 그대로 보인다.</summary>

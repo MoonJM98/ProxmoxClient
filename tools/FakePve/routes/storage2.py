@@ -15,17 +15,6 @@ import re
 import time
 
 
-def front(method, pattern):
-    def deco(fn):
-        STATE.ROUTES.insert(0, (method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
-def original(method, path):
-    return next(fn for name, rx, fn in STATE.ROUTES if name == method and rx.fullmatch(path))
-
-
 def flag(name, default=''):
     return STATE.STATE_FLAGS.get(name, default)
 
@@ -44,25 +33,19 @@ def start_task(node, kind, subject, apply=lambda: None, fail=None):
     return upid
 
 
-_version = original('GET', '/version')
-
-
 @front('GET', r'/version')
 def version(m, query, body):
-    answer, chosen = _version(m, query, body), os.environ.get('DC_CLUSTER_PVE_VERSION')
-    return {**answer, 'version': chosen, 'release': chosen.rsplit('.', 1)[0]} if chosen else answer
-
-
-_permissions = original('GET', '/access/permissions')
+    now, chosen = answer('GET', m.string, query, body), os.environ.get('DC_CLUSTER_PVE_VERSION')
+    return {**now, 'version': chosen, 'release': chosen.rsplit('.', 1)[0]} if chosen else now
 
 
 @front('GET', r'/access/permissions')
 def permissions(m, query, body):
-    return {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in _permissions(m, query, body).items()}  # URL·OCI 이미지 받기
+    return {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in answer('GET', m.string, query, body).items()}  # URL·OCI 이미지 받기
 
 
 # ---- 디스크 이미지: 지워진 게스트(150)의 것과 스냅숏이 담은 메모리 상태까지. 지우면 목록에서 사라진다 ----
-CONTENT = original('GET', '/nodes/pve1/storage/local/content').__globals__['CONTENT']
+CONTENT = shared('GET', '/nodes/pve1/storage/local/content', 'CONTENT')
 DAY = 86400
 CONTENT['local-lvm', 'images'] += [
     dict(volid='local-lvm:vm-100-state-weekly-2026-10', content='images', format='raw', vmid=100, size=8_589_934_592,
@@ -73,15 +56,14 @@ CONTENT['local-lvm', 'images'] += [
          ctime=int(time.time()) - 200 * DAY),
 ]
 
-_storage_status = original('GET', '/nodes/pve1/storage/local/status')
-STATUS = _storage_status.__globals__['STATUS']  # zz_guest.py 가 여기서 찾는다
+STATUS = shared('GET', '/nodes/pve1/storage/local/status', 'STATUS')  # zz_guest.py 가 여기서 찾는다
 
 
 @front('GET', r'/nodes/([^/]+)/storage/([^/]+)/status')
 def storage_status(m, query, body):
     if flag('storage_status') == 'fail':
         raise STATE.PveError(500, f"storage '{m.group(2)}' is not online")
-    status, empty = _storage_status(m, query, body), dict(total=0, used=0, avail=0)
+    status, empty = answer('GET', m.string, query, body), dict(total=0, used=0, avail=0)
     return {**status, **empty, 'active': 0} if flag('storage_status') == 'off' \
         else {**status, **empty, 'type': 'esxi', 'content': 'import'} if flag('storage_status') == 'esxi' else status
 
@@ -117,7 +99,7 @@ def delete_volume(m, query, body):
 
 
 # ---- 저장소 설정 수정: 만든 뒤 못 바꾸는 칸이 하나라도 오면 실서버처럼 요청 전체를 거절한다 ----
-SETTINGS = original('GET', '/storage/local').__globals__['CONFIG']
+SETTINGS = shared('GET', '/storage/local', 'CONFIG')
 SETTINGS['nas'].update({'options': 'soft,vers=4.2,nconnect=4', 'prune-backups': {'keep-last': 3}})
 SETTINGS['pbs-main'].update({'username': 'backup@pbs', 'fingerprint': '64:d3:ff:3a', 'prune-backups': {'keep-all': 1}})
 FIXED = {'dir': {'path', 'snapshot-as-volume-chain'}, 'lvmthin': {'vgname', 'thinpool'}, 'pbs': {'server', 'datastore'}, 'esxi': {'server'},
@@ -129,14 +111,13 @@ KNOWN = set('storage type content nodes disable shared path vgname base saferemo
             'subdir smbversion portal target monhost fs-name keyring pool krbd namespace data-pool blocksize iscsiprovider sparse nowritecache '
             'lio_tpg comstar_hg comstar_tg datastore port fingerprint skip-cert-verification preallocation prune-backups max-protected-backups '
             'snapshot-as-volume-chain'.split())
-_storages = original('GET', '/storage')
 
 
 @front('GET', r'/storage')
 def storages(m, query, body):
     if flag('more_storages') == '1':
         SETTINGS.update({s['storage']: s for s in MORE if s['storage'] not in SETTINGS})
-    shown = _storages(m, query, body)
+    shown = answer('GET', m.string, query, body)
     return shown + [s for name, s in SETTINGS.items() if name not in {one['storage'] for one in shown}]
 
 
@@ -187,17 +168,17 @@ def check_setup():
 
 
 @front('GET', r'/nodes/([^/]+)/ceph/(cfg/raw|config)')
-def ceph_config(m, query, body, _config=original('GET', '/nodes/pve1/ceph/cfg/raw')):
+def ceph_config(m, query, body):
     check_setup()
     network = setup()['network']
-    return (f'[global]\n\tpublic_network = {network}\n' if network else _config(m, query, body)) \
+    return (f'[global]\n\tpublic_network = {network}\n' if network else answer('GET', m.string, query, body)) \
         + ('\tmon_host = 192.168.10.11\n' if 'mon' in setup() else '')
 
 
 @front('GET', r'/nodes/([^/]+)/ceph/(mon|mgr|mds)')
-def ceph_services(m, query, body, _services=original('GET', '/nodes/pve1/ceph/mon')):
+def ceph_services(m, query, body):
     check_setup()
-    return _services(m, query, body) if 'mon' in setup() else []
+    return answer('GET', m.string, query, body) if 'mon' in setup() else []
 
 
 @front('POST', r'/nodes/([^/]+)/ceph/init')
@@ -217,9 +198,9 @@ def ceph_mon(m, query, body):
 
 
 @front('GET', r'/nodes/([^/]+)/network')
-def networks(m, query, body, _network=original('GET', '/nodes/pve1/network')):
+def networks(m, query, body):
     if not flag('ceph').startswith('new'):
-        return _network(m, query, body)
+        return answer('GET', m.string, query, body)
     return [dict(iface='lo', type='loopback', active=1, cidr='127.0.0.1/8'), dict(iface='eno1', type='eth', active=1),
             dict(iface='vmbr0', type='bridge', active=1, cidr='192.168.10.11/24', address='192.168.10.11', comments='관리와 게스트'),
             dict(iface='eno3', type='eth', active=1, cidr='10.10.10.11/24', address='10.10.10.11', cidr6='fd00:10::11/64', comments='10G Ceph'),
@@ -291,15 +272,12 @@ def ceph_service_command(m, query, body):
     return start_task(m.group(1), 'srv' + m.group(2), body['service'])
 
 
-_subscription = original('GET', '/nodes/pve1/subscription')
-
-
 @front('GET', r'/nodes/([^/]+)/subscription')
 def subscription(m, query, body):
     if flag('subscription') == 'error':
         raise STATE.PveError(500, 'unable to read subscription')
     return dict(status='notfound', message='There is no subscription key') if flag('subscription') == 'none' \
-        else _subscription(m, query, body)
+        else answer('GET', m.string, query, body)
 
 
 # ---- OSD: 가중치·지연·PG 와 따로 둔 DB 장치, 넣기·빼기·스크럽 ----
@@ -307,7 +285,7 @@ def osds(item):
     return [item] if item.get('type') == 'osd' else [o for child in item.get('children', []) for o in osds(child)]
 
 
-OSDS = {o['id']: o for o in osds(original('GET', '/nodes/pve1/ceph/osd').__globals__['_CEPH_OSDS']['root'])}
+OSDS = {o['id']: o for o in osds(shared('GET', '/nodes/pve1/ceph/osd', '_CEPH_OSDS')['root'])}
 for i, osd in OSDS.items():
     osd.update(pgs=96 + i, crush_weight=0.87329, reweight=1, apply_latency_ms=1 + i, commit_latency_ms=1 + i)
 OSDS[1].update(dbdev='nvme0n1', commit_latency_ms=5, reweight=0.85)
@@ -452,9 +430,6 @@ def ceph_pool_set(m, query, body):
 
 
 # ---- URL 조회: 사설 인증서 서버(private.lan) · 웹 페이지 · 압축된 ISO ----
-_url_metadata = original('GET', '/nodes/pve1/query-url-metadata')
-
-
 @front('GET', r'/nodes/([^/]+)/query-url-metadata')
 def url_metadata(m, query, body):
     url = query['url']
@@ -465,7 +440,7 @@ def url_metadata(m, query, body):
     name = url.rsplit('/', 1)[-1]
     if name.endswith(('.iso', '.gz')):
         return dict(filename=name, size=1_270_000_000, mimetype='application/x-iso9660-image' if name.endswith('.iso') else 'application/gzip')
-    return _url_metadata(m, query, body)
+    return answer('GET', m.string, query, body)
 
 
 # ---- 저장소 추가의 찾아보기: 볼륨 그룹과 풀은 노드마다 다르다 ----

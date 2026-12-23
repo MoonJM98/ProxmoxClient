@@ -3,8 +3,8 @@ using System.Globalization;
 namespace ProxmoxClient.Presentation;
 
 /// <summary>
-///     화면 문구 조회 — 문구는 각 앱의 리소스(WPF Strings.resx · Avalonia Localization/*.resx)에 있다.
-///     앱이 시작할 때 <see cref="Use" /> 로 자기 조회(WPF Loc.T · Avalonia L.T)를 넣는다. 넣기 전에는 키를 그대로 돌려준다.
+///     화면 문구 조회 — 문구는 Avalonia 앱의 Localization/*.resx 에 있고 WPF 앱도 같은 파일을 읽는다.
+///     앱이 시작할 때 <see cref="Use" /> 로 자기 조회(WPF Loc.Shared · Avalonia L.T)를 넣는다. 넣기 전에는 키를 그대로 돌려준다.
 /// </summary>
 public static class UiText
 {

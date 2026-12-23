@@ -25,18 +25,6 @@
   <data name="Mb_MailSmtp" xml:space="preserve">
     <value>이메일(SMTP)</value>
   </data>
-  <data name="Mb_OriginUser" xml:space="preserve">
-    <value>직접 만듦</value>
-  </data>
-  <data name="Mb_OriginModified" xml:space="preserve">
-    <value>기본 제공(고침)</value>
-  </data>
-  <data name="Mb_HaNodes" xml:space="preserve">
-    <value>선호 노드 {0}</value>
-  </data>
-  <data name="Mb_HaNodesOnly" xml:space="preserve">
-    <value>노드 {0}에서만</value>
-  </data>
   <data name="Mb_LogTaskStart" xml:space="preserve">
     <value>작업 시작: {0}</value>
   </data>
@@ -75,21 +63,6 @@
   </data>
   <data name="Tables_State_expired" xml:space="preserve">
     <value>만료됨</value>
-  </data>
-  <data name="Mb_NetBridge" xml:space="preserve">
-    <value>브리지</value>
-  </data>
-  <data name="Mb_NetBond" xml:space="preserve">
-    <value>본드</value>
-  </data>
-  <data name="Mb_NetEth" xml:space="preserve">
-    <value>물리 장치</value>
-  </data>
-  <data name="Mb_NetPorts" xml:space="preserve">
-    <value>포트</value>
-  </data>
-  <data name="CtNet_Hint_Mobile" xml:space="preserve">
-    <value>컨테이너의 네트워크 장치입니다. 누르면 모든 값과 편집·제거가 나옵니다.</value>
   </data>
   <data name="FileRestore_Hint_Mobile" xml:space="preserve">
     <value>폴더를 누르면 들어가고, 파일을 누르면 내려받을 수 있습니다. 처음 열 때 서버가 복원용 가상 머신을 띄워 시간이 걸릴 수 있습니다.</value>
@@ -135,9 +108,6 @@
   </data>
   <data name="Mb_CopyTaskNumber" xml:space="preserve">
     <value>작업 번호(UPID) 복사</value>
-  </data>
-  <data name="Mb_Protected" xml:space="preserve">
-    <value>보호됨</value>
   </data>
   <data name="Mb_NextRunOff" xml:space="preserve">
     <value>— (꺼짐)</value>

@@ -1,5 +1,5 @@
 # 백업·복원·삭제·이전·복제·가져오기 — 실서버처럼 모르는 매개변수를 거절하고, 뺀 매개변수는 서버 기본값으로 동작한다.
-# 파일 이름이 앞이라 다른 파일이 모두 올라온 뒤(첫 요청 때) 경로를 맨 앞에 넣는다.
+# 파일 이름이 맨 뒤라 다른 파일보다 먼저 답하고, 그 답을 조금 바꾼다.
 #   bk_prune=keep-last=1     vzdump/defaults 가 알리는 보관 규칙(모든 저장소). 0 이거나 안 넣으면 저장소 설정의 규칙
 #   /__fake/storage?node=pve1&storage=pbs-main&type=pbs&content=backup   노드에 저장소를 더한다
 #   bk_mailto=admin@example.com   vzdump/defaults 의 받을 주소
@@ -15,45 +15,14 @@
 #   bk_shared_disks=100      그 게스트의 디스크가 모든 노드가 함께 쓰는 저장소에 있다(복제)
 import json
 import re
-import threading
 
-LATE = []
-LOCK = threading.Lock()
-_ext = STATE.H.ext
+start_task = shared('POST', '/nodes/pve1/qemu/100/migrate', 'start_task')
+SNAPSHOTS = shared('POST', '/nodes/pve1/qemu/100/snapshot', 'SNAPSHOTS')
 
 
-def _install_first(self, method, path, body=None):
-    with LOCK:
-        STATE.ROUTES[:0] = LATE
-        LATE.clear()
-    return _ext(self, method, path, body)
-
-
-STATE.H.ext = _install_first
-
-
-def front(method, pattern):
-    def deco(fn):
-        LATE.append((method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
-ASKED = threading.local()
-
-
-def answer(method, m, query, body):
-    """다른 파일이 같은 경로에 하는 답 — 조금만 바꿀 때 쓴다. 그 처리기가 다시 이 파일을 부르면(rdp.py) 다음 것에 묻는다."""
-    asked = ASKED.__dict__.setdefault('fns', [])
-    for name, rx, fn in STATE.ROUTES:
-        found = name == method and fn.__globals__ is not globals() and fn not in asked and rx.fullmatch(m.string)
-        if found:
-            asked.append(fn)
-            try:
-                return fn(found, query, body)
-            finally:
-                asked.remove(fn)
-    raise STATE.PveError(501, f"Method '{method} {m.string}' not implemented")
+def others(method, path, query=None, body=None):
+    """다른 파일의 답 — 서버 안에서 하는 계산에는 이 파일이 흉내 내는 실패가 끼어들지 않는다."""
+    return answer(method, path, query, body, skip=lambda fn: fn.__globals__ is globals())
 
 
 def flag(name, default=''):
@@ -81,7 +50,7 @@ def node_storages(m, query, body):
     added = [dict(storage=s['storage'], type=s['type'], content=s['content'], enabled=1, active=1, total=2_000_000_000_000,
                   used=800_000_000_000, avail=1_200_000_000_000) for s in EXTRA if s['node'] == m.group(1)]
     want = query.get('content')
-    rows = answer('GET', m, query, body)
+    rows = others('GET', m.string, query, body)
     have = {s['storage'] for s in rows}
     rows = rows + [s for s in added if s['storage'] not in have and (not want or want in s['content'].split(','))]
     if query.get('target') in (None, m.group(1)):
@@ -94,7 +63,7 @@ def node_storages(m, query, body):
 def next_id(m, query, body):
     if query.get('vmid') and query['vmid'] == flag('bk_hidden_vmid'):
         raise STATE.PveError(400, 'Parameter verification failed.', {'vmid': f"VM {query['vmid']} already exists"})
-    return answer('GET', m, query, body)
+    return others('GET', m.string, query, body)
 
 
 VOLUMES = []
@@ -110,12 +79,12 @@ def add_volume(m, query, body):
 def resources(m, query, body):
     if flag('bk_guests_fail') == '1':
         raise STATE.PveError(500, 'unable to open file /etc/pve/.vmlist')
-    return answer('GET', m, query, body)
+    return others('GET', m.string, query, body)
 
 
 @front('GET', r'/nodes/([^/]+)/storage/([^/]+)/content')
 def storage_content(m, query, body):
-    rows = answer('GET', m, query, body) + [v for v in VOLUMES if v['volid'].startswith(m.group(2) + ':') and v['content'] == query.get('content')
+    rows = others('GET', m.string, query, body) + [v for v in VOLUMES if v['volid'].startswith(m.group(2) + ':') and v['content'] == query.get('content')
                                             and query.get('vmid') in (None, str(v.get('vmid')))]
     rows = [_with_edits(r) for r in rows if r['volid'] not in DELETED]
     return [{**r, 'notes': r['notes'].split('\n')[0]} if 'notes' in r else r for r in rows]
@@ -133,7 +102,7 @@ def _with_edits(row):
 
 def _volume(m):
     node, storage, volid = m.groups()
-    rows = answer('GET', re.fullmatch(r'.*', f'/nodes/{node}/storage/{storage}/content'), {'content': volid.split(':')[1].split('/')[0]}, {}) + VOLUMES
+    rows = others('GET', f'/nodes/{node}/storage/{storage}/content', {'content': volid.split(':')[1].split('/')[0]}) + VOLUMES
     row = next((r for r in rows if r['volid'] == volid and volid not in DELETED), None)
     if row is None:
         raise STATE.PveError(500, f"volume_size_info on '{volid}' failed - no format")
@@ -159,20 +128,20 @@ def delete_volume(m, query, body):
     if _volume(m).get('protected'):
         raise STATE.PveError(500, f"cannot remove protected volume '{m.group(3).split(':')[1]}' on '{m.group(2)}'")
     DELETED.add(m.group(3))
-    return answer('DELETE', m, query, body)
+    return others('DELETE', m.string, query, body)
 
 
 # ---- 지금 백업 ----
 def _rules(storage):
     if flag('bk_prune', '0') != '0':
         return flag('bk_prune')
-    config = answer('GET', re.fullmatch(r'.*', '/storage/' + storage), {}, {}).get('prune-backups', {})
+    config = others('GET', '/storage/' + storage).get('prune-backups', {})
     return ','.join(f'{k}={v}' for k, v in config.items()) or 'keep-all=1'
 
 
 @front('GET', r'/nodes/([^/]+)/vzdump/defaults')
 def defaults(m, query, body):
-    values = answer('GET', m, query, body)
+    values = others('GET', m.string, query, body)
     storage = query.get('storage', values['storage'])
     mail = {'mailto': flag('bk_mailto')} if flag('bk_mailto') else {}
     return {**values, **mail, 'storage': storage, 'remove': 1, 'prune-backups': _rules(storage)}
@@ -198,7 +167,7 @@ def backup_config(m, query, body):
 def guest_config(m, query, body):
     if flag('bk_guest_config_fail') == m.group(3):
         raise STATE.PveError(403, f'Permission check failed (/vms/{m.group(3)}, VM.Audit)')
-    return answer('GET', m, query, body)
+    return others('GET', m.string, query, body)
 
 
 # ---- 가져오기 — 디스크는 {volid, size}, 옮길 수 없는 EFI 디스크는 1 로 온다(설명서와 다르다) ----
@@ -231,7 +200,7 @@ def _check_import(node, body):
         if '.ova/' not in found.group(1):
             continue
         place = body.get('import-working-storage', found.group(2))
-        info = next((s for s in node_storages(re.fullmatch(r'/nodes/([^/]+)/storage', f'/nodes/{node}/storage'), {}, {}) if s['storage'] == place), {})
+        info = next((s for s in answer('GET', f'/nodes/{node}/storage') if s['storage'] == place), {})
         if 'images' not in info.get('content', '') or info.get('type') not in ('dir', 'nfs', 'cifs'):
             field = 'import-working-storage' if 'import-working-storage' in body else key
             raise STATE.PveError(400, 'Parameter verification failed.',
@@ -246,7 +215,7 @@ def fake_uid(m, query, body):
             raise STATE.PveError(403, f"Permission check failed (/vms/{query['vmid']}, VM.Audit)")
         guest = next(g for g in STATE.GUESTS if str(g['vmid']) == query['vmid'])
         return {'status': guest['status'], 'qmpstatus': guest.get('qmp', guest['status']), 'uid': query['uid']}
-    STATE.ROUTES.insert(0, ('GET', re.compile(rf"/nodes/[^/]+/(qemu|lxc)/{query['vmid']}/status/current"), status))
+    front('GET', rf"/nodes/[^/]+/(qemu|lxc)/{query['vmid']}/status/current")(status)
     return True
 
 
@@ -264,7 +233,7 @@ def create(m, query, body):
             raise STATE.PveError(400, 'Parameter verification failed.', {k: 'property is not defined in schema' for k in unknown})
         if kind == 'lxc' and body.get('storage', 'local') == 'local':
             raise STATE.PveError(500, "storage 'local' does not support container directories")
-    return answer('POST', m, query, body)
+    return others('POST', m.string, query, body)
 
 
 VZDUMP = {'vmid', 'storage', 'mode', 'compress', 'remove', 'protected', 'notes-template', 'notification-mode', 'mailto',
@@ -278,20 +247,18 @@ def backup(m, query, body):
         raise STATE.PveError(400, 'Parameter verification failed.', {k: 'property is not defined in schema' for k in unknown})
     if body.get('notification-mode') == 'none' and not flag('bk_version').startswith('9.3'):
         raise STATE.PveError(400, 'Parameter verification failed.', {'notification-mode': "value 'none' does not have a value in the enumeration"})
-    return answer('POST', m, query, body)
+    return others('POST', m.string, query, body)
 
 
 # ---- 복제 ----
 @front('GET', r'/nodes/([^/]+)/lxc/(\d+)/snapshot')
 def ct_snapshots(m, query, body):
-    creating = next(fn for name, rx, fn in STATE.ROUTES if name == 'POST' and rx.fullmatch(m.string))
-    return creating.__globals__['SNAPSHOTS'].get(int(m.group(2)), [dict(name='current', description='You are here!')])
+    return SNAPSHOTS.get(int(m.group(2)), [dict(name='current', description='You are here!')])
 
 
 def _clone_nodes(guest, snapshot):
     """디스크를 볼 수 있는 노드. 없는 스냅숏이면 거절한다."""
-    path = f"/nodes/{guest['node']}/{guest['type']}/{guest['vmid']}/snapshot"
-    rows = ct_snapshots(re.fullmatch(r'/nodes/([^/]+)/lxc/(\d+)/snapshot', path), {}, {}) if guest['type'] == 'lxc' else answer('GET', re.fullmatch('.*', path), {}, {})
+    rows = answer('GET', f"/nodes/{guest['node']}/{guest['type']}/{guest['vmid']}/snapshot")
     if snapshot and snapshot not in {s['name'] for s in rows} - {'current'}:
         raise STATE.PveError(500, f"snapshot '{snapshot}' does not exist")
     return _node_names() if flag('bk_shared_disks') == str(guest['vmid']) else [guest['node']]
@@ -299,6 +266,8 @@ def _clone_nodes(guest, snapshot):
 
 @front('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/feature')
 def feature(m, query, body):
+    if query.get('feature') == 'snapshot':
+        return others('GET', m.string, query, body)
     guest, _ = _config(m.group(3))
     nodes = _clone_nodes(guest, query.get('snapname'))
     if guest['type'] == 'lxc':  # CT 는 저장소를 보지 않는다. 9.3 전에는 노드도 알리지 않는다
@@ -323,7 +292,7 @@ def clone(m, query, body):
             raise STATE.PveError(500, f"parameter '{key}' not allowed for linked clones")
     target, storage = body.get('target', node), body.get('storage')
     if target != node:
-        together = node_storages(re.fullmatch(r'/nodes/([^/]+)/storage', f'/nodes/{node}/storage'), {'target': target}, {})
+        together = answer('GET', f'/nodes/{node}/storage', {'target': target})
         if storage and storage not in {s['storage'] for s in together}:
             raise STATE.PveError(500, f"can't clone to non-shared storage '{storage}'")
         if target not in nodes and not (kind == 'lxc' and storage):
@@ -331,19 +300,18 @@ def clone(m, query, body):
             raise STATE.PveError(500, f"can't clone {name} to node '{target}' ({name} uses local storage)")
     if kind == 'lxc' and guest['status'] == 'running' and full and 'snapname' not in body:
         raise STATE.PveError(500, 'Full clone of a running container is only possible from a snapshot')
-    return answer('POST', m, query, body)
+    return others('POST', m.string, query, body)
 
 
 # ---- 이전 — 사전 확인의 이름이 VM 은 밑줄, CT 는 하이픈이다 ----
 @front('GET', r'/version')
 def version(m, query, body):
-    return {**answer('GET', m, query, body), **({'version': flag('bk_version')} if flag('bk_version') else {})}
+    return {**others('GET', m.string, query, body), **({'version': flag('bk_version')} if flag('bk_version') else {})}
 
 
 def _config(vmid):
     guest = next(g for g in STATE.GUESTS if str(g['vmid']) == str(vmid))
-    path = f"/nodes/{guest['node']}/{guest['type']}/{vmid}/config"
-    return guest, answer('GET', re.fullmatch(r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/config', path), {}, {})
+    return guest, others('GET', f"/nodes/{guest['node']}/{guest['type']}/{vmid}/config")
 
 
 CHECKS = {}  # vmid → /__fake/migrate 가 덧씌우는 답
@@ -373,7 +341,7 @@ def _migration_check(vmid):
 
 
 def _node_names():
-    return [n['node'] for n in answer('GET', re.fullmatch('/nodes', '/nodes'), {}, {})]
+    return [n['node'] for n in others('GET', '/nodes')]
 
 
 @front('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/migrate')
@@ -406,6 +374,5 @@ def migrate(m, query, body):
     if missing and 'targetstorage' not in body:
         raise STATE.PveError(500, f"storage '{missing[0]}' is not available on node '{body['target']}'")
     if flag('bk_ha') == vmid:  # HA 가 관리하면 부탁만 하고 끝난다
-        guests = next(fn for name, rx, fn in STATE.ROUTES if name == 'POST' and fn is not migrate and rx.fullmatch(m.string)).__globals__
-        return guests['start_task'](node, 'hamigrate', vmid)
-    return answer('POST', m, query, body)
+        return start_task(node, 'hamigrate', vmid)
+    return others('POST', m.string, query, body)

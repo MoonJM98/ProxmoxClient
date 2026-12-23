@@ -92,10 +92,10 @@ public sealed record TableAction
 
     public bool NeedsSelection { get; init; }
 
-    /// <summary>고른 행에 할 수 있는 작업인지(없으면 늘) — 안 되면 단추를 끈다. WPF 는 보지 않는다.</summary>
+    /// <summary>고른 행에 할 수 있는 작업인지(없으면 늘) — 안 되면 단추를 끈다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? AppliesTo { get; init; }
 
-    /// <summary>고르지 않고 하는 작업을 지금 할 수 있는지(없으면 늘) — 빈 자리가 없는 추가 등. WPF 는 보지 않는다.</summary>
+    /// <summary>고르지 않고 하는 작업을 지금 할 수 있는지(없으면 늘) — 빈 자리가 없는 추가 등.</summary>
     public Func<bool>? Enabled { get; init; }
 
     /// <summary><see cref="AppliesTo" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>

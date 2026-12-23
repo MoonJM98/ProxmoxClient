@@ -12,13 +12,6 @@ import re
 import time
 
 
-def front(method, pattern):
-    def deco(fn):
-        STATE.ROUTES.insert(0, (method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
 def flag(key):
     return STATE.STATE_FLAGS.get(key) == '1'
 
@@ -386,14 +379,11 @@ def replication_states(m, query, body):
 
 # ---------------------------------------------------------------- 서버 버전
 
-_version = next(fn for method, rx, fn in STATE.ROUTES if method == 'GET' and rx.pattern == '/version')
-
-
 @front('GET', r'/version')
 def version(m, query, body):
     """/__fake/set?pve_version=9.3.1 뒤에 버전을 다시 읽으면 그 버전 서버처럼 답한다."""
     chosen = STATE.STATE_FLAGS.get('pve_version')
-    return dict(version=chosen, release=chosen.rsplit('.', 1)[0], repoid='abcdef') if chosen else _version(m, query, body)
+    return dict(version=chosen, release=chosen.rsplit('.', 1)[0], repoid='abcdef') if chosen else answer('GET', m.string, query, body)
 
 
 # ---------------------------------------------------------------- 노드 상태
@@ -451,13 +441,10 @@ def _configured(files, handle):
     return next((r for repos in files.values() for r in repos if r['URIs'] == [uri] and r['Components'] == [component]), None)
 
 
-_updates = next(fn for method, pattern, fn in STATE.ROUTES if method == 'GET' and pattern.pattern == r'/nodes/([^/]+)/apt/update')
-
-
 @front('GET', r'/nodes/([^/]+)/apt/update')
 def updates(m, query, body):
     """새 커널은 새 패키지로 온다 — 지금 버전이 없다."""
-    return _updates(m, query, body) + [dict(
+    return answer('GET', m.string, query, body) + [dict(
         Package='proxmox-kernel-6.17.4-1-pve-signed', Version='6.17.4-1', Title='Proxmox Kernel Image (signed)',
         Origin='Proxmox', Priority='optional')]
 
@@ -499,13 +486,10 @@ def add_repository(m, query, body):
         files.setdefault(_sources(name), []).append(_repo(uri, 'trixie', component))
 
 
-_subscription = next(fn for method, rx, fn in STATE.ROUTES if method == 'GET' and rx.pattern.endswith('/subscription'))
-
-
 @front('GET', r'/nodes/([^/]+)/subscription')
 def subscription(m, query, body):
     if not flag('no_subscription'):
-        return _subscription(m, query, body)
+        return answer('GET', m.string, query, body)
     return dict(status='notfound', message='There is no subscription key', serverid='A1B2C3D4E5F6',
                 url='https://www.proxmox.com/en/proxmox-virtual-environment/pricing')
 

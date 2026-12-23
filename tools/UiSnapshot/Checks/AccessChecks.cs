@@ -505,10 +505,8 @@ public static class AccessChecks
             font.Text = first;
         }
 
-        string[] gone = ["ConsoleSettingsWindow_12", "ConsoleSettings_LocalCursor", "ConsoleSettings_ClipboardAuto"];
-        var left = gone.Select(L.T).Where(seen.Contains).ToList();
-        c.Check("콘솔 설정", "효과 없는 설정은 보이지 않음(터미널 탭은 PC·태블릿만)", $"남은 것 {left.Count}개 · 터미널 탭 {terminal}",
-            left.Count == 0 && seen.Contains(L.T("ConsoleSettingsWindow_03")) && terminal == c.Desktop);
+        c.Check("콘솔 설정", "터미널 탭은 PC·태블릿만", $"터미널 탭 {terminal}",
+            seen.Contains(L.T("ConsoleSettingsWindow_03")) && terminal == c.Desktop);
 
         ClickText(c, page, L.T("ConsoleSettings_TabVnc"));
         Click(c, page.GetVisualDescendants().OfType<CheckBox>().First(b => b.IsEffectivelyVisible)); // QEMU 확장 키 끄기

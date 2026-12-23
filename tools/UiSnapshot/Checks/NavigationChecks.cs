@@ -487,6 +487,7 @@ public static class NavigationChecks
     /// <summary>목록의 오른쪽 클릭 메뉴에서 바로 스냅숏을 찍고 백업한다 — 목록은 그대로 있다.</summary>
     private static async Task QuickActionsAsync(CheckContext c, MainViewModel main, object? home)
     {
+        c.Fake("no_snapshot=200");
         OpenRowMenu(c, 200);
         c.WaitFor(() => main.NoSnapshotReason is not null);
         c.Shot("nav-snapshot-locked");
@@ -565,6 +566,7 @@ public static class NavigationChecks
     /// <summary>휴대폰은 목록의 ⋯ 와 상세에서.</summary>
     private static async Task PhoneQuickActionsAsync(CheckContext c, object? home)
     {
+        c.Fake("no_snapshot=200");
         var sheet = GuestTasks.ShowMenuAsync(c.Session, Guest(c, 200));
         c.Pump(800);
         c.Shot("nav-snapshot-locked");

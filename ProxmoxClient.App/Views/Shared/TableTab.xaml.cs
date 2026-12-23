@@ -213,9 +213,16 @@ public partial class TableTab : UserControl
 
     private void UpdateActionState()
     {
-        var hasSelection = TableGrid.SelectedItem is TableRow;
-        foreach (var (button, action) in _actions)
-            button.IsEnabled = !_busy && (action is not { NeedsSelection: true } || hasSelection);
+        foreach (var (button, action) in _actions) button.IsEnabled = !_busy && (action is null || CanRun(action));
+    }
+
+    /// <summary>고른 행에 할 수 있는 작업인지.</summary>
+    private bool CanRun(TableAction action)
+    {
+        if (action.Enabled?.Invoke() == false) return false;
+
+        return !action.NeedsSelection ||
+               (TableGrid.SelectedItem is TableRow row && action.AppliesTo?.Invoke(row.Source) != false);
     }
 
     /// <summary>목록을 다시 읽는다 — 실패하면 상태줄에 오류를 두고 false.</summary>
@@ -243,6 +250,7 @@ public partial class TableTab : UserControl
         finally
         {
             SetBusy(false);
+            await ShowBannerAsync();
         }
     }
 

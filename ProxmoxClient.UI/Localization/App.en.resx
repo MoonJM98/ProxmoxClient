@@ -90,9 +90,6 @@
     <data name="MainWindow_07" xml:space="preserve">
     <value>Storage</value>
   </data>
-    <data name="MainWindow_08" xml:space="preserve">
-    <value>Select a VM/CT below to see its details and graphs.</value>
-  </data>
     <data name="MainWindow_09" xml:space="preserve">
     <value>Console</value>
   </data>
@@ -108,20 +105,8 @@
     <data name="MainWindow_13" xml:space="preserve">
     <value>Hibernate</value>
   </data>
-    <data name="MainWindow_14" xml:space="preserve">
-    <value>Clone...</value>
-  </data>
-    <data name="MainWindow_15" xml:space="preserve">
-    <value>Backup...</value>
-  </data>
-    <data name="MainWindow_16" xml:space="preserve">
-    <value>Firewall...</value>
-  </data>
     <data name="MainWindow_17" xml:space="preserve">
     <value> · Node </value>
-  </data>
-    <data name="MainWindow_18" xml:space="preserve">
-    <value> cores</value>
   </data>
     <data name="MainWindow_19" xml:space="preserve">
     <value>Memory</value>
@@ -159,9 +144,6 @@
     <data name="MainWindow_30" xml:space="preserve">
     <value>New guest</value>
   </data>
-    <data name="MainWindow_31" xml:space="preserve">
-    <value>Guests</value>
-  </data>
     <data name="MainWindow_32" xml:space="preserve">
     <value></value>
   </data>
@@ -173,15 +155,6 @@
   </data>
     <data name="MainWindow_35" xml:space="preserve">
     <value>Shut down</value>
-  </data>
-    <data name="MainWindow_36" xml:space="preserve">
-    <value>Force stop</value>
-  </data>
-    <data name="MainWindow_37" xml:space="preserve">
-    <value>Snapshots...</value>
-  </data>
-    <data name="MainWindow_38" xml:space="preserve">
-    <value>Settings...</value>
   </data>
     <data name="MainWindow_39" xml:space="preserve">
     <value>Type</value>
@@ -198,23 +171,11 @@
     <data name="MainWindow_43" xml:space="preserve">
     <value>Template</value>
   </data>
-    <data name="MainWindow_44" xml:space="preserve">
-    <value> · Cores </value>
-  </data>
-    <data name="MainWindow_45" xml:space="preserve">
-    <value>Memory </value>
-  </data>
     <data name="MainWindow_46" xml:space="preserve">
     <value>Kernel</value>
   </data>
     <data name="MainWindow_47" xml:space="preserve">
     <value>CPU cores</value>
-  </data>
-    <data name="MainWindow_52" xml:space="preserve">
-    <value>Node graphs (RRD)</value>
-  </data>
-    <data name="MainWindow_53" xml:space="preserve">
-    <value>Range:</value>
   </data>
     <data name="MainWindow_54" xml:space="preserve">
     <value>Type</value>
@@ -224,12 +185,6 @@
   </data>
     <data name="MainWindow_56" xml:space="preserve">
     <value>Usage</value>
-  </data>
-    <data name="MainWindow_57" xml:space="preserve">
-    <value>Used</value>
-  </data>
-    <data name="MainWindow_58" xml:space="preserve">
-    <value>Total</value>
   </data>
     <data name="MainWindow_59" xml:space="preserve">
     <value>Target</value>
@@ -369,12 +324,6 @@
     <data name="ConsoleSettingsWindow_11" xml:space="preserve">
     <value>Use QEMU extended key events (recommended)</value>
   </data>
-    <data name="ConsoleSettingsWindow_12" xml:space="preserve">
-    <value>Screen scaling</value>
-  </data>
-    <data name="ConsoleSettingsWindow_13" xml:space="preserve">
-    <value>Smooth downscaling in Fit mode (less text blur)</value>
-  </data>
     <data name="ConsoleSettingsWindow_14" xml:space="preserve">
     <value>Terminal (CT)</value>
   </data>
@@ -392,9 +341,6 @@
   </data>
     <data name="ConsoleWindow_01" xml:space="preserve">
     <value>Force stop</value>
-  </data>
-    <data name="ConsoleWindow_02" xml:space="preserve">
-    <value>Reconnect</value>
   </data>
     <data name="ConsoleWindow_03" xml:space="preserve">
     <value>Send clipboard</value>
@@ -900,20 +846,8 @@ Detailed log: {1}</value>
     <data name="MainViewModel_M07" xml:space="preserve">
     <value>Refresh failed: {0}</value>
   </data>
-    <data name="MainViewModel_M08" xml:space="preserve">
-    <value>{0} {1}({2}) {3} request sent</value>
-  </data>
     <data name="MainViewModel_M09" xml:space="preserve">
     <value>{0} failed: {1}</value>
-  </data>
-    <data name="MainViewModel_M10" xml:space="preserve">
-    <value>Task finished: {0} {1}</value>
-  </data>
-    <data name="MainViewModel_M11" xml:space="preserve">
-    <value>Task failed: {0} {1} - {2}</value>
-  </data>
-    <data name="MainViewModel_M12" xml:space="preserve">
-    <value>Could not track the task: {0}</value>
   </data>
     <data name="MainViewModel_M13" xml:space="preserve">
     <value>The VPN tunnel is connected.</value>
@@ -1090,9 +1024,6 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <data name="LoginWindow_M06" xml:space="preserve">
     <value>Enter your user name and password.</value>
   </data>
-    <data name="LoginWindow_M07" xml:space="preserve">
-    <value>Select a realm.</value>
-  </data>
     <data name="LoginWindow_M08" xml:space="preserve">
     <value>This server needs a VPN tunnel. The connection continues on the main screen.</value>
   </data>
@@ -1174,9 +1105,6 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <data name="ServerManagerWindow_M06" xml:space="preserve">
     <value>Deleted: {0}</value>
   </data>
-    <data name="TerminalWindow_M01" xml:space="preserve">
-    <value>Connected - use the toolbar buttons to copy and paste (Ctrl+C is passed to the shell)</value>
-  </data>
     <data name="TerminalWindow_M02" xml:space="preserve">
     <value>Select the text to copy first — drag, or press and hold.</value>
   </data>
@@ -1226,9 +1154,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
     <data name="VirtViewerSetupWindow_M11" xml:space="preserve">
     <value>Preparing the installer...</value>
-  </data>
-    <data name="MainWindow_Snapshots" xml:space="preserve">
-    <value>Snapshots</value>
   </data>
     <data name="MainWindow_NodeList" xml:space="preserve">
     <value>Cluster nodes</value>
@@ -1559,9 +1484,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcTab_Pools" xml:space="preserve">
     <value>Pools</value>
-  </data>
-  <data name="DcTasks_Hint" xml:space="preserve">
-    <value>Recent tasks across the cluster.</value>
   </data>
   <data name="DcSummary_Hint" xml:space="preserve">
     <value>Status of the cluster and its nodes.</value>
@@ -3444,9 +3366,6 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   <data name="StorageWindow_Title" xml:space="preserve">
     <value>Storage {0} ({1})</value>
   </data>
-  <data name="StorageSummary_Total" xml:space="preserve">
-    <value>Total</value>
-  </data>
   <data name="StorageContent_Iso" xml:space="preserve">
     <value>ISO images</value>
   </data>
@@ -4791,9 +4710,6 @@ Add one to set the user, password and network.</value>
   <data name="CephGate_NotInstalledUser" xml:space="preserve">
     <value>Ceph is not installed. Log in as root to install.</value>
   </data>
-  <data name="GuestPower_ShutdownNeedsRunning" xml:space="preserve">
-    <value>{0} is not running - if paused, resume or force stop it from ▾.</value>
-  </data>
   <data name="Console_SpecialKeys" xml:space="preserve">
     <value>Special keys</value>
   </data>
@@ -4811,12 +4727,6 @@ Add one to set the user, password and network.</value>
   </data>
   <data name="ConsoleSettings_Clipboard" xml:space="preserve">
     <value>Clipboard</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardAuto" xml:space="preserve">
-    <value>Sync automatically (on window switch)</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardHint" xml:space="preserve">
-    <value>Works only when the VM uses the VNC clipboard (display clipboard=vnc, spice-vdagent in the guest). Returning to the console sends the PC clipboard to the guest; leaving it brings the guest clipboard to the PC.</value>
   </data>
   <data name="Console_ModifiersHint" xml:space="preserve">
     <value>Modifier keys held in the guest - from Special keys or the keyboard</value>
@@ -4847,9 +4757,6 @@ Add one to set the user, password and network.</value>
   </data>
   <data name="ConsoleSettings_RdpResolutionHint" xml:space="preserve">
     <value>In Fit mode, resizing the console window also changes the guest resolution. When off, the guest resolution stays and is scaled to the window.</value>
-  </data>
-  <data name="ConsoleSettings_RdpCursorHint" xml:space="preserve">
-    <value>The RDP server always sends the guest cursor shape, so 'PC cursor only' shows a single lag-free cursor. 'Both' also shows the PC arrow.</value>
   </data>
   <data name="Console_KindRdp" xml:space="preserve">
     <value>Graphical console (RDP)</value>
@@ -5782,12 +5689,6 @@ Overwrite them?</value>
   <data name="HwDisk_TargetGuest" xml:space="preserve">
     <value>Target Guest</value>
   </data>
-  <data name="HwDisk_TargetId" xml:space="preserve">
-    <value>Target Device ID</value>
-  </data>
-  <data name="HwDisk_TargetIdHint" xml:space="preserve">
-    <value>Device number on the target VM (0 or more); must be free.</value>
-  </data>
   <data name="HwDisk_SizeIncrement" xml:space="preserve">
     <value>Size Increment (GiB)</value>
   </data>
@@ -6603,24 +6504,6 @@ Overwrite them?</value>
   </data>
   <data name="Wz_NoOnlineNode" xml:space="preserve">
     <value>No online node.</value>
-  </data>
-  <data name="ConsoleSettings_LocalCursor" xml:space="preserve">
-    <value>Cursor display</value>
-  </data>
-  <data name="ConsoleSettings_LocalCursorHint" xml:space="preserve">
-    <value>Both: shows the PC arrow and the guest cursor. PC cursor only: guests that send a cursor shape (VirtIO-GPU, QXL, …) get it as a lag-free PC cursor; otherwise (standard VGA, …) an arrow or dot is used - the cursor the guest draws on screen stays visible too.</value>
-  </data>
-  <data name="ConsoleSettings_CursorArrow" xml:space="preserve">
-    <value>PC cursor only (arrow fallback)</value>
-  </data>
-  <data name="ConsoleSettings_CursorDot" xml:space="preserve">
-    <value>PC cursor only (dot fallback)</value>
-  </data>
-  <data name="ConsoleSettings_CursorHidden" xml:space="preserve">
-    <value>Guest cursor only (hide PC cursor)</value>
-  </data>
-  <data name="ConsoleSettings_CursorBoth" xml:space="preserve">
-    <value>Show both (PC arrow + guest cursor)</value>
   </data>
   <data name="DcOpt_AllowNone" xml:space="preserve">
     <value>none - users cannot set tags</value>

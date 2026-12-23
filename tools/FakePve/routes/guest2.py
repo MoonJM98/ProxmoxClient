@@ -10,7 +10,7 @@ import math, time
 
 def zz(name):
     """맨 뒤에 읽히는 zz_guest.py 의 것 — 요청을 받을 때 찾는다."""
-    return next(fn for _, rx, fn in STATE.ROUTES if rx.fullmatch('/__fake/requests')).__globals__[name]
+    return shared('GET', '/__fake/requests', name)
 
 
 OTHERS = {
@@ -43,7 +43,7 @@ def change_config(m, query, body):
         if key.startswith(('scsi', 'virtio', 'sata', 'ide')) and 'media=cdrom' not in config.get(key, 'media=cdrom'):
             slot = next(f'unused{i}' for i in range(256) if f'unused{i}' not in config)
             config[slot] = config[key].split(',')[0]
-    return zz('set_config')(m, query, body)
+    return answer('PUT', m.string, query, body)
 
 
 @route('GET', r'/__fake/add-guest')

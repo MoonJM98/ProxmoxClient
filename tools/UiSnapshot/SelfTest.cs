@@ -24,7 +24,7 @@ internal static class SelfTest
                     new TableColumn { Key = "starttime", HeaderKey = "Task_Start", Width = 160, Format = TableFormats.EpochDate },
                     new TableColumn { Key = "status", HeaderKey = "Task_Status", Width = 0 }
                 ],
-                "DcTasks_Hint",
+                "Tables_TasksHint",
                 [
                     new TableAction
                     {

@@ -118,7 +118,6 @@ def cluster_options(m, query, body):
         'bwlimit': 'migration=102400,clone=51200',
         'max_workers': 4,
         'next-id': {'lower': 100, 'upper': 100000},
-        'tag-style': {'shape': 'circle', 'ordering': 'config'},
         'user-tag-access': {'user-allow': 'list', 'user-allow-list': 'ops;dev'},
         'registered-tags': ['prod', 'web'],
         'webauthn': {'rp': 'PVE Lab', 'origin': 'https://pve1.lab.example:8006', 'id': 'pve1.lab.example'},

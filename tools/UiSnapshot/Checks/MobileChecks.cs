@@ -208,7 +208,7 @@ public static class MobileChecks
     {
         string[] keys =
         [
-            "Sftp_PasswordLong", "Sftp_PassphraseLong", "SshSetup_PassphraseHint", "SshSetup_GenerationHint", "CtNet_Hint", "FileRestore_Hint", "DcFirewall_IpSetsHint",
+            "Sftp_PasswordLong", "Sftp_PassphraseLong", "SshSetup_PassphraseHint", "SshSetup_GenerationHint", "Gs_CtNetHint", "FileRestore_Hint", "DcFirewall_IpSetsHint",
             "DcSearch_Hint", "OptionsTab_Hint", "Tables_TasksHint", "GuestFiles_Upload", "TerminalWindow_M02"
         ];
         string[] foreign = c.Desktop ? ["Windows"] : ["Windows", "PC", "두 번 누", "두 번 눌", "끌어다", "마우스", "Ctrl+", "ouble-click", "drag files", "mouse"];
@@ -321,7 +321,7 @@ public static class MobileChecks
         await BackAsync(c);
     }
 
-    /// <summary>꺼진 작업의 다음 실행, 휴대폰 카드의 '보호됨'·'연결 끊김' 칩(PC 는 열의 체크 표시 그대로, 줄도 흐려지지 않는다).</summary>
+    /// <summary>꺼진 작업의 다음 실행, '보호됨'(PC 도 글로), 휴대폰 카드의 '연결 끊김' 칩(PC 는 열의 체크 표시 그대로).</summary>
     private static async Task Chips(CheckContext c, object? home)
     {
         await OpenDatacenterAsync(c, "GuestTab_Backup");
@@ -333,21 +333,21 @@ public static class MobileChecks
         await HomeAsync(c, home);
 
         await OpenStorageAsync(c, "local", "GuestTab_Backup");
-        await Chip("vzdump-qemu-100-2026_11_03", "vzdump-lxc-200-2026_11_04", L.T("Mb_Protected"), "chips-storage-backups");
+        await Chip("vzdump-qemu-100-2026_11_03", "vzdump-lxc-200-2026_11_04", L.T("Bk_Protected"), "chips-storage-backups", c.Desktop);
         await OpenAsync(c, 100, "backup");
-        await Chip("web-01 주간", "nas (pve2)", L.T("Mb_Protected"), "chips-guest-backups");
+        await Chip("web-01 주간", "nas (pve2)", L.T("Bk_Protected"), "chips-guest-backups", c.Desktop);
         FakeConfig(c, 200, "net1=name=eth1,bridge=vmbr1,ip=dhcp,link_down=1");
         await OpenAsync(c, 200, "network");
         await Chip("eth1", "eth0", L.T("Main2_Lost"), "chips-ct-network");
 
-        async Task Chip(string marked, string plain, string chip, string shot)
+        async Task Chip(string marked, string plain, string chip, string shot, bool onDesktop = false)
         {
             c.WaitFor(() => RowTexts(c).Any(text => text.Contains(marked)), 3000);
             c.Shot(shot);
             var (with, without) = (RowTexts(c).First(text => text.Contains(marked)), RowTexts(c).First(text => text.Contains(plain)));
             var dimmed = Visible<DataGridRow>(c).Count(row => row.Classes.Contains("off"));
-            c.Check($"칩 '{chip}'", $"휴대폰은 {marked} 에만, PC 는 흐린 줄 없음", $"{with} / {without} · 흐림 {dimmed}",
-                with.Contains(chip) != c.Desktop && !without.Contains(chip) && !without.Contains(L.T("Common_Disabled")) && dimmed == 0);
+            c.Check($"'{chip}'", $"{marked} 에만, 흐린 줄 없음", $"{with} / {without} · 흐림 {dimmed}",
+                with.Contains(chip) == (onDesktop || !c.Desktop) && !without.Contains(chip) && !without.Contains(L.T("Common_Disabled")) && dimmed == 0);
             await HomeAsync(c, home);
         }
     }
@@ -646,12 +646,12 @@ public static class MobileChecks
             ("DcTab_Permissions", null, [$"devs PVEVMUser /vms/100 · {L.T("Mb_AclGroup")} · {L.T("Mb_AclHere")}", $"root@pam Administrator / · {L.T("Mb_AclUser")}"]),
             ("DcTab_Roles", null, [L.T("Mb_PrivCount", 0)]),
             ("DcTab_Realms", null, [$"LDAP · {L.T("Mb_TfaRequired", "TOTP")}"]),
-            ("DcTab_Tfa", null, [$"alice@pve {L.T("Common_Enabled")} {L.T("Tfa_KindRecovery")} · {L.T("DcTfa_Created")} 20"]),
+            ("DcTab_Tfa", null, [$"alice@pve {L.T("Common_Enabled")} {L.T("DcTfa_RecoveryTitle")} · {L.T("DcTfa_Created")} 20"]),
             ("DcTab_Mappings", null, [L.T("Mb_AndMore", "pve1 0000:01:00.0", 1)]),
-            ("DcTab_Notifications", null, [$"{L.T("Mb_MailSendmail")} · {L.T("Mb_OriginUser")}", $"{L.T("Mb_MailSendmail")} · {L.T("Table_BuiltIn")}"]),
+            ("DcTab_Notifications", null, [$"{L.T("Mb_MailSendmail")} · {L.T("Dc2_Origin_user-created")}", $"{L.T("Mb_MailSendmail")} · {L.T("Dc2_Origin_builtin")}"]),
             ("GuestTab_Firewall", null, [$"#0 ACCEPT · {L.T("Mb_FwIn")}", $"{L.T("Mb_FwFrom", "10.0.0.0/8")} · SSH · tcp/22",
                 $"{L.T("Mb_FwFrom", "+trusted")} → {L.T("Mb_FwTo", "10.0.0.0/8")} · tcp/25", $"#4 {L.T("FwRule_SecurityGroup")} web"]),
-            ("DcTab_Ha", "DcTab_HaRules", [L.T("Mb_HaNodesOnly", "pve1, pve2"), $"vm:100, vm:101 · {L.T("DcHaRules_Apart")}"]),
+            ("DcTab_Ha", "DcTab_HaRules", [$"{L.T("Dc2_NodesPrefer")} · vm:100 · pve1:2, pve2:1", $"{L.T("DcHaRules_Apart")} · vm:100, vm:101"]),
             ("DcTab_Sdn", "DcSdn_Vnets", [$"{L.T("DcSdn_Zone")} prod · {L.T("DcSdn_Tag")} 100"]),
             ("DcTab_Storage", null, [$"{L.T("StorageType_Dir")} · {L.T("StorageContent_Iso")}"]),
             ("GuestTab_Backup", null, [$"21:00 · {L.T("Table_NextRun")} 20"]),
@@ -668,7 +668,7 @@ public static class MobileChecks
 
         c.Fake("cards=0");
         await OpenNodeAsync(c, "pve1", "NodeTab_Network");
-        await Read("NodeTab_Network", $"{L.T("Mb_NetBridge")} · {L.T("Mb_NetPorts")} eno2");
+        await Read("NodeTab_Network", $"{L.T("Nh_IfaceBridge")} · {L.T("Table_Ports")} eno2");
         await OpenNodeAsync(c, "pve1", "NodeTab_Subscription");
         await Read("NodeTab_Subscription", $"{L.T("NodeSubscription_Level")} Community", $"{L.T("NodeSubscription_CheckTime")} 20");
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");

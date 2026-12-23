@@ -14,7 +14,6 @@
 import copy
 import hashlib
 import json
-import re
 import time
 
 _STALE = 'detected modified configuration - file changed by other user? Try again.\n'
@@ -36,19 +35,11 @@ def check(sent, data):
         raise STATE.PveError(500, _STALE)
 
 
-def after(fn, method, path):
-    """이 함수 다음으로 같은 경로에 답하는 함수 — 다른 파일의 답을 조금만 바꿀 때."""
-    rest = STATE.ROUTES[next(i for i, r in enumerate(STATE.ROUTES) if r[2] is fn) + 1:]
-    return next(f for name, rx, f in rest if name == method and rx.fullmatch(path))
-
-
+@front('GET', r'/version')
 def version(m, query, body):
-    found = after(version, 'GET', '/version')(m, query, body)
+    found = answer('GET', m.string, query, body)
     number = flag('version')
     return dict(found, version=number, release=number.rpartition('.')[0]) if number else found
-
-
-STATE.ROUTES.insert(0, ('GET', re.compile(r'/version'), version))
 
 # ---------------------------------------------------------------- 방화벽(노드 pve2 · 게스트 101 · VNet)
 _FW = r'(/nodes/pve2/firewall|/nodes/\w+/qemu/101/firewall|/cluster/sdn/vnets/\w+/firewall)'
@@ -151,14 +142,14 @@ def users(m, query, body):
     more = {'root@pam': dict(keys='ccccccbcgujh'), 'alice@pve': dict(keys='x'), 'bob@pve': {'keys': 'x', 'totp-locked': 1}}
     if query.get('full') == '1':
         more['alice@pve']['tokens'] = [dict(tokenid='ci', privsep=1, expire=0, comment='CI 배포'), dict(tokenid='monitor', privsep=0, expire=0)]
-    rows = [dict(r, **more.get(r['userid'], {})) for r in after(users, 'GET', '/access/users')(m, query, body)]
+    rows = [dict(r, **more.get(r['userid'], {})) for r in answer('GET', m.string, query, body)]
     return rows + [{'userid': 'carol@corp-ldap', 'enable': 1, 'expire': 0, 'firstname': 'Carol', 'lastname': 'Park', 'keys': 'x!oath',
                     'email': 'carol@example.com', 'groups': 'devs', 'comment': '', 'tfa-locked-until': int(time.time()) + 3600}]
 
 
 @route('GET', r'/access/users/([^/]+)')
 def user(m, query, body):
-    return next((u for u in users(m, query, body) if u['userid'] == m[1]), None) or after(user, 'GET', m.string)(m, query, body)
+    return next((u for u in answer('GET', '/access/users', query) if u['userid'] == m[1]), None) or answer('GET', m.string, query, body)
 
 
 # 실서버(9.2)의 이름들 — 관리자 역할은 모두 가진다
@@ -174,7 +165,7 @@ _PRIVILEGES = (
 @route('GET', r'/access/roles')
 def roles(m, query, body):
     return [dict(r, privs=','.join(_PRIVILEGES if r['roleid'] == 'Administrator' else r['privs'].split()))
-            for r in after(roles, 'GET', '/access/roles')(m, query, body)]
+            for r in answer('GET', m.string, query, body)]
 
 
 @route('GET', r'/access/permissions')
@@ -189,18 +180,18 @@ def permissions(m, query, body):
         return {**{path: dict(audit) for path in paths}, '/vms/100': dict(audit, **operate)}
     if flag('privs'):
         return {'/': {privilege: 1 for privilege in flag('privs').split(',')}}
-    return after(permissions, 'GET', '/access/permissions')(m, query, body)
+    return answer('GET', m.string, query, body)
 
 
 @route('GET', r'/access/tfa')
 def tfa(m, query, body):
-    return [dict(u, **{'totp-locked': 1}) if u['userid'] == 'bob@pve' else u for u in after(tfa, 'GET', '/access/tfa')(m, query, body)]
+    return [dict(u, **{'totp-locked': 1}) if u['userid'] == 'bob@pve' else u for u in answer('GET', m.string, query, body)]
 
 
 # ---------------------------------------------------------------- 인증 영역
 @route('GET', r'/access/domains')
 def domains(m, query, body):
-    rows = after(domains, 'GET', '/access/domains')(m, query, body)
+    rows = answer('GET', m.string, query, body)
     return rows + [dict(realm='old-ldap', type='ldap', comment='옛 방식(secure)')] * (flag('old_realm') == '1')
 
 
@@ -245,13 +236,13 @@ def realm_sync_log(m, query, body):
 # ---------------------------------------------------------------- 목록에 없는 값이 든 설정
 @route('GET', r'/cluster/backup/([^/]+)')
 def backup_job(m, query, body):
-    job = after(backup_job, 'GET', m[0])(m, query, body)
+    job = answer('GET', m.string, query, body)
     return dict(job, storage='archive') if flag('odd_values') == '1' else job
 
 
 @route('GET', r'/cluster/options')
 def cluster_options(m, query, body):
-    options = after(cluster_options, 'GET', '/cluster/options')(m, query, body)
+    options = answer('GET', m.string, query, body)
     if flag('token_policy') == 'short':
         options = dict(options, **{'token-policy': {'max-lifetime': 3600}})
     elif flag('token_policy'):
@@ -264,7 +255,7 @@ def cluster_options(m, query, body):
 def tokens(m, query, body):
     if flag('tokens_denied') == '1':
         raise STATE.PveError(403, 'Permission check failed')
-    rows = after(tokens, 'GET', m.string)(m, query, body)
+    rows = answer('GET', m.string, query, body)
     return [dict(r, expire=int(time.time()) + 10 * 86400) if r['expire'] else r for r in rows] if flag('token_policy') else rows
 
 
@@ -447,5 +438,5 @@ class Changed(list):
 
 @route('GET', r'/nodes/(\w+)/network')
 def node_network(m, query, body):
-    rows = after(node_network, 'GET', m[0])(m, query, body)
+    rows = answer('GET', m.string, query, body)
     return Changed(rows) if flag('net_pending') == m[1] else rows

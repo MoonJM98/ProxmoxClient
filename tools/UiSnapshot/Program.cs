@@ -944,11 +944,11 @@ if (target == "manage")
         if (AppServices.Dialogs.Sheet is ProxmoxClient.UI.Views.Shared.RowDetailSheet rowSheet)
         {
             Shot("row-detail-sheet");
-            // 목록 카드는 요약만 — 상세 시트에는 표의 모든 열이 빠짐없이 나와야 한다
+            // 목록 카드는 요약만 — 상세 시트에는 표의 열이 빠짐없이 나와야 한다(드물게 쓰는 칸은 값이 있을 때만)
             var texts = rowSheet.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToHashSet();
             string[] headers = ["FirewallWindow_06", "FirewallWindow_05", "FirewallWindow_07", "FirewallWindow_08",
-                "FirewallWindow_09", "FwRule_Iface", "FirewallWindow_10", "FirewallWindow_12", "FwRule_SourcePort",
-                "FwRule_Dest", "Sec_DestPort", "FwRule_Log", "FirewallWindow_13"];
+                "FirewallWindow_09", "FirewallWindow_10", "FirewallWindow_12", "FwRule_Dest", "Sec_DestPort", "FwRule_Log",
+                "FirewallWindow_13"];
             var missing = headers.Where(h => !texts.Contains(L.T(h))).ToList();
             ManageCheck("row-sheet-all-columns", missing.Count == 0, "빠진 열: " + string.Join(",", missing));
         }

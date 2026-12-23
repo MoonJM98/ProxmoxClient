@@ -16,15 +16,10 @@ _POOLS = {'prod': (100, 200), 'dev': (102,)}
 _EXTRA = []
 
 
-# 전체 목록에 줄을 더한다 — 앞에 끼운 resources(desktop_main.py)가 이 경로를 찾아 부른다
-def _with_extra(inner):
-    def rows(m, query, body):
-        return inner(m, query, body) + [r for r in _EXTRA if query.get('type', r['type']) == r['type']]
-    return rows
-
-
-_at = next(i for i, route_ in enumerate(STATE.ROUTES) if route_[2].__name__ == 'cluster_resources')
-STATE.ROUTES[_at] = (*STATE.ROUTES[_at][:2], _with_extra(STATE.ROUTES[_at][2]))
+# 전체 목록에 줄을 더한다
+@front('GET', r'/cluster/resources')
+def resources(m, query, body):
+    return answer('GET', m.string, query, body) + [r for r in _EXTRA if query.get('type', r['type']) == r['type']]
 
 
 def _guest(vmid):
@@ -65,47 +60,6 @@ def main2(m, query, body):
                 _EXTRA.append(dict(id='/pool/' + pool, type='pool', pool=pool, status='ok'))
                 for vmid in members: _guest(vmid)['pool'] = pool
     return True
-
-
-# 스냅숏을 찍을 수 있는 구성인가 — CT 200 은 스냅숏을 모르는 저장소에 있다
-@route('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/feature')
-def feature(m, query, body):
-    return dict(hasFeature=0 if m.group(3) == '200' else 1, nodes=['pve1', 'pve2'])
-
-
-# 풀의 구성원(8.1 부터는 /pools?poolid=)
-def _pool_members(inner):
-    def pools(m, query, body):
-        if 'poolid' not in query: return inner(m, query, body)
-        return [dict(p, members=[g for g in STATE.GUESTS if g['vmid'] in _POOLS.get(p['poolid'], ())])
-                for p in inner(m, {}, body) if p['poolid'] == query['poolid']]
-    return pools
-
-
-_at = next(i for i, route_ in enumerate(STATE.ROUTES) if route_[0] == 'GET' and route_[1].fullmatch('/pools'))
-STATE.ROUTES[_at] = (*STATE.ROUTES[_at][:2], _pool_members(STATE.ROUTES[_at][2]))
-
-
-# 데이터센터의 태그 모양 — 처음에는 정하지 않은 것으로(서버 기본값), PUT 으로 바꾸면 그 값으로
-_TAG_STYLE = {}
-
-
-def _with_tag_style(inner):
-    def options(m, query, body):
-        return {**inner(m, query, body), 'tag-style': _TAG_STYLE}
-    return options
-
-
-_at = next(i for i, route_ in enumerate(STATE.ROUTES) if route_[0] == 'GET' and route_[1].fullmatch('/cluster/options'))
-STATE.ROUTES[_at] = (*STATE.ROUTES[_at][:2], _with_tag_style(STATE.ROUTES[_at][2]))
-
-
-@route('PUT', r'/cluster/options')
-def put_options(m, query, body):
-    if 'tag-style' in body:
-        _TAG_STYLE.clear()
-        _TAG_STYLE.update(part.split('=', 1) for part in body['tag-style'].split(','))
-    if 'tag-style' in body.get('delete', '').split(','): _TAG_STYLE.clear()
 
 
 def _powered(vmid, action):

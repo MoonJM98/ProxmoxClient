@@ -23,17 +23,39 @@ for i,(n,t,v,st) in enumerate([('pve1','qmstart','100','OK'),('pve2','vzdump','2
 PENDING={}
 ON_POWER=[] # 전원 작업이 성공하면 부른다(vmid, 동작) — 라우트 파일이 넣는다
 SNAPS={100:[dict(name='before-upgrade',description='apt full-upgrade 전',snaptime=now-86400*2,vmstate=0,parent=None),dict(name='current',description='You are here!',digest='x')]}
-# ---- 확장 경로: routes/*.py 가 route(method, regex)(handler) 로 등록한다 ----
+# ---- 확장 경로: routes/*.py 가 route(method, regex)(handler) 로 등록한다. 같은 경로는 목록에서 먼저 맞는 것이 답한다 ----
 ROUTES=[]
 def route(method, pattern):
     def deco(fn):
         ROUTES.append((method, re.compile(pattern), fn)); return fn
     return deco
+def front(method, pattern):
+    """route 와 같지만 다른 파일보다 먼저 답한다 — 답을 조금만 바꾸려면 안에서 answer(method, m.string, query, body) 를 부른다."""
+    def deco(fn):
+        ROUTES.insert(0, (method, re.compile(pattern), fn)); return fn
+    return deco
+_ANSWERING=threading.local()
+def answer(method, path, query=None, body=None, skip=lambda fn: False):
+    """그 경로의 답. 처리기가 제 경로를 물으면 이미 답하는 중인 것은 건너뛰어 다음 처리기의 답이 된다."""
+    calls=_ANSWERING.__dict__.setdefault('calls',[])
+    for name, rx, fn in list(ROUTES):
+        call=(fn, method, path)
+        m=rx.fullmatch(path) if name==method and call not in calls and not skip(fn) else None
+        if m:
+            calls.append(call)
+            try: return fn(m, {} if query is None else query, {} if body is None else body)
+            finally: calls.remove(call)
+    raise PveError(501, f"Method '{method} {path}' not implemented")
+def shared(method, path, name):
+    """그 경로에 답하는 파일의 전역 값 — 다른 파일의 자료를 함께 쓸 때."""
+    return next(fn for kind, rx, fn in ROUTES if kind==method and rx.fullmatch(path)).__globals__[name]
 def load_routes():
     here=os.path.dirname(os.path.abspath(__file__))
     for path in sorted(glob.glob(os.path.join(here,'routes','*.py'))):
         spec=importlib.util.spec_from_file_location('route_'+os.path.basename(path)[:-3], path)
-        mod=importlib.util.module_from_spec(spec); mod.route=route; mod.STATE=sys.modules[__name__]; spec.loader.exec_module(mod)
+        mod=importlib.util.module_from_spec(spec); mod.STATE=sys.modules[__name__]
+        mod.route, mod.front, mod.answer, mod.shared = route, front, answer, shared
+        spec.loader.exec_module(mod)
 STATE_FLAGS={}
 class Status(tuple):
     """경로 처리기가 오류 상태로 답할 때: return STATE.Status(403, None)"""
@@ -47,17 +69,13 @@ class PveError(Exception):
     def __init__(self, code, message, errors=None): super().__init__(message); self.code=code; self.message=message; self.errors=errors
 class H(BaseHTTPRequestHandler):
     def ext(self, method, path, body=None):
-        for m, rx, fn in ROUTES:
-            if m==method:
-                mm=rx.fullmatch(path)
-                if mm:
-                    q={k:v[0] for k,v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
-                    try: r=fn(mm, q, body or {})
-                    except PveError as e: self.send_error_json(e.code, e.message, e.errors); return True
-                    if isinstance(r, Status): self.send(r[1], r[0])
-                    else: self.send(r)
-                    return True
-        return False
+        if not any(name==method and rx.fullmatch(path) for name, rx, _ in ROUTES): return False
+        q={k:v[0] for k,v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
+        try: r=answer(method, path, q, body)
+        except PveError as e: self.send_error_json(e.code, e.message, e.errors); return True
+        if isinstance(r, Status): self.send(r[1], r[0])
+        else: self.send(r)
+        return True
     def log_message(self, fmt, *a): sys.stderr.write("REQ %.3f %s\n"%(time.time()%1000, fmt%a))
     def send_response(self, code, message=None):
         super().send_response(code, message)

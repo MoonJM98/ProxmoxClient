@@ -58,7 +58,7 @@ internal static class ViewSpecs
     public static TableTab Build(TableSpec spec)
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
-            spec.Open is { } open ? (row, owner) => open(row, owner) : null);
+            spec.Open is { } open ? (row, owner) => open(row, owner) : null) { Banner = spec.Banner };
     }
 
     public static UIElement Build(ViewSpec spec)
