@@ -62,7 +62,7 @@
     <value>올리기를 누르면 고른 파일을 지금 폴더로 올립니다.</value>
   </data>
   <data name="Con_TerminalState_Mac" xml:space="preserve">
-    <value>연결됨 · 복사 ⌘C · 붙여넣기 ⌘V (Ctrl+C 는 셸로 갑니다)</value>
+    <value>연결됨 · 복사 ⌘C · 붙여넣기 ⌘V(그림·파일도)</value>
   </data>
   <data name="Main2_SearchHint_Mac" xml:space="preserve">
     <value>검색 (⌘F) · 지우기 (Esc)&#10;node:pve1 · tag:prod · pool:dev 처럼 적으면 그 노드·태그·풀만</value>

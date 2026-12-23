@@ -38,7 +38,7 @@
     <value>그만</value>
   </data>
   <data name="Con_TerminalState" xml:space="preserve">
-    <value>연결됨 · 복사 Ctrl+Shift+C · 붙여넣기 Ctrl+Shift+V (Ctrl+C 는 셸로 갑니다)</value>
+    <value>연결됨 · 글을 고르고 Ctrl+C로 복사 · Ctrl+V로 붙여넣기(그림·파일도)</value>
   </data>
   <data name="Con_Power" xml:space="preserve">
     <value>전원</value>

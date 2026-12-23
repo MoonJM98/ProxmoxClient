@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Transfer_Title" xml:space="preserve">
+    <value>Upload files</value>
+  </data>
+  <data name="Transfer_TitlePicture" xml:space="preserve">
+    <value>Upload picture</value>
+  </data>
+  <data name="Transfer_Send" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="Transfer_Node" xml:space="preserve">
+    <value>node {0}</value>
+  </data>
+  <data name="Transfer_To" xml:space="preserve">
+    <value>To: {0}</value>
+  </data>
+  <data name="Transfer_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Transfer_Hint" xml:space="preserve">
+    <value>The path on that machine is typed for you after the upload. Files on this device are kept.</value>
+  </data>
+  <data name="Transfer_SkipAsking" xml:space="preserve">
+    <value>Do not ask again until this screen is closed</value>
+  </data>
+  <data name="Transfer_Sending" xml:space="preserve">
+    <value>Uploading to {0}…</value>
+  </data>
+  <data name="Transfer_Failed" xml:space="preserve">
+    <value>Could not upload to {0}.
+{1}</value>
+  </data>
+  <data name="Transfer_More" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Transfer_Pick" xml:space="preserve">
+    <value>Upload picture or file…</value>
+  </data>
+  <data name="Transfer_Drop" xml:space="preserve">
+    <value>Drop to upload to {0}</value>
+  </data>
+  <data name="Transfer_DropText" xml:space="preserve">
+    <value>Drop to paste the text</value>
+  </data>
+  <data name="Transfer_NeedsSftp" xml:space="preserve">
+    <value>This account cannot send files through the shell of {0}, so SFTP is used. Choose the server and account first.</value>
+  </data>
+  <data name="Transfer_ChooseSftp" xml:space="preserve">
+    <value>Choose connection</value>
+  </data>
+</root>

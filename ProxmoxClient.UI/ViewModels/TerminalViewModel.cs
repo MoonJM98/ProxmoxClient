@@ -4,6 +4,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Terminal;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -108,8 +109,11 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
 
     private static bool _backgroundNoticeShown;
 
+    private protected override RemoteUploads CreateUploads() => new(Api, _target.Node, Guest);
+
     public override void OnDisappearing(bool removed)
     {
+        base.OnDisappearing(removed);
         if (!removed) return;
 
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;

@@ -62,7 +62,7 @@
     <value>Upload puts the files you choose into the current folder.</value>
   </data>
   <data name="Con_TerminalState_Mac" xml:space="preserve">
-    <value>Connected · Copy ⌘C · Paste ⌘V (Ctrl+C goes to the shell)</value>
+    <value>Connected · Copy ⌘C · Paste ⌘V (pictures and files too)</value>
   </data>
   <data name="Main2_SearchHint_Mac" xml:space="preserve">
     <value>Search (⌘F) · Clear (Esc)&#10;node:pve1 · tag:prod · pool:dev finds only that node, tag or pool</value>

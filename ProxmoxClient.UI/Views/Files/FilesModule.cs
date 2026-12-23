@@ -43,7 +43,7 @@ internal static class FilesModule
     ///     CT 는 노드 셸(root@pam 만)로 파일을 다루므로, root@pam 이 아니면 SFTP 가 기본이다(WPF TerminalWindow 와 같음).
     ///     VM 은 게스트 에이전트가 기본.
     /// </summary>
-    private static bool DefaultSftp(ProxmoxApiClient api, PveResource guest) =>
+    internal static bool DefaultSftp(ProxmoxApiClient api, PveResource guest) =>
         guest.Kind == ResourceKind.Lxc && !IsRootPam(api);
 
     private static bool IsRootPam(ProxmoxApiClient api)

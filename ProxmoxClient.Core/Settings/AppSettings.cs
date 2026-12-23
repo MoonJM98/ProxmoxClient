@@ -43,6 +43,9 @@ public sealed record AppSettings
     /// <summary>게스트 목록에 템플릿을 보일지.</summary>
     public bool ShowTemplates { get; init; } = true;
 
+    /// <summary>글자 크기(%) — 화면 크기에 맞춘 크기에 곱한다.</summary>
+    public int TextPercent { get; init; } = DefaultTextPercent;
+
     /// <summary>화면 보호(모바일) — 최근 앱 미리보기를 가리고 화면 캡처·녹화를 막는다(Android FLAG_SECURE).</summary>
     public bool SecureScreen { get; init; }
 
@@ -68,6 +71,7 @@ public sealed record AppSettings
     /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
     public bool ShowAdvancedFields { get; init; }
 
+    public const int DefaultTextPercent = 100, MinTextPercent = 80, MaxTextPercent = 150, TextPercentStep = 10;
     public const double DefaultGuestDetailHeight = 300;
     public const double DefaultNodeListWidth = 290;
     public const double DefaultTaskPanelHeight = 200;
@@ -86,6 +90,7 @@ public sealed record AppSettings
             ByteUnit = Enum.IsDefined(ByteUnit) ? ByteUnit : ByteDisplayUnit.Auto,
             Language = string.IsNullOrWhiteSpace(Language) ? AutoLanguage : Language.Trim(),
             GuestSortColumn = GuestSortColumn ?? string.Empty,
+            TextPercent = TextPercent is >= MinTextPercent and <= MaxTextPercent ? TextPercent : DefaultTextPercent,
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,
             NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth,

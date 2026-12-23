@@ -391,7 +391,7 @@ public static class ConsoleWindowChecks
     /// <summary>컨테이너 터미널에서 전원 — 끄면 [시작], 켜지면 저절로 새 셸.</summary>
     private static async Task ContainerAsync()
     {
-        await _c.Wait(ConsoleLauncher.OpenGuestAsync(_c.Session, _c.Cluster.Guests.First(g => g.VmId == 200)));
+        await _c.Wait(ConsoleLauncher.OpenGuestAsync(_c.Session, _c.Main!.Guests.First(g => g.VmId == 200)));
         var window = Connected(0);
         var terminal = (TerminalViewModel)window.Console;
         Pick(window, L.T("Con_Power"), GuestPowerRules.Label(GuestPowerAction.Shutdown), "terminal-menu-power");

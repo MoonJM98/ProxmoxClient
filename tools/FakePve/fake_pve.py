@@ -97,6 +97,7 @@ class H(BaseHTTPRequestHandler):
             sys.stderr.write("EXPIRED %s\n"%path); self.send(None,401); return True
         return False
     # 열린 콘솔·터미널을 서버가 끊는 경우 — 게스트가 꺼져 있으면 정상으로 닫고, /__fake/set?console_drop=값 이 바뀌면 그냥 끊는다.
+    # real_shell=1 이면 그 뒤로 여는 터미널에 진짜 bash 를 붙인다(파일 올리기 검사).
     # console_fail=1 이면 VNC 를 새로 열 수 없다(vncproxy 500), term_reject=1 이면 터미널이 인증("OK") 전에 닫힌다
     def watch_console(self, path):
         m=re.match(r'/nodes/[^/]+/(?:qemu|lxc)/(\d+)/',path); sock=self.connection; drop=STATE_FLAGS.get('console_drop')
@@ -122,7 +123,7 @@ class H(BaseHTTPRequestHandler):
             self.watch_console(path)
             # termproxy 가 준 포트(5901)면 가짜 셸, 아니면 VNC 화면
             if urllib.parse.parse_qs(p.query).get('port',[''])[0]=='5901':
-                import term; term.serve(self, drop=STATE_FLAGS.get('termdrop', False), reject=STATE_FLAGS.get('term_reject')=='1'); self.close_connection=True; return
+                import term; term.serve(self, drop=STATE_FLAGS.get('termdrop', False), reject=STATE_FLAGS.get('term_reject')=='1', real=STATE_FLAGS.get('real_shell')=='1'); self.close_connection=True; return
             import vnc; vnc.serve(self); self.close_connection=True; return
         m=re.match(r'/nodes/[^/]+/qemu/(\d+)/rdp/([^/]+)$',path)
         if m and self.headers.get('Upgrade','').lower()=='websocket':

@@ -15,6 +15,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -31,6 +32,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private readonly Button _disconnect;
     private readonly Button _copy;
     private readonly Button _paste;
+    private readonly MenuItem _send;
     private readonly ToggleButton _ctrl;
     private readonly ToggleButton _alt;
     private readonly ToggleButton _shift;
@@ -75,6 +77,8 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
                 if (generation == _ptyGeneration && _ptyPending) FlushPtySize();
             }), TaskScheduler.Default);
         };
+        _terminal.Upload = files => _vm!.Uploads.SendAsync(files, Navigator.For(this));
+        _terminal.DropPlace = () => _vm is { IsConnected: true } vm ? vm.Uploads.Place : null;
         _terminal.SelectionChanged += has => _copy!.IsEnabled = has;
         _terminal.Zoomed += SaveFontSizeSoon;
         // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
@@ -115,10 +119,14 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             _terminal.FocusInput();
         }, Tip(L.T("TerminalWindow_04"), "Ctrl+Shift+V"));
         var find = ConsoleToolbar.Button(L.T("Con_Find"), "IconSearch", () => Run(OpenFind), Tip(L.T("Con_FindHint"), "Ctrl+Shift+F"));
+        _send = ConsoleToolbar.Item(L.T("Transfer_Pick"), async () =>
+            await _terminal.SendFilesAsync(await LocalFile.PickAsync(this, L.T("Transfer_Title"))), "IconUpload");
         var more = new MenuFlyout
         {
             Items =
             {
+                _send,
+                new Separator(),
                 ConsoleToolbar.Item(L.T("Con_CopyAll"), () => ClipboardHelper.SetTextAsync(_terminal.GetAllText()), "IconCopy"),
                 ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload")
             }
@@ -137,9 +145,9 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         {
             // 휴대폰은 한 줄에 들어가게 메뉴로 — 두 손가락을 벌려도 바뀐다
             IconAssist.SetDropdown(moreButton, false);
-            more.Items.Insert(0, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
-            more.Items.Insert(1, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));
-            more.Items.Insert(2, new Separator());
+            more.Items.Insert(2, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
+            more.Items.Insert(3, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));
+            more.Items.Insert(4, new Separator());
         }
 
         buttons.Add(moreButton);
@@ -349,7 +357,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _disconnect.IsVisible = connected;
         _reconnect.IsVisible = !connected;
         _reconnect.IsEnabled = _vm?.IsConnecting != true;
-        _paste.IsEnabled = connected;
+        _paste.IsEnabled = _send.IsEnabled = connected;
     }
 
     /// <summary>고정해 둔 수식키 — 터미널이 실제로 무언가를 보낼 때 붙이고 <see cref="ClearSticky" /> 로 푼다.</summary>

@@ -41,6 +41,9 @@ public sealed class ContainerFileSystem : IGuestFileSystem
         _shell.Dispose();
     }
 
+    /// <summary>CT 번호 자리에 쓰면 노드 자신의 파일을 다룬다(노드 셸로 파일을 보낼 때).</summary>
+    public const int NodeItself = 0;
+
     /// <summary>노드 셸을 열고 CT 의 UID 변환·사용자 이름을 읽는다.</summary>
     public static async Task<ContainerFileSystem> OpenAsync(ProxmoxApiClient api, string node, int vmid,
         CancellationToken ct = default)

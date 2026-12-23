@@ -17,10 +17,12 @@ internal sealed class SftpProfilesWindow : UserControl
     private readonly TaskCompletionSource<SftpSelection?> _done =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly SftpProfilesEditor _editor;
+    private readonly Navigator _navigator;
     private SftpSelection? _selection;
 
-    private SftpProfilesWindow(Guid? selectedProfileId)
+    private SftpProfilesWindow(Guid? selectedProfileId, Navigator navigator)
     {
+        _navigator = navigator;
         _editor = new SftpProfilesEditor(selectedProfileId, allowConnect: true);
         _editor.ConnectionSelected += (_, _) =>
         {
@@ -35,16 +37,16 @@ internal sealed class SftpProfilesWindow : UserControl
     }
 
     /// <summary>설정 화면을 열고 닫힐 때까지 기다린다. 접속을 골랐으면 결과, 아니면 null.</summary>
-    public static async Task<SftpSelection?> ShowAsync(Guid? selectedProfileId)
+    public static async Task<SftpSelection?> ShowAsync(Guid? selectedProfileId, Navigator navigator)
     {
-        var view = new SftpProfilesWindow(selectedProfileId);
-        await AppServices.Navigator.PushViewAsync(Loc.T("Sftp_Settings"), view);
+        var view = new SftpProfilesWindow(selectedProfileId, navigator);
+        await navigator.PushViewAsync(Loc.T("Sftp_Settings"), view);
         return await view._done.Task;
     }
 
     /// <summary>화면을 빼고 결과를 확정한다(뒤로 가기로 빠진 것은 생성자의 OnClosed 가 처리).</summary>
     private void Close()
     {
-        if (_done.TrySetResult(_selection)) _ = AppServices.Navigator.PopAsync();
+        if (_done.TrySetResult(_selection)) _ = _navigator.PopAsync();
     }
 }

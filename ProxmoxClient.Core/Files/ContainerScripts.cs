@@ -3,7 +3,7 @@ using ProxmoxClient.Core.Terminal;
 namespace ProxmoxClient.Core.Files;
 
 /// <summary>
-///     CT 파일 작업 셸 명령(bash, 노드 root 셸에서 실행) — 경로·이름은 모두 작은따옴표로 인용해 넣는다
+///     CT·노드 파일 작업 셸 명령(bash, 노드 root 셸에서 실행) — 경로·이름은 모두 작은따옴표로 인용해 넣는다
 ///     (명령 전체는 <see cref="HiddenShell" /> 가 base64 로 실어 보내므로 제어 문자도 tty 를 거치지 않는다).
 ///     작업(op)은 pvc_with 가 CT 루트를 R 에 두고 하위 셸에서 eval 한다. 경로는 pvc_real 이 CT 루트 기준으로 링크를 푼다.
 ///     /proc/{pid}/root 아래의 절대 링크는 호스트 기준으로 풀리므로 마지막 항목은 따라가지 않는다(mv -T, chown -h).
@@ -131,10 +131,10 @@ internal static class ContainerScripts
                               + $"rm -rf --one-file-system -- {target}";
     }
 
-    /// <summary>CT 루트를 잡고 op 를 실행하는 명령.</summary>
+    /// <summary>CT 루트를 잡고 op 를 실행하는 명령. 노드 자신이면 루트가 곧 '/' 다.</summary>
     public static string With(int vmid, string op)
     {
-        return $"pvc_with {vmid} {Q(op)}";
+        return vmid == ContainerFileSystem.NodeItself ? $"( R=; eval {Q(op)} )" : $"pvc_with {vmid} {Q(op)}";
     }
 
     /// <summary>셸 작은따옴표 인용 — 안의 ' 는 '\'' 로.</summary>

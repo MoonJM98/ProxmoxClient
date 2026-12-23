@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -183,8 +184,11 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         Vnc.Dispose();
     }
 
+    private protected override RemoteUploads CreateUploads() => new(Session!.Api, Guest.Node, Guest);
+
     public override void OnDisappearing(bool removed)
     {
+        base.OnDisappearing(removed);
         _visible = false;
         if (!removed)
         {

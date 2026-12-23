@@ -38,7 +38,7 @@ Reconnecting in {1}s ({2}/{3}).</value>
     <value>Stop</value>
   </data>
   <data name="Con_TerminalState" xml:space="preserve">
-    <value>Connected · Copy Ctrl+Shift+C · Paste Ctrl+Shift+V (Ctrl+C goes to the shell)</value>
+    <value>Connected · Select text and press Ctrl+C to copy · Ctrl+V to paste (pictures and files too)</value>
   </data>
   <data name="Con_Power" xml:space="preserve">
     <value>Power</value>

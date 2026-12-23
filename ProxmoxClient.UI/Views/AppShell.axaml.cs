@@ -78,13 +78,19 @@ public partial class AppShell : UserControl
         }
 
         ClipboardHelper.TopLevel = _topLevel;
+        if (_topLevel is not null) FollowSize(_topLevel);
 
         if (_navigation.CurrentPage is null) await AppServices.Navigator.PushAsync(new ProfilesViewModel());
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
+        if (_topLevel is not null)
+        {
+            _topLevel.BackRequested -= OnBackRequested;
+            UnfollowSize(_topLevel);
+        }
+
         _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
         _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;

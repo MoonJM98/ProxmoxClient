@@ -17,9 +17,11 @@ public partial class App : Application
         // 처리하지 못한 예외(앱이 죽는 원인)를 기록 파일에 남긴다 — 설정 > 일반 > 진단에서 보거나 저장한다
         AppLog.InstallGlobalHandlers();
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.LogDispatcherException(e.Exception);
-        L.InitializeCulture(new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult().Language);
+        var settings = new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
+        L.InitializeCulture(settings.Language);
         AccessibleNames.Install();
         AvaloniaXamlLoader.Load(this);
+        TextScale.Install(this, settings.TextPercent);
         if (!PlatformInfo.IsDesktop)
         {
             Core.Settings.AppSettings.MinRefreshIntervalSeconds = 2;

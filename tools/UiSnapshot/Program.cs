@@ -48,9 +48,11 @@ Dispatcher.UIThread.UnhandledException += (_, e) =>
     e.Handled = true;
 };
 
+// --size 884x1104: 창 크기를 바꿔 본다(펼친 폴더블·태블릿 가로세로·큰 창)
+var size = options.GetValueOrDefault("size", desktop ? "1280x820" : "412x860").Split('x');
 var window = new Window
 {
-    Width = desktop ? 1280 : 412, Height = desktop ? 820 : 860, Content = new AppShell()
+    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell()
 };
 window.Show();
 Pump(600);

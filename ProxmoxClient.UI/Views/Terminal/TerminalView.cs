@@ -94,6 +94,7 @@ public sealed partial class TerminalView : Grid
 
         Children.Add(_surface);
         Children.Add(_input);
+        AcceptDrops();
 
         _longPress.Tick += (_, _) => OnLongPress();
     }
@@ -382,6 +383,24 @@ public sealed partial class TerminalView : Grid
             !string.IsNullOrEmpty(_preedit) && (mods & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
             return;
 
+        // 고른 글이 있으면 Ctrl+C 는 복사 — 없으면 늘 하던 대로 중단(^C)
+        var command = Platform.PlatformInfo.HasCommandKey;
+        if (e.Key == Key.C && mods == KeyModifiers.Control && HasSelection && !command)
+        {
+            _ = CopyAsync();
+            e.Handled = true;
+            return;
+        }
+
+        // Ctrl+V 붙여넣기, Alt+V(맥은 Ctrl+V 도) 그림 붙여넣기 — Claude Code 의 키. 붙여넣을 것이 없으면 그 키를 그대로 보낸다
+        if (e.Key == Key.V && mods is KeyModifiers.Control or KeyModifiers.Alt && StickyModifiers?.Invoke() is null or KeyModifiers.None)
+        {
+            _ = PasteOrSendAsync(mods == KeyModifiers.Control && !command ? PasteFromClipboardAsync() : PastePictureAsync(),
+                EncodeKey(e.Key, mods, e.KeySymbol, e.PhysicalKey));
+            e.Handled = true;
+            return;
+        }
+
         // 복사·붙여넣기 단축키(Ctrl+Shift+C/V, ⌘C/V, Ctrl+Insert, Shift+Insert)
         if (mods is (KeyModifiers.Control | KeyModifiers.Shift) or KeyModifiers.Meta && e.Key is Key.C or Key.V ||
             mods is KeyModifiers.Control or KeyModifiers.Shift && e.Key == Key.Insert)
@@ -412,6 +431,11 @@ public sealed partial class TerminalView : Grid
 
         Send(text, false);
         e.Handled = true;
+    }
+
+    private async Task PasteOrSendAsync(Task<bool> paste, string? key)
+    {
+        if (!await paste && key is not null) Send(key, false);
     }
 
     /// <summary>한 번에 이보다 길게 들어온 글은 붙여넣기로 본다.</summary>
@@ -497,14 +521,6 @@ public sealed partial class TerminalView : Grid
             await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
         ClearSelection();
         return true;
-    }
-
-    public async Task PasteFromClipboardAsync()
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-
-        var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
-        if (!string.IsNullOrEmpty(text)) Paste(text);
     }
 
     public void ClearSelection()

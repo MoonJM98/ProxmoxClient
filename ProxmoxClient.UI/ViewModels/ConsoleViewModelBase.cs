@@ -5,6 +5,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -35,6 +36,18 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
     public ServerSession? Session { get; } = session;
 
     public abstract PveResource? Guest { get; }
+
+    /// <summary>이 기기의 그림·파일을 지금 보는 곳(노드·게스트)으로 보낸다 — 연결은 보낼 때 열린다.</summary>
+    internal RemoteUploads Uploads => _uploads ??= CreateUploads();
+
+    private RemoteUploads? _uploads;
+
+    private protected abstract RemoteUploads CreateUploads();
+
+    public override void OnDisappearing(bool removed)
+    {
+        if (removed) _uploads?.Dispose();
+    }
 
     /// <summary>가운데 안내(연결 중·끊김·꺼짐) — 연결돼 있으면 null.</summary>
     [ObservableProperty]
