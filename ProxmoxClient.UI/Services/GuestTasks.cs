@@ -5,6 +5,7 @@ using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Services;
@@ -159,7 +160,7 @@ public static class GuestTasks
         var task = guest.RunningTask;
         var actions = new List<SheetAction>();
 
-        void AddPower(GuestPowerAction action, bool primary = false) => actions.Add(PhoneSheet.Action(GuestPowerRules.Label(action),
+        void AddPower(GuestPowerAction action, bool primary = false) => actions.Add(PhoneSheet.Action(GuestPower.Label(guest, action),
             GuestPower.IconKey(action), () => RunPowerAsync(session, guest, action), primary, GuestPower.IsForced(action)));
 
         if (task is null)
@@ -170,6 +171,11 @@ public static class GuestTasks
         if (CanOpenConsole(session, guest))
             actions.Add(PhoneSheet.Action(L.T("Console_Open"), "IconMonitor",
                 () => ConsoleLauncher.OpenGuestAsync(session, guest), true));
+        if (task is null && session.Permissions.CanSnapshot && !guest.IsTemplate)
+            actions.Add(PhoneSheet.Action(L.T("Shell_TakeSnapshot"), "IconCamera",
+                () => SnapshotForm.ShowAsync(session.Api, guest)) with { WhyNot = SnapshotForm.WhyNotAsync(session.Api, guest) });
+        if (task is null && session.Permissions.CanBackup)
+            actions.Add(PhoneSheet.Action(L.T("Shell_BackupNow"), "IconArchive", () => BackupNow.ShowAsync(session.Api, guest)));
         if (task is { Upid.Length: > 0 })
             actions.Add(PhoneSheet.Action(L.T("TaskNotice_OpenLog"), "IconList",
                 () => AppServices.Navigator.PushAsync(new TaskLogViewModel(session.Api, task))));
@@ -181,7 +187,7 @@ public static class GuestTasks
             return Task.CompletedTask;
         }));
 
-        await PhoneSheet.ChooseAsync(Title(guest), actions, task is null ? StatusNames.Resource(guest.Status) : Doing(task),
+        await PhoneSheet.ChooseAsync(Title(guest), actions, task is null ? StatusNames.Guest(guest.Status, guest.Lock) : Doing(task),
             task is null ? StatusNames.ResourceLevel(guest.Status) : StatusLevel.Busy);
     }
 

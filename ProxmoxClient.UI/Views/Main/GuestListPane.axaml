@@ -6,7 +6,9 @@
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              xmlns:m="using:ProxmoxClient.Core.Models"
              xmlns:g="using:ProxmoxClient.Presentation.Guest"
-             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             xmlns:v="using:ProxmoxClient.UI.Views.Shared"
+             xmlns:p="using:ProxmoxClient.UI.ViewModels"
+             xmlns:a="using:Avalonia.Collections"
              x:Class="ProxmoxClient.UI.Views.Main.GuestListPane"
              x:DataType="vm:MainViewModel">
     <UserControl.Resources>
@@ -16,7 +18,7 @@
             <MenuItem Header="{l:Tr GuestFiles_Toggle}" Icon="{vm:MenuIcon IconFolder}"
                       Command="{Binding OpenGuestTabCommand}" CommandParameter="files" IsVisible="{Binding CanOpenConsole}" />
             <Separator IsVisible="{Binding CanOpenConsole}" />
-            <MenuItem Header="{l:Tr MainWindow_33}" Icon="{vm:MenuIcon IconPlay, Brush=BrushOk}" IsVisible="{Binding ShowStart}"
+            <MenuItem Header="{Binding StartLabel}" Icon="{vm:MenuIcon IconPlay, Brush=BrushOk}" IsVisible="{Binding ShowStart}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}" />
             <MenuItem Header="{l:Tr MainWindow_12}" Icon="{vm:MenuIcon IconResume, Brush=BrushOk}" IsVisible="{Binding ShowResume}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Resume}" />
@@ -33,9 +35,15 @@
             <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}" IsVisible="{Binding ShowStop}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
             <Separator IsVisible="{Binding CanOpenConsole}" />
-            <MenuItem Header="{l:Tr Guest_Snapshots}" Icon="{vm:MenuIcon IconCamera}"
+            <MenuItem Header="{l:Tr Shell_TakeSnapshot}" Icon="{vm:MenuIcon IconCamera}" Command="{Binding TakeSnapshotCommand}"
+                      IsVisible="{Binding CanOpenSnapshots}" IsEnabled="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNull}}"
+                      ToolTip.Tip="{Binding NoSnapshotReason}" ToolTip.ShowOnDisabled="True" />
+            <MenuItem Header="{l:Tr Shell_BackupNow}" Icon="{vm:MenuIcon IconArchive}" Command="{Binding BackupNowCommand}"
+                      IsVisible="{Binding Session.Permissions.CanBackup}" />
+            <Separator IsVisible="{Binding Session.Permissions.CanBackup}" />
+            <MenuItem Header="{l:Tr Shell_SnapshotList}" Icon="{vm:MenuIcon IconCamera}"
                       Command="{Binding OpenGuestTabCommand}" CommandParameter="snapshots" IsVisible="{Binding CanOpenSnapshots}" />
-            <MenuItem Header="{l:Tr GuestTab_Backup}" Icon="{vm:MenuIcon IconArchive}"
+            <MenuItem Header="{l:Tr Shell_BackupList}" Icon="{vm:MenuIcon IconArchive}"
                       Command="{Binding OpenGuestTabCommand}" CommandParameter="backup" IsVisible="{Binding Session.Permissions.CanBackup}" />
             <MenuItem Header="{l:Tr CloneWindow_02}" Icon="{vm:MenuIcon IconCopy}"
                       Command="{Binding OpenGuestTabCommand}" CommandParameter="clone" IsVisible="{Binding Session.Permissions.CanClone}" />
@@ -74,6 +82,20 @@
                       Command="{Binding ClearSelectionCommand}" />
         </ContextMenu>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <!-- 묶음의 제목 줄 — 누르면 접거나 편다 -->
+        <Style Selector="DataGridRowGroupHeader">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <ControlTemplate x:DataType="a:DataGridCollectionViewGroup">
+                    <Border Height="{Binding $parent[DataGrid].RowHeight}" Padding="8,0" Background="{StaticResource BrushBg}"
+                            BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1">
+                        <ContentControl Content="{Binding Key}" ContentTemplate="{StaticResource GuestGroupTemplate}" VerticalContentAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
         <Grid Grid.Row="0" Margin="0,0,0,8" MinHeight="34">
@@ -96,8 +118,14 @@
                 <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterStopped}" IsChecked="{Binding IsFilterStopped}" />
                 <TextBlock x:Name="CountText" Classes="dim" Text="{Binding GuestCountText}" VerticalAlignment="Center" Margin="4,0,0,0" />
             </StackPanel>
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
-                <CheckBox Content="{l:Tr MainWindow_ShowTemplates}" IsChecked="{Binding ShowTemplates}" VerticalAlignment="Center" />
+            <StackPanel x:Name="Tools" Grid.Column="3" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
+                <ComboBox x:Name="GroupPicker" VerticalAlignment="Center" SelectedIndex="{Binding GroupingIndex}" ToolTip.Tip="{l:Tr Shell_GroupHint}">
+                    <ComboBoxItem Content="{l:Tr Shell_GroupNone}" />
+                    <ComboBoxItem Content="{l:Tr Shell_GroupNode}" />
+                    <ComboBoxItem Content="{l:Tr Shell_GroupPool}" />
+                    <ComboBoxItem Content="{l:Tr Shell_GroupKind}" />
+                </ComboBox>
+                <CheckBox x:Name="TemplateCheck" Content="{l:Tr MainWindow_ShowTemplates}" IsChecked="{Binding ShowTemplates}" VerticalAlignment="Center" />
                 <ToggleButton x:Name="TapSelectButton" Classes="KeyToggle" Content="{l:Tr Main2_TapSelect}"
                               VerticalContentAlignment="Center" />
                 <Button x:Name="CreateButton" Classes="AccentButton" c:IconAssist.Icon="{StaticResource IconPlus}"
@@ -138,61 +166,68 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="VMID" Width="76" SortMemberPath="VmId" Binding="{Binding VmId}" />
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_40}" Width="2.4*" MinWidth="160" SortMemberPath="Name" ClipboardContentBinding="{Binding Name}">
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_40}" Width="2.4*" MinWidth="140" SortMemberPath="Name" ClipboardContentBinding="{Binding Name}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveResource">
                             <!-- 태그는 이름 옆에 한 줄로 — 자리가 모자라면 태그부터 잘린다 -->
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                            <vm:CellPanel Spacing="8">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                 <Border Classes="templateChip" IsVisible="{Binding IsTemplate}">
                                     <TextBlock Classes="dim" Text="{l:Tr MainWindow_43}" FontSize="11" />
                                 </Border>
-                                <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="sys:String">
-                                            <Border Background="{Binding Converter={x:Static vm:MainConv.TagBrush}, Mode=OneWay}"
-                                                    CornerRadius="7" Padding="7,0">
-                                                <TextBlock Text="{Binding}" FontSize="11"
-                                                           Foreground="{Binding Converter={x:Static vm:MainConv.TagTextBrush}, Mode=OneWay}" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
+                                <v:TagList Tags="{Binding Tags}" IsCompact="True" />
+                            </vm:CellPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="90" SortMemberPath="Node"
                                     Binding="{Binding Node}" />
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="130" SortMemberPath="Status"
+                <DataGridTextColumn Header="{l:Tr MainWindow_22}" Width="100" SortMemberPath="Pool"
+                                    Binding="{Binding Pool}" />
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="150" SortMemberPath="Status"
                                         ClipboardContentBinding="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveResource">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- 잠긴 게스트는 상태 자리에 그 까닭("백업 중")을 — 켜져 있는지는 점 색이 말한다 -->
+                            <vm:CellPanel Background="Transparent">
+                                <ToolTip.Tip>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.GuestHint}">
+                                        <Binding Path="Status" />
+                                        <Binding Path="Lock" />
+                                        <Binding Path="HaState" />
+                                    </MultiBinding>
+                                </ToolTip.Tip>
                                 <Ellipse Classes="dot">
                                     <Ellipse.Fill>
                                         <MultiBinding Converter="{x:Static vm:MainConv.GuestStateBrush}">
-                                            <Binding Path="Status" />
-                                            <Binding Path="VmId" />
                                             <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).PowerActivity" />
+                                            <Binding Path="VmId" />
+                                            <Binding Path="Status" />
                                         </MultiBinding>
                                     </Ellipse.Fill>
                                 </Ellipse>
+                                <Path Classes="icon" Width="12" Height="12" Margin="0,0,4,0" Data="{StaticResource IconLock}">
+                                    <Path.IsVisible>
+                                        <MultiBinding Converter="{x:Static vm:MainConv.IsLocked}">
+                                            <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).PowerActivity" />
+                                            <Binding Path="VmId" />
+                                            <Binding Path="Lock" />
+                                        </MultiBinding>
+                                    </Path.IsVisible>
+                                </Path>
                                 <TextBlock VerticalAlignment="Center">
                                     <TextBlock.Text>
                                         <MultiBinding Converter="{x:Static vm:MainConv.GuestState}">
-                                            <Binding Path="Status" />
-                                            <Binding Path="VmId" />
                                             <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).PowerActivity" />
+                                            <Binding Path="VmId" />
+                                            <Binding Path="Status" />
+                                            <Binding Path="Lock" />
                                         </MultiBinding>
                                     </TextBlock.Text>
                                 </TextBlock>
-                            </StackPanel>
+                                <TextBlock Text="{Binding HaState, Converter={x:Static vm:MainConv.HaProblem}}" Margin="6,0,0,0"
+                                           Foreground="{StaticResource BrushErr}" VerticalAlignment="Center" />
+                            </vm:CellPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -200,7 +235,7 @@
                                         ClipboardContentBinding="{Binding CpuUsagePercent, StringFormat='{}{0:F1}%'}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveResource">
-                            <vm:UsageMeter TextWidth="42">
+                            <vm:UsageMeter TextWidth="42" ToolTip.Tip="{Binding NodeCpuPercent, Converter={x:Static vm:MainConv.NodeShare}}">
                                 <vm:UsageMeter.Bar>
                                     <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
                                         <Binding Path="IsRunning" />
@@ -215,7 +250,7 @@
                                         ClipboardContentBinding="{Binding MemBytes, Converter={x:Static vm:MainConv.Bytes}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveResource">
-                            <vm:UsageMeter TextWidth="116">
+                            <vm:UsageMeter TextWidth="116" ToolTip.Tip="{Binding NodeMemPercent, Converter={x:Static vm:MainConv.NodeShare}}">
                                 <vm:UsageMeter.Bar>
                                     <MultiBinding Converter="{x:Static vm:MainConv.MemBar}">
                                         <Binding Path="IsRunning" />
@@ -239,6 +274,43 @@
                                         <Binding Path="IsRunning" />
                                         <Binding Path="DiskBytes" />
                                         <Binding Path="MaxDiskBytes" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- 노드에서 차지하는 몫 — 자리가 넉넉할 때만. 좁으면 CPU·메모리 칸의 도움 글로 본다 -->
+                <DataGridTemplateColumn Width="1.2*" MinWidth="126" SortMemberPath="NodeCpuPercent"
+                                        ClipboardContentBinding="{Binding NodeCpuPercent, StringFormat='{}{0:F1}%'}">
+                    <DataGridTemplateColumn.Header>
+                        <TextBlock Text="{l:Tr Shell_NodeCpu}" ToolTip.Tip="{l:Tr Shell_NodeShareHint}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <vm:UsageMeter TextWidth="42">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
+                                        <Binding Path="IsRunning" />
+                                        <Binding Path="NodeCpuPercent" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Width="1.2*" MinWidth="126" SortMemberPath="NodeMemPercent"
+                                        ClipboardContentBinding="{Binding NodeMemPercent, StringFormat='{}{0:F1}%'}">
+                    <DataGridTemplateColumn.Header>
+                        <TextBlock Text="{l:Tr Shell_NodeMemory}" ToolTip.Tip="{l:Tr Shell_NodeShareHint}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <vm:UsageMeter TextWidth="42">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
+                                        <Binding Path="IsRunning" />
+                                        <Binding Path="NodeMemPercent" />
                                     </MultiBinding>
                                 </vm:UsageMeter.Bar>
                             </vm:UsageMeter>

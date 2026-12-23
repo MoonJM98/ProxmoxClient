@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -254,7 +255,7 @@ public static class GuestChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("운영팀") == true));
         c.Shot("summary-notes");
         c.Check("요약의 메모", "HTML 은 글자만, 나머지는 그대로", Notes(c).Replace("\n", " / "), Notes(c) == "Web\n\n접속: http://10.0.0.10\n담당: 운영팀");
-        c.Check("태그 색", "데이터센터에서 정한 prod 만 그 색", string.Join(" · ", Tags(c)), Tags(c).SequenceEqual(["web #ffd95a5a", "prod #ff6a1b9a"]));
+        c.Check("태그 색", "데이터센터에서 정한 prod 만 그 색", string.Join(" · ", Tags(c)), Tags(c).SequenceEqual(["prod #ff6a1b9a", "web #ffd95a5a"]));
 
         ClearRequests(c);
         Click(c, "Guest2_TagsEdit");
@@ -296,8 +297,8 @@ public static class GuestChecks
     private static string Notes(CheckContext c) => Visible<SelectableTextBlock>(c).Select(t => t.Text).FirstOrDefault() ?? string.Empty;
 
     /// <summary>요약의 태그 칩 — "이름 #배경색".</summary>
-    private static List<string> Tags(CheckContext c) => Visible<SummaryTab>(c).SelectMany(s => s.GetVisualDescendants().OfType<ItemsControl>())
-        .SelectMany(items => items.GetVisualDescendants().OfType<Border>())
+    private static List<string> Tags(CheckContext c) => Visible<SummaryTab>(c).SelectMany(s => s.GetVisualDescendants().OfType<TagList>())
+        .SelectMany(tags => tags.GetVisualDescendants().OfType<Border>())
         .Where(b => b.Child is TextBlock)
         .Select(b => $"{((TextBlock)b.Child!).Text} {((ISolidColorBrush)b.Background!).Color}").ToList();
 
@@ -314,6 +315,8 @@ public static class GuestChecks
         c.Check("이어진 순서", "부모 아래에 들여쓰고 지금 위치를 표시", string.Join(" | ", Tree(c)),
             Tree(c).SequenceEqual(["weekly-2026-10", "└ " + L.T("Guest2_SnapshotNow", "before-upgrade")])
             && TextBlocks(c).Any(t => t.Text?.Contains(L.T("SnapshotDialog_03")) == true));
+        var raw = TextBlocks(c).Select(t => t.Text ?? "").FirstOrDefault(t => Regex.IsMatch(t, @"\b1\d{9}\b"));
+        c.Check("스냅숏의 생성 시각", "유닉스 초가 아니라 날짜", raw ?? "날짜", raw is null);
 
         ClearRequests(c);
         SelectRow(c, "weekly-2026-10");
@@ -333,7 +336,7 @@ public static class GuestChecks
         }
 
         Click(c, c.Desktop ? "SnapshotDialog_08" : "Common_Ok");
-        Confirm(c);
+        if (c.Desktop) Confirm(c); // 휴대폰은 이름을 적은 창이 확인을 대신한다
         c.WaitFor(() => Tree(c).Count == 3, 15000);
         c.Shot("snapshots-branch");
         c.Check("새 스냅숏", "이름이 미리 채워지고 되돌린 자리에서 갈라짐", string.Join(" | ", Tree(c)),

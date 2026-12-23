@@ -37,8 +37,10 @@ public sealed record GuestFeature(
     Func<PveResource, bool>? IsAvailable = null);
 
 /// <summary>클러스터 화면의 실행 항목 — 화면을 열지 않고 흐름(마법사 등)을 직접 실행한다.</summary>
-public sealed record ClusterFeature(string Id, string LabelKey, string IconKey, int Order,
-    Func<ServerSession, Task> Run);
+public sealed record ClusterFeature(string Id, string LabelKey, string IconKey, int Order, ClusterAction Run);
+
+/// <param name="node">보던 노드 — 만들기 마법사가 먼저 고른다.</param>
+public delegate Task ClusterAction(ServerSession session, string? node = null);
 
 /// <summary>
 ///     검증용 미리보기 — 아직 탐색 화면에 연결하지 않은(옮기는 중인) 탭을 화면 검증 도구(tools/UiSnapshot,

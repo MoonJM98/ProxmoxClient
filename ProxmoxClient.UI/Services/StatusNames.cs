@@ -1,4 +1,5 @@
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Services;
 
@@ -22,6 +23,41 @@ public static class StatusNames
 
         var key = "Status_" + char.ToUpperInvariant(status[0]) + status[1..].ToLowerInvariant();
         return L.Has(key) ? L.T(key) : status;
+    }
+
+    /// <summary>게스트 상태 이름 — 잠겨 있으면 그 까닭("백업 중"). 최대 절전한 VM 은 꺼진 채 잠겨 있다.</summary>
+    public static string Guest(string? status, string? locked)
+    {
+        if (string.IsNullOrEmpty(locked)) return Resource(status);
+
+        var key = "Shell_Lock_" + locked;
+        return L.Has(key) ? L.T(key) : L.T("Shell_LockOther", locked);
+    }
+
+    /// <summary>"HA 실행 중". HA 가 관리하지 않는 게스트면 빈 글자.</summary>
+    public static string Ha(string? state)
+    {
+        if (string.IsNullOrEmpty(state)) return string.Empty;
+
+        var key = "Shell_Ha_" + state;
+        return L.T("Shell_Ha", L.Has(key) ? L.T(key) : StatusChip.NameOf(state));
+    }
+
+    /// <summary>HA 가 게스트를 돌보지 못하고 있으면 오류 — 사람이 봐야 한다.</summary>
+    public static StatusLevel HaLevel(string? state)
+    {
+        return state is "error" or "fence" or "recovery" ? StatusLevel.Error : StatusLevel.Neutral;
+    }
+
+    /// <summary>좁은 자리에 줄여 적은 상태를 푼 도움말. 잠금도 HA 도 없으면 null.</summary>
+    public static string? Hint(string? status, string? locked, string? ha)
+    {
+        if (locked is null && ha is null) return null;
+
+        var lines = new List<string> { Resource(status) };
+        if (locked is not null) lines.Add(L.T("Shell_LockedHint", Guest(status, locked)));
+        if (ha is not null) lines.Add(Ha(ha));
+        return string.Join("\n", lines);
     }
 
     public static StatusLevel ResourceLevel(string? status)

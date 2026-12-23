@@ -76,18 +76,6 @@
   <data name="Con_ChooseTitle" xml:space="preserve">
     <value>콘솔 여는 방식</value>
   </data>
-  <data name="Con_TabVm" xml:space="preserve">
-    <value>VM 화면을 새 창으로 엽니다. 디스플레이가 RDP 면 RDP 로, 아니면 VNC 로 연결합니다.</value>
-  </data>
-  <data name="Con_TabVmPage" xml:space="preserve">
-    <value>VM 화면을 엽니다. 디스플레이가 RDP 면 RDP 로, 아니면 VNC 로 연결합니다.</value>
-  </data>
-  <data name="Con_TabCtPage" xml:space="preserve">
-    <value>컨테이너 터미널을 엽니다.</value>
-  </data>
-  <data name="Con_NodeShellPage" xml:space="preserve">
-    <value>노드에 직접 로그인하는 셸을 엽니다. root@pam 이 아닌 계정은 로그인 프롬프트가 표시될 수 있습니다.</value>
-  </data>
   <data name="Con_SaveScreen" xml:space="preserve">
     <value>화면 저장</value>
   </data>

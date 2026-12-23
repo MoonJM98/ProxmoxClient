@@ -8,12 +8,10 @@ using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>작업 탭 — 서버의 최근 작업과 이 앱이 시작한 작업, 검색·필터.</summary>
+/// <summary>작업 탭 — 서버의 최근 작업(<see cref="RecentTasks" />)의 검색·필터와, 다른 탭에서 펼쳐 두는 아래 작업 목록.</summary>
 public sealed partial class MainViewModel
 {
-    private const int TaskListCapacity = 100;
-
-    public ObservableCollection<PveTask> Tasks { get; } = [];
+    public ObservableCollection<PveTask> Tasks => Session.RecentTasks.Items;
 
     /// <summary>검색·필터에 맞는 작업(새 것이 위).</summary>
     public ObservableCollection<PveTask> VisibleTasks { get; } = [];
@@ -46,24 +44,31 @@ public sealed partial class MainViewModel
 
     [ObservableProperty] public partial string TaskCountText { get; private set; } = string.Empty;
 
-    /// <summary>탭 머리의 개수 — 열어 둔 콘솔은 기다릴 작업이 아니므로 세지 않는다.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRunningTasks))]
-    public partial int RunningTaskCount { get; private set; }
-
-    public bool HasRunningTasks => RunningTaskCount > 0;
-
-    /// <summary>작업 목록을 읽지 못한 까닭(권한 없음 등) — 나머지 화면은 그대로 보인다.</summary>
-    [ObservableProperty] public partial string? TasksError { get; private set; }
-
     public bool IsTaskListFiltered => TaskFilter != TaskFilter.All || !string.IsNullOrWhiteSpace(TaskQuery);
 
-    public bool HasNoTasks => IsLoaded && TasksError is null && Tasks.Count == 0;
+    public bool HasNoTasks => IsLoaded && Session.RecentTasks.Error is null && Tasks.Count == 0;
 
     public bool HasNoTaskMatches => Tasks.Count > 0 && VisibleTasks.Count == 0;
 
-    /// <summary>진행 중인 작업의 걸린 시간을 세는 기준 — 매 틱 알린다.</summary>
-    public DateTime Now => DateTime.UtcNow;
+    /// <summary>아래 작업 목록을 펼쳐 두었다(상태줄의 작업 칩). 작업 탭에서는 같은 목록이라 감춘다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTaskDock))]
+    public partial bool IsTaskDockOpen { get; set; }
+
+    public bool ShowTaskDock => IsTaskDockOpen && !ShowTasksPanel;
+
+    public bool IsTaskChipVisible => !ShowTasksPanel;
+
+    partial void OnIsTaskDockOpenChanged(bool value)
+    {
+        if (!_applyingSettings) _ = UpdateSettingsAsync(s => s with { TaskPanelOpen = value });
+    }
+
+    [RelayCommand]
+    private void ToggleTaskDock()
+    {
+        IsTaskDockOpen = !IsTaskDockOpen;
+    }
 
     partial void OnTaskQueryChanged(string value)
     {
@@ -89,51 +94,11 @@ public sealed partial class MainViewModel
         NavIndex = 3;
     }
 
-    /// <returns>읽지 못했으면 null — 화면의 목록을 그대로 둔다.</returns>
-    private async Task<IReadOnlyList<PveTask>?> ReadTasksAsync()
-    {
-        try
-        {
-            var tasks = await Session.Api.GetClusterTasksAsync().ConfigureAwait(true);
-            TasksError = null;
-            return tasks;
-        }
-        catch (Exception ex) when (IsTransientError(ex))
-        {
-            if (!_disposed) TasksError = L.T("Cluster_TasksFailed", ErrorText.Describe(ex));
-            return null;
-        }
-    }
-
-    /// <summary>서버 목록에 이 앱이 시작한 작업을 겹친다 — 그쪽은 1초마다 확인하므로 서버 목록보다 늦지 않다.</summary>
-    private void SyncTasks(IEnumerable<PveTask> fresh)
-    {
-        var rows = fresh.DistinctBy(t => t.Upid).ToDictionary(t => t.Upid);
-        foreach (var own in Session.Tasks.Items)
-            if (StatusNames.TaskLevel(own.Status) != StatusLevel.Neutral || !rows.ContainsKey(own.Upid))
-                rows[own.Upid] = own;
-
-        CollectionSync.Sync(Tasks,
-            rows.Values.OrderByDescending(t => t.StartTimeUtc).ThenBy(t => t.Upid, StringComparer.Ordinal)
-                .Take(TaskListCapacity).ToList(),
-            t => t.Upid, (current, next) => current.CopyFrom(next));
-        ArrangeVisibleTasks();
-    }
-
-    private void UpsertTask(PveTask task)
-    {
-        if (Tasks.FirstOrDefault(t => t.Upid == task.Upid) is { } row) row.CopyFrom(task);
-        else Tasks.Insert(0, task);
-        ArrangeVisibleTasks();
-    }
-
     private void ArrangeVisibleTasks()
     {
         var visible = Tasks.Where(MatchesFilter).Where(MatchesQuery).ToList();
         CollectionSync.Arrange(VisibleTasks, visible);
         TaskCountText = IsTaskListFiltered ? $"{visible.Count} / {Tasks.Count}" : L.T("Main2_Count", Tasks.Count);
-        RunningTaskCount = Tasks.Count(t => t.IsRunning
-                                            && t.Type is not ("vncproxy" or "vncshell" or "termproxy" or "spiceproxy" or "spiceshell"));
         OnPropertyChanged(nameof(HasNoTasks));
         OnPropertyChanged(nameof(HasNoTaskMatches));
         RowsArranged?.Invoke();

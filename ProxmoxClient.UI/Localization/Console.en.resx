@@ -76,18 +76,6 @@ Reconnecting in {1}s ({2}/{3}).</value>
   <data name="Con_ChooseTitle" xml:space="preserve">
     <value>Open console with</value>
   </data>
-  <data name="Con_TabVm" xml:space="preserve">
-    <value>Opens the VM screen in a new window: over RDP if the display is set to RDP, otherwise over VNC.</value>
-  </data>
-  <data name="Con_TabVmPage" xml:space="preserve">
-    <value>Opens the VM screen: over RDP if the display is set to RDP, otherwise over VNC.</value>
-  </data>
-  <data name="Con_TabCtPage" xml:space="preserve">
-    <value>Opens the container terminal.</value>
-  </data>
-  <data name="Con_NodeShellPage" xml:space="preserve">
-    <value>Opens a shell on the node. Accounts other than root@pam may see a login prompt.</value>
-  </data>
   <data name="Con_SaveScreen" xml:space="preserve">
     <value>Save screen</value>
   </data>

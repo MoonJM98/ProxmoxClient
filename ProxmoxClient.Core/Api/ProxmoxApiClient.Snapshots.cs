@@ -50,6 +50,7 @@ public sealed partial class ProxmoxApiClient
 
         return PostWriteAsync($"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot", form, ct);
     }
+
     /// <summary>Rolls a guest back to a snapshot (POST .../snapshot/{name}/rollback). Returns the task UPID.</summary>
     [Versioning.PveApi("POST", "/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/rollback")]
     [Versioning.PveApi("POST", "/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/rollback")]

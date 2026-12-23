@@ -4,10 +4,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -22,6 +25,7 @@ public sealed class BackupTab : UserControl
 {
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
+    private readonly Action? _close;
     private readonly ComboBox _storage = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _mode = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _compress = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -55,10 +59,12 @@ public sealed class BackupTab : UserControl
     /// <summary>사용자가 저장소·모드·압축을 직접 골랐는지 — 그 뒤 도착한 기본값으로 덮지 않는다.</summary>
     private bool _userPicked;
 
-    public BackupTab(ProxmoxApiClient api, PveResource guest)
+    /// <param name="close">따로 연 창이면 닫는 방법 — 백업이 시작되면 부른다. 무엇을 백업할지 보고 누르는 창이라 다시 묻지 않는다.</param>
+    public BackupTab(ProxmoxApiClient api, PveResource guest, Action? close = null)
     {
         _api = api;
         _guest = guest;
+        _close = close;
 
         ComboChoices.Fill(_mode,
             [("snapshot", "BackupWindow_06"), ("suspend", "BackupWindow_07"), ("stop", "BackupWindow_08")]);
@@ -118,6 +124,18 @@ public sealed class BackupTab : UserControl
                 _rowNotes
             }
         };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _start } };
+        if (close is not null && PlatformInfo.IsDesktop)
+        {
+            var cancel = new Button { Content = Loc.T("Common_Cancel"), MinWidth = 88 };
+            cancel.Click += (_, _) => close();
+            buttons.Children.Insert(0, cancel);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            cancel.MinHeight = _start.MinHeight = 40; // 다른 입력 창의 단추와 같게
+        }
+
+        _status.Bind(IsVisibleProperty, _status.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
+
         var bottom = new Border
         {
             Classes = { "DialogFooter" }, Padding = new Thickness(16, 10),
@@ -127,7 +145,7 @@ public sealed class BackupTab : UserControl
                 Children =
                 {
                     new TextBlock { Text = Loc.T("BackupWindow_11"), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },
-                    _start,
+                    buttons,
                     _status
                 }
             }
@@ -145,6 +163,7 @@ public sealed class BackupTab : UserControl
             if (_loaded) return; // 탭을 다시 보일 때마다 저장소·선택을 되돌리지 않는다
 
             _loaded = true;
+            if (_close is not null && !PlatformInfo.IsTouch) Dispatcher.UIThread.Post(() => _storage.Focus()); // 맨 위 칸부터
             await ShowSupportedOptionsAsync();
             await LoadStoragesAsync();
         };
@@ -302,9 +321,17 @@ public sealed class BackupTab : UserControl
         try
         {
             string upid;
-            using (WriteConfirmation.Begin(Loc.T("BackupWindow_12"), changes: _ => Prunes ? [Loc.T("Bk_PruneConfirm", RulesText)] : []))
+            // 따로 연 창은 다시 묻지 않지만, 옛 백업을 지울 때는 무엇이 지워지는지 알린다
+            using (WriteConfirmation.Begin(Loc.T("BackupWindow_12"), confirmed: _close is not null && !Prunes,
+                       changes: _ => Prunes ? [Loc.T("Bk_PruneConfirm", RulesText)] : []))
                 upid = await _api.BackupGuestAsync(_guest.Node, _guest.Kind, _guest.VmId, storage.Storage, mode, compress,
                     ExtraOptions());
+            if (_close is not null)
+            {
+                if (this.IsAttachedToVisualTree()) _close(); // 보내는 사이 뒤로 갔으면 닫을 것이 없다
+                return;
+            }
+
             SetStatus(Loc.T("Guest2_BackupRunning"));
             var task = await AppUi.Current.WaitTaskAsync(_api, upid);
             SetStatus(task.IsOk ? Loc.T("Guest2_BackupDone") : Loc.T("Guest2_BackupFailed", task.Status));

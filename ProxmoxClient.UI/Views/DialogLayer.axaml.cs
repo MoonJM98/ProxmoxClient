@@ -159,7 +159,7 @@ public partial class DialogLayer : UserControl
 
     /// <summary>
     ///     시트 자리 — 바텀 시트(<see cref="IBottomSheet" />)는 화면 아래 끝에 붙여 위 모서리만 둥글게(탐색 막대 몫은 안쪽 여백),
-    ///     나머지는 가운데 카드.
+    ///     찾기 시트(<see cref="ITopSheet" />)는 위쪽, 나머지는 가운데 카드.
     /// </summary>
     private void PlaceSheet()
     {
@@ -175,10 +175,11 @@ public partial class DialogLayer : UserControl
         }
         else
         {
+            var top = _sheet is ITopSheet;
             SheetOverlay.Padding = safe;
-            SheetCard.VerticalAlignment = VerticalAlignment.Center;
-            SheetCard.Margin = new Thickness(16, 24);
-            SheetCard.MaxWidth = 560;
+            SheetCard.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center;
+            SheetCard.Margin = top ? new Thickness(12, PlatformInfo.IsDesktop ? 60 : 8, 12, 24) : new Thickness(16, 24);
+            SheetCard.MaxWidth = _sheet is IWideSheet ? 900 : top ? 640 : 560;
             SheetCard.ClearValue(Border.CornerRadiusProperty);
             SheetCard.Padding = new Thickness(0);
         }
@@ -197,12 +198,12 @@ public partial class DialogLayer : UserControl
         ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom + lift);
     }
 
-    /// <summary>바텀 시트 바깥(어두운 곳)을 누르면 닫는다 — 휴대폰 관례.</summary>
+    /// <summary>입력을 잃을 것이 없는 시트는 바깥(어두운 곳)을 눌러도 닫는다.</summary>
     private void OnSheetScrimPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, SheetOverlay) && _sheet is IBottomSheet sheet)
+        if (ReferenceEquals(e.Source, SheetOverlay) && _sheet is IBottomSheet or ITopSheet)
         {
-            sheet.Dismiss();
+            ((IDismissible)_sheet!).Dismiss();
             e.Handled = true;
         }
     }

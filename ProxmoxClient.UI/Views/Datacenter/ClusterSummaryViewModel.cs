@@ -88,7 +88,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     [RelayCommand]
     private void OpenNode(SummaryNode node)
     {
-        ResourceOpener.Open(_session, _overview!, node.Node);
+        ResourceOpener.Open(_session, _overview!, node.Node, "summary"); // 상태를 보러 온 것이다
     }
 
     [RelayCommand]
@@ -120,7 +120,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     [RelayCommand]
     private void OpenProblem(ClusterProblem problem)
     {
-        if (problem.Target is PveResource or PveNode or PveStorage) ResourceOpener.Open(_session, _overview!, problem.Target);
+        if (problem.Target is PveResource or PveNode or PveStorage) ResourceOpener.Open(_session, _overview!, problem.Target, "summary");
         else _openTab(problem.Target as string ?? "tasks");
     }
 
@@ -133,10 +133,10 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     private async Task LoadAsync()
     {
         var api = _session.Api;
-        var overview = api.GetClusterOverviewAsync();
+        var overview = _session.ReadOverviewAsync();
         var status = OrNull(api.Cluster.StatusAsync());
         var tasks = OrNull(api.GetClusterTasksAsync());
-        var ha = OrNull(api.Ha.StatusAsync());
+        var haStatus = OrNull(api.Ha.StatusAsync());
         var notBackedUp = OrNull(api.Jobs.NotBackedUpAsync());
         var ceph = _noCeph ? Task.FromResult<CephStatus?>(null) : CephAsync(api);
         try
@@ -153,13 +153,14 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         var members = await status ?? [];
         DescribeCluster(members, problems);
         DescribeNodes(members);
-        DescribeHa(await ha ?? [], problems);
+        var ha = await haStatus;
+        DescribeHa(ha ?? [], problems);
         DescribeCeph(await ceph, problems);
         if (await notBackedUp is { Count: > 0 } missed)
             problems.Add(new ClusterProblem(StatusLevel.Warning, L.T("Tables_ProblemNotBackedUp", missed.Count), "backup"));
 
         var totals = ClusterTotals.From(_overview.Guests, _overview.Nodes, _overview.Storages, await tasks ?? [],
-            _session.UncountedStorages);
+            _session.UncountedStorages, withHa: ha is null);
         var tiles = Describe(totals);
         var sorted = problems.Concat(totals.Problems).OrderByDescending(p => p.Level).ToList();
         // 바뀔 때만 다시 그린다 — 누르고 있던 줄이 새로 고침에 사라지지 않게

@@ -19,6 +19,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     private const double MaxSheetFraction = 0.88;
 
     private readonly Grid _layout;
+    private readonly StackPanel _list = new();
 
     public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
         IReadOnlyList<(string Key, string Value)> extra, IReadOnlyList<SheetAction> actions)
@@ -45,14 +46,13 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             FontWeight = FontWeight.SemiBold
         });
 
-        var list = new StackPanel { Spacing = 0 };
-        foreach (var (label, value) in fields) list.Children.Add(FieldRow(label, value));
+        foreach (var (label, value) in fields) _list.Children.Add(FieldRow(label, value));
 
         if (extra.Count > 0)
         {
             var raw = new StackPanel();
             foreach (var (key, value) in extra) raw.Children.Add(FieldRow(key, value));
-            list.Children.Add(new Expander
+            _list.Children.Add(new Expander
             {
                 Header = L.T("TableTab_RawFields", extra.Count), Content = raw, Margin = new Thickness(0, 8, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch
@@ -61,7 +61,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 
         var body = new ScrollViewer
         {
-            Content = list, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            Content = _list, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         };
 
         // 작업 단추: 열기(강조)는 한 줄 전체, 나머지는 두 칸씩(단추가 많아도 정보 칸이 좁아지지 않게),
@@ -120,12 +120,22 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         if (action.Danger) button.Foreground = Brush("BrushErr");
         IconAssist.SetIcon(button, Icon(action.IconKey));
         ToolTip.SetTip(button, action.Label);
+        if (action.WhyNot is { } whyNot) _ = LockAsync(button, whyNot);
         button.Click += (_, _) =>
         {
             Chosen = action;
             AppServices.Dialogs.CloseSheet();
         };
         return button;
+    }
+
+    /// <summary>할 수 없는 작업이면 단추를 잠그고 까닭을 위에 보인다 — 시트는 아래에 붙어 있어 단추 자리는 그대로다.</summary>
+    private async Task LockAsync(Button button, Task<string?> whyNot)
+    {
+        if (await whyNot is not { } reason) return;
+
+        button.IsEnabled = false;
+        _list.Children.Add(new TextBlock { Text = reason, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap });
     }
 
     /// <summary>고른 작업(닫기·바깥 누름·뒤로 가기면 null).</summary>
@@ -176,4 +186,5 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 }
 
 /// <summary>상세 시트의 작업 단추 하나 — Primary 는 강조색(열기), Danger 는 빨간 글자로 맨 아래.</summary>
-public sealed record SheetAction(string Label, string IconKey, bool Primary, bool Danger, object? Tag);
+/// <param name="WhyNot">할 수 없는 까닭(할 수 있으면 null) — 서버의 답이 오면 단추를 잠근다.</param>
+public sealed record SheetAction(string Label, string IconKey, bool Primary, bool Danger, object? Tag, Task<string?>? WhyNot = null);

@@ -22,6 +22,14 @@ public static class GuestPower
         };
     }
 
+    /// <summary>단추 이름 — 최대 절전한 VM 의 [시작]은 [이어서 켜기]다(요청은 같다).</summary>
+    public static string Label(PveResource? guest, GuestPowerAction action)
+    {
+        return action == GuestPowerAction.Start && guest is { IsHibernated: true }
+            ? L.T("Shell_Continue")
+            : GuestPowerRules.Label(action);
+    }
+
     /// <summary>운영체제를 거치지 않는 작업 — 저장하지 않은 데이터가 사라질 수 있다.</summary>
     public static bool IsForced(GuestPowerAction action)
     {
@@ -71,10 +79,13 @@ public static class GuestPower
     /// <param name="running">이 게스트에서 도는 전원 작업 — 강제 정지가 중단시킨다고 알린다.</param>
     public static Task<bool> ConfirmAsync(PveResource guest, GuestPowerAction action, GuestPowerAction running = GuestPowerAction.None)
     {
-        var label = GuestPowerRules.Label(action);
-        var text = L.T($"Power_{action}Confirm", $"{guest.Kind.Label()} {guest.VmId} {guest.Name}");
+        var label = Label(guest, action);
+        var text = L.T(action == GuestPowerAction.Start && guest.IsHibernated ? "Shell_ContinueConfirm" : $"Power_{action}Confirm",
+            $"{guest.Kind.Label()} {guest.VmId} {guest.Name}");
         if (action == GuestPowerAction.Stop && running != GuestPowerAction.None)
             text += "\n\n" + L.T("Power_StopAborts", GuestPowerRules.Label(running));
+        else if (guest is { Lock: not null, IsHibernated: false }) // 목록은 몇 초 늦다 — 막지 않고 알리기만 한다
+            text += "\n\n" + L.T("Shell_LockedHint", StatusNames.Guest(guest.Status, guest.Lock));
         return AppServices.Dialogs.ConfirmAsync(label, text, label, IsForced(action));
     }
 

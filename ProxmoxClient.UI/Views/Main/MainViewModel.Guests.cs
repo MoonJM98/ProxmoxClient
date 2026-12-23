@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
@@ -18,10 +19,10 @@ public sealed partial class MainViewModel
     private static readonly string[] GuestStateProperties =
     [
         nameof(IsSelectedVm), nameof(GuestIdentity), nameof(IsGuestBusy), nameof(GuestCpuBar), nameof(GuestMemBar),
-        nameof(GuestDiskBar), nameof(GuestAddressText), nameof(GuestAddressHint), nameof(CanOpenConsole),
+        nameof(GuestDiskBar), nameof(GuestDiskLabel), nameof(GuestAddressText), nameof(GuestAddressHint), nameof(CanOpenConsole),
         nameof(ShowConsoleMenuButton), nameof(ShowConsolePlainButton), nameof(CanOpenSnapshots), nameof(ShowStart),
         nameof(ShowResume), nameof(ShowShutdown), nameof(ShowShutdownButton), nameof(ShowStop), nameof(ShowStopButton),
-        nameof(ShowVmPower), nameof(CanMigrate), nameof(CanConvertToTemplate)
+        nameof(ShowVmPower), nameof(CanMigrate), nameof(CanConvertToTemplate), nameof(StartLabel)
     ];
 
     private long _addressesLoadedAt;
@@ -46,10 +47,13 @@ public sealed partial class MainViewModel
 
     public bool IsSelectedVm => SelectedGuest is { Kind: ResourceKind.Qemu };
 
-    /// <summary>상태 옆에 이어 붙는 " · VM 100 · 노드 pve1".</summary>
+    /// <summary>상태 옆에 이어 붙는 " · VM 100 · 노드 pve1". HA 문제는 따로 붉게 보인다.</summary>
     public string GuestIdentity => SelectedGuest is { } g
         ? $" · {g.Kind.Label()} {g.VmId}{L.T("MainWindow_17")}{g.Node}" + (g.IsTemplate ? $" · {L.T("MainWindow_43")}" : "")
+          + (g.HaState is null || StatusNames.HaLevel(g.HaState) == StatusLevel.Error ? "" : $" · {StatusNames.Ha(g.HaState)}")
         : string.Empty;
+
+    public string StartLabel => GuestPower.Label(SelectedGuest, GuestPowerAction.Start);
 
     /// <summary>전원 작업이 돌고 있다 — 머리글에 진행 막대를 보인다.</summary>
     public bool IsGuestBusy => ActivityOf(SelectedGuest) != GuestPowerAction.None;
@@ -65,6 +69,8 @@ public sealed partial class MainViewModel
     public UsageBar GuestDiskBar => SelectedGuest is { } g
         ? UsageBar.Of(g.DiskBytes, g.MaxDiskBytes, UsageBar.KnowsDisk(g.Kind, g.IsRunning))
         : UsageBar.Empty;
+
+    public string GuestDiskLabel => UsageBar.DiskLabel(SelectedGuest?.Kind ?? ResourceKind.Qemu);
 
     public string GuestAddressText => SelectedGuest is not { IsRunning: true } ? "-"
         : GuestNetwork is not { } network ? L.T("StorageGraph_Loading")
@@ -203,15 +209,31 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task OpenConsoleAsync()
     {
-        if (SelectedGuest is not { } guest) return;
+        if (SelectedGuest is { } guest) await ConsoleLauncher.OpenGuestAsync(Session, guest);
+    }
 
-        if (guest.IsTemplate)
-        {
-            await AppServices.Dialogs.AlertAsync(L.T("MainWindow_M08"), L.T("MainWindow_M07"));
-            return;
-        }
+    /// <summary>스냅숏을 찍을 수 없는 까닭 — 메뉴를 열 때 묻는다. 찍을 수 있거나 아직 모르면 null.</summary>
+    [ObservableProperty] public partial string? NoSnapshotReason { get; private set; }
 
-        await ConsoleLauncher.OpenGuestAsync(Session, guest);
+    public async Task CheckSnapshotAsync()
+    {
+        NoSnapshotReason = null;
+        if (!CanOpenSnapshots || SelectedGuest is not { } guest) return;
+
+        var reason = await SnapshotForm.WhyNotAsync(Session.Api, guest);
+        if (ReferenceEquals(SelectedGuest, guest)) NoSnapshotReason = reason;
+    }
+
+    [RelayCommand]
+    private Task TakeSnapshotAsync()
+    {
+        return SelectedGuest is { } guest ? TryAsync(() => SnapshotForm.ShowAsync(Session.Api, guest)) : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task BackupNowAsync()
+    {
+        return SelectedGuest is { } guest ? BackupNow.ShowAsync(Session.Api, guest) : Task.CompletedTask;
     }
 
     /// <summary>게스트 기능(설정·스냅숏·복제·백업·방화벽·파일)을 새 화면으로 연다. 없는 기능이면 눌리지 않는다.</summary>

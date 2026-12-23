@@ -31,7 +31,11 @@ public static class GuestNavigator
             Loc.T("GuestWindow_Header", guest.VmId, guest.Name),
             guest.Kind == ResourceKind.Lxc ? "IconTerminal" : "IconBox",
             Tabs(session, guest),
-            initialTabId) { HeaderContent = new GuestHeader(session, guest) };
+            initialTabId, guest.Kind.ApiSegment())
+        {
+            HeaderContent = new GuestHeader(session, guest), Session = session,
+            Targets = new NavTargets(guest.Id, FindItems.Guests, (target, tab) => Create(session, (PveResource)target, tab))
+        };
         LeaveWhenDeleted(window, session, guest);
         return window;
     }
@@ -40,13 +44,20 @@ public static class GuestNavigator
     public static IReadOnlyList<NavTab> Tabs(ServerSession session, PveResource guest)
     {
         var tabs = GuestTabs.VisibleFor(session.Permissions, guest)
-            .Select(tab => new NavTab
-            {
-                Id = tab.Id,
-                LabelKey = guest.Kind == ResourceKind.Lxc && tab.CtLabelKey is { } ctLabel ? ctLabel : tab.LabelKey,
-                IconKey = tab.IconKey,
-                Create = () => CreateContent(tab.Id, session, guest)
-            })
+            .Select(tab => tab.Id == GuestTabs.Console
+                ? new NavTab
+                {
+                    Id = tab.Id, LabelKey = tab.LabelKey, IconKey = tab.IconKey,
+                    Run = () => ConsoleLauncher.OpenGuestAsync(session, guest),
+                    Choices = guest.Kind == ResourceKind.Qemu ? () => new ConsoleMenu(session, () => guest) : null
+                }
+                : new NavTab
+                {
+                    Id = tab.Id,
+                    LabelKey = guest.Kind == ResourceKind.Lxc && tab.CtLabelKey is { } ctLabel ? ctLabel : tab.LabelKey,
+                    IconKey = tab.IconKey,
+                    Create = () => CreateContent(tab.Id, session, guest)
+                })
             .ToList();
         // 파일은 WPF 와 함께 쓰는 탭 목록에 없다(WPF 는 콘솔 창에서 연다)
         if (!guest.IsTemplate)
@@ -60,8 +71,7 @@ public static class GuestNavigator
     /// <summary>탭 하나의 내용만 만든다(모바일 "관리" 목록에서 누르면 그 탭 화면이 바로 열린다). 볼 수 없는 탭이면 null.</summary>
     public static Control? Page(ServerSession session, PveResource guest, string tabId)
     {
-        var view = Tabs(session, guest).FirstOrDefault(tab => tab.Id == tabId)?.Create();
-        if (view is null || tabId == "console") return view;
+        if (Tabs(session, guest).FirstOrDefault(tab => tab.Id == tabId)?.Create?.Invoke() is not { } view) return null;
 
         // 휴대폰에는 관리 창 머리글이 없다 — 걸린 작업(백업·이전 등)을 탭 위에 보인다
         var task = new GuestTaskRow(session, guest) { Margin = new Avalonia.Thickness(12, 12, 12, 0) };
@@ -93,7 +103,6 @@ public static class GuestNavigator
         {
             "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions),
                 permissions.CanConfigure ? GuestOptionsTab(session, guest, GuestOptions.All) : null),
-            "console" => new ConsoleTab(session, guest),
             "hardware" => new HardwareSubTabs(session, guest),
             "network" => CtNetwork.Create(api, guest),
             "dns" => GuestOptionsTab(session, guest, GuestOptions.CtDns),

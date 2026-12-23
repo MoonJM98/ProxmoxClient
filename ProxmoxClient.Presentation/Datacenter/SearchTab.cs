@@ -1,5 +1,7 @@
 using System.Globalization;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Datacenter;
@@ -17,12 +19,13 @@ internal static class SearchTab
         new() { Key = "vmid", HeaderKey = "Table_Id", Width = 60, Mobile = MobileColumn.Summary },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "status", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
-        new() { Key = "tags", HeaderKey = "MainWindow_23", Width = 90, Format = raw => raw.Replace(";", ", "),
-            Mobile = MobileColumn.Summary },
+        new() { Key = "tags", HeaderKey = "MainWindow_23", Width = 90, Format = GuestTags.Text, Mobile = MobileColumn.Summary },
         new() { Key = "pool", HeaderKey = "Table_Pool", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "cpu", HeaderKey = "Table_Cpu", Width = 70, Format = TableFormats.Percent },
         new() { Key = "memusage", HeaderKey = "Table_MemoryUsage", Width = 100, Format = TableFormats.Percent },
         new() { Key = "diskusage", HeaderKey = "Table_DiskUsage", Width = 100, Format = TableFormats.Percent },
+        new() { Key = "nodecpu", HeaderKey = "Shell_NodeCpu", Width = 100, Format = TableFormats.Percent },
+        new() { Key = "nodemem", HeaderKey = "Shell_NodeMemory", Width = 100, Format = TableFormats.Percent },
         new() { Key = "uptime", HeaderKey = "Table_Uptime", Width = 0, Format = TableFormats.Uptime }
     ];
 
@@ -46,7 +49,7 @@ internal static class SearchTab
         IReadOnlyList<TableAction>? actions = null)
     {
         return new TableSpec(
-            async () => (await api.Cluster.ResourcesAsync()).Select(ToSearchRow).ToList(),
+            async () => ToSearchRows(await api.Cluster.ResourcesAsync()),
             Columns, "DcSearch_Hint", actions, filterable: true, open: open)
         {
             IsLive = true,
@@ -61,8 +64,8 @@ internal static class SearchTab
     public static TableSpec GuestsOf(ProxmoxApiClient api, string node, Action<IReadOnlyDictionary<string, string>, object?> open)
     {
         return new TableSpec(
-            async () => (await api.Cluster.ResourcesAsync("vm")).Where(row => row.GetValueOrDefault("node") == node)
-                .Select(ToSearchRow).ToList(),
+            async () => ToSearchRows(await api.Cluster.ResourcesAsync())
+                .Where(row => row["type"] is "qemu" or "lxc" && row["node"] == node).ToList(),
             Columns.Where(column => column.Key != "node")
                 .Select(column => column with { HideWhenEmpty = column.Key is "tags" or "pool" }).ToList(),
             "Nh_GuestsHint", filterable: true, open: open)
@@ -71,15 +74,26 @@ internal static class SearchTab
         };
     }
 
-    /// <summary>서버 행에 설명·메모리/디스크 사용률(0~1)을 덧붙인 새 행을 만든다.</summary>
-    internal static IReadOnlyDictionary<string, string> ToSearchRow(IReadOnlyDictionary<string, string> row)
+    /// <summary>서버 행에 설명·사용률(0~1)을 덧붙인 새 행을 만든다. 꺼진 게스트의 0 은 빈 막대 대신 비운다.</summary>
+    internal static List<IReadOnlyDictionary<string, string>> ToSearchRows(IReadOnlyList<IReadOnlyDictionary<string, string>> rows)
     {
-        return new Dictionary<string, string>(row)
+        var nodes = rows.Where(row => row["type"] == "node").ToDictionary(row => row["node"]);
+        return rows.Select(IReadOnlyDictionary<string, string> (row) =>
         {
-            ["description"] = Describe(row),
-            ["memusage"] = Ratio(row, "mem", "maxmem"),
-            ["diskusage"] = Ratio(row, "disk", "maxdisk")
-        };
+            var isGuest = row["type"] is "qemu" or "lxc";
+            var isOff = isGuest && !PveResource.IsOn(row.GetValueOrDefault("status")); // 일시정지한 VM 은 메모리를 쓰고 있다
+            var node = isGuest && !isOff ? nodes.GetValueOrDefault(row.GetValueOrDefault("node", "")) : null;
+            return new Dictionary<string, string>(row)
+            {
+                ["description"] = Describe(row),
+                ["cpu"] = isOff ? string.Empty : row.GetValueOrDefault("cpu", ""),
+                ["memusage"] = isOff ? string.Empty : Ratio(Number(row, "mem"), Number(row, "maxmem")),
+                // VM 의 디스크 사용량은 서버가 모른다(늘 0)
+                ["diskusage"] = isOff || row["type"] == "qemu" ? string.Empty : Ratio(Number(row, "disk"), Number(row, "maxdisk")),
+                ["nodecpu"] = Ratio(Number(row, "cpu") * Number(row, "maxcpu"), Number(node, "maxcpu")),
+                ["nodemem"] = Ratio(Number(row, "memhost") ?? Number(row, "mem"), Number(node, "maxmem"))
+            };
+        }).ToList();
     }
 
     /// <summary>게스트는 이름, 저장소·SDN 은 "이름 (노드)", 풀·노드는 그 이름.</summary>
@@ -102,12 +116,15 @@ internal static class SearchTab
         return string.IsNullOrEmpty(node) ? name : $"{name} ({node})";
     }
 
-    private static string Ratio(IReadOnlyDictionary<string, string> row, string usedKey, string maxKey)
+    private static double? Number(IReadOnlyDictionary<string, string>? row, string key)
     {
-        return row.TryGetValue(usedKey, out var used) && row.TryGetValue(maxKey, out var max)
-               && double.TryParse(used, NumberStyles.Float, CultureInfo.InvariantCulture, out var u)
-               && double.TryParse(max, NumberStyles.Float, CultureInfo.InvariantCulture, out var m) && m > 0
-            ? (u / m).ToString("R", CultureInfo.InvariantCulture)
-            : string.Empty;
+        return double.TryParse(row?.GetValueOrDefault(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : null;
+    }
+
+    private static string Ratio(double? used, double? max)
+    {
+        return max > 0 && used is not null ? (used / max).Value.ToString("R", CultureInfo.InvariantCulture) : string.Empty;
     }
 }

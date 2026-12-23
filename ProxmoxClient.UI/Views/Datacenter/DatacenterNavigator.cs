@@ -12,20 +12,19 @@ namespace ProxmoxClient.UI.Views.Datacenter;
 /// </summary>
 public static class DatacenterNavigator
 {
+    /// <summary>창 종류 — 마지막 탭을 기억하고, 바로 찾기가 열린 창을 알아본다.</summary>
+    internal const string Kind = "datacenter";
+
     public static NavWindow Create(ServerSession session)
     {
-        var tabs = new NavTabList();
-        NavWindow? window = null;
-        // 저장소·풀·작업 목록은 서버가 권한에 맞게 걸러 주므로 늘 보인다
-        AddStatus(tabs, session, OpenTab);
-        AddResources(tabs, session);
-        AddStorage(tabs, session.Api, session.Permissions);
-        AddNetwork(tabs, session.Api, session.Permissions);
-        AddAccess(tabs, session.Api, session.Permissions);
-        AddSystem(tabs, session.Api, session.Permissions);
+        return Create(session, null);
+    }
 
+    internal static NavWindow Create(ServerSession session, string? initialTabId)
+    {
+        NavWindow? window = null;
         var title = Loc.T("DcWindow_Title");
-        window = new NavWindow(title, title, "IconServer", tabs, kind: "datacenter") { Target = title };
+        window = new NavWindow(title, title, "IconServer", Tabs(session, OpenTab), initialTabId, Kind) { Target = title, Session = session };
         return window;
 
         // 요약에서 작업 기록으로 가는 것은 실패한 작업을 누른 때뿐이다
@@ -33,6 +32,20 @@ public static class DatacenterNavigator
         {
             if (window?.OpenTab(id) is TaskHistoryTab tasks) tasks.ShowFailed();
         }
+    }
+
+    /// <summary>권한에 맞는 탭 목록 — 창과 바로 찾기가 함께 쓴다.</summary>
+    internal static NavTabList Tabs(ServerSession session, Action<string> openTab)
+    {
+        var tabs = new NavTabList();
+        // 저장소·풀·작업 목록은 서버가 권한에 맞게 걸러 주므로 늘 보인다
+        AddStatus(tabs, session, openTab);
+        AddResources(tabs, session);
+        AddStorage(tabs, session.Api, session.Permissions);
+        AddNetwork(tabs, session.Api, session.Permissions);
+        AddAccess(tabs, session.Api, session.Permissions);
+        AddSystem(tabs, session.Api, session.Permissions);
+        return tabs;
     }
 
     private static void AddStatus(NavTabList tabs, ServerSession session, Action<string> openTab)

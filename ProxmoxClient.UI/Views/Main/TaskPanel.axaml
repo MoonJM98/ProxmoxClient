@@ -27,8 +27,8 @@
             </StackPanel>
         </DockPanel>
         <Border Grid.Row="1" Classes="FormPanel" Margin="0,0,0,8"
-                IsVisible="{Binding TasksError, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock x:Name="ErrorText" Text="{Binding TasksError}" TextWrapping="Wrap" />
+                IsVisible="{Binding Session.RecentTasks.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock x:Name="ErrorText" Text="{Binding Session.RecentTasks.Error}" TextWrapping="Wrap" />
         </Border>
         <DataGrid Grid.Row="2" x:Name="TaskGrid" ItemsSource="{Binding VisibleTasks}"
                   SelectedItem="{Binding SelectedTask, Mode=TwoWay}" SelectionMode="Single" AutoGenerateColumns="False"
@@ -37,10 +37,10 @@
                 <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="90" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <vm:CellPanel Background="Transparent">
                                 <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
                                 <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskStatusName}}" />
-                            </StackPanel>
+                            </vm:CellPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -62,7 +62,7 @@
                                     <MultiBinding Converter="{x:Static vm:MainConv.Elapsed}">
                                         <Binding Path="StartTimeUtc" />
                                         <Binding Path="EndTimeUtc" />
-                                        <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).Now" />
+                                        <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).Session.RecentTasks.Now" />
                                     </MultiBinding>
                                 </TextBlock.Text>
                             </TextBlock>

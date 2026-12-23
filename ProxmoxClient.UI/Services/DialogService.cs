@@ -317,6 +317,12 @@ public interface IBusySheet
     bool IsBusy { get; }
 }
 
+/// <summary>표처럼 넓은 자리가 필요한 시트.</summary>
+public interface IWideSheet;
+
+/// <summary>화면 위쪽에 뜨는 시트(찾기) — 결과가 늘고 줄어도 입력 칸은 제자리다. 바깥을 누르거나 뒤로 가기로 닫힌다.</summary>
+public interface ITopSheet : IDismissible;
+
 /// <summary>화면 아래에서 올라오는 시트(휴대폰) — 바깥을 누르거나 뒤로 가기로 닫힌다.</summary>
 public interface IBottomSheet : IDismissible;
 

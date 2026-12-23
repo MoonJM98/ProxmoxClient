@@ -231,7 +231,7 @@ public static class MainChecks
         // 디스플레이가 RDP 인 VM — 기본 콘솔은 RDP 지만 메뉴의 VNC 는 VNC 로 열려야 한다
         Post("rdp", "vmid=102");
         ClickSplit("ConsoleSplit");
-        _c.WaitFor(() => _main.ShowRdpConsoleItem);
+        _c.WaitFor(() => MenuTexts().Contains(L.T("Console_KindRdp")));
         _c.Pump(200);
         _c.Shot("main-console-menu");
         ClickMenu(L.T("Console_KindVnc"));
@@ -578,7 +578,7 @@ public static class MainChecks
         var guest = _main.Guests.First(g => g.VmId == 101);
         using (WriteConfirmation.Begin("test", confirmed: true))
             Finish(_c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId));
-        _c.WaitFor(() => _main.RunningTaskCount == 1);
+        _c.WaitFor(() => _c.Session.RecentTasks.RunningCount == 1);
         Click(Chip("TaskStatus_Running"));
         _c.Pump(200);
         _c.Shot("main-tasks-running");

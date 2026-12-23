@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -14,7 +13,6 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
-using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
@@ -33,10 +31,7 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _cores = ValueText();
     private readonly TextBlock _uptime = ValueText();
     private readonly TextBlock _pool = ValueText();
-    private readonly ItemsControl _tags = new()
-    {
-        ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel()), ItemTemplate = new FuncDataTemplate<string>((tag, _) => TagChip(tag))
-    };
+    private readonly TagList _tags = new() { Wraps = true };
     private readonly TextBlock _noTags = new() { Text = "-" };
     private readonly SelectableTextBlock _notes = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _backup = ValueText();
@@ -195,16 +190,6 @@ public sealed class SummaryTab : UserControl
         return row;
     }
 
-    private static Border TagChip(string tag)
-    {
-        var (back, text) = MainConv.TagColor(tag);
-        return new Border
-        {
-            Background = back, CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2), Margin = new Thickness(0, -1, 6, 4),
-            Child = new TextBlock { Text = tag, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = text }
-        };
-    }
-
     /// <summary>넓으면 나란히, 좁으면 위아래로.</summary>
     private static Grid SideBySide(Control first, Control second)
     {
@@ -234,7 +219,7 @@ public sealed class SummaryTab : UserControl
                     Section("MainWindow_56"),
                     new StackPanel { Spacing = 3, Children = { new TextBlock { Text = "CPU" }, _cpuBar, _cpuText } },
                     new StackPanel { Spacing = 3, Children = { new TextBlock { Text = Loc.T("MainWindow_19") }, _memBar, _memText } },
-                    new StackPanel { Spacing = 3, Children = { new TextBlock { Text = Loc.T("MainWindow_20") }, _diskBar, _diskText } }
+                    new StackPanel { Spacing = 3, Children = { new TextBlock { Text = Main.UsageBar.DiskLabel(_guest.Kind) }, _diskBar, _diskText } }
                 }
             }
         };
@@ -338,18 +323,18 @@ public sealed class SummaryTab : UserControl
     private void Apply()
     {
         _dot.Fill = StatusBrush(_guest.Status);
-        _statusName.Text = StatusNames.Resource(_guest.Status);
+        _statusName.Text = StatusNames.Guest(_guest.Status, _guest.Lock);
         _node.Text = _guest.Node;
         _cores.Text = _guest.CpuCount.ToString(CultureInfo.InvariantCulture);
         _uptime.Text = Format.Uptime(_guest.UptimeDisplaySeconds);
         _pool.Text = string.IsNullOrEmpty(_guest.Pool) ? "-" : _guest.Pool;
-        _tags.ItemsSource = _guest.Tags;
+        _tags.Tags = _guest.Tags;
         _noTags.IsVisible = _guest.Tags.Length == 0;
 
         _cpuBar.Value = Math.Clamp(_guest.CpuUsagePercent, 0, 100);
         _cpuText.Text = Loc.T("SummaryTab_CpuUsage", _guest.CpuUsagePercent, _guest.CpuCount);
         SetUsage(_memBar, _memText, _guest.MemBytes, _guest.MaxMemBytes);
-        _diskBar.IsVisible = UsageBar.KnowsDisk(_guest.Kind, _guest.IsRunning);
+        _diskBar.IsVisible = Main.UsageBar.KnowsDisk(_guest.Kind, _guest.IsRunning);
         if (_diskBar.IsVisible) SetUsage(_diskBar, _diskText, _guest.DiskBytes, _guest.MaxDiskBytes);
         else _diskText.Text = Format.Bytes(_guest.MaxDiskBytes);
     }

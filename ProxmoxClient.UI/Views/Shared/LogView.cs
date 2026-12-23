@@ -308,6 +308,13 @@ public sealed class LogView : UserControl
         // 줄이 늘어 범위만 커진 경우는 사용자가 움직인 것이 아니다 — 위치·창 크기가 바뀔 때만 다시 판단
         if (e.OffsetDelta.Y == 0 && e.ViewportDelta.Y == 0) return;
 
+        // 처음 배치되거나(줄이 먼저 도착했다) 창 크기만 바뀐 것이면 따라가던 것을 잇는다
+        if (e.OffsetDelta.Y == 0 && _startAtEnd && _followTail)
+        {
+            ScrollToTail();
+            return;
+        }
+
         _followTail = _scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - BottomSlack;
         _toEnd.IsVisible = _startAtEnd && !_followTail;
         if (e.OffsetDelta.Y < 0 && IsNearTop) NearTop?.Invoke();
@@ -342,9 +349,12 @@ public sealed class LogView : UserControl
             ShowCount();
         }
 
-        if (older || !_startAtEnd || !_followTail) return;
+        if (!older && _startAtEnd && _followTail) ScrollToTail();
+    }
 
-        // 배치가 끝난 뒤 — 가상화 목록은 줄 높이를 어림하므로 한 번 더 맞춘다
+    /// <summary>배치가 끝난 뒤 맨 아래로 — 가상화 목록은 줄 높이를 어림하므로 한 번 더 맞춘다.</summary>
+    private void ScrollToTail()
+    {
         Dispatcher.UIThread.Post(() =>
         {
             _scroll.ScrollToEnd();

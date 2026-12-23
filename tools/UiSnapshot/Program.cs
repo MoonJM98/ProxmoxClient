@@ -3420,7 +3420,7 @@ void WalkNav(string name)
     var list = navWindow.GetVisualDescendants().OfType<ListBox>().First();
     for (var i = 0; i < list.ItemCount; i++)
     {
-        if (list.Items[i] is ListBoxItem { IsEnabled: false }) continue; // 묶음 제목
+        if (list.Items[i] is ListBoxItem { IsEnabled: false } or ListBoxItem { Tag: NavTab { Run: not null } }) continue; // 묶음 제목, 바로 여는 콘솔·셸
 
         if (desktop)
         {

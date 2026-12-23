@@ -7,6 +7,8 @@
              xmlns:vm="using:ProxmoxClient.UI.Views.Main"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:v="using:ProxmoxClient.UI.Views.Shared"
+             x:Name="Root"
              x:Class="ProxmoxClient.UI.Views.Main.MainView"
              x:DataType="vm:MainViewModel"
              NavigationPage.HasNavigationBar="False">
@@ -77,6 +79,10 @@
         <Style Selector="Button.flip /template/ Path#icon">
             <Setter Property="RenderTransform" Value="rotate(180deg)" />
         </Style>
+        <!-- 위로 펼치는 단추 -->
+        <Style Selector="Button.up /template/ Path#chevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
         <Style Selector="Border.templateChip">
             <Setter Property="BorderBrush" Value="{StaticResource BrushDim}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -108,7 +114,7 @@
         </Style>
     </ContentPage.Styles>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="Layout" RowDefinitions="Auto,*,Auto,Auto,Auto">
 
         <!-- 도구 모음 -->
         <Border Grid.Row="0" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1" Padding="14,9">
@@ -120,6 +126,8 @@
                             ToolTip.Tip="{l:Tr Main2_RefreshHint}" Command="{Binding RefreshCommand}" />
                     <Button c:IconAssist.Icon="{StaticResource IconDatabase}" Content="{l:Tr MainWindow_Datacenter}"
                             Command="{Binding OpenDatacenterCommand}" IsEnabled="{Binding HasDatacenter}" />
+                    <Button x:Name="FindButton" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
+                            ToolTip.Tip="{Binding FindHint}" Command="{Binding FindCommand}" />
                 </StackPanel>
                 <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconSettings}"
                         Content="{l:Tr MainWindow_04}" Margin="12,0,0,0" ToolTip.Tip="{l:Tr MainWindow_05}"
@@ -155,8 +163,8 @@
                         <c:IconLabel Icon="{StaticResource IconList}" Text="{l:Tr Tab_Tasks}" />
                         <!-- 위아래 -1: 나타날 때 탭 줄이 높아져 아래가 밀리지 않게 -->
                         <Border Background="{StaticResource BrushAccent}" CornerRadius="9" MinWidth="18" Height="18"
-                                Margin="0,-1" Padding="5,0" IsVisible="{Binding HasRunningTasks}" ToolTip.Tip="{l:Tr TaskStatus_Running}">
-                            <TextBlock x:Name="TaskBadge" Text="{Binding RunningTaskCount}" FontSize="11" Foreground="White"
+                                Margin="0,-1" Padding="5,0" IsVisible="{Binding Session.RecentTasks.HasRunning}" ToolTip.Tip="{l:Tr TaskStatus_Running}">
+                            <TextBlock x:Name="TaskBadge" Text="{Binding Session.RecentTasks.RunningCount}" FontSize="11" Foreground="White"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </StackPanel>
@@ -170,12 +178,26 @@
             <vm:TaskPanel Grid.Row="1" x:Name="Tasks" IsVisible="{Binding ShowTasksPanel}" />
         </Grid>
 
+        <!-- 최근 작업 — 상태줄의 작업 칩으로 펼치고 접는다 -->
+        <GridSplitter Grid.Row="2" Classes="PaneSplitterH" IsVisible="{Binding ShowTaskDock}" DragCompleted="OnTaskDockResized" />
+        <Border Grid.Row="3" Margin="14,0,14,6" BorderBrush="{StaticResource BrushBorder}" BorderThickness="1"
+                IsVisible="{Binding ShowTaskDock}">
+            <v:RecentTaskList x:Name="TaskDock" DataContext="{Binding Session.RecentTasks}" Opened="OnTaskOpened" />
+        </Border>
+
         <!-- 상태 표시줄 -->
-        <Border Grid.Row="2" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0" Padding="14,5">
+        <Border Grid.Row="4" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0" Padding="14,5">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Classes="dim" Margin="16,0,0,0" Text="{Binding CountSummary}"
-                           IsVisible="{Binding IsLoaded}" />
-                <TextBlock x:Name="StatusText" Classes="dim" Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" />
+                <TextBlock DockPanel.Dock="Right" Classes="dim" Margin="8,0,0,0" Text="{Binding CountSummary}"
+                           VerticalAlignment="Center" IsVisible="{Binding IsLoaded}" />
+                <!-- 위아래 -14: 터치에서 48px 로 커져도 상태줄은 그대로 -->
+                <v:TaskChip DockPanel.Dock="Right" x:Name="TaskChip" Margin="8,-14" DataContext="{Binding Session.RecentTasks}"
+                            c:IconAssist.Dropdown="True"
+                            Classes.up="{Binding #Root.((vm:MainViewModel)DataContext).ShowTaskDock, Converter={x:Static BoolConverters.Not}}"
+                            IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).IsTaskChipVisible}"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleTaskDockCommand}" />
+                <TextBlock x:Name="StatusText" Classes="dim" Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
             </DockPanel>
         </Border>
     </Grid>

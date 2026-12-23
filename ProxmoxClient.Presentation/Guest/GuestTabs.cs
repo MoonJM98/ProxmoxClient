@@ -25,6 +25,9 @@ internal sealed record GuestTab
 /// </summary>
 internal static class GuestTabs
 {
+    /// <summary>탭이 아니라 바로 여는 항목 — UI 는 내용을 두지 않는다.</summary>
+    public const string Console = "console";
+
     public static readonly IReadOnlyList<GuestTab> All =
     [
         new()
@@ -37,7 +40,7 @@ internal static class GuestTabs
         },
         new()
         {
-            Id = "console",
+            Id = Console,
             LabelKey = "GuestTab_Console",
             IconKey = "IconMonitor",
             // 템플릿은 실행할 수 없어 콘솔을 열 수 없다

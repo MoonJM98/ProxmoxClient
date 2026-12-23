@@ -43,14 +43,14 @@ public static class NodeActions
     {
         if (!node.IsOnline || !session.Permissions.CanAllocate) return [];
 
-        return [Wizard("Wz_CreateVm", VmWizard.Create), Wizard("Wz_CreateCt", CtWizard.Create)];
+        return [Wizard("Wz_CreateVm", CreateModule.OpenVmAsync), Wizard("Wz_CreateCt", CreateModule.OpenCtAsync)];
 
-        TableAction Wizard(string labelKey, Func<ServerSession, string?, Control> create) => new()
+        TableAction Wizard(string labelKey, Func<ServerSession, string?, Task> open) => new()
         {
             LabelKey = labelKey, IconKey = "IconPlus",
             Run = async (_, _) =>
             {
-                await AppServices.Navigator.PushViewAsync(L.T(labelKey), create(session, node.Node));
+                await open(session, node.Node);
                 return null;
             }
         };

@@ -179,7 +179,10 @@ internal static class DatacenterOptions
             await api.Cluster.UpdateOptionsAsync(UpdateForm(changed));
             done = "DcOptions_Updated";
         }, option.Editor?.Validate);
-        return sent is null ? null : Loc.T(done);
+        if (sent is null) return null;
+
+        if (option.Key is "tag-style" or "user-tag-access" or "registered-tags") await GuestTags.LoadAsync(api);
+        return Loc.T(done);
     }
 
     /// <summary>목록에 보일 값 — 편집기가 보기 문구를 주면 그것을, 아니면 고르기 이름 또는 글자.</summary>

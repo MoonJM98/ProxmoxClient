@@ -10,7 +10,7 @@ public partial class TaskPanel : UserControl
         InitializeComponent();
         Tables.OpenRows(TaskGrid, () => (DataContext as MainViewModel)?.OpenTaskCommand);
         Tables.KeepSorted(TaskGrid);
-        Tables.HideWhenNarrow(TaskGrid, ("EndTimeUtc", 980), ("User", 840));
+        Tables.HideWhenNarrow(TaskGrid, ["User"], ["EndTimeUtc"]);
     }
 
     public void FocusSearch()

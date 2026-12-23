@@ -23,7 +23,6 @@ internal static class NodeModule
         const string area = "node";
         Add(area, "summary", "GuestTab_Summary", "IconList");
         Add(area, "notes", "NodeTab_Notes", "IconPencil");
-        Add(area, "shell", "NodeTab_Shell", "IconTerminal");
         Add(area, "network", "NodeTab_Network", "IconSwitch");
         Add(area, "certificates", "NodeTab_Certificates", "IconShield");
         Add(area, "dns", "NodeTab_Dns", "IconServer");
@@ -50,6 +49,6 @@ internal static class NodeModule
     /// <summary>미리보기 대상 노드(pve1)의 탭 하나 — 탐색 창과 같은 목록에서 고른다.</summary>
     private static Control Tab(PreviewContext ctx, string id)
     {
-        return NodeNavigator.Tabs(ctx.Session, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create();
+        return NodeNavigator.Tabs(ctx.Session, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create!();
     }
 }

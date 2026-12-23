@@ -42,21 +42,32 @@ public static class MainConv
     /// <summary>문제의 정도 → 색.</summary>
     public static readonly IValueConverter LevelToBrush = new FuncValueConverter<StatusLevel, IBrush>(LevelBrush);
 
-    /// <summary>(게스트 상태, VMID, 진행 중인 전원 동작 목록) → "실행 중", 전원 작업이 돌면 "종료 중…".</summary>
+    /// <summary>(진행 중인 전원 동작 목록, VMID, 게스트 상태, 잠긴 까닭) → "실행 중", 전원 작업이 돌면 "종료 중…", 잠겼으면 "백업 중".</summary>
     public static readonly IMultiValueConverter GuestState = new FuncMultiValueConverter<object?, string>(values =>
-        Activity(values, out var status) is { } action ? GuestPower.Doing(action) : StatusNames.Resource(status));
+        Activity(values) is { } action ? GuestPower.Doing(action) : StatusNames.Guest(values[2] as string, values[3] as string));
 
+    /// <summary>(진행 중인 전원 동작 목록, VMID, 게스트 상태) → 점 색.</summary>
     public static readonly IMultiValueConverter GuestStateBrush = new FuncMultiValueConverter<object?, IBrush>(values =>
-        LevelBrush(Activity(values, out var status) is null ? StatusNames.ResourceLevel(status) : StatusLevel.Busy));
+        LevelBrush(Activity(values) is null ? StatusNames.ResourceLevel(values[2] as string) : StatusLevel.Busy));
 
-    private static GuestPowerAction? Activity(IReadOnlyList<object?> values, out string? status)
+    /// <summary>(진행 중인 전원 동작 목록, VMID, 잠긴 까닭) → 자물쇠를 보일지. 작업 이름이 이미 보이면 뺀다.</summary>
+    public static readonly IMultiValueConverter IsLocked = new FuncMultiValueConverter<object?, bool>(values =>
+        Activity(values) is null && values[2] is string { Length: > 0 });
+
+    private static GuestPowerAction? Activity(IReadOnlyList<object?> values)
     {
-        status = values[0] as string;
-        return values is [_, int vmid, IReadOnlyDictionary<int, GuestPowerAction> activity]
-               && activity.TryGetValue(vmid, out var action)
+        return values is [IReadOnlyDictionary<int, GuestPowerAction> activity, int vmid, ..] && activity.TryGetValue(vmid, out var action)
             ? action
             : null;
     }
+
+    /// <summary>(게스트 상태, 잠긴 까닭, HA 상태) → 줄여 적은 상태를 푼 도움말.</summary>
+    public static readonly IMultiValueConverter GuestHint = new FuncMultiValueConverter<string?, string?>(values =>
+        values.ToList() is [var status, var locked, var ha] ? StatusNames.Hint(status, locked, ha) : null);
+
+    /// <summary>HA 상태 → 사람이 봐야 할 때만 "HA 오류".</summary>
+    public static readonly IValueConverter HaProblem = new FuncValueConverter<string?, string>(state =>
+        StatusNames.HaLevel(state) == StatusLevel.Error ? StatusNames.Ha(state) : string.Empty);
 
     /// <summary>(켜져 있는지, 사용률) → CPU 막대.</summary>
     public static readonly IMultiValueConverter CpuBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
@@ -65,6 +76,10 @@ public static class MainConv
     /// <summary>(켜져 있는지, 사용량, 전체) → 메모리 막대. 꺼져 있으면 할당한 크기만.</summary>
     public static readonly IMultiValueConverter MemBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
         values is [bool on, long used, long total] ? UsageBar.Of(used, total, on) : UsageBar.Empty);
+
+    /// <summary>노드 전체에서 쓰는 몫(%) → "노드의 3.1%" — 모르면 없음.</summary>
+    public static readonly IValueConverter NodeShare = new FuncValueConverter<double?, string?>(percent =>
+        percent is { } value ? L.T("Shell_OfNode", Format.Percent(value)) : null);
 
     /// <summary>(게스트 종류, 켜져 있는지, 사용량, 전체) → 디스크 막대.</summary>
     public static readonly IMultiValueConverter DiskBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
@@ -114,12 +129,6 @@ public static class MainConv
         foreach (var ch in tag) hash = hash * 31 + ch;
         return TagPalette[Math.Abs(hash) % TagPalette.Length];
     }
-
-    public static readonly IValueConverter TagBrush =
-        new FuncValueConverter<string?, IBrush>(tag => TagColor(tag ?? string.Empty).Back);
-
-    public static readonly IValueConverter TagTextBrush =
-        new FuncValueConverter<string?, IBrush>(tag => TagColor(tag ?? string.Empty).Text);
 
     /// <summary>게스트 종류 → 아이콘(VM 모니터 · CT 상자).</summary>
     public static readonly IValueConverter KindIcon = new FuncValueConverter<ResourceKind, Geometry?>(kind =>

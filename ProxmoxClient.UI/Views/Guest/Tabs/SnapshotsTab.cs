@@ -296,11 +296,9 @@ public sealed class SnapshotsTab : UserControl
     /// <summary>휴대폰: 이름·설명·RAM 을 입력 창으로 받아 만든다.</summary>
     private async Task<string?> CreateFromFormAsync()
     {
-        await LoadOptionsAsync();
-        var upid = string.Empty;
-        var values = await FormDialog.SubmitAsync(Loc.T("SnapshotDialog_06"), _options.Fields(SuggestName()),
-            async v => upid = await CreateAsync(v["name"], v["description"], v.GetValueOrDefault("ram") == "1"));
-        return values is null ? null : await WaitAsync(upid, Loc.T("Snapshot_Creating", values["name"]));
+        return await SnapshotForm.ShowAsync(_api, _guest, SuggestName()) is { } made
+            ? await WaitAsync(made.Upid, Loc.T("Snapshot_Creating", made.Name))
+            : null;
     }
 
     /// <summary>PC: 아래의 새 스냅숏 칸으로 만든다.</summary>
@@ -319,7 +317,8 @@ public sealed class SnapshotsTab : UserControl
         {
             using var flow = WriteConfirmation.Begin(label);
             _status.Text = await WaitAsync(
-                await CreateAsync(name, _newDescription.Text?.Trim() ?? string.Empty, _includeRam.IsChecked == true), label);
+                await _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name, _newDescription.Text?.Trim(),
+                    _includeRam.IsChecked == true), label);
             await _table.ReloadAsync();
             _newName.Text = _newDescription.Text = string.Empty;
             FillName();
@@ -336,11 +335,5 @@ public sealed class SnapshotsTab : UserControl
         {
             _create.IsEnabled = _options.IsSupported;
         }
-    }
-
-    private Task<string> CreateAsync(string name, string description, bool includeRam)
-    {
-        return _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
-            description.Length == 0 ? null : description, includeRam);
     }
 }

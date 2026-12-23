@@ -57,11 +57,18 @@ public sealed record AppSettings
     /// <summary>메인 창 노드 화면의 왼쪽 노드 목록 너비(손잡이로 조절, px).</summary>
     public double NodeListWidth { get; init; } = DefaultNodeListWidth;
 
+    /// <summary>메인 창 아래에 최근 작업을 펼쳐 둘지와 그 높이(손잡이로 조절, px).</summary>
+    public bool TaskPanelOpen { get; init; }
+
+    public double TaskPanelHeight { get; init; } = DefaultTaskPanelHeight;
+
     /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
     public bool ShowAdvancedFields { get; init; }
 
     public const double DefaultGuestDetailHeight = 300;
     public const double DefaultNodeListWidth = 290;
+    public const double DefaultTaskPanelHeight = 200;
+    public const double MinTaskPanelHeight = 120;
 
     [JsonIgnore] public TimeSpan RefreshInterval => TimeSpan.FromSeconds(RefreshIntervalSeconds);
 
@@ -76,7 +83,8 @@ public sealed record AppSettings
             GuestSortColumn = GuestSortColumn ?? string.Empty,
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,
-            NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth
+            NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth,
+            TaskPanelHeight = TaskPanelHeight is >= MinTaskPanelHeight and <= 2000 ? TaskPanelHeight : DefaultTaskPanelHeight
         };
     }
 }

@@ -3,6 +3,7 @@
             xmlns:vm="using:ProxmoxClient.UI.ViewModels"
             xmlns:v="using:ProxmoxClient.UI.Views.Controls"
             xmlns:l="using:ProxmoxClient.UI.Localization"
+            xmlns:m="using:ProxmoxClient.Core.Models"
             x:Class="ProxmoxClient.UI.Views.ClusterPage"
             x:DataType="vm:ClusterViewModel"
             Header="{Binding Title}"
@@ -10,9 +11,14 @@
             TabPlacement="Bottom">
 
     <NavigationPage.TopCommandBar>
-        <Button Classes="icon" Margin="0,0,8,0" Command="{Binding RefreshCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
-            <Path Classes="icon" Data="{StaticResource IconRefresh}" />
-        </Button>
+        <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
+            <Button Classes="icon" Command="{Binding FindCommand}" ToolTip.Tip="{l:Tr Shell_Find}">
+                <Path Classes="icon" Data="{StaticResource IconSearch}" />
+            </Button>
+            <Button Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
+                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+            </Button>
+        </StackPanel>
     </NavigationPage.TopCommandBar>
 
     <!-- 게스트 -->
@@ -84,10 +90,21 @@
             <RefreshContainer Grid.Row="4" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
                     <StackPanel Margin="16,8,16,24">
-                        <ItemsControl ItemsSource="{Binding Guests}" Tag="{Binding OpenGuestCommand}"
+                        <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
                                       v:RowMenu.Command="{Binding ShowGuestMenuCommand}"
-                                      ItemTemplate="{StaticResource GuestRowTemplate}"
-                                      ItemsPanel="{StaticResource CardListPanel}" />
+                                      ItemsPanel="{StaticResource CardListPanel}">
+                            <ItemsControl.DataTemplates>
+                                <DataTemplate x:DataType="vm:GuestGroup">
+                                    <Button Classes="row" Padding="4,0" Margin="0,0,0,4" CommandParameter="{Binding}"
+                                            Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).ToggleGroupCommand}">
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GuestGroupTemplate}" />
+                                    </Button>
+                                </DataTemplate>
+                                <DataTemplate x:DataType="m:PveResource">
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GuestRowTemplate}" />
+                                </DataTemplate>
+                            </ItemsControl.DataTemplates>
+                        </ItemsControl>
                         <TextBlock Classes="subtle" Margin="0,40,0,0" HorizontalAlignment="Center"
                                    Text="{l:Tr Cluster_NoGuests}" IsVisible="{Binding IsGuestListEmpty}" />
                         <StackPanel Margin="0,40,0,0" Spacing="12" IsVisible="{Binding IsFilteredEmpty}">

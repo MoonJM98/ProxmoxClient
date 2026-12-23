@@ -17,10 +17,16 @@ namespace ProxmoxClient.UI.Services;
 public static class ConsoleLauncher
 {
     /// <summary>
-    ///     게스트 기본 콘솔 — 휴대폰은 쓸 수 있는 방식이 여럿이면 고르게 한다(PC·태블릿은 메인 화면의 [콘솔 ▾] 에서 고른다).
+    ///     게스트 기본 콘솔 — 휴대폰은 쓸 수 있는 방식이 여럿이면 고르게 한다(PC·태블릿은 콘솔 옆 ▾ 에서 고른다).
     /// </summary>
     public static async Task OpenGuestAsync(ServerSession session, PveResource guest)
     {
+        if (guest.IsTemplate)
+        {
+            AppServices.Dialogs.Toast(L.T("MainWindow_M07"));
+            return;
+        }
+
         if (guest.Kind == ResourceKind.Lxc)
         {
             await AppServices.Navigator.PushAsync(new TerminalViewModel(session.Api,
@@ -42,8 +48,7 @@ public static class ConsoleLauncher
         if (kinds.Rdp) Add(L.T("Console_KindRdp"), "IconMonitor", () => OpenAsync(session, guest, ConsoleProtocol.Rdp));
         Add(L.T("Console_KindVnc"), "IconMonitor", () => OpenAsync(session, guest, ConsoleProtocol.Vnc));
         if (kinds.Spice && guest.IsRunning && SpiceLaunchers.IsSupported)
-            Add("SPICE", "IconExternal", () => SpiceConsoleFlow.LaunchAsync(session.Api, guest.Node, guest.VmId,
-                Title(guest), text => AppServices.Dialogs.Toast(text)));
+            Add("SPICE", "IconExternal", () => OpenSpiceAsync(session, guest));
         if (kinds.Serial) Add(L.T("Console_KindSerial"), "IconTerminal", () => OpenSerialAsync(session, guest));
 
         var chosen = ways[0];
@@ -72,6 +77,13 @@ public static class ConsoleLauncher
         return AppServices.Navigator.PushAsync(new TerminalViewModel(session.Api,
             ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), L.T("Console_SerialTitle", Title(guest)), guest,
             session));
+    }
+
+    /// <summary>SPICE — 따로 설치한 프로그램으로 연다.</summary>
+    public static Task OpenSpiceAsync(ServerSession session, PveResource guest)
+    {
+        return SpiceConsoleFlow.LaunchAsync(session.Api, guest.Node, guest.VmId, Title(guest),
+            text => AppServices.Dialogs.Toast(text));
     }
 
     /// <summary>노드 셸 — command 가 있으면(upgrade·ceph_install) 로그인 셸 대신 그 명령.</summary>

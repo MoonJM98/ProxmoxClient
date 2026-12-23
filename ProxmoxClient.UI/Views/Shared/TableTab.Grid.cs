@@ -25,6 +25,7 @@ public sealed partial class TableTab
     private const double MinFillColumnWidth = 200;
     private static readonly Thickness CellMargin = new(2, 0); // 칸 여백 6 과 더해 머리글 글자와 왼쪽을 맞춘다
     private const double CellPadding = 20; // 칸 여백 + 구분선
+    private const double TagPadding = 14; // 태그 알약의 좌우 여백
     private const double DotWidth = 15; // 상태 열의 점 + 사이
     private const double BarWidth = 64; // 사용률 열의 막대 + 사이
     private const double LineHeight = 16;
@@ -93,6 +94,7 @@ public sealed partial class TableTab
             : IsUsage(column) ? row => UsageCell(row, column)
             : column.Icon is not null || column.NoteKey is not null ? row => NotedCell(row, column)
             : column.Colored || column.IsProblem || column.Blank is not null ? row => MeaningCell(row, column)
+            : IsTags(column) ? row => new TagList { Tags = GuestTags.Split(row is null ? "" : RawOf(row, column)), Margin = CellMargin }
             : null;
         DataGridColumn created = cell is null
             ? new DataGridTextColumn { Binding = text }
@@ -162,6 +164,8 @@ public sealed partial class TableTab
 
     private static bool IsUsage(TableColumn column) => column.Format == TableFormats.Percent;
 
+    private static bool IsTags(TableColumn column) => column.Format == GuestTags.Text;
+
     /// <summary>사용률 — 막대와 숫자(값이 없으면 빈칸).</summary>
     private static Control UsageCell(TableRow? row, TableColumn column)
     {
@@ -228,7 +232,8 @@ public sealed partial class TableTab
             var isStatus = i == _statusColumn && !TableFormats.IsCheck(column.Format);
             var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : column.Icon is not null ? IconWidth : 0);
             foreach (var row in _rows)
-                widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding);
+                widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding
+                    + (IsTags(column) ? TagPadding * GuestTags.Split(RawOf(row, column)).Length : 0));
             _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : column.MaxWidth));
             _grid.Columns[i].MinWidth = _fitted[i]; // 없으면 좁은 창에서 옆으로 밀리지 않고 열이 눌려 글자가 안 보인다
             _grid.Columns[i].Width = new DataGridLength(_fitted[i]);

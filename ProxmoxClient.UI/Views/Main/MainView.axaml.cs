@@ -1,21 +1,30 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>데스크톱 메인 화면 — 단축키만 맡고, 규칙과 상태는 <see cref="MainViewModel" /> 에 있다.</summary>
+/// <summary>데스크톱 메인 화면 — 단축키와 아래 작업 목록의 높이만 맡고, 규칙과 상태는 <see cref="MainViewModel" /> 에 있다.</summary>
 public partial class MainView : ContentPage
 {
+    /// <summary>탭 줄과 게스트 탭의 상세(110)·손잡이(10)·목록(200)이 들어가는 높이 — 아래 작업 목록이 이만큼은 남긴다.</summary>
+    private const double MinContentHeight = 390;
+
     private TopLevel? _top;
+    private MainViewModel? _vm;
+    private double _dockHeight = AppSettings.DefaultTaskPanelHeight;
 
     public MainView()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        SizeChanged += (_, _) => ApplyDockHeight();
     }
-
-    private MainViewModel? Vm => DataContext as MainViewModel;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -32,16 +41,54 @@ public partial class MainView : ContentPage
         base.OnDetachedFromVisualTree(e);
     }
 
+    private async void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        _vm = DataContext as MainViewModel;
+        if (_vm is not { } vm) return;
+
+        vm.PropertyChanged += OnVmPropertyChanged;
+        _dockHeight = (await vm.LoadSettingsAsync()).TaskPanelHeight;
+        ApplyDockHeight();
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.ShowTaskDock)) ApplyDockHeight();
+    }
+
+    /// <summary>작은 창에서는 정한 높이보다 낮춘다 — 창을 키우면 돌아온다.</summary>
+    private void ApplyDockHeight()
+    {
+        var rows = Layout.RowDefinitions;
+        var open = _vm?.ShowTaskDock == true;
+        rows[3].Height = open ? new GridLength(_dockHeight) : GridLength.Auto;
+        rows[3].MinHeight = open ? AppSettings.MinTaskPanelHeight : 0;
+        rows[3].MaxHeight = open
+            ? Math.Max(rows[3].MinHeight, rows[1].ActualHeight + rows[3].ActualHeight - MinContentHeight)
+            : double.PositiveInfinity;
+    }
+
+    private void OnTaskDockResized(object? sender, VectorEventArgs e)
+    {
+        _dockHeight = Layout.RowDefinitions[3].ActualHeight;
+        _ = _vm?.UpdateSettingsAsync(s => s with { TaskPanelHeight = _dockHeight });
+    }
+
+    private void OnTaskOpened(PveTask task)
+    {
+        _vm?.OpenTaskCommand.Execute(task);
+    }
+
     /// <summary>F5 새로 고침 · Ctrl+F 검색 · Ctrl+1~4 탭 · Esc 검색 지우기 → 상세 닫기. 입력 칸이 먼저 쓴 키는 오지 않는다.</summary>
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
         var dialogs = AppServices.Dialogs;
-        if (Vm is not { } vm || dialogs.IsDialogOpen || dialogs.IsSheetOpen || dialogs.IsBusyVisible
+        if (_vm is not { } vm || dialogs.IsDialogOpen || dialogs.IsSheetOpen || dialogs.IsBusyVisible
             || !ReferenceEquals(AppServices.Navigator.CurrentPage, this))
             return;
 
-        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
-        if (e.KeyModifiers == command) e.Handled = OnCommandKey(vm, e.Key);
+        if (e.KeyModifiers == AppKeys.Command) e.Handled = OnCommandKey(vm, e.Key);
         else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F5)
         {
             vm.RefreshCommand.Execute(null);

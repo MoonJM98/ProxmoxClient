@@ -13,11 +13,17 @@ namespace ProxmoxClient.UI.Views.Storage;
 /// </summary>
 public static class StorageNavigator
 {
-    public static NavWindow Create(ServerSession session, PveStorage storage)
+    public static NavWindow Create(ServerSession session, PveStorage storage, string? initialTabId = null)
     {
         var title = Loc.T("StorageWindow_Title", storage.Storage, storage.Node);
-        return new NavWindow(title, title, "IconDatabase", Tabs(session, storage, storage.Content), kind: "storage")
-            { Target = $"{storage.Storage} ({storage.Node})" };
+        return new NavWindow(title, title, "IconDatabase",
+            Tabs(session, storage, storage.Content), initialTabId, "storage")
+        {
+            Target = $"{storage.Storage} ({storage.Node})", Session = session,
+            Targets = new NavTargets(storage.Id,
+                overview => FindItems.Storages(overview).Where(item => item.Target is PveStorage s && s.Node == storage.Node),
+                (target, tab) => Create(session, (PveStorage)target, tab))
+        };
     }
 
     /// <summary>탭 목록 — 저장소 창과 검증용 미리보기가 같이 쓴다.</summary>

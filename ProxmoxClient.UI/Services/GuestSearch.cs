@@ -15,9 +15,13 @@ public static class GuestSearch
     /// <summary>공백으로 나눈 낱말이 모두 이름·번호·노드·태그·풀 가운데 어딘가에 있으면 맞다.</summary>
     public static bool Matches(PveResource guest, string? query)
     {
-        return (query ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .All(word => Has(guest.Name, word) || Has(guest.VmId.ToString(), word) || Has(guest.Node, word)
-                         || Has(guest.Pool, word) || guest.Tags.Any(tag => Has(tag, word)));
+        return Rank(guest, query) is not null;
+    }
+
+    /// <summary>얼마나 잘 맞나(작을수록 위). 맞지 않으면 null.</summary>
+    public static int? Rank(PveResource guest, string? query)
+    {
+        return FindRank.Of(query, guest.Name, guest.VmId, [guest.Node, guest.Pool, ..guest.Tags]);
     }
 
     /// <summary>'중지됨'에는 템플릿과 일시 정지된 게스트를 섞지 않는다.</summary>
@@ -29,10 +33,5 @@ public static class GuestSearch
             GuestFilter.Stopped => guest.Status == "stopped" && !guest.IsTemplate,
             _ => true
         };
-    }
-
-    private static bool Has(string? text, string word)
-    {
-        return text?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true;
     }
 }

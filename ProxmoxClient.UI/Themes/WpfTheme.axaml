@@ -391,6 +391,10 @@
         <Setter Property="Fill" Value="{StaticResource BrushSelection}" />
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- 다 보이지 않는 값은 … 으로 — 머리글 경계를 끌어 넓히면 보인다 -->
+    <Style Selector="DataGridCell > TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <Style Selector="DataGridCell">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="6,0" />

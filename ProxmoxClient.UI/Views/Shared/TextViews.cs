@@ -14,7 +14,7 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>
 ///     설정 파일 같은 긴 텍스트를 읽고(저장 함수가 있으면) 고친다. 고친 글이 있으면 다시 읽거나 떠나기 전에 버릴지 묻는다.
 /// </summary>
-public sealed class TextEditTab : UserControl
+public sealed class TextEditTab : UserControl, IUnsavedChanges
 {
     private readonly Func<Task<(string Text, string Digest)>> _load;
     private readonly Func<string, string, Task>? _save;
@@ -27,6 +27,7 @@ public sealed class TextEditTab : UserControl
     private Page? _page;
     private string? _saved; // 서버에 있는 글 — 아직 못 읽었으면 null
     private string _digest = string.Empty;
+    private string _loaded = string.Empty;
     private bool _busy;
 
     /// <param name="titleKey">고치는 글의 이름 — 저장하거나 버릴지 물을 때 보인다.</param>
@@ -81,6 +82,8 @@ public sealed class TextEditTab : UserControl
     private string Text => (_editor.Text ?? string.Empty).Replace("\r\n", "\n");
 
     private bool IsChanged => _saved is not null && Text != _saved;
+
+    public bool HasUnsavedChanges => IsChanged;
 
     private void Update()
     {

@@ -6,6 +6,7 @@
                     xmlns:vm="using:ProxmoxClient.UI.ViewModels"
                     xmlns:mv="using:ProxmoxClient.UI.Views.Main"
                     xmlns:v="using:ProxmoxClient.UI.Views.Controls"
+                    xmlns:s="using:ProxmoxClient.UI.Views.Shared"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- 휴대폰 화면에만 쓰는 아이콘(Icons.axaml 과 같은 Lucide 모양) -->
@@ -24,17 +25,44 @@
             <ContentControl Classes="status" IsVisible="{Binding IsTemplate}" Content="{l:Tr Guest_Template}"
                             Foreground="{DynamicResource SubtleTextBrush}" />
             <ContentControl Classes="status" IsVisible="{Binding !IsTemplate}"
-                            Content="{Binding Status, Converter={x:Static c:Conv.StatusName}}"
-                            Foreground="{Binding Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}" />
+                            Foreground="{Binding Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}">
+                <ContentControl.Content>
+                    <MultiBinding Converter="{x:Static c:PhoneConv.GuestState}">
+                        <Binding Path="Status" />
+                        <Binding Path="Lock" />
+                    </MultiBinding>
+                </ContentControl.Content>
+            </ContentControl>
         </Panel>
+    </DataTemplate>
+
+    <!-- 묶은 게스트 목록의 제목 — "⌄ pve1  실행 3 / 8" -->
+    <DataTemplate x:Key="GuestGroupTemplate" x:DataType="vm:GuestGroup">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Panel>
+                <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconChevronDown}" IsVisible="{Binding !IsCollapsed}" />
+                <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconChevronRight}" IsVisible="{Binding IsCollapsed}" />
+            </Panel>
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+            <TextBlock Classes="subtle" Text="{Binding Summary}" />
+        </StackPanel>
     </DataTemplate>
 
     <!--
         게스트 한 줄 — 누르면 목록(ItemsControl)의 Tag 에 넣은 명령을, ⋯ 이나 길게 누르면 RowMenu.Command 를 실행한다
         (클러스터·노드 화면 공용). 작업이 도는 동안은 상태 칩 자리에 "종료 중…".
+        목록에 byNode 클래스를 두면 막대 아래에 노드에서 차지하는 몫도 보인다.
     -->
     <DataTemplate x:Key="GuestRowTemplate" x:DataType="m:PveResource">
         <Border Classes="card" Padding="0" Margin="0,0,0,10">
+            <Border.Styles>
+                <Style Selector="TextBlock.share">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+                <Style Selector="ItemsControl.byNode TextBlock.share">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+            </Border.Styles>
             <Panel>
                 <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
                     <StackPanel>
@@ -56,24 +84,10 @@
                             <Run Text="{Binding Kind, Converter={x:Static c:Conv.KindLabel}}" />
                             <Run Text="·" />
                             <Run Text="{Binding Node}" />
+                            <Run Text="{Binding HaState, Converter={x:Static mv:MainConv.HaProblem}}"
+                                 Foreground="{Binding HaState, Converter={x:Static c:PhoneConv.HaBrush}}" />
                         </TextBlock>
-                        <!-- 태그 — 태그마다 늘 같은 색 알약(데스크톱 표와 같은 팔레트), 많으면 다음 줄로 -->
-                        <ItemsControl ItemsSource="{Binding Tags}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="sys:String">
-                                    <Border Background="{Binding Converter={x:Static mv:MainConv.TagBrush}}"
-                                            CornerRadius="9" Padding="8,1" Margin="0,5,5,0">
-                                        <TextBlock Text="{Binding}" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="{Binding Converter={x:Static mv:MainConv.TagTextBrush}}" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <s:TagList Tags="{Binding Tags}" IsCompact="True" Wraps="True" Margin="0,5,0,0" />
                         <Grid ColumnDefinitions="*,16,*" Margin="0,10,0,0" IsVisible="{Binding IsRunning}">
                             <StackPanel Spacing="4">
                                 <TextBlock Classes="subtle" FontSize="11">
@@ -81,6 +95,7 @@
                                     <Run Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
                                 </TextBlock>
                                 <ProgressBar Classes="usage level" Value="{Binding CpuUsagePercent}" />
+                                <TextBlock Classes="subtle share" FontSize="11" Text="{Binding NodeCpuPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Spacing="4">
                                 <TextBlock Classes="subtle" FontSize="11">
@@ -102,6 +117,7 @@
                                         </MultiBinding>
                                     </ProgressBar.Value>
                                 </ProgressBar>
+                                <TextBlock Classes="subtle share" FontSize="11" Text="{Binding NodeMemPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>

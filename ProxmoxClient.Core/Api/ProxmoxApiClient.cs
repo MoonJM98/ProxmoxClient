@@ -278,6 +278,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         var guests = new List<PveResource>();
         var nodes = new List<PveNode>();
         var storages = new List<PveStorage>();
+        var pools = new List<string>();
         if (data.ValueKind == JsonValueKind.Array)
             foreach (var item in data.EnumerateArray())
             {
@@ -295,10 +296,17 @@ public sealed partial class ProxmoxApiClient : IDisposable
                     case "storage":
                         storages.Add(MapStorage(dto));
                         break;
+                    case "pool" when dto.Pool is { Length: > 0 } pool:
+                        pools.Add(pool);
+                        break;
                 }
             }
 
-        return new ClusterOverview(guests, nodes, storages);
+        foreach (var guest in guests)
+            if (nodes.Find(n => n.Node == guest.Node) is { } node)
+                guest.PlaceOn(node);
+
+        return new ClusterOverview(guests, nodes, storages, pools);
     }
     private static PveStorage MapStorage(ResourceDto dto)
     {
@@ -762,6 +770,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             CpuCount = dto.MaxCpu ?? dto.Cpus ?? 0,
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
+            HostMemBytes = dto.MemHost ?? dto.Mem ?? 0,
             DiskBytes = dto.Disk ?? 0,
             MaxDiskBytes = dto.MaxDisk ?? 0,
             NetInBytes = dto.NetIn ?? 0,
@@ -771,7 +780,9 @@ public sealed partial class ProxmoxApiClient : IDisposable
             // PVE 는 태그를 ';' 로 잇는다(설정 파일에는 ',' · 공백도 쓰인다) — 모두 나눈다
             Tags = (dto.Tags ?? string.Empty)
                 .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            Pool = string.IsNullOrEmpty(dto.Pool) ? null : dto.Pool
+            Pool = string.IsNullOrEmpty(dto.Pool) ? null : dto.Pool,
+            Lock = string.IsNullOrEmpty(dto.Lock) ? null : dto.Lock,
+            HaState = string.IsNullOrEmpty(dto.HaState) ? null : dto.HaState
         };
     }
     /// <summary>
@@ -888,6 +899,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("cpus")] public int? Cpus { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
+        [JsonPropertyName("memhost")] public long? MemHost { get; set; }
         [JsonPropertyName("disk")] public long? Disk { get; set; }
         [JsonPropertyName("maxdisk")] public long? MaxDisk { get; set; }
         [JsonPropertyName("netin")] public long? NetIn { get; set; }
@@ -896,6 +908,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("template")] public int? Template { get; set; }
         [JsonPropertyName("tags")] public string? Tags { get; set; }
         [JsonPropertyName("pool")] public string? Pool { get; set; }
+        [JsonPropertyName("lock")] public string? Lock { get; set; }
+        [JsonPropertyName("hastate")] public string? HaState { get; set; }
         [JsonPropertyName("storage")] public string? Storage { get; set; }
         [JsonPropertyName("plugintype")] public string? PluginType { get; set; }
         [JsonPropertyName("shared")] public int? Shared { get; set; }

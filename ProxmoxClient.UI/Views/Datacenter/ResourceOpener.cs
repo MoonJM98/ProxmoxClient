@@ -20,13 +20,11 @@ internal static class ResourceOpener
         {
             if (row["type"] == "pool")
             {
-                TableWindow.ShowModal(null, L.T("DcPools_MembersTitle", row["pool"]), ViewSpecs.Build(
-                    PoolMembers.Create(session.Api, row["pool"], session.Permissions.Has("Pool.Allocate"),
-                        (member, _) => Open(session, member))));
+                OpenPool(session, row["pool"]);
                 return;
             }
 
-            var overview = await session.Api.GetClusterOverviewAsync();
+            var overview = await session.ReadOverviewAsync();
             Open(session, overview, row["type"] switch
             {
                 "node" => overview.Nodes.FirstOrDefault(n => n.Node == row["node"]),
@@ -47,23 +45,31 @@ internal static class ResourceOpener
         else _ = AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
     }
 
+    public static void OpenPool(ServerSession session, string pool)
+    {
+        TableWindow.ShowModal(null, L.T("DcPools_MembersTitle", pool),
+            ViewSpecs.Build(PoolMembers.Create(session.Api, pool, session.Permissions.Has("Pool.Allocate"),
+                (member, _) => Open(session, member))));
+    }
+
     /// <param name="target">게스트(<see cref="PveResource" />)·<see cref="PveNode" />·<see cref="PveStorage" />.</param>
-    public static void Open(ServerSession session, ClusterOverview overview, object? target)
+    /// <param name="tab">관리 창의 탭. 주지 않으면 그 종류의 창에서 마지막에 보던 탭.</param>
+    public static void Open(ServerSession session, ClusterOverview overview, object? target, string? tab = null)
     {
         switch (target)
         {
             case PveResource guest:
-                Open(session, guest);
+                Open(session, guest, tab);
                 break;
             case PveNode node when PlatformInfo.IsDesktop:
-                NodeNavigator.Create(session, node.Node, "summary").Show(); // 상태를 보러 온 것이다
+                NodeNavigator.Create(session, node.Node, tab).Show();
                 break;
             case PveNode node:
                 _ = AppServices.Navigator.PushAsync(new NodeDetailViewModel(session, node,
                     overview.Guests.Where(g => g.Node == node.Node).ToList()));
                 break;
             case PveStorage storage:
-                StorageNavigator.Create(session, storage).Show();
+                StorageNavigator.Create(session, storage, tab).Show();
                 break;
             default:
                 AppServices.Dialogs.Toast(L.T("Main2_NothingToOpen")); // SDN 이거나 그 사이 지워졌다

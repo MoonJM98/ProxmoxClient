@@ -13,7 +13,23 @@ public sealed partial class ClusterViewModel
 {
     private readonly List<PveResource> _allGuests = [];
 
+    /// <summary>검색·필터에 맞는 게스트.</summary>
     public ObservableCollection<PveResource> Guests { get; } = [];
+
+    /// <summary>화면의 줄 — 게스트와, 묶었으면 그 제목(<see cref="GuestGroup" />).</summary>
+    public ObservableCollection<object> GuestRows { get; } = [];
+
+    private readonly GuestGroups _groups;
+
+    public GuestGrouping Grouping
+    {
+        get => _groups.By;
+        set
+        {
+            _groups.Select(value);
+            ApplyFilter();
+        }
+    }
 
     [ObservableProperty] public partial string SearchText { get; set; } = string.Empty;
 
@@ -48,7 +64,7 @@ public sealed partial class ClusterViewModel
         }
     }
 
-    /// <summary>정렬과 종류·노드·태그 필터(시트에서 고른다).</summary>
+    /// <summary>정렬과 종류·노드·풀·태그 필터(시트에서 고른다).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FilterChips), nameof(HasFilterChips))]
     public partial GuestListOptions Options { get; set; } = new();
@@ -57,8 +73,10 @@ public sealed partial class ClusterViewModel
 
     public bool HasFilterChips => !Options.IsDefault;
 
-    /// <summary>시트에서 고를 수 있는 노드와 태그 — 지금 있는 것만.</summary>
+    /// <summary>시트에서 고를 수 있는 노드·풀·태그 — 지금 있는 것만.</summary>
     public IReadOnlyList<string> GuestNodes => [.. _allGuests.Select(g => g.Node).Distinct().Order(StringComparer.OrdinalIgnoreCase)];
+
+    public IReadOnlyList<string> GuestPools => [.. _allGuests.Select(g => g.Pool).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase)];
 
     public IReadOnlyList<string> GuestTags => [.. _allGuests.SelectMany(g => g.Tags).Distinct().Order(StringComparer.OrdinalIgnoreCase)];
 
@@ -113,8 +131,18 @@ public sealed partial class ClusterViewModel
     {
         var shown = Options.Apply(_allGuests.Where(g => GuestSearch.Matches(g, Filter) && GuestSearch.Matches(g, SearchText))).ToList();
         CollectionSync.Arrange(Guests, shown);
+        CollectionSync.Arrange(GuestRows, _groups.By == GuestGrouping.None ? shown
+            : [.. _groups.Arrange(shown, !string.IsNullOrWhiteSpace(SearchText)).SelectMany(g => g.Guests.Prepend<object>(g.Group))]);
         IsGuestListEmpty = IsLoaded && _allGuests.Count == 0;
         IsFilteredEmpty = shown.Count == 0 && _allGuests.Count > 0;
+    }
+
+    /// <summary>묶음의 제목 — 접거나 편다.</summary>
+    [RelayCommand]
+    private void ToggleGroup(GuestGroup group)
+    {
+        _groups.Toggle(group);
+        ApplyFilter();
     }
 
     [RelayCommand]

@@ -20,7 +20,7 @@ internal static class StorageModule
     [SuppressMessage("Usage", "CA2255", Justification = "진입점·검증 등록부 등록 — porting-guide 의 등록 방식")]
     internal static void Register()
     {
-        FeatureRegistry.Storage = StorageNavigator.Create;
+        FeatureRegistry.Storage = (session, storage) => StorageNavigator.Create(session, storage);
 
         const string area = "storage";
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList", ctx => Preview(ctx, "summary")));
@@ -34,6 +34,6 @@ internal static class StorageModule
     /// <summary>미리보기 탭 하나 — 저장소 창과 같은 탭 정의를 쓰므로 내용·버튼이 같다.</summary>
     private static Control Preview(PreviewContext ctx, string id)
     {
-        return StorageNavigator.Tabs(ctx.Session, ctx.Storage, PreviewContent).First(t => t.Id == id).Create();
+        return StorageNavigator.Tabs(ctx.Session, ctx.Storage, PreviewContent).First(t => t.Id == id).Create!();
     }
 }

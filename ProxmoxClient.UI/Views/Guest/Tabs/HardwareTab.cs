@@ -16,7 +16,7 @@ namespace ProxmoxClient.UI.Views.Guest.Tabs;
 ///     게스트 창의 하드웨어 "간편" 탭 — CPU·메모리·네트워크와 일반 설정을 바꾼다(WPF HardwareTab 과 같은 칸·저장 규칙).
 ///     WPF 의 XAML 대신 코드로 만든다. 칸은 412px 폭에 맞춰 세로로 쌓는다.
 /// </summary>
-public sealed class HardwareTab : UserControl
+public sealed class HardwareTab : UserControl, IUnsavedChanges
 {
     private const string DefaultBridge = "vmbr0";
     private const string DefaultNicModel = "virtio";
@@ -128,6 +128,9 @@ public sealed class HardwareTab : UserControl
     }
 
     private bool IsVm => _guest.Kind == ResourceKind.Qemu;
+
+    /// <summary>읽기 전에는 net0 이 비어 있다 — 그때는 고친 것이 없다.</summary>
+    public bool HasUnsavedChanges => _loadedNet0.Length > 0 && Changes().Count > 0;
 
     private Control BuildLayout()
     {

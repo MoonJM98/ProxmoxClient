@@ -381,15 +381,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Snapshot_Create" xml:space="preserve">
     <value>Create</value>
   </data>
-  <data name="Snapshot_CreateConfirm" xml:space="preserve">
-    <value>Create snapshot "{0}" of {1} now?</value>
-  </data>
-  <data name="Snapshot_CreateConfirmRam" xml:space="preserve">
-    <value>Create snapshot "{0}" of {1} now? The VM may pause briefly while its memory is saved.</value>
-  </data>
-  <data name="Snapshot_CreateTitle" xml:space="preserve">
-    <value>Create snapshot</value>
-  </data>
   <data name="Snapshot_DeleteText" xml:space="preserve">
     <value>Delete snapshot "{0}"?</value>
   </data>

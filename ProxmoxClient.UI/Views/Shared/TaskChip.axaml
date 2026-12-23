@@ -1,0 +1,21 @@
+<!-- "진행 중 2 · 실패 1" — 누르면 최근 작업을 보인다. 도는 것도 실패한 것도 없으면 흐린 '작업' -->
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="using:ProxmoxClient.UI.Services"
+        xmlns:l="using:ProxmoxClient.UI.Localization"
+        x:Class="ProxmoxClient.UI.Views.Shared.TaskChip"
+        x:DataType="s:RecentTasks"
+        Classes="link" ToolTip.Tip="{l:Tr Shell_RecentTasksHint}">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconList}" Stroke="{StaticResource BrushDim}" />
+        <TextBlock Text="{l:Tr Tab_Tasks}" Foreground="{StaticResource BrushDim}" IsVisible="{Binding IsQuiet}" />
+        <TextBlock x:Name="RunningText" Foreground="{StaticResource BrushLink}" IsVisible="{Binding HasRunning}">
+            <Run Text="{l:Tr TaskStatus_Running}" />
+            <Run Text="{Binding RunningCount}" />
+        </TextBlock>
+        <TextBlock x:Name="FailedText" Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasFailed}">
+            <Run Text="{l:Tr TaskStatus_Failed}" />
+            <Run Text="{Binding FailedCount}" />
+        </TextBlock>
+    </StackPanel>
+</Button>

@@ -14,6 +14,11 @@ public sealed class PveResource : ObservableModel
 
     private long _statusHeldUntilTick;
 
+    /// <summary>있는 노드의 코어 수와 메모리(모르면 0) — 노드까지 담긴 전체 목록에서만 안다.</summary>
+    private int _nodeCpuCount;
+
+    private long _nodeMaxMemBytes;
+
     /// <summary>Cluster resource id, e.g. "qemu/100".</summary>
     public string Id
     {
@@ -59,6 +64,8 @@ public sealed class PveResource : ObservableModel
 
             Raise(nameof(IsRunning));
             Raise(nameof(IsPoweredOn));
+            Raise(nameof(NodeCpuPercent));
+            Raise(nameof(NodeMemPercent));
         }
     } = string.Empty;
 
@@ -89,6 +96,22 @@ public sealed class PveResource : ObservableModel
         get;
         set => SetField(ref field, value);
     }
+
+    /// <summary>호스트가 이 게스트에 실제로 내준 메모리 — VM 이 스스로 쓰는 양보다 많다(PVE 9 부터 알려 준다).</summary>
+    public long HostMemBytes
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    /// <summary>
+    ///     노드 전체 CPU 에서 쓰는 몫(%) — 게스트에 준 코어 기준인 <see cref="CpuUsagePercent" /> 로는 작은 게스트가 커 보인다.
+    ///     꺼져 있거나 노드를 모르면 null.
+    /// </summary>
+    public double? NodeCpuPercent => IsRunning && _nodeCpuCount > 0 ? CpuUsagePercent * CpuCount / _nodeCpuCount : null;
+
+    /// <summary>노드 전체 메모리에서 쓰는 몫(%). 꺼져 있거나 노드를 모르면 null.</summary>
+    public double? NodeMemPercent => IsRunning && _nodeMaxMemBytes > 0 ? 100.0 * HostMemBytes / _nodeMaxMemBytes : null;
 
     /// <summary>Used disk in bytes (rootfs for CTs, first disk for VMs).</summary>
     public long DiskBytes
@@ -167,6 +190,26 @@ public sealed class PveResource : ObservableModel
         set => SetField(ref field, value);
     }
 
+    /// <summary>서버가 설정을 잠근 까닭(backup·migrate·snapshot …). 잠기지 않았으면 null.</summary>
+    public string? Lock
+    {
+        get;
+        set
+        {
+            if (SetField(ref field, value)) Raise(nameof(IsHibernated));
+        }
+    }
+
+    /// <summary>HA 가 관리하는 게스트의 HA 상태(started·error·fence …). 관리하지 않으면 null.</summary>
+    public string? HaState
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    /// <summary>최대 절전한 VM — 꺼진 채 잠겨 있고, 시작하면 이어서 켜진다.</summary>
+    public bool IsHibernated => Lock == "suspended";
+
     /// <summary>이 게스트에서 진행 중인 작업(없으면 null) — 서버 목록에 없는 값이라 화면이 채운다.</summary>
     public PveTask? RunningTask
     {
@@ -207,13 +250,24 @@ public sealed class PveResource : ObservableModel
     /// </summary>
     public void HoldStatus(string status)
     {
+        if (status != Status) Lock = null; // 옛 상태와 함께 온 잠금이다
         Status = status;
         _statusHeldUntilTick = Environment.TickCount64 + StatusHoldMs;
+    }
+
+    public void PlaceOn(PveNode node)
+    {
+        _nodeCpuCount = node.CpuCount;
+        _nodeMaxMemBytes = node.MaxMemBytes;
     }
 
     /// <summary>Copies values from a fresh snapshot; each setter notifies only when its value changed.</summary>
     public void CopyFrom(PveResource other)
     {
+        var (nodeCpu, nodeMem) = (NodeCpuPercent, NodeMemPercent);
+        if (other._nodeCpuCount > 0 || other.Node != Node) // 게스트만 다시 읽은 것이면 아는 노드 크기를 지키고, 옮겨 갔으면 잊는다
+            (_nodeCpuCount, _nodeMaxMemBytes) = (other._nodeCpuCount, other._nodeMaxMemBytes);
+
         Id = other.Id;
         Kind = other.Kind;
         VmId = other.VmId;
@@ -222,6 +276,7 @@ public sealed class PveResource : ObservableModel
         if (other.Status == Status || Environment.TickCount64 >= _statusHeldUntilTick)
         {
             Status = other.Status;
+            Lock = other.Lock;
             _statusHeldUntilTick = 0;
         }
 
@@ -229,6 +284,7 @@ public sealed class PveResource : ObservableModel
         CpuCount = other.CpuCount;
         MemBytes = other.MemBytes;
         MaxMemBytes = other.MaxMemBytes;
+        HostMemBytes = other.HostMemBytes;
         DiskBytes = other.DiskBytes;
         MaxDiskBytes = other.MaxDiskBytes;
         NetInBytes = other.NetInBytes;
@@ -237,5 +293,8 @@ public sealed class PveResource : ObservableModel
         IsTemplate = other.IsTemplate;
         Tags = other.Tags;
         Pool = other.Pool;
+        HaState = other.HaState;
+        if (nodeCpu != NodeCpuPercent) Raise(nameof(NodeCpuPercent));
+        if (nodeMem != NodeMemPercent) Raise(nameof(NodeMemPercent));
     }
 }

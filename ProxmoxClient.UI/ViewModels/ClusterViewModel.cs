@@ -11,7 +11,7 @@ using ProxmoxClient.UI.Views;
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>로그인 후 메인 화면 — 게스트·노드·스토리지·작업 탭. 보이는 동안 앱 설정의 간격으로 새로 고친다.</summary>
-public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
+public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisposable
 {
     private const int TasksSection = 3;
     private readonly PeriodicRefresher _refresher;
@@ -22,6 +22,8 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
     public ClusterViewModel(ServerSession session)
     {
         Session = session;
+        _groups = new GuestGroups(session.Profile.Id);
+        SectionIndex = GuestListStore.Load(session.Profile.Id).Section;
         // 주기·화면 진입·당겨서 새로 고침이 모두 이 하나를 거친다 — 겹쳐 돌아 늦게 온 옛 응답이 새 값을 덮지 않게
         _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, LoadAsync);
         session.Tasks.Changed += OnTaskChanged;
@@ -70,6 +72,23 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         await RefreshAsync(false);
     }
 
+    /// <summary>위쪽 돋보기 — 게스트뿐 아니라 노드·저장소·메뉴까지 찾아 연다.</summary>
+    [RelayCommand]
+    private static Task Find()
+    {
+        return Views.Shared.QuickFind.ShowAsync();
+    }
+
+    bool IServerHome.CanRun(ClusterFeature feature)
+    {
+        return true;
+    }
+
+    Task IServerHome.RunAsync(ClusterFeature feature)
+    {
+        return RunClusterFeature(feature);
+    }
+
     public override string Title => Session.DisplayName;
 
     /// <summary>접속한 계정과 서버 버전 — 자동 새로 고침을 껐으면 대신 언제 읽은 값인지.</summary>
@@ -86,6 +105,11 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(IsGuestsSection), nameof(IsNodesSection), nameof(IsStorageSection),
         nameof(IsTasksSection))]
     public partial int SectionIndex { get; set; }
+
+    partial void OnSectionIndexChanged(int value)
+    {
+        GuestListStore.Remember(Session.Profile.Id, memory => memory with { Section = value });
+    }
 
     public bool IsGuestsSection => SectionIndex == 0;
 
@@ -160,6 +184,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
             // 값이 그대로면 줄이 다시 그려지지 않는다 — 비우고 새로 채운다
             _shownUnit = ByteFormatter.DisplayUnit;
             Guests.Clear();
+            GuestRows.Clear();
             Nodes.Clear();
             Storages.Clear();
         }
@@ -207,7 +232,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var overviewTask = Session.TakePrefetchedOverview() ?? Session.Api.GetClusterOverviewAsync();
+            var overviewTask = Session.ReadOverviewAsync();
             var tasksTask = Session.Api.GetClusterTasksAsync();
             var overview = await overviewTask;
             string? tasksError = null;

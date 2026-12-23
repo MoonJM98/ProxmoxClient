@@ -5,6 +5,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Create;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -39,7 +40,11 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
             var actions = NodeActions.For(Session, Node, _isOnly).GroupBy(action => action.MenuKey)
                 .SelectMany(group => group.Key is null ? group.Select(Entry) : [Group(group.Key, [.. group])]);
             IEnumerable<MenuEntry> graph = Node.IsOnline ? [new(L.T("Phone_UsageGraph"), "IconChart", OpenGraphCommand)] : [];
-            return [.. graph, new(L.T("Node_Manage"), "IconSettings", OpenNodeManagementCommand), .. actions];
+            return
+            [
+                .. graph, new(L.T("Node_Manage"), "IconSettings", OpenNodeManagementCommand), .. actions,
+                .. NodeActions.Create(Session, Node).Select(Entry)
+            ];
         }
     }
 

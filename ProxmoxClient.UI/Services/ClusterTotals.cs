@@ -24,8 +24,9 @@ public sealed record ClusterTotals(
     public static string StorageKey(PveStorage storage) => storage.IsShared ? storage.Storage : storage.Id;
 
     /// <param name="uncounted">용량 합계에 넣지 않을 스토리지(<see cref="StorageKey" />) — 문제는 그래도 알린다.</param>
+    /// <param name="withHa">HA 표를 따로 읽어 그 문제를 스스로 적는 화면은 뺀다.</param>
     public static ClusterTotals From(IReadOnlyCollection<PveResource> guests, IReadOnlyCollection<PveNode> nodes,
-        IReadOnlyCollection<PveStorage> storages, IEnumerable<PveTask> tasks, IReadOnlyCollection<string>? uncounted = null)
+        IReadOnlyCollection<PveStorage> storages, IEnumerable<PveTask> tasks, IReadOnlyCollection<string>? uncounted = null, bool withHa = true)
     {
         var online = nodes.Where(n => n.IsOnline).ToList();
         var cores = online.Sum(n => n.CpuCount);
@@ -37,11 +38,11 @@ public sealed record ClusterTotals(
             cores, cores == 0 ? 0 : online.Sum(n => n.CpuUsagePercent * n.CpuCount) / cores,
             online.Sum(n => n.MemBytes), online.Sum(n => n.MaxMemBytes),
             counted.Sum(s => s.DiskBytes), counted.Sum(s => s.MaxDiskBytes),
-            FindProblems(guests, nodes, storages, distinct, tasks));
+            FindProblems(guests, nodes, storages, distinct, tasks, withHa));
     }
 
-    private static List<ClusterProblem> FindProblems(IEnumerable<PveResource> guests, IEnumerable<PveNode> nodes,
-        IEnumerable<PveStorage> storages, IEnumerable<PveStorage> distinct, IEnumerable<PveTask> tasks)
+    private static List<ClusterProblem> FindProblems(IReadOnlyCollection<PveResource> guests, IEnumerable<PveNode> nodes,
+        IEnumerable<PveStorage> storages, IEnumerable<PveStorage> distinct, IEnumerable<PveTask> tasks, bool withHa)
     {
         var problems = new List<ClusterProblem>();
         foreach (var node in nodes)
@@ -53,6 +54,9 @@ public sealed record ClusterTotals(
         foreach (var guest in guests.Where(g => StatusNames.ResourceLevel(g.Status) == StatusLevel.Error))
             problems.Add(new ClusterProblem(StatusLevel.Error,
                 L.T("Problem_Guest", $"{guest.VmId} {guest.Name}", StatusNames.Resource(guest.Status)), guest));
+        foreach (var guest in guests.Where(g => withHa && StatusNames.HaLevel(g.HaState) == StatusLevel.Error))
+            problems.Add(new ClusterProblem(StatusLevel.Error,
+                L.T("Problem_Guest", $"{guest.VmId} {guest.Name}", StatusNames.Ha(guest.HaState)), guest));
 
         foreach (var storage in storages.Where(s => !s.IsActive))
             problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_StorageInactive", storage.Storage, storage.Node), storage));
@@ -61,10 +65,15 @@ public sealed record ClusterTotals(
             if (StatusNames.UsageLevel(storage.UsagePercent) is var level and not StatusLevel.Neutral)
                 problems.Add(new ClusterProblem(level, L.T("Problem_StorageFull", storage.Storage, (int)storage.UsagePercent), storage));
 
-        var since = DateTime.UtcNow - FailedTaskAge;
-        var failed = tasks.Count(t => StatusNames.TaskLevel(t.Status) == StatusLevel.Error && t.StartTimeUtc >= since);
-        if (failed > 0) problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_TasksFailed", failed), null));
+        if (CountFailed(tasks) is var failed and > 0) problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_TasksFailed", failed), null));
 
         return [.. problems.OrderByDescending(p => p.Level)];
+    }
+
+    /// <summary>지난 하루에 실패한 작업 수.</summary>
+    public static int CountFailed(IEnumerable<PveTask> tasks)
+    {
+        var since = DateTime.UtcNow - FailedTaskAge;
+        return tasks.Count(t => StatusNames.TaskLevel(t.Status) == StatusLevel.Error && t.StartTimeUtc >= since);
     }
 }

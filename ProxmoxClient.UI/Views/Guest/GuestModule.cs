@@ -27,7 +27,7 @@ internal static class GuestModule
     {
         // "관리" 목록 순서. 하드웨어·리소스처럼 VM·CT 이름이 다른 탭은 종류별로 따로 등록한다.
         var order = 0;
-        foreach (var tab in GuestTabs.All)
+        foreach (var tab in GuestTabs.All.Where(tab => tab.Id != GuestTabs.Console)) // 콘솔은 따로 둔 단추가 바로 연다
         {
             order += 10;
             if (tab.Id == "summary")
@@ -37,11 +37,6 @@ internal static class GuestModule
                     (session, guest) => new UsageGraphView(async (timeframe, cf) =>
                         new UsageHistory(timeframe, await session.Api.GetGuestRrdDataAsync(guest.Node, guest.Kind, guest.VmId, timeframe, cf))),
                     _ => !PlatformInfo.IsDesktop));
-            }
-            else if (tab.Id == "console")
-            {
-                // 휴대폰은 상세의 콘솔 단추로 바로 연다 — 이 탭도 단추 하나뿐이다
-                Register(tab, tab.LabelKey, order, _ => PlatformInfo.IsDesktop);
             }
             else if (tab.CtLabelKey is { } ctLabel)
             {
@@ -75,7 +70,7 @@ internal static class GuestModule
     private static void RegisterPreviews()
     {
         const string area = "guest";
-        foreach (var tab in GuestTabs.All)
+        foreach (var tab in GuestTabs.All.Where(tab => tab.Id != GuestTabs.Console))
         {
             var id = tab.Id;
             if (tab.IsVisible(PermissionsInfo.Admin, Sample(ResourceKind.Qemu)))

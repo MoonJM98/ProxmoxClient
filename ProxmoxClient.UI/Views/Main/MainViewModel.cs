@@ -12,6 +12,7 @@ using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Create;
 using ProxmoxClient.UI.Views.Settings;
 
 namespace ProxmoxClient.UI.Views.Main;
@@ -20,7 +21,7 @@ namespace ProxmoxClient.UI.Views.Main;
 ///     데스크톱 메인 화면 뷰모델. 로그인된 <see cref="ServerSession" /> 을 받아 도구 모음·탭(게스트·노드·스토리지·작업)·
 ///     게스트 상세·전원 동작을 맡는다. 자동 새로고침은 설정한 간격의 타이머로 돈다. 화면을 떠나면(제거) 세션을 정리한다.
 /// </summary>
-public sealed partial class MainViewModel : ViewModelBase, IDisposable
+public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposable
 {
     /// <summary>rrd 그래프 재조회 최소 간격 — rrddata 는 60초 해상도라 1초마다 조회하면 낭비.</summary>
     private static readonly TimeSpan GraphRefreshInterval = TimeSpan.FromSeconds(30);
@@ -41,6 +42,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private bool _haltedByCertificate;
     /// <summary>설정을 화면에 옮기는 중 — 사용자가 바꾼 것만 저장한다.</summary>
     private bool _applyingSettings;
+    /// <summary>지난번에 고른 게스트 — 목록을 처음 읽은 뒤 한 번 고른다.</summary>
+    private int? _rememberedGuest;
 
     public MainViewModel(ServerSession session)
     {
@@ -48,9 +51,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(AppSettings.DefaultRefreshIntervalSeconds) };
         _timer.Tick += async (_, _) => await OnTimerTickAsync();
         AppLifecycle.ForegroundChanged += OnForegroundChanged;
+        session.RecentTasks.Changed += ArrangeVisibleTasks; // 목록이 먼저 바뀐 다음 아래에서 쓴다
         session.Tasks.Changed += OnTaskChanged;
 
         var profile = session.Profile;
+        Groups = new GuestGroups(profile.Id);
         ConnectionStatus = L.T("Main_ConnectedTo", session.DisplayName);
         ServerInfo = $"{profile.Host}:{profile.Port} · PVE {session.Version} · " +
                      (profile.AuthMode == AuthMode.Password ? L.T("Main_AuthPassword") : L.T("Main_AuthToken"));
@@ -63,6 +68,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             new TimeframeOption("month", L.T("MainWindow_27")),
             new TimeframeOption("year", L.T("MainWindow_28"))
         ];
+        var memory = GuestListStore.Load(profile.Id);
+        NavIndex = Math.Clamp(memory.Section, 0, 3);
+        _rememberedGuest = memory.Guest;
     }
 
     /// <summary>로그인한 서버 세션 — 이 화면이 떠나면 정리된다.</summary>
@@ -103,7 +111,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowGuestsPanel), nameof(ShowNodesPanel), nameof(ShowStoragePanel),
-        nameof(ShowTasksPanel))]
+        nameof(ShowTasksPanel), nameof(ShowTaskDock), nameof(IsTaskChipVisible))]
     public partial int NavIndex { get; set; }
 
     public bool ShowGuestsPanel => NavIndex == 0;
@@ -119,9 +127,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         L.T("MainWindow_61") + Guests.Count + L.T("MainWindow_62") + Nodes.Count + L.T("MainWindow_32");
 
     /// <summary>"만들기" 메뉴 — 등록된 클러스터 기능(마법사 등). 없으면 버튼을 잠근다.</summary>
-    public IReadOnlyList<ClusterFeature> CreateEntries => FeatureRegistry.ClusterFeatures
-        .Where(f => f.Id != SettingsModule.AppSettingsFeatureId) // 앱 설정은 "관리" 항목이라 만들기 메뉴에는 없다
-        .OrderBy(f => f.Order).ToList();
+    public IReadOnlyList<ClusterFeature> CreateEntries => CreateModule.Entries;
 
     public bool HasCreateEntries => CreateEntries.Count > 0;
 
@@ -137,9 +143,28 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
 
         _visible = true;
+        SelectLastViewed();
         if (AppLifecycle.IsForeground && !_haltedByCertificate) _timer.Start();
         _ = InitializeAsync();
         _ = LoadGuestNoteAsync(); // 설정 화면에서 메모를 고치고 돌아왔을 수 있다
+    }
+
+    /// <summary>관리 창에서 다른 게스트·노드로 옮겨 갔으면 목록도 그것을 고른다.</summary>
+    private void SelectLastViewed()
+    {
+        if (Session.LastViewed is not { } key) return;
+
+        Session.LastViewed = null;
+        if (Guests.FirstOrDefault(g => g.Id == key) is { } guest) SelectedGuest = guest;
+        else if (Nodes.FirstOrDefault(n => FindItems.NodeKey(n.Node) == key) is { } node) SelectedNode = node;
+    }
+
+    private void SelectRemembered()
+    {
+        if (_rememberedGuest is not { } vmId) return;
+
+        _rememberedGuest = null;
+        SelectedGuest ??= VisibleGuests.FirstOrDefault(g => g.VmId == vmId);
     }
 
     public override void OnDisappearing(bool removed)
@@ -171,6 +196,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _timer.Stop();
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;
+        Session.RecentTasks.Changed -= ArrangeVisibleTasks;
         Session.Tasks.Changed -= OnTaskChanged;
         DetachGuest();
         DetachNode();
@@ -189,6 +215,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     {
         return _settingsTask ??= LoadSettingsCoreAsync();
     }
+
+    /// <summary>[설정] — 앱 설정 화면. 저장하면 새로고침 간격 등을 다시 읽는다.</summary>
+    [RelayCommand]
+    private Task OpenAppSettingsAsync() => SettingsModule.OpenAppSettingsAsync(ReloadSettingsAsync);
 
     /// <summary>
     ///     앱 설정 화면에서 저장한 뒤 다시 읽는다 — 캐시를 버려야 이후 영역 크기 저장이 옛 값을 되돌리지 않는다.
@@ -211,6 +241,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         {
             ShowTemplates = _settings.ShowTemplates;
             IsDetailCollapsed = _settings.GuestDetailCollapsed;
+            IsTaskDockOpen = _settings.TaskPanelOpen;
         }
         finally
         {
@@ -253,8 +284,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var overviewTask = Session.TakePrefetchedOverview() ?? Session.Api.GetClusterOverviewAsync();
-            var tasksTask = ReadTasksAsync();
+            var overviewTask = Session.ReadOverviewAsync();
+            var tasksTask = Session.RecentTasks.ReadAsync();
             var overview = await overviewTask.ConfigureAwait(true);
             var tasks = await tasksTask.ConfigureAwait(true);
             if (_disposed) return;
@@ -301,12 +332,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
                 .ThenBy(s => s.Storage, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(s => s.Id, StringComparer.Ordinal).ToList(),
             s => s.Id, (current, fresh) => current.CopyFrom(fresh));
-        if (tasks is not null) SyncTasks(tasks);
+        Session.RecentTasks.Apply(tasks); // 대상 이름(GuestNames)을 맞춘 다음에
 
         OnPropertyChanged(nameof(CountSummary));
         OnPropertyChanged(nameof(HasNoStorages));
         if (SelectedGuest is { } guest && !Guests.Contains(guest)) SelectedGuest = null; // 지워진 게스트
         ArrangeVisibleGuests();
+        SelectRemembered();
         UpdatePowerActivity();
         UpdateOverview();
 
@@ -350,7 +382,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             foreach (var node in Nodes) node.TickUptime();
         }
 
-        OnPropertyChanged(nameof(Now));
+        Session.RecentTasks.Tick();
 
         if (AutoRefresh && _refresh.IsCompleted) await RefreshDataAsync().ConfigureAwait(true);
     }
@@ -402,10 +434,28 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             : Task.CompletedTask;
     }
 
-    /// <summary>"만들기" 메뉴 항목 — 기능을 실행하고 목록을 다시 읽는다(WPF 와 같다).</summary>
+    bool IServerHome.CanRun(ClusterFeature feature)
+    {
+        return CanCreate || !CreateEntries.Contains(feature);
+    }
+
+    Task IServerHome.RunAsync(ClusterFeature feature)
+    {
+        return feature.Id == SettingsModule.AppSettingsFeatureId ? OpenAppSettingsAsync() : RunCreateAsync(feature);
+    }
+
+    [RelayCommand]
+    private static Task FindAsync()
+    {
+        return Shared.QuickFind.ShowAsync();
+    }
+
+    public string FindHint { get; } = L.T("Shell_FindHint", Shared.AppKeys.QuickFind);
+
+    /// <summary>"만들기" 메뉴 항목 — 고른 노드나 고른 게스트의 노드로 연다. 닫으면 목록을 다시 읽는다.</summary>
     public async Task RunCreateAsync(ClusterFeature feature)
     {
-        await TryAsync(() => feature.Run(Session));
+        await TryAsync(() => feature.Run(Session, ShowNodesPanel ? SelectedNode?.Node : ShowGuestsPanel ? SelectedGuest?.Node : null));
         await RefreshDataAsync();
     }
 
@@ -446,6 +496,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     partial void OnNavIndexChanged(int value)
     {
+        GuestListStore.Remember(Session.Profile.Id, memory => memory with { Section = value });
         if (ShowGuestsPanel)
         {
             _ = LoadGuestGraphAsync();
@@ -479,5 +530,11 @@ public sealed record UsageBar(double? Percent, string Text)
     public static bool KnowsDisk(ResourceKind kind, bool running)
     {
         return kind == ResourceKind.Lxc && running;
+    }
+
+    /// <summary>VM 의 크기는 디스크 전체가 아니라 부트 디스크 하나의 것이다.</summary>
+    public static string DiskLabel(ResourceKind kind)
+    {
+        return L.T(kind == ResourceKind.Qemu ? "Shell_BootDisk" : "Common_Disk");
     }
 }

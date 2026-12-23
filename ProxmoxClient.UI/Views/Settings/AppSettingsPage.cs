@@ -15,8 +15,8 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Settings;
 
 /// <summary>
-///     앱 설정(WPF AppSettingsWindow) — 일반(새로고침 간격·자동 새로고침·언어·용량 단위), 콘솔(콘솔 설정 열기),
-///     SFTP. 저장은 Core <see cref="AppSettingsStore" /> 로 WPF 와 같은 파일에 쓴다. 저장하면 화면을 닫는다.
+///     앱 설정(WPF AppSettingsWindow) — 일반(새로고침 간격·자동 새로고침·언어·용량 단위), 콘솔, SFTP.
+///     저장은 Core <see cref="AppSettingsStore" /> 로 WPF 와 같은 파일에 쓴다. [저장] 하나가 일반·콘솔을 함께 저장하고 화면을 닫는다.
 /// </summary>
 public sealed class AppSettingsPage : UserControl
 {
@@ -51,6 +51,10 @@ public sealed class AppSettingsPage : UserControl
     private ComboBox _byteUnit = null!;
     private CheckBox? _secureScreen;
 
+    /// <summary>콘솔 탭 — 그 탭을 처음 볼 때 저장된 값을 읽어 채운다.</summary>
+    private readonly ContentControl _consoleHost = new();
+    private ConsoleSettingsPage? _console;
+
     /// <param name="current">지금 저장된 설정.</param>
     /// <param name="saved">저장을 마친 뒤 부를 것(메인 화면이 새 설정을 다시 읽는다). 없어도 된다.</param>
     public AppSettingsPage(AppSettings current, Func<Task>? saved = null)
@@ -59,12 +63,11 @@ public sealed class AppSettingsPage : UserControl
         _saved = saved;
 
         var general = BuildGeneral();
-        var console = BuildConsole();
         var sftp = BuildSftp();
         _tabs = new SettingsTabs(
         [
             ("Settings_General", general),
-            ("MainWindow_09", console),
+            ("MainWindow_09", _consoleHost),
             ("Settings_Sftp", sftp)
         ], vertical: PlatformInfo.IsDesktop);
         _tabs.Changed += OnTabChanged;
@@ -189,18 +192,6 @@ public sealed class AppSettingsPage : UserControl
         }
     }
 
-    private Control BuildConsole()
-    {
-        var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 10), Spacing = 10 };
-        panel.Children.Add(Section("MainWindow_09"));
-
-        var open = ActionBar.IconButton(Loc.T("AppSettingsWindow_11"), "IconSettings", this);
-        open.HorizontalAlignment = HorizontalAlignment.Left;
-        open.Click += async (_, _) => await OpenConsoleSettingsAsync();
-        panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_09"), open, Loc.T("AppSettingsWindow_10")));
-        return panel;
-    }
-
     private static Control BuildSftp()
     {
         // SFTP 접속·계정 편집기(WPF 설정 창의 SFTP 탭과 같은 편집기) — 닫기는 편집기 안의 [닫기]
@@ -211,10 +202,15 @@ public sealed class AppSettingsPage : UserControl
 
     private void OnTabChanged(int index)
     {
-        _save.IsVisible = index == 0; // 저장은 일반 탭에서만(WPF 와 같다)
-        _close.IsVisible = index != 2; // SFTP 탭은 편집기에 [닫기]가 있다(닫기 두 개가 되지 않게)
-        CompactButton.SetLabel(_close, Loc.T(index == 0 ? "AppSettingsWindow_13" : "Sftp_Close"));
+        _save.IsVisible = _close.IsVisible = index != 2; // SFTP 탭은 편집기가 스스로 저장하고 닫는다
         SetStatus(null);
+        if (index == 1 && _console is null) _ = LoadConsoleAsync();
+    }
+
+    private async Task LoadConsoleAsync()
+    {
+        var current = await new ConsoleSettingsStore().LoadAsync();
+        _consoleHost.Content = _console ??= new ConsoleSettingsPage(current, embedded: true);
     }
 
     private async Task SaveAsync()
@@ -222,6 +218,7 @@ public sealed class AppSettingsPage : UserControl
         if (!int.TryParse(_interval.Text, out var seconds)
             || seconds is < AppSettings.MinRefreshIntervalSeconds or > AppSettings.MaxRefreshIntervalSeconds)
         {
+            _tabs.SelectedIndex = 0; // 잘못된 값이 있는 탭을 보여 준다
             SetStatus(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,
                 AppSettings.MaxRefreshIntervalSeconds));
             return;
@@ -239,6 +236,12 @@ public sealed class AppSettingsPage : UserControl
         _save.IsEnabled = false;
         try
         {
+            if (_console is not null && !await _console.SaveAsync())
+            {
+                _tabs.SelectedIndex = 1;
+                return;
+            }
+
             await _store.SaveAsync(settings);
             if (settings.Language != _current.Language) AppServices.Dialogs.Toast(Loc.T("AppSettingsWindow_06"));
             _current = settings;
@@ -255,13 +258,6 @@ public sealed class AppSettingsPage : UserControl
         {
             _save.IsEnabled = true;
         }
-    }
-
-    private static async Task OpenConsoleSettingsAsync()
-    {
-        var current = await new ConsoleSettingsStore().LoadAsync();
-        await AppServices.Navigator.PushViewAsync(Loc.T("ConsoleSettingsWindow_01"),
-            new ConsoleSettingsPage(current, ConsoleSettingsTab.Vnc));
     }
 
     private static void Leave()

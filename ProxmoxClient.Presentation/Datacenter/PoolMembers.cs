@@ -13,14 +13,14 @@ internal static class PoolMembers
     private const string OneTag = "one";
 
     private static readonly IReadOnlyList<TableColumn> Columns =
-        SearchTab.Columns.Where(column => column.Key is not ("tags" or "pool")).ToList();
+        SearchTab.Columns.Where(column => column.Key is not ("tags" or "pool" or "nodecpu" or "nodemem")).ToList();
 
     /// <param name="canEdit">false 면 구성원 목록만 보인다(Pool.Allocate 가 없는 사용자).</param>
     /// <param name="open">두 번 눌렀을 때 그 게스트·저장소를 여는 동작.</param>
     public static TableSpec Create(ProxmoxApiClient api, string pool, bool canEdit = true,
         Action<IReadOnlyDictionary<string, string>, object?>? open = null)
     {
-        return new TableSpec(async () => (await api.Pools.MembersAsync(pool)).Select(ToRow).ToList(), Columns,
+        return new TableSpec(async () => ToRows(await api.Pools.MembersAsync(pool)), Columns,
             "DcPools_MembersHint", canEdit ? Actions(api, pool) : null, open: open)
         {
             IsLive = true,
@@ -29,12 +29,17 @@ internal static class PoolMembers
     }
 
     /// <summary>검색 화면과 같은 줄 — 저장소는 어느 노드의 것이든 하나로 들고, VNet 의 이름은 text 로 온다.</summary>
-    internal static IReadOnlyDictionary<string, string> ToRow(IReadOnlyDictionary<string, string> member)
+    internal static IReadOnlyList<IReadOnlyDictionary<string, string>> ToRows(IReadOnlyList<IReadOnlyDictionary<string, string>> members)
     {
-        var row = new Dictionary<string, string>(SearchTab.ToSearchRow(member));
-        if (Value(member, "type") == "storage") row["description"] = Value(member, "storage");
-        if (Value(member, "type") == "network") row["description"] = Value(member, "text");
-        return row;
+        return SearchTab.ToSearchRows(members).Select(member => Value(member, "type") switch
+        {
+            "storage" => Named(member, "storage"),
+            "network" => Named(member, "text"),
+            _ => member
+        }).ToList();
+
+        static IReadOnlyDictionary<string, string> Named(IReadOnlyDictionary<string, string> member, string key) =>
+            new Dictionary<string, string>(member) { ["description"] = Value(member, key) };
     }
 
     /// <summary>구성원 종류에 맞는 빼기 요청. 모르는 종류면 null — 서버는 빈 번호를 받으면 아무것도 빼지 않고 성공이라 답한다.</summary>

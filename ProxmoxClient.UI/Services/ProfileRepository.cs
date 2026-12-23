@@ -49,6 +49,7 @@ public sealed class ProfileRepository(ProfileStore store, ISecretStore secrets)
         await store.DeleteAsync(profile.Id, ct).ConfigureAwait(false);
         ForgetSecret(profile);
         TryRemove(ProxyKey(profile));
+        GuestListStore.Remove(profile.Id);
     }
 
     /// <summary>

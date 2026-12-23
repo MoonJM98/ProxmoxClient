@@ -44,8 +44,11 @@ public static class NodeNavigator
             Tabs(session, node, session.Permissions, id => window?.OpenTab(id)),
             initialTabId, "node")
         {
-            Target = node,
-            HeaderContent = PlatformInfo.IsDesktop ? new NodeHeader(session, node) : null // 휴대폰은 앞의 노드 화면에 있다
+            Target = node, Session = session,
+            HeaderContent = PlatformInfo.IsDesktop ? new NodeHeader(session, node) : null, // 휴대폰은 앞의 노드 화면에 있다
+            Targets = new NavTargets(FindItems.NodeKey(node),
+                overview => FindItems.Nodes(overview).Where(item => item.Target is PveNode n && (n.IsOnline || n.Node == node)),
+                (target, tab) => Create(session, ((PveNode)target).Node, tab))
         };
     }
 
@@ -85,7 +88,8 @@ public static class NodeNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupSystem";
-        tabs.Add("shell", "NodeTab_Shell", "IconTerminal", permissions.CanSysConsole, () => new NodeShellTab(api, node));
+        tabs.AddRun("shell", "NodeTab_Shell", "IconTerminal", permissions.CanSysConsole,
+            () => ConsoleLauncher.OpenNodeShellAsync(api, node));
         tabs.Add("services", "NodeTab_Services", "IconPlay", audit,
             () => NodeServices.Create(api, node, permissions.CanSysModify,
                 permissions.CanSyslog ? service => NodeLogs.ShowService(api, node, service) : null));

@@ -11,20 +11,29 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     private Task<ClusterOverview>? _prefetchedOverview;
 
     /// <summary>로그인 직후 미리 요청해 둔 클러스터 현황 — 첫 화면이 왕복을 한 번 덜 기다린다(한 번만 쓴다).</summary>
-    internal Task<ClusterOverview>? TakePrefetchedOverview()
-    {
-        return Interlocked.Exchange(ref _prefetchedOverview, null);
-    }
-
     internal void Prefetch(Task<ClusterOverview> overview)
     {
         _prefetchedOverview = overview;
     }
 
+    /// <summary>마지막으로 읽은 클러스터 현황 — 찾기와 대상 고르기가 기다리지 않고 쓴다.</summary>
+    public ClusterOverview? Overview { get; private set; }
+
+    public async Task<ClusterOverview> ReadOverviewAsync()
+    {
+        return Overview = await (Interlocked.Exchange(ref _prefetchedOverview, null) ?? Api.GetClusterOverviewAsync());
+    }
+
+    /// <summary>관리 창에서 옮겨 간 것(<see cref="FindItem.Key" />) — 메인 화면으로 돌아오면 그것이 골라져 있다.</summary>
+    internal string? LastViewed { get; set; }
+
     public ProxmoxApiClient Api { get; } = api;
 
     /// <summary>이 앱에서 시작한 서버 작업 — 끝나면 알린다.</summary>
     public TaskTracker Tasks { get; } = new(api);
+
+    /// <summary>서버 전체의 최근 작업 — 다른 곳에서 시작한 것도.</summary>
+    public RecentTasks RecentTasks => field ??= new RecentTasks(Api, Tasks);
 
     public ConnectionProfile Profile { get; } = profile;
 

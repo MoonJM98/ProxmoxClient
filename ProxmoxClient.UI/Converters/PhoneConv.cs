@@ -18,6 +18,16 @@ public static class PhoneConv
     public static readonly IValueConverter StatusChipBrush =
         new FuncValueConverter<string?, IBrush>(status => StatusChip.BrushOf(StatusNames.ResourceLevel(status)));
 
+    /// <summary>(게스트 상태, 잠긴 까닭) → "실행 중", 잠겼으면 "백업 중".</summary>
+    public static readonly IMultiValueConverter GuestState = new FuncMultiValueConverter<string?, string>(values =>
+        values.ToList() is [var status, var locked] ? StatusNames.Guest(status, locked) : string.Empty);
+
+    /// <summary>HA 상태 → "HA 실행 중".</summary>
+    public static readonly IValueConverter HaState = new FuncValueConverter<string?, string>(StatusNames.Ha);
+
+    public static readonly IValueConverter HaBrush =
+        new FuncValueConverter<string?, IBrush>(state => StatusChip.BrushOf(StatusNames.HaLevel(state)));
+
     /// <summary>작업 상태 → 상태 칩 색.</summary>
     public static readonly IValueConverter TaskChipBrush =
         new FuncValueConverter<string?, IBrush>(status => StatusChip.BrushOf(StatusNames.TaskLevel(status)));

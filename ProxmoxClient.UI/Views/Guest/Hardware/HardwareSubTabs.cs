@@ -5,11 +5,12 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Tabs;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Hardware;
 
 /// <summary>하드웨어의 하위 탭 — [전체 장치]와 [간편 설정]. 마지막에 고른 탭은 앱이 켜져 있는 동안 다른 게스트에서도 먼저 연다.</summary>
-public sealed class HardwareSubTabs : DockPanel
+public sealed class HardwareSubTabs : DockPanel, IUnsavedChanges
 {
     private static int _last;
 
@@ -36,4 +37,6 @@ public sealed class HardwareSubTabs : DockPanel
         Children.Add(_body);
         _bar.SelectedIndex = _last;
     }
+
+    public bool HasUnsavedChanges => _views.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges);
 }

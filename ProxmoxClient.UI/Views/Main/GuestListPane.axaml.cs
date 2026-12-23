@@ -1,4 +1,6 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
@@ -11,17 +13,22 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Main;
 
 /// <summary>게스트 목록 — 표의 선택·정렬과 뷰모델을 잇는다.</summary>
 public partial class GuestListPane : UserControl
 {
+    private const int PageRows = 10;
+    private const double SearchMinWidth = 120;
+
     private MainViewModel? _vm;
     /// <summary>뷰모델에 맞춰 표의 선택을 바꾸는 중 — 되돌아온 선택 알림은 무시한다.</summary>
     private bool _syncing;
-    /// <summary>손가락이 닿아 있다 — 표는 닿자마자 고르지만, 목록을 미는 것일 수 있어 뗄 때까지 기다린다.</summary>
+    /// <summary>손가락이 닿아 있다(제목 줄은 마우스로 눌러도) — 표는 닿자마자 고르지만, 목록을 미는 것일 수 있어 뗄 때까지 기다린다.</summary>
     private bool _touching;
+    private bool _rowsChanged;
 
     public GuestListPane()
     {
@@ -30,14 +37,14 @@ public partial class GuestListPane : UserControl
         DataContextChanged += OnDataContextChanged;
         GuestGrid.SelectionChanged += (_, _) => PushSelection();
         GuestGrid.Sorting += (_, _) => Dispatcher.UIThread.Post(SaveSort); // 알림이 정렬보다 먼저 온다
-        Tables.HideWhenNarrow(GuestGrid, ("UptimeSeconds", 1170), ("MaxDiskBytes", 1050), ("Node", 850));
         GuestGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
-        GuestGrid.AddHandler(PointerPressedEvent, OnTouchPressed, RoutingStrategies.Tunnel);
+        GuestGrid.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(PointerReleasedEvent, (_, _) => EndTouch(), RoutingStrategies.Bubble, handledEventsToo: true);
         GuestGrid.PointerCaptureLost += (_, _) => EndTouch();
         GuestGrid.Tapped += OnTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
+        Tables.KeepFitted(GuestGrid, FitColumns);
         SizeChanged += (_, _) => FitHeader();
     }
 
@@ -53,12 +60,19 @@ public partial class GuestListPane : UserControl
         return (source as Visual)?.FindAncestorOfType<DataGridRow>()?.DataContext as PveResource;
     }
 
+    /// <summary>묶은 목록의 제목 줄 — 그 밖의 자리면 null.</summary>
+    private static GuestGroup? GroupAt(object? source)
+    {
+        return ((source as Visual)?.FindAncestorOfType<DataGridRowGroupHeader>(includeSelf: true)?.DataContext as DataGridCollectionViewGroup)?.Key as GuestGroup;
+    }
+
     private async void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.RowsArranged -= OnRowsArranged;
+            _vm.VisibleGuests.CollectionChanged -= OnRowsChanged;
         }
 
         _vm = DataContext as MainViewModel;
@@ -66,6 +80,7 @@ public partial class GuestListPane : UserControl
 
         vm.PropertyChanged += OnVmPropertyChanged;
         vm.RowsArranged += OnRowsArranged;
+        vm.VisibleGuests.CollectionChanged += OnRowsChanged;
         GuestGrid.ContextMenu = Menu("GuestMenu");
         NoGuestsNote.Command = vm is { CanCreate: true, HasCreateEntries: true }
             ? new RelayCommand(() => ShowCreateMenu(NoGuestsNote))
@@ -83,6 +98,9 @@ public partial class GuestListPane : UserControl
                 FitHeader();
                 if (_vm.SelectedGuests.Count == 0) TapSelectButton.IsChecked = false;
                 break;
+            case nameof(MainViewModel.GroupingIndex):
+                FitHeader();
+                break;
             case nameof(MainViewModel.IsDetailOpen) when _vm!.SelectedGuest is { } guest:
                 // 상세가 열려 목록이 줄면 방금 고른 줄이 가려질 수 있다
                 Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
@@ -90,10 +108,21 @@ public partial class GuestListPane : UserControl
         }
     }
 
-    /// <summary>좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓴다.</summary>
+    /// <summary>좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀다.</summary>
     private void FitHeader()
     {
         FilterChips.IsVisible = _vm?.IsMultiSelect != true || Bounds.Width >= 1060;
+        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 남기고 템플릿 표시를 뺀다
+        Control[] extras = [CountText, _vm?.GroupingIndex > 0 ? TemplateCheck : GroupPicker];
+        CountText.IsVisible = TemplateCheck.IsVisible = GroupPicker.IsVisible = true;
+        foreach (var extra in extras)
+        {
+            FilterChips.Measure(Size.Infinity);
+            Tools.Measure(Size.Infinity);
+            if (SearchMinWidth + FilterChips.DesiredSize.Width + Tools.DesiredSize.Width <= Bounds.Width) return;
+
+            extra.IsVisible = false;
+        }
     }
 
     private ContextMenu Menu(string key)
@@ -129,9 +158,12 @@ public partial class GuestListPane : UserControl
         }
     }
 
-    private void OnTouchPressed(object? sender, PointerPressedEventArgs e)
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        _touching = e.Pointer.Type == PointerType.Touch;
+        // 제목 줄을 누르면 표는 고른 줄을 푼다 — 손가락처럼 뗀 뒤에 되돌린다
+        var onGroup = GroupAt(e.Source) is not null;
+        _touching = e.Pointer.Type == PointerType.Touch || onGroup;
+        if (onGroup) e.Handled = true; // 두 번 누르면 표가 스스로 접는 것을 막는다
     }
 
     private void OnTapped(object? sender, TappedEventArgs e)
@@ -139,7 +171,12 @@ public partial class GuestListPane : UserControl
         if (!_touching || _vm is not { } vm) return;
 
         _touching = false;
-        if (TapSelectButton.IsChecked != true)
+        if (GroupAt(e.Source) is { } group)
+        {
+            vm.ToggleGroup(group);
+            SyncSelection();
+        }
+        else if (TapSelectButton.IsChecked != true)
         {
             PushSelection();
         }
@@ -175,17 +212,63 @@ public partial class GuestListPane : UserControl
         _touching = false;
         if (GuestAt(e.Source) is { } guest && !vm.SelectedGuests.Contains(guest)) vm.SelectGuests([guest], guest);
         SyncSelection();
-        if (vm.SelectedGuest is null) e.Handled = true; // 고른 게스트가 없으면 메뉴도 없다
+        if (vm.SelectedGuest is null || GroupAt(e.Source) is not null) e.Handled = true; // 고른 게스트가 없으면 메뉴도 없다
+        else _ = vm.CheckSnapshotAsync();
     }
 
     // ---- 정렬
 
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _rowsChanged = true;
+    }
+
     private void OnRowsArranged()
     {
         _syncing = true;
-        Tables.Resort(GuestGrid);
+        ApplyGroups();
+        // 묶은 표는 비어 있던 묶음(접었던 것)에 들어온 줄을 그리지 않는다
+        if (_rowsChanged && _vm!.Groups.By != GuestGrouping.None) GuestGrid.CollectionView.Refresh();
+        else Tables.Resort(GuestGrid);
+        _rowsChanged = false;
         _syncing = false;
         SyncSelection();
+        FitColumns();
+    }
+
+    /// <summary>표의 묶음을 뷰모델에 맞춘다 — 차례를 정해 주므로 접어서 줄이 없는 묶음도 제목은 남는다.</summary>
+    private void ApplyGroups()
+    {
+        var view = (DataGridCollectionView)GuestGrid.CollectionView;
+        var shown = _vm!.Groups.By == GuestGrouping.None ? [] : _vm.Groups.Shown;
+        if (shown.SequenceEqual(view.GroupDescriptions.FirstOrDefault()?.GroupKeys ?? [])) return;
+
+        using (view.DeferRefresh())
+        {
+            view.GroupDescriptions.Clear();
+            if (shown.Count > 0) view.GroupDescriptions.Add(new Grouping(_vm.Groups));
+        }
+    }
+
+    private sealed class Grouping : DataGridGroupDescription
+    {
+        private readonly GuestGroups _groups;
+
+        public Grouping(GuestGroups groups)
+        {
+            _groups = groups;
+            GroupKeys.AddRange(groups.Shown);
+        }
+
+        public override object GroupKeyFromItem(object item, int level, CultureInfo culture) => _groups.Of((PveResource)item);
+    }
+
+    /// <summary>풀 열은 풀을 쓰는 서버에서만 보인다.</summary>
+    private void FitColumns()
+    {
+        var usesPools = _vm?.UsesPools == true;
+        if (!usesPools) GuestGrid.Columns.First(c => c.SortMemberPath == "Pool").IsVisible = false;
+        Tables.FitColumns(GuestGrid, ["Node"], ["MaxDiskBytes"], ["UptimeSeconds"], usesPools ? ["Pool"] : [], ["NodeCpuPercent", "NodeMemPercent"]);
     }
 
     private void ApplySort(AppSettings settings)
@@ -211,10 +294,40 @@ public partial class GuestListPane : UserControl
     /// <summary>Enter 는 더블클릭과 같다 — 표에 맡기면 다음 줄로 넘어간다.</summary>
     private void OnGridKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || _vm is not { SelectedGuest: not null } vm) return;
+        if (e.KeyModifiers != KeyModifiers.None || _vm is not { } vm) return;
 
-        vm.OpenConsoleCommand.Execute(null);
-        e.Handled = true;
+        if (e.Key == Key.Enter && vm.SelectedGuest is not null)
+        {
+            vm.OpenConsoleCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (vm.Groups.By != GuestGrouping.None)
+        {
+            e.Handled = MoveSelection(e.Key);
+        }
+    }
+
+    /// <summary>묶은 목록에서 표는 제목 줄에도 멈추고 그때 고른 줄을 푼다 — 제목 줄을 건너뛰고 게스트만 고른다.</summary>
+    private bool MoveSelection(Key key)
+    {
+        var rows = GuestGrid.CollectionView.Cast<PveResource>().ToList();
+        var at = GuestGrid.SelectedItem is PveResource selected ? rows.IndexOf(selected) : -1;
+        int? to = key switch
+        {
+            Key.Up => at - 1,
+            Key.Down => at + 1,
+            Key.PageUp => at - PageRows,
+            Key.PageDown => at + PageRows,
+            Key.Home => 0,
+            Key.End => rows.Count - 1,
+            _ => null
+        };
+        if (to is null || rows.Count == 0) return false;
+
+        var guest = rows[Math.Clamp(to.Value, 0, rows.Count - 1)];
+        GuestGrid.SelectedItem = guest;
+        GuestGrid.ScrollIntoView(guest, null);
+        return true;
     }
 
     /// <summary>검색 칸에서 Enter·아래 화살표 — 첫 결과를 고르고 목록으로 옮겨 간다.</summary>

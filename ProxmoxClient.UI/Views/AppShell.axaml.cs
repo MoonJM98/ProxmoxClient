@@ -6,13 +6,22 @@ using Avalonia.Interactivity;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
 public partial class AppShell : UserControl
 {
+    /// <summary>마지막으로 연 오른쪽 클릭(길게 누르기) 메뉴.</summary>
+    private static ContextMenu? _menu;
+
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
+
+    static AppShell()
+    {
+        MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((menu, _) => _menu = menu);
+    }
 
     public AppShell()
     {
@@ -58,6 +67,8 @@ public partial class AppShell : UserControl
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         if (_topLevel is not null) _topLevel.BackRequested += OnBackRequested;
+        _topLevel?.AddHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets)
         {
@@ -73,6 +84,8 @@ public partial class AppShell : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
+        _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
         if (ReferenceEquals(ClipboardHelper.TopLevel, _topLevel)) ClipboardHelper.TopLevel = null;
@@ -138,9 +151,32 @@ public partial class AppShell : UserControl
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>뒤로 가기 — 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
+    /// <summary>바로 찾기 — 콘솔·터미널에서는 그 키를 서버가 받아야 하므로 열지 않는다(PC 의 콘솔 창은 이 셸 밖에 있다).</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!AppKeys.IsQuickFind(e) || _navigation.CurrentPage is IOwnsTouchDrag) return;
+
+        e.Handled = true;
+        _ = QuickFind.ShowAsync();
+    }
+
+    /// <summary>길게 눌러 연 메뉴는 손을 떼면 초점을 잃어 Esc 를 받지 못한다 — 뒤의 화면이 받기 전에 메뉴를 닫는다.</summary>
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _menu?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
+    }
+
+    /// <summary>뒤로 가기 — 메뉴나 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (Overlay.GoBack()) e.Handled = true;
+        if (CloseMenu() || Overlay.GoBack()) e.Handled = true;
+    }
+
+    private static bool CloseMenu()
+    {
+        if (_menu is not { IsOpen: true } menu) return false;
+
+        menu.Close();
+        return true;
     }
 }

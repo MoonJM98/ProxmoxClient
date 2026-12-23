@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.Views.Main"
              x:Class="ProxmoxClient.UI.Views.Main.UsageMeter"
-             x:Name="Root">
+             x:Name="Root" Background="Transparent">
     <UserControl.Styles>
         <Style Selector="TextBlock">
             <Setter Property="Grid.Column" Value="1" />

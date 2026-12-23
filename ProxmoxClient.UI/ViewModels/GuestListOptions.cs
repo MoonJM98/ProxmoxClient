@@ -8,7 +8,9 @@ public enum GuestSort
     Id,
     Name,
     Cpu,
-    Memory
+    Memory,
+    NodeCpu,
+    NodeMemory
 }
 
 /// <summary>휴대폰 게스트 목록의 정렬과 필터 — null 은 거르지 않음.</summary>
@@ -20,20 +22,27 @@ public sealed record GuestListOptions
 
     public string? Node { get; init; }
 
+    public string? Pool { get; init; }
+
     public string? Tag { get; init; }
 
     public bool IsDefault => this == new GuestListOptions();
 
+    /// <summary>노드에서 차지하는 몫으로 정렬했다 — 줄에도 그 값을 보인다.</summary>
+    public bool SortsByNode => Sort is GuestSort.NodeCpu or GuestSort.NodeMemory;
+
     public IEnumerable<PveResource> Apply(IEnumerable<PveResource> guests)
     {
         var matched = guests.Where(g => (Kind is null || g.Kind == Kind) && (Node is null || g.Node == Node)
-                                        && (Tag is null || g.Tags.Contains(Tag)));
+                                        && (Pool is null || g.Pool == Pool) && (Tag is null || g.Tags.Contains(Tag)));
         var favoritesFirst = matched.OrderByDescending(g => g.IsFavorite);
         return Sort switch
         {
             GuestSort.Name => favoritesFirst.ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase),
             GuestSort.Cpu => favoritesFirst.ThenByDescending(g => g.CpuUsagePercent),
             GuestSort.Memory => favoritesFirst.ThenByDescending(g => g.MemBytes),
+            GuestSort.NodeCpu => favoritesFirst.ThenByDescending(g => g.NodeCpuPercent),
+            GuestSort.NodeMemory => favoritesFirst.ThenByDescending(g => g.NodeMemPercent),
             _ => favoritesFirst.ThenBy(g => g.VmId)
         };
     }
@@ -45,13 +54,19 @@ public sealed record GuestListOptions
         if (Sort != GuestSort.Id) chips.Add(new FilterChip(L.T("Phone_SortedBy", SortName(Sort)), this with { Sort = GuestSort.Id }));
         if (Kind is { } kind) chips.Add(new FilterChip(kind.Label(), this with { Kind = null }));
         if (Node is not null) chips.Add(new FilterChip(Node, this with { Node = null }));
+        if (Pool is not null) chips.Add(new FilterChip($"{L.T("Table_Pool")} {Pool}", this with { Pool = null }));
         if (Tag is not null) chips.Add(new FilterChip(Tag, this with { Tag = null }));
         return chips;
     }
 
     public static string SortName(GuestSort sort)
     {
-        return L.T(sort == GuestSort.Memory ? "Common_Memory" : $"Phone_Sort{sort}");
+        return L.T(sort switch
+        {
+            GuestSort.Memory => "Common_Memory",
+            GuestSort.NodeCpu or GuestSort.NodeMemory => $"Shell_{sort}",
+            _ => $"Phone_Sort{sort}"
+        });
     }
 }
 

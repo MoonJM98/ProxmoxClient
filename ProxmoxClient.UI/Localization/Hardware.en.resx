@@ -110,7 +110,7 @@
     <value>{0} available</value>
   </data>
   <data name="Gs_NoSnapshot" xml:space="preserve">
-    <value>A disk or device does not support snapshots, so you cannot take a new one.</value>
+    <value>A disk or device does not support snapshots (for example, plain LVM or a raw file), so you cannot take a new one.</value>
   </data>
   <data name="Gs_SnapshotRam" xml:space="preserve">
     <value>Also saves the memory contents (about {0}), which takes more time and space.</value>

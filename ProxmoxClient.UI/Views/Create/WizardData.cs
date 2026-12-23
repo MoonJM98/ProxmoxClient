@@ -45,12 +45,12 @@ internal sealed class WizardData(ServerSession session, string node)
     /// <summary>파일 목록 한도 — 뒤에서 읽으므로 화면을 막지 않는다. 응답 없는 저장소는 이만큼 뒤 빈 목록.</summary>
     private static readonly TimeSpan ContentTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>만들 수 있는(켜진) 노드 — 여유 메모리가 큰 순서라 첫 노드가 기본값이다.</summary>
-    public static async Task<IReadOnlyList<(string Value, string Label)>> NodesAsync(ProxmoxApiClient api)
+    /// <summary>만들 수 있는(켜진) 노드 — 첫 노드가 기본값이다. 보던 노드를 맨 앞에, 나머지는 여유 메모리가 큰 순서.</summary>
+    public static async Task<IReadOnlyList<(string Value, string Label)>> NodesAsync(ProxmoxApiClient api, string? preferred)
     {
         var nodes = (await api.GetNodesAsync()).Where(n => n.IsOnline)
             .Select(n => (n.Node, Free: n.MaxMemBytes - n.MemBytes))
-            .OrderByDescending(n => n.Free).ThenBy(n => n.Node, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(n => n.Node == preferred).ThenByDescending(n => n.Free).ThenBy(n => n.Node, StringComparer.OrdinalIgnoreCase)
             .Select(n => (n.Node, n.Free > 0 ? Loc.T("Guest2_NodeFree", n.Node, Format.Bytes(n.Free)) : n.Node)) // 권한이 없으면 사용량을 모른다
             .ToList();
         return nodes.Count > 0 ? nodes : throw new InvalidOperationException(Loc.T("Wz_NoOnlineNode"));

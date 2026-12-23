@@ -104,7 +104,8 @@ public sealed partial class MainViewModel
         if (targets.Count == 0) return;
 
         var label = GuestPowerRules.Label(action);
-        var names = targets.Take(BulkNames).Select(g => $"{g.VmId} {g.Name}").ToList();
+        var names = targets.Take(BulkNames).Select(g => $"{g.VmId} {g.Name}" +
+            (g.Lock is null ? "" : $" ({StatusNames.Guest(g.Status, g.Lock)})")).ToList();
         if (targets.Count > BulkNames) names.Add(L.T("Main2_BulkMore", targets.Count - BulkNames));
         var text = L.T($"Main2_Bulk{action}Confirm", targets.Count) + "\n\n" + string.Join("\n", names);
         if (SelectedGuests.Count - targets.Count is var skipped and > 0) text += "\n\n" + L.T("Main2_BulkSkipped", skipped);
@@ -184,7 +185,6 @@ public sealed partial class MainViewModel
     {
         if (_disposed) return;
 
-        UpsertTask(task);
         if (task.IsRunning) UpdatePowerActivity();
         else _ = ReflectFinishedTaskAsync(task);
     }

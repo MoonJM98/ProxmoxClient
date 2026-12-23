@@ -22,7 +22,7 @@ internal static class SettingsModule
     internal static void Register()
     {
         FeatureRegistry.ClusterFeatures.Add(new ClusterFeature(AppSettingsFeatureId, "MainWindow_04", "IconSettings", 90,
-            async _ => await OpenAppSettingsAsync(null)));
+            async (_, _) => await OpenAppSettingsAsync(null)));
 
         PreviewRegistry.Add("settings", new PreviewTab("app", "Settings_General", "IconSettings",
             _ => new AppSettingsPage(new AppSettings())));

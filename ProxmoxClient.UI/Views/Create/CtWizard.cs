@@ -14,7 +14,7 @@ namespace ProxmoxClient.UI.Views.Create;
 ///     CT 만들기 마법사(웹 UI lxc/CreateWizard.js) — 일반·템플릿·디스크·CPU·메모리·네트워크·DNS·확인.
 ///     값 조립은 <see cref="CtDraft" />, 이 클래스는 단계 화면과 검사만 맡는다.
 /// </summary>
-internal sealed class CtWizard(ServerSession session)
+internal sealed class CtWizard(ServerSession session, string? preferredNode)
 {
     private const int MaxMounts = 256;
 
@@ -31,17 +31,17 @@ internal sealed class CtWizard(ServerSession session)
     /// <summary>
     ///     마법사 화면을 만든다(앱 화면 스택에 넣어 연다). 노드 목록은 화면이 뜬 뒤에 읽는다 — 먼저 읽고 열면 그동안 아무 반응이 없다.
     /// </summary>
-    /// <param name="node">처음 골라 둘 노드. 없거나 꺼져 있으면 여유가 가장 큰 노드다.</param>
+    /// <param name="node">먼저 고를 노드 — 꺼져 있거나 null 이면 여유 메모리가 가장 큰 노드.</param>
     public static Control Create(ServerSession session, string? node = null)
     {
-        var wizard = new CtWizard(session);
-        return wizard._view = new WizardView(session, Loc.T("Wz_CreateCt"), wizard.Steps(), () => wizard.StartAsync(node), wizard.CreateAsync);
+        var wizard = new CtWizard(session, node);
+        return wizard._view = new WizardView(session, Loc.T("Wz_CreateCt"), wizard.Steps(), wizard.StartAsync, wizard.CreateAsync);
     }
 
-    private async Task StartAsync(string? node)
+    private async Task StartAsync()
     {
-        _nodes = await WizardData.NodesAsync(session.Api);
-        await LoadNodeAsync(_nodes.FirstOrDefault(n => n.Value == node, _nodes[0]).Value);
+        _nodes = await WizardData.NodesAsync(session.Api, preferredNode);
+        await LoadNodeAsync(_nodes[0].Value);
     }
 
     private async Task LoadNodeAsync(string node)

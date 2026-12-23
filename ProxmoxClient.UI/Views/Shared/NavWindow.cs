@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
@@ -14,22 +15,32 @@ namespace ProxmoxClient.UI.Views.Shared;
 ///     데스크톱: 왼쪽 탭 목록 + 내용. 모바일: 탭 목록이 보이고, 고르면 그 탭이 새 페이지로 열린다.
 ///     목록은 묶음(<see cref="NavTab.GroupKey" />)마다 제목을 둔다.
 ///     <see cref="Show" /> 로 앱 화면 스택에 띄운다(별도 창이 아니라 대화상자·확인 창이 같은 화면 위에 뜬다).
+///     단축키: Alt+↑↓ 다른 대상(<see cref="Targets" />), F5·Ctrl+F 는 보이는 탭에 넘긴다.
 /// </summary>
 public sealed class NavWindow : UserControl
 {
-    /// <summary>창 종류마다 사용자가 마지막으로 고른 탭 — 다른 노드를 열어도 보던 탭에서 시작한다(앱이 켜져 있는 동안만).</summary>
-    private static readonly Dictionary<string, string> LastTabs = new(StringComparer.Ordinal);
-
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
+    private readonly ContentControl _header = new() { Margin = new Thickness(16, 16, 16, 4) };
     private readonly ContentControl _headerContent = new() { IsVisible = false };
-    private readonly ListBox _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
+    private readonly ContentControl _footer = new();
+    private readonly MenuList _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
+    private readonly string _headerText;
+    private readonly string? _kind;
+    private readonly ServerSession? _session;
+    private TopLevel? _top;
+    private bool _running;
+    /// <summary>처음 보일 탭을 골랐다 — 그 뒤로 고르는 것만 사용자가 고른 것이다.</summary>
+    private bool _opened;
 
-    /// <param name="kind">마지막으로 고른 탭을 함께 기억할 창 종류. null 이면 기억하지 않는다.</param>
+    /// <param name="kind">마지막으로 고른 탭을 함께 기억할 창 종류 — 다른 노드를 열거나 앱을 다시 켜도 그 탭에서 시작한다. null 이면 기억하지 않는다.</param>
     public NavWindow(string title, string header, string headerIconKey, IReadOnlyList<NavTab> tabs,
         string? initialTabId = null, string? kind = null)
     {
         Title = title;
+        _headerText = header;
+        _kind = kind;
+        _header.Content = new TextBlock { Text = header, Classes = { "headline" } };
 
         var list = _list;
         string? group = null;
@@ -44,16 +55,16 @@ public sealed class NavWindow : UserControl
             });
         }
 
+        list.Pressed += tab => _ = RunAsync(tab);
         if (PlatformInfo.IsDesktop)
         {
-            list.SelectionChanged += (_, _) => _body.Content = Selected is { } tab ? Get(tab) : null;
-            list.SelectedItem = Item(initialTabId) ?? Item(kind is null ? null : LastTabs.GetValueOrDefault(kind)) ??
-                                Items.FirstOrDefault();
-            if (kind is not null)
-                list.SelectionChanged += (_, _) =>
-                {
-                    if (Selected is { } tab) LastTabs[kind] = tab.Id;
-                };
+            list.SelectionChanged += (_, _) =>
+            {
+                _body.Content = Selected is { } tab ? Get(tab) : null;
+                if (_opened) RememberTab();
+            };
+            list.SelectedItem = Item(initialTabId);
+            DockPanel.SetDock(_footer, Dock.Bottom);
             var side = new Border
             {
                 Width = 230, BorderThickness = new Thickness(0, 0, 1, 0),
@@ -61,8 +72,9 @@ public sealed class NavWindow : UserControl
                 {
                     Children =
                     {
-                        Docked(new TextBlock { Text = header, Classes = { "headline" }, Margin = new Thickness(16, 16, 16, 4) }),
+                        Docked(_header),
                         Docked(_headerContent),
+                        _footer,
                         new ScrollViewer { Content = list }
                     }
                 }
@@ -92,6 +104,23 @@ public sealed class NavWindow : UserControl
     /// <summary>이 창의 대상(노드 이름 등) — 휴대폰은 탭이 새 페이지로 열리므로 그 제목에 붙인다("디스크 · pve1").</summary>
     public string? Target { get; init; }
 
+    /// <summary>연결한 서버 — PC 는 메뉴 맨 아래에 도는 작업과 실패를 보인다(휴대폰은 첫 화면의 하단 탭에 있다).</summary>
+    public ServerSession? Session
+    {
+        init
+        {
+            _session = value;
+            if (value is null || !PlatformInfo.IsDesktop) return;
+
+            var chip = TaskChip.ForWindow(value);
+            chip.Margin = new Thickness(12, 6);
+            _footer.Content = chip;
+        }
+    }
+
+    /// <summary>바꿔 볼 수 있는 대상 — PC 는 머리글의 이름이 단추가 된다. <see cref="Session" /> 과 함께 준다.</summary>
+    public NavTargets? Targets { get; init; }
+
     /// <summary>머리글 아래(휴대폰은 목록 위)에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
     public Control? HeaderContent
     {
@@ -103,17 +132,120 @@ public sealed class NavWindow : UserControl
         }
     }
 
-    /// <summary>탭을 연다 — 목록에서 누른 것과 같다. 그 내용을 돌려준다(없는 탭이면 null).</summary>
+    /// <summary>탭을 연다 — 목록에서 고른 것과 같다. 그 내용을 돌려준다(없는 탭이면 null).</summary>
     public Control? OpenTab(string id)
     {
         _list.SelectedItem = Item(id);
         return _content.GetValueOrDefault(id);
     }
 
+    private async Task RunAsync(NavTab tab)
+    {
+        if (_running) return; // 여는 동안 또 누른 것 — 화면이 둘 열리지 않게
+
+        _running = true;
+        try
+        {
+            await tab.Run!();
+        }
+        catch (Exception ex)
+        {
+            await AppServices.Dialogs.AlertAsync(L.T(tab.LabelKey), ErrorText.Describe(ex));
+        }
+        finally
+        {
+            _running = false;
+        }
+    }
+
     /// <summary>앱 화면 스택에 띄운다(WPF 의 Show 와 같은 이름).</summary>
     public void Show()
     {
         _ = AppServices.Navigator.PushViewAsync(Title, this);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (!PlatformInfo.IsDesktop) return;
+
+        _list.SelectedItem ??= Item(LastTab()) ?? Items.FirstOrDefault();
+        _opened = true;
+        if (Targets is { } targets && _session is { } session && _header.Content is not NavTargetBar)
+            _header.Content = new NavTargetBar(session, targets, _headerText, target => _ = SwitchToAsync(targets, target, Selected?.Id));
+        // 막 열려 초점이 이 화면 밖에 있어도 듣는다. 앞 단계(Tunnel)인 것은 초점이 메뉴에 있을 때 화살표를 메뉴가 먼저 쓰기 때문이다
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(KeyDownEvent, OnTargetKey, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>이 서버에서 같은 종류의 창을 마지막으로 보던 탭.</summary>
+    private string? LastTab()
+    {
+        return _session is { } session && _kind is { } kind ? GuestListStore.Load(session.Profile.Id).Tabs.GetValueOrDefault(kind) : null;
+    }
+
+    private void RememberTab()
+    {
+        if (_session is not { } session || _kind is not { } kind || Selected is not { } tab) return;
+
+        GuestListStore.Remember(session.Profile.Id, memory => memory with { Tabs = new Dictionary<string, string>(memory.Tabs) { [kind] = tab.Id } });
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _top?.RemoveHandler(KeyDownEvent, OnTargetKey);
+        _top = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnTargetKey(object? sender, KeyEventArgs e)
+    {
+        var dialogs = AppServices.Dialogs;
+        if (e is not { KeyModifiers: KeyModifiers.Alt, Key: Key.Up or Key.Down } || dialogs.IsDialogOpen || dialogs.IsSheetOpen
+            || dialogs.IsBusyVisible || (e.Source as Visual)?.FindAncestorOfType<ComboBox>(true) is not null) // 선택 칸은 이 키로 목록을 편다
+            return;
+        if (Targets is not { } targets || _header.Content is not NavTargetBar bar) return;
+
+        e.Handled = true;
+        if (bar.Neighbor(e.Key == Key.Up ? -1 : 1) is { } target) _ = SwitchToAsync(targets, target, Selected?.Id);
+    }
+
+    /// <summary>
+    ///     찾아서 고른 것이 이 창에서 갈 수 있는 곳이면 간다 — 같은 대상이면 탭만 바꾸고, 같은 종류의 다른 대상이면 창을 바꿔 끼운다.
+    /// </summary>
+    /// <param name="key">대상(<see cref="FindItem.Key" />)이나 대상이 하나뿐인 창의 종류.</param>
+    /// <param name="tab">갈 탭. null 이면 보던 탭 그대로.</param>
+    internal bool TryGo(string key, string? tab)
+    {
+        if (key == (Targets?.Current ?? _kind))
+        {
+            if (tab is not null) OpenTab(tab);
+            return true;
+        }
+
+        if (Targets is not { } targets || _session?.Overview is not { } overview
+                                       || targets.List(overview).FirstOrDefault(item => item.Key == key) is not { } target) return false;
+
+        _ = SwitchToAsync(targets, target, tab ?? Selected?.Id);
+        return true;
+    }
+
+    /// <summary>다른 대상의 창으로 바꿔 끼운다 — 화면은 쌓이지 않는다.</summary>
+    private async Task SwitchToAsync(NavTargets targets, FindItem target, string? tab)
+    {
+        if (target.Key == targets.Current || !await ConfirmLeaveAsync()) return;
+
+        _session!.LastViewed = target.Key;
+        var window = targets.Create(target.Target, tab);
+        await AppServices.Navigator.ReplaceViewAsync(window.Title, window);
+        window._list.ContainerFromItem(window._list.SelectedItem!)?.Focus(); // 이어서 키보드로 옮겨 다닐 수 있게
+    }
+
+    /// <summary>저장하지 않은 값이 있으면 버릴지 묻는다. 떠나도 되면 true.</summary>
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        return !_content.Values.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges)
+               || await AppServices.Dialogs.ConfirmAsync(Title, L.T("Guest2_DiscardText"), L.T("Guest2_Discard"), destructive: true);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -129,8 +261,8 @@ public sealed class NavWindow : UserControl
         return control;
     }
 
-    /// <summary>탭 항목들(묶음 제목은 뺀다).</summary>
-    private IEnumerable<ListBoxItem> Items => _list.Items.OfType<ListBoxItem>().Where(item => item.Tag is NavTab);
+    /// <summary>내용이 있는 탭들(묶음 제목과 바로 하는 항목은 뺀다).</summary>
+    private IEnumerable<ListBoxItem> Items => _list.Items.OfType<ListBoxItem>().Where(item => item.Tag is NavTab { Run: null });
 
     private NavTab? Selected => (_list.SelectedItem as ListBoxItem)?.Tag as NavTab;
 
@@ -160,7 +292,23 @@ public sealed class NavWindow : UserControl
                 new TextBlock { Text = L.T(tab.LabelKey), VerticalAlignment = VerticalAlignment.Center }
             }
         };
-        if (PlatformInfo.IsDesktop) return row;
+        if (PlatformInfo.IsDesktop)
+        {
+            if (tab.Choices is not { } choices) return row;
+
+            var more = new Button
+            {
+                Classes = { "icon" }, Flyout = choices(), Padding = default, CornerRadius = new CornerRadius(6),
+                MinWidth = PlatformInfo.IsTouch ? 44 : 30, MinHeight = 0, VerticalAlignment = VerticalAlignment.Stretch,
+                Content = new Avalonia.Controls.Shapes.Path
+                {
+                    Classes = { "icon" }, Width = 13, Height = 13, Data = RowDetailSheet.Icon("IconChevronDown")
+                }
+            };
+            ToolTip.SetTip(more, L.T("Shell_OpenAs"));
+            DockPanel.SetDock(more, Dock.Right);
+            return new DockPanel { Children = { more, row } };
+        }
 
         // 휴대폰은 새 페이지로 열린다 — 게스트 '관리' 목록처럼 꺾쇠를 둔다
         var chevron = new Avalonia.Controls.Shapes.Path
@@ -175,7 +323,7 @@ public sealed class NavWindow : UserControl
     {
         if (!_content.TryGetValue(tab.Id, out var view))
         {
-            view = tab.Create();
+            view = tab.Create!();
             _content[tab.Id] = view;
         }
 
@@ -184,10 +332,44 @@ public sealed class NavWindow : UserControl
         else if (view.Parent is ContentPage page) page.Content = null;
         return view;
     }
+
+    /// <summary>메뉴 목록 — 바로 하는 항목(<see cref="NavTab.Run" />)은 고르지 않고 알린다.</summary>
+    private sealed class MenuList : ListBox
+    {
+        private object? _last;
+
+        public MenuList()
+        {
+            SelectionChanged += (_, _) =>
+            {
+                // 방향키는 지나가는 항목을 고른다 — 초점만 두고(Enter 로 연다) 보던 탭으로 되돌린다
+                if (SelectedItem is ListBoxItem { Tag: NavTab { Run: not null } }) SelectedItem = _last;
+                else _last = SelectedItem;
+            };
+        }
+
+        public event Action<NavTab>? Pressed;
+
+        protected override Type StyleKeyOverride => typeof(ListBox);
+
+        public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs e)
+        {
+            if (container is not ListBoxItem { Tag: NavTab { Run: not null } tab }) return base.UpdateSelectionFromEvent(container, e);
+
+            var pressed = e switch
+            {
+                PointerEventArgs pointer => !pointer.Properties.IsRightButtonPressed && ShouldTriggerSelection(container, pointer),
+                KeyEventArgs key => ShouldTriggerSelection(container, key),
+                _ => false
+            };
+            if (pressed) Pressed?.Invoke(tab);
+            return pressed;
+        }
+    }
 }
 
 /// <summary>위쪽 칩 모양 하위 탭 — WPF SubTabsView 와 같은 생성자.</summary>
-public sealed class SubTabsView : UserControl
+public sealed class SubTabsView : UserControl, IUnsavedChanges
 {
     private readonly Dictionary<int, Control> _built = [];
     private readonly IReadOnlyList<(string LabelKey, Func<Control> Create)> _tabs;
@@ -238,6 +420,8 @@ public sealed class SubTabsView : UserControl
     {
         ((RadioButton)_bar.Children[_tabs.TakeWhile(tab => tab.LabelKey != labelKey).Count()]).IsChecked = true;
     }
+
+    public bool HasUnsavedChanges => _built.Values.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges);
 
     public IReadOnlyList<Control> BuildAll()
     {

@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Services;
 
@@ -62,13 +64,29 @@ public sealed class Navigator
     /// </summary>
     public Task PushViewAsync(string title, Avalonia.Controls.Control content)
     {
-        return Navigation.PushAsync(new ContentPage { Header = title, Content = content });
+        return Navigation.PushAsync(Host(title, content));
     }
 
     internal Task PushPageAsync(Page page)
     {
         return Navigation.PushAsync(page);
     }
+
+    /// <summary>맨 위 화면을 다른 화면으로 바꿔 끼운다 — 쌓이지 않으므로 뒤로 가면 그 아래 화면이다.</summary>
+    public Task ReplaceViewAsync(string title, Control content)
+    {
+        return Navigation.ReplaceAsync(Host(title, content), null);
+    }
+
+    private static ContentPage Host(string title, Control content)
+    {
+        var page = new ContentPage { Header = title, Content = content };
+        if (content is NavWindow && PlatformInfo.IsDesktop) NavigationPage.SetTopCommandBar(page, QuickFind.CreateButton(content));
+        return page;
+    }
+
+    /// <summary>로그인한 서버의 첫 화면. 로그인 전이면 null.</summary>
+    internal IServerHome? Home => _navigation?.NavigationStack.Select(page => page.DataContext).OfType<IServerHome>().FirstOrDefault();
 
     /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
     public bool IsClosing { get; private set; }
@@ -96,6 +114,17 @@ public sealed class Navigator
 
     private NavigationPage Navigation =>
         _navigation ?? throw new InvalidOperationException("Navigator is not attached.");
+}
+
+/// <summary>로그인한 서버의 첫 화면(PC 메인·휴대폰 목록) — 다른 화면에서도 이 서버의 기능을 연다.</summary>
+internal interface IServerHome
+{
+    ServerSession Session { get; }
+
+    /// <summary>권한이 있어 쓸 수 있는 기능인가.</summary>
+    bool CanRun(ClusterFeature feature);
+
+    Task RunAsync(ClusterFeature feature);
 }
 
 /// <summary>손가락 끌기를 스스로 다루는 페이지 — 이 페이지가 보이는 동안 밀어서 뒤로 가기를 끈다.</summary>

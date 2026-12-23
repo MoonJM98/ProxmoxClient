@@ -110,7 +110,7 @@
     <value>{0}개 남음</value>
   </data>
   <data name="Gs_NoSnapshot" xml:space="preserve">
-    <value>디스크나 장치가 스냅숏을 지원하지 않아 새로 만들 수 없습니다.</value>
+    <value>디스크나 장치가 스냅숏을 지원하지 않아 새로 만들 수 없습니다(예: 일반 LVM, 폴더의 raw 파일).</value>
   </data>
   <data name="Gs_SnapshotRam" xml:space="preserve">
     <value>메모리 내용(약 {0})도 저장해 시간과 공간이 더 듭니다.</value>

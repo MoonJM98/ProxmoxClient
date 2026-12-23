@@ -63,8 +63,9 @@ public sealed class ConsoleSettingsPage : UserControl
     /// <param name="current">지금 저장된 콘솔 설정.</param>
     /// <param name="tab">처음 보일 탭.</param>
     /// <param name="saved">저장 뒤 부를 것(없어도 된다).</param>
+    /// <param name="embedded">앱 설정 안에 넣는다 — 저장·닫기 단추는 그 화면의 것을 쓴다(<see cref="SaveAsync" />).</param>
     public ConsoleSettingsPage(ConsoleSettings current, ConsoleSettingsTab tab = ConsoleSettingsTab.Vnc,
-        Action<ConsoleSettings>? saved = null)
+        Action<ConsoleSettings>? saved = null, bool embedded = false)
     {
         _saved = saved;
         var settings = current.Normalize();
@@ -82,7 +83,10 @@ public sealed class ConsoleSettingsPage : UserControl
         _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
         _save.Classes.Add("DialogPrimaryButton");
         _save.IsDefault = true;
-        _save.Click += async (_, _) => await SaveAsync();
+        _save.Click += async (_, _) =>
+        {
+            if (await SaveAsync()) _ = Navigator.For(this).PopAsync();
+        };
 
         var close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
         close.Classes.Add("DialogButton");
@@ -94,11 +98,10 @@ public sealed class ConsoleSettingsPage : UserControl
         buttons.Children.Add(_save);
         buttons.Children.Add(close);
 
-        var footer = new Border
-        {
-            Classes = { "DialogFooter" },
-            Child = new DockPanel { Children = { buttons, _status } }
-        };
+        Control footer = embedded
+            ? _status
+            : new Border { Classes = { "DialogFooter" }, Child = new DockPanel { Children = { buttons, _status } } };
+        if (embedded) _status.Margin = new Thickness(20, 0, 20, 10);
         DockPanel.SetDock(footer, Dock.Bottom);
         Content = new DockPanel { Children = { footer, _tabs } };
 
@@ -221,14 +224,15 @@ public sealed class ConsoleSettingsPage : UserControl
         _compression.IsEnabled = SelectedEncoding != ConsoleSettings.VncEncoding.Raw;
     }
 
-    private async Task SaveAsync()
+    /// <summary>저장한다. 잘못된 값이 있거나 쓰지 못하면 까닭을 보이고 false.</summary>
+    public async Task<bool> SaveAsync()
     {
         if (!int.TryParse(_fontSize.Text, out var fontSize)
             || fontSize is < ConsoleSettings.MinFontSize or > ConsoleSettings.MaxFontSize)
         {
             SetStatus(Loc.T("ConsoleSettingsWindow_M01", ConsoleSettings.MinFontSize, ConsoleSettings.MaxFontSize));
             _tabs.SelectedIndex = (int)ConsoleSettingsTab.Terminal; // 잘못된 값이 있는 탭을 보여 준다
-            return;
+            return false;
         }
 
         // 칸의 값은 먼저 읽어 둔다 — 파일의 값과 합치는 일은 다른 스레드에서 돈다
@@ -257,11 +261,12 @@ public sealed class ConsoleSettingsPage : UserControl
                 PhoneTerminalFontSize = PlatformInfo.IsDesktop ? current.PhoneTerminalFontSize : fontSize
             });
             _saved?.Invoke(settings);
-            _ = Navigator.For(this).PopAsync();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            return false;
         }
         finally
         {

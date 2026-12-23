@@ -43,6 +43,26 @@ public sealed partial class MainViewModel
         set { if (value) GuestFilter = GuestFilter.Stopped; }
     }
 
+    /// <summary>목록을 노드·풀·종류로 묶은 제목 줄들.</summary>
+    public GuestGroups Groups { get; }
+
+    /// <summary>묶기 고르기 칸의 순번 — <see cref="GuestGrouping" /> 의 차례와 같다.</summary>
+    public int GroupingIndex
+    {
+        get => (int)Groups.By;
+        set
+        {
+            if (value < 0 || value == GroupingIndex) return;
+
+            Groups.Select((GuestGrouping)value);
+            OnPropertyChanged();
+            ArrangeVisibleGuests();
+        }
+    }
+
+    /// <summary>풀을 쓰는 서버에서만 풀 열을 보인다.</summary>
+    public bool UsesPools => Guests.Any(g => g.Pool is not null);
+
     /// <summary>템플릿 표시 — 끄면 목록에서 템플릿을 숨긴다(설정에 저장).</summary>
     [ObservableProperty] public partial bool ShowTemplates { get; set; } = true;
 
@@ -88,6 +108,20 @@ public sealed partial class MainViewModel
         SelectedGuest = current;
     }
 
+    public void ToggleGroup(GuestGroup group)
+    {
+        Groups.Toggle(group);
+        ArrangeVisibleGuests();
+    }
+
+    /// <summary>상세의 태그 — 그 태그의 게스트만 남긴다(검색 칸에 넣으므로 지우면 풀린다).</summary>
+    [RelayCommand]
+    private void FilterByTag(string tag)
+    {
+        GuestFilter = GuestFilter.All;
+        GuestQuery = tag;
+    }
+
     [RelayCommand]
     private void ClearSelection()
     {
@@ -123,6 +157,7 @@ public sealed partial class MainViewModel
         if (value is null) SelectedGuests = [];
         else if (!SelectedGuests.Contains(value)) SelectedGuests = VisibleGuests.Contains(value) ? [value] : [];
 
+        GuestListStore.Remember(Session.Profile.Id, memory => memory with { Guest = value?.VmId });
         AttachGuest(value);
         RaiseGuestState();
 
@@ -139,7 +174,9 @@ public sealed partial class MainViewModel
     private void ArrangeVisibleGuests()
     {
         var shown = Guests.Where(g => ShowTemplates || !g.IsTemplate).ToList();
-        var visible = shown.Where(g => GuestSearch.Matches(g, GuestFilter) && GuestSearch.Matches(g, GuestQuery)).ToList();
+        var matched = shown.Where(g => GuestSearch.Matches(g, GuestFilter) && GuestSearch.Matches(g, GuestQuery)).ToList();
+        var visible = Groups.By == GuestGrouping.None ? matched
+            : Groups.Arrange(matched, !string.IsNullOrWhiteSpace(GuestQuery)).SelectMany(g => g.Guests).ToList();
         _arranging = true;
         try
         {
@@ -150,8 +187,8 @@ public sealed partial class MainViewModel
             _arranging = false;
         }
 
-        VisibleGuestCount = visible.Count;
-        GuestCountText = IsGuestListFiltered ? $"{visible.Count} / {shown.Count}" : L.T("Main2_Count", shown.Count);
+        VisibleGuestCount = matched.Count;
+        GuestCountText = IsGuestListFiltered ? $"{matched.Count} / {shown.Count}" : L.T("Main2_Count", shown.Count);
         OnPropertyChanged(nameof(HasNoGuests));
         OnPropertyChanged(nameof(HasNoMatches));
 

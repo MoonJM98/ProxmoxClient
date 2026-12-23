@@ -10,6 +10,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Tabs;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.ViewModels;
@@ -50,12 +51,16 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     public bool IsQemu => Guest.Kind == ResourceKind.Qemu;
 
+    public UsageBar DiskBar => UsageBar.Of(Guest.DiskBytes, Guest.MaxDiskBytes, UsageBar.KnowsDisk(Guest.Kind, Guest.IsRunning));
+
+    public string DiskLabel => UsageBar.DiskLabel(Guest.Kind);
+
     /// <summary>전원 단추 — 지금 상태에서 자주 쓰는 것(많아야 셋)과, 더 있으면 '더 보기'.</summary>
     public IReadOnlyList<MenuEntry> PowerEntries
     {
         get
         {
-            var entries = GuestTasks.Common(Session, Guest).Select(action => new MenuEntry(GuestPowerRules.Label(action),
+            var entries = GuestTasks.Common(Session, Guest).Select(action => new MenuEntry(GuestPower.Label(Guest, action),
                 GuestPower.IconKey(action), RunPowerCommand, action, GuestPower.IsForced(action),
                 action is GuestPowerAction.Start or GuestPowerAction.Resume)).ToList();
             if (GuestTasks.Rare(Session, Guest).Count > 0)
@@ -93,10 +98,17 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
                 OnPropertyChanged(nameof(CanCreateSnapshot));
                 OnPropertyChanged(nameof(CanForceStop));
                 OnPropertyChanged(nameof(CanOpenTaskLog));
+                OnPropertyChanged(nameof(CanTakeSnapshot));
                 OnTaskEnded(_lastTask);
                 _lastTask = Guest.RunningTask;
                 break;
+            case nameof(PveResource.DiskBytes) or nameof(PveResource.MaxDiskBytes):
+                OnPropertyChanged(nameof(DiskBar));
+                return;
             case nameof(PveResource.Status):
+                OnPropertyChanged(nameof(DiskBar));
+                break;
+            case nameof(PveResource.IsHibernated): // [시작] 의 이름이 바뀐다
                 break;
             default:
                 return;
@@ -184,6 +196,13 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     public bool HasMoreSnapshots => MoreSnapshotsText is not null;
 
+    /// <summary>스냅숏을 찍을 수 없는 까닭. 찍을 수 있거나 아직 모르면 null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTakeSnapshot))]
+    public partial string? NoSnapshotReason { get; private set; }
+
+    public bool CanTakeSnapshot => NoSnapshotReason is null && !IsTaskRunning;
+
     /// <summary>스냅숏 목록을 못 읽음(권한 없음 등) — "스냅숏 없음" 대신 보인다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSnapshotsError))]
@@ -227,6 +246,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         if (Guest.IsTemplate) actions.RemoveAll(action => action.MenuKey == AgentMenu || action.LabelKey == "GuestLife_Template");
         var agent = actions.Where(action => action.MenuKey == AgentMenu).ToList();
         var entries = new List<MenuEntry>();
+        if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconArchive", BackUpNowCommand));
         foreach (var action in actions)
             if (agent.Count < 2 || !agent.Contains(action))
                 entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action,
@@ -415,6 +435,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     {
         if (Guest.IsTemplate) return; // 템플릿은 스냅숏을 만들 수 없다
 
+        NoSnapshotReason = await SnapshotForm.WhyNotAsync(Session.Api, Guest);
         try
         {
             // "current" 는 현재 상태를 나타내는 가상 항목 — 되돌리거나 지울 수 없다
@@ -424,8 +445,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             foreach (var snapshot in snapshots.Take(ShownSnapshots)) Snapshots.Add(snapshot);
             MoreSnapshotsText = snapshots.Count > ShownSnapshots ? L.T("Phone_ShowAll", snapshots.Count) : null;
             SnapshotsError = null;
-            HasNoSnapshots = Snapshots.Count == 0;
-            CanSnapshot = await SnapshotOptions.IsSupportedAsync(Session.Api, Guest);
+            HasNoSnapshots = Snapshots.Count == 0 && NoSnapshotReason is null;
         }
         catch (Exception) when (Lifetime.IsCancellationRequested)
         {
@@ -485,19 +505,15 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     // 확인 문구(Confirmation)를 필수 인자로 받는다. 끝나면 OnTaskEnded 가 다시 읽는다.
 
     [RelayCommand]
-    private async Task CreateSnapshot()
+    private Task CreateSnapshot()
     {
-        var options = await SnapshotOptions.LoadAsync(Session.Api, Guest);
-        var values = await FormDialog.ShowAsync(L.T("Snapshot_CreateTitle"), options.Fields($"snap-{DateTime.Now:yyyyMMdd-HHmm}"));
-        if (values is null) return;
+        return TryAsync(() => SnapshotForm.ShowAsync(Session.Api, Guest));
+    }
 
-        var name = values["name"];
-        var includeRam = values.GetValueOrDefault("ram") == "1";
-        await RunSnapshotAsync("snapshot",
-            new Confirmation(L.T("Snapshot_CreateTitle"),
-                L.T(includeRam ? "Snapshot_CreateConfirmRam" : "Snapshot_CreateConfirm", name, Title),
-                L.T("Snapshot_Create")),
-            () => Session.Api.CreateSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, name, values["description"], includeRam));
+    [RelayCommand]
+    private Task BackUpNow()
+    {
+        return BackupNow.ShowAsync(Session.Api, Guest);
     }
 
     [RelayCommand]

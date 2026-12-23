@@ -54,6 +54,8 @@ public sealed partial class ConsolePage
     /// <summary>손가락 조작 안내 — 터치 기기에서 처음 연결했을 때 한 번 저절로, 그 뒤로는 메뉴에서.</summary>
     private async Task ShowGuideAsync()
     {
+        if (Navigator.For(this).CurrentPage != this) return; // 연결되는 사이 떠났다 — 다른 화면을 덮는다
+
         if (!_settings.TouchGuideShown) await ConsoleMemory.SaveAsync(s => s with { TouchGuideShown = true });
 
         await AppServices.Dialogs.ShowSheetAsync(new RowDetailSheet(L.T("Con_Guide"), null, StatusLevel.Neutral,

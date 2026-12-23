@@ -24,10 +24,10 @@
                 <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="110" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveStorage">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <vm:CellPanel>
                                 <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static vm:MainConv.StatusBrush}}" />
                                 <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}" />
-                            </StackPanel>
+                            </vm:CellPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

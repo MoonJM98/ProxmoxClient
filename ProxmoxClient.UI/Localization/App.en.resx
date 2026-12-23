@@ -267,15 +267,6 @@
     <data name="AppSettingsWindow_08" xml:space="preserve">
     <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MiB)</value>
   </data>
-    <data name="AppSettingsWindow_09" xml:space="preserve">
-    <value>Console screen</value>
-  </data>
-    <data name="AppSettingsWindow_10" xml:space="preserve">
-    <value>Encoding, quality, key input and more</value>
-  </data>
-    <data name="AppSettingsWindow_11" xml:space="preserve">
-    <value>Open console settings...</value>
-  </data>
     <data name="AppSettingsWindow_12" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -879,9 +870,6 @@ Detailed log: {1}</value>
     <data name="MainWindow_M07" xml:space="preserve">
     <value>A template cannot run, so its console cannot be opened.</value>
   </data>
-    <data name="MainWindow_M08" xml:space="preserve">
-    <value>Check status</value>
-  </data>
     <data name="ThemedMessageBox_M01" xml:space="preserve">
     <value>OK</value>
   </data>
@@ -1452,15 +1440,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="GuestWindow_Header" xml:space="preserve">
     <value>{0} {1}</value>
   </data>
-  <data name="ConsoleTab_Open" xml:space="preserve">
-    <value>Open console</value>
-  </data>
-  <data name="ConsoleTab_DescVm" xml:space="preserve">
-    <value>Opens the VNC graphical console in a separate window. Click the console window to give it keyboard and mouse focus.</value>
-  </data>
-  <data name="ConsoleTab_DescCt" xml:space="preserve">
-    <value>Opens the container terminal in a separate window.</value>
-  </data>
   <data name="SummaryTab_CpuUsage" xml:space="preserve">
     <value>{0:F1}% · {1} cores</value>
   </data>
@@ -1832,12 +1811,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="NodeTab_Shell" xml:space="preserve">
     <value>Shell</value>
-  </data>
-  <data name="NodeShell_Description" xml:space="preserve">
-    <value>Opens a shell on the node in a new window. Accounts other than root@pam may see a login prompt.</value>
-  </data>
-  <data name="NodeShell_Open" xml:space="preserve">
-    <value>Open shell</value>
   </data>
   <data name="TerminalWindow_NodeShell" xml:space="preserve">
     <value>Node {0} shell</value>

@@ -5,8 +5,9 @@
              xmlns:p="using:ProxmoxClient.Presentation.Guest"
              xmlns:c="using:ProxmoxClient.UI.Converters"
              xmlns:v="using:ProxmoxClient.UI.Views.Controls"
-             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:mv="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.GuestDetailView"
              x:DataType="vm:GuestDetailViewModel">
 
@@ -27,7 +28,7 @@
                             <ContentControl Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Content="{Binding Guest}"
                                             ContentTemplate="{StaticResource GuestChipTemplate}" />
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <WrapPanel ItemSpacing="12">
                             <TextBlock Classes="subtle">
                                 <Run Text="{Binding KindText}" />
                                 <Run Text="{Binding Guest.VmId}" />
@@ -38,26 +39,15 @@
                                 <Run Text="{l:Tr Node_Uptime}" />
                                 <Run Text="{Binding Guest.UptimeDisplaySeconds, Converter={x:Static c:Conv.Uptime}}" />
                             </TextBlock>
-                        </StackPanel>
+                            <TextBlock Classes="subtle" Text="{Binding Guest.HaState, Converter={x:Static c:PhoneConv.HaState}}"
+                                       Foreground="{Binding Guest.HaState, Converter={x:Static c:PhoneConv.HaBrush}}"
+                                       IsVisible="{Binding Guest.HaState, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </WrapPanel>
                         <!-- 태그 — 누르면 고친다 -->
                         <Button Classes="row" Margin="0,-6" Padding="0" MinHeight="44" HorizontalAlignment="Left"
                                 Command="{Binding EditTagsCommand}" IsHitTestVisible="{Binding CanEditTags}"
                                 ToolTip.Tip="{l:Tr Guest2_TagsEdit}" IsVisible="{Binding !!Guest.Tags.Length}">
-                            <ItemsControl ItemsSource="{Binding Guest.Tags}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <Border Background="{Binding Converter={x:Static mv:MainConv.TagBrush}}" CornerRadius="9" Padding="8,2">
-                                            <TextBlock Text="{Binding}" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{Binding Converter={x:Static mv:MainConv.TagTextBrush}}" />
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <s:TagList Tags="{Binding Guest.Tags}" Wraps="True" />
                         </Button>
                     </StackPanel>
 
@@ -90,10 +80,13 @@
                                    VerticalAlignment="Center" />
                     </Panel>
 
-                    <StackPanel Spacing="12" IsVisible="{Binding Guest.IsRunning}">
-                        <StackPanel Spacing="6">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="CPU" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="CPU" />
+                                    <TextBlock Classes="subtle" Text="{Binding Guest.NodeCpuPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
+                                </StackPanel>
                                 <TextBlock Grid.Column="1" Classes="subtle">
                                     <Run Text="{Binding Guest.CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
                                     <Run Text="·" />
@@ -103,9 +96,12 @@
                             </Grid>
                             <ProgressBar Classes="usage level" Value="{Binding Guest.CpuUsagePercent}" />
                         </StackPanel>
-                        <StackPanel Spacing="6">
+                        <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="{l:Tr Common_Memory}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{l:Tr Common_Memory}" />
+                                    <TextBlock Classes="subtle" Text="{Binding Guest.NodeMemPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
+                                </StackPanel>
                                 <TextBlock Grid.Column="1" Classes="subtle">
                                     <TextBlock.Text>
                                         <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
@@ -124,28 +120,16 @@
                                 </ProgressBar.Value>
                             </ProgressBar>
                         </StackPanel>
-                        <StackPanel Spacing="6" IsVisible="{Binding !IsQemu}">
+                        <!-- 사용량을 모르면(VM·꺼진 CT) 크기만 -->
+                        <StackPanel Spacing="6">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="{l:Tr Common_Disk}" />
-                                <TextBlock Grid.Column="1" Classes="subtle">
-                                    <TextBlock.Text>
-                                        <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
-                                            <Binding Path="Guest.DiskBytes" />
-                                            <Binding Path="Guest.MaxDiskBytes" />
-                                        </MultiBinding>
-                                    </TextBlock.Text>
-                                </TextBlock>
+                                <TextBlock Text="{Binding DiskLabel}" />
+                                <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding DiskBar.Text}" />
                             </Grid>
-                            <ProgressBar Classes="usage level">
-                                <ProgressBar.Value>
-                                    <MultiBinding Converter="{x:Static c:Conv.Ratio}">
-                                        <Binding Path="Guest.DiskBytes" />
-                                        <Binding Path="Guest.MaxDiskBytes" />
-                                    </MultiBinding>
-                                </ProgressBar.Value>
-                            </ProgressBar>
+                            <ProgressBar Classes="usage level" Value="{Binding DiskBar.Percent, TargetNullValue=0}"
+                                         IsVisible="{Binding DiskBar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Guest.IsRunning}">
                             <TextBlock Text="{l:Tr Common_Network}" />
                             <TextBlock Grid.Column="1" Classes="subtle">
                                 <Run Text="↓" />
@@ -203,7 +187,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="section" Text="{l:Tr Guest_Snapshots}" VerticalAlignment="Center" Margin="4,0" />
                     <Button Grid.Column="1" Classes="icon" Content="{l:Tr Snapshot_Create}" Command="{Binding CreateSnapshotCommand}"
-                            IsEnabled="{Binding CanCreateSnapshot}" v:IconAssist.Icon="{StaticResource IconPlus}" />
+                            IsEnabled="{Binding CanTakeSnapshot}" v:IconAssist.Icon="{StaticResource IconPlus}" />
                 </Grid>
                 <Border Classes="card" Padding="0">
                     <StackPanel>
@@ -241,11 +225,11 @@
                                 IsVisible="{Binding HasMoreSnapshots}" />
                         <TextBlock Classes="subtle" Margin="14,12" Text="{l:Tr Snapshot_None}"
                                    IsVisible="{Binding HasNoSnapshots}" />
+                        <TextBlock Classes="subtle" Margin="14,12" Text="{Binding NoSnapshotReason}" TextWrapping="Wrap" TextTrimming="None"
+                                   IsVisible="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         <TextBlock Classes="subtle" Margin="14,12" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
                                    TextTrimming="None" Foreground="{StaticResource BrushErr}"
                                    IsVisible="{Binding HasSnapshotsError}" />
-                        <TextBlock Classes="subtle" Margin="14,12" Text="{l:Tr Gs_NoSnapshot}" TextWrapping="Wrap"
-                                   TextTrimming="None" IsVisible="{Binding !CanSnapshot}" />
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -25,8 +25,8 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/version"] = """{"data":{"version":"9.0.10","release":"9.0","repoid":"abcdef"}}""",
         ["/api2/json/cluster/resources"] = $$"""
             {"data":[
-             {"id":"qemu/100","type":"qemu","vmid":100,"name":"web-01","node":"pve1","status":"running","cpu":0.123,"maxcpu":4,"mem":2400000000,"maxmem":4294967296,"disk":0,"maxdisk":34359738368,"netin":12345678900,"netout":2345678900,"uptime":277200,"template":0,"tags":"web;prod"},
-             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra"},
+             {"id":"qemu/100","type":"qemu","vmid":100,"name":"web-01","node":"pve1","status":"running","cpu":0.123,"maxcpu":4,"mem":2400000000,"memhost":3435973837,"maxmem":4294967296,"disk":0,"maxdisk":34359738368,"netin":12345678900,"netout":2345678900,"uptime":277200,"template":0,"tags":"web;prod"},
+             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra","lock":"backup","hastate":"started"},
              {"id":"qemu/9000","type":"qemu","vmid":9000,"name":"","node":"pve1","status":"stopped","cpu":0,"maxcpu":2,"mem":0,"maxmem":2147483648,"template":1},
              {"id":"node/pve1","type":"node","node":"pve1","status":"online","cpu":0.18,"maxcpu":16,"mem":40000000000,"maxmem":68719476736,"disk":20000000000,"maxdisk":100000000000,"uptime":1036800,"level":""},
              {"id":"storage/pve1/local","type":"storage","storage":"local","node":"pve1","plugintype":"dir","content":"iso,vztmpl,backup","disk":40000000000,"maxdisk":100000000000,"status":"available"},
@@ -194,19 +194,28 @@ public sealed class ApiParsingTests : IAsyncLifetime
         Assert.Equal(4, vm.CpuCount);
         Assert.Equal(2_400_000_000, vm.MemBytes);
         Assert.Equal(4_294_967_296, vm.MaxMemBytes);
+        Assert.Equal(3.075, vm.NodeCpuPercent!.Value, 3); // 4코어의 12.3% 는 16코어 노드의 3.1%
+        Assert.Equal(5.0, vm.NodeMemPercent!.Value, 3); // 호스트가 내준 메모리로
         Assert.Equal(12_345_678_900, vm.NetInBytes);
         Assert.Equal(277_200, vm.UptimeSeconds);
         Assert.False(vm.IsTemplate);
         Assert.Equal(["web", "prod"], vm.Tags); // PVE 는 ; 로 잇는다
         Assert.Null(vm.Pool);
+        Assert.Null(vm.Lock);
+        Assert.Null(vm.HaState);
 
         var ct = overview.Guests.Single(g => g.VmId == 200);
         Assert.Equal(ResourceKind.Lxc, ct.Kind);
         Assert.Equal("infra", ct.Pool);
+        Assert.Equal("backup", ct.Lock);
+        Assert.Equal("started", ct.HaState);
+        Assert.Null(ct.NodeCpuPercent); // 목록에 없는 노드
+        Assert.Null(ct.NodeMemPercent);
         Assert.Empty(ct.Tags);
 
         var template = overview.Guests.Single(g => g.VmId == 9000);
         Assert.True(template.IsTemplate);
+        Assert.Null(template.NodeCpuPercent); // 꺼져 있다
         Assert.False(string.IsNullOrWhiteSpace(template.Name)); // 이름이 없으면 종류-번호로 채운다
         Assert.Contains("9000", template.Name);
 
