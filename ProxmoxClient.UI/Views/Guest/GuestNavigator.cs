@@ -4,7 +4,9 @@ using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
+using ProxmoxClient.UI.Views.Files;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Node;
@@ -20,18 +22,20 @@ public static class GuestNavigator
 {
     public static NavWindow Create(ServerSession session, PveResource guest, string? initialTabId = null)
     {
-        return new NavWindow(
-            Loc.T("GuestWindow_Title", guest.Kind.Label(), guest.VmId, guest.Name),
-            Loc.T("GuestWindow_Header", guest.Kind.Label(), guest.VmId, guest.Name, guest.Node),
+        var window = new NavWindow(
+            Loc.T("GuestWindow_Title", guest.VmId, guest.Name),
+            Loc.T("GuestWindow_Header", guest.VmId, guest.Name),
             guest.Kind == ResourceKind.Lxc ? "IconTerminal" : "IconBox",
             Tabs(session, guest),
-            initialTabId);
+            initialTabId) { HeaderContent = new GuestHeader(session, guest) };
+        LeaveWhenDeleted(window, session, guest);
+        return window;
     }
 
     /// <summary>이 게스트에서 보이는 탭 목록(권한·게스트 종류에 맞는 것만). 탐색 화면과 모바일 "관리" 항목이 같이 쓴다.</summary>
     public static IReadOnlyList<NavTab> Tabs(ServerSession session, PveResource guest)
     {
-        return GuestTabs.VisibleFor(session.Permissions, guest)
+        var tabs = GuestTabs.VisibleFor(session.Permissions, guest)
             .Select(tab => new NavTab
             {
                 Id = tab.Id,
@@ -40,12 +44,41 @@ public static class GuestNavigator
                 Create = () => CreateContent(tab.Id, session, guest)
             })
             .ToList();
+        // 파일은 WPF 와 함께 쓰는 탭 목록에 없다(WPF 는 콘솔 창에서 연다)
+        if (!guest.IsTemplate)
+            tabs.Insert(tabs.FindIndex(tab => tab.Id == "tasks"), new NavTab
+            {
+                Id = "files", LabelKey = "GuestFiles_Toggle", IconKey = "IconFolder", Create = () => FilesModule.Create(session, guest)
+            });
+        return tabs;
     }
 
     /// <summary>탭 하나의 내용만 만든다(모바일 "관리" 목록에서 누르면 그 탭 화면이 바로 열린다). 볼 수 없는 탭이면 null.</summary>
     public static Control? Page(ServerSession session, PveResource guest, string tabId)
     {
-        return Tabs(session, guest).FirstOrDefault(tab => tab.Id == tabId)?.Create();
+        var view = Tabs(session, guest).FirstOrDefault(tab => tab.Id == tabId)?.Create();
+        if (view is null || tabId == "console") return view;
+
+        // 휴대폰에는 관리 창 머리글이 없다 — 걸린 작업(백업·이전 등)을 탭 위에 보인다
+        var task = new GuestTaskRow(session, guest) { Margin = new Avalonia.Thickness(12, 12, 12, 0) };
+        DockPanel.SetDock(task, Dock.Top);
+        var page = new DockPanel { Children = { task, view } };
+        LeaveWhenDeleted(page, session, guest);
+        return page;
+    }
+
+    /// <summary>게스트를 지우면 그 게스트의 화면(휴대폰은 아래에 깔린 상세까지)에서 나온다.</summary>
+    private static void LeaveWhenDeleted(Control view, ServerSession session, PveResource guest)
+    {
+        GuestTasks.Watch(view, session.Tasks, guest, async task =>
+        {
+            if (task is not { IsOk: true, Type: "qmdestroy" or "vzdestroy" }) return;
+
+            var navigator = AppServices.Navigator;
+            await navigator.PopAsync();
+            if (navigator.CurrentPage?.DataContext is GuestDetailViewModel detail && detail.Guest.Id == guest.Id)
+                await navigator.PopAsync();
+        });
     }
 
     private static Control CreateContent(string tabId, ServerSession session, PveResource guest)
@@ -54,19 +87,18 @@ public static class GuestNavigator
         var permissions = session.Permissions;
         return tabId switch
         {
-            "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions)),
+            "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions),
+                permissions.CanConfigure ? GuestOptionsTab(api, guest, GuestOptions.All) : null),
             "console" => new ConsoleTab(session, guest),
             // 웹 UI 처럼 간편(HardwareTab) · 목록(HardwareView) 두 칸
-            "hardware" => HardwareSubTabs.For(api, guest),
+            "hardware" => HardwareSubTabs.For(session, guest),
             "network" => CtNetwork.Create(api, guest),
             "dns" => GuestOptionsTab(api, guest, GuestOptions.CtDns),
             "cloudinit" => CloudInitTab(api, guest),
             "options" => GuestOptionsTab(api, guest, GuestOptions.All),
-            "tasks" => new TasksTab(
-                async () => await api.GetNodeTasksAsync(guest.Node, vmid: guest.VmId),
-                "TasksTab_Hint", "TasksTab_Empty", api),
+            "tasks" => Tasks(session, guest),
             "monitor" => new MonitorTab(api, guest),
-            "backup" => BackupTabs(api, guest, permissions),
+            "backup" => Backups(session, guest),
             "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, guest.Node, guest.VmId, canEdit: true)),
             "snapshots" => new SnapshotsTab(api, guest),
             "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure),
@@ -75,14 +107,19 @@ public static class GuestNavigator
         };
     }
 
-    private static SubTabsView BackupTabs(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
+    private static BackupView Backups(ServerSession session, PveResource guest)
     {
-        IReadOnlyList<(string LabelKey, Func<Control> Create)> tabs =
-        [
-            ("BackupList_Now", () => new BackupTab(api, guest)),
-            ("BackupList_Tab", () => BackupList.Create(api, guest, permissions.CanAllocate))
-        ];
-        return new SubTabsView(tabs);
+        var view = new BackupView(session.Api, guest, session.Permissions.CanAllocate);
+        GuestTasks.Watch(view, session.Tasks, guest, view.OnTaskChanged);
+        return view;
+    }
+
+    private static TasksTab Tasks(ServerSession session, PveResource guest)
+    {
+        var view = new TasksTab(() => session.Api.GetNodeTasksAsync(guest.Node, vmid: guest.VmId),
+            "TasksTab_Hint", "TasksTab_Empty", session.Api);
+        GuestTasks.Watch(view, session.Tasks, guest, _ => view.Reload());
+        return view;
     }
 
     /// <summary>이 게스트(/vms/{vmid})에 직접 걸린 권한만 보여 주고 고친다.</summary>
@@ -106,14 +143,14 @@ public static class GuestNavigator
         IReadOnlyList<GuestOption> options, IReadOnlyList<TableAction>? extraActions = null)
     {
         // 서버 버전이 모르는 설정(예: 8.0 전의 ciupgrade)은 옵션 목록이 저장 요청(target)을 보고 뺀다
+        // 노드는 그때그때 읽는다 — 이 화면을 연 채로 다른 노드로 이전할 수 있다
         var kind = guest.Kind;
-        var node = guest.Node;
         var vmid = guest.VmId;
         return new OptionsTab(
             options.Where(o => o.AppliesTo(kind)).ToList(),
-            () => api.GetGuestPendingAsync(node, kind, vmid),
-            changes => api.UpdateGuestConfigAsync(node, kind, vmid, FormHelpers.UpdateForm(changes)),
-            keys => api.RevertGuestPendingAsync(node, kind, vmid, keys),
+            () => api.GetGuestPendingAsync(guest.Node, kind, vmid),
+            changes => api.UpdateGuestConfigAsync(guest.Node, kind, vmid, FormHelpers.UpdateForm(changes)),
+            keys => api.RevertGuestPendingAsync(guest.Node, kind, vmid, keys),
             extraActions,
             api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)));
     }

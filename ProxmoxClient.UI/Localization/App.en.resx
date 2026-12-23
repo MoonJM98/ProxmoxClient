@@ -100,7 +100,7 @@
     <value>More</value>
   </data>
     <data name="MainWindow_11" xml:space="preserve">
-    <value>Suspend</value>
+    <value>Pause</value>
   </data>
     <data name="MainWindow_12" xml:space="preserve">
     <value>Resume</value>
@@ -175,7 +175,7 @@
     <value>Shut down</value>
   </data>
     <data name="MainWindow_36" xml:space="preserve">
-    <value>Stop (force)</value>
+    <value>Force stop</value>
   </data>
     <data name="MainWindow_37" xml:space="preserve">
     <value>Snapshots...</value>
@@ -277,7 +277,7 @@
     <value>Size unit</value>
   </data>
     <data name="AppSettingsWindow_08" xml:space="preserve">
-    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MB)</value>
+    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MiB)</value>
   </data>
     <data name="AppSettingsWindow_09" xml:space="preserve">
     <value>Console screen</value>
@@ -298,7 +298,7 @@
     <value>Storage</value>
   </data>
     <data name="BackupWindow_04" xml:space="preserve">
-    <value>Only storages that support backup content are listed.</value>
+    <value>Only storages on this guest's node that can hold backups are listed.</value>
   </data>
     <data name="BackupWindow_05" xml:space="preserve">
     <value>Mode</value>
@@ -319,7 +319,7 @@
     <value>None</value>
   </data>
     <data name="BackupWindow_11" xml:space="preserve">
-    <value>The backup runs as a background task; follow its progress on the Tasks tab.</value>
+    <value>The backup continues if you leave this page, and you will be notified when it finishes.</value>
   </data>
     <data name="BackupWindow_12" xml:space="preserve">
     <value>Start backup</value>
@@ -556,7 +556,7 @@
     <value>Search domain</value>
   </data>
     <data name="GuestSettingsWindow_26" xml:space="preserve">
-    <value>Only changed items are sent to the server. Some settings (such as reducing cores or memory) apply only while the guest is stopped.</value>
+    <value>Only changed items are saved. Values that cannot be applied to a running guest take effect after a reboot and are listed at the top until then.</value>
   </data>
     <data name="LoginWindow_01" xml:space="preserve">
     <value>Sign in - Proxmox Client</value>
@@ -693,17 +693,8 @@
     <data name="SnapshotDialog_03" xml:space="preserve">
     <value>With RAM</value>
   </data>
-    <data name="SnapshotDialog_04" xml:space="preserve">
-    <value>Roll back selected</value>
-  </data>
-    <data name="SnapshotDialog_05" xml:space="preserve">
-    <value>Delete selected</value>
-  </data>
     <data name="SnapshotDialog_06" xml:space="preserve">
     <value>New snapshot</value>
-  </data>
-    <data name="SnapshotDialog_07" xml:space="preserve">
-    <value>Start with a letter; letters, digits, - and _ only</value>
   </data>
     <data name="SnapshotDialog_08" xml:space="preserve">
     <value>Create snapshot</value>
@@ -711,9 +702,6 @@
     <data name="SnapshotDialog_09" xml:space="preserve">
     <value>Include memory (RAM) state</value>
   </data>
-    <data name="Snapshot_NameRules" xml:space="preserve">
-      <value>Snapshot names must start with a letter and use only letters, digits, _ and - (2 to {0} characters).</value>
-    </data>
     <data name="Snapshot_RollbackStart" xml:space="preserve">
       <value>Start after rollback</value>
     </data>
@@ -805,7 +793,7 @@
     <value>Reboot</value>
   </data>
     <data name="GuestPower_Suspend" xml:space="preserve">
-    <value>Suspend</value>
+    <value>Pause</value>
   </data>
     <data name="GuestPower_Resume" xml:space="preserve">
     <value>Resume</value>
@@ -981,9 +969,6 @@ Detailed log: {1}</value>
     <data name="BackupWindow_M02" xml:space="preserve">
     <value>Starting the backup task...</value>
   </data>
-    <data name="BackupWindow_M03" xml:space="preserve">
-    <value>The backup task has started. Follow its progress on the Tasks tab.</value>
-  </data>
     <data name="BackupWindow_M04" xml:space="preserve">
     <value>Could not start the backup: {0}</value>
   </data>
@@ -1001,9 +986,6 @@ Detailed log: {1}</value>
   </data>
     <data name="CloneWindow_M05" xml:space="preserve">
     <value>Starting the clone task...</value>
-  </data>
-    <data name="CloneWindow_M06" xml:space="preserve">
-    <value>The clone task has started. Follow its progress on the Tasks tab.</value>
   </data>
     <data name="CloneWindow_M07" xml:space="preserve">
     <value>Clone failed: {0}</value>
@@ -1222,25 +1204,6 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <data name="ServerManagerWindow_M06" xml:space="preserve">
     <value>Deleted: {0}</value>
   </data>
-    <data name="SnapshotDialog_M01" xml:space="preserve">
-    <value>Enter a snapshot name (without spaces).</value>
-  </data>
-    <data name="SnapshotDialog_M02" xml:space="preserve">
-    <value>Select the snapshot to roll back to.</value>
-  </data>
-    <data name="SnapshotDialog_M03" xml:space="preserve">
-    <value>Roll back to the snapshot '{0}'?
-A running guest will be stopped by force.</value>
-  </data>
-    <data name="SnapshotDialog_M04" xml:space="preserve">
-    <value>Confirm rollback</value>
-  </data>
-    <data name="SnapshotDialog_M05" xml:space="preserve">
-    <value>Select the snapshot to delete.</value>
-  </data>
-    <data name="SnapshotDialog_M06" xml:space="preserve">
-    <value>Delete the snapshot '{0}'?</value>
-  </data>
     <data name="TerminalWindow_M01" xml:space="preserve">
     <value>Connected - use the toolbar buttons to copy and paste (Ctrl+C is passed to the shell)</value>
   </data>
@@ -1453,12 +1416,6 @@ Try again, or install it yourself with [Open download page].</value>
     <data name="ProfileRegister_AuthTypes" xml:space="preserve">
     <value>Sign-in types: {0}</value>
   </data>
-    <data name="SnapshotDialog_Empty" xml:space="preserve">
-    <value>There are no snapshots.</value>
-  </data>
-    <data name="SnapshotDialog_LoadFailed" xml:space="preserve">
-    <value>Could not load the list: {0}</value>
-  </data>
     <data name="SnapshotDialog_Running" xml:space="preserve">
     <value>{0} in progress...</value>
   </data>
@@ -1467,15 +1424,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
     <data name="SnapshotDialog_Failed" xml:space="preserve">
     <value>{0} failed: {1}</value>
-  </data>
-    <data name="SnapshotDialog_ActionCreate" xml:space="preserve">
-    <value>Create snapshot '{0}'</value>
-  </data>
-    <data name="SnapshotDialog_ActionRollback" xml:space="preserve">
-    <value>Roll back to snapshot '{0}'</value>
-  </data>
-    <data name="SnapshotDialog_ActionDelete" xml:space="preserve">
-    <value>Delete snapshot '{0}'</value>
   </data>
     <data name="TerminalWindow_Header" xml:space="preserve">
     <value>Terminal - {0}</value>
@@ -1517,10 +1465,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Firewall</value>
   </data>
   <data name="GuestWindow_Title" xml:space="preserve">
-    <value>{0} {1} ({2})</value>
+    <value>{0} · {1}</value>
   </data>
   <data name="GuestWindow_Header" xml:space="preserve">
-    <value>{0} {1} ({2}) - node {3}</value>
+    <value>{0} {1}</value>
   </data>
   <data name="ConsoleTab_Open" xml:space="preserve">
     <value>Open console</value>
@@ -1664,7 +1612,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Scheduled backup jobs.</value>
   </data>
   <data name="DcReplication_Hint" xml:space="preserve">
-    <value>Storage replication jobs.</value>
+    <value>Jobs that copy guest disks to another node on a schedule. This is not the same as cloning a guest.</value>
   </data>
   <data name="DcHa_Hint" xml:space="preserve">
     <value>Resources managed by high availability (HA).</value>
@@ -2827,7 +2775,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Subscription key removed.</value>
   </data>
   <data name="NodeReplication_Hint" xml:space="preserve">
-    <value>Replication jobs running on this node and their latest results.</value>
+    <value>Jobs that copy guest disks to another node on a schedule, with their latest results.</value>
   </data>
   <data name="NodeReplication_LastSync" xml:space="preserve">
     <value>Last sync</value>
@@ -3467,9 +3415,6 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="GuestLife_Restart" xml:space="preserve">
     <value>Restart mode</value>
   </data>
-  <data name="GuestLife_MigrateStarted" xml:space="preserve">
-    <value>Migration started. See the Tasks tab for progress.</value>
-  </data>
   <data name="GuestLife_Template" xml:space="preserve">
     <value>Convert to template</value>
   </data>
@@ -3504,7 +3449,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Backups</value>
   </data>
   <data name="BackupList_Hint" xml:space="preserve">
-    <value>Backup files of this guest (all backup storages available on this node).</value>
+    <value>Backups of this guest from every backup storage you can see.</value>
   </data>
   <data name="BackupList_Created" xml:space="preserve">
     <value>Created</value>
@@ -3539,9 +3484,6 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="BackupList_Restore" xml:space="preserve">
     <value>Restore</value>
   </data>
-  <data name="BackupList_RestoreTitle" xml:space="preserve">
-    <value>Restore: {0}</value>
-  </data>
   <data name="BackupList_TargetId" xml:space="preserve">
     <value>Target guest ID</value>
   </data>
@@ -3549,7 +3491,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>(Original storage)</value>
   </data>
   <data name="BackupList_Unique" xml:space="preserve">
-    <value>Unique (new MAC addresses etc.)</value>
+    <value>New MAC addresses</value>
   </data>
   <data name="BackupList_StartAfter" xml:space="preserve">
     <value>Start after restore</value>
@@ -3577,15 +3519,6 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   </data>
   <data name="BackupList_BwLimit" xml:space="preserve">
     <value>Bandwidth limit (KiB/s)</value>
-  </data>
-  <data name="BackupList_OverwriteConfirm" xml:space="preserve">
-    <value>Retype the ID to overwrite</value>
-  </data>
-  <data name="BackupList_OverwriteMismatch" xml:space="preserve">
-    <value>This overwrites the current guest. Type {0} in the confirmation box.</value>
-  </data>
-  <data name="BackupList_Restored" xml:space="preserve">
-    <value>Restore: {0}</value>
   </data>
   <data name="MainWindow_StorageOpenHint" xml:space="preserve">
     <value>Double-click to open the storage contents (backups, ISO, templates, disks).</value>
@@ -5014,7 +4947,7 @@ Continue?</value>
     <value>Show templates</value>
   </data>
   <data name="MainWindow_PowerMore" xml:space="preserve">
-    <value>More power actions (reboot, pause, stop...)</value>
+    <value>More power actions (reboot, pause, force stop...)</value>
   </data>
   <data name="MainWindow_ConsoleKinds" xml:space="preserve">
     <value>Choose console type</value>
@@ -5044,7 +4977,7 @@ Continue?</value>
     <value>Ceph is not installed. Log in as root to install.</value>
   </data>
   <data name="GuestPower_ShutdownNeedsRunning" xml:space="preserve">
-    <value>{0} is not running - if paused, resume or stop it from ▾.</value>
+    <value>{0} is not running - if paused, resume or force stop it from ▾.</value>
   </data>
   <data name="Console_SpecialKeys" xml:space="preserve">
     <value>Special keys</value>
@@ -5801,7 +5734,7 @@ Overwrite them?</value>
     <value>Default (Enabled for Windows)</value>
   </data>
   <data name="OptionsTab_Pending" xml:space="preserve">
-    <value>Pending (applied after restart)</value>
+    <value>Pending (applied after reboot)</value>
   </data>
   <data name="OptionsTab_PendingDelete" xml:space="preserve">
     <value>To be removed → {0}</value>
@@ -6679,17 +6612,11 @@ Overwrite them?</value>
   <data name="Wizard_Failed" xml:space="preserve">
     <value>Creation failed: {0}</value>
   </data>
-  <data name="Wizard_Key" xml:space="preserve">
-    <value>Key</value>
-  </data>
   <data name="Wz_CreateVm" xml:space="preserve">
     <value>Create VM</value>
   </data>
   <data name="Wz_CreateCt" xml:space="preserve">
     <value>Create CT</value>
-  </data>
-  <data name="Wz_Created" xml:space="preserve">
-    <value>{0} created.</value>
   </data>
   <data name="Wz_General" xml:space="preserve">
     <value>General</value>
@@ -6732,9 +6659,6 @@ Overwrite them?</value>
   </data>
   <data name="Wz_Hostname" xml:space="preserve">
     <value>Hostname</value>
-  </data>
-  <data name="Wz_BadHostname" xml:space="preserve">
-    <value>Hostname must be a valid DNS name (letters, digits, hyphens).</value>
   </data>
   <data name="Wz_Unprivileged" xml:space="preserve">
     <value>Unprivileged container</value>
@@ -6885,9 +6809,6 @@ Overwrite them?</value>
   </data>
   <data name="Wz_NeedCidr" xml:space="preserve">
     <value>Address must be in CIDR form (e.g. 192.168.1.10/24).</value>
-  </data>
-  <data name="Wz_NetNameRequired" xml:space="preserve">
-    <value>A network device name is required.</value>
   </data>
   <data name="Wz_PickBridge" xml:space="preserve">
     <value>Select a bridge.</value>
@@ -8182,7 +8103,7 @@ Overwrite them?</value>
   <data name="Sftp_User" xml:space="preserve"><value>User name</value></data>
   <data name="Sftp_Password" xml:space="preserve"><value>Password</value></data>
   <data name="Sftp_PasswordHint" xml:space="preserve"><value>Leave blank to use the saved password.</value></data>
-  <data name="Sftp_Remember" xml:space="preserve"><value>Remember password (Windows Credential Manager)</value></data>
+  <data name="Sftp_Remember" xml:space="preserve"><value>Remember password (secure storage on this device)</value></data>
   <data name="Sftp_BadPort" xml:space="preserve"><value>Port must be a number between 1 and 65535.</value></data>
   <data name="Sftp_PasswordLong" xml:space="preserve"><value>Password exceeds the Windows credential size limit.</value></data>
   <data name="Sftp_AuthFailed" xml:space="preserve"><value>SFTP authentication failed — enter your password again.</value></data>
@@ -8240,7 +8161,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="Sftp_DefaultKeysHint" xml:space="preserve"><value>Uses id_ed25519, id_ecdsa and id_rsa found in %USERPROFILE%\.ssh.</value></data>
   <data name="Sftp_CertificateHint" xml:space="preserve"><value>Select an OpenSSH user certificate issued by a CA trusted by the server, and its matching private key.</value></data>
   <data name="Sftp_Passphrase" xml:space="preserve"><value>Private key passphrase (if set)</value></data>
-  <data name="Sftp_RememberPassphrase" xml:space="preserve"><value>Remember key passphrase (Windows Credential Manager)</value></data>
+  <data name="Sftp_RememberPassphrase" xml:space="preserve"><value>Remember key passphrase (secure storage on this device)</value></data>
   <data name="Sftp_PassphraseHint" xml:space="preserve"><value>Leave blank for an unencrypted key or to keep an existing saved passphrase. Account changes apply to every connection using this account.</value></data>
   <data name="Sftp_HasSavedPassphrase" xml:space="preserve"><value>Key passphrase saved</value></data>
   <data name="Sftp_NoSavedPassphrase" xml:space="preserve"><value>No saved key passphrase</value></data>
@@ -8373,7 +8294,7 @@ Accept only if you have verified this change with the server administrator. Trus
     <value>Leave empty to be asked when connecting</value>
   </data>
   <data name="Remote_Remember" xml:space="preserve">
-    <value>Remember password (Windows Credential Manager)</value>
+    <value>Remember password (secure storage on this device)</value>
   </data>
   <data name="Remote_Detected" xml:space="preserve">
     <value>Guest IP: {0}</value>

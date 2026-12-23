@@ -277,7 +277,7 @@
     <value>Size unit</value>
   </data>
     <data name="AppSettingsWindow_08" xml:space="preserve">
-    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MB)</value>
+    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MiB)</value>
   </data>
     <data name="AppSettingsWindow_09" xml:space="preserve">
     <value>VNC · Terminal</value>

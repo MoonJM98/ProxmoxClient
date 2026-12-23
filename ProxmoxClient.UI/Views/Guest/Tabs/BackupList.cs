@@ -1,31 +1,59 @@
 using System.Globalization;
-using Avalonia.Controls;
+using System.Net.Http;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
+/// <summary>이 게스트의 백업 — 최신순.</summary>
+/// <param name="Unread">읽지 못한 저장소. 그 안의 백업은 빠져 있다.</param>
+internal sealed record GuestBackups(IReadOnlyList<Row> Items, IReadOnlyList<string> Unread)
+{
+    private const int StaleDays = 7;
+
+    public Row? Last => Items.Count > 0 ? Items[0] : null;
+
+    /// <summary>마지막 백업 뒤로 지난 날 — 백업이 없으면 null.</summary>
+    public int? Age => Last is { } last ? (int)(DateTimeOffset.UtcNow - BackupList.Created(last)).TotalDays : null;
+
+    public bool IsStale => Age is null or >= StaleDays;
+
+    /// <summary>"3일 전 (2026-12-20 03:00) · 3.2 GB · local"</summary>
+    public string LastText
+    {
+        get
+        {
+            if (Last is not { } last) return Loc.T(Unread.Count == 0 ? "Common_None" : "Common_Unknown");
+
+            var hours = (int)(DateTimeOffset.UtcNow - BackupList.Created(last)).TotalHours;
+            var ago = Age > 0 ? Loc.T("Guest2_DaysAgo", Age) : hours > 0 ? Loc.T("Guest2_HoursAgo", hours) : Loc.T("Guest2_JustNow");
+            return $"{ago} ({TableFormats.EpochDate(last["ctime"])}) · {TableFormats.Bytes(Value(last, "size"))} · {last["place"]}";
+        }
+    }
+}
+
 /// <summary>
-///     이 게스트의 백업 파일 목록 — 백업을 담는 저장소를 모두 훑어 모은다(웹 UI 게스트 › 백업 화면).
-///     같은 번호로 복원하면 지금 게스트를 덮어쓰므로 번호를 직접 입력해야 한다.
+///     이 게스트의 백업 파일 목록 — 볼 수 있는 백업 저장소를 모두 훑는다(이전하기 전 노드에 남은 백업도 보인다).
 /// </summary>
 internal static class BackupList
 {
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "ctime", HeaderKey = "BackupList_Created", Width = 140, Format = TableFormats.EpochDate },
-        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110 },
-        new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes },
+        new() { Key = "place", HeaderKey = "Table_Storage", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "protected", HeaderKey = "BackupList_Protected", Width = 90, Format = TableFormats.Flag },
-        new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160 }
+        new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160, Mobile = MobileColumn.Summary },
+        new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0, Format = TableTab.ShortTitle }
     ];
 
-    public static TableTab Create(ProxmoxApiClient api, PveResource guest, bool canRestore)
+    /// <param name="loaded">목록을 읽을 때마다 부른다.</param>
+    public static TableTab Create(ProxmoxApiClient api, PveResource guest, bool canRestore, Action<GuestBackups>? loaded = null)
     {
         var actions = new List<TableAction>
         {
@@ -36,57 +64,69 @@ internal static class BackupList
                 {
                     if (row is null) return null;
 
-                    var text = await api.Guests.BackupConfigAsync(guest.Node, row["volid"]);
+                    var text = await api.Guests.BackupConfigAsync(row["node"], row["volid"]);
                     return TextViewWindow.ShowModal(owner, Loc.T("BackupList_ConfigTitle", row["volid"]), text);
                 }
             },
             new()
             {
                 LabelKey = "BackupList_Notes", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => row is null
-                    ? Task.FromResult<string?>(null)
-                    : EditNotesAsync(api, guest, row, owner)
+                Run = (row, owner) => row is null ? Task.FromResult<string?>(null) : EditNotesAsync(api, row, owner)
             },
             DeleteAction(row => Loc.T("BackupList_DeleteConfirm", row["volid"]),
-                row => api.Storage.DeleteVolumeAsync(guest.Node, row["storage"], row["volid"]), "BackupList_Deleted")
+                row => api.Storage.DeleteVolumeAsync(row["node"], row["storage"], row["volid"]), "BackupList_Deleted")
         };
 
         if (canRestore)
-            actions.Insert(0, new TableAction
-            {
-                LabelKey = "BackupList_Restore", IconKey = "IconUndo", NeedsSelection = true,
-                Run = (row, owner) => row is null
-                    ? Task.FromResult<string?>(null)
-                    : RestoreAsync(api, guest, row, owner)
-            });
+            actions.Insert(0, BackupRestore.Action(api, row => row["node"]));
 
-        return new TableTab(() => LoadAsync(api, guest), Columns, "BackupList_Hint", actions);
+        return new TableTab(async () =>
+        {
+            var backups = await FindAsync(api, guest);
+            loaded?.Invoke(backups);
+            return backups.Items;
+        }, Columns, "BackupList_Hint", actions);
     }
 
-    /// <summary>이 노드에서 쓸 수 있는 백업 저장소마다 이 게스트의 백업을 읽어 최신순으로 합친다.</summary>
-    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync(ProxmoxApiClient api,
-        PveResource guest)
+    /// <summary>백업 저장소를 한꺼번에 읽는다 — 하나를 못 읽어도 나머지는 보인다.</summary>
+    public static async Task<GuestBackups> FindAsync(ProxmoxApiClient api, PveResource guest)
     {
-        var storages = await api.Storage.NodeStoragesAsync(guest.Node, "backup");
-        var rows = new List<IReadOnlyDictionary<string, string>>();
-        foreach (var storage in storages.Select(s => Value(s, "storage")).Where(s => s.Length > 0))
-        {
-            var files = await api.Storage.ContentAsync(guest.Node, storage, "backup", guest.VmId);
-            rows.AddRange(files.Select(f =>
-                (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(f, StringComparer.Ordinal)
-                {
-                    ["storage"] = storage
-                }));
-        }
-
-        return rows
-            .OrderByDescending(r => long.TryParse(Value(r, "ctime"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var t) ? t : 0)
+        // 여러 노드가 함께 쓰는 저장소는 한 번만, 되도록 이 게스트의 노드로 읽는다
+        var storages = (await api.GetClusterStoragesAsync())
+            .Where(s => s.Content.Split(',').Contains("backup"))
+            .OrderByDescending(s => s.IsActive).ThenByDescending(s => s.Node == guest.Node)
+            .DistinctBy(s => s.IsShared ? s.Storage : s.Id)
+            .Select(s => (Storage: s, Place: s.IsShared || s.Node == guest.Node ? s.Storage : $"{s.Storage} ({s.Node})"))
             .ToList();
+        var unread = storages.Where(s => !s.Storage.IsActive).Select(s => s.Place).ToList();
+        var files = await Task.WhenAll(storages.Where(s => s.Storage.IsActive).Select(async s =>
+        {
+            try
+            {
+                return (s.Storage, s.Place, Files: await api.Storage.ContentAsync(s.Storage.Node, s.Storage.Storage, "backup", guest.VmId));
+            }
+            catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
+            {
+                PresentationLog.Warn($"[백업] {s.Place} 읽기 실패: {ex.Message}");
+                unread.Add(s.Place);
+                return (s.Storage, s.Place, Files: []);
+            }
+        }));
+        return new GuestBackups(files
+            .SelectMany(f => f.Files.Select(file => (Row)new Dictionary<string, string>(file, StringComparer.Ordinal)
+            {
+                ["storage"] = f.Storage.Storage, ["node"] = f.Storage.Node, ["place"] = f.Place
+            }))
+            .OrderByDescending(Created).ToList(), unread);
+    }
+
+    public static DateTimeOffset Created(Row backup)
+    {
+        return DateTimeOffset.FromUnixTimeSeconds(long.Parse(Value(backup, "ctime"), CultureInfo.InvariantCulture));
     }
 
     /// <summary>메모·보호 설정만 바꾼다(볼륨 내용은 그대로).</summary>
-    private static Task<string?> EditNotesAsync(ProxmoxApiClient api, PveResource guest,
-        IReadOnlyDictionary<string, string> row, object? owner)
+    private static Task<string?> EditNotesAsync(ProxmoxApiClient api, Row row, object? owner)
     {
         return SubmitAsync(owner, Loc.T("BackupList_NotesTitle", row["volid"]),
         [
@@ -96,109 +136,7 @@ internal static class BackupList
                 Key = "protected", LabelKey = "BackupList_Protected", Kind = FormFieldKind.Bool,
                 Initial = Value(row, "protected") is "1" or "true" ? "1" : "0"
             }
-        ], values => api.Storage.UpdateVolumeAsync(guest.Node, row["storage"], row["volid"], values),
+        ], values => api.Storage.UpdateVolumeAsync(row["node"], row["storage"], row["volid"], values),
             "BackupList_Saved", titleIsKey: false);
-    }
-
-    /// <summary>
-    ///     복원 — 같은 번호면 지금 게스트를 덮어쓰고(번호 입력 확인), 다른 번호면 새 게스트로 만든다.
-    /// </summary>
-    private static async Task<string?> RestoreAsync(ProxmoxApiClient api, PveResource guest,
-        IReadOnlyDictionary<string, string> row, object? owner)
-    {
-        var isVm = guest.Kind == ResourceKind.Qemu;
-        var current = guest.VmId.ToString(CultureInfo.InvariantCulture);
-        var content = isVm ? "images" : "rootdir";
-        var storages = (await api.Storage.NodeStoragesAsync(guest.Node, content))
-            .Select(s => (Value(s, "storage"), Value(s, "storage")))
-            .Prepend((string.Empty, "BackupList_OriginalStorage"))
-            .ToList();
-
-        return await SubmitTaskAsync(api, owner, Loc.T("BackupList_RestoreTitle", row["volid"]),
-        [
-            new FormField { Key = "vmid", LabelKey = "BackupList_TargetId", Required = true, Initial = current },
-            new FormField
-            {
-                Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice, Choices = storages
-            },
-            new FormField
-            {
-                Key = "unique", LabelKey = "BackupList_Unique", Kind = FormFieldKind.Bool, Initial = "0"
-            },
-            new FormField { Key = "start", LabelKey = "BackupList_StartAfter", Kind = FormFieldKind.Bool },
-            ..RestoreOptionFields(api, isVm, row),
-            new FormField { Key = "confirm", LabelKey = "BackupList_OverwriteConfirm" }
-        ], values =>
-        {
-            var form = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["vmid"] = values["vmid"],
-                [isVm ? "archive" : "ostemplate"] = row["volid"],
-                ["unique"] = values["unique"],
-                ["start"] = values["start"]
-            };
-            if (!isVm) form["restore"] = "1";
-            if (values["storage"].Length > 0) form["storage"] = values["storage"];
-            if (values["vmid"] == current) form["force"] = "1";
-            AddRestoreOptions(form, values);
-            return api.Guests.CreateAsync(guest.Node, guest.Kind, form);
-        }, "BackupList_Restored",
-            values => ValidateRestoreOptions(values)
-                      ?? (values["vmid"] != current || values["confirm"] == current
-                          ? null
-                          : Loc.T("BackupList_OverwriteMismatch", current)));
-    }
-
-    /// <summary>
-    ///     복원 추가 설정 — 대역폭 제한(bwlimit, KiB/s), VM 은 PBS 백업일 때 실시간 복원(live-restore: 복원하면서 바로 켠다),
-    ///     CT 는 권한 없는(unprivileged) 컨테이너 여부를 백업과 다르게 정할 수 있다.
-    /// </summary>
-    private static IEnumerable<FormField> RestoreOptionFields(ProxmoxApiClient api, bool isVm,
-        IReadOnlyDictionary<string, string> row)
-    {
-        yield return new FormField
-        {
-            Key = "bwlimit", LabelKey = "BackupList_BwLimit", Hint = Loc.T("BackupList_BwLimitHint"), Advanced = true
-        };
-        if (isVm)
-        {
-            // 실시간 복원은 Proxmox Backup Server 의 백업만 된다(형식 pbs-vm)
-            if (Value(row, "format").StartsWith("pbs", StringComparison.Ordinal))
-                yield return new FormField
-                {
-                    Key = "live-restore", LabelKey = "BackupList_LiveRestore", Kind = FormFieldKind.Bool,
-                    Initial = "0", Hint = Loc.T("BackupList_LiveRestoreHint"),
-                    Requires = api.Guests.Feature(nameof(Core.Api.Domains.GuestsApi.CreateAsync), "live-restore")
-                };
-        }
-        else
-        {
-            yield return new FormField
-            {
-                Key = "unprivileged", LabelKey = "BackupList_Unprivileged", Kind = FormFieldKind.Choice,
-                Choices = [("", "BackupList_FromBackup"), ("1", "BackupList_Unprivileged1"), ("0", "BackupList_Unprivileged0")], Advanced = true
-            };
-        }
-    }
-
-    internal static void AddRestoreOptions(Dictionary<string, string> form, IReadOnlyDictionary<string, string> values)
-    {
-        string V(string key) => values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
-        if (V("bwlimit").Length > 0) form["bwlimit"] = V("bwlimit");
-        if (V("live-restore") == "1")
-        {
-            form["live-restore"] = "1";
-            form.Remove("start"); // 실시간 복원은 서버가 바로 켠다 — start 는 필요 없다
-        }
-
-        if (V("unprivileged").Length > 0) form["unprivileged"] = V("unprivileged");
-    }
-
-    private static string? ValidateRestoreOptions(IReadOnlyDictionary<string, string> values)
-    {
-        var bw = values.TryGetValue("bwlimit", out var v) ? v.Trim() : string.Empty;
-        return bw.Length == 0 || long.TryParse(bw, NumberStyles.None, CultureInfo.InvariantCulture, out _)
-            ? null
-            : Loc.T("BackupList_BwLimitHint");
     }
 }

@@ -348,7 +348,7 @@
         <comment>AppSettingsWindow.xaml · Label</comment>
   </data>
     <data name="AppSettingsWindow_08" xml:space="preserve">
-    <value>메모리·디스크·네트워크/디스크 IO 표시. 숫자 형식은 #,##0.## (예: 1,536.5 MB)</value>
+    <value>메모리·디스크·네트워크/디스크 IO 표시. 숫자 형식은 #,##0.## (예: 1,536.5 MiB)</value>
         <comment>AppSettingsWindow.xaml · Hint</comment>
   </data>
     <data name="AppSettingsWindow_09" xml:space="preserve">

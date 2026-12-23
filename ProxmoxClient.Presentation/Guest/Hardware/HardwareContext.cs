@@ -21,8 +21,8 @@ internal sealed class HardwareEdit
     public bool Background { get; init; }
 }
 
-/// <summary>저장소 하나 — id 와 종류(파일 기반이면 qcow2 를 쓸 수 있다).</summary>
-internal sealed record StorageInfo(string Id, string Type)
+/// <summary>저장소 하나 — id 와 종류(파일 기반이면 qcow2 를 쓸 수 있다), 남은 공간(모르면 0).</summary>
+internal sealed record StorageInfo(string Id, string Type, long FreeBytes = 0)
 {
     /// <summary>웹 UI 는 qcow2 를 지원하는 저장소에서 qcow2 를 기본으로 고른다.</summary>
     public bool SupportsQcow2 => Type is "dir" or "nfs" or "cifs" or "glusterfs";

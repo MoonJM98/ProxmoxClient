@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using System.Globalization;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -11,6 +15,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
@@ -41,7 +46,13 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _cores = ValueText();
     private readonly TextBlock _uptime = ValueText();
     private readonly TextBlock _pool = ValueText();
-    private readonly TextBlock _tags = ValueText();
+    private readonly ItemsControl _tags = new()
+    {
+        ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel()), ItemTemplate = new FuncDataTemplate<string>((tag, _) => TagChip(tag))
+    };
+    private readonly TextBlock _noTags = new() { Text = "-" };
+    private readonly SelectableTextBlock _notes = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _backup = ValueText();
     private readonly ProgressBar _cpuBar = UsageBar();
     private readonly ProgressBar _memBar = UsageBar();
     private readonly ProgressBar _diskBar = UsageBar();
@@ -51,15 +62,20 @@ public sealed class SummaryTab : UserControl
     private readonly GraphLine _graph = new() { MinHeight = 200 };
     private readonly TextBlock _graphStatus = SubtleText();
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    /// <summary>작업 결과 — 주기 조회의 상태(<see cref="_status" />)가 지우지 않게 따로 둔다.</summary>
+    private readonly TextBlock _actionStatus = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly OptionsTab? _options;
     private string _timeframe = "hour";
     private int _graphVersion;
     private CancellationTokenSource? _lifetime;
 
     /// <param name="actions">상단 작업 버튼(이전·템플릿 변환·삭제 등 — 권한에 맞게 호출자가 고른다).</param>
-    public SummaryTab(ProxmoxApiClient api, PveResource guest, IReadOnlyList<TableAction> actions)
+    /// <param name="options">태그·메모를 고칠 때 쓰는 게스트 옵션. 고칠 권한이 없으면 null.</param>
+    public SummaryTab(ProxmoxApiClient api, PveResource guest, IReadOnlyList<TableAction> actions, OptionsTab? options = null)
     {
         _api = api;
         _guest = guest;
+        _options = options;
         _refreshTimer.Tick += async (_, _) => await RefreshAsync();
         _graphTimer.Tick += async (_, _) => await LoadGraphAsync();
 
@@ -67,11 +83,19 @@ public sealed class SummaryTab : UserControl
         if (actions.Count > 0)
         {
             var actionPanel = new WrapPanel();
-            ActionBar.Populate(actionPanel, actions, this, _status);
+            ActionBar.Populate(actionPanel, actions, this, _actionStatus);
             stack.Children.Add(actionPanel);
         }
 
-        stack.Children.Add(IdentityCard());
+        _actionStatus.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBlock.TextProperty) return;
+
+            _actionStatus.IsVisible = !string.IsNullOrEmpty(_actionStatus.Text);
+            _ = RefreshAsync(); // 이전처럼 노드·상태가 바뀌는 작업이 있다
+        };
+        stack.Children.Add(_actionStatus);
+        stack.Children.Add(SideBySide(IdentityCard(), NotesCard()));
         stack.Children.Add(UsageCard());
         stack.Children.Add(GraphCard());
         stack.Children.Add(_status);
@@ -79,6 +103,12 @@ public sealed class SummaryTab : UserControl
 
         AttachedToVisualTree += (_, _) => Start();
         DetachedFromVisualTree += (_, _) => Stop();
+    }
+
+    /// <summary>관리 창 머리글도 같은 게스트를 새로 읽는다 — 상태가 바뀌면 다음 주기를 기다리지 않고 맞춘다.</summary>
+    private void OnGuestChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PveResource.Status)) Apply();
     }
 
     private static TextBlock ValueText()
@@ -119,13 +149,14 @@ public sealed class SummaryTab : UserControl
         var info = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto")
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto")
         };
         AddInfoRow(info, 0, "MainWindow_41", _node);
         AddInfoRow(info, 1, "MainWindow_47", _cores);
         AddInfoRow(info, 2, "MainWindow_21", _uptime);
         AddInfoRow(info, 3, "MainWindow_22", _pool);
-        AddInfoRow(info, 4, "MainWindow_23", _tags);
+        AddInfoRow(info, 4, "MainWindow_23", Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } }));
+        AddInfoRow(info, 5, "Guest2_LastBackupLabel", _backup);
 
         var status = new StackPanel
         {
@@ -137,6 +168,74 @@ public sealed class SummaryTab : UserControl
             Classes = { "card" },
             Child = new StackPanel { Spacing = 8, Children = { Section("MainWindow_42"), status, info } }
         };
+    }
+
+    private Border NotesCard()
+    {
+        return new Border
+        {
+            Classes = { "card" },
+            Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    Editable("description", "Guest2_NotesEdit", Section("NodeTab_Notes")),
+                    new ScrollViewer { MaxHeight = 170, Content = _notes }
+                }
+            }
+        };
+    }
+
+    /// <summary>고칠 권한이 있으면 오른쪽 끝에 연필 단추를 둔다 — 편집은 옵션 탭과 같은 창·같은 저장이다.</summary>
+    private Control Editable(string key, string labelKey, Control view)
+    {
+        if (_options is null) return view;
+
+        var row = new DockPanel();
+        ActionBar.Populate(row, [new TableAction
+        {
+            LabelKey = labelKey, IconKey = "IconPencil", IconOnly = true,
+            Run = async (_, _) =>
+            {
+                if (key == "tags") await GuestTags.LoadAsync(_api);
+                if (await _options.EditAsync(key) is { } result) AppServices.Dialogs.Toast(result);
+                await Task.WhenAll(RefreshAsync(), LoadNotesAsync());
+                return null;
+            }
+        }], this, _actionStatus);
+        var edit = (Button)row.Children[0];
+        edit.Classes.Add("icon");
+        edit.Margin = new Thickness(0, -10); // 누르는 넓이는 그대로 두고 줄 높이만 글자에 맞춘다
+        DockPanel.SetDock(edit, Dock.Right);
+        row.Children.Add(view);
+        return row;
+    }
+
+    private static Border TagChip(string tag)
+    {
+        var (back, text) = MainConv.TagColor(tag);
+        return new Border
+        {
+            Background = back, CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2), Margin = new Thickness(0, -1, 6, 4),
+            Child = new TextBlock { Text = tag, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = text }
+        };
+    }
+
+    /// <summary>넓으면 나란히, 좁으면 위아래로.</summary>
+    private static Grid SideBySide(Control first, Control second)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto"), Children = { first, second } };
+        grid.SizeChanged += (_, e) =>
+        {
+            var wide = e.NewSize.Width >= 640;
+            Grid.SetColumnSpan(first, wide ? 1 : 2);
+            Grid.SetColumnSpan(second, wide ? 1 : 2);
+            Grid.SetColumn(second, wide ? 1 : 0);
+            Grid.SetRow(second, wide ? 0 : 1);
+            second.Margin = wide ? new Thickness(12, 0, 0, 0) : new Thickness(0, 12, 0, 0);
+        };
+        return grid;
     }
 
     private Border UsageCard()
@@ -193,11 +292,14 @@ public sealed class SummaryTab : UserControl
         _lifetime?.Cancel();
         _lifetime?.Dispose();
         _lifetime = new CancellationTokenSource();
+        _guest.PropertyChanged += OnGuestChanged;
         Apply();
         _refreshTimer.Start();
         _graphTimer.Start();
         _ = RefreshAsync();
         _ = LoadGraphAsync();
+        _ = LoadBackupAsync();
+        _ = LoadNotesAsync();
     }
 
     /// <summary>화면을 벗어나면 주기 조회를 멈추고 진행 중인 요청을 취소한다.</summary>
@@ -205,6 +307,7 @@ public sealed class SummaryTab : UserControl
     {
         _refreshTimer.Stop();
         _graphTimer.Stop();
+        _guest.PropertyChanged -= OnGuestChanged;
         _lifetime?.Cancel();
     }
 
@@ -214,10 +317,7 @@ public sealed class SummaryTab : UserControl
     {
         try
         {
-            var resources = await _api.GetClusterResourcesAsync(Token);
-            if (resources.FirstOrDefault(r => r.Id == _guest.Id) is not { } fresh) return;
-
-            _guest.CopyFrom(fresh);
+            await GuestStatus.RefreshAsync(_api, _guest, Token);
             Apply();
             _status.Text = string.Empty;
         }
@@ -227,6 +327,42 @@ public sealed class SummaryTab : UserControl
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        try
+        {
+            var config = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token);
+            // 설치 스크립트가 넣는 HTML 은 글자만 남기고, 태그만 있던 줄은 줄인다(웹 UI 는 HTML 로 그린다)
+            var notes = Regex.Replace(config.Effective.GetValueOrDefault("description", ""), "<[^>]*>", "").Trim();
+            _notes.Text = notes.Length > 0 ? Regex.Replace(notes, @"\n\s*\n", "\n\n") : Loc.T("Guest2_NoNotes");
+            _notes.Opacity = notes.Length > 0 ? 1 : 0.6;
+        }
+        catch (Exception ex) when (!Token.IsCancellationRequested)
+        {
+            _notes.Text = Loc.T("MainViewModel_M07", ex.Message);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>마지막 백업 — 저장소를 모두 훑으므로 화면을 열 때 한 번만 읽는다. 없거나 오래됐으면 눈에 띄게.</summary>
+    private async Task LoadBackupAsync()
+    {
+        try
+        {
+            var backups = await BackupList.FindAsync(_api, _guest);
+            _backup.Text = backups.LastText;
+            if (backups.IsStale) _backup.Foreground = Hardware.HardwareInput.Brush("BrushWarn");
+            else _backup.ClearValue(TextBlock.ForegroundProperty);
+        }
+        catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
+        {
+            PresentationLog.Warn($"[요약] {_guest.VmId} 백업 조회 실패: {ex.Message}");
+            _backup.Text = Loc.T("Common_Unknown");
         }
     }
 
@@ -265,7 +401,8 @@ public sealed class SummaryTab : UserControl
         _cores.Text = _guest.CpuCount.ToString(CultureInfo.InvariantCulture);
         _uptime.Text = Format.Uptime(_guest.UptimeDisplaySeconds);
         _pool.Text = string.IsNullOrEmpty(_guest.Pool) ? "-" : _guest.Pool;
-        _tags.Text = _guest.Tags.Length == 0 ? "-" : string.Join(", ", _guest.Tags);
+        _tags.ItemsSource = _guest.Tags;
+        _noTags.IsVisible = _guest.Tags.Length == 0;
 
         _cpuBar.Value = Math.Clamp(_guest.CpuUsagePercent, 0, 100);
         _cpuText.Text = Loc.T("SummaryTab_CpuUsage", _guest.CpuUsagePercent, _guest.CpuCount);

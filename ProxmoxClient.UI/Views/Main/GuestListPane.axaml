@@ -157,7 +157,8 @@
                                         <DataTemplate x:DataType="sys:String">
                                             <Border Background="{Binding Converter={x:Static vm:MainConv.TagBrush}, Mode=OneWay}"
                                                     CornerRadius="7" Padding="7,0">
-                                                <TextBlock Text="{Binding}" FontSize="11" Foreground="White" />
+                                                <TextBlock Text="{Binding}" FontSize="11"
+                                                           Foreground="{Binding Converter={x:Static vm:MainConv.TagTextBrush}, Mode=OneWay}" />
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

@@ -64,8 +64,8 @@ internal static class GuestMigrateAction
                     : null
             });
 
-        return await SubmitAsync(owner, UiText.T("GuestLife_MigrateTitle", guest.VmId), fields,
-            values => api.Guests.MigrateAsync(guest, values), "GuestLife_MigrateStarted", titleIsKey: false);
+        return await SubmitTaskAsync(api, owner, UiText.T("GuestLife_MigrateTitle", guest.VmId), fields,
+            values => api.Guests.MigrateAsync(guest, values), "Hw_TaskDone");
     }
 
     /// <summary>사전 확인 — 권한·버전 문제 등으로 못 읽으면 null(확인 없이 이전 창을 연다).</summary>

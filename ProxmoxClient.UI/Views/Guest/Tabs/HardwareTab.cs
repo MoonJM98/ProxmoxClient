@@ -22,6 +22,13 @@ public sealed class HardwareTab : UserControl
     private const string DefaultNicModel = "virtio";
     private const long MiB = 1024 * 1024;
 
+    /// <summary>이 화면이 다루는 설정 — 대기 중 표시와 되돌리기도 이것만 한다(나머지는 목록 탭).</summary>
+    private static readonly (string Key, string LabelKey)[] Keys =
+    [
+        ("sockets", "GuestSettingsWindow_11"), ("cores", "CreateGuestWindow_08"), ("cpulimit", "GuestSettingsWindow_12"),
+        ("memory", "CreateGuestWindow_09"), ("balloon", "GuestSettingsWindow_14"), ("net0", "GuestSettingsWindow_16")
+    ];
+
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
     private readonly TextBox _sockets = HardwareInput.Numeric(false, 140);
@@ -51,6 +58,7 @@ public sealed class HardwareTab : UserControl
     private readonly Control _rowMac;
     private readonly Control _rowIp;
     private readonly Button _save;
+    private readonly GuestNotice _waiting;
     private bool _busy;
     private bool _loaded;
     /// <summary>
@@ -65,9 +73,9 @@ public sealed class HardwareTab : UserControl
     /// <summary>게스트가 있는 노드의 CPU·메모리 — 최대치 안내와 저장 전 검사에 쓴다(못 읽으면 null).</summary>
     private PveNodeStatus? _host;
 
-    public HardwareTab(ProxmoxApiClient api, PveResource guest)
+    public HardwareTab(ServerSession session, PveResource guest)
     {
-        _api = api;
+        _api = session.Api;
         _guest = guest;
 
         ComboChoices.Fill(_nicModel, ChoiceLists.NicModels);
@@ -87,6 +95,13 @@ public sealed class HardwareTab : UserControl
         _save.MinWidth = 120;
         _save.Click += async (_, _) => await OnSaveAsync();
 
+        var reboot = ActionBar.IconButton(Loc.T("Guest2_RebootNow"), "IconRotate", this);
+        reboot.IsVisible = session.Permissions.CanPowerMgmt;
+        reboot.Click += async (_, _) => await RebootAsync();
+        var revert = ActionBar.IconButton(Loc.T("OptionsTab_Revert"), "IconUndo", this);
+        revert.Click += async (_, _) => await RevertAsync();
+        _waiting = new GuestNotice(reboot, revert);
+
         Content = BuildLayout();
         ApplyKindVisibility();
 
@@ -98,6 +113,11 @@ public sealed class HardwareTab : UserControl
             await LoadAsync();
             await LoadHostLimitsAsync();
         };
+        // 재부팅이 끝나면 대기 중이던 값이 적용됐다 — 고치던 칸이 없을 때만 다시 읽는다
+        GuestTasks.Watch(this, session.Tasks, guest, async task =>
+        {
+            if (!task.IsRunning && !_busy && Changes().Count == 0) await LoadAsync();
+        });
     }
 
     private bool IsVm => _guest.Kind == ResourceKind.Qemu;
@@ -144,15 +164,21 @@ public sealed class HardwareTab : UserControl
 
         footer.Children.Add(_status);
 
-        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        grid.Children.Add(new ScrollViewer
+        _waiting.Margin = desktop ? new Thickness(20, 12, 20, 0) : new Thickness(16, 12, 16, 0);
+        DockPanel.SetDock(_waiting, Dock.Top);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        return new DockPanel
         {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = body
-        });
-        grid.Children.Add(footer);
-        Grid.SetRow(footer, 1);
-        return grid;
+            Children =
+            {
+                _waiting, footer,
+                new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                    Content = body
+                }
+            }
+        };
     }
 
     /// <summary>구역 제목 — WPF FormSection(데스크톱), 모바일은 기존 구역 글자.</summary>
@@ -209,6 +235,7 @@ public sealed class HardwareTab : UserControl
 
             ParseNet0(Get("net0"));
             _loadedNet0 = BuildNet0();
+            ShowWaiting();
             SetStatus(Loc.T("GuestSettingsWindow_M02"));
             return true;
         }
@@ -340,16 +367,56 @@ public sealed class HardwareTab : UserControl
         return text.Trim().Length == 0 || (int.TryParse(text, out var value) && value >= 1);
     }
 
-    private async Task OnSaveAsync()
+    /// <summary>이 화면의 칸에 대기 중인 변경(재부팅 후 적용)을 지금 값과 함께 보인다.</summary>
+    private void ShowWaiting()
     {
-        if (_busy) return;
-
-        if (Validate() is { } error)
+        var lines = Keys.Where(k => _pending.PendingKeys.Contains(k.Key)).Select(k =>
         {
-            SetStatus(error);
-            return;
-        }
+            var name = Loc.T(k.LabelKey);
+            if (k.Key == "net0") return name; // 값이 길다 — 아래 칸에 새 값이 보인다
 
+            var before = _pending.Current.GetValueOrDefault(k.Key) ?? Loc.T("Guest2_Default");
+            var after = _pending.DeletedKeys.Contains(k.Key) ? Loc.T("Guest2_Default") : Get(k.Key);
+            return $"{name} {before} → {after}";
+        }).ToList();
+        _waiting.Text = lines.Count == 0 ? null : Loc.T("Guest2_AfterReboot", string.Join(", ", lines));
+    }
+
+    private async Task RebootAsync()
+    {
+        try
+        {
+            if (await GuestPower.RunAsync(_api, _guest, GuestPowerAction.Reboot) is not null)
+                SetStatus(Loc.T("Guest2_Rebooting"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(Loc.T("TableTab_ActionFailed", ex.Message));
+        }
+    }
+
+    /// <summary>대기 중인 변경을 버리고 지금 값으로 — 켜져 있는 게스트에는 영향이 없다.</summary>
+    private async Task RevertAsync()
+    {
+        var keys = Keys.Select(k => k.Key).Where(_pending.PendingKeys.Contains).ToList();
+        try
+        {
+            using var flow = WriteConfirmation.Begin(Loc.T("OptionsTab_Revert"));
+            await _api.RevertGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, keys);
+            if (await LoadAsync()) SetStatus(Loc.T("Guest2_Reverted"));
+        }
+        catch (WriteCancelledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            SetStatus(Loc.T("TableTab_ActionFailed", ex.Message));
+        }
+    }
+
+    /// <summary>불러온 값과 달라진 칸.</summary>
+    private Dictionary<string, string> Changes()
+    {
         var changes = new Dictionary<string, string>(StringComparer.Ordinal);
 
         void Change(string key, string value)
@@ -372,6 +439,20 @@ public sealed class HardwareTab : UserControl
             Change("cpulimit", (_cpuLimit.Text ?? string.Empty).Trim());
         }
 
+        return changes;
+    }
+
+    private async Task OnSaveAsync()
+    {
+        if (_busy) return;
+
+        if (Validate() is { } error)
+        {
+            SetStatus(error);
+            return;
+        }
+
+        var changes = Changes();
         if (changes.Count == 0)
         {
             SetStatus(Loc.T("GuestSettingsWindow_M04"));
@@ -390,7 +471,7 @@ public sealed class HardwareTab : UserControl
             await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId,
                 _pending.AddDigest(FormHelpers.UpdateForm(changes)));
             // 다시 읽은 뒤에 써야 "불러왔습니다" 에 덮이지 않는다. 다시 읽기 실패 문구는 남긴다
-            if (await LoadAsync()) SetStatus(Loc.T("GuestSettingsWindow_M06"));
+            if (await LoadAsync()) SetStatus(SavedText(changes.Keys));
         }
         catch (WriteCancelledException)
         {
@@ -411,6 +492,15 @@ public sealed class HardwareTab : UserControl
             _busy = false;
             _save.IsEnabled = true;
         }
+    }
+
+    /// <summary>저장 결과 — 바로 적용된 것과 재부팅해야 적용되는 것을 가른다.</summary>
+    private string SavedText(IEnumerable<string> saved)
+    {
+        var waiting = Keys.Where(k => saved.Contains(k.Key) && _pending.PendingKeys.Contains(k.Key)).Select(k => Loc.T(k.LabelKey)).ToList();
+        if (waiting.Count > 0) return Loc.T("Guest2_SavedAfterReboot", string.Join(", ", waiting));
+
+        return Loc.T(_guest.IsRunning ? "Guest2_SavedNow" : "GuestSettingsWindow_M06");
     }
 
     private void SetStatus(string text)

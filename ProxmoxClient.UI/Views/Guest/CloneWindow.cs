@@ -8,6 +8,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Hardware;
+using ProxmoxClient.UI.Views.Guest.Tabs;
 
 namespace ProxmoxClient.UI.Views.Guest;
 
@@ -30,9 +31,12 @@ public sealed class CloneWindow : UserControl
     private readonly ComboBox _targetNode = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _storage = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Control _rowMode;
+    private readonly StackPanel _form;
     private readonly Button _clone;
+    private readonly Button _cancel;
+    private readonly GuestTaskRow _task;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap };
-    private bool _busy;
+    private IReadOnlyList<PveStorage> _storages = [];
 
     public CloneWindow(ProxmoxApiClient api, PveResource guest)
     {
@@ -55,16 +59,17 @@ public sealed class CloneWindow : UserControl
         _clone = HardwareInput.Button(Loc.T("CloneWindow_11"), "IconCopy");
         _clone.Classes.Add("DialogPrimaryButton");
         _clone.Click += async (_, _) => await CloneAsync();
-        var cancel = HardwareInput.Button(Loc.T("AppSettingsWindow_13"), "IconX");
-        cancel.Classes.Add("DialogButton");
-        cancel.Click += async (_, _) => await AppServices.Navigator.PopAsync();
+        _cancel = HardwareInput.Button(Loc.T("AppSettingsWindow_13"), "IconX");
+        _cancel.Classes.Add("DialogButton");
+        _cancel.Click += async (_, _) => await AppServices.Navigator.PopAsync();
+        _task = new GuestTaskRow(api) { Margin = new Thickness(20, 6, 20, 16) };
 
         var header = new TextBlock
         {
             Text = $"{guest.Kind.Label()} {guest.VmId} - {guest.Name}", FontSize = 15,
             FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14)
         };
-        var form = new StackPanel
+        _form = new StackPanel
         {
             Margin = new Thickness(20, 16, 20, 10), Spacing = 12,
             Children =
@@ -74,11 +79,11 @@ public sealed class CloneWindow : UserControl
                 HardwareInput.Form(Loc.T("MainWindow_40"), _name, Loc.T("CloneWindow_04")),
                 _rowMode,
                 HardwareInput.Form(Loc.T("CloneWindow_08"), _targetNode),
-                HardwareInput.Form(Loc.T("CloneWindow_09"), _storage, Loc.T("CloneWindow_10"))
+                HardwareInput.Form(Loc.T("CloneWindow_09"), _storage, guest.IsTemplate ? Loc.T("CloneWindow_10") : null)
             }
         };
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _clone, cancel } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _clone, _cancel } };
         DockPanel.SetDock(buttons, Dock.Right);
         var footer = new Border
         {
@@ -91,13 +96,14 @@ public sealed class CloneWindow : UserControl
             Children =
             {
                 footer,
-                new ScrollViewer { Content = form, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }
+                new ScrollViewer { Content = new StackPanel { Children = { _form, _task } }, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }
             }
         };
         DockPanel.SetDock(footer, Dock.Bottom);
 
         // 전체 복제가 아니면 저장소를 고를 수 없다(연결 복제는 원본 디스크를 공유한다)
         _storage.IsEnabled = _full.IsChecked == true;
+        _targetNode.SelectionChanged += (_, _) => ShowStorages();
         AttachedToVisualTree += async (_, _) => await LoadChoicesOnceAsync();
     }
 
@@ -112,21 +118,16 @@ public sealed class CloneWindow : UserControl
         try
         {
             var nodes = (await _api.GetNodesAsync()).Select(n => n.Node).Where(n => n != _guest.Node).ToList();
+            var diskContent = _guest.Kind == ResourceKind.Qemu ? "images" : "rootdir";
+            _storages = (await _api.GetClusterStoragesAsync())
+                .Where(s => s.IsActive && s.Content.Split(',').Contains(diskContent))
+                .OrderBy(s => s.Storage, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             var targets = new List<Choice> { new("", Loc.T("CloneWindow_M01", _guest.Node)) };
             targets.AddRange(nodes.Select(n => new Choice(n, n)));
             _targetNode.ItemsSource = targets;
             _targetNode.SelectedIndex = 0;
-
-            var diskContent = _guest.Kind == ResourceKind.Qemu ? "images" : "rootdir";
-            var storages = new List<Choice> { new("", Loc.T("CloneWindow_M02")) };
-            storages.AddRange((await _api.GetClusterStoragesAsync())
-                .Where(s => s.Content.Contains(diskContent, StringComparison.OrdinalIgnoreCase))
-                .Select(s => s.Storage)
-                .Distinct()
-                .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
-                .Select(s => new Choice(s, s)));
-            _storage.ItemsSource = storages;
-            _storage.SelectedIndex = 0;
         }
         catch (Exception ex)
         {
@@ -143,10 +144,19 @@ public sealed class CloneWindow : UserControl
         }
     }
 
+    /// <summary>고른 대상 노드에서 쓸 수 있는 저장소만 보인다.</summary>
+    private void ShowStorages()
+    {
+        var node = _targetNode.SelectedItem is Choice { Value.Length: > 0 } target ? target.Value : _guest.Node;
+        _storage.ItemsSource = _storages.Where(s => s.Node == node)
+            .Select(s => new Choice(s.Storage, StorageText.WithFree(s)))
+            .Prepend(new Choice("", Loc.T("CloneWindow_M02")))
+            .ToList();
+        _storage.SelectedIndex = 0;
+    }
+
     private async Task CloneAsync()
     {
-        if (_busy) return;
-
         if (!int.TryParse(_newId.Text, out var newId) || newId < MinVmid)
         {
             SetStatus(Loc.T("CloneWindow_M03", MinVmid));
@@ -160,26 +170,43 @@ public sealed class CloneWindow : UserControl
             return;
         }
 
-        _busy = true;
-        _clone.IsEnabled = false;
-        SetStatus(Loc.T("CloneWindow_M05"));
+        if (WizardChecks.Name(_name.Text ?? string.Empty) is { } badName)
+        {
+            SetStatus(badName);
+            return;
+        }
 
+        _clone.IsEnabled = _form.IsEnabled = false;
+        SetStatus(Loc.T("CloneWindow_M05"));
+        var done = false;
         try
         {
+            if (!await _api.IsVmIdFreeAsync(newId))
+            {
+                SetStatus(Loc.T("Guest2_VmIdInUse", newId, $"{await _api.GetNextVmIdAsync()}"));
+                return;
+            }
+
             var target = (_targetNode.SelectedItem as Choice)?.Value ?? string.Empty;
             var storage = full ? (_storage.SelectedItem as Choice)?.Value ?? string.Empty : string.Empty;
 
             using var flow = WriteConfirmation.Begin(Loc.T("CloneWindow_11"));
-            await _api.CloneGuestAsync(
+            var upid = await _api.CloneGuestAsync(
                 _guest.Node, _guest.Kind, _guest.VmId, newId,
                 string.IsNullOrWhiteSpace(_name.Text) ? null : _name.Text.Trim(),
                 full,
                 target.Length == 0 ? null : target,
                 storage.Length == 0 ? null : storage);
-            SetStatus(Loc.T("CloneWindow_M06"));
-            await Task.Delay(900);
-            // 성공하면 이 화면을 닫고 이전 화면으로 돌아간다(WPF 의 DialogResult = true)
-            await AppServices.Navigator.PopAsync();
+            var task = ProxmoxApiClient.ParseUpid(upid);
+            task.Status = "running";
+            _task.Show(task);
+            _cancel.Content = Loc.T("Common_Close");
+            SetStatus(Loc.T("Guest2_CloneRunning", newId));
+
+            task = await _api.WaitTaskAsync(upid);
+            _task.Show(task);
+            done = !task.IsFailed;
+            SetStatus(done ? Loc.T("Guest2_Cloned", newId) : string.Empty);
         }
         catch (WriteCancelledException)
         {
@@ -191,8 +218,8 @@ public sealed class CloneWindow : UserControl
         }
         finally
         {
-            _busy = false;
-            _clone.IsEnabled = true;
+            _clone.IsVisible = !done;
+            _clone.IsEnabled = _form.IsEnabled = !done; // 실패하면 고쳐서 다시 할 수 있다
         }
     }
 

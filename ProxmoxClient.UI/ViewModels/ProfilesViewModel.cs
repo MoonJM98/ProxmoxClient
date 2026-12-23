@@ -195,6 +195,7 @@ public sealed partial class ProfilesViewModel : ViewModelBase
                 var overview = api.GetClusterOverviewAsync(ct);
                 _ = overview.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
                 var permissionsTask = api.GetPermissionsSummaryAsync(ct);
+                var tagsTask = GuestTags.LoadAsync(api, ct); // 첫 목록부터 데이터센터의 태그 색으로
                 var version = await api.GetVersionAsync(ct);
                 var session = new ServerSession(api, profile, version.Version);
                 session.WatchExpiry();
@@ -206,6 +207,7 @@ public sealed partial class ProfilesViewModel : ViewModelBase
                 {
                     // 권한 요약을 못 읽어도 로그인은 진행 — 서버가 요청마다 권한을 다시 확인한다
                 }
+                await tagsTask;
                 session.Prefetch(overview);
                 return session;
             }

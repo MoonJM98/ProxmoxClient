@@ -56,11 +56,17 @@ public static partial class GuestInputChecks
     public static bool IsCidr(string text, AddressFamily family)
     {
         var slash = text.IndexOf('/');
-        if (slash <= 0) return false;
-        if (!IPAddress.TryParse(text[..slash], out var address) || address.AddressFamily != family) return false;
+        if (slash <= 0 || !IsAddress(text[..slash], family)) return false;
         var max = family == AddressFamily.InterNetwork ? 32 : 128;
         return int.TryParse(text[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var prefix)
                && prefix <= max;
+    }
+
+    /// <summary>접두 길이 없는 주소. .NET 은 "10.1" 같은 줄임 표기도 받지만 서버는 거절한다.</summary>
+    public static bool IsAddress(string text, AddressFamily family)
+    {
+        return IPAddress.TryParse(text, out var address) && address.AddressFamily == family
+               && (family != AddressFamily.InterNetwork || text.Count(c => c == '.') == 3);
     }
 
     /// <summary>

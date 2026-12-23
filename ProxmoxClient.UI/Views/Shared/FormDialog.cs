@@ -230,6 +230,7 @@ public sealed class FormDialog : UserControl, IDismissible
         var box = new TextBox
         {
             Text = field.Initial, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = 120,
+            VerticalContentAlignment = VerticalAlignment.Top,
             FontFamily = ProxmoxClient.UI.AppFonts.MonoText
         };
         AddLabeled(group, label, box);

@@ -139,7 +139,7 @@ public static class MainChecks
         _c.Check("상세", "상태 이름 · IP · 메모 첫 줄 · VM 디스크는 크기만",
             $"{Find<TextBlock>("StateText").Text} · {Find<TextBlock>("AddressText").Text} · {Find<TextBlock>("NoteText").Text} · {disk.Text} ({disk.Percent?.ToString() ?? "막대 없음"})",
             Find<TextBlock>("StateText").Text == L.T("Status_Running") && _main.GuestAddressText.StartsWith("192.168.10.21")
-            && Find<TextBlock>("NoteText").Text == "운영 DB — 밤 2시에 백업" && disk is { Text: "100 GB", Percent: null });
+            && Find<TextBlock>("NoteText").Text == "운영 DB — 밤 2시에 백업" && disk is { Text: "100 GiB", Percent: null });
 
         _main.SelectedGuest = _main.Guests.First(g => g.VmId == 100);
         _c.Check("다른 게스트로 바꾸면", "읽을 때까지 앞 게스트의 IP·메모·그래프가 남지 않음",

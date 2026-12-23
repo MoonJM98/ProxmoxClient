@@ -1,14 +1,17 @@
 using System.Runtime.CompilerServices;
-using Avalonia.Controls;
-using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Guest;
 
 namespace ProxmoxClient.UI.Views.Create;
 
 /// <summary>
 ///     VM·CT 만들기 마법사의 진입점(클러스터 "관리" 목록)과 검증용 미리보기(tools/UiSnapshot, target "preview:create").
 ///     WPF 의 "만들기" 메뉴와 같은 순서(VM 10 · CT 20)·같은 문구 키를 쓴다.
+///     실제 만들기는 화면 안의 "만들기"가 보내며, 그 POST 는 평소 확인 절차(WriteConfirmation)를 거친다.
 /// </summary>
 internal static class CreateModule
 {
@@ -18,30 +21,19 @@ internal static class CreateModule
     internal static void Register()
     {
         FeatureRegistry.ClusterFeatures.Add(new ClusterFeature("create-vm", "Wz_CreateVm", "IconPlus", 10,
-            session => OpenAsync(session, "Wz_CreateVm", VmWizard.Create)));
+            session => AppServices.Navigator.PushViewAsync(L.T("Wz_CreateVm"), VmWizard.Create(session))));
         FeatureRegistry.ClusterFeatures.Add(new ClusterFeature("create-ct", "Wz_CreateCt", "IconPlus", 20,
-            session => OpenAsync(session, "Wz_CreateCt", CtWizard.Create)));
+            session => AppServices.Navigator.PushViewAsync(L.T("Wz_CreateCt"), CtWizard.Create(session))));
 
-        PreviewRegistry.Add("create", new PreviewTab("vm", "Wz_CreateVm", "IconPlus",
-            ctx => VmWizard.Create(ctx.Api, [ctx.Node.Node])));
-        PreviewRegistry.Add("create", new PreviewTab("ct", "Wz_CreateCt", "IconPlus",
-            ctx => CtWizard.Create(ctx.Api, [ctx.Node.Node])));
+        PreviewRegistry.Add("create", new PreviewTab("vm", "Wz_CreateVm", "IconPlus", ctx => VmWizard.Create(ctx.Session)));
+        PreviewRegistry.Add("create", new PreviewTab("ct", "Wz_CreateCt", "IconPlus", ctx => CtWizard.Create(ctx.Session)));
     }
 
-    /// <summary>
-    ///     마법사 화면을 곧바로 열고, 온라인 노드 목록은 화면이 진행 표시와 함께 읽는다(WPF 와 같이 온라인 노드만 고를 수 있다).
-    ///     실제 만들기는 화면 안의 "만들기"가 보내며, 그 POST 는 평소 확인 절차(WriteConfirmation)를 거친다.
-    /// </summary>
-    private static Task OpenAsync(ServerSession session, string titleKey,
-        Func<ProxmoxApiClient, Func<Task<IReadOnlyList<string>>>, Control> create)
+    /// <summary>만든 게스트의 화면 — 이어서 켜고 콘솔에서 설치한다.</summary>
+    public static Task OpenGuestAsync(ServerSession session, PveResource guest)
     {
-        async Task<IReadOnlyList<string>> OnlineNodes()
-        {
-            var nodes = await session.Api.GetNodesAsync();
-            return nodes.Where(n => n.IsOnline).Select(n => n.Node)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-        }
-
-        return AppServices.Navigator.PushViewAsync(L.T(titleKey), create(session.Api, OnlineNodes));
+        return PlatformInfo.IsDesktop
+            ? AppServices.Navigator.PushViewAsync($"{guest.VmId} · {guest.Name}", GuestNavigator.Create(session, guest))
+            : AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
     }
 }

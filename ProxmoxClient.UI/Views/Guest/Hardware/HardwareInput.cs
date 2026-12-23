@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
@@ -22,6 +23,7 @@ internal static class HardwareInput
     {
         if (!PlatformInfo.IsDesktop) width = 0; // 휴대폰: 입력 칸은 오른쪽 끝까지(규칙)
         var box = new TextBox { MinWidth = 80, Width = width > 0 ? width : double.NaN, HorizontalAlignment = width > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Stretch };
+        TextInputOptions.SetContentType(box, decimals ? TextInputContentType.Number : TextInputContentType.Digits); // 휴대폰은 숫자 키보드
         var guard = false;
         box.TextChanged += (_, _) =>
         {
@@ -117,6 +119,11 @@ internal static class HardwareInput
             TextTrimming = Avalonia.Media.TextTrimming.None, FontSize = 12, IsVisible = false
         };
 
+        private readonly TextBlock _problem = new()
+        {
+            Foreground = Brush("DangerBrush"), TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12, IsVisible = false
+        };
+
         public Row(string label, Control input, string? hint = null)
         {
             Spacing = 4;
@@ -128,7 +135,19 @@ internal static class HardwareInput
                 Children.Add(new TextBlock { Text = label, Classes = { "label" } });
             Children.Add(input);
             Children.Add(_hint);
+            Children.Add(_problem);
             Hint = hint;
+        }
+
+        /// <summary>이 칸의 문제(붉은 글씨). null 이면 줄을 감춘다.</summary>
+        public string? Problem
+        {
+            get => _problem.Text;
+            set
+            {
+                _problem.Text = value;
+                _problem.IsVisible = value is not null;
+            }
         }
 
         /// <summary>힌트 문구. 비우면 줄을 감춘다.</summary>

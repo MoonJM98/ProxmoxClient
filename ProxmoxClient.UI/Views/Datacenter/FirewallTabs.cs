@@ -187,7 +187,7 @@ internal static class FirewallTabs
         var scope = FirewallScope.ForGuest(guest.Node, guest.Kind, guest.VmId);
         return new SubTabsView(
         [
-            ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
+            ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit, guest)),
             ("DcFirewall_Aliases", () => Aliases(api, scope, canEdit)),
             ("DcFirewall_IpSets", () => IpSets(api, scope, canEdit)),
             ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions)),

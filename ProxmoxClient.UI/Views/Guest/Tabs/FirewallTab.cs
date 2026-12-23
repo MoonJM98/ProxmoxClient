@@ -18,17 +18,20 @@ public sealed class FirewallTab : UserControl
 {
     private readonly ProxmoxApiClient _api;
     private readonly FirewallScope _scope;
+    private readonly PveResource? _guest;
+    private readonly GuestNotice _notApplied = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly CheckBox _toggle = new() { Content = L.T("FirewallWindow_03"), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
     private readonly DockPanel _optionsRow = new() { Margin = new Thickness(0, 0, 0, 10) };
     private bool _busy;
-    private bool _loaded;
 
     /// <param name="canEdit">편집 권한 — 없으면 규칙 목록만 보이고 사용 여부도 바꿀 수 없다.</param>
-    public FirewallTab(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true)
+    /// <param name="guest">게스트 방화벽이면 그 게스트 — 네트워크 장치마다 방화벽이 켜져 있는지 함께 본다.</param>
+    public FirewallTab(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true, PveResource? guest = null)
     {
         _api = api;
         _scope = scope;
+        _guest = guest;
 
         var apply = ActionBar.IconButton(L.T("FirewallWindow_02"), "IconCheck", this);
         apply.Click += async (_, _) => await ApplyAsync();
@@ -38,22 +41,18 @@ public sealed class FirewallTab : UserControl
         _optionsRow.IsVisible = scope.HasOptions;
         _optionsRow.IsEnabled = canEdit;
 
+        DockPanel.SetDock(_notApplied, Dock.Top);
         DockPanel.SetDock(_optionsRow, Dock.Top);
         DockPanel.SetDock(_status, Dock.Bottom);
         var rules = new ContentControl { Content = ViewSpecs.Build(FirewallRules.Create(api, scope, canEdit)).Embedded() }; // 이 화면이 이미 여백을 둔다
         Content = new DockPanel
         {
             Margin = new Thickness(16),
-            Children = { _optionsRow, _status, rules }
+            Children = { _notApplied, _optionsRow, _status, rules }
         };
 
-        AttachedToVisualTree += async (_, _) =>
-        {
-            if (_loaded) return;
-
-            _loaded = true;
-            await LoadOptionsAsync();
-        };
+        // 옵션 탭에서 켜고 끌 수도 있어 돌아올 때마다 다시 읽는다
+        AttachedToVisualTree += async (_, _) => await LoadOptionsAsync();
     }
 
     private async Task LoadOptionsAsync()
@@ -62,14 +61,47 @@ public sealed class FirewallTab : UserControl
 
         try
         {
-            var options = await _api.GetFirewallOptionsAsync(_scope);
-            _toggle.IsChecked = options.TryGetValue("enable", out var enabled) && enabled == "1";
+            _toggle.IsChecked = await IsEnabledAsync(_scope);
         }
         catch (Exception ex)
         {
             SetStatus(Loc.T("FirewallWindow_M02", ex.Message));
         }
+
+        await ShowNotAppliedAsync();
     }
+
+    private async Task<bool> IsEnabledAsync(FirewallScope scope)
+    {
+        return (await _api.GetFirewallOptionsAsync(scope)).GetValueOrDefault("enable") == "1";
+    }
+
+    /// <summary>규칙을 두어도 적용되지 않는 까닭을 알린다 — 데이터센터 방화벽이 꺼졌거나, 게스트·네트워크 장치에서 꺼져 있다.</summary>
+    private async Task ShowNotAppliedAsync()
+    {
+        if (_scope == FirewallScope.Cluster) return;
+
+        var reasons = new List<string>();
+        try
+        {
+            if (!await IsEnabledAsync(FirewallScope.Cluster)) reasons.Add(Loc.T("Guest2_FirewallDatacenterOff"));
+            if (_guest is not null)
+            {
+                if (_toggle.IsChecked != true) reasons.Add(Loc.T("Guest2_FirewallGuestOff"));
+                var config = await _api.GetGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId);
+                var off = config.Where(c => IsNic(c.Key) && !c.Value.Split(',').Contains("firewall=1")).Select(c => c.Key).Order().ToList();
+                if (off.Count > 0) reasons.Add(Loc.T("Guest2_FirewallNicOff", string.Join(", ", off)));
+            }
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[방화벽] 적용 상태 조회 실패: {ex.Message}"); // 데이터센터 설정을 볼 권한이 없을 수 있다
+        }
+
+        _notApplied.Text = string.Join('\n', reasons);
+    }
+
+    private static bool IsNic(string key) => key.StartsWith("net", StringComparison.Ordinal) && int.TryParse(key[3..], out _);
 
     private async Task ApplyAsync()
     {
@@ -84,6 +116,7 @@ public sealed class FirewallTab : UserControl
 
             SetStatus(Loc.T("FirewallWindow_M03",
                 Loc.T(_toggle.IsChecked == true ? "Firewall_StateEnabled" : "Firewall_StateDisabled")));
+            await ShowNotAppliedAsync();
         }
         catch (WriteCancelledException)
         {

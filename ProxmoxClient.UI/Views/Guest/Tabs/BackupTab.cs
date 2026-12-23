@@ -133,14 +133,14 @@ public sealed class BackupTab : UserControl
         _rowNotify.IsVisible = _api.Supports(PveApiVersion.Parse("8.1"));
     }
 
-    /// <summary>backup 콘텐츠를 지원하는 저장소만 고른다 — 나머지는 백업 대상이 될 수 없다.</summary>
+    /// <summary>이 게스트의 노드에서 쓸 수 있는 백업 저장소만 고른다.</summary>
     private async Task LoadStoragesAsync()
     {
         try
         {
-            var storages = await _api.GetClusterStoragesAsync();
-            _storages = storages.Where(s => s.Content.Contains("backup", StringComparison.OrdinalIgnoreCase)).ToList();
-            _storage.ItemsSource = _storages.Select(s => s.Storage).ToList();
+            _storages = (await _api.GetClusterStoragesAsync())
+                .Where(s => s.Node == _guest.Node && s.IsActive && s.Content.Split(',').Contains("backup")).ToList();
+            _storage.ItemsSource = _storages.Select(StorageText.WithFree).ToList();
             if (_storages.Count > 0)
             {
                 _storage.SelectedIndex = 0;
@@ -210,10 +210,13 @@ public sealed class BackupTab : UserControl
         SetStatus(Loc.T("BackupWindow_M02"));
         try
         {
+            string upid;
             using (WriteConfirmation.Begin(Loc.T("BackupWindow_12")))
-                await _api.BackupGuestAsync(_guest.Node, _guest.Kind, _guest.VmId, storage.Storage, mode, compress,
+                upid = await _api.BackupGuestAsync(_guest.Node, _guest.Kind, _guest.VmId, storage.Storage, mode, compress,
                     ExtraOptions());
-            SetStatus(Loc.T("BackupWindow_M03"));
+            SetStatus(Loc.T("Guest2_BackupRunning"));
+            var task = await _api.WaitTaskAsync(upid);
+            SetStatus(task.IsOk ? Loc.T("Guest2_BackupDone") : Loc.T("Guest2_BackupFailed", task.Status));
         }
         catch (WriteCancelledException)
         {

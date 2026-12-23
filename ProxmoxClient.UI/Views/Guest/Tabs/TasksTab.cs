@@ -15,7 +15,7 @@ public sealed class TasksTab : UserControl
 {
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "status", HeaderKey = "MainWindow_42", Width = 110 },
+        new() { Key = "status", HeaderKey = "MainWindow_42", Width = 110, Format = StatusText },
         new() { Key = "type", HeaderKey = "MainWindow_54", Width = 200, Mobile = MobileColumn.Title },
         new() { Key = "start", HeaderKey = "MainWindow_TaskStart", Width = 150, Mobile = MobileColumn.Summary },
         new() { Key = "end", HeaderKey = "MainWindow_TaskEnd", Width = 150 },
@@ -51,6 +51,19 @@ public sealed class TasksTab : UserControl
         grid.Children.Add(_table);
         grid.Children.Add(_empty);
         Content = grid;
+
+        // 처음에는 표가 스스로 읽는다. 다른 탭에 다녀오면 그 사이 늘어난 작업을 다시 읽는다
+        var loaded = false;
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (loaded) Reload();
+            loaded = true;
+        };
+    }
+
+    public void Reload()
+    {
+        _ = _table.ReloadAsync();
     }
 
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync()
@@ -73,6 +86,10 @@ public sealed class TasksTab : UserControl
             ["user"] = task.User
         };
     }
+
+    /// <summary>실패·경고는 서버가 준 까닭을 그대로 보인다.</summary>
+    private static string StatusText(string status) =>
+        StatusNames.TaskLevel(status) is StatusLevel.Error or StatusLevel.Warning ? status : StatusNames.Task(status);
 
     private PveTask? FindTask(IReadOnlyDictionary<string, string>? row)
     {

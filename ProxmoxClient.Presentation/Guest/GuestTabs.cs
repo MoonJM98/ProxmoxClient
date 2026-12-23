@@ -108,7 +108,7 @@ internal static class GuestTabs
         {
             Id = "replication",
             LabelKey = "DcTab_Replication",
-            IconKey = "IconCopy",
+            IconKey = "IconRefresh",
             IsVisible = (p, _) => p.CanConfigure
         },
         new()

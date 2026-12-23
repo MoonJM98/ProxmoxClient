@@ -37,7 +37,7 @@ internal static class NodeModule
         Add(area, "disks", "NodeTab_Disks", "IconDatabase");
         Add(area, "ceph", "DcTab_Ceph", "IconDatabase");
         Add(area, "sdn", "DcTab_Sdn", "IconSwitch");
-        Add(area, "replication", "DcTab_Replication", "IconCopy");
+        Add(area, "replication", "DcTab_Replication", "IconRefresh");
         Add(area, "tasks", "GuestTab_Tasks", "IconArchive");
         Add(area, "subscription", "NodeTab_Subscription", "IconCheck");
     }

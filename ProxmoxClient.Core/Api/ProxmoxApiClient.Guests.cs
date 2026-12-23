@@ -196,6 +196,22 @@ public sealed partial class ProxmoxApiClient
             _ => null
         };
     }
+
+    /// <summary>이 번호가 비어 있는지 (GET cluster/nextid?vmid=) — 볼 권한이 없는 게스트가 쓰는 번호도 안다.</summary>
+    [Versioning.PveApi("GET", "/cluster/nextid")]
+    public async Task<bool> IsVmIdFreeAsync(int vmid, CancellationToken ct = default)
+    {
+        try
+        {
+            await GetJsonAsync($"cluster/nextid?vmid={vmid}", ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (ProxmoxApiException ex) when (ex.StatusCode == 400)
+        {
+            return false;
+        }
+    }
+
     /// <summary>노드의 브리지 인터페이스 이름 목록 (GET nodes/{node}/network?type=any_bridge).</summary>
     [Versioning.PveApi("GET", "/nodes/{node}/network")]
     public async Task<IReadOnlyList<string>> GetNodeBridgesAsync(string node, CancellationToken ct = default)

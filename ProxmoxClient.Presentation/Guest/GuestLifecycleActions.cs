@@ -87,30 +87,60 @@ internal static class GuestLifecycleActions
         };
     }
 
+    /// <summary>강제로 끄고 꺼질 때까지 기다린다 — HA 가 관리하는 게스트는 끄기 작업이 요청만 남기고 먼저 끝난다.</summary>
+    public static async Task StopAsync(ProxmoxApiClient api, PveResource guest)
+    {
+        var task = await api.WaitTaskAsync(await api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId));
+        var status = task.Status;
+        for (var i = 0; task.IsOk && i < 30; i++)
+        {
+            status = await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId);
+            if (status == "stopped")
+            {
+                guest.UpdateStatus(status);
+                return;
+            }
+
+            await Task.Delay(1000);
+        }
+
+        throw new InvalidOperationException(UiText.T("Guest2_StopFailed", guest.VmId, guest.Name, status));
+    }
+
     private static TableAction Delete(ProxmoxApiClient api, PveResource guest)
     {
-        var vmid = guest.VmId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return new TableAction
         {
             LabelKey = "GuestLife_Delete", IconKey = "IconTrash",
-            Run = (_, owner) => guest.IsRunning
-                ? Task.FromResult<string?>(UiText.T("GuestLife_StopFirst"))
-                : SubmitTaskAsync(api, owner, UiText.T("GuestLife_DeleteTitle", vmid, guest.Name),
-                [
-                    new FormField
-                    {
-                        Key = "purge", LabelKey = "GuestLife_Purge", Kind = FormFieldKind.Bool, Initial = "1"
-                    },
-                    new FormField
-                    {
-                        Key = "destroy-unreferenced-disks", LabelKey = "GuestLife_DestroyUnreferenced",
-                        Kind = FormFieldKind.Bool, Initial = "1"
-                    },
-                    TypeToConfirmField()
-                ], values => api.Guests.DestroyAsync(guest, values["purge"] == "1",
-                    values["destroy-unreferenced-disks"] == "1"),
-                    "GuestLife_Deleted", validate: TypedMatches(vmid))
+            Run = (_, owner) => DeleteAsync(api, guest, owner)
         };
+    }
+
+    /// <summary>삭제 — 켜져 있으면 끄고 지울지 먼저 묻고, 게스트 이름을 그대로 입력해야 지운다.</summary>
+    private static async Task<string?> DeleteAsync(ProxmoxApiClient api, PveResource guest, object? owner)
+    {
+        var title = UiText.T("GuestLife_DeleteTitle", guest.VmId, guest.Name);
+        var stop = guest.Status != "stopped";
+        if (stop && !await AppUi.ConfirmAsync(owner, UiText.T("Guest2_StopAndDelete", guest.VmId, guest.Name),
+                UiText.T("Guest2_StopAndDeleteTitle"), destructive: true))
+            return null;
+
+        var values = await AppUi.FormAsync(owner, title,
+        [
+            new FormField { Key = "purge", LabelKey = "GuestLife_Purge", Kind = FormFieldKind.Bool, Initial = "1" },
+            new FormField
+            {
+                Key = "destroy-unreferenced-disks", LabelKey = "GuestLife_DestroyUnreferenced",
+                Kind = FormFieldKind.Bool, Initial = "1"
+            },
+            TypeToConfirmField()
+        ], TypedMatches(guest.Name));
+        if (values is null) return null;
+
+        using var flow = AppUi.BeginWrite(title, confirmed: true);
+        if (stop) await StopAsync(api, guest);
+        return await RunTaskAsync(api, api.Guests.DestroyAsync(guest, values["purge"] == "1",
+            values["destroy-unreferenced-disks"] == "1"), "GuestLife_Deleted");
     }
 
     /// <summary>

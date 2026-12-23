@@ -21,6 +21,7 @@ def upid(node,typ,vid,user='root@pam'):
 for i,(n,t,v,st) in enumerate([('pve1','qmstart','100','OK'),('pve2','vzdump','200','OK'),('pve1','qmshutdown','101','ERROR: VM quit/powerdown failed - got timeout'),('pve2','aptupdate','','OK')]):
     u=upid(n,t,v); TASKS.append(dict(upid=u,node=n,type=t,id=v,user='root@pam',starttime=now-600*(i+1),endtime=now-600*(i+1)+20,status=st))
 PENDING={}
+ON_POWER=[] # 전원 작업이 성공하면 부른다(vmid, 동작) — 라우트 파일이 넣는다
 SNAPS={100:[dict(name='before-upgrade',description='apt full-upgrade 전',snaptime=now-86400*2,vmstate=0,parent=None),dict(name='current',description='You are here!',digest='x')]}
 # ---- 확장 경로: routes/*.py 가 route(method, regex)(handler) 로 등록한다 ----
 ROUTES=[]
@@ -57,6 +58,9 @@ class H(BaseHTTPRequestHandler):
                     return True
         return False
     def log_message(self, fmt, *a): sys.stderr.write("REQ %.3f %s\n"%(time.time()%1000, fmt%a))
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        if code!=101: self.send_header('Connection','close') # 응답마다 닫는다고 알린다 — 모르면 앱이 닫힌 연결을 다시 쓰다 가끔 실패한다
     def send(self, data, code=200):
         total={'total':data.total} if isinstance(data, Page) else {}
         b=json.dumps({'data':data, **total}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
@@ -199,6 +203,7 @@ class H(BaseHTTPRequestHandler):
                 if act in('start','resume'): g['status']='running'; g['qmp']='running'; g['uptime']=5; g['cpu']=0.3; g['mem']=g['maxmem']//3
                 elif act in('stop','shutdown'): g['status']='stopped'; g['qmp']='stopped'; g['uptime']=0; g['cpu']=0; g['mem']=0
                 elif act=='suspend': g['qmp']='paused'
+                for done in ON_POWER: done(vid, act)
             td=dict(upid=u,node=m.group(1),type=typ,id=str(vid),user='root@pam',starttime=int(time.time()),status=None)
             # power_fail=VMID 면 그 게스트의 전원 작업이 실패로 끝난다, power_ms 는 걸리는 시간(기본 1500)
             fail=str(vid) in STATE_FLAGS.get('power_fail','').split(',')

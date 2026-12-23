@@ -56,9 +56,10 @@ public static class StorageTabs
     /// <summary>
     ///     탭 목록 — 저장소 창과 검증용 미리보기가 같이 쓴다. <paramref name="content" /> 에 없는 콘텐츠의 탭은 빠진다.
     ///     <paramref name="pluginType" /> 은 저장소 유형(pbs 면 백업 속 파일 복원) — 모르면 null(버튼을 두고 눌렀을 때 판단).
+    ///     <paramref name="restore" /> 는 앱이 만든 게스트 복원 단추 — 지워진 게스트는 여기서만 되살릴 수 있다.
     /// </summary>
     public static List<NavTabSpec> Tabs(ProxmoxApiClient api, string node, string storage, string content,
-        PermissionsInfo permissions, string? pluginType)
+        PermissionsInfo permissions, string? pluginType, TableAction? restore = null)
     {
         var kinds = content.Split(',', StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
         var canTemplate = permissions.Has("Datastore.AllocateTemplate");
@@ -73,11 +74,13 @@ public static class StorageTabs
         Add("summary", "GuestTab_Summary", "IconList", true, () => Summary(api, node, storage));
         Add("graph", "StorageGraph_Tab", "IconSwitch", true, () => AppParts.Current.StorageGraph(api, node, storage));
         Add("backup", "GuestTab_Backup", "IconArchive", kinds.Contains("backup"),
-            () => Content(api, node, storage, "backup", BackupColumns, "StorageContent_BackupHint",
-                canDelete
-                    ? [BackupConfigAction(api, node), ..RestoreActions(api, node, storage, pluginType),
-                        ..DeleteActions(api, node, storage), PruneAction.Create(api, node, storage)]
-                    : [BackupConfigAction(api, node), ..RestoreActions(api, node, storage, pluginType)]));
+            () =>
+            {
+                List<TableAction> actions = [BackupConfigAction(api, node), ..RestoreActions(api, node, storage, pluginType)];
+                if (restore is not null) actions.Insert(0, restore);
+                if (canDelete) actions.AddRange([..DeleteActions(api, node, storage), PruneAction.Create(api, node, storage)]);
+                return Content(api, node, storage, "backup", BackupColumns, "StorageContent_BackupHint", actions);
+            });
         Add("iso", "StorageContent_Iso", "IconDownload", kinds.Contains("iso"),
             () => Content(api, node, storage, "iso", FileColumns, "StorageContent_IsoHint",
                 FileActions(api, node, storage, "iso", canTemplate, canDelete)));
@@ -171,7 +174,7 @@ public static class StorageTabs
         var fileName = UrlFileName(api, node);
         return new TableAction
         {
-            LabelKey = "StorageDownload_Button", IconKey = "IconExternal",
+            LabelKey = "StorageDownload_Button", IconKey = "IconDownload",
             Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("StorageDownload_Button"),
             [
                 new FormField { Key = "url", LabelKey = "StorageDownload_Url", Required = true },
@@ -223,32 +226,41 @@ public static class StorageTabs
         };
     }
 
-    /// <summary>ISO·CT 템플릿 — 올리기, URL 에서 받기, (템플릿은) 공식 템플릿 받기, 삭제.</summary>
+    /// <summary>ISO·CT 템플릿 — 받기·올리기와 삭제.</summary>
     private static IReadOnlyList<TableAction>? FileActions(ProxmoxApiClient api, string node, string storage,
         string content, bool canTemplate, bool canDelete)
     {
-        var actions = new List<TableAction>();
-        if (canTemplate)
+        List<TableAction> actions =
+        [
+            ..canTemplate ? DownloadActions(api, node, storage, content) : [],
+            ..canDelete ? DeleteActions(api, node, storage) : []
+        ];
+        return actions.Count > 0 ? actions : null;
+    }
+
+    /// <summary>올리기, URL 에서 받기, (템플릿은) 공식 템플릿·OCI 이미지 받기 — 만들기 마법사도 쓴다.</summary>
+    internal static IReadOnlyList<TableAction> DownloadActions(ProxmoxApiClient api, string node, string storage, string content)
+    {
+        var actions = new List<TableAction>
+        {
+            new()
+            {
+                LabelKey = "StorageUpload_Button", IconKey = "IconUpload",
+                Run = (_, owner) => AppParts.Current.UploadAsync(api, node, storage, content, owner)
+            },
+            DownloadUrlAction(api, node, storage, content)
+        };
+        if (content == "vztmpl")
         {
             actions.Add(new TableAction
             {
-                LabelKey = "StorageUpload_Button", IconKey = "IconDownload",
-                Run = (_, owner) => AppParts.Current.UploadAsync(api, node, storage, content, owner)
+                LabelKey = "StorageTemplates_Button", IconKey = "IconBox",
+                Run = (_, owner) => DownloadTemplateAsync(api, node, storage, owner)
             });
-            actions.Add(DownloadUrlAction(api, node, storage, content));
-            if (content == "vztmpl")
-            {
-                actions.Add(new TableAction
-                {
-                    LabelKey = "StorageTemplates_Button", IconKey = "IconBox",
-                    Run = (_, owner) => DownloadTemplateAsync(api, node, storage, owner)
-                });
-                actions.Add(OciPullAction.Create(api, node, storage));
-            }
+            actions.Add(OciPullAction.Create(api, node, storage));
         }
 
-        if (canDelete) actions.AddRange(DeleteActions(api, node, storage));
-        return actions.Count > 0 ? actions : null;
+        return actions;
     }
 
     /// <summary>Proxmox 가 제공하는 CT 템플릿 목록(aplinfo)에서 골라 저장소로 받는다.</summary>

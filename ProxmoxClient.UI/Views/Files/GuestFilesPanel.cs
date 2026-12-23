@@ -41,6 +41,7 @@ public partial class GuestFilesPanel : UserControl
     private bool _readsApproved;
     private bool _reapplyingSort; // 정렬을 다시 거는 동안의 Sorting 알림은 기억하지 않는다 // 에이전트 명령으로 읽는 것을 이 화면을 열 때 허락받았다(읽기는 쓰기 확인이 아니다)
 
+    private readonly Button _method; // 연결 방식 — 메뉴는 GuestFilesWindow 가 채운다
     private readonly Button _upButton = new();
     private readonly Button _refreshButton = new();
     private readonly Button _uploadButton = new();
@@ -62,10 +63,11 @@ public partial class GuestFilesPanel : UserControl
     private readonly Grid _body = new();
     private readonly ProgressBar _progress = new() { Maximum = 1, Width = 160, Height = 6, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _placeholder = new()
+    private readonly TextBlock _placeholderText = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Classes = { "subtle" } };
+    private readonly StackPanel _placeholder = new()
     {
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
-        TextAlignment = TextAlignment.Center, MaxWidth = 520, Margin = new Thickness(20), Classes = { "subtle" }, IsVisible = false
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        MaxWidth = 520, Margin = new Thickness(20), Spacing = 12, IsVisible = false
     };
     private readonly Border _guidance = new();
     private readonly TextBlock _guidanceTitle = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
@@ -83,8 +85,9 @@ public partial class GuestFilesPanel : UserControl
     private readonly MenuItem _menuRefresh = new();
     private readonly MenuItem _menuHidden = new();
 
-    public GuestFilesPanel()
+    public GuestFilesPanel(Button method)
     {
+        _method = method;
         BuildControls();
         Content = BuildLayout();
         AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Tunnel);
@@ -124,6 +127,7 @@ public partial class GuestFilesPanel : UserControl
 
     private async Task OpenAsync(Func<CancellationToken, Task<IGuestFileSystem>> open)
     {
+        _placeholder.IsVisible = _guidance.IsVisible = false;
         try
         {
             await RunAsync(Loc.T("GuestFiles_Connecting"), async ct =>
@@ -145,6 +149,23 @@ public partial class GuestFilesPanel : UserControl
         {
             _opening = null; // 실패·취소면 다음에 다시 연결
         }
+    }
+
+    /// <summary>연결을 끊고 목록을 비운다 — 연결 방식을 바꿀 때. 여는 중이었으면 그만두기를 기다린다.</summary>
+    public async Task DisconnectAsync()
+    {
+        _busy?.Cancel();
+        if (_opening is { } opening) await opening;
+        CancelLoads();
+        ++_listing; // 늦게 온 목록을 버린다
+        _files?.Dispose();
+        _files = null;
+        _rows.Clear();
+        _crumbs.Children.Clear();
+        _addressPath = null;
+        SetButtons(false);
+        _status.Text = string.Empty;
+        ShowPlaceholder(Loc.T("Guest2_FilesNotConnected"));
     }
 
     /// <summary>화면을 떠날 때 — 진행 중인 작업을 멈추고 연결을 정리한다.</summary>
@@ -176,7 +197,16 @@ public partial class GuestFilesPanel : UserControl
             return;
         }
 
-        if (_pathBox.IsVisible || _files is null) return;
+        if (_pathBox.IsVisible) return;
+
+        if (_files is null)
+        {
+            if (key != Key.F5) return;
+
+            e.Handled = true;
+            await RefreshAsync();
+            return;
+        }
 
         var ready = _busy is null;
         switch (key)
@@ -238,6 +268,7 @@ public partial class GuestFilesPanel : UserControl
         catch (Exception ex) when (ex is OperationCanceledException or WriteCancelledException)
         {
             _status.Text = Loc.T("GuestFiles_Cancelled");
+            if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesNotConnected"));
         }
         catch (Exception ex) when (IsExpected(ex))
         {
@@ -246,7 +277,7 @@ public partial class GuestFilesPanel : UserControl
             _status.Text = Loc.T("GuestFiles_Error", ex.Message);
             if (_files is null && ex is AgentExecBlockedException blocked)
                 ShowUnblockGuide(blocked.Family, blocked.ScriptCommand);
-            else if (_files is null) ShowPlaceholder(ex.Message);
+            else if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesConnectFailed", ex.Message));
         }
         finally
         {
@@ -275,14 +306,17 @@ public partial class GuestFilesPanel : UserControl
 
     private void SetButtons(bool enabled)
     {
-        foreach (var button in new[] { _upButton, _refreshButton, _uploadButton, _downloadButton, _newFolderButton, _renameButton, _deleteButton })
+        foreach (var button in new[] { _upButton, _uploadButton, _downloadButton, _newFolderButton, _renameButton, _deleteButton })
             button.IsEnabled = enabled;
+        // 연결하지 못했어도 다시 해 보고 방식을 바꿀 수 있게 둔다
+        _refreshButton.IsEnabled = enabled || _busy is null;
+        _method.IsEnabled = enabled || _files is null;
         _grid.IsEnabled = _cards.IsEnabled = enabled || _files is not null;
     }
 
     private void ShowPlaceholder(string text)
     {
-        _placeholder.Text = text;
+        _placeholderText.Text = text;
         _placeholder.IsVisible = true;
     }
 
@@ -326,7 +360,7 @@ public partial class GuestFilesPanel : UserControl
         ToolTip.SetTip(_hiddenButton, Loc.T("GuestFiles_ShowHidden"));
         _hiddenButton.IsCheckedChanged += (_, _) => OnToggleHidden();
 
-        _uploadButton.Margin = new Thickness(6, 0, 0, 0);
+        _uploadButton.Margin = new Thickness(PlatformInfo.IsDesktop ? 6 : 0, 0, 0, 0);
         IconAssist.SetIcon(_uploadButton, Icon("IconUpload"));
         ToolTip.SetTip(_uploadButton, Loc.T("GuestFiles_Upload"));
         _uploadButton.Click += async (_, _) => await UploadPickedAsync();
@@ -590,6 +624,9 @@ public partial class GuestFilesPanel : UserControl
             var dock = new DockPanel { Margin = new Thickness(8, 5) };
             DockPanel.SetDock(actions, Dock.Right);
             dock.Children.Add(actions);
+            DockPanel.SetDock(_method, Dock.Left);
+            _method.Margin = new Thickness(0, 0, 8, 0);
+            dock.Children.Add(_method);
             DockPanel.SetDock(navigation, Dock.Left);
             dock.Children.Add(navigation);
             dock.Children.Add(_addressBar);
@@ -597,6 +634,7 @@ public partial class GuestFilesPanel : UserControl
         }
         else
         {
+            navigation.Children.Add(_method);
             toolbar.Children.Add(navigation);
             toolbar.Children.Add(actions);
             var stack = new StackPanel { Spacing = 6, Children = { toolbar, _addressBar } };
@@ -646,6 +684,12 @@ public partial class GuestFilesPanel : UserControl
         _guidance.Child = guidancePanel;
         _guidanceCommands.IsReadOnly = true;
 
+        var retry = RetryButton();
+        retry.Margin = new Thickness(0);
+        retry.HorizontalAlignment = HorizontalAlignment.Center;
+        _placeholder.Children.Add(_placeholderText);
+        _placeholder.Children.Add(retry);
+
         _body.Children.Add(_grid);
         _body.Children.Add(_cards);
         _body.Children.Add(_placeholder);
@@ -674,11 +718,7 @@ public partial class GuestFilesPanel : UserControl
     {
         var button = new Button { Content = Loc.T("GuestFiles_Retry"), Margin = new Thickness(8, 0, 0, 0), Classes = { "accent" } };
         IconAssist.SetIcon(button, Icon("IconRefresh"));
-        button.Click += async (_, _) =>
-        {
-            _guidance.IsVisible = false;
-            await ShowAsync();
-        };
+        button.Click += async (_, _) => await ShowAsync();
         return button;
     }
 

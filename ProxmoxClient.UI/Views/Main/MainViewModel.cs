@@ -474,7 +474,7 @@ public sealed record UsageBar(double? Percent, string Text)
 {
     public static UsageBar Empty { get; } = new(null, "-");
 
-    /// <summary>"1.2 GB / 4 GB". 사용량을 모르면 크기만 보인다 — 0 으로 그리면 비어 있는 것처럼 보인다.</summary>
+    /// <summary>"1.2 GiB / 4 GiB". 사용량을 모르면 크기만 보인다 — 0 으로 그리면 비어 있는 것처럼 보인다.</summary>
     public static UsageBar Of(long used, long total, bool known = true)
     {
         return known

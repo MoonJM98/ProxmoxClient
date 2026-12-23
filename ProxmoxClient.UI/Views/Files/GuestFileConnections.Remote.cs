@@ -36,7 +36,8 @@ internal sealed partial class GuestFileConnections
         var current = connection.RemoteFor(transport);
         if (!configure && current.IsComplete(transport)) return true;
 
-        var detection = await DetectAsync(transport);
+        RemoteDetection detection;
+        using (AppServices.Dialogs.ShowBusy(Loc.T("Guest2_FilesDetecting"))) detection = await DetectAsync(transport);
         var entered = await RemoteConnectionForm.ShowAsync(null, transport, guest.Name, current, detection);
         if (entered is not var (settings, password)) return false;
 

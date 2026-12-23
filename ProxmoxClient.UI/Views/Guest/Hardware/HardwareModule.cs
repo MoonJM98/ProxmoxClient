@@ -21,13 +21,13 @@ internal static class HardwareModule
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct", "GuestHardware_All", "IconBox",
             ctx => new HardwareView(ctx.Api, ctx.Ct)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("vm-quick", "GuestHardware_Quick", "IconBox",
-            ctx => new HardwareTab(ctx.Api, ctx.Vm)));
+            ctx => new HardwareTab(ctx.Session, ctx.Vm)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct-quick", "GuestHardware_Quick", "IconBox",
-            ctx => new HardwareTab(ctx.Api, ctx.Ct)));
+            ctx => new HardwareTab(ctx.Session, ctx.Ct)));
         // 하위 탭 줄(WPF GuestNavigator 의 "hardware" 칸과 같은 모양)
         PreviewRegistry.Add("guest-hardware", new PreviewTab("vm-tabs", "GuestTab_Hardware", "IconBox",
-            ctx => HardwareSubTabs.For(ctx.Api, ctx.Vm)));
+            ctx => HardwareSubTabs.For(ctx.Session, ctx.Vm)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct-tabs", "GuestTab_Hardware", "IconBox",
-            ctx => HardwareSubTabs.For(ctx.Api, ctx.Ct)));
+            ctx => HardwareSubTabs.For(ctx.Session, ctx.Ct)));
     }
 }

@@ -101,7 +101,7 @@ CONTENT = {
         _backup('nas:backup/vzdump-qemu-102-2026_11_02-02_00_00.vma.zst', 102, 'vma.zst', 1_220_000_000, 3),
     ],
     ('pbs-main', 'backup'): [
-        _backup('pbs-main:backup/vm/100/2026-11-03T02:00:00Z', 100, 'pbs-ct', 3_412_000_000, 2.1,
+        _backup('pbs-main:backup/vm/100/2026-11-03T02:00:00Z', 100, 'pbs-vm', 3_412_000_000, 2.1,
                 notes='PBS 스냅샷'),
         _backup('pbs-main:backup/ct/200/2026-11-04T02:00:00Z', 200, 'pbs-ct', 512_000_000, 1),
     ],

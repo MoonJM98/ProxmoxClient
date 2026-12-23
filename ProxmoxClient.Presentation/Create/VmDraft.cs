@@ -1,4 +1,5 @@
 using System.Globalization;
+using ProxmoxClient.Presentation.Guest;
 
 namespace ProxmoxClient.Presentation.Create;
 
@@ -189,7 +190,7 @@ internal sealed class VmDraft
         if (OnBoot) p["onboot"] = "1";
         Put("startup", string.Join(',', new[] { ("order", StartupOrder), ("up", StartupUp), ("down", StartupDown) }
             .Where(s => s.Item2.Trim().Length > 0).Select(s => $"{s.Item1}={s.Item2.Trim()}")));
-        Put("tags", string.Join(';', Tags.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)));
+        Put("tags", string.Join(';', GuestTags.Split(Tags)));
         if (VirtioDrivers) p["ide0"] = $"{VirtioIso},media=cdrom";
         AddSystem(p, formatOf);
         foreach (var disk in Disks) p[disk.Slot] = DiskValue(disk, formatOf);

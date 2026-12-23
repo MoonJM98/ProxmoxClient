@@ -3,22 +3,32 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Create;
 
-/// <summary>마법사 한 단계 — 제목, 화면 그리기, 다음으로 넘어가기 전 검사, 처음 열 때 할 일.</summary>
+/// <summary>마법사 한 단계 — 제목, 화면 그리기, 다음으로 넘어가기 전 검사, 처음 열 때 할 일, 확인 단계에 보일 요약.</summary>
 internal sealed class WizardStep
 {
     public required string TitleKey { get; init; }
     public required Action<WizardPage> Build { get; init; }
 
+    /// <summary>검사하기 전에 서버에 물어볼 것(번호가 비어 있는지).</summary>
+    public Func<Task>? Prepare { get; init; }
+
     /// <summary>문제가 있으면 보여 줄 문구(null 이면 통과).</summary>
     public Func<string?>? Validate { get; init; }
+
+    /// <summary>이 단계에서 고른 내용 — 확인 단계가 보인다.</summary>
+    public Func<string>? Summary { get; init; }
 
     /// <summary>단계를 열 때마다 — 웹 UI 처럼 처음 열 때의 OS 로 기본값을 정하는 단계가 쓴다.</summary>
     public Action? OnShown { get; init; }
@@ -27,47 +37,47 @@ internal sealed class WizardStep
 /// <summary>
 ///     웹 UI 와 같은 단계별 만들기 화면(앱 화면 스택의 한 페이지). 위쪽에 단계 표시, 가운데 입력(스크롤),
 ///     아래 이전·다음·만들기. 폭 412px 에서도 한 열로 쌓여 잘리지 않는다.
-///     마지막 단계에서 <c>finish</c> 를 실행하고, 성공하면 페이지를 닫고 결과를 알린다(실패 문구는 상태 줄에 남긴다).
+///     마지막 단계에서 <c>finish</c> 를 실행하고, 성공하면 만든 게스트의 화면을 연다(실패 문구는 상태 줄에 남긴다).
 ///     만들기 요청은 평소 통신 경로(WriteConfirmation)를 거치므로 서버로 보내기 전에 사용자 확인을 받는다.
 /// </summary>
 internal sealed class WizardView : UserControl
 {
     private readonly string _title;
+    private readonly ServerSession _session;
     private readonly IReadOnlyList<WizardStep> _steps;
-    private readonly Func<Task<string>> _finish;
+    private readonly Func<Task<PveResource>> _finish;
     private readonly TextBlock _stepCount = new() { Classes = { "subtle" }, FontSize = 13 };
     private readonly TextBlock _stepTitle = new() { Classes = { "headline" }, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal }; // 단계는 한 줄(넘치면 옆으로 민다)
     private readonly ScrollViewer _scroll;
-    private readonly StackPanel _page;
-    private readonly TextBlock _status = new()
-    {
-        Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false
-    };
+    private readonly StackPanel _page = new() { Margin = new Thickness(16, 0, 16, 16) };
+    private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
+    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly CheckBox _advanced = new() { Content = Loc.T("FormDialog_Advanced") };
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
-    private readonly Button _next = new() { Content = Loc.T("Wizard_Next") };
-    private readonly Button _create;
+    private readonly Button _next = new() { Content = Loc.T("Wizard_Next"), Classes = { "accent" } };
+    private readonly Button _create = new() { Content = Loc.T("Wizard_Finish"), Classes = { "accent" } };
     private readonly Button _cancel = new() { Content = Loc.T("AppSettingsWindow_13") };
+    private Page? _host;
+    private bool _changed;
+    private bool _showsProblem;
     private bool _busy;
     private int _current = -1;
     private int _reached;
 
-    public WizardView(string title, IReadOnlyList<WizardStep> steps, Func<Task<string>> finish, Func<Task> load)
+    public WizardView(ServerSession session, string title, IReadOnlyList<WizardStep> steps, Func<Task> load, Func<Task<PveResource>> finish)
     {
+        _session = session;
         _title = title;
         _steps = steps;
         _finish = finish;
 
-        _page = new StackPanel { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(16, 0, 16, 16) };
         _scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = _page
+            // 넓은 화면에서도 칸이 늘어지지 않게 — 왼쪽 끝은 단계 표시와 맞춘다
+            Content = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MaxWidth = 720 } }, Children = { _page } }
         };
-        _create = ActionBar.IconButton(Loc.T("Wizard_Finish"), "IconPlus", this);
-        _create.Classes.Add("accent");
-        _next.Classes.Add("accent");
 
         var header = new StackPanel { Spacing = 6, Margin = new Thickness(16, 12, 16, 8) };
         header.Children.Add(_stepCount);
@@ -91,23 +101,17 @@ internal sealed class WizardView : UserControl
         footer.Children.Add(_status);
         footer.Children.Add(buttons);
 
-        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
-        Grid.SetRow(header, 0);
-        Grid.SetRow(_scroll, 1);
-        Grid.SetRow(footer, 2);
-        grid.Children.Add(header);
-        grid.Children.Add(_scroll);
-        grid.Children.Add(footer);
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Children = { header, _progress, _scroll, footer } };
+        Grid.SetRow(_progress, 1);
+        Grid.SetRow(_scroll, 2);
+        Grid.SetRow(footer, 3);
         Content = grid;
 
         _back.Click += (_, _) =>
         {
             if (!_busy && _current > 0) ShowStep(_current - 1);
         };
-        _next.Click += (_, _) =>
-        {
-            if (!_busy && _current < _steps.Count - 1 && CanLeave()) ShowStep(_current + 1);
-        };
+        _next.Click += async (_, _) => await GoAsync(_current + 1);
         _create.Click += async (_, _) => await FinishAsync();
         _cancel.Click += (_, _) =>
         {
@@ -118,16 +122,40 @@ internal sealed class WizardView : UserControl
             if (_current >= 0) Rebuild();
         };
 
-        SetBusy(true);
-        SetStatus(Loc.T("Hw_Loading"));
-        // 첫 단계가 뜨기 전 빈 화면 대신 진행 표시(목록을 읽는 동안)
-        _page.Children.Add(new ProgressBar { IsIndeterminate = true, Margin = new Thickness(16, 24), MinHeight = 4 });
-        _ = StartAsync(load);
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_host is not null) return;
+
+            _host = this.FindLogicalAncestorOfType<Page>()!;
+            _host.Navigating += AskBeforeLeavingAsync;
+        };
+
+        _ = LoadAsync(load);
     }
 
-    /// <summary>처음 열 때 — 노드 목록 등을 읽은 뒤 첫 단계를 보인다(읽는 동안 입력을 막는다).</summary>
-    private async Task StartAsync(Func<Task> load)
+    /// <summary>값을 고쳤다 — 이제부터 나갈 때 버릴지 묻는다. 상태 줄에 남은 문제는 지운다(칸 아래의 문제는 칸이 고친다).</summary>
+    public void OnEdited()
     {
+        _changed = true;
+        if (_showsProblem) SetStatus(string.Empty);
+    }
+
+    /// <summary>단계마다 고른 내용(제목, 요약).</summary>
+    public IEnumerable<(string Label, string Value)> Summaries =>
+        _steps.Where(step => step.Summary is not null).Select(step => (Loc.T(step.TitleKey), step.Summary!()));
+
+    /// <summary>취소 단추·←·기기의 뒤로 가기·밀기가 모두 여기를 거친다. 위에 다른 화면이 뜨거나 서버와 끊길 때는 묻지 않는다.</summary>
+    private async Task AskBeforeLeavingAsync(NavigatingFromEventArgs e)
+    {
+        if (e.NavigationType == NavigationType.Pop && _changed)
+            e.Cancel = !await AppServices.Dialogs.ConfirmAsync(_title, Loc.T("Guest2_DiscardText"), Loc.T("Guest2_Discard"), destructive: true);
+    }
+
+    /// <summary>고를 목록을 읽는다(처음 열 때·노드를 바꿀 때) — 그동안 입력을 막는다.</summary>
+    public async Task LoadAsync(Func<Task> load)
+    {
+        SetBusy(true);
+        SetStatus(Loc.T("Hw_Loading"));
         string? problem = null;
         try
         {
@@ -140,8 +168,9 @@ internal sealed class WizardView : UserControl
         }
 
         SetBusy(false);
-        ShowStep(0);
-        if (problem is not null) SetStatus(problem);
+        if (_current < 0) ShowStep(0);
+        else Rebuild();
+        SetStatus(problem ?? string.Empty, isProblem: problem is not null);
     }
 
     /// <summary>지금 보이는 단계의 제목 키(아직 첫 단계 전이면 null).</summary>
@@ -157,16 +186,17 @@ internal sealed class WizardView : UserControl
         _scroll.Offset = offset;
     }
 
-    public void SetStatus(string text)
+    public void SetStatus(string text, bool isProblem = false)
     {
         _status.Text = text;
         _status.IsVisible = text.Length > 0;
+        _showsProblem = isProblem;
+        if (isProblem) _status.Foreground = HardwareInput.Brush("DangerBrush");
+        else _status.ClearValue(TextBlock.ForegroundProperty);
     }
 
-    /// <summary>
-    ///     노드 목록을 다시 읽거나 만드는 동안 — 입력·단계 이동을 막는다(끝나기 전 값이 섞이지 않게).
-    /// </summary>
-    public void SetBusy(bool busy)
+    /// <summary>목록을 읽거나 만드는 동안 — 입력·단계 이동을 막는다(끝나기 전 값이 섞이지 않게).</summary>
+    private void SetBusy(bool busy)
     {
         _busy = busy;
         UpdateChrome();
@@ -182,16 +212,26 @@ internal sealed class WizardView : UserControl
         UpdateChrome();
     }
 
-    private void Render()
+    private void Render(bool showProblems = false)
     {
         _page.Children.Clear();
-        _steps[_current].Build(new WizardPage(_page, _advanced.IsChecked == true, this));
+        _steps[_current].Build(new WizardPage(_page, _advanced.IsChecked == true, showProblems, this));
+    }
+
+    /// <summary>칸마다 문제를 보이고 첫 칸으로 옮긴다. 아래 상태 줄에도 남긴다(누른 단추 옆이라 먼저 보인다).</summary>
+    private void ShowProblem(string problem)
+    {
+        Render(showProblems: true);
+        SetStatus(problem, isProblem: true);
+        if (_page.Children.OfType<HardwareInput.Row>().FirstOrDefault(row => row.Problem is not null) is { } first)
+            Dispatcher.UIThread.Post(() => first.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     /// <summary>단계 표시·단추 상태를 맞춘다 — 지나온 단계만 눌러 돌아갈 수 있다.</summary>
     private void UpdateChrome()
     {
         var idle = !_busy;
+        _progress.Opacity = idle ? 0 : 1;
         _chips.Children.Clear();
         if (_current < 0)
         {
@@ -217,9 +257,10 @@ internal sealed class WizardView : UserControl
             if (current)
             {
                 chip.Classes.Add("accent");
+                Dispatcher.UIThread.Post(() => chip.BringIntoView(), DispatcherPriority.Loaded); // 좁은 화면은 단계 줄이 넘친다
             }
 
-            chip.Click += (_, _) => OnChipClicked(index);
+            chip.Click += async (_, _) => await GoAsync(index);
             _chips.Children.Add(chip);
         }
 
@@ -233,57 +274,78 @@ internal sealed class WizardView : UserControl
         _advanced.IsEnabled = idle;
     }
 
-    private void OnChipClicked(int target)
+    /// <summary>단계를 옮긴다 — 앞으로 갈 때는 검사를 거친다(지나온 단계 다음까지만 갈 수 있다).</summary>
+    private async Task GoAsync(int target)
     {
         if (_busy || target == _current) return;
-        // 아직 거치지 않은 단계로는 건너뛸 수 없다(앞 단계 검사를 거쳐야 한다)
-        if (target > _reached || target > _current && !CanLeave()) return;
-        ShowStep(target);
+        if (target < _current || await PrepareAsync() && CheckBefore(target)) ShowStep(target);
     }
 
-    private bool CanLeave()
+    private async Task<bool> PrepareAsync()
     {
-        if (_steps[_current].Validate?.Invoke() is not { } problem) return true;
-        SetStatus(problem);
-        return false;
+        if (_steps[_current].Prepare is not { } prepare) return true;
+
+        _busy = true; // 묻는 동안 두 번 누르지 않게(잠깐이라 화면은 잠그지 않는다)
+        try
+        {
+            await prepare();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ErrorText.Describe(ex), isProblem: true);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    /// <summary>모든 단계를 다시 검사한 뒤 만든다 — 문제가 있는 단계로 옮겨 문구를 보인다.</summary>
+    /// <summary>앞 단계를 모두 검사한다(되돌아가 고친 값도 있다) — 문제가 있으면 그 단계로 옮겨 보인다.</summary>
+    private bool CheckBefore(int end)
+    {
+        for (var i = 0; i < end; i++)
+        {
+            if (_steps[i].Validate?.Invoke() is not { } problem) continue;
+
+            if (i != _current) ShowStep(i);
+            ShowProblem(problem);
+            return false;
+        }
+
+        return true;
+    }
+
     private async Task FinishAsync()
     {
-        if (_busy) return;
-        for (var i = 0; i < _steps.Count; i++)
-            if (_steps[i].Validate?.Invoke() is { } problem)
-            {
-                ShowStep(i);
-                SetStatus(problem);
-                return;
-            }
+        if (_busy || !CheckBefore(_steps.Count)) return;
 
         SetBusy(true);
         SetStatus(Loc.T("Wizard_Creating"));
-        string result;
+        _changed = false; // 보낸 뒤에는 나가도 잃을 것이 없다 — 결과는 작업 알림이 알린다
+        PveResource guest;
         try
         {
             // 이름만 알린다 — 확인 창은 POST 직전에 WriteConfirmation 이 띄운다(여기서 미리 확인으로 넘기지 않는다)
             using var flow = WriteConfirmation.Begin(_title);
-            result = await _finish();
-        }
-        catch (WriteCancelledException)
-        {
-            SetBusy(false);
-            SetStatus(string.Empty);
-            return;
+            guest = await _finish();
         }
         catch (Exception ex)
         {
-            Trace.TraceWarning($"[만들기] 실패: {ex.Message}");
+            _changed = true;
             SetBusy(false);
-            SetStatus(Loc.T("Wizard_Failed", ErrorText.Describe(ex)));
+            SetStatus(string.Empty);
+            if (ex is WriteCancelledException) return;
+
+            Trace.TraceWarning($"[만들기] 실패: {ex.Message}");
+            SetStatus(Loc.T("Wizard_Failed", ErrorText.Describe(ex)), isProblem: true);
             return;
         }
 
+        if (AppServices.Navigator.CurrentPage != _host) return; // 만드는 동안 다른 화면으로 나갔다
+
         await AppServices.Navigator.PopAsync();
-        await AppServices.Dialogs.AlertAsync(_title, result);
+        await CreateModule.OpenGuestAsync(_session, guest);
     }
 }

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Files;
@@ -60,10 +61,15 @@ public partial class GuestFilesPanel
         }
     }
 
-    /// <summary>새로 고침 — 보이는 목록은 그대로 두고 게스트에서 다시 읽어 바뀐 줄만 반영한다.</summary>
+    /// <summary>새로 고침 — 보이는 목록은 그대로 두고 게스트에서 다시 읽어 바뀐 줄만 반영한다. 연결하지 못했으면 다시 연결한다.</summary>
     private async Task RefreshAsync()
     {
-        if (_files is not { } files || _busy is not null) return;
+        if (_busy is not null) return;
+        if (_files is not { } files)
+        {
+            await ShowAsync();
+            return;
+        }
 
         await RevalidateAsync(files, _current, ++_listing);
     }
@@ -177,9 +183,10 @@ public partial class GuestFilesPanel
 
         _status.Foreground = Brush("BrushDim");
         var hidden = entries.Count - sorted.Count;
+        // 손가락 화면에는 끌어다 놓기가 없다
         _status.Text = hidden > 0
-            ? Loc.T("GuestFiles_CountHidden", sorted.Count, hidden)
-            : Loc.T("GuestFiles_Count", sorted.Count);
+            ? Loc.T(PlatformInfo.IsTouch ? "Guest2_FilesCountHidden" : "GuestFiles_CountHidden", sorted.Count, hidden)
+            : Loc.T(PlatformInfo.IsTouch ? "Guest2_FilesCount" : "GuestFiles_Count", sorted.Count);
     }
 
     /// <summary>바뀐 줄만 고친다(없어진 줄 빼기, 바뀐 줄 바꾸기, 새 줄 끼우기) — 너무 많이 바뀌었으면 false.</summary>

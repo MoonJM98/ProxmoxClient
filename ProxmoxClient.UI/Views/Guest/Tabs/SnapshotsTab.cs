@@ -12,26 +12,31 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
-///     게스트 스냅숏 탭 — 목록(설명 편집·롤백·삭제)과 아래의 새 스냅숏 칸. 되돌리기·삭제는 확인 후 작업으로 돈다.
+///     게스트 스냅숏 탭 — 이어진 순서대로 들여쓴 목록(설명 편집·되돌리기·삭제)과 아래의 새 스냅숏 칸.
 /// </summary>
 public sealed class SnapshotsTab : UserControl
 {
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "name", HeaderKey = "MainWindow_40", Width = 160 },
-        new() { Key = "created", HeaderKey = "SnapshotDialog_02", Width = 170 },
-        new() { Key = "ram", HeaderKey = "SnapshotDialog_03", Width = 90, Format = TableFormats.Flag },
-        new() { Key = "description", HeaderKey = "FirewallWindow_13", Width = 0 }
+        new() { Key = "tree", HeaderKey = "MainWindow_40", Width = 200 },
+        new() { Key = "created", HeaderKey = "SnapshotDialog_02", Width = 170, Mobile = MobileColumn.Summary },
+        new() { Key = "ram", HeaderKey = "Common_Memory", Width = 90, Mobile = MobileColumn.Summary },
+        new() { Key = "description", HeaderKey = "FirewallWindow_13", Width = 0, Mobile = MobileColumn.Summary }
     ];
+
+    /// <summary>자동 스냅숏처럼 길게 이어지면 이름이 오른쪽으로 밀려난다 — 이 깊이까지만 들여쓴다.</summary>
+    private const int MaxIndent = 8;
 
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
     private readonly TableTab _table;
-    private readonly TextBox _newName = new() { PlaceholderText = Loc.T("Snapshot_Name") };
-    private readonly TextBox _newDescription = new() { PlaceholderText = Loc.T("FirewallWindow_13") };
+    private readonly TextBox _newName = new();
+    private readonly TextBox _newDescription = new();
     private readonly CheckBox _includeRam = new() { Content = Loc.T("SnapshotDialog_09") };
     private readonly Button _create;
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 8, 16, 10) };
+    private HashSet<string> _names = [];
+    private string _suggested = string.Empty;
 
     public SnapshotsTab(ProxmoxApiClient api, PveResource guest)
     {
@@ -54,28 +59,30 @@ public sealed class SnapshotsTab : UserControl
             },
             new TableAction
             {
-                LabelKey = "SnapshotDialog_04", IconKey = "IconUndo", NeedsSelection = true,
+                LabelKey = "Snapshot_Rollback", IconKey = "IconUndo", NeedsSelection = true,
                 Run = RollbackAsync
             },
             new TableAction
             {
-                LabelKey = "SnapshotDialog_05", IconKey = "IconTrash", NeedsSelection = true,
-                Confirm = row => Loc.T("SnapshotDialog_M06", FormHelpers.Value(row!, "name")),
-                Run = (row, _) => row is null
-                    ? Task.FromResult<string?>(null)
-                    : RunSnapshotAsync(() => _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId,
-                        FormHelpers.Value(row, "name")), Loc.T("SnapshotDialog_ActionDelete", FormHelpers.Value(row, "name")))
+                LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                Confirm = row => Loc.T("Snapshot_DeleteText", row!["name"]),
+                Run = (row, _) => RunSnapshotAsync(() => _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["name"]),
+                    Loc.T("Snapshot_Deleting", row!["name"]))
             }
         ]);
 
         _create = ActionBar.IconButton(Loc.T("SnapshotDialog_08"), "IconCamera", this);
         _create.Classes.Add("accent");
-        _create.Click += async (_, _) => await CreateAsync();
+        _create.Click += async (_, _) => await CreateFromCardAsync();
 
         // RAM 상태 저장은 VM 만(컨테이너 스냅숏에는 없다). VM 도 꺼져 있으면 저장할 메모리가 없다 — 켜져 있을 때만 고른다
         _includeRam.IsVisible = _guest.Kind == ResourceKind.Qemu;
         _includeRam.IsEnabled = false;
-        AttachedToVisualTree += async (_, _) => await UpdateRamOptionAsync();
+        AttachedToVisualTree += async (_, _) =>
+        {
+            FillName();
+            await UpdateRamOptionAsync();
+        };
 
         var form = new StackPanel
         {
@@ -109,18 +116,53 @@ public sealed class SnapshotsTab : UserControl
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync()
     {
         var snapshots = await _api.GetSnapshotsAsync(_guest.Node, _guest.Kind, _guest.VmId);
-        // "current" 는 현재 상태를 나타내는 가상 항목 — 되돌리거나 지울 수 없다
-        var rows = snapshots.Where(s => s.Name != "current")
+        _names = snapshots.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        return Tree(snapshots)
             .Select(s => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["name"] = s.Name,
-                ["created"] = s.SnapTimeUtc is { } time ? Format.LocalTime(time) : "-",
-                ["ram"] = s.HasRam ? TableFormats.CheckValue : string.Empty,
-                ["description"] = s.Description ?? string.Empty
+                ["tree"] = s.Label,
+                ["name"] = s.Snapshot.Name,
+                ["created"] = s.Snapshot.SnapTimeUtc is { } time ? Format.LocalTime(time) : "-",
+                ["ram"] = s.Snapshot.HasRam ? Loc.T("SnapshotDialog_03") : string.Empty,
+                ["description"] = s.Snapshot.Description?.Trim() ?? string.Empty
             })
             .ToList();
-        _status.Text = rows.Count == 0 ? Loc.T("SnapshotDialog_Empty") : string.Empty;
-        return rows;
+    }
+
+    /// <summary>
+    ///     부모 바로 아래에 자식을 들여써 이어진 순서를 보인다. "current" 는 현재 상태를 나타내는 가상 항목이라,
+    ///     그 부모(지금 상태가 이어진 스냅숏)에 '지금' 을 붙인다. 부모가 목록에 없으면 맨 바깥에 둔다(웹 UI 와 같음).
+    /// </summary>
+    private static IEnumerable<(PveSnapshot Snapshot, string Label)> Tree(IReadOnlyList<PveSnapshot> snapshots)
+    {
+        var now = snapshots.FirstOrDefault(s => s.Name == "current")?.Parent;
+        var children = snapshots.Where(s => s.Name != "current").OrderBy(s => s.SnapTimeUtc)
+            .ToLookup(s => snapshots.Any(p => p.Name == s.Parent) ? s.Parent : null);
+        return Below(null, 0);
+
+        IEnumerable<(PveSnapshot, string)> Below(string? parent, int depth)
+        {
+            var indent = depth == 0 ? string.Empty : new string(' ', 4 * (Math.Min(depth, MaxIndent) - 1)) + "└ ";
+            foreach (var snapshot in children[parent])
+            {
+                yield return (snapshot, indent + (snapshot.Name == now ? Loc.T("Guest2_SnapshotNow", snapshot.Name) : snapshot.Name));
+                foreach (var child in Below(snapshot.Name, depth + 1)) yield return child;
+            }
+        }
+    }
+
+    private string SuggestName()
+    {
+        var name = $"snap-{DateTime.Now:yyyyMMdd-HHmm}";
+        return _names.Contains(name) ? $"{name}-{DateTime.Now:ss}" : name;
+    }
+
+    /// <summary>직접 고친 이름은 두고, 아니면 지금 시각으로 채운다.</summary>
+    private void FillName()
+    {
+        if (_newName.Text is { Length: > 0 } name && name != _suggested) return;
+
+        _newName.Text = _suggested = SuggestName();
     }
 
     private async Task UpdateRamOptionAsync()
@@ -143,39 +185,40 @@ public sealed class SnapshotsTab : UserControl
     }
 
     /// <summary>
-    ///     스냅숏으로 되돌린다 — 경고와 함께 "되돌린 뒤 시작" 을 고르게 한다(start=1, 7.2+).
+    ///     스냅숏으로 되돌린다 — 경고와 함께 "되돌린 뒤 시작" 을 고르게 한다(start=1, 7.2+). 켜져 있던 게스트는 다시 켜는 것이 기본이다.
     ///     RAM 을 담은 VM 스냅숏은 서버가 알아서 켜므로 그 칸을 두지 않는다.
     /// </summary>
     private async Task<string?> RollbackAsync(IReadOnlyDictionary<string, string>? row, object? owner)
     {
         if (row is null) return null;
 
-        var name = FormHelpers.Value(row, "name");
+        var name = row["name"];
+        var warning = Loc.T("Snapshot_RollbackText", name, $"{_guest.VmId} {_guest.Name}");
         var canStart = _api.Supports(Core.Api.Versioning.PveApiVersion.Parse(ProxmoxApiClient.RollbackStartSince))
-                       && FormHelpers.Value(row, "ram").Length == 0;
+                       && row["ram"].Length == 0;
         var start = false;
         if (canStart)
         {
-            // 확인 창 대신 같은 경고를 안내로 단 입력 창 — 확인을 누르면 되돌린다
-            var values = await FormDialog.ShowAsync(Loc.T("SnapshotDialog_ActionRollback", name),
+            var values = await FormDialog.ShowAsync(Loc.T("Snapshot_RollbackTitle"),
             [
+                new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Section, Hint = warning },
                 new FormField
                 {
-                    Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = "0",
-                    Hint = Loc.T("SnapshotDialog_M03", name)
+                    Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = _guest.IsRunning ? "1" : "0"
                 }
             ]);
             if (values is null) return null;
 
-            start = values.GetValueOrDefault("start") == "1";
+            start = values["start"] == "1";
         }
-        else if (!await Ask.ConfirmAsync(Loc.T("SnapshotDialog_M03", name), Loc.T("SnapshotDialog_04")))
+        else if (!await Ask.ConfirmAsync(warning, Loc.T("Snapshot_RollbackTitle"), destructive: true))
         {
             return null;
         }
 
-        return await RunSnapshotAsync(() => _api.RollbackSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId,
-            name, start), Loc.T("SnapshotDialog_ActionRollback", name));
+        var label = Loc.T("Snapshot_RollingBack", name);
+        using var flow = WriteConfirmation.Begin(label, confirmed: true);
+        return await RunSnapshotAsync(() => _api.RollbackSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name, start), label);
     }
 
     /// <summary>설명(메모)만 바꾼다 — 스냅숏 내용은 그대로라 작업 없이 바로 끝난다.</summary>
@@ -183,13 +226,13 @@ public sealed class SnapshotsTab : UserControl
     {
         if (row is null) return null;
 
-        var name = FormHelpers.Value(row, "name");
+        var name = row["name"];
         var values = await FormDialog.ShowAsync(Loc.T("SnapshotDialog_EditNoteTitle", name),
         [
             new FormField
             {
                 Key = "description", LabelKey = "FirewallWindow_13", Kind = FormFieldKind.Multiline,
-                Initial = FormHelpers.Value(row, "description"), CanLoadFile = false
+                Initial = row["description"], CanLoadFile = false
             }
         ]);
         if (values is null) return null;
@@ -203,84 +246,71 @@ public sealed class SnapshotsTab : UserControl
     private async Task<string?> RunSnapshotAsync(Func<Task<string>> start, string label)
     {
         var upid = await start();
-        if (upid.Length == 0) return Loc.T("SnapshotDialog_Done", label);
-
-        var task = await _api.WaitTaskAsync(upid);
-        return task.IsOk ? Loc.T("SnapshotDialog_Done", label) : Loc.T("SnapshotDialog_Failed", label, task.Status);
+        _status.Text = Loc.T("SnapshotDialog_Running", label);
+        try
+        {
+            var task = await _api.WaitTaskAsync(upid);
+            return task.IsOk ? Loc.T("SnapshotDialog_Done", label) : Loc.T("SnapshotDialog_Failed", label, task.Status);
+        }
+        finally
+        {
+            _status.Text = string.Empty;
+        }
     }
 
-    /// <summary>휴대폰: 이름·설명·RAM 을 입력 창으로 받아 만든다(데스크톱의 아래 입력 칸과 같은 검사·같은 흐름).</summary>
+    /// <summary>휴대폰: 이름·설명·RAM 을 입력 창으로 받아 만든다.</summary>
     private async Task<string?> CreateFromFormAsync()
     {
         await UpdateRamOptionAsync();
         var fields = new List<FormField>
         {
-            new() { Key = "name", LabelKey = "MainWindow_40", Required = true, Trim = true },
-            new() { Key = "description", LabelKey = "FirewallWindow_13" }
+            new() { Key = "name", LabelKey = "MainWindow_40", Required = true, Trim = true, Initial = SuggestName() },
+            new() { Key = "description", LabelKey = "FirewallWindow_13", Trim = true }
         };
         if (_includeRam.IsVisible && _includeRam.IsEnabled)
             fields.Add(new FormField { Key = "ram", LabelKey = "SnapshotDialog_09", Kind = FormFieldKind.Bool, Initial = "0" });
         var values = await FormDialog.ShowAsync(Loc.T("SnapshotDialog_06"), fields,
-            v => GuestInputChecks.IsSnapshotName(v.GetValueOrDefault("name") ?? string.Empty)
-                ? null
-                : Loc.T("Snapshot_NameRules", GuestInputChecks.SnapshotNameMax));
-        if (values is null) return null;
-
-        _newName.Text = values.GetValueOrDefault("name");
-        _newDescription.Text = values.GetValueOrDefault("description");
-        _includeRam.IsChecked = values.GetValueOrDefault("ram") == "1";
-        await CreateAsync();
-        return null; // 결과는 CreateAsync 가 아래 상태 줄에 쓰고 목록을 다시 읽는다
+            v => GuestInputChecks.IsSnapshotName(v["name"]) ? null : Loc.T("Snapshot_NameInvalid"));
+        return values is null ? null : await CreateAsync(values["name"], values["description"], values.GetValueOrDefault("ram") == "1");
     }
 
-    private async Task CreateAsync()
+    /// <summary>PC: 아래의 새 스냅숏 칸으로 만든다.</summary>
+    private async Task CreateFromCardAsync()
     {
         var name = _newName.Text?.Trim() ?? string.Empty;
-        if (name.Length == 0 || name.Contains(' '))
-        {
-            await Ask.InfoAsync(Loc.T("SnapshotDialog_M01"), Loc.T("ProfileDialog_M08"));
-            return;
-        }
-
-        // pve-snapshot-name: 글자로 시작, 글자·숫자·_·- 만, 2~40자
         if (!GuestInputChecks.IsSnapshotName(name))
         {
-            await Ask.InfoAsync(Loc.T("Snapshot_NameRules", GuestInputChecks.SnapshotNameMax),
-                Loc.T("ProfileDialog_M08"));
+            await Ask.InfoAsync(Loc.T("Snapshot_NameInvalid"), Loc.T("ProfileDialog_M08"));
             return;
         }
 
-        var label = Loc.T("SnapshotDialog_ActionCreate", name);
-        var description = _newDescription.Text?.Trim();
         _create.IsEnabled = false;
         try
         {
-            using (WriteConfirmation.Begin(label))
-            {
-                _status.Text = Loc.T("SnapshotDialog_Running", label);
-                _status.Text = await RunSnapshotAsync(
-                    () => _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
-                        string.IsNullOrWhiteSpace(description) ? null : description,
-                        _includeRam.IsVisible && _includeRam.IsEnabled && _includeRam.IsChecked == true),
-                    label) ?? string.Empty;
-            }
-
-            _newName.Text = string.Empty;
-            _newDescription.Text = string.Empty;
-            _includeRam.IsChecked = false;
+            _status.Text = await CreateAsync(name, _newDescription.Text?.Trim() ?? string.Empty, _includeRam.IsChecked == true);
             await _table.ReloadAsync();
+            _newName.Text = _newDescription.Text = string.Empty;
+            FillName();
+            _includeRam.IsChecked = false;
         }
         catch (WriteCancelledException)
         {
-            _status.Text = string.Empty;
         }
         catch (Exception ex)
         {
-            _status.Text = Loc.T("SnapshotDialog_Failed", label, ex.Message);
+            _status.Text = Loc.T("SnapshotDialog_Failed", Loc.T("Snapshot_Creating", name), ex.Message);
         }
         finally
         {
             _create.IsEnabled = true;
         }
+    }
+
+    private async Task<string?> CreateAsync(string name, string description, bool includeRam)
+    {
+        var label = Loc.T("Snapshot_Creating", name);
+        using var flow = WriteConfirmation.Begin(label);
+        return await RunSnapshotAsync(() => _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
+            description.Length == 0 ? null : description, includeRam), label);
     }
 }

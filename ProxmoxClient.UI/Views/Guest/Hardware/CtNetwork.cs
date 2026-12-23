@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
@@ -177,6 +178,9 @@ internal static partial class CtNetwork
     private static string? Validate(IReadOnlyDictionary<string, string> values, IReadOnlySet<string> otherNames)
     {
         if (otherNames.Contains(V(values, "name"))) return Loc.T("CtNet_NameInUse");
+        if (WizardChecks.NetName(V(values, "name")) is { } badName) return badName;
+        if (AddressProblem(V(values, "v4"), V(values, "ip"), V(values, "gw"), AddressFamily.InterNetwork) is { } badV4) return badV4;
+        if (AddressProblem(V(values, "v6"), V(values, "ip6"), V(values, "gw6"), AddressFamily.InterNetworkV6) is { } badV6) return badV6;
         if (!GuestInputChecks.IsMacOrEmpty(V(values, "hwaddr"))) return Loc.T("HwEd_MacInvalid");
         if (V(values, "tag") is { Length: > 0 } tag && !(int.TryParse(tag, out var t) && t is >= 1 and <= 4094))
             return Loc.T("GuestSettings_VlanRange");
@@ -187,6 +191,12 @@ internal static partial class CtNetwork
                     && r is >= 0 and <= 10240)
             ? Loc.T("HwEd_RateRange")
             : null;
+    }
+
+    /// <summary>고정 주소와 게이트웨이 — "manual"(CT 안에서 직접 설정)은 서버가 받는 값이라 그대로 둔다.</summary>
+    private static string? AddressProblem(string mode, string ip, string gateway, AddressFamily family)
+    {
+        return mode != "static" || ip == "manual" ? null : WizardChecks.Cidr(ip, family) ?? WizardChecks.Gateway(gateway, family);
     }
 
     /// <summary>화면 칸을 정해진 순서로 쓰고, 화면에 없는 기존 키(host-managed·trunks 등)는 뒤에 남긴다(type 은 뺀다).</summary>

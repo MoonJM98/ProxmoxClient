@@ -31,10 +31,10 @@ public sealed class AppSettingsPage : UserControl
     private static readonly (string Value, string Label)[] ByteUnitChoices =
     [
         (nameof(ByteDisplayUnit.Auto), "AppSettings_ByteAuto"),
-        (nameof(ByteDisplayUnit.KB), "KB"),
-        (nameof(ByteDisplayUnit.MB), "MB"),
-        (nameof(ByteDisplayUnit.GB), "GB"),
-        (nameof(ByteDisplayUnit.TB), "TB")
+        (nameof(ByteDisplayUnit.KB), "KiB"),
+        (nameof(ByteDisplayUnit.MB), "MiB"),
+        (nameof(ByteDisplayUnit.GB), "GiB"),
+        (nameof(ByteDisplayUnit.TB), "TiB")
     ];
 
     private readonly AppSettingsStore _store = new();

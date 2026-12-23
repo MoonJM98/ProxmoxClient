@@ -76,7 +76,7 @@ public static class DatacenterNavigator
         tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api));
         tabs.Add("backup", "GuestTab_Backup", "IconSave", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
-        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit,
+        tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit,
             () => DatacenterTables.Replication(api, permissions.CanSysModify));
     }
 

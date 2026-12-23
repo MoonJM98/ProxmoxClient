@@ -304,7 +304,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Start {0}?</value>
   </data>
   <data name="Power_Stop" xml:space="preserve">
-    <value>Stop</value>
+    <value>Force stop</value>
   </data>
   <data name="Power_StopConfirm" xml:space="preserve">
     <value>Force stop {0}? This is like pulling the plug; unsaved data may be lost.</value>
@@ -439,7 +439,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Roll back</value>
   </data>
   <data name="Snapshot_RollbackText" xml:space="preserve">
-    <value>Roll {1} back to snapshot "{0}"? Changes made since then are lost.</value>
+    <value>Roll {1} back to snapshot "{0}"? Changes made since then are lost. A running guest is stopped by force.</value>
   </data>
   <data name="Snapshot_RollbackTitle" xml:space="preserve">
     <value>Roll back to snapshot</value>
@@ -495,9 +495,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="TaskType_qmmove" xml:space="preserve">
     <value>Move disk</value>
   </data>
-  <data name="TaskType_qmpause" xml:space="preserve">
-    <value>VM pause</value>
-  </data>
   <data name="TaskType_qmreboot" xml:space="preserve">
     <value>VM reboot</value>
   </data>
@@ -511,7 +508,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>VM resume</value>
   </data>
   <data name="TaskType_qmrollback" xml:space="preserve">
-    <value>VM rollback</value>
+    <value>VM snapshot rollback</value>
   </data>
   <data name="TaskType_qmshutdown" xml:space="preserve">
     <value>VM shutdown</value>
@@ -523,7 +520,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>VM start</value>
   </data>
   <data name="TaskType_qmstop" xml:space="preserve">
-    <value>VM stop</value>
+    <value>VM force stop</value>
   </data>
   <data name="TaskType_qmsuspend" xml:space="preserve">
     <value>VM hibernate</value>
@@ -561,9 +558,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="TaskType_vncshell" xml:space="preserve">
     <value>Shell</value>
   </data>
-  <data name="TaskType_vzclone" xml:space="preserve">
-    <value>CT clone</value>
-  </data>
   <data name="TaskType_vzcreate" xml:space="preserve">
     <value>CT create</value>
   </data>
@@ -589,7 +583,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>CT resume</value>
   </data>
   <data name="TaskType_vzrollback" xml:space="preserve">
-    <value>CT rollback</value>
+    <value>CT snapshot rollback</value>
   </data>
   <data name="TaskType_vzshutdown" xml:space="preserve">
     <value>CT shutdown</value>
@@ -601,13 +595,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>CT start</value>
   </data>
   <data name="TaskType_vzstop" xml:space="preserve">
-    <value>CT stop</value>
+    <value>CT force stop</value>
   </data>
   <data name="TaskType_vzsuspend" xml:space="preserve">
-    <value>CT suspend</value>
-  </data>
-  <data name="TaskType_vztemplate" xml:space="preserve">
-    <value>CT convert to template</value>
+    <value>CT pause</value>
   </data>
   <data name="Task_Done" xml:space="preserve">
     <value>{0}: done</value>
@@ -812,5 +803,17 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Terminal_RemoteCopied" xml:space="preserve">
     <value>Copied text from the remote program to the clipboard ({0} chars)</value>
+  </data>
+  <data name="Guest_AddressesStopped" xml:space="preserve">
+    <value>Shown while the guest is running.</value>
+  </data>
+  <data name="Snapshot_Creating" xml:space="preserve">
+    <value>Create snapshot: {0}</value>
+  </data>
+  <data name="Snapshot_Deleting" xml:space="preserve">
+    <value>Delete snapshot: {0}</value>
+  </data>
+  <data name="Snapshot_RollingBack" xml:space="preserve">
+    <value>Roll back to snapshot: {0}</value>
   </data>
 </root>

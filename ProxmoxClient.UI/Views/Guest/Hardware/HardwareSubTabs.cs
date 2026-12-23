@@ -1,9 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Hardware;
@@ -40,13 +40,13 @@ public sealed class HardwareSubTabs : DockPanel
     }
 
     /// <summary>게스트 하드웨어 하위 탭 — "간편"(HardwareTab) · "목록"(HardwareView, 웹 UI 와 같은 화면).</summary>
-    public static HardwareSubTabs For(ProxmoxApiClient api, PveResource guest)
+    public static HardwareSubTabs For(ServerSession session, PveResource guest)
     {
         return new HardwareSubTabs(
         [
-            new SubTab("GuestHardware_Quick", () => new Tabs.HardwareTab(api, guest)),
+            new SubTab("GuestHardware_Quick", () => new Tabs.HardwareTab(session, guest)),
             // 웹 UI 와 같은 하드웨어(VM)·리소스(CT) 화면
-            new SubTab("GuestHardware_All", () => new HardwareView(api, guest))
+            new SubTab("GuestHardware_All", () => new HardwareView(session.Api, guest))
         ]);
     }
 

@@ -33,7 +33,7 @@ internal static class ClusterModule
             ctx => DatacenterTables.Storage(ctx.Api, true)));
         PreviewRegistry.Add(area, new PreviewTab("backup", "GuestTab_Backup", "IconArchive",
             ctx => DatacenterTables.BackupJobs(ctx.Api, true)));
-        PreviewRegistry.Add(area, new PreviewTab("replication", "DcTab_Replication", "IconCopy",
+        PreviewRegistry.Add(area, new PreviewTab("replication", "DcTab_Replication", "IconRefresh",
             ctx => DatacenterTables.Replication(ctx.Api, true)));
         PreviewRegistry.Add(area, new PreviewTab("cpumodels", "CpuModel_Tab", "IconSettings", ctx =>
             ctx.Api.Cluster.Feature(nameof(ClusterApi.CpuModelsAsync)).IsAvailable

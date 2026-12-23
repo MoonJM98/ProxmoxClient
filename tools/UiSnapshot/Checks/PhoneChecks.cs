@@ -209,7 +209,7 @@ public static class PhoneChecks
         c.Pump(500);
         Tap(c, Tab(c, L.T("Cluster_TabGuests")));
         c.Shot("list-megabytes");
-        var memory = Text(Row(c, Guest(c, 101))!).FirstOrDefault(t => t.Contains("MB"));
+        var memory = Text(Row(c, Guest(c, 101))!).FirstOrDefault(t => t.Contains("MiB"));
         c.Check("앱 설정", "간격 기본값 5초, 저장하면 간격·용량 단위·자동 새로고침 끔이 바로 적용",
             $"처음 {shown}초 → {c.Session.Settings.RefreshIntervalSeconds}초, {memory}, {c.Cluster.Subtitle}",
             shown == "5" && c.Session.Settings.RefreshIntervalSeconds == 20 && memory is not null
@@ -387,15 +387,16 @@ public static class PhoneChecks
         c.Pump(300);
     }
 
-    /// <summary>삭제 — 번호를 직접 입력해야 하고, 지우면 목록으로 돌아온다.</summary>
+    /// <summary>삭제 — 이름을 직접 입력해야 하고, 지우면 목록으로 돌아온다.</summary>
     private static void Delete(CheckContext c)
     {
         var win = Guest(c, 102);
         Tap(c, Row(c, win)!);
         Tap(c, Find(c, L.T("GuestLife_Delete"))!);
+        Answer(c); // 켜져 있으면 끄고 지울지 먼저 묻는다
+        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
         c.Shot("detail-delete");
-        var form = AppServices.Dialogs.Sheet!;
-        form.GetVisualDescendants().OfType<TextBox>().Last().Text = "102";
+        AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<TextBox>().Last().Text = "win11-test";
         c.Pump(100);
         Tap(c, Find(c, L.T("Common_Ok"))!);
         Answer(c);

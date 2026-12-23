@@ -1,9 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Guest;
 
 namespace ProxmoxClient.UI.Views.Files;
 
@@ -19,7 +22,8 @@ internal static class FilesModule
     internal static void Register()
     {
         FeatureRegistry.GuestFeatures.Add(new GuestFeature("files", "GuestFiles_Toggle", "IconFolder", 80,
-            (session, guest) => GuestFilesWindow.Create(session.Api, guest, DefaultSftp(session.Api, guest))));
+            (session, guest) => PlatformInfo.IsDesktop ? GuestNavigator.Create(session, guest, "files") : Create(session, guest),
+            guest => !guest.IsTemplate));
 
         const string area = "files";
         // 미리보기는 에이전트 읽기 허락 대화상자를 건너뛴다(검증 도구가 대화상자를 닫아 목록이 비므로)
@@ -31,6 +35,9 @@ internal static class FilesModule
         PreviewRegistry.Add(area, new PreviewTab("sftp", "Sftp_Settings", "IconServer", _ => new SftpProfilesEditor(null, true)));
         PreviewRegistry.Add(area, new PreviewTab("ssh-key", "SshSetup_Title", "IconKey", _ => SshKeySetupWindow.Preview()));
     }
+
+    public static Control Create(ServerSession session, PveResource guest) =>
+        GuestFilesWindow.Create(session.Api, guest, DefaultSftp(session.Api, guest));
 
     /// <summary>
     ///     CT 는 노드 셸(root@pam 만)로 파일을 다루므로, root@pam 이 아니면 SFTP 가 기본이다(WPF TerminalWindow 와 같음).

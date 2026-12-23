@@ -194,6 +194,30 @@ internal static partial class OptionEditors
         };
     }
 
+    /// <summary>태그 — 지금 태그와 데이터센터의 태그를 골라 넣고 빼며, 없는 태그는 적어서 넣는다.</summary>
+    public static OptionEditor Tags(string key)
+    {
+        return new OptionEditor
+        {
+            Fields = (raw, _) =>
+            {
+                var current = GuestTags.Split(raw);
+                var fields = new List<FormField>();
+                if (current.Union(GuestTags.Allowed).Select(tag => (tag, tag)).ToList() is { Count: > 0 } choices)
+                    fields.Add(new FormField { Key = "tags", LabelKey = "MainWindow_23", Kind = FormFieldKind.MultiChoice,
+                        Choices = choices, Initial = string.Join(',', current) });
+                fields.Add(new FormField { Key = "new", LabelKey = "Guest2_TagsNew", Hint = UiText.T("Wz_TagsHint") });
+                return fields;
+            },
+            Validate = values => GuestTags.Split(V(values, "new")).FirstOrDefault(tag => !GuestTags.IsValid(tag)) is { } bad
+                ? UiText.T("Guest2_TagInvalid", bad)
+                : null,
+            Build = (values, _) => One(key,
+                string.Join(';', GuestTags.Split(V(values, "tags")).Union(GuestTags.Split(V(values, "new"))))),
+            Display = raw => string.Join(", ", GuestTags.Split(raw))
+        };
+    }
+
     /// <summary>비밀번호 — 서버는 가린 값만 돌려주므로 빈 칸으로 열고, 비워 두면 삭제.</summary>
     public static OptionEditor Password(string key, string labelKey)
     {

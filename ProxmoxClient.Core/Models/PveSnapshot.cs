@@ -1,8 +1,8 @@
 namespace ProxmoxClient.Core.Models;
 
 /// <summary>
-///     A VM/CT snapshot. The pseudo-entry "!current" exposed by the API is filtered
-///     out by the client, so every item is a real, rollback-able snapshot.
+///     A VM/CT snapshot. The API also lists the live state as a pseudo-entry named "current",
+///     which cannot be rolled back to or deleted.
 /// </summary>
 public sealed class PveSnapshot
 {

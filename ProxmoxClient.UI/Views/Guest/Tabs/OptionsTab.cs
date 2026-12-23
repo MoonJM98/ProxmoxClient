@@ -119,6 +119,13 @@ public partial class OptionsTab : UserControl
         _table.IsEnabled = reason is null;
     }
 
+    /// <summary>목록을 띄우지 않고 한 항목만 고친다(요약의 태그·메모). 취소하면 null.</summary>
+    public async Task<string?> EditAsync(string key)
+    {
+        await LoadRowsAsync();
+        return await EditAsync(_rows.First(row => row.Option.Key == key));
+    }
+
     private TableAction EditAction()
     {
         return new TableAction

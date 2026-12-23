@@ -217,10 +217,12 @@ public sealed partial class MainViewModel
     [RelayCommand(CanExecute = nameof(HasGuestTab))]
     private Task OpenGuestTabAsync(string id)
     {
-        return SelectedGuest is { } guest && FindGuestFeature(id, guest) is { } feature
-            ? AppServices.Navigator.PushViewAsync($"{guest.VmId} · {guest.Name} · {L.T(feature.LabelKey)}",
-                feature.Create(Session, guest))
-            : Task.CompletedTask;
+        if (SelectedGuest is not { } guest || FindGuestFeature(id, guest) is not { } feature) return Task.CompletedTask;
+
+        var view = feature.Create(Session, guest);
+        var title = $"{guest.VmId} · {guest.Name}";
+        // 관리 창은 안에서 탭을 옮겨 다니므로 처음 연 탭의 이름을 제목에 넣지 않는다
+        return AppServices.Navigator.PushViewAsync(view is NavWindow ? title : $"{title} · {L.T(feature.LabelKey)}", view);
     }
 
     private bool HasGuestTab(string id)

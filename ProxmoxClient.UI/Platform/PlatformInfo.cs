@@ -27,4 +27,7 @@ public static class PlatformInfo
     public static bool IsTouch => FormFactor != FormFactor.Desktop;
 
     public static bool IsTablet => FormFactor == FormFactor.Tablet;
+
+    /// <summary>SMB 공유를 열 수 있는지 — Windows 의 SMB 클라이언트를 쓴다.</summary>
+    public static bool HasSmbClient { get; } = OperatingSystem.IsWindows();
 }

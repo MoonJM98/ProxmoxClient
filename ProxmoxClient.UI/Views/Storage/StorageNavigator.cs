@@ -29,7 +29,8 @@ public static class StorageNavigator
     internal static List<NavTab> Tabs(ProxmoxApiClient api, string node, string storage, string content,
         PermissionsInfo permissions, string? pluginType)
     {
-        return StorageTabs.Tabs(api, node, storage, content, permissions, pluginType).Select(ViewSpecs.Tab).ToList();
+        var restore = permissions.CanAllocate ? Guest.Tabs.BackupRestore.Action(api, _ => node) : null;
+        return StorageTabs.Tabs(api, node, storage, content, permissions, pluginType, restore).Select(ViewSpecs.Tab).ToList();
     }
 
     /// <summary>파일을 고르고 진행 시트를 띄워 올린 뒤, 서버 작업이 끝나면 결과를 돌려준다(취소면 취소 문구).</summary>

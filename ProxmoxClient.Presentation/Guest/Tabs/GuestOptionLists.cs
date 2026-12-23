@@ -27,6 +27,10 @@ public static class GuestOptions
     public static readonly IReadOnlyList<GuestOption> All =
     [
         new() { Key = "name", LabelKey = "MainWindow_40", VmOnly = true },
+        // 태그·메모는 웹 UI 옵션 화면에는 없다(요약에서 고친다)
+        new() { Key = "tags", LabelKey = "MainWindow_23", EmptyLabelKey = "Common_None", Editor = OptionEditors.Tags("tags") },
+        new() { Key = "description", LabelKey = "NodeTab_Notes", EmptyLabelKey = "GuestOptions_NotSet",
+            Editor = OptionEditors.Notes("description", "NodeTab_Notes") },
         // VM 은 끄면 delete=onboot, CT 는 onboot=0 을 보낸다(웹 UI 와 같이)
         new() { Key = "onboot", LabelKey = "GuestSettingsWindow_03", Kind = OptionKind.Bool, VmOnly = true,
             DefaultValue = "0", DeleteDefault = true },
@@ -77,9 +81,7 @@ public static class GuestOptions
 
         // 웹 UI 에서도 고칠 수 없고, 설정돼 있을 때만 보인다
         new() { Key = "hookscript", LabelKey = "GuestOptions_Hookscript", ReadOnly = true,
-            VisibleIf = GuestOption.WhenSet("hookscript") },
-        new() { Key = "description", LabelKey = "NodeTab_Notes", EmptyLabelKey = "GuestOptions_NotSet",
-            Editor = OptionEditors.Notes("description", "NodeTab_Notes") }
+            VisibleIf = GuestOption.WhenSet("hookscript") }
     ];
 
     /// <summary>기본 켜짐 체크 — 켜면 삭제(기본값), 끄면 0.</summary>

@@ -107,13 +107,21 @@ public static class MainConv
         };
     }
 
-    /// <summary>태그 문자열 → 팔레트 색(같은 태그는 항상 같은 색 — WPF TagToBrushConverter 와 같은 팔레트).</summary>
-    public static readonly IValueConverter TagBrush = new FuncValueConverter<string?, IBrush>(tag =>
+    /// <summary>태그의 배경·글자 색 — 데이터센터에서 정한 색이 먼저, 없으면 팔레트(같은 태그는 항상 같은 색).</summary>
+    public static (IBrush Back, IBrush Text) TagColor(string tag)
     {
+        if (GuestTags.Colors.TryGetValue(tag, out var color)) return (Solid("#" + color.Back), Solid("#" + color.Text));
+
         var hash = 0;
-        foreach (var ch in tag ?? string.Empty) hash = hash * 31 + ch;
-        return TagPalette[Math.Abs(hash) % TagPalette.Length];
-    });
+        foreach (var ch in tag) hash = hash * 31 + ch;
+        return (TagPalette[Math.Abs(hash) % TagPalette.Length], Brushes.White);
+    }
+
+    public static readonly IValueConverter TagBrush =
+        new FuncValueConverter<string?, IBrush>(tag => TagColor(tag ?? string.Empty).Back);
+
+    public static readonly IValueConverter TagTextBrush =
+        new FuncValueConverter<string?, IBrush>(tag => TagColor(tag ?? string.Empty).Text);
 
     /// <summary>게스트 종류 → 아이콘(VM 모니터 · CT 상자).</summary>
     public static readonly IValueConverter KindIcon = new FuncValueConverter<ResourceKind, Geometry?>(kind =>

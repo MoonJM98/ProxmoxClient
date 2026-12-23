@@ -439,7 +439,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>되돌리기</value>
   </data>
   <data name="Snapshot_RollbackText" xml:space="preserve">
-    <value>{1}을(를) 스냅숏 "{0}" 시점으로 되돌릴까요? 이후 변경 내용은 사라집니다.</value>
+    <value>{1}을(를) 스냅숏 "{0}" 시점으로 되돌릴까요? 이후 변경 내용은 사라집니다. 켜져 있으면 강제로 정지합니다.</value>
   </data>
   <data name="Snapshot_RollbackTitle" xml:space="preserve">
     <value>스냅숏으로 되돌리기</value>
@@ -490,13 +490,10 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>VM 삭제</value>
   </data>
   <data name="TaskType_qmigrate" xml:space="preserve">
-    <value>VM 마이그레이션</value>
+    <value>VM 이전</value>
   </data>
   <data name="TaskType_qmmove" xml:space="preserve">
     <value>디스크 이동</value>
-  </data>
-  <data name="TaskType_qmpause" xml:space="preserve">
-    <value>VM 일시정지</value>
   </data>
   <data name="TaskType_qmreboot" xml:space="preserve">
     <value>VM 재부팅</value>
@@ -511,7 +508,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>VM 재개</value>
   </data>
   <data name="TaskType_qmrollback" xml:space="preserve">
-    <value>VM 롤백</value>
+    <value>VM 스냅숏 되돌리기</value>
   </data>
   <data name="TaskType_qmshutdown" xml:space="preserve">
     <value>VM 종료</value>
@@ -523,7 +520,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>VM 시작</value>
   </data>
   <data name="TaskType_qmstop" xml:space="preserve">
-    <value>VM 정지</value>
+    <value>VM 강제 정지</value>
   </data>
   <data name="TaskType_qmsuspend" xml:space="preserve">
     <value>VM 최대 절전</value>
@@ -561,9 +558,6 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   <data name="TaskType_vncshell" xml:space="preserve">
     <value>셸</value>
   </data>
-  <data name="TaskType_vzclone" xml:space="preserve">
-    <value>CT 복제</value>
-  </data>
   <data name="TaskType_vzcreate" xml:space="preserve">
     <value>CT 생성</value>
   </data>
@@ -577,7 +571,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>백업</value>
   </data>
   <data name="TaskType_vzmigrate" xml:space="preserve">
-    <value>CT 마이그레이션</value>
+    <value>CT 이전</value>
   </data>
   <data name="TaskType_vzreboot" xml:space="preserve">
     <value>CT 재부팅</value>
@@ -589,7 +583,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>CT 재개</value>
   </data>
   <data name="TaskType_vzrollback" xml:space="preserve">
-    <value>CT 롤백</value>
+    <value>CT 스냅숏 되돌리기</value>
   </data>
   <data name="TaskType_vzshutdown" xml:space="preserve">
     <value>CT 종료</value>
@@ -601,13 +595,10 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>CT 시작</value>
   </data>
   <data name="TaskType_vzstop" xml:space="preserve">
-    <value>CT 정지</value>
+    <value>CT 강제 정지</value>
   </data>
   <data name="TaskType_vzsuspend" xml:space="preserve">
     <value>CT 일시정지</value>
-  </data>
-  <data name="TaskType_vztemplate" xml:space="preserve">
-    <value>CT 템플릿 변환</value>
   </data>
   <data name="Task_Done" xml:space="preserve">
     <value>{0} 완료</value>
@@ -812,5 +803,17 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   </data>
   <data name="Terminal_RemoteCopied" xml:space="preserve">
     <value>원격 프로그램이 복사한 글을 클립보드에 넣었습니다 ({0}자)</value>
+  </data>
+  <data name="Guest_AddressesStopped" xml:space="preserve">
+    <value>실행 중일 때 표시됩니다.</value>
+  </data>
+  <data name="Snapshot_Creating" xml:space="preserve">
+    <value>스냅숏 만들기: {0}</value>
+  </data>
+  <data name="Snapshot_Deleting" xml:space="preserve">
+    <value>스냅숏 삭제: {0}</value>
+  </data>
+  <data name="Snapshot_RollingBack" xml:space="preserve">
+    <value>스냅숏 되돌리기: {0}</value>
   </data>
 </root>

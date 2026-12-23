@@ -69,7 +69,7 @@
                                     <Border Background="{Binding Converter={x:Static mv:MainConv.TagBrush}}"
                                             CornerRadius="9" Padding="8,1" Margin="0,5,5,0">
                                         <TextBlock Text="{Binding}" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="White" />
+                                                   Foreground="{Binding Converter={x:Static mv:MainConv.TagTextBrush}}" />
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

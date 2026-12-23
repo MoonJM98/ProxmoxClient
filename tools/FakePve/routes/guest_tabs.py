@@ -50,9 +50,9 @@ _BACKUPS = [
 
 _SNAPSHOTS = {
     100: [
-        dict(name='weekly-2026-10', description='주간 백업 전', snaptime=_NOW - 9 * 86400, running=1,
+        dict(name='weekly-2026-10', description='주간 백업 전', snaptime=_NOW - 9 * 86400, vmstate=1,
              parent=None),
-        dict(name='before-upgrade', description='apt full-upgrade 전', snaptime=_NOW - 2 * 86400, running=0,
+        dict(name='before-upgrade', description='apt full-upgrade 전', snaptime=_NOW - 2 * 86400, vmstate=0,
              parent='weekly-2026-10'),
         dict(name='current', description='You are here!', parent='before-upgrade'),
     ],

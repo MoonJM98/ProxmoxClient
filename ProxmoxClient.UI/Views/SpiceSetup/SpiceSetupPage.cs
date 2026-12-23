@@ -168,11 +168,11 @@ public sealed class SpiceSetupPage : UserControl
         {
             _progress.IsIndeterminate = false;
             _progress.Value = (double)read / total * 100;
-            _progressText.Text = Loc.T("VirtViewer_Downloading", $"{mb:F1} / {total / 1024.0 / 1024.0:F1} MB");
+            _progressText.Text = Loc.T("VirtViewer_Downloading", $"{mb:F1} / {total / 1024.0 / 1024.0:F1} MiB");
         }
         else
         {
-            _progressText.Text = Loc.T("VirtViewer_Downloading", $"{mb:F1} MB");
+            _progressText.Text = Loc.T("VirtViewer_Downloading", $"{mb:F1} MiB");
         }
     }
 
