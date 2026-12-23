@@ -10,9 +10,6 @@
   <data name="Phone_Details" xml:space="preserve">
     <value>Details</value>
   </data>
-  <data name="Phone_HibernateConfirm" xml:space="preserve">
-    <value>Hibernate {0}? Memory is saved to disk and the VM is turned off. It continues when you start it again.</value>
-  </data>
   <data name="Phone_StartedAt" xml:space="preserve">
     <value>started {0}</value>
   </data>

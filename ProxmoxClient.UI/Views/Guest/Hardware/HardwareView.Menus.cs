@@ -185,7 +185,6 @@ public partial class HardwareView
         var title = Loc.T("Hw_DiskEnroll");
         if (!await Ask.ConfirmAsync(Loc.T("Hw_EnrollConfirm"), title, destructive: false)) return;
 
-        await SendAsync(DiskActions.EnrollCertificates(ctx), background: true, Loc.T("GuestSettingsWindow_M06"),
-            title, confirmed: true);
+        await SendConfirmedAsync(DiskActions.EnrollCertificates(ctx), background: true, Loc.T("GuestSettingsWindow_M06"), title);
     }
 }

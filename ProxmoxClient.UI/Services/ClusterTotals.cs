@@ -3,12 +3,13 @@ using ProxmoxClient.UI.Localization;
 
 namespace ProxmoxClient.UI.Services;
 
-/// <summary>지금 봐야 할 문제 하나 — 누르면 <see cref="Target" />(노드·스토리지, 없으면 작업 목록)을 연다.</summary>
+/// <summary>지금 봐야 할 문제 하나 — 누르면 <see cref="Target" />(게스트·노드·스토리지, 없으면 작업 목록)을 연다.</summary>
 public sealed record ClusterProblem(StatusLevel Level, string Text, object? Target);
 
 /// <summary>클러스터 전체 합계와 지금 볼 문제 — PC 첫 화면·휴대폰·데이터센터 요약이 함께 쓴다.</summary>
+/// <param name="Halted">일시정지·오류로 멈췄거나 노드가 끊겨 모르는 게스트.</param>
 public sealed record ClusterTotals(
-    int Nodes, int NodesOnline, int Running, int Stopped, int Templates,
+    int Nodes, int NodesOnline, int Running, int Stopped, int Halted, int Templates,
     int Cores, double CpuPercent, long MemUsed, long MemTotal, long StorageUsed, long StorageTotal,
     IReadOnlyList<ClusterProblem> Problems)
 {
@@ -27,15 +28,16 @@ public sealed record ClusterTotals(
         // 공유 스토리지는 노드마다 한 줄씩 온다 — 한 번만 센다
         var distinct = storages.Where(s => s.IsActive).DistinctBy(s => s.IsShared ? s.Storage : s.Id).ToList();
         return new ClusterTotals(nodes.Count, online.Count,
-            guests.Count(g => g.IsRunning), guests.Count(g => !g.IsRunning && !g.IsTemplate), guests.Count(g => g.IsTemplate),
+            guests.Count(g => g.IsRunning), guests.Count(g => !g.IsTemplate && g.Status == "stopped"),
+            guests.Count(g => !g.IsTemplate && !g.IsRunning && g.Status != "stopped"), guests.Count(g => g.IsTemplate),
             cores, cores == 0 ? 0 : online.Sum(n => n.CpuUsagePercent * n.CpuCount) / cores,
             online.Sum(n => n.MemBytes), online.Sum(n => n.MaxMemBytes),
             distinct.Sum(s => s.DiskBytes), distinct.Sum(s => s.MaxDiskBytes),
-            FindProblems(nodes, storages, distinct, tasks));
+            FindProblems(guests, nodes, storages, distinct, tasks));
     }
 
-    private static List<ClusterProblem> FindProblems(IEnumerable<PveNode> nodes, IEnumerable<PveStorage> storages,
-        IEnumerable<PveStorage> distinct, IEnumerable<PveTask> tasks)
+    private static List<ClusterProblem> FindProblems(IEnumerable<PveResource> guests, IEnumerable<PveNode> nodes,
+        IEnumerable<PveStorage> storages, IEnumerable<PveStorage> distinct, IEnumerable<PveTask> tasks)
     {
         var problems = new List<ClusterProblem>();
         foreach (var node in nodes)
@@ -43,6 +45,10 @@ public sealed record ClusterTotals(
                 problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_NodeOffline", node.Node), node));
             else if (Format.Ratio(node.MemBytes, node.MaxMemBytes) is var percent and >= MemoryLimit)
                 problems.Add(new ClusterProblem(StatusLevel.Warning, L.T("Problem_NodeMemory", node.Node, (int)percent), node));
+
+        foreach (var guest in guests.Where(g => StatusNames.ResourceLevel(g.Status) == StatusLevel.Error))
+            problems.Add(new ClusterProblem(StatusLevel.Error,
+                L.T("Problem_Guest", $"{guest.VmId} {guest.Name}", StatusNames.Resource(guest.Status)), guest));
 
         foreach (var storage in storages.Where(s => !s.IsActive))
             problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_StorageInactive", storage.Storage, storage.Node), storage));

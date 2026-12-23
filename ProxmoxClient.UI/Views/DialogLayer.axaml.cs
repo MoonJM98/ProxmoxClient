@@ -121,6 +121,7 @@ public partial class DialogLayer : UserControl
 
     private void Show(DialogRequest? dialog, Control? sheet, bool busy)
     {
+        if (dialog != _dialog) DetailsButton.IsChecked = false;
         _dialog = dialog;
         _sheet = sheet;
         _busy = busy;

@@ -472,4 +472,19 @@
   <data name="Tables_NextMonth" xml:space="preserve">
     <value>다음 달</value>
   </data>
+  <data name="Task_DoneWithWarnings" xml:space="preserve">
+    <value>{0} (경고 {1}개)</value>
+  </data>
+  <data name="Tables_RunsSoon" xml:space="preserve">
+    <value>곧 실행</value>
+  </data>
+  <data name="Tables_Retry" xml:space="preserve">
+    <value>다시 시도</value>
+  </data>
+  <data name="Tables_Doing" xml:space="preserve">
+    <value>{0} 하는 중… {1}</value>
+  </data>
+  <data name="Tables_NoPermission" xml:space="preserve">
+    <value>볼 권한이 없습니다. {0}</value>
+  </data>
 </root>

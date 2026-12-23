@@ -57,7 +57,7 @@ internal static class NetworkActions
             },
             new TableAction
             {
-                LabelKey = "NodeNetwork_Revert", IconKey = "IconUndo",
+                LabelKey = "NodeNetwork_Revert", IconKey = "IconUndo", IsDanger = true,
                 Confirm = _ => Loc.T("NodeNetwork_RevertConfirm", node),
                 Run = async (_, _) =>
                 {

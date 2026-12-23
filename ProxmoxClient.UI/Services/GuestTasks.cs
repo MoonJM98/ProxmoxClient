@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Guest;
@@ -40,35 +41,7 @@ public static class GuestTasks
 
     private static List<GuestPowerAction> Available(ServerSession session, PveResource guest, GuestPowerAction[] actions)
     {
-        return session.Permissions.CanPowerMgmt
-            ? [.. actions.Where(action => GuestPowerRules.IsAvailable(action, guest))]
-            : [];
-    }
-
-    public static string Label(GuestPowerAction action)
-    {
-        return L.T(action == GuestPowerAction.Hibernate ? "GuestPower_Hibernate" : $"Power_{action}");
-    }
-
-    public static string IconKey(GuestPowerAction action)
-    {
-        return action switch
-        {
-            GuestPowerAction.Start => "IconPlay",
-            GuestPowerAction.Resume => "IconResume",
-            GuestPowerAction.Shutdown => "IconPower",
-            GuestPowerAction.Reboot => "IconRotate",
-            GuestPowerAction.Stop => "IconSquare",
-            GuestPowerAction.Suspend => "IconPause",
-            GuestPowerAction.Hibernate => "IconMoon",
-            _ => "IconUndo"
-        };
-    }
-
-    /// <summary>운영체제를 거치지 않는 작업 — 저장하지 않은 데이터가 사라질 수 있다.</summary>
-    public static bool IsForced(GuestPowerAction action)
-    {
-        return action is GuestPowerAction.Stop or GuestPowerAction.Reset;
+        return [.. actions.Where(action => GuestPower.IsAllowed(session, guest, action))];
     }
 
     public static string Title(PveResource guest)
@@ -93,11 +66,10 @@ public static class GuestTasks
 
     public static Task RunPowerAsync(ServerSession session, PveResource guest, GuestPowerAction action)
     {
-        var label = Label(action);
-        var message = L.T(action == GuestPowerAction.Hibernate ? "Phone_HibernateConfirm" : $"Power_{action}Confirm",
-            Title(guest));
-        return RunAsync(session, guest, TaskType(guest, action), new Confirmation(label, message, label, IsForced(action)),
-            () => StartAsync(session.Api, guest, action), action == GuestPowerAction.Stop);
+        var running = GuestPower.ActionOf(guest.RunningTask?.Type);
+        return RunAsync(session, guest, TaskType(guest, action), GuestPowerRules.Label(action),
+            () => GuestPower.ConfirmAsync(guest, action, running), () => GuestPower.RequestAsync(session.Api, guest, action),
+            action == GuestPowerAction.Stop);
     }
 
     /// <summary>
@@ -105,9 +77,16 @@ public static class GuestTasks
     ///     (다른 게스트의 작업은 막지 않는다).
     /// </summary>
     /// <param name="type">서버가 답하기 전에 보일 작업 종류(qmshutdown 등).</param>
-    /// <param name="overWaiting">끝나지 않는 종료·재부팅은 먼저 멈추고 시작한다(강제 정지).</param>
-    public static async Task RunAsync(ServerSession session, PveResource guest, string type,
-        Confirmation confirmation, Func<Task<string>> start, bool overWaiting = false)
+    public static Task RunAsync(ServerSession session, PveResource guest, string type, Confirmation confirmation,
+        Func<Task<string>> start)
+    {
+        return RunAsync(session, guest, type, confirmation.Title, () => AppServices.Dialogs.ConfirmAsync(confirmation.Title,
+            confirmation.Message, confirmation.ConfirmText, confirmation.Destructive), start, false);
+    }
+
+    /// <param name="overWaiting">끝나지 않는 종료·재부팅은 멈추고 시작한다(강제 정지).</param>
+    private static async Task RunAsync(ServerSession session, PveResource guest, string type, string title,
+        Func<Task<bool>> confirm, Func<Task<string>> start, bool overWaiting)
     {
         bool IsBlocked()
         {
@@ -118,21 +97,17 @@ public static class GuestTasks
         }
 
         if (IsBlocked()) return;
-        if (!await AppServices.Dialogs.ConfirmAsync(confirmation.Title, confirmation.Message,
-                confirmation.ConfirmText, confirmation.Destructive))
-            return;
+        if (!await confirm()) return;
         if (IsBlocked()) return; // 확인을 기다리는 사이 다른 작업이 시작됨
 
-        var waiting = guest.RunningTask;
         var pending = new PveTask { Type = type, Node = guest.Node, Id = guest.VmId.ToString(), Status = "running", StartTimeUtc = DateTime.UtcNow };
         guest.RunningTask = pending;
-        using var flow = WriteConfirmation.Begin(confirmation.Title, confirmed: true);
+        using var flow = WriteConfirmation.Begin(title, confirmed: true);
         try
         {
-            if (waiting is not null) await StopTaskAsync(session, waiting); // 종료 작업이 게스트를 잠그고 있다
             var upid = await start();
             if (upid.StartsWith("UPID:", StringComparison.Ordinal)) await session.Tasks.WaitAsync(upid);
-            else AppServices.Dialogs.Toast(L.T("Task_Done", confirmation.Title));
+            else AppServices.Dialogs.Toast(L.T("Task_Done", title));
         }
         catch (OperationCanceledException)
         {
@@ -149,11 +124,16 @@ public static class GuestTasks
         }
     }
 
-    /// <summary>도는 작업을 멈춘다 — 멈춘 작업은 실패로 끝나지만 사용자가 시킨 일이라 알리지 않는다.</summary>
-    public static Task StopTaskAsync(ServerSession session, PveTask task)
+    /// <summary>화면이 보이는 동안 이 앱이 게스트에 건 작업(백업·복제·이전 등)이 시작되거나 끝날 때마다 부른다.</summary>
+    public static void Watch(Control view, TaskTracker tasks, PveResource guest, Action<PveTask> changed)
     {
-        session.Tasks.Silence(task.Upid);
-        return session.Api.Tasks.StopAsync(task.Node, task.Upid);
+        void OnChanged(PveTask task)
+        {
+            if (task.Id == guest.VmId.ToString()) changed(task);
+        }
+
+        view.AttachedToVisualTree += (_, _) => tasks.Changed += OnChanged;
+        view.DetachedFromVisualTree += (_, _) => tasks.Changed -= OnChanged;
     }
 
     /// <summary>즐겨찾기한 게스트는 목록 맨 위에 온다.</summary>
@@ -179,8 +159,8 @@ public static class GuestTasks
         var task = guest.RunningTask;
         var actions = new List<SheetAction>();
 
-        void AddPower(GuestPowerAction action, bool primary = false) => actions.Add(PhoneSheet.Action(Label(action),
-            IconKey(action), () => RunPowerAsync(session, guest, action), primary, IsForced(action)));
+        void AddPower(GuestPowerAction action, bool primary = false) => actions.Add(PhoneSheet.Action(GuestPowerRules.Label(action),
+            GuestPower.IconKey(action), () => RunPowerAsync(session, guest, action), primary, GuestPower.IsForced(action)));
 
         if (task is null)
             foreach (var action in Common(session, guest))
@@ -192,7 +172,7 @@ public static class GuestTasks
                 () => ConsoleLauncher.OpenGuestAsync(session, guest), true));
         if (task is { Upid.Length: > 0 })
             actions.Add(PhoneSheet.Action(L.T("TaskNotice_OpenLog"), "IconList",
-                () => AppServices.Navigator.PushAsync(new TaskLogViewModel(session, task))));
+                () => AppServices.Navigator.PushAsync(new TaskLogViewModel(session.Api, task))));
         actions.Add(PhoneSheet.Action(L.T("Phone_Details"), "IconInfo",
             () => AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest))));
         actions.Add(PhoneSheet.Action(FavoriteText(guest), "IconStar", () =>
@@ -226,21 +206,5 @@ public static class GuestTasks
             GuestPowerAction.Hibernate => "suspend",
             _ => action.ToString().ToLowerInvariant()
         });
-    }
-
-    private static Task<string> StartAsync(ProxmoxApiClient api, PveResource guest, GuestPowerAction action)
-    {
-        return action switch
-        {
-            GuestPowerAction.Start => api.StartGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Shutdown => api.ShutdownGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Stop => api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reboot => api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Suspend => api.SuspendGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Resume => api.ResumeGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Hibernate => api.HibernateGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reset => api.ResetGuestAsync(guest.Node, guest.VmId),
-            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
-        };
     }
 }

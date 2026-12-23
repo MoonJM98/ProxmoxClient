@@ -166,7 +166,7 @@ public sealed class GraphLine : Control
         dc.DrawLine(AxisPen, new Point(px, _plot.Top), new Point(px, _plot.Bottom));
         var lines = new List<string>();
         if (Timestamps is { } stamps && index < stamps.Count && stamps[index] is { } time)
-            lines.Add(time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+            lines.Add(TimeFormatter.Minutes(time));
         else if (XLabels is { } labels && index < labels.Count)
             lines.Add(labels[index]);
         foreach (var s in series)

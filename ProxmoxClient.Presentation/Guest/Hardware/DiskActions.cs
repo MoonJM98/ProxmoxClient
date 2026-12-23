@@ -30,13 +30,14 @@ internal static class DiskActions
     public static async Task<DiskDialog> MoveAsync(HardwareContext ctx, string key)
     {
         var storages = await ctx.StoragesAsync(ctx.IsCt ? "rootdir" : "images");
+        var current = PropertyString.Parse(ctx.Get(key), ctx.IsCt ? "volume" : "file").Get(ctx.IsCt ? "volume" : "file").Split(':')[0];
         var edit = new HardwareEdit
         {
             Title = UiText.T("HwDisk_MoveTitle", key),
             Fields =
             [
                 new FormField { Key = "storage", LabelKey = "HwEd_TargetStorage", Kind = FormFieldKind.Choice,
-                    Choices = storages.Select(s => (s.Id, $"{s.Id} ({s.Type})")).ToList(), Required = true },
+                    Choices = PlaceChoices.Of(storages), Required = true, Hint = UiText.T("HwDisk_MoveFrom", current) },
                 .. ctx.IsCt ? Array.Empty<FormField>() : [FormatChoice()],
                 new FormField { Key = "delete", LabelKey = "DeviceTable_DeleteSource", Kind = FormFieldKind.Bool,
                     Initial = "0" }

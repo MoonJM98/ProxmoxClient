@@ -1,4 +1,6 @@
+using System.Globalization;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.Presentation.Shared;
 
@@ -57,4 +59,50 @@ public sealed class FormField
 
     /// <summary>입력 앞뒤 공백을 자를지(기본). SSH 키처럼 원문 그대로 보내야 하는 칸은 끈다.</summary>
     public bool Trim { get; init; } = true;
+
+    /// <summary>
+    ///     숫자만 받는 Text 칸 — 휴대폰은 숫자 자판이 뜨고, 범위를 벗어나면 칸 아래에 알리고 보내지 않는다.
+    ///     비워도 되는 칸이면 빈 값은 그대로 받는다. WPF 는 보통 글자 칸이다.
+    /// </summary>
+    public NumberRange? Number { get; init; }
+
+    /// <summary>적은 값의 형식 검사 — 문제(이미 번역된 글)를 돌려주면 칸 아래에 보이고 보내지 않는다. 빈 값은 보지 않는다. WPF 는 보지 않는다.</summary>
+    public Func<string, string?>? Check { get; init; }
+
+    /// <summary>
+    ///     지금 값들로 볼 때 필요한 칸인가 — 아니면 숨기고 빈 값(Bool 은 "0")으로 넘긴다. 필수·범위도 보지 않는다.
+    ///     WPF 는 늘 보인다.
+    /// </summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? VisibleWhen { get; init; }
+
+    /// <summary>
+    ///     고를 게스트들 — MultiChoice 칸을 검색·상태 거르기가 있는 목록으로 그린다. 값은 번호이고 <see cref="Choices" /> 도 채운다(WPF 가 쓴다).
+    /// </summary>
+    public IReadOnlyList<PveResource>? Guests { get; init; }
+
+    /// <summary>대상 이름을 그대로 적어 확인하는 칸 — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
+    public bool IsConfirmation { get; init; }
+}
+
+/// <summary>숫자 칸의 범위 — 간격은 PC 에서 위·아래 키로 바꾸는 양.</summary>
+public sealed record NumberRange(double Min, double Max = double.PositiveInfinity, double Step = 1, bool Decimals = false)
+{
+    /// <summary>칸 아래에 보일 문제. 맞으면(빈 값 포함) null.</summary>
+    public string? Problem(string text)
+    {
+        if (text.Length == 0) return null;
+
+        var ok = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                 && value >= Min && value <= Max && (Decimals || value == Math.Floor(value));
+        if (ok) return null;
+
+        return double.IsPositiveInfinity(Max)
+            ? UiText.T("FormDialog_NumberMin", Text(Min))
+            : UiText.T("FormDialog_NumberRange", Text(Min), Text(Max));
+    }
+
+    private static string Text(double value)
+    {
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
 }

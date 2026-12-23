@@ -24,6 +24,13 @@ internal sealed class HardwareEdit
 /// <summary>저장소 하나 — id 와 종류(파일 기반이면 qcow2 를 쓸 수 있다), 남은 공간(모르면 0).</summary>
 internal sealed record StorageInfo(string Id, string Type, long FreeBytes = 0)
 {
+    /// <summary>GET /nodes/{node}/storage 의 한 줄.</summary>
+    public static StorageInfo From(IReadOnlyDictionary<string, string> row)
+    {
+        return new StorageInfo(FormHelpers.Value(row, "storage"), FormHelpers.Value(row, "type"),
+            long.TryParse(FormHelpers.Value(row, "avail"), out var free) ? free : 0);
+    }
+
     /// <summary>웹 UI 는 qcow2 를 지원하는 저장소에서 qcow2 를 기본으로 고른다.</summary>
     public bool SupportsQcow2 => Type is "dir" or "nfs" or "cifs" or "glusterfs";
 
@@ -56,7 +63,7 @@ internal sealed class HardwareContext(ProxmoxApiClient api, PveResource guest, G
     public async Task<IReadOnlyList<StorageInfo>> StoragesAsync(string content)
     {
         var rows = await Api.Storage.NodeStoragesAsync(Guest.Node, content);
-        return rows.Select(r => new StorageInfo(FormHelpers.Value(r, "storage"), FormHelpers.Value(r, "type")))
+        return rows.Select(StorageInfo.From)
             .Where(s => s.Id.Length > 0)
             .OrderBy(s => s.Id, StringComparer.Ordinal)
             .ToList();

@@ -17,7 +17,7 @@ public sealed class BackupView : UserControl
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
     private readonly TextBlock _last = new() { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly GuestNotice _notice = new() { Margin = new Thickness(0, 8, 0, 0) };
+    private readonly NoticeBar _notice = new() { Margin = new Thickness(0, 8, 0, 0) };
     private readonly TableTab _list;
 
     public BackupView(ProxmoxApiClient api, PveResource guest, bool canRestore)

@@ -87,7 +87,7 @@ public static class ConsoleWindowChecks
         _c.WaitFor(() => vm.IsGuestOff);
         _c.Pump(200);
         Shot(_c.Window, "touch-off");
-        Click(ButtonOf(_c.Window, L.T("Power_Start")));
+        Click(ButtonOf(_c.Window, L.T("GuestPower_Start")));
         Answer(_c.Window, GuestPowerRules.Label(GuestPowerAction.Start));
         _c.WaitFor(() => vm.IsConnected && AppServices.Dialogs.IsSheetOpen, 10000);
         _c.Pump(300);
@@ -295,7 +295,7 @@ public static class ConsoleWindowChecks
         _c.Check("꺼진 VM 의 콘솔", "연결 오류 대신 꺼져 있다고 알리고 [시작]", $"{vm.Status} · 시작 {vm.CanStart} · 연결 시도 {ServerLog("RFB connected").Count}번",
             vm is { IsGuestOff: true, CanStart: true, CanReconnect: false } && ServerLog("RFB connected").Count == 0);
 
-        Click(ButtonOf(window, L.T("Power_Start")));
+        Click(ButtonOf(window, L.T("GuestPower_Start")));
         Shot(window, "power-start-confirm");
         Answer(window, GuestPowerRules.Label(GuestPowerAction.Start));
         _c.WaitFor(() => vm.Status == L.T("Console_WaitingBoot"), 3000);
@@ -391,7 +391,7 @@ public static class ConsoleWindowChecks
         _c.Pump(300);
         Shot(window, "terminal-off");
         _c.Check("컨테이너 [종료]", "꺼졌다고 알리고 [시작]", $"{terminal.Status} · 시작 {terminal.CanStart}", terminal is { IsGuestOff: true, CanStart: true });
-        Click(ButtonOf(window, L.T("Power_Start")));
+        Click(ButtonOf(window, L.T("GuestPower_Start")));
         Answer(window, GuestPowerRules.Label(GuestPowerAction.Start));
         _c.WaitFor(() => terminal.IsConnected, 10000);
         _c.Check("컨테이너 [시작]", "켜지면 저절로 연결", $"{terminal.IsConnected}", terminal.IsConnected);

@@ -159,7 +159,7 @@ internal sealed class VmWizard(ServerSession session)
 
     private void System(WizardPage page)
     {
-        var storages = WizardData.StorageChoices(_data.ImageStorages);
+        var storages = PlaceChoices.Of(_data.ImageStorages);
         page.Choice("HwEd_GraphicCard", [("", "Hw_Default"), .. HardwareRender.VgaTypes], () => _d.Vga,
             v => _d.Vga = v);
         page.Choice("Hw_Machine", Machines, () => _d.Machine, v => _d.Machine = v);
@@ -203,7 +203,7 @@ internal sealed class VmWizard(ServerSession session)
 
     private void Disks(WizardPage page)
     {
-        var storages = WizardData.StorageChoices(_data.ImageStorages);
+        var storages = PlaceChoices.Of(_data.ImageStorages);
         foreach (var disk in _d.Disks.ToList())
         {
             page.Section(Loc.T("Wz_DiskTitle", disk.Slot));

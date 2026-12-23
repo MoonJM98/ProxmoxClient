@@ -1,4 +1,6 @@
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.Presentation.Shared;
 
@@ -15,6 +17,29 @@ public interface IAppUi
         Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target);
 
     /// <summary>
+    ///     입력을 받아 서버에 보낸다 — 보낸 값, 취소하면 null. Avalonia 는 창을 둔 채 보내고 서버가 받아들인 뒤에 닫는다
+    ///     (거절하면 적은 값이 남고 까닭이 보인다). WPF 는 창을 닫은 뒤 보낸다.
+    /// </summary>
+    /// <param name="send">보내기 — 안에서 더 물어 보고 그만두려면 <see cref="WriteCancelledException" /> 을 던진다.</param>
+    async Task<IReadOnlyDictionary<string, string>?> SubmitFormAsync(object? owner, string title,
+        IReadOnlyList<FormField> fields, Func<IReadOnlyDictionary<string, string>, Task> send,
+        Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target)
+    {
+        if (await FormAsync(owner, title, fields, validate, target) is not { } values) return null;
+
+        using var flow = BeginWrite(title, false);
+        try
+        {
+            await send(values);
+            return values;
+        }
+        catch (WriteCancelledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     입력을 받은 뒤 서버를 바꾸는 동안 — Avalonia 는 쓰기 확인 흐름(이 작업 이름, confirmed 면 이미 물었으니 다시 묻지 않는다),
     ///     WPF 는 없음(null).
     /// </summary>
@@ -28,6 +53,12 @@ public interface IAppUi
 
     /// <summary>경고 예/아니오 확인 — 예면 true. destructive 면 Avalonia 는 확인 단추를 위험 표시(빨강)로 한다.</summary>
     Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive);
+
+    /// <summary>서버 작업이 끝날 때까지 기다린다 — Avalonia 는 결과를 알리는 쪽(TaskTracker)과 함께 기다린다.</summary>
+    Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
+    {
+        return api.WaitTaskAsync(upid);
+    }
 
     /// <summary>
     ///     되돌릴 수 없는 작업 버튼의 아이콘 — Avalonia 는 휴지통(확인 창이 위험 표시가 된다), WPF 는 작업에 맞는 아이콘 그대로.
@@ -51,6 +82,14 @@ public static class AppUi
         ApiFeature? target = null)
     {
         return Current.FormAsync(owner, title, fields, validate, target);
+    }
+
+    /// <summary>입력을 받아 서버에 보낸다 — 보낸 값, 취소하면 null.</summary>
+    public static Task<IReadOnlyDictionary<string, string>?> SubmitFormAsync(object? owner, string title,
+        IReadOnlyList<FormField> fields, Func<IReadOnlyDictionary<string, string>, Task> send,
+        Func<IReadOnlyDictionary<string, string>, string?>? validate = null, ApiFeature? target = null)
+    {
+        return Current.SubmitFormAsync(owner, title, fields, send, validate, target);
     }
 
     public static IDisposable? BeginWrite(string title, bool confirmed = false)

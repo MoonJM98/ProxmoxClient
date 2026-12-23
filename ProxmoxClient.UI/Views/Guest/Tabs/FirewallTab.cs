@@ -19,7 +19,7 @@ public sealed class FirewallTab : UserControl
     private readonly ProxmoxApiClient _api;
     private readonly FirewallScope _scope;
     private readonly PveResource? _guest;
-    private readonly GuestNotice _notApplied = new() { Margin = new Thickness(0, 0, 0, 12) };
+    private readonly NoticeBar _notApplied = new() { Margin = new Thickness(0, 0, 0, 12) };
     private readonly CheckBox _toggle = new() { Content = L.T("FirewallWindow_03"), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
     private readonly DockPanel _optionsRow = new() { Margin = new Thickness(0, 0, 0, 10) };

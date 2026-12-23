@@ -95,7 +95,7 @@ internal static class CertificateActions
             new()
             {
                 Key = "account", LabelKey = "NodeCert_AcmeAccount", Kind = FormFieldKind.Choice, Choices = accounts,
-                Initial = account.Length > 0 ? account : "default"
+                Initial = account.Length > 0 ? account : accounts.FirstOrDefault(a => a.Item1 == "default").Item1 ?? string.Empty
             },
             new()
             {

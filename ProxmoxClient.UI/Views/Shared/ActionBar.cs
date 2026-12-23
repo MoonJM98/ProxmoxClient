@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -10,17 +11,32 @@ public static class ActionBar
 {
     public static void Populate(Panel panel, IEnumerable<TableAction> actions, Control host, TextBlock status)
     {
-        var available = actions.Where(action => action.Requires is not { IsAvailable: false }).ToList();
+        var available = actions.Where(action => action.Requires is not { IsAvailable: false })
+            .OrderBy(action => action.IsDanger).ToList();
         var menus = available.Where(action => action.MenuKey is not null)
             .GroupBy(action => action.MenuKey!)
             .Where(group => group.Count() > 1)
             .ToList();
         var inMenu = menus.SelectMany(group => group).ToHashSet(ReferenceEqualityComparer.Instance);
 
-        foreach (var action in available.Where(action => !inMenu.Contains(action)))
+        var loose = available.Where(action => !inMenu.Contains(action)).ToList();
+        foreach (var action in loose.Where(action => !action.IsDanger))
             panel.Children.Add(CreateButton(action, host, status));
         foreach (var menu in menus)
             panel.Children.Add(CreateMenuButton(menu.Key, menu.ToList(), host, status));
+        foreach (var action in loose.Where(action => action.IsDanger))
+        {
+            var button = CreateButton(action, host, status);
+            MarkDanger(button, apart: panel.Children.Count > 0);
+            panel.Children.Add(button);
+        }
+    }
+
+    /// <summary>되돌리기 어려운 작업 — 빨간 글자로, 옆 단추와 떼어 둔다.</summary>
+    internal static void MarkDanger(Button button, bool apart)
+    {
+        button.Classes.Add("danger");
+        if (apart && PlatformInfo.IsDesktop) button.Margin = new Thickness(12, 0, 8, 4);
     }
 
     /// <summary>WPF 와 같은 아이콘 버튼(IconAssist — 아이콘 + 글자, 아이콘만이면 글자 없이 툴팁).</summary>
@@ -67,6 +83,7 @@ public static class ActionBar
         foreach (var action in actions)
         {
             var item = new MenuItem { Header = Loc.T(action.LabelKey) };
+            if (action.IsDanger) item.Classes.Add("danger");
             item.Click += async (_, _) =>
             {
                 button.IsEnabled = false;

@@ -51,11 +51,6 @@ public static class Format
 
     public static string LocalTime(DateTime utc)
     {
-        if (utc == default) return "-";
-
-        var local = utc.ToLocalTime();
-        return local.Date == DateTime.Today
-            ? local.ToString("T", CultureInfo.CurrentCulture)
-            : local.ToString("g", CultureInfo.CurrentCulture);
+        return utc == default ? "-" : TimeFormatter.Short(utc);
     }
 }

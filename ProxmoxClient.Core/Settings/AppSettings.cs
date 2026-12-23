@@ -57,6 +57,9 @@ public sealed record AppSettings
     /// <summary>메인 창 노드 화면의 왼쪽 노드 목록 너비(손잡이로 조절, px).</summary>
     public double NodeListWidth { get; init; } = DefaultNodeListWidth;
 
+    /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
+    public bool ShowAdvancedFields { get; init; }
+
     public const double DefaultGuestDetailHeight = 300;
     public const double DefaultNodeListWidth = 290;
 

@@ -1,0 +1,207 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Datacenter;
+using ProxmoxClient.UI.Views.Guest;
+using ProxmoxClient.UI.Views.Node;
+using ProxmoxClient.UI.Views.Shared;
+
+namespace UiSnapshot.Checks;
+
+/// <summary>검사들이 함께 쓰는 화면 다루기 — <c>using static UiSnapshot.Checks.Screen;</c></summary>
+public static class Screen
+{
+    public static PveResource Guest(CheckContext c, int vmid) => c.Cluster.Guests.First(g => g.VmId == vmid);
+
+    /// <summary>게스트 화면 — PC 는 관리 창을 그 탭으로, 휴대폰은 그 탭 화면만.</summary>
+    public static async Task OpenAsync(CheckContext c, int vmid, string tab)
+    {
+        var guest = Guest(c, vmid);
+        Control view = c.Desktop ? GuestNavigator.Create(c.Session, guest, tab) : GuestNavigator.Page(c.Session, guest, tab)!;
+        await c.Wait(AppServices.Navigator.PushViewAsync($"{guest.VmId} · {guest.Name}", view));
+        c.Pump(800);
+    }
+
+    /// <summary>데이터센터 창을 열고 그 탭으로 간다.</summary>
+    public static async Task OpenDatacenterAsync(CheckContext c, string tabKey)
+    {
+        await OpenWindowAsync(c, DatacenterNavigator.Create(c.Session), tabKey);
+    }
+
+    public static async Task OpenNodeAsync(CheckContext c, string node, string tabKey)
+    {
+        await OpenWindowAsync(c, NodeNavigator.Create(c.Session, node), tabKey);
+    }
+
+    public static async Task OpenStorageAsync(CheckContext c, string storage, string tabKey)
+    {
+        await OpenWindowAsync(c, FeatureRegistry.Storage!(c.Session, c.Cluster.Storages.First(s => s.Storage == storage)), tabKey);
+    }
+
+    public static async Task OpenWindowAsync(CheckContext c, Control window, string tabKey)
+    {
+        await c.Wait(AppServices.Navigator.PushViewAsync("창", window));
+        c.Pump(500);
+        OpenTab(c, tabKey);
+    }
+
+    /// <summary>탐색 창의 메뉴를 이름으로 누른다 — PC 는 오른쪽에, 휴대폰은 새 화면으로 열린다.</summary>
+    public static void OpenTab(CheckContext c, string tabKey)
+    {
+        var menu = Visible<ListBox>(c).First(list => list.Classes.Contains("nav"));
+        var item = menu.Items.OfType<ListBoxItem>().First(i => i.Tag is NavTab tab && tab.LabelKey == tabKey);
+        menu.ScrollIntoView(item); // 화면 밖 항목은 아직 만들어지지 않았다
+        c.Pump(100);
+        ClickAt(c, item);
+        c.Pump(500);
+    }
+
+    /// <summary>뒤로 — 화면이 넘어가는 동안 누르면 무시되므로 앞뒤로 기다린다.</summary>
+    public static async Task BackAsync(CheckContext c)
+    {
+        c.Pump(500);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(500);
+    }
+
+    /// <summary>처음 화면이 나올 때까지 뒤로 — 휴대폰은 탭도 화면 하나다.</summary>
+    public static async Task HomeAsync(CheckContext c, object? home)
+    {
+        while (c.Nav.CurrentPage != home) await BackAsync(c);
+    }
+
+    public static void FakeNode(CheckContext c, string query)
+    {
+        var set = c.Session.Api.GetTableAsync("__fake/node?" + query);
+        c.WaitFor(() => set.IsCompleted);
+    }
+
+    /// <summary>지금 화면에서 보이는 것만(뒤에 깔린 페이지·닫힌 창은 빼고). 창이 떠 있으면 그 안에서만 찾는다.</summary>
+    public static IEnumerable<T> Visible<T>(CheckContext c) where T : Control
+    {
+        Visual root = AppServices.Dialogs.Sheet is { } sheet ? sheet : c.Nav.CurrentPage!;
+        return root.GetVisualDescendants().OfType<T>().Where(x => x.IsEffectivelyVisible);
+    }
+
+    public static IEnumerable<TextBlock> TextBlocks(CheckContext c) => Visible<TextBlock>(c);
+
+    public static string LabelOf(Control control) => control switch
+    {
+        ContentControl { Content: string text } => text,
+        _ => string.Join(" ", control.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text))
+    };
+
+    /// <summary>글자(문구 키)로 단추를 찾아 실제 마우스로 누른다.</summary>
+    public static void Click(CheckContext c, string labelKey)
+    {
+        var label = L.T(labelKey);
+        var target = Visible<Control>(c).FirstOrDefault(x => x is Button or ListBoxItem or CheckBox or RadioButton
+                                                              && (LabelOf(x) == label || ToolTip.GetTip(x) as string == label))
+                     ?? throw new InvalidOperationException($"화면에 '{label}' 이(가) 없습니다");
+        ClickAt(c, target);
+    }
+
+    public static void ClickAt(CheckContext c, Control target)
+    {
+        target.BringIntoView();
+        c.Window.MouseMove(default); // 열려 있던 툴팁이 누르기를 가로챈다(헤드리스는 툴팁을 같은 창에 그린다)
+        c.Pump(100);
+        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), c.Window)!.Value;
+        c.Window.MouseMove(at);
+        c.Window.MouseDown(at, MouseButton.Left);
+        c.Window.MouseUp(at, MouseButton.Left);
+        c.Pump(400);
+    }
+
+    /// <summary>펼침 단추([더보기 ▾] 등)의 메뉴에서 고른다 — 메뉴는 다른 창이라 누르기 이벤트로 대신한다.</summary>
+    public static void ClickMenu(CheckContext c, string menuKey, string itemKey)
+    {
+        ClickMenuItem(c, Visible<Button>(c).Last(b => b.Flyout is MenuFlyout
+            && (LabelOf(b) == L.T(menuKey) || ToolTip.GetTip(b) as string == L.T(menuKey))), L.T(itemKey));
+    }
+
+    public static void ClickMenuItem(CheckContext c, Button button, string label)
+    {
+        ClickAt(c, button);
+        var menu = (MenuFlyout)button.Flyout!;
+        var item = menu.Items.OfType<MenuItem>().First(i => i.Header as string == label);
+        menu.Hide();
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        c.Pump(300);
+    }
+
+    /// <summary>표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다).</summary>
+    public static void SelectRow(CheckContext c, string text)
+    {
+        ClickAt(c, TextBlocks(c).First(t => t.Text?.Contains(text) == true));
+        c.Pump(300);
+    }
+
+    public static void Type(CheckContext c, TextBox box, string text)
+    {
+        box.Focus();
+        box.SelectAll();
+        c.Window.KeyTextInput(text);
+        c.Pump(100);
+    }
+
+    /// <summary>입력 폼의 칸 — 이름(문구 키) 바로 아래의 입력 칸.</summary>
+    public static TextBox? FieldOrNull(CheckContext c, string labelKey) =>
+        TextBlocks(c).FirstOrDefault(t => t.Text == L.T(labelKey))?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+
+    public static TextBox Field(CheckContext c, string labelKey) =>
+        FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
+
+    public static CheckBox CheckBoxOf(CheckContext c, string labelKey) =>
+        Visible<CheckBox>(c).First(b => b.Content as string == L.T(labelKey));
+
+    /// <summary>입력 폼 아래의 오류 문구.</summary>
+    public static string SheetError(CheckContext c) => SheetErrors(c).FirstOrDefault() ?? string.Empty;
+
+    /// <summary>입력 창의 붉은 글 — 단추 글자는 빼고.</summary>
+    public static List<string> SheetErrors(CheckContext c)
+    {
+        var red = Application.Current!.FindResource("BrushErr");
+        return [.. TextBlocks(c).Where(t => ReferenceEquals(t.Foreground, red) && !string.IsNullOrEmpty(t.Text) &&
+                                            t.FindAncestorOfType<Button>() is null).Select(t => t.Text!)];
+    }
+
+    /// <summary>쓰기 확인 창에서 진행한다.</summary>
+    public static void Confirm(CheckContext c)
+    {
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        c.Pump(200);
+        AppServices.Dialogs.Current!.ConfirmCommand.Execute(null);
+        c.Pump(300);
+    }
+
+    public static List<IReadOnlyDictionary<string, string>> Requests(CheckContext c, bool clear = false)
+    {
+        var read = c.Session.Api.GetTableAsync("__fake/requests" + (clear ? "?clear=1" : string.Empty));
+        c.WaitFor(() => read.IsCompleted);
+        return read.Result.ToList();
+    }
+
+    public static void ClearRequests(CheckContext c) => Requests(c, clear: true);
+
+    /// <summary>게스트 설정을 서버 쪽에서 바꾼다.</summary>
+    public static void FakeConfig(CheckContext c, int vmid, string keyValue)
+    {
+        var set = c.Session.Api.GetTableAsync($"__fake/config?vmid={vmid}&{keyValue.Split('=', 2)[0]}={Uri.EscapeDataString(keyValue.Split('=', 2)[1])}");
+        c.WaitFor(() => set.IsCompleted);
+    }
+
+    public static string Text(IReadOnlyDictionary<string, string> request) =>
+        string.Join(" ", request.Select(p => p.Key is "method" or "path" ? p.Value : $"{p.Key}={p.Value}"));
+
+    public static ComboBox Combo(CheckContext c, string labelKey) =>
+        TextBlocks(c).Where(t => t.Text == L.T(labelKey)).SelectMany(t => t.GetVisualParent()!.GetVisualDescendants().OfType<ComboBox>()).First();
+
+    public static bool HasText(CheckContext c, string key, params object[] args) => TextBlocks(c).Any(t => t.Text == L.T(key, args));
+}

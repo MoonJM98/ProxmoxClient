@@ -16,7 +16,9 @@ public sealed class TextEditTab : UserControl
     private readonly Func<Task<(string Text, string Digest)>> _load;
     private readonly Func<string, string, Task>? _save;
     private readonly TextBox _editor;
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new()
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
     private string _digest = string.Empty;
     private bool _busy;
 
@@ -52,9 +54,10 @@ public sealed class TextEditTab : UserControl
                     Text = L.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
                     TextTrimming = TextTrimming.None, IsVisible = L.Has(hintKey)
                 },
-                _status
+                new WrapPanel { Children = { _status, _retry } }
             }
         };
+        _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel { Margin = new Thickness(12), Children = { top, _editor } };
         AttachedToVisualTree += async (_, _) =>
@@ -73,11 +76,12 @@ public sealed class TextEditTab : UserControl
             var (text, digest) = await _load();
             _editor.Text = text.Replace("\r\n", "\n");
             _digest = digest;
-            _status.Text = string.Empty;
+            ShowStatus(string.Empty, "SubtleTextBrush");
         }
         catch (Exception ex)
         {
-            _status.Text = L.T("MainViewModel_M07", ex.Message);
+            ShowStatus(L.T("MainViewModel_M07", ErrorText.Describe(ex)), "BrushErr");
+            _retry.IsVisible = true;
         }
         finally
         {
@@ -101,7 +105,7 @@ public sealed class TextEditTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Text = L.T("TableTab_ActionFailed", ex.Message);
+            ShowStatus(L.T("TableTab_ActionFailed", ErrorText.Describe(ex)), "BrushErr");
             return;
         }
         finally
@@ -110,7 +114,14 @@ public sealed class TextEditTab : UserControl
         }
 
         await ReloadAsync();
-        _status.Text = L.T("TextEditTab_Saved");
+        if (!_retry.IsVisible) ShowStatus(L.T("TextEditTab_Saved"), "BrushOk");
+    }
+
+    private void ShowStatus(string text, string brush)
+    {
+        _status.Text = text;
+        _status.Foreground = RowDetailSheet.Brush(brush);
+        _retry.IsVisible = false;
     }
 }
 

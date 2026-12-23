@@ -306,7 +306,7 @@ public sealed class TaskHistoryTab : UserControl
             LabelKey = "TasksTab_Log", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
             Run = async (row, _) =>
             {
-                await AppServices.Navigator.PushAsync(new TaskLogViewModel(_session, TaskOf(row)));
+                await AppServices.Navigator.PushAsync(new TaskLogViewModel(_session.Api, TaskOf(row)));
                 return null;
             }
         };
@@ -323,7 +323,6 @@ public sealed class TaskHistoryTab : UserControl
             {
                 var task = TaskOf(row);
                 await _session.Api.Tasks.StopAsync(task.Node, task.Upid);
-                _session.Tasks.Silence(task.Upid); // 직접 멈춘 작업을 '실패' 로 또 알리지 않는다
                 return L.T("TasksTab_Stopped");
             }
         };

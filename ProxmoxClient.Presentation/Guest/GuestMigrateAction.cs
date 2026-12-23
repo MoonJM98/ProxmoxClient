@@ -25,14 +25,9 @@ internal static class GuestMigrateAction
     private static async Task<string?> RunAsync(ProxmoxApiClient api, PveResource guest, object? owner)
     {
         var check = await TryCheckAsync(api, guest);
-        var online = (await api.GetNodesAsync())
-            .Where(n => n.Node != guest.Node && string.Equals(n.Status, "online", StringComparison.OrdinalIgnoreCase))
-            .Select(n => n.Node)
-            .ToList();
-        var targets = online
-            .Where(n => check is null || !check.NotAllowedNodes.ContainsKey(n))
-            .Select(n => (n, n))
-            .ToList();
+        var nodes = PlaceChoices.OnlineNodes(await api.GetNodesAsync(), except: guest.Node);
+        var online = nodes.Select(n => n.Value).ToList();
+        var targets = nodes.Where(n => check is null || !check.NotAllowedNodes.ContainsKey(n.Value)).ToList();
         if (targets.Count == 0) return UiText.T("Migrate_NoTarget", Blocked(check, online));
 
         var isVm = guest.Kind == ResourceKind.Qemu;

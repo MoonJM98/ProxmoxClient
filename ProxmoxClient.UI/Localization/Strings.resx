@@ -273,44 +273,23 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   <data name="Node_Uptime" xml:space="preserve">
     <value>가동 시간</value>
   </data>
-  <data name="Power_Reboot" xml:space="preserve">
-    <value>재부팅</value>
-  </data>
   <data name="Power_RebootConfirm" xml:space="preserve">
     <value>{0}을(를) 재부팅할까요?</value>
-  </data>
-  <data name="Power_Reset" xml:space="preserve">
-    <value>리셋</value>
   </data>
   <data name="Power_ResetConfirm" xml:space="preserve">
     <value>{0}을(를) 리셋할까요? 운영체제 종료 없이 바로 다시 시작합니다.</value>
   </data>
-  <data name="Power_Resume" xml:space="preserve">
-    <value>재개</value>
-  </data>
   <data name="Power_ResumeConfirm" xml:space="preserve">
     <value>{0}을(를) 재개할까요?</value>
-  </data>
-  <data name="Power_Shutdown" xml:space="preserve">
-    <value>종료</value>
   </data>
   <data name="Power_ShutdownConfirm" xml:space="preserve">
     <value>{0}을(를) 정상 종료할까요?</value>
   </data>
-  <data name="Power_Start" xml:space="preserve">
-    <value>시작</value>
-  </data>
   <data name="Power_StartConfirm" xml:space="preserve">
     <value>{0}을(를) 시작할까요?</value>
   </data>
-  <data name="Power_Stop" xml:space="preserve">
-    <value>강제 정지</value>
-  </data>
   <data name="Power_StopConfirm" xml:space="preserve">
     <value>{0}을(를) 강제로 정지할까요? 전원을 뽑는 것과 같아 저장하지 않은 데이터가 사라질 수 있습니다.</value>
-  </data>
-  <data name="Power_Suspend" xml:space="preserve">
-    <value>일시정지</value>
   </data>
   <data name="Power_SuspendConfirm" xml:space="preserve">
     <value>{0}을(를) 일시정지할까요?</value>
@@ -454,7 +433,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>중지됨</value>
   </data>
   <data name="Status_Suspended" xml:space="preserve">
-    <value>최대 절전</value>
+    <value>절전 상태</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>필터</value>
@@ -616,14 +595,10 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>적용</value>
   </data>
   <data name="Write_ConfirmText" xml:space="preserve">
-    <value>다음 변경을 서버에 적용할까요?
-
-{0} {1}</value>
+    <value>이 변경을 서버에 적용할까요?</value>
   </data>
   <data name="Write_ConfirmTextNamed" xml:space="preserve">
-    <value>"{0}" 작업을 서버에 적용할까요?
-
-{1} {2}</value>
+    <value>"{0}" 작업을 서버에 적용할까요?</value>
   </data>
   <data name="Write_ConfirmTitle" xml:space="preserve">
     <value>변경 확인</value>
@@ -815,5 +790,83 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   </data>
   <data name="Snapshot_RollingBack" xml:space="preserve">
     <value>스냅숏 되돌리기: {0}</value>
+  </data>
+  <data name="Power_HibernateConfirm" xml:space="preserve">
+    <value>{0}을(를) 최대 절전으로 바꿀까요? 메모리 내용을 디스크에 저장하고 끕니다. 다시 시작하면 이어집니다.</value>
+  </data>
+  <data name="Power_StopAborts" xml:space="preserve">
+    <value>진행 중인 작업({0})은 중단합니다.</value>
+  </data>
+  <data name="Write_MoreChanges" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="Dialog_Details" xml:space="preserve">
+    <value>자세히</value>
+  </data>
+  <data name="FormDialog_NotInList" xml:space="preserve">
+    <value>{0} (목록에 없음)</value>
+  </data>
+  <data name="FormDialog_Pick" xml:space="preserve">
+    <value>골라 주세요</value>
+  </data>
+  <data name="FormDialog_NumberRange" xml:space="preserve">
+    <value>{0}~{1} 사이의 수를 적으세요.</value>
+  </data>
+  <data name="FormDialog_NumberMin" xml:space="preserve">
+    <value>{0} 이상의 수를 적으세요.</value>
+  </data>
+  <data name="FormDialog_FixFields" xml:space="preserve">
+    <value>붉은 글이 있는 칸을 고쳐 다시 확인하세요.</value>
+  </data>
+  <data name="FormDialog_Outdated" xml:space="preserve">
+    <value>그사이 다른 곳에서 설정이 바뀌어 저장하지 않았습니다. 창을 닫고 다시 열면 지금 설정이 보입니다.</value>
+  </data>
+  <data name="FormChange_On" xml:space="preserve">
+    <value>켬</value>
+  </data>
+  <data name="FormChange_Off" xml:space="preserve">
+    <value>끔</value>
+  </data>
+  <data name="FormChange_Empty" xml:space="preserve">
+    <value>(비움)</value>
+  </data>
+  <data name="FormChange_Changed" xml:space="preserve">
+    <value>바뀜</value>
+  </data>
+  <data name="FormChange_Entered" xml:space="preserve">
+    <value>적음</value>
+  </data>
+  <data name="FormChange_More" xml:space="preserve">
+    <value>{0} … 모두 {1}개</value>
+  </data>
+  <data name="Picker_Search" xml:space="preserve">
+    <value>찾기</value>
+  </data>
+  <data name="Picker_SearchGuests" xml:space="preserve">
+    <value>이름 · 번호 · 노드 · 태그 · 풀로 찾기</value>
+  </data>
+  <data name="Picker_NoMatch" xml:space="preserve">
+    <value>맞는 항목이 없습니다.</value>
+  </data>
+  <data name="Picker_All" xml:space="preserve">
+    <value>보이는 것 모두</value>
+  </data>
+  <data name="Picker_None" xml:space="preserve">
+    <value>모두 해제</value>
+  </data>
+  <data name="Picker_Count" xml:space="preserve">
+    <value>{0} / {1}개 고름</value>
+  </data>
+  <data name="Picker_CountHidden" xml:space="preserve">
+    <value>{0} / {1}개 고름 (안 보이는 것 {2}개)</value>
+  </data>
+  <data name="NodeChoice_Usage" xml:space="preserve">
+    <value>{0} · 메모리 {1}% · CPU {2}%</value>
+  </data>
+  <data name="HwDisk_MoveFrom" xml:space="preserve">
+    <value>지금 저장소: {0}</value>
+  </data>
+  <data name="FormDialog_RequiredPick" xml:space="preserve">
+    <value>'{0}' 항목을 고르세요.</value>
   </data>
 </root>

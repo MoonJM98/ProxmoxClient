@@ -43,7 +43,8 @@ class Page(list):
     def __init__(self, items, total): super().__init__(items); self.total=total
 # 경로 처리기가 raise STATE.PveError(500, '...') 하면 실서버처럼 {"data":null,"message":...} 로 거절한다(digest 불일치 등)
 class PveError(Exception):
-    def __init__(self, code, message): super().__init__(message); self.code=code; self.message=message
+    # errors: 매개변수 검증 실패(400)의 칸별 까닭 {칸 이름: 글}
+    def __init__(self, code, message, errors=None): super().__init__(message); self.code=code; self.message=message; self.errors=errors
 class H(BaseHTTPRequestHandler):
     def ext(self, method, path, body=None):
         for m, rx, fn in ROUTES:
@@ -52,7 +53,7 @@ class H(BaseHTTPRequestHandler):
                 if mm:
                     q={k:v[0] for k,v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).items()}
                     try: r=fn(mm, q, body or {})
-                    except PveError as e: self.send_error_json(e.code, e.message); return True
+                    except PveError as e: self.send_error_json(e.code, e.message, e.errors); return True
                     if isinstance(r, Status): self.send(r[1], r[0])
                     else: self.send(r)
                     return True
@@ -64,8 +65,8 @@ class H(BaseHTTPRequestHandler):
     def send(self, data, code=200):
         total={'total':data.total} if isinstance(data, Page) else {}
         b=json.dumps({'data':data, **total}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
-    def send_error_json(self, code, message):
-        b=json.dumps({'data':None,'message':message}).encode(); self.send_response(code, message.strip()); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+    def send_error_json(self, code, message, errors=None):
+        b=json.dumps({'data':None,'message':message, **({'errors':errors} if errors else {})}).encode(); self.send_response(code, message.strip()); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
     def expired(self, path):
         # /__fake/expire 뒤로는 티켓 갱신까지 모두 거부 — 세션 만료 처리 검사용
         if path=='/__fake/expire':
@@ -120,7 +121,7 @@ class H(BaseHTTPRequestHandler):
         if m: return self.send(dict(cpu=0.18,cpuinfo=dict(cores=8,sockets=2,cpus=16,model='AMD EPYC 7302P 16-Core Processor'),kversion='Linux 6.14.8-2-pve #1 SMP PREEMPT_DYNAMIC',uptime=86400*12,loadavg=['0.52','0.61','0.70'],memory=dict(used=40_000_000_000,total=68_719_476_736,free=1),swap=dict(used=100_000_000,total=8_589_934_592,free=1),rootfs=dict(used=20_000_000_000,total=100_000_000_000,avail=80_000_000_000)))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/status/current',path)
         if m:
-            g=[x for x in GUESTS if x['vmid']==int(m.group(3))][0]; return self.send(dict(status=g['status'],qmpstatus=g.get('qmp',g['status'])))
+            g=[x for x in GUESTS if x['vmid']==int(m.group(3))][0]; return self.send(dict(status='stopped' if g['status']=='stopped' else 'running',qmpstatus=g.get('qmp',g['status'])))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/snapshot$',path)
         if m: return self.send(SNAPS.get(int(m.group(3)),[dict(name='current',description='You are here!')]))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/config',path)
@@ -202,7 +203,7 @@ class H(BaseHTTPRequestHandler):
             def apply():
                 if act in('start','resume'): g['status']='running'; g['qmp']='running'; g['uptime']=5; g['cpu']=0.3; g['mem']=g['maxmem']//3
                 elif act in('stop','shutdown'): g['status']='stopped'; g['qmp']='stopped'; g['uptime']=0; g['cpu']=0; g['mem']=0
-                elif act=='suspend': g['qmp']='paused'
+                elif act=='suspend': g['status']='paused'; g['qmp']='paused'
                 for done in ON_POWER: done(vid, act)
             td=dict(upid=u,node=m.group(1),type=typ,id=str(vid),user='root@pam',starttime=int(time.time()),status=None)
             # power_fail=VMID 면 그 게스트의 전원 작업이 실패로 끝난다, power_ms 는 걸리는 시간(기본 1500)

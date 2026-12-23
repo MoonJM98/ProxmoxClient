@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.Core.Vnc;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -49,6 +50,7 @@ public static class MainChecks
             Detail(store);
             Menus();
             Power();
+            Halted();
             Bulk();
             Sort(store);
             if (PlatformInfo.IsTouch) Touch();
@@ -285,7 +287,7 @@ public static class MainChecks
         var state = Find<TextBlock>("StateText").Text;
         var badge = Find<TextBlock>("TaskBadge").Text;
         _c.Check("종료하는 동안", "종료 중… · [강제 정지]만 · 작업 배지 1", $"{state} · 종료 {Visible("ShutdownSplit")} · 강제 정지 {Visible("StopButton")} · 배지 {badge}",
-            state == L.T("Main2_DoingShutdown") && !Visible("ShutdownSplit") && Visible("StopButton") && badge == "1");
+            state == L.T("Power_DoingShutdown") && !Visible("ShutdownSplit") && Visible("StopButton") && badge == "1");
 
         ClickRow(101);
         _c.Check("다른 게스트", "그동안에도 종료할 수 있음", $"종료 {Find<SplitButton>("ShutdownSplit").IsEffectivelyEnabled}",
@@ -301,7 +303,7 @@ public static class MainChecks
         var aborted = _main.Tasks.FirstOrDefault(t => t is { Type: "qmshutdown", Id: "100" })?.Status;
         _c.Check("종료 대신 강제 정지", "종료를 멈춘 뒤 꺼지고, 멈춘 종료는 실패로 알리지 않음",
             $"{_main.SelectedGuest?.Status} · 종료 작업 {aborted} · 남는 알림 {Dialogs.Notices.Count} · {Dialogs.ToastText}",
-            asked.Contains(L.T("Main2_StopAborts", L.T("GuestPower_Shutdown"))) && _main.SelectedGuest?.Status == "stopped"
+            asked.Contains(L.T("Power_StopAborts", L.T("GuestPower_Shutdown"))) && _main.SelectedGuest?.Status == "stopped"
             && aborted == "interrupted by signal" && Dialogs.Notices.Count == 0);
 
         // 실패 — 새로 고쳐도 알림이 남아 있다
@@ -318,6 +320,25 @@ public static class MainChecks
             notice?.Message.Contains("timeout") == true && Visible("ShutdownSplit") && _main.PowerActivity.Count == 0);
         notice?.CloseCommand.Execute(null);
         _c.Fake("power_fail=");
+    }
+
+    /// <summary>디스크 오류로 멈춘 VM — 꺼진 것으로 보고 [시작]만 내놓지 않는다.</summary>
+    private static void Halted()
+    {
+        _c.Fake("vmid=101&status=io-error", "guest");
+        Press(Key.Escape);
+        Reload();
+        Click(Problem("101 db-01"));
+        _c.WaitFor(() => _main.SelectedGuest is { VmId: 101, Status: "io-error" });
+        _c.Pump(300);
+        _c.Shot("main-halted");
+        _c.Check("디스크 오류로 멈춘 VM", "문제 목록에서 열리고, 강제 정지·재개는 되고 시작은 없음",
+            $"{Find<TextBlock>("StateText").Text} · 시작 {Visible("StartButton")} · 강제 정지 {_main.PowerCommand.CanExecute(GuestPowerAction.Stop)} · 재개 {_main.PowerCommand.CanExecute(GuestPowerAction.Resume)}",
+            Find<TextBlock>("StateText").Text == L.T("Status_Io-error") && !Visible("StartButton")
+            && _main.PowerCommand.CanExecute(GuestPowerAction.Stop) && _main.PowerCommand.CanExecute(GuestPowerAction.Resume)
+            && !_main.PowerCommand.CanExecute(GuestPowerAction.Start));
+        _c.Fake("vmid=101&status=running", "guest");
+        Reload();
     }
 
     // ---- 여러 대

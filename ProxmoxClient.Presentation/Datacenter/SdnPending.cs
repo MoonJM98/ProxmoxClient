@@ -35,7 +35,7 @@ internal static class SdnPending
             },
             new TableAction
             {
-                LabelKey = "DcSdn_Rollback", IconKey = "IconUndo",
+                LabelKey = "DcSdn_Rollback", IconKey = "IconUndo", IsDanger = true,
                 Requires = api.Sdn.Feature(nameof(SdnApi.RollbackAsync)),
                 Confirm = _ => UiText.T("DcSdn_RollbackConfirm"),
                 Run = async (_, _) => await RunTaskAsync(api, api.Sdn.RollbackAsync(), "DcSdn_RolledBack")

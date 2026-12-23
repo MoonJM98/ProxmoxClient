@@ -46,7 +46,7 @@ internal static class NodeSystemTabs
         {
             Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate
         },
-        new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
+        new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun },
         new() { Key = "duration", HeaderKey = "NodeReplication_Duration", Width = 80 },
         new() { Key = "fail_count", HeaderKey = "NodeReplication_Failures", Width = 60 },
         new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 0, Mobile = MobileColumn.Summary }

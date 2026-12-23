@@ -152,38 +152,28 @@ internal static class DatacenterOptions
         var raw = config.GetValueOrDefault(option.Key, string.Empty);
         var title = Loc.T("GuestOptions_EditTitle", option.Label);
 
-        IReadOnlyDictionary<string, string> changes;
-        if (option.Editor is { } editor)
+        var fields = option.Editor?.Fields(raw, config) ??
+        [
+            new FormField
+            {
+                Key = "value", LabelKey = option.LabelKey,
+                Kind = option.Kind == DcOptionKind.Choice ? FormFieldKind.Choice : FormFieldKind.Text,
+                Choices = option.Choices, Initial = raw, Trim = true
+            }
+        ];
+        var done = "GuestSettingsWindow_M04";
+        var sent = await FormDialog.SubmitAsync(title, fields, async values =>
         {
-            var values = await FormDialog.ShowAsync(title, editor.Fields(raw, config), editor.Validate);
-            if (values is null) return null;
+            var changes = option.Editor?.Build(values, raw)
+                          ?? new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = values["value"] };
+            var changed = changes.Where(kv => config.GetValueOrDefault(kv.Key, string.Empty) != kv.Value)
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            if (changed.Count == 0) return;
 
-            changes = editor.Build(values, raw);
-        }
-        else
-        {
-            var values = await FormDialog.ShowAsync(title,
-            [
-                new FormField
-                {
-                    Key = "value", LabelKey = option.LabelKey,
-                    Kind = option.Kind == DcOptionKind.Choice ? FormFieldKind.Choice : FormFieldKind.Text,
-                    Choices = option.Choices, Initial = raw, Trim = true
-                }
-            ]);
-            if (values is null) return null;
-
-            changes = new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = values["value"] };
-        }
-
-        var changed = changes.Where(kv => config.GetValueOrDefault(kv.Key, string.Empty) != kv.Value)
-            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        if (changed.Count == 0) return Loc.T("GuestSettingsWindow_M04");
-
-        // 실제 서버 변경 직전에 한 번 더 확인한다(WriteConfirmation) — 확인 창에 이 옵션 이름이 보인다
-        using var flow = WriteConfirmation.Begin(title);
-        await api.Cluster.UpdateOptionsAsync(UpdateForm(changed));
-        return Loc.T("DcOptions_Updated");
+            await api.Cluster.UpdateOptionsAsync(UpdateForm(changed));
+            done = "DcOptions_Updated";
+        }, option.Editor?.Validate);
+        return sent is null ? null : Loc.T(done);
     }
 
     /// <summary>목록에 보일 값 — 편집기가 보기 문구를 주면 그것을, 아니면 고르기 이름 또는 글자.</summary>

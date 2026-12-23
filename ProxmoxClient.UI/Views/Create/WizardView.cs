@@ -53,7 +53,7 @@ internal sealed class WizardView : UserControl
     private readonly StackPanel _page = new() { Margin = new Thickness(16, 0, 16, 16) };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly CheckBox _advanced = new() { Content = Loc.T("FormDialog_Advanced") };
+    private readonly AdvancedToggle _advanced = new();
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
     private readonly Button _next = new() { Content = Loc.T("Wizard_Next"), Classes = { "accent" } };
     private readonly Button _create = new() { Content = Loc.T("Wizard_Finish"), Classes = { "accent" } };
@@ -191,7 +191,7 @@ internal sealed class WizardView : UserControl
         _status.Text = text;
         _status.IsVisible = text.Length > 0;
         _showsProblem = isProblem;
-        if (isProblem) _status.Foreground = HardwareInput.Brush("DangerBrush");
+        if (isProblem) _status.Foreground = HardwareInput.Brush("BrushErr");
         else _status.ClearValue(TextBlock.ForegroundProperty);
     }
 

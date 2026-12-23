@@ -167,7 +167,7 @@
                     <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding CanOpenTaskLog}">
                         <Button Classes="wide" Content="{l:Tr TaskNotice_OpenLog}" Command="{Binding OpenTaskLogCommand}"
                                 v:IconAssist.Icon="{StaticResource IconList}" />
-                        <Button Grid.Column="2" Classes="wide danger" Content="{l:Tr Power_Stop}" Command="{Binding RunPowerCommand}"
+                        <Button Grid.Column="2" Classes="wide danger" Content="{l:Tr GuestPower_Stop}" Command="{Binding RunPowerCommand}"
                                 CommandParameter="{x:Static p:GuestPowerAction.Stop}" IsVisible="{Binding CanForceStop}"
                                 v:IconAssist.Icon="{StaticResource IconSquare}" />
                     </Grid>
@@ -221,7 +221,7 @@
                         <TextBlock Classes="subtle" Margin="14,12" Text="{l:Tr Snapshot_None}"
                                    IsVisible="{Binding HasNoSnapshots}" />
                         <TextBlock Classes="subtle" Margin="14,12" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
-                                   TextTrimming="None" Foreground="{StaticResource DangerBrush}"
+                                   TextTrimming="None" Foreground="{StaticResource BrushErr}"
                                    IsVisible="{Binding HasSnapshotsError}" />
                     </StackPanel>
                 </Border>
@@ -240,7 +240,7 @@
             <Expander Header="{l:Tr Guest_Config}" HorizontalAlignment="Stretch" Margin="0,8,0,0">
                 <StackPanel>
                     <TextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None"
-                               Foreground="{StaticResource DangerBrush}" IsVisible="{Binding HasConfigError}" />
+                               Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
                     <ItemsControl ItemsSource="{Binding Config}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ConfigEntry">

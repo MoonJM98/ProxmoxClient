@@ -24,8 +24,8 @@ internal static partial class CtEditors
                 new FormField { Key = "mpid", LabelKey = "Ct_MountPointId", Kind = FormFieldKind.Choice, Choices = free,
                     Initial = free.FirstOrDefault().Value ?? "", Required = true },
                 new FormField { Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice,
-                    Required = true,
-                    Choices = storages.Select(s => (s.Id, $"{s.Id} ({s.Type})")).ToList() },
+                    Required = true, Initial = storages.FirstOrDefault()?.Id ?? string.Empty,
+                    Choices = PlaceChoices.Of(storages) },
                 new FormField { Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultMpSizeGib,
                     Required = true },
                 .. MountFields(PropertyString.Empty, isRoot: false, isCreate: true, ctx)

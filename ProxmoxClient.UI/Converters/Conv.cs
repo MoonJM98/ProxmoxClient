@@ -11,9 +11,9 @@ public static class Conv
 {
     public static readonly IBrush OkBrush = new ImmutableSolidColorBrush(Color.Parse("#3BA55C"));
     public static readonly IBrush WarnBrush = new ImmutableSolidColorBrush(Color.Parse("#E0A100"));
-    public static readonly IBrush ErrorBrush = new ImmutableSolidColorBrush(Color.Parse("#E5534B"));
-    public static readonly IBrush NeutralBrush = new ImmutableSolidColorBrush(Color.Parse("#8A8A8A"));
-    public static readonly IBrush RunningBrush = new ImmutableSolidColorBrush(Color.Parse("#1E88E5"));
+    public static readonly IBrush ErrorBrush = new ImmutableSolidColorBrush(Color.Parse("#FF7B72"));
+    public static readonly IBrush NeutralBrush = new ImmutableSolidColorBrush(Color.Parse("#9E9E9E"));
+    public static readonly IBrush RunningBrush = new ImmutableSolidColorBrush(Color.Parse("#4FA8EE"));
 
     public static readonly IValueConverter Bytes = new FuncValueConverter<long, string>(Format.Bytes);
 

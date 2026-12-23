@@ -123,7 +123,7 @@ internal sealed class CtWizard(ServerSession session)
 
     private void Disks(WizardPage page)
     {
-        var storages = WizardData.StorageChoices(_data.RootStorages);
+        var storages = PlaceChoices.Of(_data.RootStorages);
         page.Section("Wz_RootDisk");
         page.Choice("Table_Storage", storages, () => _d.RootStorage, v => _d.RootStorage = v);
         page.Number("HwEd_DiskSizeGib", () => _d.RootSizeGib, v => _d.RootSizeGib = v,

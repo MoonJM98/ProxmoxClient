@@ -10,9 +10,6 @@
   <data name="Phone_Details" xml:space="preserve">
     <value>상세</value>
   </data>
-  <data name="Phone_HibernateConfirm" xml:space="preserve">
-    <value>{0}을(를) 최대 절전으로 바꿀까요? 메모리 내용을 디스크에 저장하고 끕니다. 다시 시작하면 이어집니다.</value>
-  </data>
   <data name="Phone_StartedAt" xml:space="preserve">
     <value>{0} 시작</value>
   </data>

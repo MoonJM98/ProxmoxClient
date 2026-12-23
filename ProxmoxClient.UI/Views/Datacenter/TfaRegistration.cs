@@ -113,19 +113,21 @@ internal static class TfaRegistration
     private static async Task<string?> AddRecoveryAsync(ProxmoxApiClient api, object? owner)
     {
         var users = await UserChoicesAsync(api);
-        var values = await FormDialog.ShowAsync(Loc.T("DcTfa_AddRecovery"),
+        IReadOnlyDictionary<string, string>? created = null;
+        var sent = await FormDialog.SubmitAsync(Loc.T("DcTfa_AddRecovery"),
         [
             new FormField
             {
                 Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users, Required = true
             },
             new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
-        ]);
-        if (values is null) return null;
-
-        var form = new Dictionary<string, string>(StringComparer.Ordinal) { ["type"] = "recovery" };
-        if (values["password"].Length > 0) form["password"] = values["password"];
-        var created = await api.Tfa.AddAsync(values["userid"], form);
+        ], async values =>
+        {
+            var form = new Dictionary<string, string>(StringComparer.Ordinal) { ["type"] = "recovery" };
+            if (values["password"].Length > 0) form["password"] = values["password"];
+            created = await api.Tfa.AddAsync(values["userid"], form);
+        });
+        if (sent is null || created is null) return null;
 
         var codes = Value(created, "recovery").Replace(", ", Environment.NewLine);
         TextViewWindow.ShowModal(owner, Loc.T("DcTfa_RecoveryTitle"), Loc.T("DcTfa_RecoveryText", codes));

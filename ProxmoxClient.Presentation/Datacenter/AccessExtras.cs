@@ -13,7 +13,7 @@ internal static class AccessExtras
     [
         new() { Key = "tokenid", HeaderKey = "Table_Name", Width = 160 },
         new() { Key = "privsep", HeaderKey = "DcTokens_PrivSep", Width = 90, Format = TableFormats.Flag },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochDate },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
@@ -70,7 +70,8 @@ internal static class AccessExtras
                 LabelKey = "Action_Add", IconKey = "IconPlus",
                 Run = async (_, owner) =>
                 {
-                    var values = await AppUi.FormAsync(owner, UiText.T("DcTokens_AddTitle", user),
+                    IReadOnlyDictionary<string, string>? created = null;
+                    var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_AddTitle", user),
                     [
                         new FormField { Key = "tokenid", LabelKey = "Table_Name", Required = true },
                         new FormField
@@ -79,15 +80,16 @@ internal static class AccessExtras
                         },
                         TokenExpireField(""),
                         new FormField { Key = "comment", LabelKey = "Table_Comment" }
-                    ], ValidateExpire);
-                    if (values is null) return null;
-
-                    var form = NonEmpty(values);
-                    form.Remove("tokenid");
-                    form.Remove("expire");
-                    form["privsep"] = values["privsep"];
-                    if (UserActions.ExpireEpoch(values["expire"]) is { } expire and not "0") form["expire"] = expire;
-                    var created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
+                    ], async values =>
+                    {
+                        var form = NonEmpty(values);
+                        form.Remove("tokenid");
+                        form.Remove("expire");
+                        form["privsep"] = values["privsep"];
+                        if (UserActions.ExpireEpoch(values["expire"]) is { } expire and not "0") form["expire"] = expire;
+                        created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
+                    }, ValidateExpire);
+                    if (sent is null || created is null) return null;
 
                     // 비밀 값은 지금 한 번만 받을 수 있다 — 복사할 수 있게 글 창으로 보여 준다
                     AppUi.ShowText(owner, UiText.T("DcTokens_SecretTitle"),

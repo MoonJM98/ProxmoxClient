@@ -5,6 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -42,11 +45,15 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
     private readonly TextBlock _empty = new()
     {
-        Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(24), IsVisible = false
+        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
     };
+    private readonly Button _retryEmpty = new()
+        { Content = L.T("Tables_Retry"), HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _notice;
+    private readonly NoticeBar _banner = new() { Margin = new Thickness(0, 2, 0, 10) };
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly Button _retry = Link("Tables_Retry");
+    private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new();
     private readonly Grid _root;
 
@@ -56,11 +63,14 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>행을 여는 화면이 따로 없을 때 두 번 누르면 할 작업.</summary>
     private readonly TableAction? _default;
     private readonly List<TableRow> _rows = [];
+    private readonly DispatcherTimer _clock; // 도는 작업의 걸린 시간
     private bool _running; // 작업 실행 중
+    private bool _reading;
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
     private long? _readAt; // 없으면 다시 보일 때 새로 읽는다
     private string? _error;
-    private string? _result; // 마지막 작업의 결과 문구
+    private (string Text, StatusLevel Level)? _result; // 마지막 작업의 결과
+    private PveTask? _task; // 마지막 작업이 시작한 서버 작업
 
     /// <param name="filterable">행이 적어도 필터 칸을 보인다.</param>
     /// <param name="refreshEvery">주면 보이는 동안 이 간격으로 새로 읽는다(상태를 지켜보는 표).</param>
@@ -102,16 +112,28 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             list = CreateCards();
         }
 
-        var body = new Panel { Children = { list, _empty, _loading } };
+        _notice = new StackPanel
+        {
+            Spacing = 12, Margin = new Thickness(24), IsVisible = false, VerticalAlignment = VerticalAlignment.Center,
+            Children = { _empty, _retryEmpty }
+        };
+        _retryEmpty.Click += (_, _) => _ = ReloadAsync();
+        _retry.Click += (_, _) => _ = ReloadAsync();
+        _log.Click += (_, _) => TaskTracker.Current?.OpenLogAsync(_task!);
+        _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus());
+        _clock.Stop();
+
+        var body = new Panel { Children = { list, _notice, _loading } };
+        var status = new WrapPanel { Children = { _status, _retry, _log } };
         DockPanel.SetDock(_footer, Dock.Right);
-        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _status } };
+        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, status } };
         Grid.SetRow(body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
-            Children = { TopBar(hintKey), body, bottom }
+            Children = { new StackPanel { Children = { TopBar(hintKey), _banner } }, body, bottom }
         };
         UpdateActionState();
 
@@ -132,6 +154,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     /// <summary>이 항목을 열 수 있는지(파일 목록의 파일처럼 못 여는 항목은 누르면 상세 시트).</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? OpenableIf { get; set; }
+
+    /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null.</summary>
+    public Func<Task<TableBanner?>>? Banner { get; init; }
 
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
@@ -272,9 +297,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         return button;
     }
 
+    /// <summary>글자만 있는 작은 단추(상태 줄 옆).</summary>
+    private static Button Link(string key)
+    {
+        return new Button { Content = L.T(key), Classes = { "link" }, IsVisible = false };
+    }
+
     private void AddActions(IReadOnlyList<TableAction> requested)
     {
-        var actions = CollapseOverflow(requested);
+        // 되돌리기 어려운 작업은 맨 뒤로
+        var actions = CollapseOverflow(requested.OrderBy(action => action.IsDanger).ToList());
         var menus = actions.Where(action => action.MenuKey is not null)
             .GroupBy(action => action.MenuKey!)
             .Where(group => group.Count() > 1)
@@ -291,7 +323,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             var label = L.T(action.LabelKey);
             var button = IconButton(action.IconOnly ? null : label, action.IconKey);
             ToolTip.SetTip(button, label);
+            ToolTip.SetShowOnDisabled(button, true); // 꺼진 까닭
             if (action.IconOnly) button.Padding = new Thickness(8, 6);
+            if (action.IsDanger) ActionBar.MarkDanger(button, apart: _actionPanel.Children.Count > 0);
             button.Click += async (_, _) => await RunActionAsync(action, Selected);
             _actionPanel.Children.Add(button);
             _actions.Add((button, action));
@@ -306,7 +340,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var loose = actions.Where(action => action.MenuKey is null && !action.IconOnly).ToList();
         if (loose.Count <= maxLoose) return actions;
 
-        var overflow = loose.Skip(keep).ToHashSet(ReferenceEqualityComparer.Instance);
+        // PC 에서 [삭제]는 메뉴에 넣지 않는다
+        var delete = PlatformInfo.IsDesktop ? loose.Find(action => action.IsDanger) : null;
+        var overflow = loose.Where(action => action != delete).Skip(delete is null ? keep : keep - 1)
+            .ToHashSet(ReferenceEqualityComparer.Instance);
         return actions.Select(action => overflow.Contains(action) ? action with { MenuKey = AutoMoreMenu } : action)
             .ToList();
     }
@@ -319,22 +356,30 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         IconAssist.SetDropdown(button, true);
         ToolTip.SetTip(button, $"{label}: {string.Join(", ", items.Select(item => L.T(item.LabelKey)))}");
         var menu = new MenuFlyout();
-        foreach (var action in items) menu.Items.Add(ActionItem(action));
+        AddItems(menu, items);
         menu.Opening += (_, _) =>
         {
-            for (var i = 0; i < items.Count; i++)
-                ((MenuItem)menu.Items[i]!).IsEnabled = CanRun(items[i]);
+            foreach (var item in menu.Items.OfType<MenuItem>()) item.IsEnabled = CanRun((TableAction)item.Tag!);
         };
         button.Flyout = menu;
         _actionPanel.Children.Add(button);
         _actions.Add((button, null));
     }
 
-    private MenuItem ActionItem(TableAction action)
+    /// <summary>작업들을 메뉴에 — 되돌리기 어려운 것은 구분선 아래 빨간 글자로.</summary>
+    private void AddItems(MenuFlyout menu, IEnumerable<TableAction> actions)
     {
-        var item = new MenuItem { Header = L.T(action.LabelKey), Icon = MenuIcon(action.IconKey) };
-        item.Click += async (_, _) => await RunActionAsync(action, Selected);
-        return item;
+        foreach (var group in actions.GroupBy(action => action.IsDanger).OrderBy(group => group.Key))
+        {
+            if (menu.Items.Count > 0 && group.Key) menu.Items.Add(new Separator());
+            foreach (var action in group)
+            {
+                var item = new MenuItem { Header = L.T(action.LabelKey), Icon = MenuIcon(action.IconKey), Tag = action };
+                if (action.IsDanger) item.Classes.Add("danger");
+                item.Click += async (_, _) => await RunActionAsync(action, Selected);
+                menu.Items.Add(item);
+            }
+        }
     }
 
     private static Avalonia.Controls.Shapes.Path? MenuIcon(string key)
@@ -346,8 +391,15 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private void UpdateActionState()
     {
+        _banner.IsEnabled = !_running;
         foreach (var (button, action) in _actions)
+        {
             button.IsEnabled = !_running && (action is null || CanRun(action));
+            if (action is null) continue;
+
+            var blocked = action.BlockedKey is not null && Selected is { } row && !Applies(action, row);
+            ToolTip.SetTip(button, L.T(blocked ? action.BlockedKey! : action.LabelKey));
+        }
     }
 
     // ------------------------------------------------------------ 읽기 · 거르기
@@ -366,8 +418,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         // 저절로 하는 새로 고침은 작업 중이거나 대화상자·시트가 떠 있으면 쉰다
         if (!_asked && (_running || AppServices.Dialogs.IsDialogOpen || AppServices.Dialogs.IsSheetOpen)) return;
 
-        _loading.IsVisible = _asked || _readAt is null;
+        _reading = _asked || _readAt is null;
         _asked = false;
+        ShowStatus();
         try
         {
             Show((await _load()).Select(row => new TableRow(row, _columns)).ToList());
@@ -376,11 +429,40 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         }
         catch (Exception ex)
         {
-            _error = L.T("MainViewModel_M07", ex.Message);
+            _error = ex is ProxmoxApiException { StatusCode: 403 }
+                ? L.T("Tables_NoPermission", ex.Message)
+                : L.T("MainViewModel_M07", ErrorText.Describe(ex));
         }
 
-        _loading.IsVisible = false;
+        _reading = false;
         ShowStatus();
+        if (Banner is not null) await ShowBannerAsync(Banner);
+    }
+
+    private async Task ShowBannerAsync(Func<Task<TableBanner?>> read)
+    {
+        TableBanner? banner = null;
+        try
+        {
+            banner = await read();
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[표] 안내를 읽지 못함: {ex.Message}"); // 목록은 그대로 쓸 수 있다
+        }
+
+        _banner.IsError = banner?.IsError == true;
+        _banner.Buttons = banner?.Actions.Select(BannerButton).ToList() ?? [];
+        _banner.Text = banner?.Text;
+    }
+
+    private Button BannerButton(TableAction action)
+    {
+        var button = new Button { Content = L.T(action.LabelKey), Margin = new Thickness(0, 0, 8, 0) };
+        IconAssist.SetIcon(button, Icon(action.IconKey));
+        if (action.IsDanger) button.Classes.Add("danger");
+        button.Click += async (_, _) => await RunActionAsync(action, null);
+        return button;
     }
 
     private void Show(IReadOnlyList<TableRow> rows)
@@ -451,15 +533,26 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private void ShowStatus()
     {
+        var doing = _running && _task is { IsRunning: true } task
+            ? L.T("Tables_Doing", TaskTypes.Describe(task), Format.Duration(DateTime.UtcNow - task.StartTimeUtc))
+            : null;
+        _loading.IsVisible = _reading || doing is not null;
+
         var shown = _view?.Count ?? _cards.Count;
-        _empty.IsVisible = shown == 0 && !_loading.IsVisible;
+        _notice.IsVisible = shown == 0 && !_reading;
         _empty.Text = _error ?? L.T(_rows.Count == 0 ? "TableTab_Empty" : "Tables_NoMatch");
+        _empty.Foreground = Brush(_error is null ? "BrushDim" : "BrushErr");
+        _retryEmpty.IsVisible = _error is not null;
 
         var count = shown < _rows.Count ? L.T("TableTab_FilteredCount", shown, _rows.Count)
             : Total > _rows.Count ? L.T("Tables_CountOfTotal", _rows.Count, Total)
             : L.T("TableTab_Count", _rows.Count);
-        _status.Text = _result ?? (shown == 0 ? null : _error ?? count);
-        _status.Foreground = Brush(_result is not null ? "BrushWarn" : _error is not null ? "BrushErr" : "BrushDim");
+        var (text, level) = doing is not null ? (doing, StatusLevel.Neutral)
+            : _result ?? (shown == 0 ? string.Empty : _error ?? count, _error is null ? StatusLevel.Neutral : StatusLevel.Error);
+        _status.Text = text;
+        _status.Foreground = level == StatusLevel.Neutral ? Brush("BrushDim") : StatusChip.BrushOf(level);
+        _retry.IsVisible = _error is not null && shown > 0 && doing is null && _result is null;
+        _log.IsVisible = _task is not null && (doing is not null || _result is not null);
     }
 
     // ------------------------------------------------------------ 열기 · 작업
@@ -482,7 +575,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         }
         catch (Exception ex)
         {
-            ShowResult(L.T("TableTab_ActionFailed", ex.Message));
+            ShowResult(L.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
     }
 
@@ -492,39 +585,61 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         if (action.NeedsSelection && row is null)
         {
-            ShowResult(L.T("TableTab_SelectRow"));
+            ShowResult(L.T("TableTab_SelectRow"), StatusLevel.Warning);
             return;
         }
 
-        string? result;
+        (string Text, StatusLevel Level)? result = null;
         _readAt = null;
+        _task = null;
         SetRunning(true);
+        var tracker = TaskTracker.Current;
+        if (tracker is not null) tracker.Changed += OnTaskChanged;
         try
         {
-            result = await ActionRunner.RunAsync(action, row?.Source, this);
+            if (await ActionRunner.RunAsync(action, row?.Source, this) is { } done)
+                result = (done, _task is null ? StatusLevel.Good : LevelOf(_task));
         }
         catch (Exception ex)
         {
-            ShowResult(L.T("TableTab_ActionFailed", ex.Message));
-            return;
-        }
-        finally
-        {
-            SetRunning(false);
+            // 누군가 멈춘 작업은 실패가 아니다
+            result = _task is { IsRunning: false } stopped && LevelOf(stopped) == StatusLevel.Neutral
+                ? (StatusNames.Task(stopped.Status), StatusLevel.Neutral)
+                : (L.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
 
-        if (result is not null && await ReloadAsync()) ShowResult(result);
+        if (tracker is not null) tracker.Changed -= OnTaskChanged;
+        SetRunning(false);
+        if (result is not { } outcome) return;
+
+        await ReloadAsync(); // 실패해도 일부는 바뀌었을 수 있다
+        ShowResult(outcome.Text, outcome.Level);
     }
 
-    private void ShowResult(string text)
+    /// <summary>시작만 한 작업은 잘된 것으로 본다 — 끝난 결과는 따로 알린다.</summary>
+    private static StatusLevel LevelOf(PveTask task)
     {
-        _result = text;
+        return task.IsRunning ? StatusLevel.Good : StatusNames.TaskLevel(task.Status);
+    }
+
+    private void OnTaskChanged(PveTask task)
+    {
+        if (task.IsRunning) _task = task;
+        _clock.Start();
+        ShowStatus();
+    }
+
+    private void ShowResult(string text, StatusLevel level)
+    {
+        _result = (text, level);
         ShowStatus();
     }
 
     private void SetRunning(bool running)
     {
         _running = running;
+        if (!running) _clock.Stop();
         UpdateActionState();
+        ShowStatus();
     }
 }

@@ -22,7 +22,8 @@ def users(m, query, body):
 
 @route('GET', r'/access/users/([^/]+)')
 def user(m, query, body):
-    return {'userid': m.group(1), 'enable': 1, 'expire': 0, 'groups': 'admins', 'comment': ''}
+    known = next((u for u in users(m, query, body) if u['userid'] == m.group(1)), None)
+    return known or {'userid': m.group(1), 'enable': 1, 'expire': 0, 'groups': 'admins', 'comment': ''}
 
 
 @route('GET', r'/access/groups')

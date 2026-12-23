@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -84,17 +83,6 @@ public sealed partial class TableTab
         return -1;
     }
 
-    /// <summary>
-    ///     카드 제목 — 볼륨 ID(저장소:종류/파일)는 파일 이름만(앞의 저장소·종류는 화면이 이미 보여 준다).
-    ///     전체 ID 는 상세 시트에 나온다.
-    /// </summary>
-    public static string ShortTitle(string title) =>
-        VolumeId().Match(title) is { Success: true } match ? match.Groups[1].Value : title;
-
-    /// <summary>저장소:종류/파일 (local:backup/vzdump-….zst, nas:iso/x.iso) — URL·IPv6 는 해당하지 않는다.</summary>
-    [GeneratedRegex(@"^[A-Za-z][\w.-]*:[a-z]+/(?:.*/)?([^/]+)$")]
-    private static partial Regex VolumeId();
-
     /// <summary>상태를 나타내는 열은 서버의 말(HEALTH_WARN·started …) 대신 화면 이름으로 보인다.</summary>
     private static TableColumn WithStateNames(TableColumn column, bool isStatus)
     {
@@ -134,6 +122,10 @@ public sealed partial class TableTab
             ? L.T(row[column.Key] == TableFormats.CheckValue ? "GuestOptions_Yes" : "GuestOptions_No")
             : row[column.Key];
 
+    /// <summary>줄여 적은 값(볼륨 이름)은 원래 값으로.</summary>
+    private string FullText(TableRow row, TableColumn column) =>
+        column.Format is { } format && format == TableFormats.VolumeName ? RawOf(row, column) : CellText(row, column);
+
     /// <summary>제목 · 상태 칩 / 요약 한 줄(값만 · 로 이어서) · 오른쪽 ›.</summary>
     private FuncDataTemplate<TableRow> CardTemplate()
     {
@@ -146,7 +138,7 @@ public sealed partial class TableTab
             };
             if (row is null) return grid;
 
-            var title = ShortTitle(row[_columns[_titleColumn].Key]);
+            var title = TableFormats.VolumeName(row[_columns[_titleColumn].Key]);
             grid.Children.Add(new TextBlock
             {
                 Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, FontSize = 15,
@@ -198,7 +190,7 @@ public sealed partial class TableTab
     {
         if (_running) return;
 
-        var fields = _columns.Select(c => (L.T(c.HeaderKey), CellText(row, c))).ToList();
+        var fields = _columns.Select(c => (L.T(c.HeaderKey), FullText(row, c))).ToList();
         var shownKeys = _columns.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
         var extra = row.Source.Where(pair => !shownKeys.Contains(pair.Key))
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -206,11 +198,9 @@ public sealed partial class TableTab
         var actions = new List<SheetAction>();
         if (CanOpen(row)) actions.Add(new SheetAction(L.T("TableTab_Open"), "IconChevronRight", true, false, null));
         foreach (var action in _rowActions.Where(a => Applies(a, row)))
-            actions.Add(new SheetAction(L.T(action.LabelKey), action.IconKey, false,
-                action.IconKey is "IconTrash" || action.LabelKey.Contains("Delete", StringComparison.OrdinalIgnoreCase) ||
-                action.LabelKey.Contains("Remove", StringComparison.OrdinalIgnoreCase), action));
+            actions.Add(new SheetAction(L.T(action.LabelKey), action.IconKey, false, action.IsDanger, action));
 
-        var title = row[_columns[_titleColumn].Key];
+        var title = FullText(row, _columns[_titleColumn]);
         var status = StatusOf(row);
         var sheet = new RowDetailSheet(title.Length > 0 ? title : "—", status?.Text, status?.Level ?? StatusLevel.Neutral,
             fields, extra, actions);

@@ -28,7 +28,12 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
     {
         _api = api;
         api.TaskStarted += OnTaskStarted;
+        api.TaskStopping += OnTaskStopping;
+        Current = this;
     }
+
+    /// <summary>지금 연결한 서버의 것 — 서버를 모르는 공용 표가 제가 시작한 작업을 따라갈 때 쓴다.</summary>
+    public static TaskTracker? Current { get; private set; }
 
     /// <summary>이 앱에서 시작한 작업(새 것이 위).</summary>
     public ObservableCollection<PveTask> Items { get; } = [];
@@ -67,15 +72,22 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         return watch;
     }
 
-    /// <summary>결과를 알리지 않는다 — 사용자가 직접 멈춘 작업처럼 이미 아는 결과.</summary>
+    /// <summary>결과를 알리지 않는다 — 부른 쪽이 직접 알린다.</summary>
     public void Silence(string upid)
     {
         _silent.Add(upid);
     }
 
+    public Task OpenLogAsync(PveTask task)
+    {
+        return AppServices.Navigator.PushAsync(new TaskLogViewModel(_api, task));
+    }
+
     public void Dispose()
     {
+        if (Current == this) Current = null;
         _api.TaskStarted -= OnTaskStarted;
+        _api.TaskStopping -= OnTaskStopping;
         _lifetime.Cancel();
         foreach (var notice in _notices) notice.Close(); // 끊긴 서버의 로그는 열 수 없다
     }
@@ -85,6 +97,15 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         Dispatcher.UIThread.Post(() =>
         {
             if (!_lifetime.IsCancellationRequested) _ = WaitAsync(upid);
+        });
+    }
+
+    private void OnTaskStopping(string upid, bool stopping)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (stopping) _silent.Add(upid);
+            else _silent.Remove(upid);
         });
     }
 
@@ -119,9 +140,12 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         var name = TaskTypes.Describe(task);
         if (task.IsOk) AppServices.Dialogs.Toast(L.T("Task_Done", name));
         else
-            Announce(task, L.T(StatusNames.TaskLevel(task.Status) == StatusLevel.Warning
-                ? "TaskNotice_Warning"
-                : "TaskNotice_Failed", name), task.Status);
+            Announce(task, L.T(StatusNames.TaskLevel(task.Status) switch
+            {
+                StatusLevel.Warning => "TaskNotice_Warning",
+                StatusLevel.Neutral => "TaskNotice_Aborted",
+                _ => "TaskNotice_Failed"
+            }, name), task.Status);
     }
 
     private void Announce(PveTask task, string title, string message)
@@ -130,7 +154,7 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         {
             IsWarning = StatusNames.TaskLevel(task.Status) != StatusLevel.Error,
             ActionText = L.T("TaskNotice_OpenLog"),
-            Action = () => AppServices.Navigator.PushAsync(new TaskLogViewModel(_api, task))
+            Action = () => OpenLogAsync(task)
         };
         _notices.Add(notice);
         AppServices.Dialogs.Notify(notice);

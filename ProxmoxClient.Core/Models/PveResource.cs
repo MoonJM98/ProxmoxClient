@@ -55,7 +55,10 @@ public sealed class PveResource : ObservableModel
         get;
         set
         {
-            if (SetField(ref field, value)) Raise(nameof(IsRunning));
+            if (!SetField(ref field, value)) return;
+
+            Raise(nameof(IsRunning));
+            Raise(nameof(IsPoweredOn));
         }
     } = string.Empty;
 
@@ -180,6 +183,11 @@ public sealed class PveResource : ObservableModel
 
     /// <summary>Convenience flag: raw status equals "running".</summary>
     public bool IsRunning => string.Equals(Status, "running", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>켜져 있다 — 일시정지·디스크 오류로 멈춘 VM 도 전원은 켜져 있다. 노드가 끊겨 모르는 게스트는 아니다.</summary>
+    public bool IsPoweredOn => IsOn(Status);
+
+    public static bool IsOn(string? status) => status is not (null or "" or "stopped" or "unknown");
 
     /// <summary>1초 주기 화면 갱신 — 서버 값이 그대로여도 경과 시간을 다시 계산하게 알린다.</summary>
     public void TickUptime()

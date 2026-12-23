@@ -18,7 +18,7 @@ public static class StatusChip
 
     private static readonly IBrush[] Brushes =
     [
-        .. new[] { "#A0A0A0", "#4EC9B0", "#3794FF", "#DCDCAA", "#F48771" } // StatusLevel 순서
+        .. new[] { "#B4B4B4", "#4EC9B0", "#6CB6FF", "#DCDCAA", "#F48771" } // StatusLevel 순서
             .Select(color => new ImmutableSolidColorBrush(Color.Parse(color)))
     ];
 

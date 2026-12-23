@@ -55,8 +55,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     {
         get
         {
-            var entries = GuestTasks.Common(Session, Guest).Select(action => new MenuEntry(GuestTasks.Label(action),
-                GuestTasks.IconKey(action), RunPowerCommand, action, GuestTasks.IsForced(action),
+            var entries = GuestTasks.Common(Session, Guest).Select(action => new MenuEntry(GuestPowerRules.Label(action),
+                GuestPower.IconKey(action), RunPowerCommand, action, GuestPower.IsForced(action),
                 action is GuestPowerAction.Start or GuestPowerAction.Resume)).ToList();
             if (GuestTasks.Rare(Session, Guest).Count > 0)
                 entries.Add(new MenuEntry(L.T("Common_More"), "IconMore", ShowMorePowerCommand));
@@ -125,15 +125,15 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     private Task ShowMorePower()
     {
         return PhoneSheet.ChooseAsync(L.T("Guest_Power"), [.. GuestTasks.Rare(Session, Guest).Select(action =>
-            PhoneSheet.Action(GuestTasks.Label(action), GuestTasks.IconKey(action),
-                () => GuestTasks.RunPowerAsync(Session, Guest, action), danger: GuestTasks.IsForced(action)))]);
+            PhoneSheet.Action(GuestPowerRules.Label(action), GuestPower.IconKey(action),
+                () => GuestTasks.RunPowerAsync(Session, Guest, action), danger: GuestPower.IsForced(action)))]);
     }
 
     [RelayCommand]
     private Task OpenTaskLog()
     {
         return Guest.RunningTask is { } task
-            ? AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task))
+            ? AppServices.Navigator.PushAsync(new TaskLogViewModel(Session.Api, task))
             : Task.CompletedTask;
     }
 

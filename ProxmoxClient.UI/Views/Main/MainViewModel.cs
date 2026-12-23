@@ -232,7 +232,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _settings = change(_settings).Normalize();
         try
         {
-            await _settingsStore.SaveAsync(_settings).ConfigureAwait(true);
+            await _settingsStore.UpdateAsync(change).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

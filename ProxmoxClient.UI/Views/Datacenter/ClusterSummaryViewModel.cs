@@ -88,7 +88,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     [RelayCommand]
     private void OpenProblem(ClusterProblem problem)
     {
-        if (problem.Target is PveNode or PveStorage) ResourceOpener.Open(_session, _overview!, problem.Target);
+        if (problem.Target is PveResource or PveNode or PveStorage) ResourceOpener.Open(_session, _overview!, problem.Target);
         else _openTab(problem.Target as string ?? "tasks");
     }
 
@@ -141,7 +141,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         [
             new SummaryTile(L.T("Table_Node"), $"{t.NodesOnline} / {t.Nodes}", null, L.T("Status_Online")),
             new SummaryTile(L.T("Table_Guest"), L.T("Tables_TileRunning", t.Running), null,
-                L.T("Tables_TileStopped", t.Stopped, t.Templates)),
+                L.T("Tables_TileStopped", t.Stopped, t.Templates) + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "")),
             new SummaryTile("CPU", Format.Percent(t.CpuPercent), t.CpuPercent, L.T("Tables_TileCores", t.Cores)),
             new SummaryTile(L.T("Common_Memory"), Format.Percent(t.MemPercent), t.MemPercent,
                 Format.UsedOf(t.MemUsed, t.MemTotal)),

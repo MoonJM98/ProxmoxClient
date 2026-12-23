@@ -27,6 +27,14 @@ def fake_set(m, query, body):
     return True
 
 
+# /__fake/guest?vmid=100&status=io-error — 켜진 채 멈춘 VM(목록과 실시간 상태가 함께 바뀐다)
+@route('GET', r'/__fake/guest')
+def fake_guest(m, query, body):
+    guest = next(g for g in STATE.GUESTS if g['vmid'] == int(query['vmid']))
+    guest.update(status=query['status'], qmp=query['status'])
+    return True
+
+
 @route('GET', r'/cluster/tasks')
 def cluster_tasks(m, query, body):
     if FLAGS.get('tasks_forbidden') == '1':

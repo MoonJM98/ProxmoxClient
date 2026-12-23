@@ -47,11 +47,17 @@ public static partial class GuestTags
         }
     }
 
-    /// <summary>글자색을 정하지 않았으면 배경 밝기에 맞춘다.</summary>
-    private static string TextOn(string back)
+    /// <summary>배경(RRGGBB)에서 더 잘 읽히는 글자색 — 검정과 흰색 가운데 대비(WCAG)가 큰 쪽.</summary>
+    public static string TextOn(string back)
     {
         var rgb = Convert.ToInt32(back, 16);
-        var brightness = 0.299 * (rgb >> 16) + 0.587 * (rgb >> 8 & 255) + 0.114 * (rgb & 255);
-        return brightness > 150 ? "000000" : "FFFFFF";
+        var luminance = 0.2126 * Linear(rgb >> 16) + 0.7152 * Linear(rgb >> 8 & 255) + 0.0722 * Linear(rgb & 255);
+        return luminance > 0.179 ? "000000" : "FFFFFF";
+
+        static double Linear(int channel)
+        {
+            var value = channel / 255.0;
+            return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
     }
 }

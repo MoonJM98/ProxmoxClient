@@ -45,14 +45,14 @@ internal static class PoolMembers
                     var guests = (await api.GetClusterResourcesAsync())
                         .Where(r => r.Kind is ResourceKind.Qemu or ResourceKind.Lxc)
                         .OrderBy(r => r.VmId)
-                        .Select(r => (r.VmId.ToString(), $"{r.VmId}  {r.Name}"))
                         .ToList();
                     return await SubmitAsync(owner, "DcPools_AddGuests",
                     [
                         new FormField
                         {
                             Key = "vms", LabelKey = "NodePower_Guests", Kind = FormFieldKind.MultiChoice,
-                            Choices = guests, Required = true
+                            Choices = guests.Select(g => (g.VmId.ToString(), $"{g.VmId}  {g.Name}")).ToList(),
+                            Guests = guests, Required = true
                         },
                         // 다른 풀에서 옮겨 오기(allow-move)는 8.1+ — 낮은 서버엔 입력 창이 빼 준다
                         new FormField { Key = "allow-move", LabelKey = "DcPools_AllowMove", Kind = FormFieldKind.Bool }

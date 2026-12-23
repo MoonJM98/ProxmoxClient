@@ -788,7 +788,7 @@ async Task MainScreensCheck()
 
     // 1) 작업 로그 — 응답이 2초 새로 고침 주기보다 느려도(첫 읽기 중 타이머가 돌아도) 줄이 겹치지 않는다
     FakeSet("tasklog_delay_ms=2600&tasklog_lines=1200");
-    var logVm = new TaskLogViewModel(cluster.Session, cluster.Tasks[0]);
+    var logVm = new TaskLogViewModel(cluster.Session.Api, cluster.Tasks[0]);
     await Wait(AppServices.Navigator.PushAsync(logVm));
     Pump(400);
     var spinner = Find<ProgressBar>(p => p.IsIndeterminate) is not null;
@@ -1200,7 +1200,7 @@ async Task RealPveCheck()
     {
         var upid = Do(() => api.StartGuestAsync(nodeName, Qemu, 100));
         var task = Do(() => api.WaitTaskAsync(upid), 120000);
-        var logVm = new TaskLogViewModel(session, Do(() => api.GetTaskStatusAsync(upid)));
+        var logVm = new TaskLogViewModel(session.Api, Do(() => api.GetTaskStatusAsync(upid)));
         await Wait(AppServices.Navigator.PushAsync(logVm));
         WaitFor(() => logVm.IsLoaded && logVm.Lines.Any(l => l.Contains("TASK OK")), 20000);
         Shot("real-tasklog-start");
@@ -3345,8 +3345,10 @@ void SelfTestWrites()
     WaitFor(() => AppServices.Dialogs.Current is not null);
     Shot("selftest-write-confirm");
     Console.WriteLine("WRITE-GUARD after form: " + (AppServices.Dialogs.Current?.Title ?? "NO DIALOG (BUG)"));
-    AppServices.Dialogs.Current?.CancelCommand.Execute(null); // 취소 → POST 가 나가면 안 된다
+    AppServices.Dialogs.Current?.CancelCommand.Execute(null); // 취소 → POST 가 나가면 안 되고 입력 창은 남는다
     Pump(800);
+    form.Dismiss();
+    Pump(300);
 
     var list = table.GetVisualDescendants().OfType<ListBox>().First();
     list.SelectedIndex = 0;

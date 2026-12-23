@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -32,23 +31,14 @@ public sealed partial class MainViewModel
         return guest is null ? GuestPowerAction.None : PowerActivity.GetValueOrDefault(guest.VmId);
     }
 
-    /// <summary>권한과 게스트 상태로 본 동작 — 도는 작업은 보지 않는다.</summary>
     private bool AllowsPower(GuestPowerAction action, PveResource? guest)
     {
-        return Session.Permissions.CanPowerMgmt && GuestPowerRules.IsAvailable(action, guest);
+        return GuestPower.IsAllowed(Session, guest, action);
     }
 
-    /// <summary>지금 이 게스트에 걸 수 있는 동작인지. 종료·재부팅이 끝나지 않을 때 빠져나갈 길로 강제 정지는 남긴다.</summary>
     private bool CanPower(GuestPowerAction action, PveResource? guest)
     {
-        if (!AllowsPower(action, guest)) return false;
-
-        return ActivityOf(guest) switch
-        {
-            GuestPowerAction.None => true,
-            GuestPowerAction.Shutdown or GuestPowerAction.Reboot => action == GuestPowerAction.Stop,
-            _ => false
-        };
+        return GuestPower.CanRun(Session, guest, action, ActivityOf(guest));
     }
 
     private bool CanPowerSelected(GuestPowerAction action)
@@ -62,28 +52,17 @@ public sealed partial class MainViewModel
     {
         if (SelectedGuest is not { } guest) return;
 
-        var label = GuestPowerRules.Label(action);
-        if (!await AppServices.Dialogs.ConfirmAsync(L.T("TableTab_ConfirmTitle"), ConfirmText(action, guest), label,
-                action is GuestPowerAction.Stop or GuestPowerAction.Reset))
-            return;
+        if (!await GuestPower.ConfirmAsync(guest, action, ActivityOf(guest))) return;
 
         try
         {
-            using (WriteConfirmation.Begin(label, confirmed: true)) await RequestPowerAsync(action, guest);
+            await RequestPowerAsync(action, guest);
         }
         catch (Exception ex) when (!_disposed)
         {
-            await AppServices.Dialogs.AlertAsync(L.T("Error_Title"), L.T("MainViewModel_M09", label, ErrorText.Describe(ex)));
+            await AppServices.Dialogs.AlertAsync(L.T("Error_Title"),
+                L.T("MainViewModel_M09", GuestPowerRules.Label(action), ErrorText.Describe(ex)));
         }
-    }
-
-    private string ConfirmText(GuestPowerAction action, PveResource guest)
-    {
-        var text = L.T(action == GuestPowerAction.Hibernate ? "Main2_HibernateConfirm" : $"Power_{action}Confirm",
-            $"{guest.Kind.Label()} {guest.VmId} {guest.Name}");
-        return action == GuestPowerAction.Stop && ActivityOf(guest) is var running and not GuestPowerAction.None
-            ? text + "\n\n" + L.T("Main2_StopAborts", GuestPowerRules.Label(running))
-            : text;
     }
 
     /// <summary>전원 요청을 보낸다(확인을 받은 뒤에만). 돌려주는 값은 작업 번호 — 진행과 결과는 작업 추적이 이어받는다.</summary>
@@ -93,9 +72,7 @@ public sealed partial class MainViewModel
         UpdatePowerActivity();
         try
         {
-            if (action == GuestPowerAction.Stop) await AbortShutdownAsync(guest);
-
-            var upid = await SendPowerAsync(action, guest);
+            var upid = await GuestPower.RequestAsync(Session.Api, guest, action);
             _ = Session.Tasks.WaitAsync(upid); // 바로 등록해야 요청과 작업 사이에 잠금이 풀리지 않는다
             return upid;
         }
@@ -110,45 +87,6 @@ public sealed partial class MainViewModel
     private void ReleasePower(int vmid, GuestPowerAction action)
     {
         if (_powerPending.GetValueOrDefault(vmid) == action) _powerPending.Remove(vmid);
-    }
-
-    /// <summary>
-    ///     도는 종료·재부팅을 멈춘다 — 그 작업이 게스트 설정을 잠그고 있어 그대로 두면 강제 정지가 기다리다 실패한다.
-    ///     권한이 없거나 그 사이 끝나 멈추지 못해도 강제 정지는 시도한다.
-    /// </summary>
-    private async Task AbortShutdownAsync(PveResource guest)
-    {
-        var running = Tasks.Where(t => t.IsRunning && t.Id == guest.VmId.ToString()
-                                                   && PowerTasks.ActionOf(t.Type) is GuestPowerAction.Shutdown
-                                                       or GuestPowerAction.Reboot).ToList();
-        foreach (var task in running)
-        {
-            Session.Tasks.Silence(task.Upid); // 일부러 멈춘 작업 — 실패로 알리지 않는다
-            try
-            {
-                await Session.Api.Tasks.StopAsync(task.Node, task.Upid);
-            }
-            catch (Exception ex) when (IsTransientError(ex))
-            {
-            }
-        }
-    }
-
-    private Task<string> SendPowerAsync(GuestPowerAction action, PveResource guest)
-    {
-        var api = Session.Api;
-        return action switch
-        {
-            GuestPowerAction.Start => api.StartGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Shutdown => api.ShutdownGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Stop => api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reboot => api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Suspend => api.SuspendGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Resume => api.ResumeGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Hibernate => api.HibernateGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reset => api.ResetGuestAsync(guest.Node, guest.VmId),
-            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
-        };
     }
 
     // ---- 여러 대 한꺼번에
@@ -171,15 +109,14 @@ public sealed partial class MainViewModel
         var text = L.T($"Main2_Bulk{action}Confirm", targets.Count) + "\n\n" + string.Join("\n", names);
         if (SelectedGuests.Count - targets.Count is var skipped and > 0) text += "\n\n" + L.T("Main2_BulkSkipped", skipped);
         if (!await AppServices.Dialogs.ConfirmAsync(L.T("TableTab_ConfirmTitle"), text, label,
-                action == GuestPowerAction.Stop))
+                GuestPower.IsForced(action)))
             return;
 
         (PveResource Guest, StatusLevel Level, string Reason)[] results;
         try
         {
             using var slots = new SemaphoreSlim(BulkRequests);
-            using (WriteConfirmation.Begin(label, confirmed: true))
-                results = await Task.WhenAll(targets.Select(guest => RunBulkItemAsync(action, guest, slots)));
+            results = await Task.WhenAll(targets.Select(guest => RunBulkItemAsync(action, guest, slots)));
         }
         catch (Exception) when (_disposed)
         {
@@ -229,7 +166,7 @@ public sealed partial class MainViewModel
     {
         var activity = new Dictionary<int, GuestPowerAction>(_powerPending);
         foreach (var task in Tasks) // 새 작업이 위 — 겹치면 새 것
-            if (task.IsRunning && PowerTasks.ActionOf(task.Type) is var action and not GuestPowerAction.None
+            if (task.IsRunning && GuestPower.ActionOf(task.Type) is var action and not GuestPowerAction.None
                                && int.TryParse(task.Id, out var vmid))
                 activity.TryAdd(vmid, action);
 
@@ -254,7 +191,7 @@ public sealed partial class MainViewModel
 
     private async Task ReflectFinishedTaskAsync(PveTask task)
     {
-        if (PowerTasks.ActionOf(task.Type) is var action and not GuestPowerAction.None
+        if (GuestPower.ActionOf(task.Type) is var action and not GuestPowerAction.None
             && Guests.FirstOrDefault(g => g.VmId.ToString() == task.Id) is { } guest)
         {
             // 상태를 읽기 전에 풀면 잠깐 "실행 중" 으로 되돌아가 보인다

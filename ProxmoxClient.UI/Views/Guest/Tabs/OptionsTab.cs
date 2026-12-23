@@ -148,7 +148,7 @@ public partial class OptionsTab : UserControl
         };
     }
 
-    /// <summary>줄을 두 번 누르면 편집 — 목록 버튼 "편집" 과 같은 흐름(확인 문구는 항목 이름).</summary>
+    /// <summary>줄을 두 번 누르면 편집 — 목록 버튼 "편집" 과 같은 흐름.</summary>
     private async Task OpenAsync(IReadOnlyDictionary<string, string> row)
     {
         if (!TryRow(row, out var item) || _lockReason is not null) return;
@@ -156,12 +156,7 @@ public partial class OptionsTab : UserControl
         string? message;
         try
         {
-            using (WriteConfirmation.Begin(item.Label))
-                message = await EditAsync(item);
-        }
-        catch (WriteCancelledException)
-        {
-            return;
+            message = await EditAsync(item);
         }
         catch (Exception ex)
         {
@@ -175,7 +170,7 @@ public partial class OptionsTab : UserControl
         AppServices.Dialogs.Toast(message);
     }
 
-    /// <summary>편집 시트를 띄워 바꿀 설정을 받고 저장한다. 바뀐 것이 없으면 그렇게 알리고, 취소면 null.</summary>
+    /// <summary>편집 시트에서 바꿀 설정을 받아 저장한다. 바뀐 것이 없으면 그렇게 알리고, 취소면 null.</summary>
     private async Task<string?> EditAsync(OptionRow item)
     {
         if (_lockReason is not null) return null;
@@ -187,23 +182,27 @@ public partial class OptionsTab : UserControl
             return null;
         }
 
-        if (await AskChangesAsync(item) is not { } changes) return null;
+        var done = Loc.T("GuestSettingsWindow_M04");
 
-        var changed = changes.Where(kv => _config.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
-            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        if (changed.Count == 0) return Loc.T("GuestSettingsWindow_M04");
+        async Task SaveAsync(IReadOnlyDictionary<string, string> changes)
+        {
+            var changed = changes.Where(kv => _config.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            if (changed.Count == 0) return;
 
-        // 읽을 때 받은 digest 를 함께 보낸다 — 그 사이 다른 곳에서 바뀌었으면 서버가 거절하고, 다시 읽어 알린다
+            // 읽을 때 받은 digest 를 함께 보낸다 — 그 사이 다른 곳에서 바뀌었으면 서버가 거절하고, 다시 읽어 알린다
+            await _save(_config.AddDigest(changed));
+            done = Loc.T("GuestSettingsWindow_M06");
+        }
+
         try
         {
-            await _save(_config.AddDigest(changed));
+            return await SubmitAsync(item, SaveAsync) ? done : null;
         }
         catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
         {
             return Loc.T("Digest_Changed");
         }
-
-        return Loc.T("GuestSettingsWindow_M06");
     }
 
     private async Task<string?> RevertAsync(OptionRow item)
@@ -213,8 +212,8 @@ public partial class OptionsTab : UserControl
         return Loc.T("OptionsTab_Reverted", item.Label);
     }
 
-    /// <summary>입력 칸(여러 칸 편집기)이 있으면 그 폼을, 없으면 한 칸 시트를 띄운다. 취소면 null.</summary>
-    private async Task<IReadOnlyDictionary<string, string>?> AskChangesAsync(OptionRow item)
+    /// <summary>입력 칸(여러 칸 편집기)이 있으면 그 폼을, 없으면 한 칸 시트를 띄운다. 취소면 false.</summary>
+    private async Task<bool> SubmitAsync(OptionRow item, Func<IReadOnlyDictionary<string, string>, Task> save)
     {
         var option = item.Option;
         // 설정에 없는 항목은 서버 기본값으로 편집을 시작한다
@@ -222,16 +221,17 @@ public partial class OptionsTab : UserControl
 
         if (option.Editor is { } editor)
         {
-            var values = await FormDialog.ShowAsync(Loc.T("GuestOptions_EditTitle", item.Label),
-                editor.Fields(current, _config.Effective), editor.Validate);
-            return values is null ? null : editor.Build(values, item.EffectiveRaw);
+            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label),
+                editor.Fields(current, _config.Effective), values => save(editor.Build(values, item.EffectiveRaw)),
+                editor.Validate) is not null;
         }
 
-        if (await OptionEditDialog.ShowAsync(option, current, _config.Effective) is not { } value) return null;
-
-        // 기본값을 고르면 값 대신 삭제(웹 UI 의 deleteDefaultValue)
-        var send = option.DeleteDefault && value == option.DefaultValue ? string.Empty : value;
-        return new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = send };
+        return await OptionEditDialog.SubmitAsync(option, current, _config.Effective, value =>
+        {
+            // 기본값을 고르면 값 대신 삭제(웹 UI 의 deleteDefaultValue)
+            var send = option.DeleteDefault && value == option.DefaultValue ? string.Empty : value;
+            return save(new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = send });
+        });
     }
 
     /// <summary>표의 줄(행 번호 "index")을 이 탭이 만든 옵션 줄로 되돌린다.</summary>

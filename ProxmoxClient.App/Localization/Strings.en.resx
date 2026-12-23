@@ -1734,7 +1734,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Refresh repositories</value>
   </data>
   <data name="NodeUpdates_Refreshed" xml:space="preserve">
-    <value>Repositories refreshed: {0}</value>
+    <value>Package lists refreshed.</value>
   </data>
   <data name="TableTab_Empty" xml:space="preserve">
     <value>No entries.</value>
@@ -2385,13 +2385,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Order a new certificate via ACME? An existing custom certificate will be overwritten.</value>
   </data>
   <data name="NodeCert_AcmeOrdered" xml:space="preserve">
-    <value>Certificate order: {0}</value>
+    <value>Certificate issued.</value>
   </data>
   <data name="NodeCert_AcmeRenew" xml:space="preserve">
     <value>Renew certificate</value>
   </data>
   <data name="NodeCert_AcmeRenewed" xml:space="preserve">
-    <value>Certificate renewal: {0}</value>
+    <value>Certificate renewed.</value>
   </data>
   <data name="FormDialog_NoChoices" xml:space="preserve">
     <value>Nothing to choose from.</value>
@@ -2484,7 +2484,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Create a new GPT partition table on {0}? Only works on empty disks.</value>
   </data>
   <data name="NodeDisks_InitGptDone" xml:space="preserve">
-    <value>Initialize GPT: {0}</value>
+    <value>Disk initialized with GPT.</value>
   </data>
   <data name="NodeDisks_Wipe" xml:space="preserve">
     <value>Wipe disk</value>
@@ -2493,7 +2493,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Wipe disk: {0} (all data will be lost)</value>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
-    <value>Wipe disk: {0}</value>
+    <value>Disk wiped.</value>
   </data>
   <data name="NodeDisks_Create" xml:space="preserve">
     <value>Create</value>
@@ -2502,13 +2502,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Create {0}</value>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
-    <value>Create: {0}</value>
+    <value>Created.</value>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
     <value>Destroy {0}</value>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
-    <value>Destroy: {0}</value>
+    <value>Removed.</value>
   </data>
   <data name="NodeDisks_CleanupConfig" xml:space="preserve">
     <value>Also remove storage configuration</value>
@@ -2652,13 +2652,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>You must accept the terms of service to register.</value>
   </data>
   <data name="DcAcme_Registered" xml:space="preserve">
-    <value>Account registration: {0}</value>
+    <value>Account registered.</value>
   </data>
   <data name="DcAcme_DeleteAccountConfirm" xml:space="preserve">
     <value>Deactivate and delete ACME account {0}?</value>
   </data>
   <data name="DcAcme_AccountDeleted" xml:space="preserve">
-    <value>Account deletion: {0}</value>
+    <value>Account deleted.</value>
   </data>
   <data name="DcAcme_AddPlugin" xml:space="preserve">
     <value>Add DNS plugin</value>
@@ -3126,7 +3126,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Dry run</value>
   </data>
   <data name="DcRealms_Synced" xml:space="preserve">
-    <value>Sync: {0}</value>
+    <value>Realm synchronized.</value>
   </data>
   <data name="DcRealms_SyncUnsupported" xml:space="preserve">
     <value>Only LDAP and AD realms can be synced.</value>
@@ -3281,7 +3281,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Cluster name</value>
   </data>
   <data name="DcCluster_Created" xml:space="preserve">
-    <value>Create cluster: {0}</value>
+    <value>Cluster created.</value>
   </data>
   <data name="DcCluster_Join" xml:space="preserve">
     <value>Join cluster</value>
@@ -3290,7 +3290,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Peer's root password</value>
   </data>
   <data name="DcCluster_Joined" xml:space="preserve">
-    <value>Join cluster: {0}</value>
+    <value>Joined the cluster.</value>
   </data>
   <data name="DcCluster_BadJoinInfo" xml:space="preserve">
     <value>The join information is not valid. Paste the whole 'Join information' from the existing cluster.</value>
@@ -3365,7 +3365,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Apply pending SDN changes to all nodes? A wrong configuration can cut guest networking.</value>
   </data>
   <data name="DcSdn_Applied" xml:space="preserve">
-    <value>SDN apply: {0}</value>
+    <value>SDN configuration applied.</value>
   </data>
   <data name="DcMapping_Pci" xml:space="preserve">
     <value>PCI devices</value>
@@ -3476,7 +3476,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Destroy unreferenced disks owned by this guest</value>
   </data>
   <data name="GuestLife_Deleted" xml:space="preserve">
-    <value>Delete guest: {0}</value>
+    <value>Guest deleted.</value>
   </data>
   <data name="BackupList_Now" xml:space="preserve">
     <value>Back up now</value>
@@ -3584,7 +3584,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Guest disk images. The server refuses to delete disks still used by a guest.</value>
   </data>
   <data name="StorageContent_Deleted" xml:space="preserve">
-    <value>Delete: {0}</value>
+    <value>Deleted.</value>
   </data>
   <data name="StorageUpload_Button" xml:space="preserve">
     <value>Upload</value>
@@ -3602,7 +3602,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>CT templates (*.tar.gz;*.tar.xz;*.tar.zst)|*.tar.gz;*.tar.xz;*.tar.zst|All files (*.*)|*.*</value>
   </data>
   <data name="StorageUpload_Done" xml:space="preserve">
-    <value>Upload: {0}</value>
+    <value>File uploaded.</value>
   </data>
   <data name="StorageUpload_Cancelled" xml:space="preserve">
     <value>Upload cancelled.</value>
@@ -3626,7 +3626,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Checksum</value>
   </data>
   <data name="StorageDownload_Done" xml:space="preserve">
-    <value>Download from URL: {0}</value>
+    <value>File downloaded.</value>
   </data>
   <data name="StorageDownload_UrlInvalid" xml:space="preserve">
     <value>Enter an address starting with http:// or https://.</value>
@@ -3638,7 +3638,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Template</value>
   </data>
   <data name="StorageTemplates_Done" xml:space="preserve">
-    <value>Download template: {0}</value>
+    <value>Template downloaded.</value>
   </data>
   <data name="TasksTab_Log" xml:space="preserve">
     <value>Log</value>
@@ -3855,7 +3855,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
 Continue?</value>
   </data>
   <data name="Prune_Done" xml:space="preserve">
-    <value>Prune finished: {0}</value>
+    <value>Backups pruned.</value>
   </data>
   <data name="NodeTab_Services" xml:space="preserve">
     <value>Services</value>
@@ -3882,7 +3882,7 @@ Continue?</value>
     <value>{0} service '{1}'?</value>
   </data>
   <data name="NodeServices_Done" xml:space="preserve">
-    <value>Service action finished: {0}</value>
+    <value>Service action finished.</value>
   </data>
   <data name="NodePower_SuspendAll" xml:space="preserve">
     <value>Suspend all</value>
@@ -4026,7 +4026,7 @@ Continue?</value>
     <value>HA {0} - {1}</value>
   </data>
   <data name="DcHa_MoveRequested" xml:space="preserve">
-    <value>Requested from the HA manager: {0} (the move shows up shortly)</value>
+    <value>Requested from the HA manager (the move shows up shortly).</value>
   </data>
   <data name="CephFlags_Tab" xml:space="preserve">
     <value>Flags</value>
@@ -4047,7 +4047,7 @@ Continue?</value>
     <value>Checked flags are set, the rest are unset.</value>
   </data>
   <data name="CephFlags_Changed" xml:space="preserve">
-    <value>Changed Ceph flags: {0}</value>
+    <value>Ceph flags changed.</value>
   </data>
   <data name="CephPool_EditTitle" xml:space="preserve">
     <value>Edit pool - {0}</value>
@@ -4056,7 +4056,7 @@ Continue?</value>
     <value>Target ratio</value>
   </data>
   <data name="CephPool_Updated" xml:space="preserve">
-    <value>Pool settings changed: {0}</value>
+    <value>Pool settings changed.</value>
   </data>
   <data name="CephPool_BadNumber" xml:space="preserve">
     <value>Invalid value for '{0}'.</value>
@@ -4095,7 +4095,7 @@ Continue?</value>
     <value>ACME account contact - {0}</value>
   </data>
   <data name="DcAcme_ContactUpdated" xml:space="preserve">
-    <value>Account contact updated: {0}</value>
+    <value>Account contact updated.</value>
   </data>
   <data name="NodeCert_AcmeRevoke" xml:space="preserve">
     <value>Revoke ACME certificate</value>
@@ -4104,7 +4104,7 @@ Continue?</value>
     <value>Revoke node {0}'s ACME certificate with the CA and remove it? The node falls back to its self-signed certificate.</value>
   </data>
   <data name="NodeCert_AcmeRevoked" xml:space="preserve">
-    <value>ACME certificate revoked: {0}</value>
+    <value>ACME certificate revoked.</value>
   </data>
   <data name="DcHa_Disarm" xml:space="preserve">
     <value>Disarm HA</value>
@@ -4122,7 +4122,7 @@ Continue?</value>
     <value>Temporarily turns off cluster-wide HA so watchdogs don't reboot nodes during maintenance.</value>
   </data>
   <data name="DcHa_Disarmed" xml:space="preserve">
-    <value>HA disarmed: {0}</value>
+    <value>HA disarmed.</value>
   </data>
   <data name="DcHa_Arm" xml:space="preserve">
     <value>Arm HA</value>
@@ -4131,7 +4131,7 @@ Continue?</value>
     <value>Re-arm the HA stack? Watchdogs become active again.</value>
   </data>
   <data name="DcHa_Armed" xml:space="preserve">
-    <value>HA re-armed: {0}</value>
+    <value>HA armed again.</value>
   </data>
   <data name="DcBulk_Start" xml:space="preserve">
     <value>Bulk start</value>
@@ -4152,13 +4152,13 @@ Continue?</value>
     <value>No guests to act on.</value>
   </data>
   <data name="DcBulk_Started" xml:space="preserve">
-    <value>Bulk action finished: {0}</value>
+    <value>Bulk action finished.</value>
   </data>
   <data name="CephDaemon_Confirm" xml:space="preserve">
     <value>{0} '{1}'?</value>
   </data>
   <data name="CephDaemon_Done" xml:space="preserve">
-    <value>Ceph daemon action finished: {0}</value>
+    <value>Ceph daemon action finished.</value>
   </data>
   <data name="CephOsd_Details" xml:space="preserve">
     <value>Details</value>
@@ -4176,7 +4176,7 @@ Continue?</value>
     <value>Discard all unapplied SDN changes and return to the last applied config?</value>
   </data>
   <data name="DcSdn_RolledBack" xml:space="preserve">
-    <value>SDN changes rolled back: {0}</value>
+    <value>SDN changes rolled back.</value>
   </data>
   <data name="DcSdn_IpamStatus" xml:space="preserve">
     <value>Allocations</value>
@@ -4323,7 +4323,7 @@ Continue?</value>
     <value>Unmute</value>
   </data>
   <data name="CephMute_Done" xml:space="preserve">
-    <value>Ceph health mute updated: {0}</value>
+    <value>Ceph health warnings updated.</value>
   </data>
   <data name="CephRestart_Cluster" xml:space="preserve">
     <value>Rolling restart (cluster)</value>
@@ -4344,7 +4344,7 @@ Continue?</value>
     <value>Only log the plan without restarting.</value>
   </data>
   <data name="CephRestart_Done" xml:space="preserve">
-    <value>Rolling restart finished: {0}</value>
+    <value>Rolling restart finished.</value>
   </data>
   <data name="CephRelease_Show" xml:space="preserve">
     <value>Ceph releases</value>
@@ -4368,7 +4368,7 @@ Continue?</value>
     <value>Also remove data and metadata pools</value>
   </data>
   <data name="CephFs_Deleted" xml:space="preserve">
-    <value>CephFS deleted: {0}</value>
+    <value>CephFS deleted.</value>
   </data>
   <data name="NodeSdn_ZonesHint" xml:space="preserve">
     <value>Pick a zone to see its bridges or IP VRF.</value>
@@ -4518,7 +4518,7 @@ Continue?</value>
     <value>Empty lets the server choose.</value>
   </data>
   <data name="OciPull_Done" xml:space="preserve">
-    <value>OCI image pulled: {0}</value>
+    <value>OCI image pulled.</value>
   </data>
   <data name="CephSafety_Unsafe" xml:space="preserve">
     <value>Stopping or destroying {0} now may not be safe.
@@ -4863,7 +4863,7 @@ Continue?</value>
     <value>Warnings: {0}</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
-    <value>Import finished: {0}</value>
+    <value>Import finished.</value>
   </data>
   <data name="Import_BadVmid" xml:space="preserve">
     <value>The VM ID must be a number of 100 or more.</value>
@@ -5312,13 +5312,13 @@ Overwrite them?</value>
     <value>Create Ceph pool</value>
   </data>
   <data name="CephTab_PoolCreated" xml:space="preserve">
-    <value>Create pool: {0}</value>
+    <value>Pool created.</value>
   </data>
   <data name="CephTab_DeletePoolTitle" xml:space="preserve">
     <value>Delete Ceph pool {0} - all data in it is lost</value>
   </data>
   <data name="CephTab_PoolDeleted" xml:space="preserve">
-    <value>Delete pool: {0}</value>
+    <value>Pool deleted.</value>
   </data>
   <data name="DcTfa_AddTotp" xml:space="preserve">
     <value>Add TOTP</value>
@@ -5449,13 +5449,13 @@ Overwrite them?</value>
     <value>Encrypt OSD</value>
   </data>
   <data name="CephTab_OsdCreated" xml:space="preserve">
-    <value>Create OSD: {0}</value>
+    <value>OSD created.</value>
   </data>
   <data name="CephTab_DeleteOsdTitle" xml:space="preserve">
     <value>Destroy {0} - it must be out and stopped first</value>
   </data>
   <data name="CephTab_OsdDeleted" xml:space="preserve">
-    <value>Destroy OSD: {0}</value>
+    <value>OSD deleted.</value>
   </data>
   <data name="CephTab_CreateMon" xml:space="preserve">
     <value>Create monitor</value>
@@ -5470,19 +5470,19 @@ Overwrite them?</value>
     <value>Create it on node {0}?</value>
   </data>
   <data name="CephTab_ServiceCreated" xml:space="preserve">
-    <value>Create: {0}</value>
+    <value>Created.</value>
   </data>
   <data name="CephTab_DeleteServiceTitle" xml:space="preserve">
     <value>Destroy {0}</value>
   </data>
   <data name="CephTab_ServiceDeleted" xml:space="preserve">
-    <value>Destroy: {0}</value>
+    <value>Deleted.</value>
   </data>
   <data name="CephTab_CreateFs" xml:space="preserve">
     <value>Create CephFS</value>
   </data>
   <data name="CephTab_FsCreated" xml:space="preserve">
-    <value>Create CephFS: {0}</value>
+    <value>CephFS created.</value>
   </data>
   <data name="DcHaGroups_Tab" xml:space="preserve">
     <value>Groups (PVE 8)</value>
@@ -5857,7 +5857,7 @@ Overwrite them?</value>
     <value>Removed.</value>
   </data>
   <data name="Hw_TaskDone" xml:space="preserve">
-    <value>Task result: {0}</value>
+    <value>Task finished.</value>
   </data>
   <data name="Hw_Loading" xml:space="preserve">
     <value>Loading the lists for the dialog…</value>
@@ -8392,5 +8392,11 @@ Previous SHA-256: {6}</value>
   </data>
   <data name="NodeSubscription_Status_suspended" xml:space="preserve">
     <value>Suspended</value>
+  </data>
+  <data name="Task_DoneWithWarnings" xml:space="preserve">
+    <value>{0} ({1} warnings)</value>
+  </data>
+  <data name="Tables_RunsSoon" xml:space="preserve">
+    <value>due</value>
   </data>
 </root>

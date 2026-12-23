@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Formatting;
 
@@ -55,6 +56,17 @@ public sealed record TableAction
     /// <summary>고른 행에 할 수 있는 작업인지(없으면 늘) — 안 되면 단추를 끈다. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? AppliesTo { get; init; }
 
+    /// <summary><see cref="AppliesTo" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>
+    public string? BlockedKey { get; init; }
+
+    /// <summary>되돌리기 어려운 작업 — 빨간 글자로 다른 단추와 떼어 둔다. 삭제·제거는 정하지 않아도 그렇다.</summary>
+    public bool IsDanger
+    {
+        get => field || IconKey == "IconTrash" || LabelKey.Contains("Delete", StringComparison.Ordinal) ||
+               LabelKey.Contains("Remove", StringComparison.Ordinal);
+        init;
+    }
+
     /// <summary>행을 두 번 누르면 할 작업. 정한 것이 없으면 [편집]이다. WPF 는 보지 않는다.</summary>
     public bool IsDefault { get; init; }
 
@@ -99,7 +111,7 @@ public sealed class TableRow
 }
 
 /// <summary>자주 쓰는 열 형식.</summary>
-public static class TableFormats
+public static partial class TableFormats
 {
     /// <summary>바이트 수 → 표시 글 — 앱마다 형식이 다르다(WPF: 설정 단위의 <see cref="ByteFormatter" />, Avalonia: 자기 형식).</summary>
     public static Func<double, string> BytesText { get; set; } = ByteFormatter.Format;
@@ -114,13 +126,48 @@ public static class TableFormats
     /// <summary>유닉스 시각(초) → 현지 날짜·시간. 0 은 '없음'(만료 없음·아직 안 함)이라 빈칸.</summary>
     public static string EpochDate(string raw)
     {
+        return Epoch(raw, TimeFormatter.Full);
+    }
+
+    /// <summary>초가 뜻이 없는 시각(만료일 등).</summary>
+    public static string EpochMinutes(string raw)
+    {
+        return Epoch(raw, TimeFormatter.Minutes);
+    }
+
+    /// <summary>다음 실행 시각 — 이미 지났으면 차례를 기다리는 중이다.</summary>
+    public static string NextRun(string raw)
+    {
+        return Epoch(raw, time => time < DateTime.UtcNow ? UiText.T("Tables_RunsSoon") : TimeFormatter.Minutes(time));
+    }
+
+    /// <summary>시각 → 표에 넣을 서버 값(유닉스 초). 없으면 빈칸.</summary>
+    public static string Epoch(DateTime? time)
+    {
+        return time is { } at && at != default
+            ? new DateTimeOffset(DateTime.SpecifyKind(at, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
+    }
+
+    private static string Epoch(string raw, Func<DateTime, string> show)
+    {
         return raw == "0" ? string.Empty
             : long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
-                ? DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime.ToString("g", CultureInfo.CurrentCulture)
+                ? show(DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime)
                 : raw;
     }
 
-    /// <summary>0~1 비율 → "12.3 %" (값이 없으면 빈칸).</summary>
+    /// <summary>볼륨 ID(저장소:종류/파일) → 파일 이름 — 저장소와 종류는 화면이 이미 보여 준다. 복사·툴팁은 전체 ID 다.</summary>
+    public static string VolumeName(string volid)
+    {
+        return VolumeId().Match(volid) is { Success: true } match ? match.Groups[1].Value : volid;
+    }
+
+    /// <summary>local:backup/vzdump-….zst, nas:iso/x.iso — URL·IPv6 는 해당하지 않는다.</summary>
+    [GeneratedRegex(@"^[A-Za-z][\w.-]*:[a-z]+/(?:.*/)?([^/]+)$")]
+    private static partial Regex VolumeId();
+
+    /// <summary>0~1 비율 → "12.3 %" (값이 없으면 빈칸). PC 표는 막대도 그린다.</summary>
     public static string Percent(string raw)
     {
         return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio)

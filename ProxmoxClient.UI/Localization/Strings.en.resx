@@ -273,44 +273,23 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Node_Uptime" xml:space="preserve">
     <value>Uptime</value>
   </data>
-  <data name="Power_Reboot" xml:space="preserve">
-    <value>Reboot</value>
-  </data>
   <data name="Power_RebootConfirm" xml:space="preserve">
     <value>Reboot {0}?</value>
-  </data>
-  <data name="Power_Reset" xml:space="preserve">
-    <value>Reset</value>
   </data>
   <data name="Power_ResetConfirm" xml:space="preserve">
     <value>Reset {0}? It restarts immediately without shutting down the OS.</value>
   </data>
-  <data name="Power_Resume" xml:space="preserve">
-    <value>Resume</value>
-  </data>
   <data name="Power_ResumeConfirm" xml:space="preserve">
     <value>Resume {0}?</value>
-  </data>
-  <data name="Power_Shutdown" xml:space="preserve">
-    <value>Shut down</value>
   </data>
   <data name="Power_ShutdownConfirm" xml:space="preserve">
     <value>Shut down {0}?</value>
   </data>
-  <data name="Power_Start" xml:space="preserve">
-    <value>Start</value>
-  </data>
   <data name="Power_StartConfirm" xml:space="preserve">
     <value>Start {0}?</value>
   </data>
-  <data name="Power_Stop" xml:space="preserve">
-    <value>Force stop</value>
-  </data>
   <data name="Power_StopConfirm" xml:space="preserve">
     <value>Force stop {0}? This is like pulling the plug; unsaved data may be lost.</value>
-  </data>
-  <data name="Power_Suspend" xml:space="preserve">
-    <value>Pause</value>
   </data>
   <data name="Power_SuspendConfirm" xml:space="preserve">
     <value>Pause {0}?</value>
@@ -454,7 +433,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Stopped</value>
   </data>
   <data name="Status_Suspended" xml:space="preserve">
-    <value>Hibernated</value>
+    <value>Suspended</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>Filter</value>
@@ -616,14 +595,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Apply</value>
   </data>
   <data name="Write_ConfirmText" xml:space="preserve">
-    <value>Apply this change to the server?
-
-{0} {1}</value>
+    <value>Apply this change to the server?</value>
   </data>
   <data name="Write_ConfirmTextNamed" xml:space="preserve">
-    <value>Apply "{0}" to the server?
-
-{1} {2}</value>
+    <value>Apply "{0}" to the server?</value>
   </data>
   <data name="Write_ConfirmTitle" xml:space="preserve">
     <value>Confirm change</value>
@@ -815,5 +790,83 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Snapshot_RollingBack" xml:space="preserve">
     <value>Roll back to snapshot: {0}</value>
+  </data>
+  <data name="Power_HibernateConfirm" xml:space="preserve">
+    <value>Hibernate {0}? Memory is saved to disk and the VM is turned off. It continues when you start it again.</value>
+  </data>
+  <data name="Power_StopAborts" xml:space="preserve">
+    <value>The running task ({0}) will be stopped.</value>
+  </data>
+  <data name="Write_MoreChanges" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Dialog_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="FormDialog_NotInList" xml:space="preserve">
+    <value>{0} (not in the list)</value>
+  </data>
+  <data name="FormDialog_Pick" xml:space="preserve">
+    <value>Choose one</value>
+  </data>
+  <data name="FormDialog_NumberRange" xml:space="preserve">
+    <value>Enter a number from {0} to {1}.</value>
+  </data>
+  <data name="FormDialog_NumberMin" xml:space="preserve">
+    <value>Enter a number of {0} or more.</value>
+  </data>
+  <data name="FormDialog_FixFields" xml:space="preserve">
+    <value>Fix the fields marked in red and confirm again.</value>
+  </data>
+  <data name="FormDialog_Outdated" xml:space="preserve">
+    <value>The configuration was changed elsewhere in the meantime, so nothing was saved. Close this dialog and open it again to see the current settings.</value>
+  </data>
+  <data name="FormChange_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="FormChange_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="FormChange_Empty" xml:space="preserve">
+    <value>(empty)</value>
+  </data>
+  <data name="FormChange_Changed" xml:space="preserve">
+    <value>changed</value>
+  </data>
+  <data name="FormChange_Entered" xml:space="preserve">
+    <value>entered</value>
+  </data>
+  <data name="FormChange_More" xml:space="preserve">
+    <value>{0} … {1} in total</value>
+  </data>
+  <data name="Picker_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Picker_SearchGuests" xml:space="preserve">
+    <value>Search by name, ID, node, tag or pool</value>
+  </data>
+  <data name="Picker_NoMatch" xml:space="preserve">
+    <value>No matching items.</value>
+  </data>
+  <data name="Picker_All" xml:space="preserve">
+    <value>Select all shown</value>
+  </data>
+  <data name="Picker_None" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Picker_Count" xml:space="preserve">
+    <value>{0} of {1} selected</value>
+  </data>
+  <data name="Picker_CountHidden" xml:space="preserve">
+    <value>{0} of {1} selected ({2} not shown)</value>
+  </data>
+  <data name="NodeChoice_Usage" xml:space="preserve">
+    <value>{0} · memory {1}% · CPU {2}%</value>
+  </data>
+  <data name="HwDisk_MoveFrom" xml:space="preserve">
+    <value>Current storage: {0}</value>
+  </data>
+  <data name="FormDialog_RequiredPick" xml:space="preserve">
+    <value>Choose '{0}'.</value>
   </data>
 </root>

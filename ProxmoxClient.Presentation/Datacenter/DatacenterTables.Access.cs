@@ -10,7 +10,7 @@ internal static partial class DatacenterTables
     [
         new() { Key = "userid", HeaderKey = "Table_UserId", Width = 160 },
         new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 130, Format = TableFormats.EpochDate },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 130, Format = TableFormats.EpochMinutes },
         new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 100 },
         new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 100 },
         new() { Key = "email", HeaderKey = "Table_Email", Width = 160, Mobile = MobileColumn.Summary },

@@ -9,6 +9,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Login;
 
@@ -26,7 +27,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     private TaskCompletionSource<string?>? _pinWait;
     private readonly TextBox _code = new() { MinHeight = 40 };
     private readonly TextBox _pin = new() { MinHeight = 40, PasswordChar = '•', IsVisible = false, MaxLength = 63 };
-    private readonly TextBlock _error = new() { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
     private readonly Button _ok = new() { Content = L.T("Common_Ok"), MinWidth = 88, MinHeight = 40 };
     private readonly Button _cancel = new() { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };

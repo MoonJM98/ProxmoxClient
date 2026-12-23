@@ -49,7 +49,7 @@ internal static class BackupList
         new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "protected", HeaderKey = "BackupList_Protected", Width = 90, Format = TableFormats.Flag },
         new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160, Mobile = MobileColumn.Summary },
-        new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0, Format = TableTab.ShortTitle }
+        new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0, Format = TableFormats.VolumeName }
     ];
 
     /// <param name="loaded">목록을 읽을 때마다 부른다.</param>

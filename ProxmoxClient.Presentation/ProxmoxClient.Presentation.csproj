@@ -16,6 +16,7 @@
         <!-- 옮겨 온 형식은 앱 안에서처럼 internal 그대로 두고 두 앱에만 연다 -->
         <InternalsVisibleTo Include="ProxmoxClient.App" />
         <InternalsVisibleTo Include="ProxmoxClient.UI" />
+        <InternalsVisibleTo Include="ProxmoxClient.Core.Tests" />
     </ItemGroup>
 
     <ItemGroup>

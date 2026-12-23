@@ -289,7 +289,7 @@ public partial class HardwareView : UserControl
     {
         try
         {
-            return await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId) == "running";
+            return PveResource.IsOn(await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId));
         }
         catch (ProxmoxApiException ex)
         {
@@ -350,8 +350,8 @@ public partial class HardwareView : UserControl
 
         // CT 는 늘 PUT, VM 은 미사용 디스크·실행 중 디스크를 백그라운드 작업으로
         var background = !_isCt && (destroys || (row.IsDisk || row.Item == HardwareItem.CloudInit) && _ctx.IsRunning);
-        await SendAsync(new Dictionary<string, string> { [row.Key] = string.Empty }, background,
-            Loc.T(row.IsUsedDisk ? "DeviceTable_Detached" : "Hw_Removed", "OK"), title, confirmed: !destroys);
+        await SendConfirmedAsync(new Dictionary<string, string> { [row.Key] = string.Empty }, background,
+            Loc.T(row.IsUsedDisk ? "DeviceTable_Detached" : "Hw_Removed", "OK"), title);
     }
 
     private async Task OnRevertAsync()
@@ -361,6 +361,7 @@ public partial class HardwareView : UserControl
         var keys = row.Keys.Where(_ctx.Config.PendingKeys.Contains).ToList();
         await RunAsync(async () =>
         {
+            _status.Text = Loc.T("GuestSettingsWindow_M05", 1);
             using var flow = WriteConfirmation.Begin(Loc.T("OptionsTab_Revert"));
             await _api.RevertGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, keys);
             return Loc.T("OptionsTab_Reverted", row.Header);
@@ -371,39 +372,55 @@ public partial class HardwareView : UserControl
 
     /// <summary>
     ///     설정 변경을 보낸다 — 빈 값은 delete 로. background 면 웹 UI 처럼 POST …/config + background_delay=5 로 보내고
-    ///     생긴 작업(UPID)이 끝날 때까지 기다린다. 쓰기 확인 흐름 이름은 <paramref name="flowName" />.
+    ///     생긴 작업 번호(UPID)를 돌려준다. 그 밖에는 null.
     /// </summary>
-    private Task SendAsync(IReadOnlyDictionary<string, string> changes, bool background, string doneText,
-        string flowName, bool confirmed = false)
+    private async Task<string?> SendAsync(IReadOnlyDictionary<string, string> changes, bool background)
     {
         var form = FormHelpers.UpdateForm(changes);
         // 읽을 때 받은 digest — 편집 창을 연 사이 다른 곳에서 설정이 바뀌었으면 서버가 거절한다(덮어쓰지 않음)
         _ctx?.Config.AddDigest(form);
+        if (!background)
+        {
+            await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId, form);
+            return null;
+        }
+
+        form["background_delay"] = "5";
+        return await _api.Guests.UpdateConfigAsync(_guest, form);
+    }
+
+    /// <summary>이미 확인을 받은 변경을 보낸다.</summary>
+    private Task SendConfirmedAsync(IReadOnlyDictionary<string, string> changes, bool background, string doneText,
+        string title)
+    {
         return RunAsync(async () =>
         {
-            using var flow = WriteConfirmation.Begin(flowName, confirmed);
-            if (!background)
-            {
-                await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId, form);
-                return doneText;
-            }
-
-            form["background_delay"] = "5";
-            var status = await FormHelpers.RunTaskAsync(_api, _api.Guests.UpdateConfigAsync(_guest, form),
-                "Hw_TaskDone");
-            return $"{doneText} ({status})";
+            _status.Text = Loc.T("GuestSettingsWindow_M05", 1);
+            using var flow = WriteConfirmation.Begin(title, confirmed: true);
+            return await FinishAsync(await SendAsync(changes, background), doneText);
         });
     }
 
-    /// <summary>작업을 실행하고 다시 읽는다 — 결과 문구는 다시 읽은 뒤에도 남는다.</summary>
-    private async Task RunAsync(Func<Task<string>> work)
+    /// <summary>작업(UPID)이 있으면 끝날 때까지 기다린 뒤 결과 문구를 만든다.</summary>
+    private async Task<string> FinishAsync(string? upid, string doneText)
+    {
+        if (upid is null) return doneText;
+
+        _status.Text = Loc.T("GuestSettingsWindow_M05", 1);
+        await FormHelpers.RunTaskAsync(_api, Task.FromResult(upid), "Hw_TaskDone");
+        return doneText;
+    }
+
+    /// <summary>작업을 실행하고 다시 읽는다 — 결과 문구는 다시 읽은 뒤에도 남는다. 취소했으면(null) 다시 읽지 않는다.</summary>
+    private async Task RunAsync(Func<Task<string?>> work)
     {
         _busy = true;
         UpdateButtons();
         try
         {
-            _status.Text = Loc.T("GuestSettingsWindow_M05", 1);
-            _status.Text = await work();
+            if (await work() is not { } done) return;
+
+            _status.Text = done;
         }
         catch (WriteCancelledException)
         {
@@ -430,38 +447,41 @@ public partial class HardwareView : UserControl
     /// <summary>
     ///     편집 창을 띄우고 확인하면 바뀐 설정만 보낸다(대기 중 값 기준으로 같은 값은 뺀다).
     /// </summary>
-    private async Task ApplyEditAsync(HardwareEdit edit)
+    private Task ApplyEditAsync(HardwareEdit edit)
     {
-        // 설정 저장 요청을 알리면 서버가 모르는 설정 칸(예: 9.0 전의 allow-ksm)은 창이 뺀다
-        var values = await FormDialog.ShowAsync(edit.Title, edit.Fields, edit.Validate,
-            _api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)));
-        if (values is null || _ctx is null) return;
-
-        var changes = edit.Build(values)
-            .Where(kv => _ctx.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
-            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        if (changes.Count == 0)
+        return RunAsync(async () =>
         {
-            _status.Text = Loc.T("GuestSettingsWindow_M04");
-            return;
-        }
+            string? upid = null;
+            var done = Loc.T("GuestSettingsWindow_M04");
+            // 설정 저장 요청을 알리면 서버가 모르는 설정 칸(예: 9.0 전의 allow-ksm)은 창이 뺀다
+            var sent = await FormDialog.SubmitAsync(edit.Title, edit.Fields, async values =>
+            {
+                var changes = edit.Build(values)
+                    .Where(kv => _ctx!.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
+                    .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+                if (changes.Count == 0) return;
 
-        await SendAsync(changes, edit.Background, Loc.T("GuestSettingsWindow_M06"), edit.Title);
+                upid = await SendAsync(changes, edit.Background);
+                done = Loc.T("GuestSettingsWindow_M06");
+            }, edit.Validate, _api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)));
+            return sent is null ? null : await FinishAsync(upid, done);
+        });
     }
 
     /// <summary>디스크 작업(move_disk·resize)을 보내고 작업이 끝날 때까지 기다린다.</summary>
-    private async Task ApplyDiskActionAsync(HardwareEdit edit,
+    private Task ApplyDiskActionAsync(HardwareEdit edit,
         Func<IReadOnlyDictionary<string, string>, DiskActions.DiskRequest> request)
     {
-        var values = await FormDialog.ShowAsync(edit.Title, edit.Fields, edit.Validate,
-            _api.Guests.Feature(nameof(GuestsApi.MoveDiskAsync)));
-        if (values is null) return;
-
-        var r = request(values);
-        await RunAsync(async () =>
+        return RunAsync(async () =>
         {
-            using var flow = WriteConfirmation.Begin(edit.Title);
-            return await FormHelpers.RunTaskAsync(_api, r.Send(_api), "Hw_TaskDone");
+            var upid = string.Empty;
+            var sent = await FormDialog.SubmitAsync(edit.Title, edit.Fields,
+                async values => upid = await request(values).Send(_api), edit.Validate,
+                _api.Guests.Feature(nameof(GuestsApi.MoveDiskAsync)));
+            if (sent is null) return null;
+
+            _status.Text = Loc.T("GuestSettingsWindow_M05", 1);
+            return await FormHelpers.RunTaskAsync(_api, Task.FromResult(upid), "Hw_TaskDone");
         });
     }
 }

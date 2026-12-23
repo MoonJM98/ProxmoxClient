@@ -91,8 +91,20 @@
                     </StackPanel>
                     <ScrollViewer MaxHeight="360" Margin="0,14,0,0" IsVisible="{Binding HasMessage}"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="21"
-                                             Margin="0,0,10,0" KeyboardNavigation.IsTabStop="False" />
+                        <StackPanel Spacing="8" Margin="0,0,10,0">
+                            <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="21"
+                                                 KeyboardNavigation.IsTabStop="False" />
+                            <ToggleButton x:Name="DetailsButton" Classes="link" IsVisible="{Binding HasDetails}"
+                                          AutomationProperties.Name="{l:Tr Dialog_Details}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Text="{l:Tr Dialog_Details}" />
+                                    <Path x:Name="DetailsArrow" Classes="icon" Width="12" Height="12" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <SelectableTextBlock Classes="subtle" Text="{Binding Details}" TextWrapping="Wrap"
+                                                 IsVisible="{Binding #DetailsButton.IsChecked}"
+                                                 KeyboardNavigation.IsTabStop="False" />
+                        </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
@@ -120,13 +132,34 @@
             <Setter Property="BorderBrush" Value="#E0A100" />
         </Style>
         <Style Selector="Button.destructive">
-            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+            <Setter Property="Background" Value="{StaticResource DangerFillBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DangerFillBrush}" />
             <Setter Property="Foreground" Value="White" />
+        </Style>
+        <!-- 글자만 있는 여닫기 단추 -->
+        <Style Selector="ToggleButton.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ToggleButton.link /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.link:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource BrushText}" />
+        </Style>
+        <Style Selector="ToggleButton.link Path#DetailsArrow">
+            <Setter Property="Data" Value="{StaticResource IconChevronRight}" />
+        </Style>
+        <Style Selector="ToggleButton.link:checked Path#DetailsArrow">
+            <Setter Property="Data" Value="{StaticResource IconChevronDown}" />
         </Style>
         <!-- 강조 단추의 파란 배경이 덮지 않게 — 한 번 누른 단추는 다음에 뜰 때도 올린 모양이 남는다 -->
         <Style Selector="Button.destructive /template/ Border#hover">
-            <Setter Property="Background" Value="#F0655D" />
+            <Setter Property="Background" Value="#A82D24" />
             <Setter Property="BorderBrush" Value="#FFA39D" />
         </Style>
     </UserControl.Styles>

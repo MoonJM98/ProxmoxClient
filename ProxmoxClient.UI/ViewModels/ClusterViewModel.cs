@@ -289,6 +289,8 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         AppServices.Dialogs.CloseSheet();
         switch (problem.Target)
         {
+            case PveResource guest:
+                return AppServices.Navigator.PushAsync(new GuestDetailViewModel(Session, guest));
             case PveNode node:
                 return OpenNode(node);
             case PveStorage storage:

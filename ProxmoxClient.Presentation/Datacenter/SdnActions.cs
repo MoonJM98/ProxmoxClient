@@ -176,7 +176,8 @@ internal static partial class SdnActions
         return
         [
             new FormField { Key = "ipam", LabelKey = "DcSdn_Ipam", Kind = FormFieldKind.Choice,
-                Choices = [("", "DcHa_NoGroup"), ..ipams], Initial = value("ipam", "pve") },
+                Choices = [("", "DcHa_NoGroup"), ..ipams],
+                Initial = value("ipam", ipams.Exists(i => i.Item1 == "pve") ? "pve" : string.Empty) },
             new FormField { Key = "dns", LabelKey = "DcSdn_Dns", Kind = FormFieldKind.Choice,
                 Choices = [("", "DcHa_NoGroup"), ..dns], Initial = value("dns", ""), Advanced = true },
             new FormField { Key = "reversedns", LabelKey = "DcSdn_ReverseDns", Kind = FormFieldKind.Choice,

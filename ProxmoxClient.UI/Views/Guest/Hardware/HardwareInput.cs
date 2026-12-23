@@ -1,11 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Hardware;
 
@@ -23,21 +23,7 @@ internal static class HardwareInput
     {
         if (!PlatformInfo.IsDesktop) width = 0; // 휴대폰: 입력 칸은 오른쪽 끝까지(규칙)
         var box = new TextBox { MinWidth = 80, Width = width > 0 ? width : double.NaN, HorizontalAlignment = width > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Stretch };
-        TextInputOptions.SetContentType(box, decimals ? TextInputContentType.Number : TextInputContentType.Digits); // 휴대폰은 숫자 키보드
-        var guard = false;
-        box.TextChanged += (_, _) =>
-        {
-            if (guard || box.Text is not { } text) return;
-
-            var filtered = new string(text.Where(c => char.IsAsciiDigit(c) || decimals && c == '.').ToArray());
-            if (filtered == text) return;
-
-            guard = true;
-            var caret = Math.Min(box.CaretIndex, filtered.Length);
-            box.Text = filtered;
-            box.CaretIndex = caret;
-            guard = false;
-        };
+        NumericText.Attach(box, decimals);
         return box;
     }
 
@@ -121,7 +107,7 @@ internal static class HardwareInput
 
         private readonly TextBlock _problem = new()
         {
-            Foreground = Brush("DangerBrush"), TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12, IsVisible = false
+            Foreground = Brush("BrushErr"), TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12, IsVisible = false
         };
 
         public Row(string label, Control input, string? hint = null)

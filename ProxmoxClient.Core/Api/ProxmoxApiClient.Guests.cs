@@ -169,7 +169,7 @@ public sealed partial class ProxmoxApiClient
     /// <summary>
     ///     게스트 실시간 상태 (GET nodes/{node}/{kind}/{vmid}/status/current).
     ///     /cluster/resources 의 상태는 pvestatd 주기로 늦게 반영되므로 전원 작업 직후엔 이 값을 쓴다.
-    ///     일시정지된 VM 은 status 가 running 이고 qmpstatus 가 paused 이므로 "paused" 로 돌려준다. 값이 없으면 빈 문자열.
+    ///     VM 은 일시정지·디스크 오류로 멈춰도 status 가 running 이라, 목록과 같이 실제 상태(qmpstatus)를 돌려준다. 값이 없으면 빈 문자열.
     /// </summary>
     [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/status/current")]
     [Versioning.PveApi("GET", "/nodes/{node}/lxc/{vmid}/status/current")]
@@ -180,9 +180,7 @@ public sealed partial class ProxmoxApiClient
             .ConfigureAwait(false);
         if (data.ValueKind != JsonValueKind.Object) return string.Empty;
 
-        return string.Equals(GetString(data, "qmpstatus"), "paused", StringComparison.OrdinalIgnoreCase)
-            ? "paused"
-            : GetString(data, "status");
+        return GetString(data, "qmpstatus") is { Length: > 0 } actual ? actual : GetString(data, "status");
     }
     /// <summary>클러스터에서 사용 가능한 다음 VMID (GET cluster/nextid). 해석 불가 시 null.</summary>
     [Versioning.PveApi("GET", "/cluster/nextid")]

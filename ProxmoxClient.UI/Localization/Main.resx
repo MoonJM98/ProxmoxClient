@@ -79,35 +79,29 @@
   <data name="Main2_CopyIp" xml:space="preserve">
     <value>IP 복사</value>
   </data>
-  <data name="Main2_DoingStart" xml:space="preserve">
+  <data name="Power_DoingStart" xml:space="preserve">
     <value>시작 중…</value>
   </data>
-  <data name="Main2_DoingShutdown" xml:space="preserve">
+  <data name="Power_DoingShutdown" xml:space="preserve">
     <value>종료 중…</value>
   </data>
-  <data name="Main2_DoingStop" xml:space="preserve">
+  <data name="Power_DoingStop" xml:space="preserve">
     <value>강제 정지 중…</value>
   </data>
-  <data name="Main2_DoingReboot" xml:space="preserve">
+  <data name="Power_DoingReboot" xml:space="preserve">
     <value>재부팅 중…</value>
   </data>
-  <data name="Main2_DoingSuspend" xml:space="preserve">
+  <data name="Power_DoingSuspend" xml:space="preserve">
     <value>일시정지 중…</value>
   </data>
-  <data name="Main2_DoingResume" xml:space="preserve">
+  <data name="Power_DoingResume" xml:space="preserve">
     <value>재개 중…</value>
   </data>
-  <data name="Main2_DoingHibernate" xml:space="preserve">
+  <data name="Power_DoingHibernate" xml:space="preserve">
     <value>최대 절전 중…</value>
   </data>
-  <data name="Main2_DoingReset" xml:space="preserve">
+  <data name="Power_DoingReset" xml:space="preserve">
     <value>리셋 중…</value>
-  </data>
-  <data name="Main2_HibernateConfirm" xml:space="preserve">
-    <value>{0}을(를) 최대 절전으로 바꿀까요? 메모리 내용을 디스크에 저장하고 끕니다.</value>
-  </data>
-  <data name="Main2_StopAborts" xml:space="preserve">
-    <value>진행 중인 작업({0})은 중단합니다.</value>
   </data>
   <data name="Main2_BulkStartConfirm" xml:space="preserve">
     <value>게스트 {0}개를 시작할까요?</value>
@@ -165,5 +159,8 @@
   </data>
   <data name="Main2_NothingToOpen" xml:space="preserve">
     <value>열 수 있는 화면이 없습니다.</value>
+  </data>
+  <data name="Main2_AndHalted" xml:space="preserve">
+    <value> · 멈춤 {0}</value>
   </data>
 </root>

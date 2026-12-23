@@ -58,6 +58,12 @@ public sealed class OptionRow
         }
     }
 
+    /// <summary>값 하나를 목록에 보이는 글로 — 바꾸기 전 확인 창에 쓴다.</summary>
+    public static string TextOf(GuestOption option, string raw)
+    {
+        return new OptionRow(option, raw).Display;
+    }
+
     private string Render(string raw, IReadOnlyDictionary<string, string> config)
     {
         if (Option.Editor?.Display is { } display) return raw.Length > 0 ? display(raw) : EmptyText();

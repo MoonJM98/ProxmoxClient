@@ -24,7 +24,7 @@ internal static class ClusterBulkActions
             [
                 new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Trim = true }
             ]));
-            actions.Add(Bulk(api, feature, "shutdown", "DcBulk_Shutdown", "IconPower", g => g.IsRunning,
+            actions.Add(Bulk(api, feature, "shutdown", "DcBulk_Shutdown", "IconPower", g => g.IsPoweredOn,
             [
                 new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Initial = "180", Trim = true },
                 new FormField
@@ -51,10 +51,7 @@ internal static class ClusterBulkActions
             LabelKey = "DcBulk_Migrate", IconKey = "IconSwitch", Requires = feature,
             Run = async (_, owner) =>
             {
-                var targets = (await api.GetNodesAsync())
-                    .Where(n => string.Equals(n.Status, "online", StringComparison.OrdinalIgnoreCase))
-                    .Select(n => (n.Node, n.Node))
-                    .ToList();
+                var targets = PlaceChoices.OnlineNodes(await api.GetNodesAsync());
                 return await RunAsync(api, owner, "migrate", "DcBulk_Migrate", _ => true,
                 [
                     new FormField
@@ -83,7 +80,7 @@ internal static class ClusterBulkActions
         };
     }
 
-    /// <summary>조건에 맞는 게스트(템플릿 제외)를 모두 골라 둔 창을 띄우고 일괄 작업을 시작한다.</summary>
+    /// <summary>조건에 맞는 게스트(템플릿 제외) 가운데 고르게 하고 일괄 작업을 시작한다.</summary>
     private static async Task<string?> RunAsync(ProxmoxApiClient api, object? owner, string action,
         string labelKey, Func<PveResource, bool> eligible, IReadOnlyList<FormField> extra)
     {
@@ -101,7 +98,7 @@ internal static class ClusterBulkActions
             {
                 // 클러스터 전체라 미리 고르지 않는다 — 한 번의 확인으로 모든 게스트가 멈추거나 옮겨지지 않게
                 Key = "vms", LabelKey = "NodePower_Guests", Kind = FormFieldKind.MultiChoice, Choices = choices,
-                Required = true
+                Guests = guests, Required = true
             },
             ..extra,
             new FormField { Key = "max-workers", LabelKey = "NodePower_MaxWorkers", Trim = true, Advanced = true }

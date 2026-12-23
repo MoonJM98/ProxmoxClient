@@ -20,9 +20,7 @@ public static class ActionRunner
         var confirmed = false;
         if (action.Confirm is { } confirm)
         {
-            if (!await AppServices.Dialogs.ConfirmAsync(Loc.T("TableTab_ConfirmTitle"), confirm(row), label,
-                    action.LabelKey.Contains("Delete", StringComparison.OrdinalIgnoreCase) ||
-                    action.IconKey is "IconTrash"))
+            if (!await AppServices.Dialogs.ConfirmAsync(Loc.T("TableTab_ConfirmTitle"), confirm(row), label, action.IsDanger))
                 return null;
 
             confirmed = true;

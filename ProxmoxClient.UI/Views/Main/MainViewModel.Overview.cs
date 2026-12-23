@@ -26,7 +26,8 @@ public sealed partial class MainViewModel
     public string NodeSummary => Totals is { } t ? L.T("Main2_NodesOnline", t.NodesOnline, t.Nodes) : "-";
 
     public string GuestSummary => Totals is { } t
-        ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "")
+        ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "")
+          + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "")
         : "-";
 
     public UsageBar TotalCpuBar => Totals is { } t
@@ -43,12 +44,15 @@ public sealed partial class MainViewModel
         if (!Problems.SequenceEqual(Totals.Problems)) Problems = Totals.Problems; // 같으면 줄을 다시 만들지 않는다
     }
 
-    /// <summary>문제 줄 클릭 — 그 노드·스토리지, 또는 실패한 작업 목록을 연다.</summary>
+    /// <summary>문제 줄 클릭 — 그 게스트·노드·스토리지, 또는 실패한 작업 목록을 연다.</summary>
     [RelayCommand]
     private void OpenProblem(ClusterProblem problem)
     {
         switch (problem.Target)
         {
+            case PveResource guest:
+                SelectedGuest = Guests.FirstOrDefault(g => g.Id == guest.Id);
+                break;
             case PveNode node:
                 SelectedNode = node;
                 NavIndex = 1;

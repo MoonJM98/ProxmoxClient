@@ -79,7 +79,7 @@ internal static class GuestLifecycleActions
             Run = async (_, _) =>
             {
                 // 실행 중인 게스트는 템플릿으로 바꿀 수 없다 — 서버 오류 대신 먼저 알려 준다
-                if (guest.IsRunning) return UiText.T("GuestLife_StopFirst");
+                if (guest.IsPoweredOn) return UiText.T("GuestLife_StopFirst");
 
                 await api.Guests.ConvertToTemplateAsync(guest);
                 return UiText.T("GuestLife_Templated");
@@ -90,7 +90,7 @@ internal static class GuestLifecycleActions
     /// <summary>강제로 끄고 꺼질 때까지 기다린다 — HA 가 관리하는 게스트는 끄기 작업이 요청만 남기고 먼저 끝난다.</summary>
     public static async Task StopAsync(ProxmoxApiClient api, PveResource guest)
     {
-        var task = await api.WaitTaskAsync(await api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId));
+        var task = await api.WaitTaskAsync(await ForceStop.RequestAsync(api, guest));
         var status = task.Status;
         for (var i = 0; task.IsOk && i < 30; i++)
         {
@@ -125,7 +125,9 @@ internal static class GuestLifecycleActions
                 UiText.T("Guest2_StopAndDeleteTitle"), destructive: true))
             return null;
 
-        var values = await AppUi.FormAsync(owner, title,
+        var upid = string.Empty;
+        // 이름을 적어 확인하는 창이라 보낼 때 다시 묻지 않는다
+        var sent = await AppUi.SubmitFormAsync(owner, title,
         [
             new FormField { Key = "purge", LabelKey = "GuestLife_Purge", Kind = FormFieldKind.Bool, Initial = "1" },
             new FormField
@@ -134,13 +136,13 @@ internal static class GuestLifecycleActions
                 Kind = FormFieldKind.Bool, Initial = "1"
             },
             TypeToConfirmField()
-        ], TypedMatches(guest.Name));
-        if (values is null) return null;
-
-        using var flow = AppUi.BeginWrite(title, confirmed: true);
-        if (stop) await StopAsync(api, guest);
-        return await RunTaskAsync(api, api.Guests.DestroyAsync(guest, values["purge"] == "1",
-            values["destroy-unreferenced-disks"] == "1"), "GuestLife_Deleted");
+        ], async values =>
+        {
+            if (stop && guest.Status != "stopped") await StopAsync(api, guest);
+            upid = await api.Guests.DestroyAsync(guest, values["purge"] == "1",
+                values["destroy-unreferenced-disks"] == "1");
+        }, TypedMatches(guest.Name));
+        return sent is null ? null : await RunTaskAsync(api, Task.FromResult(upid), "GuestLife_Deleted");
     }
 
     /// <summary>

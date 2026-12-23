@@ -259,40 +259,8 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
         return IsOffAsync(CancellationToken.None);
     }
 
-    /// <summary>전원 동작 — 확인을 받고 요청한다. 결과는 작업 추적(TaskTracker)이 알린다.</summary>
-    public async Task RunPowerAsync(GuestPowerAction action)
+    public Task RunPowerAsync(GuestPowerAction action)
     {
-        if (Guest is not { } guest || Session is not { } session) return;
-
-        var label = GuestPowerRules.Label(action);
-        if (!await AppServices.Dialogs.ConfirmAsync(L.T("TableTab_ConfirmTitle"),
-                L.T("GuestPower_Confirm", guest.Kind.Label(), guest.VmId, guest.Name, label), label,
-                action is GuestPowerAction.Stop or GuestPowerAction.Reset))
-            return;
-
-        try
-        {
-            using (WriteConfirmation.Begin(label, confirmed: true)) await RequestAsync(session.Api, guest, action);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await AppServices.Dialogs.AlertAsync(L.T("Task_FailedTitle"), ErrorText.Describe(ex));
-        }
-    }
-
-    private static Task<string> RequestAsync(ProxmoxApiClient api, PveResource guest, GuestPowerAction action)
-    {
-        return action switch
-        {
-            GuestPowerAction.Start => api.StartGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Shutdown => api.ShutdownGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Stop => api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reboot => api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Suspend => api.SuspendGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Resume => api.ResumeGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Hibernate => api.HibernateGuestAsync(guest.Node, guest.Kind, guest.VmId),
-            GuestPowerAction.Reset => api.ResetGuestAsync(guest.Node, guest.VmId),
-            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
-        };
+        return Guest is { } guest && Session is { } session ? GuestPower.RunAsync(session, guest, action) : Task.CompletedTask;
     }
 }

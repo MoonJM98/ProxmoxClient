@@ -71,7 +71,7 @@ internal static class HaActions
         [
             new TableAction
             {
-                LabelKey = "DcHa_Disarm", IconKey = "IconPause",
+                LabelKey = "DcHa_Disarm", IconKey = "IconPause", IsDanger = true,
                 Requires = api.Ha.Feature(nameof(Core.Api.Domains.HaApi.DisarmAsync)),
                 Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("DcHa_Disarm"),
                 [
@@ -128,11 +128,7 @@ internal static class HaActions
             Run = async (row, owner) =>
             {
                 var sid = row!["sid"];
-                var nodes = (await api.GetNodesAsync())
-                    .Where(n => string.Equals(n.Status, "online", StringComparison.OrdinalIgnoreCase))
-                    .Select(n => (n.Node, n.Node))
-                    .OrderBy(n => n.Item1, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
+                var nodes = PlaceChoices.OnlineNodes(await api.GetNodesAsync());
                 return await SubmitTaskAsync(api, owner, UiText.T("DcHa_MoveTitle", UiText.T(labelKey), sid),
                 [
                     new FormField { Key = "node", LabelKey = "Table_Target", Kind = FormFieldKind.Choice,

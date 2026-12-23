@@ -40,7 +40,7 @@ def suspend(m, query, body):
     guest = _guest(m.group(2))
     if body.get('todisk') == '1':
         return _start(m.group(1), 'qmsuspend', guest['vmid'], lambda: guest.update(status='stopped', qmp='stopped', uptime=0, cpu=0, mem=0))
-    return _start(m.group(1), 'qmpause', guest['vmid'], lambda: guest.update(qmp='paused'))
+    return _start(m.group(1), 'qmpause', guest['vmid'], lambda: guest.update(status='paused', qmp='paused'))
 
 
 @route('DELETE', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)')

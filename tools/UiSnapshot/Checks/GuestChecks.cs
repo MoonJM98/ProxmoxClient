@@ -12,6 +12,7 @@ using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
+using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
@@ -43,6 +44,7 @@ public static class GuestChecks
             catch (Exception ex) // 한 묶음이 막혀도 나머지는 본다
             {
                 c.Shot("stuck-" + name);
+                Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
                 while (c.Nav.CurrentPage != home)
@@ -123,9 +125,7 @@ public static class GuestChecks
         await BackAsync(c);
     }
 
-    private static string Notice(CheckContext c) => Visible<GuestNotice>(c).FirstOrDefault()?.Text ?? string.Empty;
-
-    private static bool HasText(CheckContext c, string key, params object[] args) => TextBlocks(c).Any(t => t.Text == L.T(key, args));
+    private static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? string.Empty;
 
     // ---------------------------------------------------------------- 관리 창 머리글
 
@@ -482,7 +482,7 @@ public static class GuestChecks
         Confirm(c);
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == L.T("Guest2_TaskRunning", TaskTypes.Name("vzmigrate"))));
         c.Shot("migrate-running");
-        c.WaitFor(() => HasText(c, "Hw_TaskDone", "OK"), 15000);
+        c.WaitFor(() => HasText(c, "Hw_TaskDone"), 15000);
         c.WaitFor(() => Guest(c, 200).Node == "pve1", 15000);
         c.Shot("migrate-done");
         c.Check("이전", "끝까지 기다려 결과를 보이고 새 노드로 바뀜", Text(Requests(c).Single()) + $" → {Guest(c, 200).Node}",
@@ -530,11 +530,8 @@ public static class GuestChecks
             Requests(c).Single()["path"].EndsWith("/101/status/stop"));
         c.Fake("power_fail=none");
 
+        // 창이 남아 있어 그대로 다시 누르면 된다
         ClearRequests(c);
-        ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
-        Confirm(c);
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
-        Type(c, Field(c, "Action_TypeToConfirm"), "db-01");
         Click(c, "Common_Ok");
         c.WaitFor(() => Requests(c).Count == 2, 15000);
         var sent = Requests(c);
@@ -734,6 +731,7 @@ public static class GuestChecks
         ClearRequests(c);
         ClickMenu(c, "Guest2_GetFile", "StorageTemplates_Button");
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        Combo(c, "StorageTemplates_Template").SelectedIndex = 0;
         Click(c, "Common_Ok");
         Confirm(c);
         c.WaitFor(() => Selected(c, "Wz_Template").Length > 0, 15000);
@@ -807,19 +805,9 @@ public static class GuestChecks
     private static string? StepOrNull(CheckContext c) => TextBlocks(c).FirstOrDefault(t => t.Classes.Contains("headline"))?.Text;
 
     /// <summary>칸 아래와 상태 줄에 붉은 글씨로 보이는 문제들.</summary>
-    private static string Problems(CheckContext c) => string.Join(" / ",
-        TextBlocks(c).Where(t => t.Foreground is ISolidColorBrush { Color: var color } && color == Color.Parse("#E5534B")).Select(t => t.Text).Distinct());
-
-    private static ComboBox Combo(CheckContext c, string labelKey) =>
-        TextBlocks(c).Where(t => t.Text == L.T(labelKey)).SelectMany(t => t.GetVisualParent()!.GetVisualDescendants().OfType<ComboBox>()).First();
+    private static string Problems(CheckContext c) => string.Join(" / ", SheetErrors(c).Distinct());
 
     private static string Selected(CheckContext c, string labelKey) => (Combo(c, labelKey).SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-
-    private static void FakeNode(CheckContext c, string query)
-    {
-        var set = c.Session.Api.GetTableAsync("__fake/node?" + query);
-        c.WaitFor(() => set.IsCompleted);
-    }
 
     // ---------------------------------------------------------------- 공통
 
@@ -830,17 +818,6 @@ public static class GuestChecks
         return $"{next.Result}";
     }
 
-    private static PveResource Guest(CheckContext c, int vmid) => c.Cluster.Guests.First(g => g.VmId == vmid);
-
-    /// <summary>게스트 화면 — PC 는 관리 창을 그 탭으로, 휴대폰은 그 탭 화면만.</summary>
-    private static async Task OpenAsync(CheckContext c, int vmid, string tab)
-    {
-        var guest = Guest(c, vmid);
-        Control view = c.Desktop ? GuestNavigator.Create(c.Session, guest, tab) : GuestNavigator.Page(c.Session, guest, tab)!;
-        await c.Wait(AppServices.Navigator.PushViewAsync($"{guest.VmId} · {guest.Name}", view));
-        c.Pump(800);
-    }
-
     /// <summary>관리 창의 탭을 누른다(휴대폰은 목록에서 새 페이지로).</summary>
     private static void OpenNavTab(CheckContext c, string labelKey)
     {
@@ -848,123 +825,4 @@ public static class GuestChecks
         Click(c, labelKey);
         c.Pump(800);
     }
-
-    /// <summary>뒤로 — 화면이 넘어가는 동안 누르면 무시되므로 앞뒤로 기다린다.</summary>
-    private static async Task BackAsync(CheckContext c)
-    {
-        c.Pump(500);
-        await c.Wait(AppServices.Navigator.PopAsync());
-        c.Pump(500);
-    }
-
-    /// <summary>지금 화면에서 보이는 것만(뒤에 깔린 페이지·닫힌 창은 빼고). 창이 떠 있으면 그 안에서만 찾는다.</summary>
-    private static IEnumerable<T> Visible<T>(CheckContext c) where T : Control
-    {
-        Visual root = AppServices.Dialogs.Sheet is { } sheet ? sheet : c.Nav.CurrentPage!;
-        return root.GetVisualDescendants().OfType<T>().Where(x => x.IsEffectivelyVisible);
-    }
-
-    private static IEnumerable<TextBlock> TextBlocks(CheckContext c) => Visible<TextBlock>(c);
-
-    private static string LabelOf(Control control) => control switch
-    {
-        ContentControl { Content: string text } => text,
-        _ => string.Join(" ", control.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text))
-    };
-
-    /// <summary>글자(문구 키)로 단추를 찾아 실제 마우스로 누른다.</summary>
-    private static void Click(CheckContext c, string labelKey)
-    {
-        var label = L.T(labelKey);
-        var target = Visible<Control>(c).FirstOrDefault(x => x is Button or ListBoxItem or CheckBox or RadioButton
-                                                              && (LabelOf(x) == label || ToolTip.GetTip(x) as string == label))
-                     ?? throw new InvalidOperationException($"화면에 '{label}' 이(가) 없습니다");
-        ClickAt(c, target);
-    }
-
-    private static void ClickAt(CheckContext c, Control target)
-    {
-        target.BringIntoView();
-        c.Window.MouseMove(default); // 열려 있던 툴팁이 누르기를 가로챈다(헤드리스는 툴팁을 같은 창에 그린다)
-        c.Pump(100);
-        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), c.Window)!.Value;
-        c.Window.MouseMove(at);
-        c.Window.MouseDown(at, MouseButton.Left);
-        c.Window.MouseUp(at, MouseButton.Left);
-        c.Pump(400);
-    }
-
-    /// <summary>펼침 단추([더보기 ▾] 등)의 메뉴에서 고른다 — 메뉴는 다른 창이라 누르기 이벤트로 대신한다.</summary>
-    private static void ClickMenu(CheckContext c, string menuKey, string itemKey)
-    {
-        ClickMenuItem(c, Visible<Button>(c).Last(b => b.Flyout is MenuFlyout
-            && (LabelOf(b) == L.T(menuKey) || ToolTip.GetTip(b) as string == L.T(menuKey))), L.T(itemKey));
-    }
-
-    private static void ClickMenuItem(CheckContext c, Button button, string label)
-    {
-        ClickAt(c, button);
-        var menu = (MenuFlyout)button.Flyout!;
-        var item = menu.Items.OfType<MenuItem>().First(i => i.Header as string == label);
-        menu.Hide();
-        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        c.Pump(300);
-    }
-
-    /// <summary>표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다).</summary>
-    private static void SelectRow(CheckContext c, string text)
-    {
-        ClickAt(c, TextBlocks(c).First(t => t.Text?.Contains(text) == true));
-        c.Pump(300);
-    }
-
-    private static void Type(CheckContext c, TextBox box, string text)
-    {
-        box.Focus();
-        box.SelectAll();
-        c.Window.KeyTextInput(text);
-        c.Pump(100);
-    }
-
-    /// <summary>입력 폼의 칸 — 이름(문구 키) 바로 아래의 입력 칸.</summary>
-    private static TextBox? FieldOrNull(CheckContext c, string labelKey) =>
-        TextBlocks(c).FirstOrDefault(t => t.Text == L.T(labelKey))?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
-
-    private static TextBox Field(CheckContext c, string labelKey) =>
-        FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
-
-    private static CheckBox CheckBoxOf(CheckContext c, string labelKey) =>
-        Visible<CheckBox>(c).First(b => b.Content as string == L.T(labelKey));
-
-    /// <summary>입력 폼 아래의 오류 문구.</summary>
-    private static string SheetError(CheckContext c) =>
-        TextBlocks(c).FirstOrDefault(t => ReferenceEquals(t.Foreground, Avalonia.Media.Brushes.IndianRed))?.Text ?? string.Empty;
-
-    /// <summary>쓰기 확인 창에서 진행한다.</summary>
-    private static void Confirm(CheckContext c)
-    {
-        c.WaitFor(() => AppServices.Dialogs.Current is not null);
-        c.Pump(200);
-        AppServices.Dialogs.Current!.ConfirmCommand.Execute(null);
-        c.Pump(300);
-    }
-
-    private static List<IReadOnlyDictionary<string, string>> Requests(CheckContext c, bool clear = false)
-    {
-        var read = c.Session.Api.GetTableAsync("__fake/requests" + (clear ? "?clear=1" : string.Empty));
-        c.WaitFor(() => read.IsCompleted);
-        return read.Result.ToList();
-    }
-
-    private static void ClearRequests(CheckContext c) => Requests(c, clear: true);
-
-    /// <summary>게스트 설정을 서버 쪽에서 바꾼다.</summary>
-    private static void FakeConfig(CheckContext c, int vmid, string keyValue)
-    {
-        var set = c.Session.Api.GetTableAsync($"__fake/config?vmid={vmid}&{keyValue.Split('=', 2)[0]}={Uri.EscapeDataString(keyValue.Split('=', 2)[1])}");
-        c.WaitFor(() => set.IsCompleted);
-    }
-
-    private static string Text(IReadOnlyDictionary<string, string> request) =>
-        string.Join(" ", request.Select(p => p.Key is "method" or "path" ? p.Value : $"{p.Key}={p.Value}"));
 }

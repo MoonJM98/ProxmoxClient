@@ -106,7 +106,7 @@ internal sealed class WizardData(ServerSession session, string node)
     {
         if (!session.Permissions.Has("Datastore.AllocateTemplate") || !_files.TryGetValue(content, out var files)) return [];
 
-        return files.Storages.Select(storage => (Label(storage),
+        return files.Storages.Zip(PlaceChoices.Of(files.Storages), (storage, choice) => (choice.Label,
             StorageTabs.DownloadActions(session.Api, node, storage.Id, content).Where(a => a.Requires is not { IsAvailable: false })));
     }
 
@@ -151,8 +151,7 @@ internal sealed class WizardData(ServerSession session, string node)
         string content, CancellationToken ct)
     {
         var rows = await TryAsync(() => api.Storage.NodeStoragesAsync(node, content, ct), []);
-        return rows.Select(r => new StorageInfo(FormHelpers.Value(r, "storage"), FormHelpers.Value(r, "type"),
-                long.TryParse(FormHelpers.Value(r, "avail"), out var free) ? free : 0))
+        return rows.Select(StorageInfo.From)
             .Where(s => s.Id.Length > 0).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
     }
 
@@ -182,17 +181,6 @@ internal sealed class WizardData(ServerSession session, string node)
             Id = $"{kind.ApiSegment()}/{id}", Kind = kind, VmId = int.Parse(id), Node = node,
             Name = name.Length > 0 ? name : $"{kind.Label()}-{id}", Status = values.ContainsKey("start") ? "running" : "stopped"
         };
-    }
-
-    public static IReadOnlyList<(string, string)> StorageChoices(IReadOnlyList<StorageInfo> storages)
-    {
-        return storages.Select(s => (s.Id, Label(s))).ToList();
-    }
-
-    private static string Label(StorageInfo storage)
-    {
-        var name = $"{storage.Id} ({storage.Type})";
-        return storage.FreeBytes > 0 ? Loc.T("Guest2_StorageFree", name, Format.Bytes(storage.FreeBytes)) : name;
     }
 
     private sealed record WizardFiles(string Content, IReadOnlyList<StorageInfo> Storages, IReadOnlyList<(string Value, string Label)> Items);

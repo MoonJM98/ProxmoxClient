@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -22,11 +23,11 @@ public static class MobileListTests
     public static void VolumeTitles(Checker c)
     {
         c.Equal("vzdump-qemu-100-2026_11_03-02_00_00.vma.zst",
-            TableTab.ShortTitle("local:backup/vzdump-qemu-100-2026_11_03-02_00_00.vma.zst"), "백업 파일");
-        c.Equal("debian-13.iso", TableTab.ShortTitle("nas:iso/debian-13.iso"), "ISO");
-        c.Equal("local-lvm:vm-100-disk-0", TableTab.ShortTitle("local-lvm:vm-100-disk-0"), "디스크 볼륨(경로 없음)은 그대로");
-        c.Equal("https://acme.example/dir", TableTab.ShortTitle("https://acme.example/dir"), "URL 은 그대로");
-        c.Equal("fe80::1/64", TableTab.ShortTitle("fe80::1/64"), "IPv6 CIDR 은 그대로");
-        c.Equal("/dev/sda", TableTab.ShortTitle("/dev/sda"), "장치 경로는 그대로");
+            TableFormats.VolumeName("local:backup/vzdump-qemu-100-2026_11_03-02_00_00.vma.zst"), "백업 파일");
+        c.Equal("debian-13.iso", TableFormats.VolumeName("nas:iso/debian-13.iso"), "ISO");
+        c.Equal("local-lvm:vm-100-disk-0", TableFormats.VolumeName("local-lvm:vm-100-disk-0"), "디스크 볼륨(경로 없음)은 그대로");
+        c.Equal("https://acme.example/dir", TableFormats.VolumeName("https://acme.example/dir"), "URL 은 그대로");
+        c.Equal("fe80::1/64", TableFormats.VolumeName("fe80::1/64"), "IPv6 CIDR 은 그대로");
+        c.Equal("/dev/sda", TableFormats.VolumeName("/dev/sda"), "장치 경로는 그대로");
     }
 }

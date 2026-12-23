@@ -28,7 +28,8 @@ public sealed partial class DialogService : ObservableObject
 
     public bool IsSheetOpen => Sheet is not null;
 
-    private TaskCompletionSource? _sheetClosed;
+    /// <summary>열린 시트들 — 맨 뒤가 보이는 것. 보내는 중인 입력 창 위에만 겹친다.</summary>
+    private readonly List<(Avalonia.Controls.Control Content, TaskCompletionSource Closed)> _sheets = [];
 
     /// <summary>먼저 열린 대화상자가 닫히기를 기다리게 됐다.</summary>
     public event Action? Waiting;
@@ -40,28 +41,33 @@ public sealed partial class DialogService : ObservableObject
 
     /// <summary>
     ///     내용을 화면 위에 띄우고 <see cref="CloseSheet" /> 가 불릴 때까지 기다린다(결과는 내용이 스스로 보관).
-    ///     이미 열린 것이 있으면 그것이 닫힌 뒤에 띄운다.
+    ///     이미 열린 것이 있으면 그것이 닫힌 뒤에 띄운다. 보내는 중인 입력 창은 그 요청이 끝나야 닫히므로,
+    ///     그사이 필요한 것(2단계 인증 등)은 그 위에 띄운다.
     /// </summary>
     public async Task ShowSheetAsync(Avalonia.Controls.Control content)
     {
-        while (_sheetClosed is { } open)
+        while (_sheets.Count > 0 && _sheets[^1].Content is not IBusySheet { IsBusy: true })
         {
             Waiting?.Invoke();
-            await open.Task;
+            await _sheets[^1].Closed.Task;
         }
 
-        _sheetClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closed = _sheetClosed.Task;
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sheets.Add((content, closed));
         Sheet = content;
-        await closed;
+        await closed.Task;
     }
 
-    public void CloseSheet()
+    /// <summary>시트를 닫는다 — 무엇인지 주지 않으면 맨 위의 것.</summary>
+    public void CloseSheet(Avalonia.Controls.Control? content = null)
     {
-        var open = _sheetClosed;
-        _sheetClosed = null;
-        Sheet = null;
-        open?.TrySetResult();
+        var index = content is null ? _sheets.Count - 1 : _sheets.FindIndex(s => s.Content == content);
+        if (index < 0) return;
+
+        var closed = _sheets[index].Closed;
+        _sheets.RemoveAt(index);
+        Sheet = _sheets.Count > 0 ? _sheets[^1].Content : null;
+        closed.TrySetResult();
     }
 
     [ObservableProperty] public partial string? BusyText { get; private set; }
@@ -99,13 +105,15 @@ public sealed partial class DialogService : ObservableObject
         return ShowAsync(new DialogRequest(title, message) { HasCancel = false });
     }
 
+    /// <param name="details">[자세히]를 눌러야 보이는 글(요청 주소 등).</param>
     public async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null,
-        bool destructive = false)
+        bool destructive = false, string? details = null)
     {
         return await ShowAsync(new DialogRequest(title, message)
         {
             ConfirmText = confirmText ?? L.T("Common_Ok"),
-            IsDestructive = destructive
+            IsDestructive = destructive,
+            Details = details
         });
     }
 
@@ -303,6 +311,12 @@ public interface IDismissible
     void Dismiss();
 }
 
+/// <summary>서버에 보내는 동안 닫히지 않는 시트(입력 창).</summary>
+public interface IBusySheet
+{
+    bool IsBusy { get; }
+}
+
 /// <summary>화면 아래에서 올라오는 시트(휴대폰) — 바깥을 누르거나 뒤로 가기로 닫힌다.</summary>
 public interface IBottomSheet : IDismissible;
 
@@ -316,6 +330,11 @@ public sealed partial class DialogRequest(string title, string message) : Observ
     public string Message { get; } = message;
 
     public bool HasMessage => Message.Length > 0;
+
+    /// <summary>[자세히]를 눌러야 보이는 글.</summary>
+    public string? Details { get; init; }
+
+    public bool HasDetails => Details is not null;
 
     public string ConfirmText { get; init; } = L.T("Common_Ok");
 

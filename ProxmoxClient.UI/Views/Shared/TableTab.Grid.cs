@@ -23,9 +23,11 @@ public sealed partial class TableTab
     private const double MaxAutoColumnWidth = 400;
     private const double MaxStatusWidth = 210; // 실패 까닭은 길다 — 전체는 툴팁으로
     private const double MinFillColumnWidth = 200;
-    private const double CellPadding = 44; // 칸 여백
+    private static readonly Thickness CellMargin = new(2, 0); // 칸 여백 6 과 더해 머리글 글자와 왼쪽을 맞춘다
+    private const double CellPadding = 20; // 칸 여백 + 구분선
     private const double DotWidth = 15; // 상태 열의 점 + 사이
-    private const double HeaderPadding = 64; // 머리글 여백(8+8) + 정렬 화살표 + 나눔 손잡이
+    private const double BarWidth = 64; // 사용률 열의 막대 + 사이
+    private const double HeaderPadding = 38; // 머리글 여백(8+8) + 정렬 화살표 + 구분선
 
     private readonly DataGrid? _grid;
     private readonly DataGridCollectionView? _view;
@@ -42,9 +44,14 @@ public sealed partial class TableTab
         };
         grid.Styles.Add(new Style(x => x.OfType<DataGridCell>().Descendant().OfType<TextBlock>())
         {
-            Setters = { new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis) }
+            Setters =
+            {
+                new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis),
+                new Setter(MarginProperty, CellMargin)
+            }
         });
         for (var i = 0; i < _columns.Count; i++) grid.Columns.Add(CreateColumn(_columns[i], i == _statusColumn));
+        grid.LoadingRow += (_, e) => e.Row.Classes.Set("off", e.Row.DataContext is TableRow row && IsOff(row));
         grid.SelectionChanged += (_, _) => UpdateActionState();
         grid.DoubleTapped += (_, e) =>
         {
@@ -71,14 +78,16 @@ public sealed partial class TableTab
     {
         var fill = column.Width <= 0;
         var text = new Binding($"[{column.Key}]") { Mode = BindingMode.OneWay };
-        var check = TableFormats.IsCheck(column.Format);
-        DataGridColumn created = check || isStatus
-            ? new DataGridTemplateColumn
+        Func<TableRow?, Control>? cell = TableFormats.IsCheck(column.Format) ? row => CheckCell(row, column)
+            : isStatus ? StatusCell
+            : IsUsage(column) ? row => UsageCell(row, column)
+            : null;
+        DataGridColumn created = cell is null
+            ? new DataGridTextColumn { Binding = text }
+            : new DataGridTemplateColumn
             {
-                ClipboardContentBinding = text,
-                CellTemplate = new FuncDataTemplate<TableRow>((row, _) => check ? CheckCell(row, column) : StatusCell(row))
-            }
-            : new DataGridTextColumn { Binding = text };
+                ClipboardContentBinding = text, CellTemplate = new FuncDataTemplate<TableRow>((row, _) => cell(row))
+            };
         created.Header = L.T(column.HeaderKey);
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
         created.MinWidth = fill ? MinFillColumnWidth : 0;
@@ -88,11 +97,40 @@ public sealed partial class TableTab
 
     private static TextBlock CheckCell(TableRow? row, TableColumn column)
     {
+        var on = row?[column.Key] == TableFormats.CheckValue;
         return new TextBlock
         {
-            Text = row?[column.Key] == TableFormats.CheckValue ? "✓" : string.Empty, Foreground = Brush("BrushOk"),
-            FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0)
+            Text = on ? "✓" : "–", Foreground = Brush(on ? "BrushOk" : "BrushDim"),
+            FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center
         };
+    }
+
+    private static bool IsUsage(TableColumn column) => column.Format == TableFormats.Percent;
+
+    /// <summary>사용률 — 막대와 숫자(값이 없으면 빈칸).</summary>
+    private static Control UsageCell(TableRow? row, TableColumn column)
+    {
+        if (row is null || !double.TryParse(RawOf(row, column), NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio))
+            return new TextBlock();
+
+        var bar = new ProgressBar
+        {
+            Classes = { "usage", "level" }, Value = ratio * 100, Width = BarWidth - 8, Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        DockPanel.SetDock(bar, Dock.Left);
+        return new DockPanel
+        {
+            Margin = CellMargin,
+            Children = { bar, new TextBlock { Text = row[column.Key], VerticalAlignment = VerticalAlignment.Center, Margin = default } }
+        };
+    }
+
+    /// <summary>꺼 둔 항목(사용하지 않는 백업 작업·사용자 등) — 흐리게 보인다.</summary>
+    private bool IsOff(TableRow row)
+    {
+        return _statusColumn >= 0 && TableFormats.IsCheck(_columns[_statusColumn].Format) &&
+               row[_columns[_statusColumn].Key] != TableFormats.CheckValue;
     }
 
     /// <summary>색 점과 이름 — 문제(경고·오류)는 글자도 그 색으로.</summary>
@@ -107,9 +145,9 @@ public sealed partial class TableTab
             Margin = new Thickness(0, 0, DotWidth - 8, 0)
         };
         DockPanel.SetDock(dot, Dock.Left);
-        var name = new TextBlock { Text = status.Text, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = status.Text, VerticalAlignment = VerticalAlignment.Center, Margin = default };
         if (status.Level is StatusLevel.Warning or StatusLevel.Error) name.Foreground = brush;
-        return new DockPanel { Margin = new Thickness(12, 0), Children = { dot, name } };
+        return new DockPanel { Margin = CellMargin, Children = { dot, name } };
     }
 
     /// <summary>열 폭을 내용에 맞춘다(지정 폭 이상 · 400 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.</summary>
@@ -117,19 +155,20 @@ public sealed partial class TableTab
     {
         if (_grid is null) return;
 
-        if (_fitted.Length == 0) _fitted = _columns.Select(c => c.Width).ToArray();
+        // 체크 열은 머리글만큼이면 된다
+        if (_fitted.Length == 0) _fitted = _columns.Select(c => TableFormats.IsCheck(c.Format) ? 0 : c.Width).ToArray();
         // 표가 실제로 쓰는 글꼴(앱 글꼴 Pretendard)로 잰다 — 기본 글꼴로 재면 한글 머리글이 몇 px 모자라 잘렸다
         var face = new Typeface(_grid.FontFamily);
         var headerFace = new Typeface(_grid.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
         for (var i = 0; i < _columns.Count; i++)
         {
             var column = _columns[i];
-            if (column.Width <= 0 || Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
+            if (column.Width <= 0 || _fitted[i] > 0 && Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
 
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
             var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
             var isStatus = i == _statusColumn;
-            var padding = CellPadding + (isStatus ? DotWidth : 0);
+            var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : 0);
             foreach (var row in _rows)
                 widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : row[column.Key], face) + padding);
             _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : MaxAutoColumnWidth));
@@ -146,11 +185,23 @@ public sealed partial class TableTab
                 .WidthIncludingTrailingWhitespace;
     }
 
-    /// <summary>말줄임된 칸에 마우스가 닿으면 전체 값을 툴팁으로 보인다.</summary>
-    private static void ShowCutText(object? sender, PointerEventArgs e)
+    /// <summary>말줄임되거나 줄여 적은 칸에 마우스가 닿으면 전체 값을 툴팁으로 보인다.</summary>
+    private void ShowCutText(object? sender, PointerEventArgs e)
     {
-        if (e.Source is TextBlock cell)
-            ToolTip.SetTip(cell, cell.TextLayout.TextLines.Any(line => line.HasCollapsed) ? cell.Text : null);
+        if (e.Source is not TextBlock cell) return;
+
+        var full = RowAt(cell) is { } row && ColumnAt(cell) is { Format: { } format } column && format == TableFormats.VolumeName
+            ? RawOf(row, column)
+            : cell.Text;
+        var isCut = full != cell.Text || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
+        ToolTip.SetTip(cell, isCut ? full : null);
+    }
+
+    private TableColumn? ColumnAt(object? source)
+    {
+        return source is Control control && DataGridColumn.GetColumnContainingElement(control) is { } column
+            ? _columns[_grid!.Columns.IndexOf(column)]
+            : null;
     }
 
     /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사].</summary>
@@ -168,12 +219,11 @@ public sealed partial class TableTab
             menu.Items.Add(open);
         }
 
-        foreach (var action in _rowActions.Where(a => Applies(a, row))) menu.Items.Add(ActionItem(action));
+        AddItems(menu, _rowActions.Where(a => Applies(a, row)));
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
-        if (e.Source is Control source && DataGridColumn.GetColumnContainingElement(source) is { } column)
-            menu.Items.Add(CopyItem("Tables_CopyValue", CellText(row, _columns[_grid.Columns.IndexOf(column)])));
-        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Select(c => CellText(row, c)))));
+        if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
+        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Select(c => FullText(row, c)))));
         menu.ShowAt(_grid, showAtPointer: true);
     }
 

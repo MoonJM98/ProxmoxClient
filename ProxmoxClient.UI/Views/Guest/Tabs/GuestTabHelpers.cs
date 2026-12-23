@@ -38,44 +38,6 @@ internal static class StorageText
 {
     public static string WithFree(PveStorage storage)
     {
-        return storage.MaxDiskBytes > 0
-            ? Loc.T("Guest2_StorageFree", storage.Storage, Format.Bytes(storage.MaxDiskBytes - storage.DiskBytes))
-            : storage.Storage;
-    }
-}
-
-/// <summary>탭 위쪽에 두는 안내 — 주의할 상태와, 그 자리에서 할 수 있는 단추. 문구가 없으면 보이지 않는다.</summary>
-public sealed class GuestNotice : UserControl
-{
-    private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-
-    public GuestNotice(params Button[] actions)
-    {
-        IsVisible = false;
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Classes = { "icon" }, Data = Hardware.HardwareInput.Resource("IconAlertTriangle") as Geometry, Stroke = Hardware.HardwareInput.Brush("BrushWarn"),
-            Width = 18, Height = 18, Margin = new Thickness(0, 0, 10, 0)
-        };
-        var buttons = new WrapPanel { IsVisible = actions.Length > 0 };
-        foreach (var action in actions) buttons.Children.Add(action);
-        // PC 는 글 오른쪽에, 휴대폰은 글 아래에 단추를 둔다
-        DockPanel.SetDock(buttons, PlatformInfo.IsDesktop ? Dock.Right : Dock.Bottom);
-        buttons.Margin = PlatformInfo.IsDesktop ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
-        Content = new Border
-        {
-            Classes = { "card" }, Padding = new Thickness(12, 10), BorderBrush = Hardware.HardwareInput.Brush("BrushWarn"),
-            Child = new DockPanel { Children = { buttons, icon, _text } }
-        };
-    }
-
-    public string? Text
-    {
-        get => _text.Text;
-        set
-        {
-            _text.Text = value;
-            IsVisible = !string.IsNullOrEmpty(value);
-        }
+        return PlaceChoices.WithFree(storage.Storage, storage.MaxDiskBytes - storage.DiskBytes);
     }
 }

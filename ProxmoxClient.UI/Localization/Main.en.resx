@@ -79,35 +79,29 @@
   <data name="Main2_CopyIp" xml:space="preserve">
     <value>Copy IP address</value>
   </data>
-  <data name="Main2_DoingStart" xml:space="preserve">
+  <data name="Power_DoingStart" xml:space="preserve">
     <value>Starting…</value>
   </data>
-  <data name="Main2_DoingShutdown" xml:space="preserve">
+  <data name="Power_DoingShutdown" xml:space="preserve">
     <value>Shutting down…</value>
   </data>
-  <data name="Main2_DoingStop" xml:space="preserve">
+  <data name="Power_DoingStop" xml:space="preserve">
     <value>Stopping…</value>
   </data>
-  <data name="Main2_DoingReboot" xml:space="preserve">
+  <data name="Power_DoingReboot" xml:space="preserve">
     <value>Rebooting…</value>
   </data>
-  <data name="Main2_DoingSuspend" xml:space="preserve">
+  <data name="Power_DoingSuspend" xml:space="preserve">
     <value>Pausing…</value>
   </data>
-  <data name="Main2_DoingResume" xml:space="preserve">
+  <data name="Power_DoingResume" xml:space="preserve">
     <value>Resuming…</value>
   </data>
-  <data name="Main2_DoingHibernate" xml:space="preserve">
+  <data name="Power_DoingHibernate" xml:space="preserve">
     <value>Hibernating…</value>
   </data>
-  <data name="Main2_DoingReset" xml:space="preserve">
+  <data name="Power_DoingReset" xml:space="preserve">
     <value>Resetting…</value>
-  </data>
-  <data name="Main2_HibernateConfirm" xml:space="preserve">
-    <value>Hibernate {0}? Its memory is saved to disk and it is turned off.</value>
-  </data>
-  <data name="Main2_StopAborts" xml:space="preserve">
-    <value>The running task ({0}) will be aborted.</value>
   </data>
   <data name="Main2_BulkStartConfirm" xml:space="preserve">
     <value>Start {0} guest(s)?</value>
@@ -165,5 +159,8 @@
   </data>
   <data name="Main2_NothingToOpen" xml:space="preserve">
     <value>There is nothing to open for this item.</value>
+  </data>
+  <data name="Main2_AndHalted" xml:space="preserve">
+    <value> · {0} halted</value>
   </data>
 </root>

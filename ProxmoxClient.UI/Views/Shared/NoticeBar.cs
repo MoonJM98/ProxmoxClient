@@ -1,0 +1,62 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
+
+namespace ProxmoxClient.UI.Views.Shared;
+
+/// <summary>화면 위쪽에 두는 안내 — 주의할 상태와, 그 자리에서 할 수 있는 단추. 문구가 없으면 보이지 않는다.</summary>
+public sealed class NoticeBar : UserControl
+{
+    private readonly TextBlock _text = new()
+        { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, VerticalAlignment = VerticalAlignment.Center };
+    private readonly WrapPanel _buttons = new();
+    private readonly Border _box;
+    private readonly Avalonia.Controls.Shapes.Path _icon = new()
+    {
+        Classes = { "icon" }, Data = RowDetailSheet.Icon("IconAlertTriangle"), Width = 18, Height = 18, Margin = new Thickness(0, 0, 10, 0)
+    };
+
+    public NoticeBar(params Button[] actions)
+    {
+        // PC 는 글 오른쪽에, 휴대폰은 글 아래에 단추를 둔다
+        DockPanel.SetDock(_buttons, PlatformInfo.IsDesktop ? Dock.Right : Dock.Bottom);
+        _buttons.Margin = PlatformInfo.IsDesktop ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
+        Content = _box = new Border
+        {
+            Classes = { "card" }, Padding = new Thickness(12, 10),
+            Child = new DockPanel { Children = { _buttons, _icon, _text } }
+        };
+        Buttons = actions;
+        IsError = false;
+        Text = null;
+    }
+
+    public string? Text
+    {
+        get => _text.Text;
+        set
+        {
+            _text.Text = value;
+            IsVisible = !string.IsNullOrEmpty(value);
+        }
+    }
+
+    /// <summary>지금 고장 난 상태면 빨강, 주의할 상태면 노랑.</summary>
+    public bool IsError
+    {
+        set => _box.BorderBrush = _icon.Stroke = StatusChip.BrushOf(value ? StatusLevel.Error : StatusLevel.Warning);
+    }
+
+    public IReadOnlyList<Button> Buttons
+    {
+        set
+        {
+            _buttons.Children.Clear();
+            _buttons.Children.AddRange(value);
+            _buttons.IsVisible = value.Count > 0;
+        }
+    }
+}

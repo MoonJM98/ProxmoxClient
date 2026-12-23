@@ -33,7 +33,7 @@ internal static partial class DatacenterTables
         new() { Key = "id", HeaderKey = "Table_Id", Width = 150 },
         new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 130, Mobile = MobileColumn.Summary },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary },
         new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110, Mobile = MobileColumn.Summary },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 90 },
         new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 150, Mobile = MobileColumn.Title },

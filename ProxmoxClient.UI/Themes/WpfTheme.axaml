@@ -14,19 +14,22 @@
             <Color x:Key="ColControl">#333337</Color>
             <Color x:Key="ColBorder">#3F3F46</Color>
             <Color x:Key="ColAccent">#007ACC</Color>
-            <Color x:Key="ColAccentHover">#1C86D9</Color>
+            <Color x:Key="ColAccentHover">#006BB3</Color>
             <Color x:Key="ColAccentPress">#005A9E</Color>
             <Color x:Key="ColText">#F1F1F1</Color>
             <Color x:Key="ColDim">#9E9E9E</Color>
             <Color x:Key="ColOk">#4EC9B0</Color>
             <Color x:Key="ColWarn">#DCDCAA</Color>
             <Color x:Key="ColErr">#F48771</Color>
+            <!-- 표 머리글의 정렬 화살표 자리 — 기본 32 는 열마다 빈 곳을 남긴다 -->
+            <x:Double x:Key="DataGridSortIconMinWidth">16</x:Double>
             <SolidColorBrush x:Key="BrushBg" Color="#1E1E1E" />
             <SolidColorBrush x:Key="BrushPanel" Color="#252526" />
             <SolidColorBrush x:Key="BrushControl" Color="#333337" />
             <SolidColorBrush x:Key="BrushBorder" Color="#3F3F46" />
             <SolidColorBrush x:Key="BrushAccent" Color="#007ACC" />
-            <SolidColorBrush x:Key="BrushAccentHover" Color="#1C86D9" />
+            <SolidColorBrush x:Key="BrushAccentHover" Color="#006BB3" />
+            <SolidColorBrush x:Key="BrushLink" Color="#4FA8EE" />
             <SolidColorBrush x:Key="BrushAccentPress" Color="#005A9E" />
             <SolidColorBrush x:Key="BrushText" Color="#F1F1F1" />
             <SolidColorBrush x:Key="BrushDim" Color="#9E9E9E" />
@@ -120,12 +123,26 @@
         <Setter Property="Foreground" Value="White" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.AccentButton:disabled, Button.accent:disabled, Button.DialogPrimaryButton:disabled">
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
+    </Style>
     <Style Selector="Button.AccentButton /template/ Border#hover, Button.accent /template/ Border#hover, Button.DialogPrimaryButton /template/ Border#hover">
         <Setter Property="Background" Value="{StaticResource BrushAccentHover}" />
         <Setter Property="BorderBrush" Value="#5AA9E6" />
     </Style>
     <Style Selector="Button.DangerButton, Button.danger">
         <Setter Property="BorderBrush" Value="#8B3A2E" />
+    </Style>
+    <Style Selector="MenuItem.danger">
+        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+    <!-- 글자만 있는 작은 단추(다시 시도 · 로그 보기) -->
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.DialogButton, Button.DialogPrimaryButton">
         <Setter Property="MinWidth" Value="96" />
@@ -154,7 +171,7 @@
         <Setter Property="MinWidth" Value="88" />
     </Style>
     <Style Selector="TextBlock.FormSection">
-        <Setter Property="Foreground" Value="{StaticResource BrushAccentHover}" />
+        <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,6,0,10" />
@@ -191,6 +208,14 @@
     </Style>
 
     <!-- ===================================================================== 입력 -->
+    <!-- 안의 글자 칸은 바탕·테두리를 여기서 물려받는다 -->
+    <Style Selector="AutoCompleteBox">
+        <Setter Property="Background" Value="{StaticResource BrushControl}" />
+        <Setter Property="Foreground" Value="{StaticResource BrushText}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
     <Style Selector="TextBox, AutoCompleteBox /template/ TextBox">
         <Setter Property="Background" Value="{StaticResource BrushControl}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
@@ -324,6 +349,15 @@
         <Setter Property="SelectionMode" Value="Single" />
         <Setter Property="RowHeight" Value="30" />
         <Setter Property="CanUserReorderColumns" Value="False" />
+        <Setter Property="CanUserResizeColumns" Value="True" />
+    </Style>
+    <!-- 꺼 둔 항목(사용하지 않는 작업·사용자 등) -->
+    <Style Selector="DataGridRow.off DataGridCell">
+        <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <!-- 고른 줄의 파란 바탕에서도 읽히게 -->
+    <Style Selector="ListBoxItem:selected TextBlock.dim, ListBoxItem:selected TextBlock.subtle, DataGridRow:selected TextBlock.dim, DataGridRow:selected TextBlock.subtle">
+        <Setter Property="Foreground" Value="#C8C8C8" />
     </Style>
     <Style Selector="DataGridRow:nth-child(2n)">
         <Setter Property="Background" Value="#2A2A2C" />

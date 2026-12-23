@@ -2,6 +2,7 @@ using System.Globalization;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest.Hardware;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -39,12 +40,29 @@ internal static class BackupRestore
         var originalFree = original >= MinVmId && !guests.ContainsKey(original) && await api.IsVmIdFreeAsync(original);
         var target = originalFree ? original : await api.GetNextVmIdAsync();
         var storages = (await api.Storage.NodeStoragesAsync(node, isVm ? "images" : "rootdir"))
-            .Select(s => (Value(s, "storage"), Value(s, "storage")))
+            .Select(StorageInfo.From).ToList();
+        var storageChoices = PlaceChoices.Of(storages)
             .Prepend((string.Empty, "BackupList_OriginalStorage"))
             .ToList();
         var title = Loc.T("Guest2_RestoreTitle", kind.Label(), original, TableFormats.EpochDate(Value(backup, "ctime")));
 
-        var values = await FormDialog.ShowAsync(title,
+        var upid = string.Empty;
+        async Task SendAsync(Row values)
+        {
+            guests.TryGetValue(int.Parse(values["vmid"]), out var overwritten);
+            // 덮어쓰기는 이름을 적어 따로 확인한다 — 취소하면 번호를 바꿀 수 있게 창이 그대로 남는다
+            if (overwritten is not null && !await ConfirmOverwriteAsync(overwritten))
+                throw new WriteCancelledException("POST", node);
+
+            using var flow = overwritten is null ? null : WriteConfirmation.Begin(title, confirmed: true);
+            if (overwritten is not null && overwritten.Status != "stopped")
+                using (AppServices.Dialogs.ShowBusy(Loc.T("Guest2_Stopping", overwritten.VmId, overwritten.Name)))
+                    await GuestLifecycleActions.StopAsync(api, overwritten);
+
+            upid = await api.Guests.CreateAsync(node, kind, Request(values, isVm, backup, overwritten is not null));
+        }
+
+        var values = await FormDialog.SubmitAsync(title,
         [
             new FormField
             {
@@ -53,7 +71,7 @@ internal static class BackupRestore
                     : guests.TryGetValue(original, out var existing) ? Loc.T("Guest2_RestoreIdNew", original, existing.Name)
                     : null
             },
-            new FormField { Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice, Choices = storages },
+            new FormField { Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice, Choices = storageChoices },
             // 원래 게스트가 남아 있으면 MAC 주소가 겹치지 않게 새로 만든다. 지워진 게스트는 원래 주소를 살린다
             new FormField
             {
@@ -62,18 +80,9 @@ internal static class BackupRestore
             },
             new FormField { Key = "start", LabelKey = "BackupList_StartAfter", Kind = FormFieldKind.Bool },
             ..OptionFields(api, isVm, backup)
-        ], form => Validate(form, kind, node, guests));
+        ], SendAsync, form => Validate(form, kind, node, guests));
         if (values is null) return null;
 
-        guests.TryGetValue(int.Parse(values["vmid"]), out var overwritten);
-        if (overwritten is not null && !await ConfirmOverwriteAsync(overwritten)) return null;
-
-        using var flow = WriteConfirmation.Begin(title, confirmed: overwritten is not null);
-        if (overwritten is not null && overwritten.Status != "stopped")
-            using (AppServices.Dialogs.ShowBusy(Loc.T("Guest2_Stopping", overwritten.VmId, overwritten.Name)))
-                await GuestLifecycleActions.StopAsync(api, overwritten);
-
-        var upid = await api.Guests.CreateAsync(node, kind, Request(values, isVm, backup, overwritten is not null));
         // 몇 분에서 몇 시간이 걸린다 — 진행률이 나오는 작업 로그를 바로 보인다(웹 UI 와 같음)
         var task = ProxmoxApiClient.ParseUpid(upid);
         task.Status = "running";

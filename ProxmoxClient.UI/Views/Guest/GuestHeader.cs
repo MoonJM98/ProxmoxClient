@@ -55,6 +55,7 @@ public sealed class GuestHeader : UserControl
 
         GuestTasks.Watch(this, session.Tasks, guest, task =>
         {
+            Update();
             if (!task.IsRunning) _ = _refresher?.RefreshNowAsync(); // 전원 작업이 끝나면 바로 반영한다
         });
         AttachedToVisualTree += (_, _) =>
@@ -100,16 +101,16 @@ public sealed class GuestHeader : UserControl
         _dot.Fill = MainConv.StatusBrush.Convert(_guest.Status, typeof(IBrush), null, CultureInfo.CurrentCulture) as IBrush;
 
         // 상태가 그대로면 단추를 다시 만들지 않는다 — 열어 둔 메뉴가 닫힌다
-        var shown = $"{_guest.Status} {_guest.IsTemplate}";
+        var running = GuestPower.ActionOf(_session.Tasks.RunningFor(_guest.VmId)?.Type);
+        var shown = $"{_guest.Status} {_guest.IsTemplate} {running}";
         if (_shown == shown) return;
 
         _shown = shown;
         _buttons.Children.Clear();
-        if (_session.Permissions.CanPowerMgmt)
-            foreach (var action in Main.Where(a => GuestPowerRules.IsAvailable(a, _guest)))
-                _buttons.Children.Add(PowerButton(action));
+        foreach (var action in Main.Where(a => GuestPower.CanRun(_session, _guest, a, running)))
+            _buttons.Children.Add(PowerButton(action));
         if (_session.Permissions.CanConsole && !_guest.IsTemplate) _buttons.Children.Add(ConsoleButton());
-        var more = More.Where(a => _session.Permissions.CanPowerMgmt && GuestPowerRules.IsAvailable(a, _guest)).ToList();
+        var more = More.Where(a => GuestPower.CanRun(_session, _guest, a, running)).ToList();
         if (more.Count == 1) _buttons.Children.Add(PowerButton(more[0]));
         else if (more.Count > 1) _buttons.Children.Add(MoreButton(more));
         _buttons.IsVisible = _buttons.Children.Count > 0;
@@ -118,7 +119,7 @@ public sealed class GuestHeader : UserControl
     private Button PowerButton(GuestPowerAction action)
     {
         var button = HeaderButton(GuestPowerRules.Label(action), GuestPower.IconKey(action));
-        button.Click += async (_, _) => await RunAsync(action);
+        button.Click += async (_, _) => await GuestPower.RunAsync(_session, _guest, action);
         return button;
     }
 
@@ -137,7 +138,7 @@ public sealed class GuestHeader : UserControl
         foreach (var action in actions)
         {
             var item = new MenuItem { Header = GuestPowerRules.Label(action) };
-            item.Click += async (_, _) => await RunAsync(action);
+            item.Click += async (_, _) => await GuestPower.RunAsync(_session, _guest, action);
             menu.Items.Add(item);
         }
 
@@ -154,18 +155,6 @@ public sealed class GuestHeader : UserControl
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         return button;
     }
-
-    private async Task RunAsync(GuestPowerAction action)
-    {
-        try
-        {
-            await GuestPower.RunAsync(_session.Api, _guest, action);
-        }
-        catch (Exception ex)
-        {
-            await Ask.ErrorAsync(ErrorText.Describe(ex));
-        }
-    }
 }
 
 /// <summary>게스트의 최신 값 읽기.</summary>
@@ -177,9 +166,9 @@ internal static class GuestStatus
         var resources = await api.GetClusterResourcesAsync(ct);
         if (resources.FirstOrDefault(r => r.Id == guest.Id) is not { } fresh) return false;
 
-        if (await api.GetGuestCurrentStatusAsync(fresh.Node, fresh.Kind, fresh.VmId, ct) is { Length: > 0 } status)
-            fresh.UpdateStatus(status);
+        var status = await api.GetGuestCurrentStatusAsync(fresh.Node, fresh.Kind, fresh.VmId, ct);
         guest.CopyFrom(fresh);
+        if (status.Length > 0) guest.HoldStatus(status);
         return true;
     }
 }

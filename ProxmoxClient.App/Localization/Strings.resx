@@ -2269,7 +2269,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeTables</comment>
   </data>
   <data name="NodeUpdates_Refreshed" xml:space="preserve">
-    <value>저장소 갱신 완료: {0}</value>
+    <value>패키지 목록을 새로 받았습니다.</value>
     <comment>NodeTables</comment>
   </data>
   <data name="TableTab_Empty" xml:space="preserve">
@@ -3137,7 +3137,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeOrdered" xml:space="preserve">
-    <value>인증서 발급: {0}</value>
+    <value>인증서를 발급했습니다.</value>
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeRenew" xml:space="preserve">
@@ -3145,7 +3145,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeRenewed" xml:space="preserve">
-    <value>인증서 갱신: {0}</value>
+    <value>인증서를 갱신했습니다.</value>
     <comment>CertificateActions</comment>
   </data>
   <data name="FormDialog_NoChoices" xml:space="preserve">
@@ -3269,7 +3269,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_InitGptDone" xml:space="preserve">
-    <value>GPT 초기화: {0}</value>
+    <value>디스크를 GPT 로 초기화했습니다.</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Wipe" xml:space="preserve">
@@ -3281,7 +3281,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
-    <value>디스크 지우기: {0}</value>
+    <value>디스크를 지웠습니다.</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Create" xml:space="preserve">
@@ -3293,7 +3293,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
-    <value>만들기: {0}</value>
+    <value>만들었습니다.</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
@@ -3301,7 +3301,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
-    <value>없애기: {0}</value>
+    <value>없앴습니다.</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_CleanupConfig" xml:space="preserve">
@@ -3493,7 +3493,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcAcme_Registered" xml:space="preserve">
-    <value>계정 등록: {0}</value>
+    <value>계정을 등록했습니다.</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcAcme_DeleteAccountConfirm" xml:space="preserve">
@@ -3501,7 +3501,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcAcme_AccountDeleted" xml:space="preserve">
-    <value>계정 삭제: {0}</value>
+    <value>계정을 삭제했습니다.</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcAcme_AddPlugin" xml:space="preserve">
@@ -4125,7 +4125,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_Synced" xml:space="preserve">
-    <value>동기화: {0}</value>
+    <value>인증 영역을 동기화했습니다.</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_SyncUnsupported" xml:space="preserve">
@@ -4329,7 +4329,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCluster_Created" xml:space="preserve">
-    <value>클러스터 만들기: {0}</value>
+    <value>클러스터를 만들었습니다.</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCluster_Join" xml:space="preserve">
@@ -4341,7 +4341,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCluster_Joined" xml:space="preserve">
-    <value>클러스터 가입: {0}</value>
+    <value>클러스터에 가입했습니다.</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCluster_BadJoinInfo" xml:space="preserve">
@@ -4441,7 +4441,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcSdn_Applied" xml:space="preserve">
-    <value>SDN 적용: {0}</value>
+    <value>SDN 설정을 적용했습니다.</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcMapping_Pci" xml:space="preserve">
@@ -4589,7 +4589,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Deleted" xml:space="preserve">
-    <value>게스트 삭제: {0}</value>
+    <value>게스트를 삭제했습니다.</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="BackupList_Now" xml:space="preserve">
@@ -4733,7 +4733,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Storage</comment>
   </data>
   <data name="StorageContent_Deleted" xml:space="preserve">
-    <value>삭제: {0}</value>
+    <value>삭제했습니다.</value>
     <comment>Storage</comment>
   </data>
   <data name="StorageUpload_Button" xml:space="preserve">
@@ -4757,7 +4757,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Storage</comment>
   </data>
   <data name="StorageUpload_Done" xml:space="preserve">
-    <value>올리기: {0}</value>
+    <value>파일을 올렸습니다.</value>
     <comment>Storage</comment>
   </data>
   <data name="StorageUpload_Cancelled" xml:space="preserve">
@@ -4789,7 +4789,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Storage</comment>
   </data>
   <data name="StorageDownload_Done" xml:space="preserve">
-    <value>URL 에서 받기: {0}</value>
+    <value>파일을 받았습니다.</value>
     <comment>Storage</comment>
   </data>
   <data name="StorageDownload_UrlInvalid" xml:space="preserve">
@@ -4805,7 +4805,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Storage</comment>
   </data>
   <data name="StorageTemplates_Done" xml:space="preserve">
-    <value>템플릿 받기: {0}</value>
+    <value>템플릿을 받았습니다.</value>
     <comment>Storage</comment>
   </data>
   <data name="TasksTab_Log" xml:space="preserve">
@@ -5076,7 +5076,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
 계속할까요?</value>
   </data>
   <data name="Prune_Done" xml:space="preserve">
-    <value>백업 정리를 마쳤습니다: {0}</value>
+    <value>백업을 정리했습니다.</value>
   </data>
   <data name="NodeTab_Services" xml:space="preserve">
     <value>서비스</value>
@@ -5103,7 +5103,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>'{1}' 서비스 - {0}할까요?</value>
   </data>
   <data name="NodeServices_Done" xml:space="preserve">
-    <value>서비스 작업을 마쳤습니다: {0}</value>
+    <value>서비스 작업을 마쳤습니다.</value>
   </data>
   <data name="NodePower_SuspendAll" xml:space="preserve">
     <value>모두 일시 중지</value>
@@ -5247,7 +5247,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>HA {0} - {1}</value>
   </data>
   <data name="DcHa_MoveRequested" xml:space="preserve">
-    <value>HA 관리자에 요청했습니다: {0} (실제 이동은 조금 뒤에 보입니다)</value>
+    <value>HA 관리자에 요청했습니다(실제 이동은 조금 뒤에 보입니다).</value>
   </data>
   <data name="CephFlags_Tab" xml:space="preserve">
     <value>플래그</value>
@@ -5268,7 +5268,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>체크한 플래그만 켜지고 나머지는 꺼집니다.</value>
   </data>
   <data name="CephFlags_Changed" xml:space="preserve">
-    <value>Ceph 플래그를 바꿨습니다: {0}</value>
+    <value>Ceph 플래그를 바꿨습니다.</value>
   </data>
   <data name="CephPool_EditTitle" xml:space="preserve">
     <value>풀 편집 - {0}</value>
@@ -5277,7 +5277,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>목표 비율</value>
   </data>
   <data name="CephPool_Updated" xml:space="preserve">
-    <value>풀 설정을 바꿨습니다: {0}</value>
+    <value>풀 설정을 바꿨습니다.</value>
   </data>
   <data name="CephPool_BadNumber" xml:space="preserve">
     <value>'{0}' 값이 올바르지 않습니다.</value>
@@ -5316,7 +5316,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>ACME 계정 연락처 - {0}</value>
   </data>
   <data name="DcAcme_ContactUpdated" xml:space="preserve">
-    <value>계정 연락처를 바꿨습니다: {0}</value>
+    <value>계정 연락처를 바꿨습니다.</value>
   </data>
   <data name="NodeCert_AcmeRevoke" xml:space="preserve">
     <value>ACME 인증서 폐기</value>
@@ -5325,7 +5325,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>{0} 노드의 ACME 인증서를 인증 기관에서 폐기하고 지웁니다. 자체 서명 인증서로 돌아갑니다. 계속할까요?</value>
   </data>
   <data name="NodeCert_AcmeRevoked" xml:space="preserve">
-    <value>ACME 인증서를 폐기했습니다: {0}</value>
+    <value>ACME 인증서를 폐기했습니다.</value>
   </data>
   <data name="DcHa_Disarm" xml:space="preserve">
     <value>HA 무장 해제</value>
@@ -5343,7 +5343,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>유지 보수 동안 워치독이 노드를 재부팅하지 않도록 클러스터 전체 HA 를 잠시 끕니다.</value>
   </data>
   <data name="DcHa_Disarmed" xml:space="preserve">
-    <value>HA 를 무장 해제했습니다: {0}</value>
+    <value>HA 를 해제했습니다.</value>
   </data>
   <data name="DcHa_Arm" xml:space="preserve">
     <value>HA 재무장</value>
@@ -5352,7 +5352,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>HA 스택을 다시 켤까요? 워치독이 다시 동작합니다.</value>
   </data>
   <data name="DcHa_Armed" xml:space="preserve">
-    <value>HA 를 다시 켰습니다: {0}</value>
+    <value>HA 를 다시 켰습니다.</value>
   </data>
   <data name="DcBulk_Start" xml:space="preserve">
     <value>일괄 시작</value>
@@ -5373,13 +5373,13 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>대상 게스트가 없습니다.</value>
   </data>
   <data name="DcBulk_Started" xml:space="preserve">
-    <value>일괄 작업을 마쳤습니다: {0}</value>
+    <value>일괄 작업을 마쳤습니다.</value>
   </data>
   <data name="CephDaemon_Confirm" xml:space="preserve">
     <value>'{1}' - {0}할까요?</value>
   </data>
   <data name="CephDaemon_Done" xml:space="preserve">
-    <value>Ceph 데몬 작업을 마쳤습니다: {0}</value>
+    <value>Ceph 데몬 작업을 마쳤습니다.</value>
   </data>
   <data name="CephOsd_Details" xml:space="preserve">
     <value>자세히</value>
@@ -5397,7 +5397,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>적용하지 않은 SDN 변경을 모두 버리고 마지막으로 적용한 설정으로 돌아갑니다. 계속할까요?</value>
   </data>
   <data name="DcSdn_RolledBack" xml:space="preserve">
-    <value>SDN 변경을 되돌렸습니다: {0}</value>
+    <value>SDN 변경을 되돌렸습니다.</value>
   </data>
   <data name="DcSdn_IpamStatus" xml:space="preserve">
     <value>주소 현황</value>
@@ -5544,7 +5544,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>음소거 해제</value>
   </data>
   <data name="CephMute_Done" xml:space="preserve">
-    <value>Ceph 상태 경고를 바꿨습니다: {0}</value>
+    <value>Ceph 상태 경고를 바꿨습니다.</value>
   </data>
   <data name="CephRestart_Cluster" xml:space="preserve">
     <value>클러스터 순차 재시작</value>
@@ -5565,7 +5565,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>실제로 재시작하지 않고 순서만 작업 로그에 적습니다.</value>
   </data>
   <data name="CephRestart_Done" xml:space="preserve">
-    <value>순차 재시작을 마쳤습니다: {0}</value>
+    <value>순차 재시작을 마쳤습니다.</value>
   </data>
   <data name="CephRelease_Show" xml:space="preserve">
     <value>Ceph 릴리스</value>
@@ -5589,7 +5589,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>데이터·메타데이터 풀도 지우기</value>
   </data>
   <data name="CephFs_Deleted" xml:space="preserve">
-    <value>CephFS 를 지웠습니다: {0}</value>
+    <value>CephFS 를 지웠습니다.</value>
   </data>
   <data name="NodeSdn_ZonesHint" xml:space="preserve">
     <value>영역을 고르고 브리지·IP VRF 를 봅니다.</value>
@@ -5739,7 +5739,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>비우면 서버가 정합니다.</value>
   </data>
   <data name="OciPull_Done" xml:space="preserve">
-    <value>OCI 이미지를 받았습니다: {0}</value>
+    <value>OCI 이미지를 받았습니다.</value>
   </data>
   <data name="CephSafety_Unsafe" xml:space="preserve">
     <value>{0} 을(를) 지금 멈추거나 없애면 안전하지 않을 수 있습니다.
@@ -6084,7 +6084,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>주의: {0}</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
-    <value>가져오기를 마쳤습니다: {0}</value>
+    <value>가져오기를 마쳤습니다.</value>
   </data>
   <data name="Import_BadVmid" xml:space="preserve">
     <value>VM ID 는 100 이상의 숫자여야 합니다.</value>
@@ -6558,7 +6558,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephAgent</comment>
   </data>
   <data name="CephTab_PoolCreated" xml:space="preserve">
-    <value>풀 만들기: {0}</value>
+    <value>풀을 만들었습니다.</value>
     <comment>CephAgent</comment>
   </data>
   <data name="CephTab_DeletePoolTitle" xml:space="preserve">
@@ -6566,7 +6566,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephAgent</comment>
   </data>
   <data name="CephTab_PoolDeleted" xml:space="preserve">
-    <value>풀 삭제: {0}</value>
+    <value>풀을 삭제했습니다.</value>
     <comment>CephAgent</comment>
   </data>
   <data name="DcTfa_AddTotp" xml:space="preserve">
@@ -6740,7 +6740,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_OsdCreated" xml:space="preserve">
-    <value>OSD 만들기: {0}</value>
+    <value>OSD 를 만들었습니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_DeleteOsdTitle" xml:space="preserve">
@@ -6748,7 +6748,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_OsdDeleted" xml:space="preserve">
-    <value>OSD 삭제: {0}</value>
+    <value>OSD 를 삭제했습니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_CreateMon" xml:space="preserve">
@@ -6768,7 +6768,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_ServiceCreated" xml:space="preserve">
-    <value>만들기: {0}</value>
+    <value>만들었습니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_DeleteServiceTitle" xml:space="preserve">
@@ -6776,7 +6776,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_ServiceDeleted" xml:space="preserve">
-    <value>삭제: {0}</value>
+    <value>삭제했습니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_CreateFs" xml:space="preserve">
@@ -6784,7 +6784,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_FsCreated" xml:space="preserve">
-    <value>CephFS 만들기: {0}</value>
+    <value>CephFS 를 만들었습니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="DcHaGroups_Tab" xml:space="preserve">
@@ -7284,7 +7284,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_TaskDone" xml:space="preserve">
-    <value>작업 결과: {0}</value>
+    <value>작업을 마쳤습니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_Loading" xml:space="preserve">
@@ -10571,5 +10571,11 @@ SHA-256: {5}</value>
   </data>
   <data name="NodeSubscription_Status_suspended" xml:space="preserve">
     <value>정지됨</value>
+  </data>
+  <data name="Task_DoneWithWarnings" xml:space="preserve">
+    <value>{0} (경고 {1}개)</value>
+  </data>
+  <data name="Tables_RunsSoon" xml:space="preserve">
+    <value>곧 실행</value>
   </data>
 </root>

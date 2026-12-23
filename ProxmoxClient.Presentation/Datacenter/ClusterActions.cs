@@ -74,7 +74,7 @@ internal static class ClusterActions
 
     private static readonly IReadOnlyList<TableColumn> ScheduleColumns =
     [
-        new() { Key = "timestamp", HeaderKey = "Table_NextRun", Width = 0, Format = TableFormats.EpochDate }
+        new() { Key = "timestamp", HeaderKey = "Table_NextRun", Width = 0, Format = TableFormats.EpochMinutes }
     ];
 
     /// <summary>
@@ -82,11 +82,11 @@ internal static class ClusterActions
     /// </summary>
     private static async Task<string?> SimulateScheduleAsync(ProxmoxApiClient api, string schedule, object? owner)
     {
-        var values = await AppUi.FormAsync(owner, UiText.T("DcBackup_Simulate"),
+        var values = await AppUi.SubmitFormAsync(owner, UiText.T("DcBackup_Simulate"),
         [
             new FormField { Key = "schedule", LabelKey = "Table_Schedule", Required = true, Initial = schedule,
                 Trim = true, Hint = UiText.T("DcBackup_ScheduleHint") }
-        ]);
+        ], form => api.Jobs.AnalyzeScheduleAsync(form["schedule"])); // 잘못된 식이면 창에서 바로 고친다
         if (values is null) return null;
 
         return AppUi.ShowView(owner, UiText.T("DcBackup_SimulateTitle", values["schedule"]),

@@ -14,14 +14,8 @@ public sealed partial class TaskLogViewModel : ViewModelBase
     private const int PageSize = 500;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
-    private readonly TaskTracker? _tracker;
     private int _lineCount;
     private bool _refreshing;
-
-    public TaskLogViewModel(ServerSession session, PveTask task) : this(session.Api, task)
-    {
-        _tracker = session.Tasks;
-    }
 
     public TaskLogViewModel(ProxmoxApiClient api, PveTask task)
     {
@@ -88,7 +82,6 @@ public sealed partial class TaskLogViewModel : ViewModelBase
             if (!await TryAsync(() => Api.Tasks.StopAsync(TaskItem.Node, TaskItem.Upid)))
                 return;
 
-        _tracker?.Silence(TaskItem.Upid); // 직접 멈춘 작업을 '실패' 로 또 알리지 않는다
         await _refresher.RefreshNowAsync();
     }
 

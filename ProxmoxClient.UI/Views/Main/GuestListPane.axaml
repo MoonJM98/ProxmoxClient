@@ -28,7 +28,7 @@
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Suspend}" />
             <MenuItem Header="{l:Tr MainWindow_13}" Icon="{vm:MenuIcon IconMoon}" IsVisible="{Binding ShowVmPower}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Hibernate}" />
-            <MenuItem Header="{l:Tr Power_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
+            <MenuItem Header="{l:Tr GuestPower_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reset}" />
             <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}" IsVisible="{Binding ShowStop}"
                       Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />

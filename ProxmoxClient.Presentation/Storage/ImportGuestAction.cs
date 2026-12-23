@@ -2,6 +2,7 @@ using System.Globalization;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest.Hardware;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -38,8 +39,8 @@ internal static class ImportGuestAction
     {
         var meta = await api.GetImportMetadataAsync(node, storage, volume);
         var nextId = await api.GetNextVmIdAsync() ?? 100;
-        var storages = (await api.Storage.NodeStoragesAsync(node, "images"))
-            .Select(s => (Value(s, "storage"), Value(s, "storage"))).Where(s => s.Item1.Length > 0).ToList();
+        var storages = PlaceChoices.Of((await api.Storage.NodeStoragesAsync(node, "images")).Select(StorageInfo.From)
+            .Where(s => s.Id.Length > 0));
         var bridges = (await api.GetNodeBridgesAsync(node)).Select(b => (b, b)).ToList();
         if (storages.Count == 0) return UiText.T("Import_NoStorage", node);
         if (bridges.Count == 0) return UiText.T("Import_NoBridge", node);
@@ -51,7 +52,7 @@ internal static class ImportGuestAction
             new() { Key = "name", LabelKey = "Table_Name", Trim = true,
                 Initial = meta.CreateArgs.TryGetValue("name", out var name) ? name : string.Empty },
             new() { Key = "storage", LabelKey = "Import_TargetStorage", Kind = FormFieldKind.Choice,
-                Choices = storages, Initial = storages[0].Item1, Required = true,
+                Choices = storages, Initial = storages[0].Value, Required = true,
                 Hint = UiText.T("Import_Disks", meta.Disks.Count == 0
                     ? "-"
                     : string.Join("\n", meta.Disks.Select(d => $"{d.Key}: {d.Value}"))) },

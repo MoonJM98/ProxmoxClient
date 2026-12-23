@@ -26,7 +26,7 @@ internal static class NodePowerActions
             actions.Add(new TableAction
             {
                 LabelKey = "NodePower_StartAll", IconKey = "IconPlay", MenuKey = BulkMenu,
-                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StartAll", g => !g.IsRunning,
+                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StartAll", g => g.Status == "stopped",
                 [
                     new FormField
                     {
@@ -37,8 +37,8 @@ internal static class NodePowerActions
             });
             actions.Add(new TableAction
             {
-                LabelKey = "NodePower_StopAll", IconKey = "IconSquare", MenuKey = BulkMenu,
-                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StopAll", g => g.IsRunning,
+                LabelKey = "NodePower_StopAll", IconKey = "IconSquare", MenuKey = BulkMenu, IsDanger = true,
+                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StopAll", g => g.IsPoweredOn,
                 [
                     new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Initial = "180" },
                     new FormField
@@ -63,11 +63,7 @@ internal static class NodePowerActions
                 LabelKey = "NodePower_MigrateAll", IconKey = "IconSwitch", MenuKey = BulkMenu,
                 Run = async (_, owner) =>
                 {
-                    var targets = (await api.GetNodesAsync())
-                        .Where(n => n.Node != node
-                                    && string.Equals(n.Status, "online", StringComparison.OrdinalIgnoreCase))
-                        .Select(n => (n.Node, n.Node))
-                        .ToList();
+                    var targets = PlaceChoices.OnlineNodes(await api.GetNodesAsync(), except: node);
                     return await BulkAsync(api, node, owner, "NodePower_MigrateAll", _ => true,
                     [
                         new FormField
@@ -99,7 +95,7 @@ internal static class NodePowerActions
     {
         return new TableAction
         {
-            LabelKey = labelKey, IconKey = iconKey,
+            LabelKey = labelKey, IconKey = iconKey, IsDanger = true,
             Run = (_, owner) => SubmitAsync(owner, UiText.T("NodePower_CommandTitle", UiText.T(labelKey), node),
                 [TypeToConfirmField()],
                 _ => api.Nodes.PowerAsync(node, command),
@@ -125,7 +121,7 @@ internal static class NodePowerActions
             new FormField
             {
                 Key = "vms", LabelKey = "NodePower_Guests", Kind = FormFieldKind.MultiChoice, Choices = choices,
-                Initial = string.Join(",", choices.Select(c => c.Item1)), Required = true
+                Guests = guests, Initial = string.Join(",", choices.Select(c => c.Item1)), Required = true
             },
             ..extra
         ], values => start(NonEmpty(values)), "NodePower_BulkStarted", target: target);

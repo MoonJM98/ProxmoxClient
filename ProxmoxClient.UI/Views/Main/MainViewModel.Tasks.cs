@@ -161,6 +161,6 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private Task OpenTaskAsync(PveTask task)
     {
-        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task));
+        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session.Api, task));
     }
 }

@@ -22,7 +22,7 @@ internal static class NodeTables
     [
         new() { Key = "filename", HeaderKey = "Table_File", Width = 140 },
         new() { Key = "issuer", HeaderKey = "Table_Issuer", Width = 200 },
-        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochDate },
+        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes },
         new() { Key = "san", HeaderKey = "Table_San", Width = 0 },
         new() { Key = "fingerprint", HeaderKey = "Table_Fingerprint", Width = 200 }
     ];

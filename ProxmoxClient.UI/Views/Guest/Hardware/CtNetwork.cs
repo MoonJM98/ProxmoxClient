@@ -100,13 +100,11 @@ internal static partial class CtNetwork
         var config = await api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId);
         var ctx = new HardwareContext(api, guest, config, await IsRunningAsync(api, guest));
         var edit = await EditorAsync(ctx, key);
-        var values = await FormDialog.ShowAsync(edit.Title, edit.Fields, edit.Validate,
-            api.Guests.Feature(nameof(Core.Api.Domains.GuestsApi.SetConfigAsync)));
-        if (values is null) return null;
-
-        await api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
-            config.AddDigest(FormHelpers.UpdateForm(edit.Build(values))));
-        return Loc.T("GuestSettingsWindow_M06");
+        var sent = await FormDialog.SubmitAsync(edit.Title, edit.Fields,
+            values => api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
+                config.AddDigest(FormHelpers.UpdateForm(edit.Build(values)))),
+            edit.Validate, api.Guests.Feature(nameof(Core.Api.Domains.GuestsApi.SetConfigAsync)));
+        return sent is null ? null : Loc.T("GuestSettingsWindow_M06");
     }
 
     /// <summary>실행 중인가 — 못 읽으면 목록의 상태로.</summary>
@@ -114,7 +112,7 @@ internal static partial class CtNetwork
     {
         try
         {
-            return await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId) == "running";
+            return PveResource.IsOn(await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId));
         }
         catch (ProxmoxApiException)
         {

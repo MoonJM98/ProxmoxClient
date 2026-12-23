@@ -36,7 +36,13 @@ public sealed class TableSpec(
 
     /// <summary>상태를 지켜보는 표 — 보이는 동안 저절로 새로 읽는다. WPF 는 보지 않는다.</summary>
     public bool IsLive { get; init; }
+
+    /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null. WPF 는 보지 않는다.</summary>
+    public Func<Task<TableBanner?>>? Banner { get; init; }
 }
+
+/// <summary>표 위에 두는 안내 한 줄 — 주의할 상태(IsError 면 빨강)와 그 자리에서 할 작업(고른 행 없이 부른다).</summary>
+public sealed record TableBanner(string Text, bool IsError = false, params IReadOnlyList<TableAction> Actions);
 
 /// <summary>글 보기·편집 — 앱의 TextEditTab 생성자와 같다(save 가 없으면 읽기 전용).</summary>
 public class TextSpec(

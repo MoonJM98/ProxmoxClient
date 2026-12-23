@@ -70,7 +70,7 @@ internal static class AcmeTabs
                     var picked = await SubmitAsync(owner, "DcAcme_DirectoryMeta",
                     [
                         new FormField { Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice,
-                            Choices = directories, Required = true }
+                            Choices = directories, Required = true, Initial = directories.FirstOrDefault().Item1 ?? string.Empty }
                     ], async values =>
                     {
                         json = await api.Acme.DirectoryMetaJsonAsync(values["directory"]);
@@ -100,19 +100,19 @@ internal static class AcmeTabs
             .Select(d => (Value(d, "url"), Value(d, "name")))
             .ToList();
 
-        var account = await AppUi.FormAsync(owner, UiText.T("DcAcme_Register"),
+        var tos = string.Empty;
+        var account = await AppUi.SubmitFormAsync(owner, UiText.T("DcAcme_Register"),
         [
             new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Initial = "default" },
             new FormField { Key = "contact", LabelKey = "Table_Email", Required = true },
             new FormField
             {
                 Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice, Choices = directories,
-                Required = true
+                Required = true, Initial = directories.FirstOrDefault().Item1 ?? string.Empty
             }
-        ]);
+        ], async values => tos = await api.Acme.TermsOfServiceAsync(values["directory"]));
         if (account is null) return null;
 
-        var tos = await api.Acme.TermsOfServiceAsync(account["directory"]);
         var fields = new List<FormField>();
         if (tos.Length > 0)
             fields.Add(new FormField

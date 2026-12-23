@@ -66,8 +66,9 @@ public sealed class SnapshotsTab : UserControl
             {
                 LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true,
                 Confirm = row => Loc.T("Snapshot_DeleteText", row!["name"]),
-                Run = (row, _) => RunSnapshotAsync(() => _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["name"]),
-                    Loc.T("Snapshot_Deleting", row!["name"]))
+                Run = async (row, _) => await WaitAsync(
+                    await _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["name"]),
+                    Loc.T("Snapshot_Deleting", row["name"]))
             }
         ]);
 
@@ -122,7 +123,7 @@ public sealed class SnapshotsTab : UserControl
             {
                 ["tree"] = s.Label,
                 ["name"] = s.Snapshot.Name,
-                ["created"] = s.Snapshot.SnapTimeUtc is { } time ? Format.LocalTime(time) : "-",
+                ["created"] = TableFormats.Epoch(s.Snapshot.SnapTimeUtc),
                 ["ram"] = s.Snapshot.HasRam ? Loc.T("SnapshotDialog_03") : string.Empty,
                 ["description"] = s.Snapshot.Description?.Trim() ?? string.Empty
             })
@@ -172,11 +173,11 @@ public sealed class SnapshotsTab : UserControl
         bool running;
         try
         {
-            running = await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId) == "running";
+            running = PveResource.IsOn(await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId));
         }
         catch (ProxmoxApiException)
         {
-            running = _guest.Status == "running";
+            running = _guest.IsPoweredOn;
         }
 
         _includeRam.IsEnabled = running;
@@ -196,29 +197,35 @@ public sealed class SnapshotsTab : UserControl
         var warning = Loc.T("Snapshot_RollbackText", name, $"{_guest.VmId} {_guest.Name}");
         var canStart = _api.Supports(Core.Api.Versioning.PveApiVersion.Parse(ProxmoxApiClient.RollbackStartSince))
                        && row["ram"].Length == 0;
-        var start = false;
+        var label = Loc.T("Snapshot_RollingBack", name);
+        var upid = string.Empty;
+        // 창에서 경고를 읽고 눌렀다 — 다시 묻지 않는다
+        async Task SendAsync(bool start)
+        {
+            using var flow = WriteConfirmation.Begin(label, confirmed: true);
+            upid = await _api.RollbackSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name, start);
+        }
+
         if (canStart)
         {
-            var values = await FormDialog.ShowAsync(Loc.T("Snapshot_RollbackTitle"),
+            var values = await FormDialog.SubmitAsync(Loc.T("Snapshot_RollbackTitle"),
             [
                 new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Section, Hint = warning },
                 new FormField
                 {
                     Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = _guest.IsRunning ? "1" : "0"
                 }
-            ]);
+            ], form => SendAsync(form["start"] == "1"));
             if (values is null) return null;
-
-            start = values["start"] == "1";
         }
-        else if (!await Ask.ConfirmAsync(warning, Loc.T("Snapshot_RollbackTitle"), destructive: true))
+        else
         {
-            return null;
+            if (!await Ask.ConfirmAsync(warning, Loc.T("Snapshot_RollbackTitle"), destructive: true)) return null;
+
+            await SendAsync(false);
         }
 
-        var label = Loc.T("Snapshot_RollingBack", name);
-        using var flow = WriteConfirmation.Begin(label, confirmed: true);
-        return await RunSnapshotAsync(() => _api.RollbackSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name, start), label);
+        return await WaitAsync(upid, label);
     }
 
     /// <summary>설명(메모)만 바꾼다 — 스냅숏 내용은 그대로라 작업 없이 바로 끝난다.</summary>
@@ -227,25 +234,23 @@ public sealed class SnapshotsTab : UserControl
         if (row is null) return null;
 
         var name = row["name"];
-        var values = await FormDialog.ShowAsync(Loc.T("SnapshotDialog_EditNoteTitle", name),
+        return await ActionHelpers.SubmitAsync(owner, Loc.T("SnapshotDialog_EditNoteTitle", name),
         [
             new FormField
             {
                 Key = "description", LabelKey = "FirewallWindow_13", Kind = FormFieldKind.Multiline,
                 Initial = row["description"], CanLoadFile = false
             }
-        ]);
-        if (values is null) return null;
-
-        await _api.UpdateSnapshotDescriptionAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
-            values.GetValueOrDefault("description") ?? string.Empty);
-        return Loc.T("SnapshotDialog_NoteSaved", name);
+        ], async values =>
+        {
+            await _api.UpdateSnapshotDescriptionAsync(_guest.Node, _guest.Kind, _guest.VmId, name, values["description"]);
+            return string.Empty;
+        }, Loc.T("SnapshotDialog_NoteSaved", name), titleIsKey: false);
     }
 
-    /// <summary>작업을 시작하고 끝날 때까지 기다린 뒤 결과 문구를 돌려준다(실패도 문구로 — 화면 상태 줄에 보인다).</summary>
-    private async Task<string?> RunSnapshotAsync(Func<Task<string>> start, string label)
+    /// <summary>작업이 끝날 때까지 기다린 뒤 결과 문구를 돌려준다(실패도 문구로 — 화면 상태 줄에 보인다).</summary>
+    private async Task<string?> WaitAsync(string upid, string label)
     {
-        var upid = await start();
         _status.Text = Loc.T("SnapshotDialog_Running", label);
         try
         {
@@ -269,9 +274,11 @@ public sealed class SnapshotsTab : UserControl
         };
         if (_includeRam.IsVisible && _includeRam.IsEnabled)
             fields.Add(new FormField { Key = "ram", LabelKey = "SnapshotDialog_09", Kind = FormFieldKind.Bool, Initial = "0" });
-        var values = await FormDialog.ShowAsync(Loc.T("SnapshotDialog_06"), fields,
+        var upid = string.Empty;
+        var values = await FormDialog.SubmitAsync(Loc.T("SnapshotDialog_06"), fields,
+            async v => upid = await CreateAsync(v["name"], v["description"], v.GetValueOrDefault("ram") == "1"),
             v => GuestInputChecks.IsSnapshotName(v["name"]) ? null : Loc.T("Snapshot_NameInvalid"));
-        return values is null ? null : await CreateAsync(values["name"], values["description"], values.GetValueOrDefault("ram") == "1");
+        return values is null ? null : await WaitAsync(upid, Loc.T("Snapshot_Creating", values["name"]));
     }
 
     /// <summary>PC: 아래의 새 스냅숏 칸으로 만든다.</summary>
@@ -285,9 +292,12 @@ public sealed class SnapshotsTab : UserControl
         }
 
         _create.IsEnabled = false;
+        var label = Loc.T("Snapshot_Creating", name);
         try
         {
-            _status.Text = await CreateAsync(name, _newDescription.Text?.Trim() ?? string.Empty, _includeRam.IsChecked == true);
+            using var flow = WriteConfirmation.Begin(label);
+            _status.Text = await WaitAsync(
+                await CreateAsync(name, _newDescription.Text?.Trim() ?? string.Empty, _includeRam.IsChecked == true), label);
             await _table.ReloadAsync();
             _newName.Text = _newDescription.Text = string.Empty;
             FillName();
@@ -298,7 +308,7 @@ public sealed class SnapshotsTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Text = Loc.T("SnapshotDialog_Failed", Loc.T("Snapshot_Creating", name), ex.Message);
+            _status.Text = Loc.T("SnapshotDialog_Failed", label, ex.Message);
         }
         finally
         {
@@ -306,11 +316,9 @@ public sealed class SnapshotsTab : UserControl
         }
     }
 
-    private async Task<string?> CreateAsync(string name, string description, bool includeRam)
+    private Task<string> CreateAsync(string name, string description, bool includeRam)
     {
-        var label = Loc.T("Snapshot_Creating", name);
-        using var flow = WriteConfirmation.Begin(label);
-        return await RunSnapshotAsync(() => _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
-            description.Length == 0 ? null : description, includeRam), label);
+        return _api.CreateSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name,
+            description.Length == 0 ? null : description, includeRam);
     }
 }

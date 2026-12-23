@@ -124,7 +124,7 @@ public sealed partial class ClusterViewModel
     [RelayCommand]
     private Task OpenTask(PveTask task)
     {
-        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task));
+        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session.Api, task));
     }
 
     /// <summary>작업 줄의 ⋯·길게 누르기 — 로그, 그 작업의 게스트, 중지.</summary>
@@ -146,7 +146,7 @@ public sealed partial class ClusterViewModel
 
         try
         {
-            using (WriteConfirmation.Begin(title, confirmed: true)) await GuestTasks.StopTaskAsync(Session, task);
+            using (WriteConfirmation.Begin(title, confirmed: true)) await Session.Api.Tasks.StopAsync(task.Node, task.Upid);
             AppServices.Dialogs.Toast(L.T("TasksTab_Stopped"));
         }
         catch (Exception ex)

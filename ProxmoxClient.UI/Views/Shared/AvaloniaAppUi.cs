@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Node;
 
@@ -27,6 +29,13 @@ internal sealed class AvaloniaAppUi : IAppUi
         return FormDialog.ShowAsync(title, fields, validate, target);
     }
 
+    public Task<IReadOnlyDictionary<string, string>?> SubmitFormAsync(object? owner, string title,
+        IReadOnlyList<FormField> fields, Func<IReadOnlyDictionary<string, string>, Task> send,
+        Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target)
+    {
+        return FormDialog.SubmitAsync(title, fields, send, validate, target);
+    }
+
     public IDisposable? BeginWrite(string title, bool confirmed)
     {
         // 실제 서버 변경 직전에 한 번 더 확인한다(WriteConfirmation) — 확인 창에 이 작업 이름이 보인다
@@ -47,6 +56,11 @@ internal sealed class AvaloniaAppUi : IAppUi
     {
         // WPF 의 Yes/No 경고 창과 같다 — 확인해야 진행한다
         return Ask.ConfirmAsync(text, title, destructive);
+    }
+
+    public Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
+    {
+        return TaskTracker.Current is { } tracker ? tracker.WaitAsync(upid) : api.WaitTaskAsync(upid);
     }
 
     public string DestructiveIcon(string icon)
@@ -73,7 +87,7 @@ public static class ViewSpecs
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
             spec.Open is { } open ? (row, owner) => open(row, owner) : null,
-            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen };
+            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen, Banner = spec.Banner };
     }
 
     public static Control Build(ViewSpec spec)

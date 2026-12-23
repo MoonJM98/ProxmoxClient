@@ -5,27 +5,33 @@ namespace ProxmoxClient.Presentation.Shared;
 /// <summary>입력 값·서버 작업 도우미 — 두 앱의 ActionHelpers 가운데 대화상자와 무관한 부분.</summary>
 public static class FormHelpers
 {
-    /// <summary>
-    ///     서버 작업을 시작하고 끝날 때까지 기다린 뒤 결과 문구를 만든다. doneKey 의 {0} 에 작업 결과가 들어간다.
-    /// </summary>
+    /// <summary>서버 작업을 시작하고 끝날 때까지 기다린다 — 끝나면 결과 문구, 실패하면 서버가 적은 까닭을 예외로 알린다.</summary>
     public static async Task<string> RunTaskAsync(ProxmoxApiClient api, Task<string> start, string doneKey)
     {
+        const string Warnings = "WARNINGS:";
         var upid = await start;
-        var status = upid.Length == 0 ? "OK" : (await api.WaitTaskAsync(upid)).Status;
-        return UiText.T(doneKey, status);
+        var task = upid.Length == 0 ? null : await AppUi.Current.WaitTaskAsync(api, upid);
+        if (task is null || task.IsOk) return UiText.T(doneKey);
+        if (task.Status.StartsWith(Warnings, StringComparison.OrdinalIgnoreCase))
+            return UiText.T("Task_DoneWithWarnings", UiText.T(doneKey), task.Status[Warnings.Length..].Trim());
+
+        throw new InvalidOperationException(task.Status);
     }
+
+    /// <summary>확인하려고 한 번 더 적는 칸(대상 이름·비밀번호 다시)의 키.</summary>
+    public const string ConfirmKey = "confirm";
 
     /// <summary>
     ///     되돌릴 수 없는 작업용 확인 칸 — 대상 이름을 그대로 입력해야 확인이 눌린다.
     /// </summary>
     public static FormField TypeToConfirmField()
     {
-        return new FormField { Key = "confirm", LabelKey = "Action_TypeToConfirm", Required = true };
+        return new FormField { Key = ConfirmKey, LabelKey = "Action_TypeToConfirm", Required = true, IsConfirmation = true };
     }
 
     public static Func<IReadOnlyDictionary<string, string>, string?> TypedMatches(string expected)
     {
-        return values => values.TryGetValue("confirm", out var typed) && typed == expected
+        return values => values.TryGetValue(ConfirmKey, out var typed) && typed == expected
             ? null
             : UiText.T("Action_TypeToConfirmMismatch", expected);
     }

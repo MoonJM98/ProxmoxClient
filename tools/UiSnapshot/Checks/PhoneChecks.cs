@@ -79,7 +79,7 @@ public static class PhoneChecks
 
         Tap(c, Find(c, L.T("Phone_Menu"), db)!);
         var choices = Texts(c, null, AppServices.Dialogs.Sheet!);
-        Tap(c, Find(c, L.T("Power_Shutdown"))!);
+        Tap(c, Find(c, L.T("GuestPower_Shutdown"))!);
         Answer(c);
         c.WaitFor(() => db.RunningTask is { Upid.Length: > 0 });
         var doing = Text(Row(c, db)!).Contains(GuestTasks.Doing(db.RunningTask!));
@@ -92,7 +92,7 @@ public static class PhoneChecks
 
         Tap(c, Find(c, L.T("Phone_Menu"), db)!);
         c.Shot("list-row-menu-stopped");
-        Tap(c, Find(c, L.T("Power_Start"))!);
+        Tap(c, Find(c, L.T("GuestPower_Start"))!);
         Answer(c);
         c.WaitFor(() => db is { IsRunning: true, RunningTask: null });
     }
@@ -154,7 +154,7 @@ public static class PhoneChecks
     {
         var dns = Guest(c, 200);
         Tap(c, Find(c, L.T("Phone_Menu"), dns)!);
-        Tap(c, Find(c, L.T("Power_Shutdown"))!);
+        Tap(c, Find(c, L.T("GuestPower_Shutdown"))!);
         c.Fake("backup=200", "phone"); // 종료를 묻는 사이 다른 곳에서 백업이 시작됐다
         c.WaitFor(() => c.Cluster.RefreshAsync(false).IsCompleted);
         c.WaitFor(() => dns.RunningTask is not null);
@@ -258,7 +258,7 @@ public static class PhoneChecks
     {
         c.Fake("power_ms=60000");
         Tap(c, Find(c, L.T("Phone_Menu"), Guest(c, 100))!);
-        Tap(c, Find(c, L.T("Power_Start"))!);
+        Tap(c, Find(c, L.T("GuestPower_Start"))!);
         Answer(c);
         c.WaitFor(() => c.Session.Tasks.HasRunning);
 
@@ -286,7 +286,7 @@ public static class PhoneChecks
         var console = Find(c, L.T("Console_Open"));
         c.Check("상세 첫 화면", "상태·IP·사용량·전원·콘솔이 스크롤 없이 보임",
             $"{string.Join("·", power)}, 콘솔 단추 아래 끝 {Bottom(c, console):F0}/{c.Window.Bounds.Height:F0}",
-            power.SequenceEqual([L.T("Power_Shutdown"), L.T("Power_Reboot"), L.T("Power_Stop"), L.T("Common_More")])
+            power.SequenceEqual([L.T("GuestPower_Shutdown"), L.T("GuestPower_Reboot"), L.T("GuestPower_Stop"), L.T("Common_More")])
             && Bottom(c, console) < c.Window.Bounds.Height);
 
         Tap(c, Find(c, L.T("Common_More"))!);
@@ -299,7 +299,7 @@ public static class PhoneChecks
             question is not null && web.Status == "stopped" && c.Session.Tasks.Items[0].Type == "qmsuspend");
         c.Shot("detail-stopped");
 
-        Tap(c, Find(c, L.T("Power_Start"))!);
+        Tap(c, Find(c, L.T("GuestPower_Start"))!);
         Answer(c);
         c.WaitFor(() => web is { IsRunning: true, RunningTask: null } && Find(c, "192.168.10.21") is not null);
 
@@ -332,7 +332,7 @@ public static class PhoneChecks
     {
         var web = Guest(c, 100);
         c.Fake("power_ms=60000");
-        Tap(c, Find(c, L.T("Power_Shutdown"))!);
+        Tap(c, Find(c, L.T("GuestPower_Shutdown"))!);
         Answer(c);
         c.WaitFor(() => web.RunningTask is { Upid.Length: > 0 });
         c.Pump(300);
@@ -345,16 +345,16 @@ public static class PhoneChecks
         c.Shot("list-shutting-down");
         var inRow = Row(c, web) is { } row && Text(row).Contains(GuestTasks.Doing(web.RunningTask!));
         Tap(c, Row(c, Guest(c, 101))!);
-        var otherFree = Texts(c, "tile").Contains(L.T("Power_Shutdown"));
+        var otherFree = Texts(c, "tile").Contains(L.T("GuestPower_Shutdown"));
         c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
         c.Pump(300);
         Tap(c, Row(c, web)!);
         c.Check("종료 진행 표시", "목록 줄과 다시 연 상세에 이어서 보이고, 그 게스트의 스냅숏만 잠그고 다른 게스트는 막지 않음",
-            $"줄 {inRow}, 상세 {Find(c, L.T("Power_Stop")) is not null}, 스냅숏 잠김 {locked}, 다른 게스트 {otherFree}",
-            inRow && locked && otherFree && Find(c, L.T("Power_Stop")) is not null && web.RunningTask?.Upid == shutdown);
+            $"줄 {inRow}, 상세 {Find(c, L.T("GuestPower_Stop")) is not null}, 스냅숏 잠김 {locked}, 다른 게스트 {otherFree}",
+            inRow && locked && otherFree && Find(c, L.T("GuestPower_Stop")) is not null && web.RunningTask?.Upid == shutdown);
 
         c.Fake("power_ms=1500");
-        Tap(c, Find(c, L.T("Power_Stop"))!);
+        Tap(c, Find(c, L.T("GuestPower_Stop"))!);
         Answer(c);
         c.WaitFor(() => web.Status == "stopped" && web.RunningTask is null);
         c.Pump(500);

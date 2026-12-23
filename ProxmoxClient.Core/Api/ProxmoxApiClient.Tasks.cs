@@ -10,6 +10,14 @@ public sealed partial class ProxmoxApiClient
     /// <summary>쓰기 요청이 서버 작업(UPID)을 시작했다 — 앱이 끝까지 지켜보고 결과를 알린다. 요청을 보낸 흐름에서 불린다.</summary>
     public event Action<string>? TaskStarted;
 
+    /// <summary>이 앱이 작업을 멈추려 한다(true) · 멈추지 못했다(false) — 일부러 멈춘 작업은 실패로 알리지 않는다.</summary>
+    public event Action<string, bool>? TaskStopping;
+
+    internal void NoteStopping(string upid, bool stopping)
+    {
+        TaskStopping?.Invoke(upid, stopping);
+    }
+
     /// <summary>쓰기 응답의 data 문자열 — 서버 작업이 시작됐으면(UPID) 알린다.</summary>
     private string WriteResult(JsonDocument doc)
     {

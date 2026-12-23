@@ -23,11 +23,9 @@ public static class MainConv
     private static readonly IBrush Accent = Solid("#007ACC");
     private static readonly IBrush Busy = Solid("#4FA8E0");
 
-    private static readonly IBrush[] TagPalette =
-    [
-        Solid("#4F8CFF"), Solid("#3FB96E"), Solid("#E57000"), Solid("#9C6BDE"),
-        Solid("#D95A5A"), Solid("#2FA8A0"), Solid("#C99E3F"), Solid("#6E8B45")
-    ];
+    private static readonly (IBrush Back, IBrush Text)[] TagPalette =
+        new[] { "4F8CFF", "3FB96E", "E57000", "9C6BDE", "D95A5A", "2FA8A0", "C99E3F", "6E8B45" }
+            .Select(back => (Solid("#" + back), Solid("#" + GuestTags.TextOn(back)))).ToArray();
 
     /// <summary>게스트·노드·스토리지 상태 → 점 색.</summary>
     public static readonly IValueConverter StatusBrush =
@@ -46,7 +44,7 @@ public static class MainConv
 
     /// <summary>(게스트 상태, VMID, 진행 중인 전원 동작 목록) → "실행 중", 전원 작업이 돌면 "종료 중…".</summary>
     public static readonly IMultiValueConverter GuestState = new FuncMultiValueConverter<object?, string>(values =>
-        Activity(values, out var status) is { } action ? PowerTasks.Progress(action) : StatusNames.Resource(status));
+        Activity(values, out var status) is { } action ? GuestPower.Doing(action) : StatusNames.Resource(status));
 
     public static readonly IMultiValueConverter GuestStateBrush = new FuncMultiValueConverter<object?, IBrush>(values =>
         LevelBrush(Activity(values, out var status) is null ? StatusNames.ResourceLevel(status) : StatusLevel.Busy));
@@ -114,7 +112,7 @@ public static class MainConv
 
         var hash = 0;
         foreach (var ch in tag) hash = hash * 31 + ch;
-        return (TagPalette[Math.Abs(hash) % TagPalette.Length], Brushes.White);
+        return TagPalette[Math.Abs(hash) % TagPalette.Length];
     }
 
     public static readonly IValueConverter TagBrush =
@@ -164,11 +162,9 @@ public static class MainConv
     public static readonly IValueConverter Uptime = new FuncValueConverter<long, string>(seconds =>
         seconds > 0 ? TableFormats.FormatUptime(seconds) : "-");
 
-    /// <summary>UTC 시각 → 로컬 "yyyy-MM-dd HH:mm:ss"(없으면 "-" — WPF DateTimeLocalConverter).</summary>
+    /// <summary>UTC 시각 → 현지 시각(없으면 "-").</summary>
     public static readonly IValueConverter LocalTime = new FuncValueConverter<DateTime?, string>(time =>
-        time is { } utc && utc != default
-            ? utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.CurrentCulture)
-            : "-");
+        time is { } utc && utc != default ? TimeFormatter.Full(utc) : "-");
 
     private static Geometry? ResourceGeometry(string key)
     {

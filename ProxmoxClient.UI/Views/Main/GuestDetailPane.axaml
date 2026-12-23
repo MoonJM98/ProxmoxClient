@@ -16,7 +16,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
                     <!-- 전원 — 켜져 있으면 [종료 | ▾], 종료가 도는 중이거나 일시정지면 [강제 정지] -->
-                    <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{l:Tr MainWindow_33}"
+                    <Button x:Name="StartButton" Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{l:Tr MainWindow_33}"
                             Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}"
                             IsVisible="{Binding ShowStart}" />
                     <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconResume}" Content="{l:Tr MainWindow_12}"
@@ -39,7 +39,7 @@
                                 <MenuItem Header="{l:Tr MainWindow_13}" Icon="{vm:MenuIcon IconMoon}" IsVisible="{Binding ShowVmPower}"
                                           Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Hibernate}" />
                                 <Separator />
-                                <MenuItem Header="{l:Tr Power_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
+                                <MenuItem Header="{l:Tr GuestPower_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
                                           Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reset}" />
                                 <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}"
                                           Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />

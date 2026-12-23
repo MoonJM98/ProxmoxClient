@@ -17,8 +17,8 @@ public sealed class TasksTab : UserControl
     [
         new() { Key = "status", HeaderKey = "MainWindow_42", Width = 110, Format = StatusText },
         new() { Key = "type", HeaderKey = "MainWindow_54", Width = 200, Mobile = MobileColumn.Title },
-        new() { Key = "start", HeaderKey = "MainWindow_TaskStart", Width = 150, Mobile = MobileColumn.Summary },
-        new() { Key = "end", HeaderKey = "MainWindow_TaskEnd", Width = 150 },
+        new() { Key = "start", HeaderKey = "MainWindow_TaskStart", Width = 150, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
+        new() { Key = "end", HeaderKey = "MainWindow_TaskEnd", Width = 150, Format = TableFormats.EpochDate },
         new() { Key = "user", HeaderKey = "MainWindow_60", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
@@ -81,8 +81,8 @@ public sealed class TasksTab : UserControl
             ["upid"] = task.Upid,
             ["status"] = task.Status,
             ["type"] = TaskTypes.Describe(task),
-            ["start"] = Format.LocalTime(task.StartTimeUtc),
-            ["end"] = task.EndTimeUtc is { } end ? Format.LocalTime(end) : "-",
+            ["start"] = TableFormats.Epoch(task.StartTimeUtc),
+            ["end"] = TableFormats.Epoch(task.EndTimeUtc),
             ["user"] = task.User
         };
     }
@@ -100,7 +100,7 @@ public sealed class TasksTab : UserControl
     {
         return new TableAction
         {
-            LabelKey = "TasksTab_Log", IconKey = "IconList", NeedsSelection = true,
+            LabelKey = "TasksTab_Log", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
             Run = (row, owner) =>
             {
                 if (FindTask(row) is { } task) TaskLogViewer.Show(api, task, owner);

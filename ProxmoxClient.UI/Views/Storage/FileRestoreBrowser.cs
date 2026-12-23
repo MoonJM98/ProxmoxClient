@@ -21,7 +21,7 @@ internal static class FileRestoreBrowser
         new() { Key = "text", HeaderKey = "Table_Name", Width = 0 },
         new() { Key = "kind", HeaderKey = "Table_Type", Width = 90 },
         new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
-        new() { Key = "mtime", HeaderKey = "FileRestore_Modified", Width = 150, Format = TableFormats.EpochDate }
+        new() { Key = "mtime", HeaderKey = "FileRestore_Modified", Width = 150, Format = TableFormats.EpochMinutes }
     ];
 
     public static TableAction Create(ProxmoxApiClient api, string node, string storage)

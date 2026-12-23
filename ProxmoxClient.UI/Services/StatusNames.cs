@@ -29,8 +29,9 @@ public static class StatusNames
         return status?.ToLowerInvariant() switch
         {
             "running" or "online" or "available" or "active" or "ok" => StatusLevel.Good,
-            "paused" or "suspended" or "prelaunch" or "unknown" => StatusLevel.Warning,
-            "offline" or "inactive" or "error" or "io-error" => StatusLevel.Error,
+            "paused" or "suspended" or "prelaunch" or "shutdown" or "unknown" => StatusLevel.Warning,
+            "offline" or "inactive" or "error" or "io-error" or "internal-error" or "guest-panicked" => StatusLevel.Error,
+            "save-vm" or "restore-vm" or "inmigrate" or "finish-migrate" or "postmigrate" => StatusLevel.Busy,
             _ => StatusLevel.Neutral
         };
     }
@@ -43,20 +44,26 @@ public static class StatusNames
             StatusLevel.Busy => L.T("TaskStatus_Running"),
             StatusLevel.Good => L.T("TaskStatus_Ok"),
             StatusLevel.Warning => L.T("TaskStatus_Warning"),
-            StatusLevel.Neutral => L.T("TaskStatus_Unknown"),
+            StatusLevel.Neutral => L.T(IsAborted(status) ? "TaskStatus_Aborted" : "TaskStatus_Unknown"),
             _ => L.T("TaskStatus_Failed")
         };
     }
 
     public static StatusLevel TaskLevel(string? status)
     {
-        if (string.IsNullOrEmpty(status) || Is("unknown")) return StatusLevel.Neutral;
+        if (string.IsNullOrEmpty(status) || Is("unknown") || IsAborted(status)) return StatusLevel.Neutral;
         if (Is("running")) return StatusLevel.Busy;
         if (Is("OK")) return StatusLevel.Good;
 
         return status.StartsWith("WARNINGS", StringComparison.OrdinalIgnoreCase) ? StatusLevel.Warning : StatusLevel.Error;
 
         bool Is(string value) => string.Equals(status, value, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>누군가 멈춘 작업 — 실패가 아니다.</summary>
+    public static bool IsAborted(string? status)
+    {
+        return status is "received interrupt" or "interrupted by signal" or "unexpected status";
     }
 
     /// <summary>사용률(0~100) — 80% 부터 주의, 90% 부터 위험.</summary>

@@ -19,9 +19,14 @@ internal static class DiskEditors
         return values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
     }
 
-    private static IReadOnlyList<(string, string)> StorageChoices(IReadOnlyList<StorageInfo> storages)
+    /// <summary>담을 저장소 — 웹 UI 처럼 첫 저장소를 골라 둔다.</summary>
+    private static FormField StorageField(string labelKey, IReadOnlyList<StorageInfo> storages, string? hint = null)
     {
-        return storages.Select(s => (s.Id, $"{s.Id} ({s.Type})")).ToList();
+        return new FormField
+        {
+            Key = "storage", LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = PlaceChoices.Of(storages),
+            Initial = storages.FirstOrDefault()?.Id ?? string.Empty, Required = true, Hint = hint
+        };
     }
 
     private static FormField SlotField(HardwareContext ctx, IEnumerable<string> buses, string preferred)
@@ -68,8 +73,7 @@ internal static class DiskEditors
             Fields =
             [
                 SlotField(ctx, DiskBuses, $"{preferredBus}0"),
-                new FormField { Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice,
-                    Choices = StorageChoices(storages), Required = true },
+                StorageField("Table_Storage", storages),
                 new FormField
                 {
                     Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultSizeGib, Required = true
@@ -157,8 +161,7 @@ internal static class DiskEditors
                 SlotField(ctx, DiskBuses, $"{preferredBus}0"),
                 new FormField { Key = "source", LabelKey = "HwEd_ImportImage", Kind = FormFieldKind.Choice,
                     Choices = images, Required = true, Hint = images.Count == 0 ? UiText.T("HwEd_NoImportImages") : null },
-                new FormField { Key = "storage", LabelKey = "HwEd_TargetStorage", Kind = FormFieldKind.Choice,
-                    Choices = StorageChoices(targets), Required = true },
+                StorageField("HwEd_TargetStorage", targets),
                 FormatField(),
                 .. DiskOptions.Fields(PropertyString.Empty, preferredBus, isCreate: true, ctx.Get("scsihw"))
             ],
@@ -233,9 +236,8 @@ internal static class DiskEditors
             Background = true,
             Fields =
             [
-                new FormField { Key = "storage", LabelKey = "HwEd_EfiStorage", Kind = FormFieldKind.Choice,
-                    Choices = StorageChoices(storages), Required = true,
-                    Hint = ctx.Get("bios") == "ovmf" ? null : UiText.T("HwEd_EfiNeedsOvmf") },
+                StorageField("HwEd_EfiStorage", storages,
+                    ctx.Get("bios") == "ovmf" ? null : UiText.T("HwEd_EfiNeedsOvmf")),
                 FormatField(),
                 new FormField { Key = "keys", LabelKey = "HwEd_PreEnroll", Kind = FormFieldKind.Bool, Initial = "1",
                     Hint = UiText.T("HwEd_PreEnrollHint") }
@@ -260,8 +262,7 @@ internal static class DiskEditors
             Title = UiText.T("HwAdd_Tpm"),
             Fields =
             [
-                new FormField { Key = "storage", LabelKey = "HwEd_TpmStorage", Kind = FormFieldKind.Choice,
-                    Choices = StorageChoices(storages), Required = true },
+                StorageField("HwEd_TpmStorage", storages),
                 new FormField { Key = "version", LabelKey = "HwEd_TpmVersion", Kind = FormFieldKind.Choice,
                     Choices = [("v2.0", "v2.0"), ("v1.2", "v1.2")], Initial = "v2.0" }
             ],
@@ -279,8 +280,7 @@ internal static class DiskEditors
             Fields =
             [
                 SlotField(ctx, CdBuses, "ide2"),
-                new FormField { Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice,
-                    Choices = StorageChoices(storages), Required = true },
+                StorageField("Table_Storage", storages),
                 FormatField()
             ],
             Build = values =>

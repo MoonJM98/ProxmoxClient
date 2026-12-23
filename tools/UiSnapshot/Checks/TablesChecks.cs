@@ -138,7 +138,7 @@ public static class TablesChecks
             reboot = c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
         await c.Wait(reboot);
         c.WaitFor(() => c.Session.Tasks.HasRunning);
-        var model = new TaskLogViewModel(c.Session, c.Session.Tasks.Items[0]);
+        var model = new TaskLogViewModel(c.Session.Api, c.Session.Tasks.Items[0]);
         await c.Wait(AppServices.Navigator.PushAsync(model));
         c.WaitFor(() => model.IsLoaded);
         c.Pump(300);
@@ -222,6 +222,9 @@ public static class TablesChecks
         c.Pump(300);
 
         await EditAsync(c);
+        await ResultAsync(c);
+        await UnreadableAsync(c);
+        await BannerAsync(c);
         await LiveAsync(c);
     }
 
@@ -339,6 +342,154 @@ public static class TablesChecks
         if (!c.Desktop) Click(c, WindowButton(c, "Common_Close")!);
         c.Check("두 번 누르면 편집", "할 수 있는 행만 · 못 하는 행은 단추도 못 누름", $"{string.Join(",", edited)} · 내장 단추 {offered}",
             edited.SequenceEqual(["내 것"]) && !offered);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+    }
+
+    /// <summary>표에서 시작한 서버 작업 — 도는 동안과 끝난 뒤의 상태 줄, 꺼 둔 줄, 위험한 단추.</summary>
+    private static async Task ResultAsync(CheckContext c)
+    {
+        var guest = c.Cluster.Guests.First(g => g.VmId == 100);
+        var table = new TableTab(() => Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>(Enumerable.Range(0, 60)
+                .Select(i => new Dictionary<string, string> { ["name"] = $"job-{i}", ["enabled"] = i % 2 == 0 ? "1" : "0" }).ToList()),
+            [
+                new TableColumn { Key = "enabled", HeaderKey = "Table_Enabled", Width = 110, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
+                new TableColumn { Key = "name", HeaderKey = "Table_Name", Width = 0 }
+            ], "",
+            [
+                new TableAction { LabelKey = "Action_Delete", IconKey = "IconTrash", Run = (_, _) => Task.FromResult<string?>(null) },
+                new TableAction
+                {
+                    LabelKey = "Common_Refresh", IconKey = "IconPlay",
+                    Confirm = _ => "재부팅",
+                    Run = async (_, _) => await FormHelpers.RunTaskAsync(c.Session.Api,
+                        c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId), "NodeDisks_Created")
+                }
+            ]);
+        await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        c.WaitFor(() => Rows(c).Count > 0);
+        c.Pump(300);
+        if (c.Desktop)
+        {
+            var grid = Find<DataGrid>(c)!;
+            grid.ScrollIntoView(RowNamed(grid, "job-59"), null);
+            c.Pump(200);
+            grid.ScrollIntoView(RowNamed(grid, "job-0"), null);
+            c.Pump(200);
+            var dimmed = grid.GetVisualDescendants().OfType<DataGridRow>()
+                .Where(row => row.IsEffectivelyVisible && row.DataContext is TableRow)
+                .ToLookup(row => row.Classes.Contains("off"), row => ((TableRow)row.DataContext!).Source["enabled"]);
+            var delete = ButtonOf(c, "Action_Delete")!;
+            c.Check("꺼 둔 줄", "스크롤해도 꺼 둔 줄만 흐림 · [삭제]는 붉은 글자로 맨 뒤",
+                $"흐림 {string.Join("", dimmed[true].Distinct())} · 보통 {string.Join("", dimmed[false].Distinct())} · 삭제 {string.Join(",", delete.Classes.Where(x => x == "danger"))}",
+                dimmed[true].Any() && dimmed[true].All(x => x == "0") && dimmed[false].All(x => x == "1") &&
+                delete.Classes.Contains("danger") && delete.Bounds.Left > ButtonOf(c, "Common_Refresh")!.Bounds.Left);
+        }
+
+        c.Fake("power_ms=3000");
+        c.Fake("power_fail=100");
+        Run();
+        c.WaitFor(() => Status().StartsWith(L.T("TaskType_qmreboot")));
+        c.Shot("table-doing");
+        var (doing, canOpen, bar) = (Status(), LinkShown("TaskNotice_OpenLog"), Find<ProgressBar>(c) is not null);
+        c.WaitFor(() => Status().StartsWith(L.T("TableTab_ActionFailed", "")[..5]), 15000);
+        c.Pump(300);
+        c.Shot("table-failed");
+        var failed = Find<TextBlock>(c, t => t.Text == Status())!;
+        c.Check("표에서 시작한 작업", "도는 동안 '하는 중'과 [로그 보기], 실패하면 붉은 글('마쳤습니다' 없음)",
+            $"'{doing}' 로그 {canOpen} 막대 {bar} → '{Status()}' {failed.Foreground}",
+            canOpen && bar && !Status().Contains(L.T("NodeDisks_Created")) && failed.Foreground == StatusChip.BrushOf(StatusLevel.Error));
+        Click(c, ButtonOf(c, "TaskNotice_OpenLog")!);
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel);
+        c.Pump(400);
+        c.Check("표의 작업 로그", "방금 실패한 작업의 로그", $"{(c.Nav.CurrentPage?.DataContext as TaskLogViewModel)?.Title}",
+            c.Nav.CurrentPage?.DataContext is TaskLogViewModel { TaskItem.Type: "qmreboot" });
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+
+        c.Fake("power_fail=0");
+        c.Fake("power_ms=1500");
+        foreach (var notice in AppServices.Dialogs.Notices.ToList()) notice.Close();
+        Run();
+        c.WaitFor(() => Status() == L.T("NodeDisks_Created"), 15000);
+        var done = Find<TextBlock>(c, t => t.Text == Status())!;
+        c.Shot("table-done");
+        c.Check("표에서 끝난 작업", "초록 결과 글", $"'{Status()}' {done.Foreground}", done.Foreground == StatusChip.BrushOf(StatusLevel.Good));
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+
+        void Run()
+        {
+            Click(c, ButtonOf(c, "Common_Refresh")!);
+            c.WaitFor(() => AppServices.Dialogs.Current is not null);
+            AppServices.Dialogs.Current!.ConfirmCommand.Execute(null);
+        }
+
+        string Status() => Find<TextBlock>(c, t => t.Classes.Contains("DialogStatus"))?.Text ?? "";
+
+        bool LinkShown(string key) => ButtonOf(c, key) is { IsEffectivelyEnabled: true };
+    }
+
+    /// <summary>읽지 못한 표 — 까닭을 붉은 글로 보이고 [다시 시도]로 읽는다. 읽어 둔 줄은 남는다.</summary>
+    private static async Task UnreadableAsync(CheckContext c)
+    {
+        var fails = true;
+        var table = new TableTab(() => fails
+                ? throw new InvalidOperationException("command timed out")
+                : Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>([new Dictionary<string, string> { ["name"] = "a" }]),
+            [new TableColumn { Key = "name", HeaderKey = "Table_Name" }], "");
+        await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        c.WaitFor(() => ButtonOf(c, "Tables_Retry") is not null);
+        c.Pump(300);
+        c.Shot("table-unreadable");
+        var why = Find<TextBlock>(c, t => t.Text == L.T("MainViewModel_M07", "command timed out"));
+        fails = false;
+        Click(c, ButtonOf(c, "Tables_Retry")!);
+        c.WaitFor(() => Rows(c).Count == 1);
+        var gone = ButtonOf(c, "Tables_Retry") is null;
+        fails = true;
+        await c.Wait(table.ReloadAsync());
+        c.Pump(300);
+        c.Shot("table-stale");
+        c.Check("읽지 못한 표", "까닭과 [다시 시도] → 목록 → 다음에 실패하면 줄은 남고 아래에 까닭과 [다시 시도]",
+            $"까닭 {why is not null} · 읽은 뒤 단추 없음 {gone} · 남은 줄 {Rows(c).Count} · 단추 {ButtonOf(c, "Tables_Retry") is not null}",
+            why is not null && gone && Rows(c).Count == 1 && ButtonOf(c, "Tables_Retry") is not null);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+    }
+
+    /// <summary>표 위의 안내 — 그 자리에서 하는 작업이 끝나 알릴 것이 없어지면 사라진다. PC 의 사용률 열은 막대도 그린다.</summary>
+    private static async Task BannerAsync(CheckContext c)
+    {
+        var pending = true;
+        var table = new TableTab(
+            () => Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>(
+                [new Dictionary<string, string> { ["name"] = "vmbr0", ["use"] = "0.93" }, new Dictionary<string, string> { ["name"] = "vmbr1", ["use"] = "0.2" }]),
+            [
+                new TableColumn { Key = "name", HeaderKey = "Table_Name" },
+                new TableColumn { Key = "use", HeaderKey = "Table_MemoryUsage", Width = 100, Format = TableFormats.Percent }
+            ], "")
+        {
+            Banner = () => Task.FromResult(pending
+                ? new TableBanner("적용하지 않은 변경이 있습니다.", false,
+                    new TableAction { LabelKey = "NodeNetwork_Apply", IconKey = "IconPlay", Run = (row, _) =>
+                    {
+                        pending = row is not null;
+                        return Task.FromResult<string?>("적용함");
+                    } },
+                    new TableAction { LabelKey = "NodeNetwork_Revert", IconKey = "IconUndo", IsDanger = true, Run = (_, _) => Task.FromResult<string?>(null) })
+                : null)
+        };
+        await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        c.WaitFor(() => ButtonOf(c, "NodeNetwork_Apply") is not null);
+        c.Pump(300);
+        c.Shot("table-banner");
+        var bars = Find<DataGrid>(c)?.GetVisualDescendants().OfType<ProgressBar>().Where(b => b.IsEffectivelyVisible).Select(b => b.Value).ToList();
+        Click(c, ButtonOf(c, "NodeNetwork_Apply")!);
+        c.WaitFor(() => ButtonOf(c, "NodeNetwork_Apply") is null);
+        c.Check("표 위의 안내", "단추로 바로 하고, 알릴 것이 없어지면 사라짐 · PC 는 사용률 막대",
+            $"안내 {ButtonOf(c, "NodeNetwork_Apply") is not null} · 막대 {string.Join(",", bars ?? [])}",
+            ButtonOf(c, "NodeNetwork_Apply") is null && (!c.Desktop || bars is [93, 20]));
         await c.Wait(AppServices.Navigator.PopAsync());
         c.Pump(300);
     }
@@ -462,7 +613,7 @@ public static class TablesChecks
         c.Shot("tasks-failed");
         var failed = Rows(c).Select(r => r.Source["status"]).ToList();
         c.Check("요약에서 실패한 작업", "지난 24시간에 실패한 것만", string.Join(" / ", failed),
-            failed.Count == 4 && failed.TrueForAll(s => s is not ("OK" or "RUNNING")));
+            failed.Count == 5 && failed.TrueForAll(s => s is not ("OK" or "RUNNING")));
 
         // 조건을 지우고 [전체] — 100개씩 더 본다
         var tab = Find<TaskHistoryTab>(c)!;
@@ -516,7 +667,7 @@ public static class TablesChecks
         picker.IsDropDownOpen = false;
         c.Pump(200);
         c.Check("작업 기록 날짜", "고른 하루의 백업 둘(노드마다 하나)", $"{count()} · {Rows(c)[0]["start"]}",
-            count() == L.T("TableTab_Count", 2) && Rows(c).TrueForAll(r => r["start"].StartsWith(day.ToString("d"))));
+            count() == L.T("TableTab_Count", 2) && Rows(c).TrueForAll(r => r["start"].StartsWith(day.ToString("yyyy-MM-dd"))));
 
         // 행을 열면 로그
         OpenRow(c, r => r["node"] == "pve2");

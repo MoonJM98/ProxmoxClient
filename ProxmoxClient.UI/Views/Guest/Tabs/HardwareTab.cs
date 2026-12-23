@@ -29,6 +29,7 @@ public sealed class HardwareTab : UserControl
         ("memory", "CreateGuestWindow_09"), ("balloon", "GuestSettingsWindow_14"), ("net0", "GuestSettingsWindow_16")
     ];
 
+    private readonly ServerSession _session;
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
     private readonly TextBox _sockets = HardwareInput.Numeric(false, 140);
@@ -58,7 +59,7 @@ public sealed class HardwareTab : UserControl
     private readonly Control _rowMac;
     private readonly Control _rowIp;
     private readonly Button _save;
-    private readonly GuestNotice _waiting;
+    private readonly NoticeBar _waiting;
     private bool _busy;
     private bool _loaded;
     /// <summary>
@@ -75,6 +76,7 @@ public sealed class HardwareTab : UserControl
 
     public HardwareTab(ServerSession session, PveResource guest)
     {
+        _session = session;
         _api = session.Api;
         _guest = guest;
 
@@ -100,7 +102,7 @@ public sealed class HardwareTab : UserControl
         reboot.Click += async (_, _) => await RebootAsync();
         var revert = ActionBar.IconButton(Loc.T("OptionsTab_Revert"), "IconUndo", this);
         revert.Click += async (_, _) => await RevertAsync();
-        _waiting = new GuestNotice(reboot, revert);
+        _waiting = new NoticeBar(reboot, revert);
 
         Content = BuildLayout();
         ApplyKindVisibility();
@@ -384,15 +386,7 @@ public sealed class HardwareTab : UserControl
 
     private async Task RebootAsync()
     {
-        try
-        {
-            if (await GuestPower.RunAsync(_api, _guest, GuestPowerAction.Reboot) is not null)
-                SetStatus(Loc.T("Guest2_Rebooting"));
-        }
-        catch (Exception ex)
-        {
-            SetStatus(Loc.T("TableTab_ActionFailed", ex.Message));
-        }
+        if (await GuestPower.RunAsync(_session, _guest, GuestPowerAction.Reboot)) SetStatus(Loc.T("Guest2_Rebooting"));
     }
 
     /// <summary>대기 중인 변경을 버리고 지금 값으로 — 켜져 있는 게스트에는 영향이 없다.</summary>

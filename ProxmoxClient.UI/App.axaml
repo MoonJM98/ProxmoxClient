@@ -27,10 +27,14 @@
                     <SolidColorBrush x:Key="SubtleTextBrush" Color="#9E9E9E" />
                     <SolidColorBrush x:Key="TrackBrush" Color="#333337" />
                     <SolidColorBrush x:Key="BannerBackgroundBrush" Color="#3A1F1C" />
+                    <!-- 꺼진 입력 칸 — 테마의 밝은 회색은 켜진 칸보다 눈에 띈다 -->
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#252526" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#252526" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="AccentBrush" Color="#007ACC" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#E5534B" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#FF7B72" />
+            <SolidColorBrush x:Key="DangerFillBrush" Color="#C4372C" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#99000000" />
         </ResourceDictionary>
     </Application.Resources>

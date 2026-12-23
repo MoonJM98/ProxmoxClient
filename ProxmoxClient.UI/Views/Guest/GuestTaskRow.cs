@@ -13,22 +13,6 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest;
 
-/// <summary>이 앱이 게스트에 건 작업(백업·복제·이전 등)을 화면이 보이는 동안 지켜본다.</summary>
-internal static class GuestTasks
-{
-    /// <summary>작업이 시작되거나 끝날 때마다 부른다.</summary>
-    public static void Watch(Control view, TaskTracker tasks, PveResource guest, Action<PveTask> changed)
-    {
-        void OnChanged(PveTask task)
-        {
-            if (task.Id == guest.VmId.ToString(CultureInfo.InvariantCulture)) changed(task);
-        }
-
-        view.AttachedToVisualTree += (_, _) => tasks.Changed += OnChanged;
-        view.DetachedFromVisualTree += (_, _) => tasks.Changed -= OnChanged;
-    }
-}
-
 /// <summary>게스트에 걸린 작업 한 줄 — 진행 중이면 막대와 함께, 끝나면 결과(실패면 까닭)를 보인다. 걸린 작업이 없으면 자리를 차지하지 않는다.</summary>
 internal sealed class GuestTaskRow : UserControl
 {

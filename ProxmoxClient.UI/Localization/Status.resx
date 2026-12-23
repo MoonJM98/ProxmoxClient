@@ -26,7 +26,7 @@
     <value>시작 준비</value>
   </data>
   <data name="Status_Io-error" xml:space="preserve">
-    <value>디스크 오류</value>
+    <value>디스크 오류로 멈춤</value>
   </data>
   <data name="TaskStatus_Running" xml:space="preserve">
     <value>진행 중</value>
@@ -72,5 +72,38 @@
   </data>
   <data name="Problem_TasksFailed" xml:space="preserve">
     <value>지난 24시간에 실패한 작업 {0}개</value>
+  </data>
+  <data name="Status_Internal-error" xml:space="preserve">
+    <value>내부 오류로 멈춤</value>
+  </data>
+  <data name="Status_Guest-panicked" xml:space="preserve">
+    <value>운영체제 오류로 멈춤</value>
+  </data>
+  <data name="Status_Shutdown" xml:space="preserve">
+    <value>꺼지는 중</value>
+  </data>
+  <data name="Status_Save-vm" xml:space="preserve">
+    <value>상태 저장 중</value>
+  </data>
+  <data name="Status_Restore-vm" xml:space="preserve">
+    <value>상태 복원 중</value>
+  </data>
+  <data name="Status_Inmigrate" xml:space="preserve">
+    <value>이전 받는 중</value>
+  </data>
+  <data name="Status_Finish-migrate" xml:space="preserve">
+    <value>이전 마무리 중</value>
+  </data>
+  <data name="Status_Postmigrate" xml:space="preserve">
+    <value>이전 마무리 중</value>
+  </data>
+  <data name="TaskStatus_Aborted" xml:space="preserve">
+    <value>중단됨</value>
+  </data>
+  <data name="TaskNotice_Aborted" xml:space="preserve">
+    <value>{0} — 중단됨</value>
+  </data>
+  <data name="Problem_Guest" xml:space="preserve">
+    <value>{0} — {1}</value>
   </data>
 </root>
