@@ -855,7 +855,10 @@ async Task MainScreensCheck()
     var stillSpinning = Find<ProgressBar>(p => p.IsIndeterminate) is not null;
     Check0("연결 실패 상태", "탭마다 오류 배너, 진행 표시 멈춤", $"배너 [{string.Join(",", banners.Select(b => b ? "O" : "X"))}], 진행 표시 {(stillSpinning ? "돎" : "멈춤")}",
         banners.All(b => b) && !stillSpinning && !dead.IsLoading);
-    await Wait(AppServices.Navigator.PopAsync());
+    await Wait(AppServices.Navigator.PopAsync()); // 뒤로 가기는 로그아웃을 묻는다 — 확인하면 서버 목록
+    WaitFor(() => AppServices.Dialogs.Current is not null, 2000);
+    AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
+    WaitFor(() => nav.CurrentPage?.DataContext is ProfilesViewModel, 3000);
 
     // 5) 오래 걸리는 연결 — 진행 표시의 취소(뒤로 가기)로 바로 멈추고 오류 창을 띄우지 않는다
     FakeSet("ticket_delay_ms=6000");

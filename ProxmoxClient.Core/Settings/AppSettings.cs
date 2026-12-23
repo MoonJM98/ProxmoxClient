@@ -18,7 +18,9 @@ public sealed record AppSettings
 {
     public const int MinRefreshIntervalSeconds = 1;
     public const int MaxRefreshIntervalSeconds = 60;
-    public const int DefaultRefreshIntervalSeconds = 1;
+
+    /// <summary>저장한 설정이 없을 때의 간격 — 휴대폰은 데이터·배터리를 아끼려고 앱 시작 때 늘린다.</summary>
+    public static int DefaultRefreshIntervalSeconds { get; set; } = 1;
 
     /// <summary>시스템 언어를 따르는 값.</summary>
     public const string AutoLanguage = "auto";

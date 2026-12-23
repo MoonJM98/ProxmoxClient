@@ -24,6 +24,8 @@ public sealed class PeriodicRefresher : IDisposable
 
     public bool IsActive { get; private set; }
 
+    public TimeSpan Interval { set => _timer.Interval = value; }
+
     public void Start()
     {
         IsActive = true;

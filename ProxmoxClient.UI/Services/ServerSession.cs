@@ -1,6 +1,7 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
+using ProxmoxClient.Core.Settings;
 
 namespace ProxmoxClient.UI.Services;
 
@@ -32,6 +33,9 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
 
     /// <summary>로그인 사용자의 권한 요약(화면이 버튼·탭을 권한에 맞게 보인다). 읽지 못하면 빈 권한.</summary>
     public PermissionsInfo Permissions { get; internal set; } = new();
+
+    /// <summary>앱 설정(새로 고침 간격 등) — 휴대폰 메인 화면이 보일 때마다 다시 읽는다.</summary>
+    public AppSettings Settings { get; internal set; } = new();
 
     public string DisplayName => string.IsNullOrWhiteSpace(Profile.Name) ? Profile.Host : Profile.Name;
 

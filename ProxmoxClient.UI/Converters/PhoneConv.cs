@@ -1,0 +1,44 @@
+using Avalonia.Data.Converters;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
+
+namespace ProxmoxClient.UI.Converters;
+
+/// <summary>휴대폰 목록·상세에서만 쓰는 표시 변환기.</summary>
+public static class PhoneConv
+{
+    /// <summary>"종료 중…" 칩 색.</summary>
+    public static readonly IBrush BusyBrush = ChipBrush(StatusLevel.Busy);
+
+    /// <summary>게스트·노드·스토리지 상태 → 상태 칩 색(휴대폰 표의 칩과 같은 색).</summary>
+    public static readonly IValueConverter StatusChipBrush =
+        new FuncValueConverter<string?, IBrush>(status => ChipBrush(StatusNames.ResourceLevel(status)));
+
+    /// <summary>작업 상태 → 상태 칩 색.</summary>
+    public static readonly IValueConverter TaskChipBrush =
+        new FuncValueConverter<string?, IBrush>(status => ChipBrush(StatusNames.TaskLevel(status)));
+
+    /// <summary>진행 중인 작업 → "종료 중…".</summary>
+    public static readonly IValueConverter Doing =
+        new FuncValueConverter<PveTask?, string?>(task => task is null ? null : GuestTasks.Doing(task));
+
+    /// <summary>진행 중인 작업 → "오후 3:12:05 시작".</summary>
+    public static readonly IValueConverter Started = new FuncValueConverter<PveTask?, string?>(task =>
+        task is null ? null : L.T("Phone_StartedAt", Format.LocalTime(task.StartTimeUtc)));
+
+    /// <summary>(시작, 끝, 지금) → 걸린 시간. 끝나지 않았으면 지금까지.</summary>
+    public static readonly IMultiValueConverter TaskDuration = new FuncMultiValueConverter<DateTime?, string>(values =>
+    {
+        var times = values.ToList();
+        return times is [{ } start, var end, var now] ? Format.Duration((end ?? now ?? DateTime.UtcNow) - start) : string.Empty;
+    });
+
+    private static ImmutableSolidColorBrush ChipBrush(StatusLevel level)
+    {
+        return new ImmutableSolidColorBrush(StatusChip.ColorOf(StatusChip.ToneOf(level)));
+    }
+}

@@ -63,9 +63,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Cluster_LogoutTitle" xml:space="preserve">
     <value>Log out</value>
   </data>
-  <data name="Cluster_ManageEmpty" xml:space="preserve">
-    <value>No management features yet</value>
-  </data>
   <data name="Cluster_NoGuests" xml:space="preserve">
     <value>No guests to show</value>
   </data>
@@ -225,17 +222,11 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Format_UptimeMinutes" xml:space="preserve">
     <value>{0}m</value>
   </data>
-  <data name="Guest_Addresses" xml:space="preserve">
-    <value>IP addresses</value>
-  </data>
   <data name="Guest_AddressesNoAgent" xml:space="preserve">
     <value>Address unknown. The VM needs the QEMU guest agent installed and enabled.</value>
   </data>
   <data name="Guest_AddressesNone" xml:space="preserve">
     <value>No addresses.</value>
-  </data>
-  <data name="Guest_AddressesStopped" xml:space="preserve">
-    <value>Shown while the guest is running.</value>
   </data>
   <data name="Guest_Config" xml:space="preserve">
     <value>Configuration</value>
@@ -260,9 +251,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Guest_Template" xml:space="preserve">
     <value>Template</value>
-  </data>
-  <data name="Guest_Usage" xml:space="preserve">
-    <value>Usage</value>
   </data>
   <data name="Node_CpuText" xml:space="preserve">
     <value>{0} · {1} cores · {2} sockets</value>
@@ -429,17 +417,11 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Snapshot_CreateTitle" xml:space="preserve">
     <value>Create snapshot</value>
   </data>
-  <data name="Snapshot_Creating" xml:space="preserve">
-    <value>Create snapshot: {0}</value>
-  </data>
   <data name="Snapshot_DeleteText" xml:space="preserve">
     <value>Delete snapshot "{0}"?</value>
   </data>
   <data name="Snapshot_DeleteTitle" xml:space="preserve">
     <value>Delete snapshot</value>
-  </data>
-  <data name="Snapshot_Deleting" xml:space="preserve">
-    <value>Delete snapshot: {0}</value>
   </data>
   <data name="Snapshot_IncludeRam" xml:space="preserve">
     <value>Include RAM state</value>
@@ -461,9 +443,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Snapshot_RollbackTitle" xml:space="preserve">
     <value>Roll back to snapshot</value>
-  </data>
-  <data name="Snapshot_RollingBack" xml:space="preserve">
-    <value>Roll back to snapshot: {0}</value>
   </data>
   <data name="Status_Paused" xml:space="preserve">
     <value>Paused</value>
@@ -516,6 +495,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="TaskType_qmmove" xml:space="preserve">
     <value>Move disk</value>
   </data>
+  <data name="TaskType_qmpause" xml:space="preserve">
+    <value>VM pause</value>
+  </data>
   <data name="TaskType_qmreboot" xml:space="preserve">
     <value>VM reboot</value>
   </data>
@@ -544,7 +526,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>VM stop</value>
   </data>
   <data name="TaskType_qmsuspend" xml:space="preserve">
-    <value>VM pause</value>
+    <value>VM hibernate</value>
+  </data>
+  <data name="TaskType_qmtemplate" xml:space="preserve">
+    <value>VM convert to template</value>
   </data>
   <data name="TaskType_resize" xml:space="preserve">
     <value>Resize disk</value>
@@ -578,6 +563,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="TaskType_vncshell" xml:space="preserve">
     <value>Shell</value>
+  </data>
+  <data name="TaskType_vzclone" xml:space="preserve">
+    <value>CT clone</value>
   </data>
   <data name="TaskType_vzcreate" xml:space="preserve">
     <value>CT create</value>
@@ -621,14 +609,14 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="TaskType_vzsuspend" xml:space="preserve">
     <value>CT suspend</value>
   </data>
+  <data name="TaskType_vztemplate" xml:space="preserve">
+    <value>CT convert to template</value>
+  </data>
   <data name="Task_Done" xml:space="preserve">
     <value>{0}: done</value>
   </data>
   <data name="Task_FailedTitle" xml:space="preserve">
     <value>Task failed</value>
-  </data>
-  <data name="Task_InProgress" xml:space="preserve">
-    <value>{0} in progress…</value>
   </data>
   <data name="Task_LogEmpty" xml:space="preserve">
     <value>(no log)</value>

@@ -35,6 +35,9 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   "더 보기" 메뉴. 열마다 `TableColumn.Mobile`(Title·Status·Summary·Detail)로 카드 자리를 정하고, 정하지 않으면
   첫 열 = 제목, status·state 열 = 상태 칩, 다음 두 열 = 요약. 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
   `TapOpens`(누르면 바로 열고, 길게 누르면 시트).
+- 휴대폰 메인 화면(`ClusterPage`)·게스트 상세: 서버 작업은 모두 `GuestTasks` 를 거친다(확인 → 그 게스트에만 진행 표시 →
+  결과는 `TaskTracker` 가 알림). 줄을 길게 누르거나 ⋯ 을 누르면 작업 시트(`RowMenu.Command` + `PhoneSheet`). 정렬과 즐겨찾기는
+  서버마다 이 기기에만 저장한다(`guest-list.json`). 검사는 `--target check:phone --mode mobile`.
 - 새 OS 전용 기능은 `Platform/` 에 인터페이스 + OS 별 구현으로 넣고, 화면 코드에서 `OperatingSystem.IsXxx()` 를 직접 쓰지 않는다.
 
 ## 지연 최소화

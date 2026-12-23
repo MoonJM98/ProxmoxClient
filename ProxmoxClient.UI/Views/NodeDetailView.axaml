@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:c="using:ProxmoxClient.UI.Converters"
+             xmlns:v="using:ProxmoxClient.UI.Views.Controls"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.NodeDetailView"
              x:DataType="vm:NodeDetailViewModel">
@@ -14,10 +15,12 @@
 
             <Border Classes="card">
                 <StackPanel Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Classes="dot" Fill="{Binding Node.Status, Converter={x:Static c:Conv.StatusBrush}}" />
+                    <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="headline" Text="{Binding Node.Node}" />
-                    </StackPanel>
+                        <ContentControl Grid.Column="1" Classes="status" Margin="10,0,0,0"
+                                        Content="{Binding Node.Status, Converter={x:Static c:Conv.StatusName}}"
+                                        Foreground="{Binding Node.Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}" />
+                    </Grid>
                     <TextBlock Classes="subtle" Text="{Binding CpuModel}" TextWrapping="Wrap" TextTrimming="None" />
                     <TextBlock Classes="subtle" Text="{Binding Kernel}" TextWrapping="Wrap" TextTrimming="None" />
                     <TextBlock Classes="subtle">
@@ -34,7 +37,7 @@
                             <TextBlock Text="CPU" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding CpuText}" />
                         </Grid>
-                        <ProgressBar Classes="usage" Value="{Binding CpuRatio}" />
+                        <ProgressBar Classes="usage level" Value="{Binding CpuRatio}" />
                     </StackPanel>
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{l:Tr Node_Load}" />
@@ -45,38 +48,32 @@
                             <TextBlock Text="{l:Tr Common_Memory}" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding MemText}" />
                         </Grid>
-                        <ProgressBar Classes="usage" Value="{Binding MemRatio}" />
+                        <ProgressBar Classes="usage level" Value="{Binding MemRatio}" />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{l:Tr Node_Swap}" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding SwapText}" />
                         </Grid>
-                        <ProgressBar Classes="usage" Value="{Binding SwapRatio}" />
+                        <ProgressBar Classes="usage level" Value="{Binding SwapRatio}" />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{l:Tr Node_RootFs}" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding RootFsText}" />
                         </Grid>
-                        <ProgressBar Classes="usage" Value="{Binding RootFsRatio}" />
+                        <ProgressBar Classes="usage level" Value="{Binding RootFsRatio}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <Border Classes="card" Padding="0" IsVisible="{Binding HasNodeManagement}">
-                <Button Classes="row" Command="{Binding OpenNodeManagementCommand}">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Path Classes="icon" Data="{StaticResource IconSettings}" />
-                        <TextBlock Grid.Column="1" Margin="12,0" Text="{l:Tr Node_Manage}" VerticalAlignment="Center" />
-                        <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
-                              Data="{StaticResource IconChevronRight}" />
-                    </Grid>
-                </Button>
+            <Border Classes="card" Padding="0">
+                <ItemsControl ItemsSource="{Binding MenuEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
             </Border>
 
             <TextBlock Classes="section" Text="{l:Tr Node_Guests}" />
             <ItemsControl ItemsSource="{Binding Guests}" Tag="{Binding OpenGuestCommand}"
+                          v:RowMenu.Command="{Binding ShowGuestMenuCommand}"
                           ItemTemplate="{StaticResource GuestRowTemplate}"
                           ItemsPanel="{StaticResource CardListPanel}" />
         </StackPanel>

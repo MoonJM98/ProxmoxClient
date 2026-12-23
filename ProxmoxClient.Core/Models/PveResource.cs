@@ -7,8 +7,12 @@ namespace ProxmoxClient.Core.Models;
 /// </summary>
 public sealed class PveResource : ObservableModel
 {
+    private const int StatusHoldMs = 15_000;
+
     /// <summary>업타임 값을 받은 시각 — 그 뒤 경과 시간을 더해 표시한다.</summary>
     private long _uptimeSampledAtTick = Environment.TickCount64;
+
+    private long _statusHeldUntilTick;
 
     /// <summary>Cluster resource id, e.g. "qemu/100".</summary>
     public string Id
@@ -160,6 +164,20 @@ public sealed class PveResource : ObservableModel
         set => SetField(ref field, value);
     }
 
+    /// <summary>이 게스트에서 진행 중인 작업(없으면 null) — 서버 목록에 없는 값이라 화면이 채운다.</summary>
+    public PveTask? RunningTask
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
+    /// <summary>즐겨찾기 — 이 기기에만 저장한 값이라 화면이 채운다.</summary>
+    public bool IsFavorite
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     /// <summary>Convenience flag: raw status equals "running".</summary>
     public bool IsRunning => string.Equals(Status, "running", StringComparison.OrdinalIgnoreCase);
 
@@ -175,6 +193,16 @@ public sealed class PveResource : ObservableModel
         Status = status;
     }
 
+    /// <summary>
+    ///     직접 읽은 실시간 상태를 넣고, 몇 초 늦는 클러스터 목록이 따라올 때까지 <see cref="CopyFrom" /> 이
+    ///     옛 상태로 되돌리지 않게 한다.
+    /// </summary>
+    public void HoldStatus(string status)
+    {
+        Status = status;
+        _statusHeldUntilTick = Environment.TickCount64 + StatusHoldMs;
+    }
+
     /// <summary>Copies values from a fresh snapshot; each setter notifies only when its value changed.</summary>
     public void CopyFrom(PveResource other)
     {
@@ -183,7 +211,12 @@ public sealed class PveResource : ObservableModel
         VmId = other.VmId;
         Name = other.Name;
         Node = other.Node;
-        Status = other.Status;
+        if (other.Status == Status || Environment.TickCount64 >= _statusHeldUntilTick)
+        {
+            Status = other.Status;
+            _statusHeldUntilTick = 0;
+        }
+
         CpuUsagePercent = other.CpuUsagePercent;
         CpuCount = other.CpuCount;
         MemBytes = other.MemBytes;

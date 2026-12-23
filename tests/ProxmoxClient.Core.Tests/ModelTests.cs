@@ -114,3 +114,21 @@ public class UpidTests
         Assert.Equal(default, task.StartTimeUtc);
     }
 }
+
+public class PveResourceTests
+{
+    [Fact]
+    public void HeldStatusSurvivesLateSnapshotUntilItCatchesUp()
+    {
+        var guest = new PveResource { Status = "running" };
+        guest.HoldStatus("stopped"); // 방금 직접 읽은 실시간 상태
+
+        guest.CopyFrom(new PveResource { Status = "running", MemBytes = 5 }); // 몇 초 늦은 클러스터 목록
+        Assert.Equal("stopped", guest.Status);
+        Assert.Equal(5, guest.MemBytes);
+
+        guest.CopyFrom(new PveResource { Status = "stopped" }); // 목록이 따라왔다
+        guest.CopyFrom(new PveResource { Status = "running" }); // 그 뒤 다시 켜졌다
+        Assert.Equal("running", guest.Status);
+    }
+}

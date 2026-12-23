@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -39,10 +40,9 @@ public static class StatusChip
         return Tone.Neutral;
     }
 
-    public static Border Create(string text, bool full = false, Tone? tone = null)
+    public static Color ColorOf(Tone tone)
     {
-        var shade = tone ?? Classify(text);
-        var color = shade switch
+        return tone switch
         {
             Tone.Ok => Color.Parse("#4EC9B0"),
             Tone.Warn => Color.Parse("#DCDCAA"),
@@ -50,6 +50,23 @@ public static class StatusChip
             Tone.Busy => Color.Parse("#3794FF"),
             _ => Color.Parse("#A0A0A0")
         };
+    }
+
+    public static Tone ToneOf(StatusLevel level)
+    {
+        return level switch
+        {
+            StatusLevel.Good => Tone.Ok,
+            StatusLevel.Busy => Tone.Busy,
+            StatusLevel.Warning => Tone.Warn,
+            StatusLevel.Error => Tone.Error,
+            _ => Tone.Neutral
+        };
+    }
+
+    public static Border Create(string text, bool full = false, Tone? tone = null)
+    {
+        var color = ColorOf(tone ?? Classify(text));
         // "ERROR: 긴 설명" 은 칩에 앞말만(전문은 상세 시트)
         var colon = text.IndexOf(':');
         var shown = full ? text

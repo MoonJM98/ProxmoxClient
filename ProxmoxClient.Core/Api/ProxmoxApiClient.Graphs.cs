@@ -41,8 +41,9 @@ public sealed partial class ProxmoxApiClient
             {
                 TimeUnix = GetLong(item, "time"),
                 Cpu = GetDoubleOrNull(item, "cpu"),
-                Mem = GetDoubleOrNull(item, "mem"),
-                MaxMem = GetDoubleOrNull(item, "maxmem"),
+                // 노드는 메모리 항목 이름이 다르다
+                Mem = GetDoubleOrNull(item, "mem") ?? GetDoubleOrNull(item, "memused"),
+                MaxMem = GetDoubleOrNull(item, "maxmem") ?? GetDoubleOrNull(item, "memtotal"),
                 NetIn = GetDoubleOrNull(item, "netin"),
                 NetOut = GetDoubleOrNull(item, "netout"),
                 DiskRead = GetDoubleOrNull(item, "diskread"),

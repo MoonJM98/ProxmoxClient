@@ -25,14 +25,25 @@ internal static class GuestModule
 
     private static void RegisterFeatures()
     {
-        // "관리" 목록 순서 — 요약은 상세 화면 자체라 뺀다. 하드웨어·리소스처럼 VM·CT 이름이 다른 탭은 종류별로 따로 등록한다.
+        // "관리" 목록 순서. 하드웨어·리소스처럼 VM·CT 이름이 다른 탭은 종류별로 따로 등록한다.
         var order = 0;
         foreach (var tab in GuestTabs.All)
         {
             order += 10;
-            if (tab.Id == "summary") continue;
-
-            if (tab.CtLabelKey is { } ctLabel)
+            if (tab.Id == "summary")
+            {
+                // 휴대폰은 상세 화면이 요약이다 — 거기 없는 그래프만 따로 연다
+                FeatureRegistry.GuestFeatures.Add(new GuestFeature(tab.Id, "Phone_UsageGraph", "IconChart", order,
+                    (session, guest) => new UsageGraphView(timeframe =>
+                        session.Api.GetGuestRrdDataAsync(guest.Node, guest.Kind, guest.VmId, timeframe)),
+                    _ => !PlatformInfo.IsDesktop));
+            }
+            else if (tab.Id == "console")
+            {
+                // 휴대폰은 상세의 콘솔 단추로 바로 연다 — 이 탭도 단추 하나뿐이다
+                Register(tab, tab.LabelKey, order, _ => PlatformInfo.IsDesktop);
+            }
+            else if (tab.CtLabelKey is { } ctLabel)
             {
                 Register(tab, tab.LabelKey, order, guest => guest.Kind == ResourceKind.Qemu);
                 Register(tab, ctLabel, order, guest => guest.Kind == ResourceKind.Lxc);

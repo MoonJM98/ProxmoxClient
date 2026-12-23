@@ -50,7 +50,10 @@ public sealed class ApiParsingTests : IAsyncLifetime
             {"data":{"status":"running","upid":"x","starttime":{{Now}} } }
             """,
         ["/api2/json/nodes/pve1/qemu/100/status/current"] = """{"data":{"status":"running","qmpstatus":"paused"}}""",
-        ["/api2/json/nodes/pve2/lxc/200/status/current"] = """{"data":{"status":"stopped"}}"""
+        ["/api2/json/nodes/pve2/lxc/200/status/current"] = """{"data":{"status":"stopped"}}""",
+        ["/api2/json/nodes/pve1/rrddata?timeframe=hour&cf=AVERAGE"] = $$"""
+            {"data":[{"time":{{Now}},"cpu":0.25,"memused":16000000000,"memtotal":64000000000,"netin":1000.5,"netout":2000}]}
+            """
     };
 
     private TinyHttpsServer _server = null!;
@@ -189,6 +192,17 @@ public sealed class ApiParsingTests : IAsyncLifetime
         // 일시정지 VM 은 status=running·qmpstatus=paused → "paused"
         Assert.Equal("paused", await _client.GetGuestCurrentStatusAsync("pve1", ResourceKind.Qemu, 100));
         Assert.Equal("stopped", await _client.GetGuestCurrentStatusAsync("pve2", ResourceKind.Lxc, 200));
+    }
+
+    [Fact]
+    public async Task NodeGraphReadsNodeMemoryNames()
+    {
+        // 게스트는 mem·maxmem, 노드는 memused·memtotal
+        var sample = Assert.Single(await _client.GetNodeRrdDataAsync("pve1"));
+        Assert.Equal(0.25, sample.Cpu);
+        Assert.Equal(16_000_000_000, sample.Mem);
+        Assert.Equal(64_000_000_000, sample.MaxMem);
+        Assert.Null(sample.DiskRead);
     }
 
     [Fact]

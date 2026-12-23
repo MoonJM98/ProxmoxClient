@@ -14,7 +14,9 @@ def _series(points, base, amp, phase):
 
 @route('GET', r'/nodes/(\w+)/rrddata')
 def node_rrd(m, query, body):
-    return _series(60, 0.18, 0.08, 0.0)
+    # 노드는 메모리 항목 이름이 다르고 디스크 IO 가 없다
+    return [{'time': p['time'], 'cpu': p['cpu'], 'memused': p['mem'], 'memtotal': p['maxmem'], 'netin': p['netin'], 'netout': p['netout']}
+            for p in _series(60, 0.18, 0.08, 0.0)]
 
 @route('GET', r'/nodes/(\w+)/(qemu|lxc)/(\d+)/rrddata')
 def guest_rrd(m, query, body):

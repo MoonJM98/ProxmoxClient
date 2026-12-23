@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:ProxmoxClient.UI.Converters">
 
     <Style Selector="ContentPage">
         <Setter Property="Background" Value="{DynamicResource PageBackgroundBrush}" />
@@ -59,6 +60,11 @@
         <Setter Property="StrokeLineCap" Value="Round" />
         <Setter Property="StrokeJoin" Value="Round" />
         <Setter Property="Stroke" Value="{Binding $parent[TemplatedControl].Foreground}" />
+    </Style>
+    <!-- 즐겨찾기한 별 — 속을 채운다 -->
+    <Style Selector="Path.icon.favorite">
+        <Setter Property="Stroke" Value="#F0B43E" />
+        <Setter Property="Fill" Value="#F0B43E" />
     </Style>
 
     <!-- 사용률 막대 -->
@@ -124,6 +130,43 @@
         <Setter Property="CornerRadius" Value="10" />
     </Style>
 
+    <!-- 많이 차면 색이 바뀌는 사용률 막대(80% 노랑, 90% 빨강) -->
+    <Style Selector="ProgressBar.level">
+        <Setter Property="Foreground" Value="{Binding $self.Value, Converter={x:Static c:Conv.UsageBrush}}" />
+    </Style>
+
+    <!-- 아이콘 아래 글자(휴대폰 전원 단추) — 한 줄에 같은 폭으로 놓는다 -->
+    <Style Selector="Button.tile">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="MinHeight" Value="64" />
+        <Setter Property="Padding" Value="4,8" />
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- 누르면 복사되는 값(IP 주소) -->
+    <Style Selector="Button.copy">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="CornerRadius" Value="10" />
+    </Style>
+
+    <!-- 상태 칩 — 색은 Foreground 로 준다. 바탕·테두리는 같은 색을 옅게(StatusChip 과 같은 모양) -->
+    <Style Selector="ContentControl.status">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Foreground}" CornerRadius="10" Opacity="0.16" />
+                    <Border BorderBrush="{TemplateBinding Foreground}" BorderThickness="1" CornerRadius="10" Opacity="0.45" />
+                    <ContentPresenter Content="{TemplateBinding Content}" Margin="9,3" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
     <!-- 떠 있는 추가 버튼 -->
     <Style Selector="Button.fab">
         <Setter Property="Width" Value="56" />
@@ -167,6 +210,55 @@
         <Setter Property="Background" Value="{StaticResource AccentBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
         <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- 걸린 필터 — 누르면 지워진다. 누름 영역은 RadioButton.chip 처럼 알약보다 크다 -->
+    <Style Selector="Button.chip">
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent">
+                    <Border Background="{StaticResource AccentBrush}" CornerRadius="17" MinHeight="34" Padding="14,0,12,0"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                              VerticalAlignment="Center" FontSize="14" />
+                            <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconX}" />
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- 지금 볼 문제 — 누르면 그 화면을 연다 -->
+    <Style Selector="Button.problem">
+        <Setter Property="Background" Value="{DynamicResource BannerBackgroundBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushErr}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- 하단 탭 아이콘 오른쪽 위의 숫자 -->
+    <Style Selector="Border.badge">
+        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="MinWidth" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Margin" Value="0,-6,-12,0" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.badge > TextBlock">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <!-- 데스크톱 왼쪽 메뉴 -->

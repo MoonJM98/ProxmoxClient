@@ -1,6 +1,10 @@
 <!-- 모바일(Android) — WPF 와 같은 색·모양에 손가락으로 누르기 좋은 크기만 더한다 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <!-- 테마는 이 높이의 가운데에 네모를 그린다 — 키운 칸 높이와 같아야 글자와 나란하다 -->
+        <x:Double x:Key="CheckBoxMinHeight">48</x:Double>
+    </Styles.Resources>
     <Style Selector="TextBox">
         <Setter Property="MinHeight" Value="44" />
     </Style>

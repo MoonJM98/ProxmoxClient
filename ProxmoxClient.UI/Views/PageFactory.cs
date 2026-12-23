@@ -37,6 +37,8 @@ public static class PageFactory
     private static Page Host(Page page, ViewModelBase viewModel)
     {
         page.DataContext = viewModel;
+        // 제목 줄의 단추는 NavigationPage 안에 그려져 페이지의 DataContext 를 물려받지 못한다
+        if (NavigationPage.GetTopCommandBar(page) is { } topBar) topBar.DataContext = viewModel;
         page.NavigatedTo += (_, _) => viewModel.NotifyAppearing();
         page.NavigatedFrom += (_, e) => viewModel.NotifyDisappearing(IsRemoval(e.NavigationType));
         return page;

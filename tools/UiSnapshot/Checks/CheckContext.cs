@@ -44,13 +44,13 @@ public sealed class CheckContext
         while (!condition() && DateTime.UtcNow < end) Pump(50);
     }
 
-    /// <summary>가짜 서버 동작 바꾸기 — 예: "power_fail=100".</summary>
-    public void Fake(string query)
+    /// <summary>가짜 서버 동작 바꾸기 — 예: "power_fail=100". 다른 경로(/__fake/…)면 <paramref name="action" /> 으로.</summary>
+    public void Fake(string query, string action = "set")
     {
         using var http = new HttpClient(new HttpClientHandler
         {
             ServerCertificateCustomValidationCallback = (_, _, _, _) => true
         });
-        http.GetAsync($"https://127.0.0.1:{Port}/__fake/set?{query}").GetAwaiter().GetResult().EnsureSuccessStatusCode();
+        http.GetAsync($"https://127.0.0.1:{Port}/__fake/{action}?{query}").GetAwaiter().GetResult().EnsureSuccessStatusCode();
     }
 }
