@@ -3,10 +3,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
@@ -50,6 +52,8 @@ internal sealed class SftpProfilesEditor : UserControl
     private readonly CheckBox _rememberBox = new();
     private readonly TextBlock _passwordState = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
     private readonly Button _forgetSecret = new();
+    private readonly Button _deleteConnection = new() { Content = Loc.T("Sftp_Delete"), Classes = { "danger" } };
+    private readonly Button _deleteAccount = new() { Content = Loc.T("Sftp_Delete"), Classes = { "danger" } };
     private readonly Button _useConnection = new() { Classes = { "accent" } };
     private readonly Button _keySetup = new();
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -72,6 +76,7 @@ internal sealed class SftpProfilesEditor : UserControl
             new AuthenticationOption(SftpAuthenticationMode.DefaultKeys, Loc.T("Sftp_AuthDefaultKeys")),
             new AuthenticationOption(SftpAuthenticationMode.Certificate, Loc.T("Sftp_AuthCertificate"))
         ];
+        NumericText.Attach(_portBox, NumberRange.Port);
         _authentication.ItemsSource = _authOptions;
         _authentication.SelectedIndex = 0;
 
@@ -130,14 +135,7 @@ internal sealed class SftpProfilesEditor : UserControl
     {
         var add = new Button { Content = Loc.T("Sftp_Add"), Margin = new Thickness(0, 0, 8, 0) };
         add.Click += (_, _) => { _connectionId = Guid.NewGuid(); FillConnection(); };
-        var delete = new Button { Content = Loc.T("Sftp_Delete") };
-        delete.Click += async (_, _) => await RunAsync(async () =>
-        {
-            await _store.DeleteConnectionAsync(_connectionId);
-            _connectionId = Guid.NewGuid();
-            await RefreshAsync();
-            FillConnection();
-        });
+        _deleteConnection.Click += async (_, _) => await RunAsync(DeleteConnectionAsync);
         _connectionList.SelectionChanged += (_, _) =>
         {
             if (_loading || _connectionList.SelectedItem is not SftpConnectionProfile profile) return;
@@ -166,7 +164,7 @@ internal sealed class SftpProfilesEditor : UserControl
                 manage, save
             }
         };
-        return Split(_connectionList, [add, delete], form);
+        return Split(_connectionList, [add, _deleteConnection], form);
     }
 
     private Control AccountsTab()
@@ -178,15 +176,7 @@ internal sealed class SftpProfilesEditor : UserControl
             _accountList.SelectedItem = null;
             FillAccount();
         };
-        var delete = new Button { Content = Loc.T("Sftp_Delete") };
-        delete.Click += async (_, _) => await RunAsync(async () =>
-        {
-            await _store.DeleteAccountAsync(_accountId);
-            _sessionSecrets.Remove(_accountId);
-            _accountId = Guid.NewGuid();
-            await RefreshAsync();
-            FillAccount();
-        });
+        _deleteAccount.Click += async (_, _) => await RunAsync(DeleteAccountAsync);
         _accountList.SelectionChanged += (_, _) =>
         {
             if (_loading || _accountList.SelectedItem is not SftpAccountProfile account) return;
@@ -237,7 +227,7 @@ internal sealed class SftpProfilesEditor : UserControl
                 new WrapPanel { Children = { save, _forgetSecret } }
             }
         };
-        return Split(_accountList, [add, delete], form);
+        return Split(_accountList, [add, _deleteAccount], form);
     }
 
     /// <summary>목록 + 단추 + 입력 칸 — 데스크톱은 나란히(WPF 와 같이), 휴대폰은 위아래로.</summary>
@@ -258,7 +248,7 @@ internal sealed class SftpProfilesEditor : UserControl
             return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         }
 
-        list.Height = 170;
+        list.MaxHeight = 170;
         list.Classes.Add("cards");
         return new ScrollViewer
         {
@@ -299,6 +289,8 @@ internal sealed class SftpProfilesEditor : UserControl
             _tabs.IsEnabled = true;
             _busy = false;
             UpdateUseButton();
+            // 휴대폰은 상태 줄이 화면 아래로 밀려 있을 수 있다
+            if (_status.Text is { Length: > 0 }) Dispatcher.UIThread.Post(_status.BringIntoView, DispatcherPriority.Background);
         }
     }
 
@@ -334,6 +326,7 @@ internal sealed class SftpProfilesEditor : UserControl
             _connectionList.SelectedItem = settings.SftpConnections.GetValueOrDefault(_connectionId);
         }
         finally { _loading = false; }
+        _deleteConnection.IsEnabled = settings.SftpConnections.ContainsKey(_connectionId);
     }
 
     private void FillAccount()
@@ -352,6 +345,43 @@ internal sealed class SftpProfilesEditor : UserControl
             UpdateAuthenticationControls(account);
         }
         finally { _loading = false; }
+        _deleteAccount.IsEnabled = _settings.SftpAccounts.ContainsKey(_accountId);
+    }
+
+    private async Task DeleteConnectionAsync()
+    {
+        var profile = _settings.SftpConnections[_connectionId];
+        var text = Loc.T("Mb_SftpDeleteConnection", profile.Name, profile.Host);
+        if (_settings.GuestFileConnections.Values.Count(c => c.SftpProfileId == profile.Id) is var guests and > 0)
+            text += "\n\n" + Loc.T("Mb_SftpDeleteConnectionGuests", guests);
+        if (!await ConfirmDeleteAsync(text)) return;
+
+        await _store.DeleteConnectionAsync(profile.Id);
+        _connectionId = Guid.NewGuid();
+        await RefreshAsync();
+        FillConnection();
+    }
+
+    private async Task DeleteAccountAsync()
+    {
+        var account = _settings.SftpAccounts[_accountId];
+        // 저장소도 막지만, 지울 수 없는 것을 먼저 묻지 않게
+        if (_settings.SftpConnections.Values.Any(c => c.AccountId == account.Id))
+            throw new InvalidOperationException("Sftp_AccountInUse");
+        var remembered = GuestSecrets.Read(account.SecretTarget) is not null;
+        if (!await ConfirmDeleteAsync(Loc.T(remembered ? "Mb_SftpDeleteAccountSecret" : "Mb_SftpDeleteAccount", account.Name, account.UserName)))
+            return;
+
+        await _store.DeleteAccountAsync(account.Id);
+        _sessionSecrets.Remove(account.Id);
+        _accountId = Guid.NewGuid();
+        await RefreshAsync();
+        FillAccount();
+    }
+
+    private static Task<bool> ConfirmDeleteAsync(string text)
+    {
+        return AppServices.Dialogs.ConfirmAsync(Loc.T("FirewallWindow_M08"), text, Loc.T("Sftp_Delete"), true);
     }
 
     private void SelectAuthentication(SftpAuthenticationMode mode)

@@ -64,6 +64,7 @@ public partial class DialogLayer : UserControl
         _dialogs = DataContext as DialogService ?? AppServices.Dialogs;
         _dialogs.PropertyChanged += OnDialogsChanged;
         _dialogs.Notices.CollectionChanged += OnNoticesChanged;
+        ShowNotices();
         Layers.Add(this);
         Assign(_dialogs);
     }
@@ -89,7 +90,14 @@ public partial class DialogLayer : UserControl
 
     private void OnNoticesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        ShowNotices();
         if (e.NewItems is [Notice notice] && IsLatest) Announce($"{notice.Title}. {notice.Message}");
+    }
+
+    /// <summary>휴대폰은 자리가 좁아 가장 최근 것 하나만 — 닫으면 그 앞의 것이 보인다.</summary>
+    private void ShowNotices()
+    {
+        NoticeHost.ItemsSource = PlatformInfo.IsDesktop ? _dialogs.Notices : _dialogs.Notices.TakeLast(1).ToList();
     }
 
     /// <summary>가장 최근에 쓴 창의 층인가.</summary>
@@ -185,17 +193,29 @@ public partial class DialogLayer : UserControl
         }
     }
 
+    /// <summary>휴대폰에서 남는 알림이 차지하는 높이가 바뀌었다(없으면 0) — 셸이 그만큼 화면을 줄인다.</summary>
+    public event Action<double>? NoticeSpaceChanged;
+
     /// <summary>
-    ///     남는 알림 자리 — 데스크톱은 상태 표시줄 위 오른쪽, 휴대폰은 하단 탭 위 가득(토스트는 그 위로 비킨다).
+    ///     남는 알림 자리 — 데스크톱은 상태 표시줄 위 오른쪽. 휴대폰은 화면 맨 아래에 자리를 따로 낸다 —
+    ///     닫을 때까지 남으므로 아래쪽 입력 칸·단추를 덮으면 쓸 수 없다. 토스트는 그 위로 비킨다.
     /// </summary>
     private void PlaceNotices()
     {
         var safe = _safeArea;
         var desktop = PlatformInfo.IsDesktop;
         NoticeHost.HorizontalAlignment = desktop ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        NoticeHost.Margin = new Thickness(16 + safe.Left, 0, 16 + safe.Right, (desktop ? 44 : 72) + safe.Bottom);
-        var lift = desktop || NoticeHost.Bounds.Height < 1 ? 0 : NoticeHost.Bounds.Height + 32;
-        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom + lift);
+        NoticeHost.Margin = new Thickness(16 + safe.Left, 0, 16 + safe.Right, (desktop ? 44 : 8) + safe.Bottom);
+        var space = desktop || !NoticeHost.IsVisible || NoticeHost.Bounds.Height < 1 ? 0 : NoticeHost.Bounds.Height + 8;
+        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom + space);
+        NoticeSpaceChanged?.Invoke(space);
+    }
+
+    /// <summary>키보드가 떠 있는 동안은 자리가 없다 — 입력하는 칸을 두고 알림을 잠시 감춘다(내려가면 다시 보인다).</summary>
+    public void OnKeyboardChanged(bool open)
+    {
+        NoticeHost.IsVisible = !open;
+        PlaceNotices();
     }
 
     /// <summary>입력을 잃을 것이 없는 시트는 바깥(어두운 곳)을 눌러도 닫는다.</summary>

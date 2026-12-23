@@ -42,11 +42,11 @@ internal static partial class CtEditors
             Fields =
             [
                 new FormField { Key = "memory", LabelKey = "HwEd_MemoryMiB", Required = true,
-                    Initial = ctx.Get("memory") is { Length: > 0 } m ? m : "512",
+                    Initial = ctx.Get("memory") is { Length: > 0 } m ? m : "512", Number = new NumberRange(16, Step: 32),
                     Hint = host is null ? null : UiText.T("HostLimit_Memory", host.MemTotalBytes / MiB,
                         Math.Max(host.MemTotalBytes - host.MemUsedBytes, 0) / MiB) },
                 new FormField { Key = "swap", LabelKey = "Ct_SwapMiB", Required = true,
-                    Initial = ctx.Get("swap") is { Length: > 0 } s ? s : "512" }
+                    Initial = ctx.Get("swap") is { Length: > 0 } s ? s : "512", Number = new NumberRange(0, Step: 32) }
             ],
             Validate = values => int.TryParse(V(values, "memory"), out var m) && m >= 16
                                  && int.TryParse(V(values, "swap"), out var s) && s >= 0
@@ -69,11 +69,14 @@ internal static partial class CtEditors
             Fields =
             [
                 new FormField { Key = "cores", LabelKey = "Ct_Cores", Initial = ctx.Get("cores"),
+                    Number = new NumberRange(1, 8192),
                     Hint = host is null ? UiText.T("Ct_CoresHint") : UiText.T("Gs_CtCoresHint", host.CpuCores) },
                 new FormField { Key = "cpulimit", LabelKey = "HwEd_CpuLimit", Advanced = true,
-                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint") },
+                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint"),
+                    Number = new NumberRange(0, 8192, Decimals: true) },
                 new FormField { Key = "cpuunits", LabelKey = "HwEd_CpuUnits", Advanced = true,
-                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint") }
+                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint"),
+                    Number = new NumberRange(8, 500_000) }
             ],
             Validate = values =>
             {
@@ -110,9 +113,9 @@ internal static partial class CtEditors
                 new FormField { Key = "path", LabelKey = "Ct_DevicePath", Initial = dev.Get("path"), Required = true,
                     Hint = UiText.T("Ct_DevicePathHint") },
                 new FormField { Key = "uid", LabelKey = "Ct_DeviceUid", Advanced = true, Initial = dev.Get("uid"),
-                    Hint = UiText.T("Ct_DefaultZero") },
+                    Hint = UiText.T("Ct_DefaultZero"), Number = new NumberRange(0) },
                 new FormField { Key = "gid", LabelKey = "Ct_DeviceGid", Advanced = true, Initial = dev.Get("gid"),
-                    Hint = UiText.T("Ct_DefaultZero") },
+                    Hint = UiText.T("Ct_DefaultZero"), Number = new NumberRange(0) },
                 new FormField { Key = "mode", LabelKey = "Ct_DeviceMode", Advanced = true, Initial = dev.Get("mode"),
                     Hint = UiText.T("Ct_DeviceModeHint") },
                 new FormField { Key = "deny-write", LabelKey = "HwEd_ReadOnly", Kind = FormFieldKind.Bool,

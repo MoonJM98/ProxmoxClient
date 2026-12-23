@@ -37,11 +37,11 @@ internal static partial class OptionEditors
                 return
                 [
                     new FormField { Key = "order", LabelKey = "Startup_Order", Initial = p.Get("order"),
-                        Hint = UiText.T("Startup_OrderHint") },
+                        Hint = UiText.T("Startup_OrderHint"), Number = new NumberRange(0) },
                     new FormField { Key = "up", LabelKey = "Startup_Up", Initial = p.Get("up"),
-                        Hint = UiText.T("Startup_DefaultHint") },
+                        Hint = UiText.T("Startup_DefaultHint"), Number = new NumberRange(0) },
                     new FormField { Key = "down", LabelKey = "Startup_Down", Initial = p.Get("down"),
-                        Hint = UiText.T("Startup_DefaultHint") }
+                        Hint = UiText.T("Startup_DefaultHint"), Number = new NumberRange(0) }
                 ];
             },
             Validate = values => new[] { "order", "up", "down" }.All(k => IsNonNegativeIntOrEmpty(V(values, k)))

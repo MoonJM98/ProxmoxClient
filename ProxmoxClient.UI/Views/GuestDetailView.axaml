@@ -182,6 +182,22 @@
             <Button Classes="wide" Classes.accent="{Binding Guest.IsRunning}" Content="{l:Tr Console_Open}" Command="{Binding OpenConsoleCommand}"
                     IsVisible="{Binding CanOpenConsole}" v:IconAssist.Icon="{StaticResource IconMonitor}" />
 
+            <!-- 메모 -->
+            <StackPanel Spacing="8" IsVisible="{Binding HasNote}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section" Text="{l:Tr NodeTab_Notes}" VerticalAlignment="Center" Margin="4,0" />
+                    <Button Grid.Column="1" Classes="icon" Content="{l:Tr Action_Edit}" Command="{Binding EditNoteCommand}"
+                            IsVisible="{Binding CanEditNote}" v:IconAssist.Icon="{StaticResource IconPencil}" />
+                </Grid>
+                <Border Classes="card">
+                    <StackPanel>
+                        <v:MarkdownView Text="{Binding Note}" />
+                        <Button Classes="link" HorizontalAlignment="Left" Margin="-8,6,0,-6" MinHeight="40" Content="{l:Tr Common_More}"
+                                Command="{Binding ShowWholeNoteCommand}" IsVisible="{Binding HasMoreNote}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
             <!-- 스냅숏 -->
             <StackPanel Spacing="8" IsVisible="{Binding !Guest.IsTemplate}">
                 <Grid ColumnDefinitions="*,Auto">

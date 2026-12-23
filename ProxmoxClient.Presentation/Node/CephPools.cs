@@ -13,7 +13,8 @@ internal static class CephPools
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "pool_name", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "percent_used", HeaderKey = "CephTab_UsedPercent", Width = 90, Format = TableFormats.Percent, Mobile = MobileColumn.Summary },
+        new() { Key = "percent_used", HeaderKey = "CephTab_UsedPercent", Width = 90, Format = TableFormats.Percent, Mobile = MobileColumn.Summary,
+            MobileText = CardText.Named("percent_used", "NodeDisks_Used", TableFormats.Percent) },
         new() { Key = "bytes_used", HeaderKey = "NodeDisks_Used", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "_copies", HeaderKey = "St_PoolCopies", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "_pgs", HeaderKey = "CephTab_PgNum", Width = 80 },

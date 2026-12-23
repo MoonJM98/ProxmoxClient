@@ -35,6 +35,8 @@ internal static class FirewallTabs
 
         public string? EmptyLabelKey { get; init; }
 
+        public NumberRange? Number { get; init; }
+
         /// <summary>
         ///     설정이 없을 때 서버가 쓰는 값(웹 UI FirewallOptions.js 와 같다). 실제 PVE 는 설정한 키만 돌려주므로
         ///     (아무것도 안 바꾼 서버는 digest 뿐) 이 값이 없으면 칸이 비어 보인다.
@@ -94,7 +96,7 @@ internal static class FirewallTabs
         new()
         {
             Key = "nf_conntrack_max", LabelKey = "DcFirewall_ConntrackMax", Input = OptionInput.Text,
-            EmptyLabelKey = "DcOptions_Default"
+            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(32768)
         }
     ];
 
@@ -280,7 +282,8 @@ internal static class FirewallTabs
             Choices = option.Choices,
             // 설정이 없으면 서버가 실제로 쓰는 값으로 시작한다(기본값이 켜짐인 칸을 꺼짐으로 보이면 그대로 확인만 해도 꺼진다)
             Initial = current.Length > 0 ? current : option.Default ?? (option.Input == OptionInput.Bool ? "0" : current),
-            Hint = option.EmptyLabelKey is null ? null : Loc.T(option.EmptyLabelKey)
+            Hint = option.EmptyLabelKey is null ? null : Loc.T(option.EmptyLabelKey),
+            Number = option.Number
         };
         return await SubmitAsync(owner, Loc.T(option.LabelKey), [field],
             values =>

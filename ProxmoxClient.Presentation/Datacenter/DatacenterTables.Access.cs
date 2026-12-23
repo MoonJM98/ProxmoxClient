@@ -10,7 +10,8 @@ internal static partial class DatacenterTables
     private static readonly IReadOnlyList<TableColumn> UserColumns =
     [
         new() { Key = "userid", HeaderKey = "Table_UserId", Width = 130 },
-        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
+        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status,
+            MobileText = CardText.Expired },
         new() { Key = "keys", HeaderKey = "Table_Tfa", Width = 80, Format = TfaState.InUse, Blank = _ => UiText.T("Sec_NotUsed") },
         TfaState.LockColumn,
         new() { Key = "expire", HeaderKey = "Table_Expires", Width = 120, Format = TableFormats.EpochMinutes, HideWhenEmpty = true },
@@ -32,26 +33,28 @@ internal static partial class DatacenterTables
     [
         new() { Key = "roleid", HeaderKey = "Table_Name", Width = 160 },
         new() { Key = "special", HeaderKey = "Table_BuiltIn", Width = 70, Format = TableFormats.Flag },
-        new() { Key = "privs", HeaderKey = "Table_Privileges", Width = 0, Format = SpacedList }
+        new() { Key = "privs", HeaderKey = "Table_Privileges", Width = 0, Format = SpacedList, MobileText = CardText.Privileges }
     ];
 
     /// <summary>게스트 창의 권한 탭도 같은 열을 쓴다.</summary>
     internal static readonly IReadOnlyList<TableColumn> AclColumns =
     [
-        new() { Key = "path", HeaderKey = "Table_Path", Width = 200 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80,
-            Format = type => UiText.T(type switch { "group" => "DcTab_Groups", "token" => "DcTokens_Button", _ => "DcTab_Users" }) },
-        new() { Key = "ugid", HeaderKey = "Table_UserOrGroup", Width = 180, Mobile = MobileColumn.Summary },
-        new() { Key = "roleid", HeaderKey = "Table_Role", Width = 0, Mobile = MobileColumn.Summary },
-        new() { Key = "propagate", HeaderKey = "Table_Propagate", Width = 70, Format = TableFormats.Flag }
+        new() { Key = "path", HeaderKey = "Table_Path", Width = 200, Mobile = MobileColumn.Summary },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Mobile = MobileColumn.Summary,
+            Format = type => UiText.T(type switch { "group" => "Mb_AclGroup", "token" => "Main_AuthToken", _ => "Mb_AclUser" }) },
+        new() { Key = "ugid", HeaderKey = "Table_UserOrGroup", Width = 180, Mobile = MobileColumn.Title },
+        new() { Key = "roleid", HeaderKey = "Table_Role", Width = 0, Mobile = MobileColumn.Chip, MobileText = CardText.Role },
+        new() { Key = "propagate", HeaderKey = "Table_Propagate", Width = 70, Format = TableFormats.Flag,
+            Mobile = MobileColumn.Summary, MobileText = CardText.AclPropagate }
     ];
 
     private static readonly IReadOnlyList<TableColumn> RealmColumns =
     [
         new() { Key = "realm", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
-        new() { Key = "tfa", HeaderKey = "Table_Tfa", Width = 90, Format = TfaState.TypeName },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Mobile = MobileColumn.Summary, MobileText = CardText.RealmKind },
+        new() { Key = "tfa", HeaderKey = "Table_Tfa", Width = 90, Format = TfaState.TypeName, Mobile = MobileColumn.Summary,
+            MobileText = CardText.RealmTfa },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> PoolColumns =

@@ -242,6 +242,28 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
 
+    <!-- 글자만 있는 여닫기 단추(자세히) — 안의 화살표가 펼친 방향을 가리킨다 -->
+    <Style Selector="ToggleButton.link">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0,4" />
+        <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.link /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.link:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.link:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushText}" />
+    </Style>
+    <Style Selector="ToggleButton.link Path.icon">
+        <Setter Property="Data" Value="{DynamicResource IconChevronRight}" />
+    </Style>
+    <Style Selector="ToggleButton.link:checked Path.icon">
+        <Setter Property="Data" Value="{DynamicResource IconChevronDown}" />
+    </Style>
+
     <!-- 하단 탭 아이콘 오른쪽 위의 숫자 -->
     <Style Selector="Border.badge">
         <Setter Property="Background" Value="{StaticResource AccentBrush}" />

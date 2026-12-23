@@ -61,6 +61,7 @@ public sealed class OptionEditDialog : FormSheet
 
             default:
                 _text = new TextBox { Text = currentValue };
+                if (option.Number is { } number) NumericText.Attach(_text, number);
                 AddLabeled(label, _text);
                 break;
         }
@@ -139,9 +140,10 @@ public sealed class OptionEditDialog : FormSheet
 
     protected override bool Check()
     {
-        if (_boot is null || _boot.Picked.Any()) return true;
+        if (_option.Number?.Problem(Value()) is { } problem) Error.Text = problem;
+        else if (_boot is not null && !_boot.Picked.Any()) Error.Text = Loc.T("BootOrder_NeedOne");
+        else return true;
 
-        Error.Text = Loc.T("BootOrder_NeedOne");
         return false;
     }
 

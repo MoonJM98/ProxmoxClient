@@ -653,7 +653,7 @@ public partial class GuestFilesPanel : UserControl
             Padding = new Thickness(8, 4), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"),
             BorderThickness = new Thickness(0, 1, 0, 0), Child = bottomDock
         };
-        _status.Text = Loc.T("GuestFiles_DropHint");
+        _status.Text = Loc.T(PlatformInfo.IsTouch ? "Mb_FilesUploadHint" : "GuestFiles_DropHint");
 
         var guidancePanel = new StackPanel
         {

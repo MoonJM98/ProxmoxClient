@@ -81,6 +81,12 @@ public static class GuestNavigator
         return page;
     }
 
+    /// <summary>설정 하나만 고친다(휴대폰 상세의 메모) — 옵션 탭과 같은 창·같은 저장이다. 취소하면 null.</summary>
+    public static Task<string?> EditOptionAsync(ServerSession session, PveResource guest, string key)
+    {
+        return GuestOptionsTab(session, guest, GuestOptions.All).EditAsync(key);
+    }
+
     /// <summary>게스트를 지우면 그 게스트의 화면(휴대폰은 아래에 깔린 상세까지)에서 나온다.</summary>
     private static void LeaveWhenDeleted(Control view, ServerSession session, PveResource guest)
     {

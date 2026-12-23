@@ -4,6 +4,7 @@
              xmlns:shared="using:ProxmoxClient.UI.Views.Shared"
              xmlns:s="using:ProxmoxClient.UI.Services"
              xmlns:c="using:ProxmoxClient.UI.Converters"
+             xmlns:v="using:ProxmoxClient.UI.Views.Controls"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.Datacenter.ClusterSummaryView"
              x:DataType="dc:ClusterSummaryViewModel">
@@ -58,6 +59,17 @@
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <Ellipse Classes="dot" Fill="{x:Static c:Conv.OkBrush}" />
                             <TextBlock Text="{l:Tr Tables_NoProblems}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card" IsVisible="{Binding HasMemo}">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="FormSection" Margin="0" Text="{l:Tr NodeTab_Notes}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="link" Margin="0,-12,-8,-12" Content="{l:Tr Common_More}"
+                                        Command="{Binding OpenTabCommand}" CommandParameter="notes" IsVisible="{Binding HasMoreMemo}" />
+                            </Grid>
+                            <v:MarkdownView Text="{Binding Memo}" />
                         </StackPanel>
                     </Border>
 

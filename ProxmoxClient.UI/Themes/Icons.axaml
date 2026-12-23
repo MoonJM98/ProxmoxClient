@@ -14,7 +14,8 @@
     <StreamGeometry x:Key="IconResume">M0,0 M24,24 M5,5 V19 M10,5 L20,12 L10,19 Z</StreamGeometry>
     <StreamGeometry x:Key="IconSquare">M0,0 M24,24 M6,4 H18 A2,2 0 0 1 20,6 V18 A2,2 0 0 1 18,20 H6 A2,2 0 0 1 4,18 V6 A2,2 0 0 1 6,4 Z</StreamGeometry>
     <StreamGeometry x:Key="IconPower">M0,0 M24,24 M12,2 V12 M18.4,6.6 A9,9 0 1 1 5.63,6.64</StreamGeometry>
-    <StreamGeometry x:Key="IconRotate">M0,0 M24,24 M21,12 A9,9 0 1 1 12,3 C14.52,3 16.93,4 18.74,5.74 L21,8 M21,3 V8 H16</StreamGeometry>
+    <!-- 가운데 막대 — 화살표만 있으면 새로 고침(IconRefresh)과 헷갈린다 -->
+    <StreamGeometry x:Key="IconRotate">M0,0 M24,24 M21,12 A9,9 0 1 1 12,3 C14.52,3 16.93,4 18.74,5.74 L21,8 M21,3 V8 H16 M12,8 V13</StreamGeometry>
     <StreamGeometry x:Key="IconMoon">M0,0 M24,24 M12,3 A6,6 0 0 0 21,12 A9,9 0 1 1 12,3 Z</StreamGeometry>
     <StreamGeometry x:Key="IconBox">M0,0 M24,24 M21,8 A2,2 0 0 0 20,6.27 L13,2.27 A2,2 0 0 0 11,2.27 L4,6.27 A2,2 0 0 0 3,8 V16 A2,2 0 0 0 4,17.73 L11,21.73 A2,2 0 0 0 13,21.73 L20,17.73 A2,2 0 0 0 21,16 Z M3.3,7 L12,12 L20.7,7 M12,22 V12</StreamGeometry>
     <StreamGeometry x:Key="IconChevronDown">M0,0 M24,24 M6,9 L12,15 L18,9</StreamGeometry>
@@ -35,6 +36,7 @@
     <StreamGeometry x:Key="IconArrowDown">M0,0 M24,24 M12,5 V19 M19,12 L12,19 L5,12</StreamGeometry>
     <StreamGeometry x:Key="IconUndo">M0,0 M24,24 M3,7 V13 H9 M21,17 A9,9 0 0 0 6,10.3 L3,13</StreamGeometry>
     <StreamGeometry x:Key="IconSwitch">M0,0 M24,24 M8,3 L4,7 L8,11 M4,7 H20 M16,21 L20,17 L16,13 M20,17 H4</StreamGeometry>
+    <StreamGeometry x:Key="IconUser">M0,0 M24,24 M19,21 V19 A4,4 0 0 0 15,15 H9 A4,4 0 0 0 5,19 V21 M16,7 A4,4 0 1 1 8,7 A4,4 0 1 1 16,7 Z</StreamGeometry>
     <StreamGeometry x:Key="IconLogIn">M0,0 M24,24 M15,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H15 M10,17 L15,12 L10,7 M15,12 H3</StreamGeometry>
     <StreamGeometry x:Key="IconLogOut">M0,0 M24,24 M9,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H9 M16,17 L21,12 L16,7 M21,12 H9</StreamGeometry>
     <StreamGeometry x:Key="IconRefresh">M0,0 M24,24 M3,12 A9,9 0 0 1 12,3 A9.75,9.75 0 0 1 18.74,5.74 L21,8 M21,3 V8 H16 M21,12 A9,9 0 0 1 12,21 A9.75,9.75 0 0 1 5.26,18.26 L3,16 M8,16 H3 V21</StreamGeometry>

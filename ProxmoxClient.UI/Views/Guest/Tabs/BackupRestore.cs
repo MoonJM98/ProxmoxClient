@@ -74,7 +74,7 @@ internal static partial class BackupRestore
             ..Value(backup, "verification") == "failed" ? new[] { VerifyWarning() } : [],
             new FormField
             {
-                Key = "vmid", LabelKey = "BackupList_TargetId", Required = true, Initial = target?.ToString() ?? string.Empty,
+                Key = "vmid", LabelKey = "BackupList_TargetId", Required = true, Initial = target?.ToString() ?? string.Empty, Number = NumberRange.VmId,
                 Hint = originalFree ? Loc.T("Guest2_RestoreIdFree", original)
                     : guests.TryGetValue(original, out var existing) ? Loc.T("Guest2_RestoreIdNew", original, existing.Name)
                     : null
@@ -283,7 +283,7 @@ internal static partial class BackupRestore
             };
         yield return new FormField
         {
-            Key = "bwlimit", LabelKey = "BackupList_BwLimit", Hint = Loc.T("BackupList_BwLimitHint"), Advanced = true
+            Key = "bwlimit", LabelKey = "BackupList_BwLimit", Hint = Loc.T("BackupList_BwLimitHint"), Advanced = true, Number = new NumberRange(0)
         };
         if (!isVm)
             yield return new FormField

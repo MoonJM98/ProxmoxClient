@@ -42,6 +42,7 @@ public sealed class AppSettingsPage : UserControl
     private readonly SettingsTabs _tabs;
     private readonly Button _save;
     private readonly Button _close;
+    private readonly Border _footer;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private AppSettings _current;
 
@@ -87,14 +88,14 @@ public sealed class AppSettingsPage : UserControl
         buttons.Children.Add(_save);
         buttons.Children.Add(_close);
 
-        var footer = new Border
+        _footer = new Border
         {
             Classes = { "DialogFooter" },
             Child = new DockPanel { Children = { buttons, _status } }
         };
-        DockPanel.SetDock(footer, Dock.Bottom);
+        DockPanel.SetDock(_footer, Dock.Bottom);
 
-        Content = new DockPanel { Children = { footer, _tabs } };
+        Content = new DockPanel { Children = { _footer, _tabs } };
     }
 
     private Control BuildGeneral()
@@ -202,7 +203,7 @@ public sealed class AppSettingsPage : UserControl
 
     private void OnTabChanged(int index)
     {
-        _save.IsVisible = _close.IsVisible = index != 2; // SFTP 탭은 편집기가 스스로 저장하고 닫는다
+        _footer.IsVisible = index != 2; // SFTP 탭은 편집기가 스스로 저장하고 닫는다
         SetStatus(null);
         if (index == 1 && _console is null) _ = LoadConsoleAsync();
     }

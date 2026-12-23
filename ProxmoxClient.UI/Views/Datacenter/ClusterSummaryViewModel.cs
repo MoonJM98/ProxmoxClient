@@ -61,6 +61,15 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasError), nameof(IsLoading))]
     public partial string? ErrorMessage { get; private set; }
 
+    /// <summary>메모의 앞 세 줄 — 나머지는 [더 보기]로 메모 탭에서.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMemo))]
+    public partial string Memo { get; private set; } = string.Empty;
+
+    [ObservableProperty] public partial bool HasMoreMemo { get; private set; }
+
+    public bool HasMemo => Memo.Length > 0;
+
     public bool HasProblems => Problems.Count > 0;
 
     public bool HasError => ErrorMessage is not null;
@@ -72,7 +81,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     public void Start()
     {
         _refresher.Start();
-        _ = _refresher.RefreshNowAsync();
+        _ = RefreshAsync();
     }
 
     public void Stop()
@@ -82,7 +91,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
 
     public Task RefreshAsync()
     {
-        return _refresher.RefreshNowAsync();
+        return Task.WhenAll(_refresher.RefreshNowAsync(), LoadMemoAsync());
     }
 
     [RelayCommand]
@@ -128,6 +137,16 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     private void OpenTab(string id)
     {
         _openTab(id);
+    }
+
+    /// <summary>메모는 자주 바뀌지 않는다 — 화면을 열 때와 새로 고칠 때만 읽는다.</summary>
+    private async Task LoadMemoAsync()
+    {
+        if (await OrNull(_session.Api.Cluster.GetOptionsAsync()) is not { } options) return;
+
+        var memo = options.GetValueOrDefault("description", string.Empty).Trim();
+        Memo = Markdown.Preview(memo, 3);
+        HasMoreMemo = Memo != memo;
     }
 
     private async Task LoadAsync()
@@ -282,7 +301,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     }
 
     /// <summary>권한이 없거나 잠깐 실패한 부분은 비워 두고 나머지를 보인다.</summary>
-    private static async Task<IReadOnlyList<T>?> OrNull<T>(Task<IReadOnlyList<T>> request)
+    private static async Task<T?> OrNull<T>(Task<T> request) where T : class
     {
         try
         {

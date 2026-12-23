@@ -56,6 +56,8 @@ public static class DatacenterNavigator
         tabs.GroupKey = "Tables_GroupStatus";
         tabs.Add("summary", "GuestTab_Summary", "IconList", audit,
             () => new ClusterSummaryView(new ClusterSummaryViewModel(session, openTab)));
+        tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.Cluster.GetOptionsAsync(),
+            changes => api.Cluster.UpdateOptionsAsync(FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
         tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api,
             (row, _) => ResourceOpener.Open(session, row),
             ClusterBulkActions.Create(api, permissions)));

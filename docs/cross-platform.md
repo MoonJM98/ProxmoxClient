@@ -34,12 +34,20 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 - 휴대폰 목록(`TableTab`): 카드에는 한눈에 볼 것만(제목 · 상태 칩 · 요약 한 줄 · ›). 카드를 누르면 아래에서 상세 시트
   (`RowDetailSheet`)가 올라와 표의 모든 열(빈 값은 —)과 표에 없는 서버 필드까지 보이고, 항목 작업(편집·지우기 등)은
   시트의 큰 단추로 한다(지우기는 빨간 글자로 맨 아래). 위 단추 줄에는 항목을 고르지 않는 작업(추가 등)만, 둘을 넘으면
-  "더 보기" 메뉴. 열마다 `TableColumn.Mobile`(Title·Status·Summary·Detail)로 카드 자리를 정하고, 정하지 않으면
-  첫 열 = 제목, status·state 열 = 상태 칩, 다음 두 열 = 요약. 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
+  "더 보기" 메뉴. 열마다 `TableColumn.Mobile`(Title·Status·Chip·Summary·Detail)로 카드 자리를 정하고, 정하지 않으면
+  첫 열 = 제목, status·state 열 = 상태 칩, 다음 두 열 = 요약. 카드에는 열 이름이 없으므로 숫자나 서버 값만으로 뜻을
+  모르는 열은 `TableColumn.MobileText` 로 풀어 쓴다(`CardText`). 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
   `TapOpens`(누르면 바로 열고, 길게 누르면 시트).
 - 휴대폰 메인 화면(`ClusterPage`)·게스트 상세: 서버 작업은 모두 `GuestTasks` 를 거친다(확인 → 그 게스트에만 진행 표시 →
   결과는 `TaskTracker` 가 알림). 줄을 길게 누르거나 ⋯ 을 누르면 작업 시트(`RowMenu.Command` + `PhoneSheet`). 정렬과 즐겨찾기는
   서버마다 이 기기에만 저장한다(`guest-list.json`). 검사는 `--target check:phone --mode mobile`.
+- 하위 화면 제목은 '기능 · 대상'(`스냅숏 · 100 web-01`, `요약 · pve1`, `권한 · root@pam`) — 좁은 화면에서 잘려도 어느 화면인지는 남는다.
+- 닫을 때까지 남는 알림(작업 실패 등): 데스크톱은 오른쪽 아래에 겹쳐 보이고, 휴대폰은 맨 아래에 하나씩 자리를 내어 화면을
+  그만큼 줄인다(아래쪽 입력 칸을 가리지 않게). 키보드가 떠 있는 동안은 감춘다(`DialogLayer.PlaceNotices`).
+- 기기마다 다른 안내: 키 뒤에 `_Mobile`(휴대폰)·`_Mac` 을 붙인 문구가 있으면 `L.T` 가 그것을 먼저 쓴다. 단축키 글은
+  XAML 에서 `{l:Keys Ctrl+1}` 로 적는다(맥은 ⌘).
+- 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·
+  굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다.
 - 새 OS 전용 기능은 `Platform/` 에 인터페이스 + OS 별 구현으로 넣고, 화면 코드에서 `OperatingSystem.IsXxx()` 를 직접 쓰지 않는다.
 
 ## 지연 최소화

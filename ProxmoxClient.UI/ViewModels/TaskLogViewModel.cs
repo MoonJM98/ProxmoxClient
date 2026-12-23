@@ -2,9 +2,11 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -30,8 +32,32 @@ public sealed partial class TaskLogViewModel : ViewModelBase
 
     public override string Title => TaskTypes.Describe(TaskItem);
 
-    /// <summary>노드 · 사용자 · 시작 시각.</summary>
-    public string Summary => string.Join(" · ", TaskItem.Node, TaskItem.User, Format.LocalTime(TaskItem.StartTimeUtc));
+    /// <summary>노드 · 사용자.</summary>
+    public string Summary => $"{TaskItem.Node} · {TaskItem.User}";
+
+    /// <summary>"시작 14:01:02 · 끝 14:03:12" — 진행 중이면 시작만. 날짜는 오늘(끝은 시작한 날)이 아닐 때만 적는다.</summary>
+    public string Times
+    {
+        get
+        {
+            var start = L.T("Mb_TaskStart", Clock(TaskItem.StartTimeUtc, DateTime.UtcNow));
+            return TaskItem.EndTimeUtc is { } end ? $"{start} · {L.T("Mb_TaskEnd", Clock(end, TaskItem.StartTimeUtc))}" : start;
+        }
+    }
+
+    private static string Clock(DateTime time, DateTime known)
+    {
+        var text = TimeFormatter.Full(time);
+        return time.ToLocalTime().Date == known.ToLocalTime().Date ? text[^8..] : text;
+    }
+
+    /// <summary>접어 둔 것 — 서버의 기록·스크립트와 맞춰 볼 때 쓰는 값.</summary>
+    public IReadOnlyList<ConfigEntry> Details => new (string LabelKey, string? Value)[]
+        {
+            ("Mb_TaskType", TaskItem.Type), ("Mb_TaskTarget", TaskItem.Id), ("Mb_TaskPid", TaskItem.Pid?.ToString()),
+            ("Main_AuthToken", TaskItem.TokenName)
+        }
+        .Where(row => !string.IsNullOrEmpty(row.Value)).Select(row => new ConfigEntry(L.T(row.LabelKey), row.Value!)).ToList();
 
     /// <summary>걸린 시간(진행 중이면 지금까지).</summary>
     public string Elapsed => TableFormats.FormatUptime(
@@ -69,6 +95,12 @@ public sealed partial class TaskLogViewModel : ViewModelBase
 
         _refresher.Dispose();
         _lifetime.Cancel();
+    }
+
+    [RelayCommand]
+    private Task CopyUpid()
+    {
+        return ClipboardHelper.SetTextAsync(TaskItem.Upid);
     }
 
     /// <summary>진행 중인 작업을 멈춘다 — 만들다 만 것이 서버에 남을 수 있어 먼저 묻는다.</summary>
@@ -112,6 +144,7 @@ public sealed partial class TaskLogViewModel : ViewModelBase
             }
 
             OnPropertyChanged(nameof(Elapsed));
+            OnPropertyChanged(nameof(Times));
 
             if (!TaskItem.IsRunning) _refresher.Stop();
         }

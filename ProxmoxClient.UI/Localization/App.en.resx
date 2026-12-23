@@ -1169,7 +1169,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>Select the server to delete from the list.</value>
   </data>
     <data name="ServerManagerWindow_M05" xml:space="preserve">
-    <value>Delete the server '{0}'?</value>
+    <value>Delete the server '{0}'? Its saved password is deleted too.</value>
   </data>
     <data name="ServerManagerWindow_M06" xml:space="preserve">
     <value>Deleted: {0}</value>
@@ -1178,7 +1178,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>Connected - use the toolbar buttons to copy and paste (Ctrl+C is passed to the shell)</value>
   </data>
     <data name="TerminalWindow_M02" xml:space="preserve">
-    <value>Select the text with the mouse first.</value>
+    <value>Select the text to copy first — drag, or press and hold.</value>
   </data>
     <data name="TerminalWindow_M03" xml:space="preserve">
     <value>The selected text was copied.</value>
@@ -2349,7 +2349,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Show S.M.A.R.T.</value>
   </data>
   <data name="NodeDisks_SmartTitle" xml:space="preserve">
-    <value>{0} S.M.A.R.T. data</value>
+    <value>S.M.A.R.T. data · {0}</value>
   </data>
   <data name="NodeDisks_SmartHint" xml:space="preserve">
     <value>Health values reported by the disk.</value>
@@ -3078,7 +3078,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>API tokens</value>
   </data>
   <data name="DcTokens_Title" xml:space="preserve">
-    <value>API tokens of {0}</value>
+    <value>API tokens · {0}</value>
   </data>
   <data name="DcTokens_Hint" xml:space="preserve">
     <value>Tokens for API access as this user. With privilege separation, the token needs its own permissions.</value>
@@ -3233,7 +3233,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Subnets</value>
   </data>
   <data name="DcSdn_SubnetsTitle" xml:space="preserve">
-    <value>{0} subnets</value>
+    <value>Subnets · {0}</value>
   </data>
   <data name="DcSdn_SubnetsHint" xml:space="preserve">
     <value>Address ranges of this VNet.</value>
@@ -3860,7 +3860,7 @@ Continue?</value>
     <value>Generated config</value>
   </data>
   <data name="CloudInit_DumpTitle" xml:space="preserve">
-    <value>VM {0} generated Cloud-Init config</value>
+    <value>Generated Cloud-Init config · VM {0}</value>
   </data>
   <data name="CloudInit_DumpUser" xml:space="preserve">
     <value>User</value>
@@ -3917,7 +3917,7 @@ Continue?</value>
     <value>Package versions</value>
   </data>
   <data name="NodeApt_VersionsTitle" xml:space="preserve">
-    <value>{0} package versions</value>
+    <value>Package versions · {0}</value>
   </data>
   <data name="NodeApt_VersionsHint" xml:space="preserve">
     <value>Installed versions of key Proxmox packages.</value>
@@ -4036,7 +4036,7 @@ HA will recover guests again if a node fails.</value>
     <value>Allocations</value>
   </data>
   <data name="DcSdn_IpamStatusTitle" xml:space="preserve">
-    <value>IPAM {0} allocations</value>
+    <value>IPAM allocations · {0}</value>
   </data>
   <data name="DcSdn_IpamStatusHint" xml:space="preserve">
     <value>Addresses handed out by the PVE IPAM.</value>
@@ -4414,7 +4414,7 @@ HA will recover guests again if a node fails.</value>
     <value>Entries</value>
   </data>
   <data name="SdnRoute_EntriesTitle" xml:space="preserve">
-    <value>Prefix list {0} entries</value>
+    <value>Prefix list entries · {0}</value>
   </data>
   <data name="SdnRoute_EntriesHint" xml:space="preserve">
     <value>Checked in order; the first match decides permit or deny.</value>
@@ -4929,7 +4929,7 @@ Add one to set the user, password and network.</value>
     <value>Guest files - browse folders, download and upload (drag and drop)</value>
   </data>
   <data name="GuestFiles_Upload" xml:space="preserve">
-    <value>Upload (you can also drag files here)</value>
+    <value>Upload</value>
   </data>
   <data name="GuestFiles_Download" xml:space="preserve">
     <value>Download (folders as tar)</value>
@@ -6863,7 +6863,7 @@ Overwrite them?</value>
     <value>Effective privileges per path (including groups, roles and propagation)</value>
   </data>
   <data name="DcUsers_PermissionsTitle" xml:space="preserve">
-    <value>Permissions - {0}</value>
+    <value>Permissions · {0}</value>
   </data>
   <data name="DcUsers_TfaUnlocked" xml:space="preserve">
     <value>Unlocked TFA for {0}.</value>
@@ -7631,7 +7631,7 @@ Overwrite them?</value>
     <value>Schedule Simulator</value>
   </data>
   <data name="DcBackup_SimulateTitle" xml:space="preserve">
-    <value>Next runs - {0}</value>
+    <value>Next runs · {0}</value>
   </data>
   <data name="DcBackup_SimulateHint" xml:space="preserve">
     <value>The next 10 run times computed by the server</value>
@@ -7845,7 +7845,7 @@ Overwrite them?</value>
   <data name="Sftp_PasswordHint" xml:space="preserve"><value>Leave blank to use the saved password.</value></data>
   <data name="Sftp_Remember" xml:space="preserve"><value>Remember password (secure storage on this device)</value></data>
   <data name="Sftp_BadPort" xml:space="preserve"><value>Port must be a number between 1 and 65535.</value></data>
-  <data name="Sftp_PasswordLong" xml:space="preserve"><value>Password exceeds the Windows credential size limit.</value></data>
+  <data name="Sftp_PasswordLong" xml:space="preserve"><value>The password is too long for this device's secure storage (up to 1280 characters).</value></data>
   <data name="Sftp_AuthFailed" xml:space="preserve"><value>SFTP authentication failed — enter your password again.</value></data>
   <data name="Sftp_HostKey" xml:space="preserve"><value>SFTP host key verification</value></data>
   <data name="Sftp_TrustKey" xml:space="preserve"><value>Trust the SSH host key for {0}?
@@ -7911,7 +7911,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="Sftp_KeyPrompt" xml:space="preserve"><value>SFTP key passphrase</value></data>
   <data name="Sftp_PassphraseFor" xml:space="preserve"><value>Private key passphrase for {0} — {1}</value></data>
   <data name="Sftp_KeyAuthFailed" xml:space="preserve"><value>SFTP key authentication failed. Check the passphrase and the server's authorized key or certificate settings.</value></data>
-  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>The key passphrase exceeds the Windows credential size limit.</value></data>
+  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>The key passphrase is too long for this device's secure storage (up to 1280 characters).</value></data>
   <data name="Sftp_KeyFilter" xml:space="preserve"><value>Private key files|id_*;*.pem;*.key|All files|*.*</value></data>
   <data name="Sftp_CertificateFilter" xml:space="preserve"><value>OpenSSH certificates|*-cert.pub;*.pub|All files|*.*</value></data>
   <data name="Sftp_KeyPathRequired" xml:space="preserve"><value>Select a private key file.</value></data>
@@ -7935,11 +7935,11 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="SshSetup_TargetUser" xml:space="preserve"><value>the SFTP target user</value></data>
   <data name="SshSetup_CopyCommand" xml:space="preserve"><value>Copy authorized_keys registration command</value></data>
   <data name="SshSetup_PasteCommandHint" xml:space="preserve"><value>The copy button copies a single-line command with the same registration behavior as the script above. Paste it into the server console and press Enter. added means a new key was registered; already means it was present. The actual authorized_keys path follows.</value></data>
-  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>The file is named authorized_keys. Register the key in the target user's home; do not use sudo to run this in another user's home. Permissions are set to 700 for .ssh and 600 for authorized_keys. Keep the private key on this PC; register only the public key on the server. This command is for Linux · Unix. If the server uses a different AuthorizedKeysFile path, use that location.</value></data>
+  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>The file is named authorized_keys. Register the key in the target user's home; do not use sudo to run this in another user's home. Permissions are set to 700 for .ssh and 600 for authorized_keys. Keep the private key on this device; register only the public key on the server. This command is for Linux · Unix. If the server uses a different AuthorizedKeysFile path, use that location.</value></data>
   <data name="SshSetup_CertificateRegistration" xml:space="preserve"><value>For certificate authentication, send the public key for {0} to your CA to issue an OpenSSH user certificate. Configure the issued certificate and its matching private key in the account profile.</value></data>
   <data name="SshSetup_CertificateNote" xml:space="preserve"><value>The server must trust the issuing CA. An administrator can configure the CA public key file with TrustedUserCAKeys in sshd_config, or register the CA public key with the cert-authority option in the target user's authorized_keys. The certificate's user principal must also be allowed. Registering an ordinary user public key alone does not configure certificate authentication. A newly generated key needs a separately issued certificate.</value></data>
   <data name="SshSetup_OpenDocs" xml:space="preserve"><value>Open OpenSSH registration documentation</value></data>
-  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>If you have no key, generate a private key and a .pub public key file on this PC. Existing files are never overwritten. The generated key path is returned to the account editor; apply it with the account's Save button.</value></data>
+  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>If you have no key, generate a private key and a .pub public key file on this device. Existing files are never overwritten. The generated key path is returned to the account editor; apply it with the account's Save button.</value></data>
   <data name="SshSetup_KeyType" xml:space="preserve"><value>Key type</value></data>
   <data name="SshSetup_Rsa3072" xml:space="preserve"><value>RSA 3072 (optional passphrase)</value></data>
   <data name="SshSetup_Ed25519" xml:space="preserve"><value>Ed25519 (unencrypted key)</value></data>
@@ -7947,7 +7947,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="SshSetup_NewPath" xml:space="preserve"><value>New private key location</value></data>
   <data name="SshSetup_NewPassphrase" xml:space="preserve"><value>New private key passphrase (optional)</value></data>
   <data name="SshSetup_ConfirmPassphrase" xml:space="preserve"><value>Confirm passphrase</value></data>
-  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>The passphrase encrypts the private key file. Leave blank to create an unencrypted key. Choose whether to remember it in the account editor's Windows credential option.</value></data>
+  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>The passphrase encrypts the private key file. Leave blank to create an unencrypted key. Choose whether to remember it in the account editor.</value></data>
   <data name="SshSetup_Comment" xml:space="preserve"><value>Public key comment</value></data>
   <data name="SshSetup_Generate" xml:space="preserve"><value>Generate private and public keys</value></data>
   <data name="SshSetup_Working" xml:space="preserve"><value>Working…</value></data>
@@ -8043,7 +8043,7 @@ Accept only if you have verified this change with the server administrator. Trus
     <value>Open ports: {0}</value>
   </data>
   <data name="Remote_NoOpenPorts" xml:space="preserve">
-    <value>No SSH, SMB or FTP port is open or reachable from this PC</value>
+    <value>No SSH, SMB or FTP port is open or reachable from this device</value>
   </data>
   <data name="Remote_NoAddress" xml:space="preserve">
     <value>Guest IP unknown (VMs need the guest agent; containers need PVE 8.1 or later)</value>

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -10,6 +9,7 @@ using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
@@ -33,7 +33,7 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _pool = ValueText();
     private readonly TagList _tags = new() { Wraps = true };
     private readonly TextBlock _noTags = new() { Text = "-" };
-    private readonly SelectableTextBlock _notes = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly MarkdownView _notes = new();
     private readonly TextBlock _backup = ValueText();
     private readonly ProgressBar _cpuBar = Meter();
     private readonly ProgressBar _memBar = Meter();
@@ -159,7 +159,8 @@ public sealed class SummaryTab : UserControl
                 Children =
                 {
                     Editable("description", "Guest2_NotesEdit", Section("NodeTab_Notes")),
-                    new ScrollViewer { MaxHeight = 170, Content = _notes }
+                    // 휴대폰은 화면 전체가 스크롤된다 — 그 안에 또 스크롤을 두지 않는다
+                    PlatformInfo.IsDesktop ? new ScrollViewer { MaxHeight = 170, Content = _notes } : _notes
                 }
             }
         };
@@ -288,14 +289,13 @@ public sealed class SummaryTab : UserControl
         try
         {
             var config = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token);
-            // 설치 스크립트가 넣는 HTML 은 글자만 남기고, 태그만 있던 줄은 줄인다(웹 UI 는 HTML 로 그린다)
-            var notes = Regex.Replace(config.Effective.GetValueOrDefault("description", ""), "<[^>]*>", "").Trim();
-            _notes.Text = notes.Length > 0 ? Regex.Replace(notes, @"\n\s*\n", "\n\n") : Loc.T("Guest2_NoNotes");
-            _notes.Opacity = notes.Length > 0 ? 1 : 0.6;
+            _notes.Text = config.Effective.GetValueOrDefault("description");
+            _notes.Hint = Loc.T("Guest2_NoNotes");
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {
-            _notes.Text = Loc.T("MainViewModel_M07", ex.Message);
+            _notes.Text = null;
+            _notes.Hint = Loc.T("MainViewModel_M07", ex.Message);
         }
         catch (OperationCanceledException)
         {

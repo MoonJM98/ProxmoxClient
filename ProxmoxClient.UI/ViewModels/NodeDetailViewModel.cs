@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -56,7 +57,7 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
     private MenuEntry Group(string menuKey, IReadOnlyList<TableAction> actions)
     {
         return new MenuEntry(L.T(menuKey), NodeActions.MenuIcon(menuKey), new AsyncRelayCommand(() =>
-            PhoneSheet.ChooseAsync($"{Node.Node} · {L.T(menuKey)}", actions.OrderBy(action => action.IsDanger)
+            PhoneSheet.ChooseAsync($"{L.T(menuKey)} · {Node.Node}", actions.OrderBy(action => action.IsDanger)
                 .Select(action => PhoneSheet.Action(L.T(action.LabelKey), action.IconKey, () => NodeActions.RunAsync(action), danger: action.IsDanger))
                 .ToList())));
     }
@@ -72,7 +73,7 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
     [RelayCommand]
     private Task OpenGraph()
     {
-        return AppServices.Navigator.PushViewAsync($"{Node.Node} · {L.T("Phone_UsageGraph")}",
+        return AppServices.Navigator.PushViewAsync($"{L.T("Phone_UsageGraph")} · {Node.Node}",
             new UsageGraphView(async (timeframe, cf) =>
                 new UsageHistory(timeframe, await Session.Api.GetNodeRrdDataAsync(Node.Node, timeframe, cf))));
     }

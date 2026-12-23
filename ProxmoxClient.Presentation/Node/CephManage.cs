@@ -24,8 +24,9 @@ internal static class CephManage
     private static readonly IReadOnlyList<TableColumn> FsColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "metadata_pool", HeaderKey = "CephTab_MetadataPool", Width = 160 },
-        new() { Key = "data_pool", HeaderKey = "CephTab_DataPool", Width = 0 }
+        new() { Key = "metadata_pool", HeaderKey = "CephTab_MetadataPool", Width = 160,
+            MobileText = CardText.Named("metadata_pool", "CephTab_MetadataPool") },
+        new() { Key = "data_pool", HeaderKey = "CephTab_DataPool", Width = 0, MobileText = CardText.Named("data_pool", "CephTab_DataPool") }
     ];
 
     public static IReadOnlyList<TableAction> OsdLifecycle(ProxmoxApiClient api, string node)
@@ -147,7 +148,8 @@ internal static class CephManage
                     Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("CephTab_CreateFs"),
                     [
                         new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Initial = "cephfs" },
-                        new FormField { Key = "pg_num", LabelKey = "CephTab_PgNum", Initial = "128" },
+                        new FormField { Key = "pg_num", LabelKey = "CephTab_PgNum", Initial = "128",
+                            Number = new NumberRange(8, 32768) },
                         new FormField
                         {
                             Key = "add-storage", LabelKey = "NodeDisks_AddStorage", Kind = FormFieldKind.Bool,

@@ -15,7 +15,7 @@ internal static class MappingActions
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0 },
+        new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0, MobileText = CardText.Mapping },
         new() { Key = "description", HeaderKey = "Table_Description", Width = 200 }
     ];
 

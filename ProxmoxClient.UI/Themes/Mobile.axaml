@@ -34,8 +34,10 @@
     <Style Selector="ListBoxItem">
         <Setter Property="MinHeight" Value="40" />
     </Style>
-    <Style Selector="ComboBoxItem">
+    <Style Selector="MenuItem, ComboBoxItem">
         <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector="ComboBoxItem">
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 </Styles>

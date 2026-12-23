@@ -29,7 +29,8 @@ internal static partial class CtNetwork
         new() { Key = "address", HeaderKey = "Table_Address", Width = 0, Mobile = MobileColumn.Summary },
         new() { Key = "gateway", HeaderKey = "CtNet_Gateway", Width = 80 },
         new() { Key = "mtu", HeaderKey = "HwEd_Mtu", Width = 50 },
-        new() { Key = "link_down", HeaderKey = "HwEd_Disconnect", Width = 70, Format = TableFormats.Flag }
+        new() { Key = "link_down", HeaderKey = "HwEd_Disconnect", Width = 70, Format = TableFormats.Flag,
+            Mobile = MobileColumn.Chip, MobileText = row => row["link_down"] is "1" ? Loc.T("Main2_Lost") : string.Empty }
     ];
 
     [GeneratedRegex(@"^net(\d+)$")]
@@ -150,7 +151,7 @@ internal static partial class CtNetwork
                     Required = true, Choices = bridges,
                     Initial = key is null ? bridges.FirstOrDefault().Value ?? "" : net.Get("bridge") },
                 new FormField { Key = "tag", LabelKey = "GuestSettingsWindow_21", Initial = net.Get("tag"),
-                    Hint = Loc.T("HwEd_NoVlan"), Number = new NumberRange(1, 4094) },
+                    Hint = Loc.T("HwEd_NoVlan"), Number = NumberRange.Vlan },
                 new FormField { Key = "firewall", LabelKey = "FirewallWindow_01", Kind = FormFieldKind.Bool,
                     Initial = key is null || net.IsOn("firewall") ? "1" : "0" },
                 ..OptionEditors.IpFields(net, "Guest2_NoIpHint"),

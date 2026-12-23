@@ -14,6 +14,7 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// </summary>
 internal static partial class SdnActions
 {
+    private const int MaxVni = 16_777_215;
 
     [GeneratedRegex("^[a-z][a-z0-9]{0,6}[a-z0-9]$")]
     private static partial Regex SdnIdPattern();
@@ -108,9 +109,10 @@ internal static partial class SdnActions
     {
         string V(string key, string fallback = "") =>
             config is null ? fallback : config.TryGetValue(key, out var v) ? v : string.Empty;
-        FormField Text(string key, string labelKey, bool required = false, string? hint = null, bool adv = false) =>
+        FormField Text(string key, string labelKey, bool required = false, string? hint = null, bool adv = false,
+            NumberRange? number = null) =>
             new() { Key = key, LabelKey = labelKey, Required = required, Initial = V(key), Trim = true,
-                Hint = hint is null ? null : UiText.T(hint), Advanced = adv };
+                Hint = hint is null ? null : UiText.T(hint), Advanced = adv, Number = number };
         FormField Flag(string key, string labelKey, bool adv = true) =>
             new() { Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = V(key) is "1" ? "1" : "0",
                 Advanced = adv };
@@ -132,7 +134,7 @@ internal static partial class SdnActions
             case "qinq":
                 fields.Add(new FormField { Key = "bridge", LabelKey = "DcSdn_Bridge", Required = true,
                     Initial = V("bridge", "vmbr0"), Trim = true });
-                fields.Add(Text("tag", "DcSdn_ServiceVlan", true));
+                fields.Add(Text("tag", "DcSdn_ServiceVlan", true, number: NumberRange.Vlan));
                 fields.Add(new FormField { Key = "vlan-protocol", LabelKey = "DcSdn_VlanProtocol",
                     Kind = FormFieldKind.Choice, Initial = V("vlan-protocol"),
                     Choices = [("", "802.1q"), ("802.1ad", "802.1ad")] });
@@ -146,7 +148,7 @@ internal static partial class SdnActions
                     .Select(c => (Value(c, "controller"), Value(c, "controller"))).ToList();
                 fields.Add(new FormField { Key = "controller", LabelKey = "DcSdn_Controller",
                     Kind = FormFieldKind.Choice, Choices = controllers, Required = true, Initial = V("controller") });
-                fields.Add(Text("vrf-vxlan", "DcSdn_VrfVxlan", true));
+                fields.Add(Text("vrf-vxlan", "DcSdn_VrfVxlan", true, number: new NumberRange(1, MaxVni)));
                 fields.Add(new FormField { Key = "exitnodes", LabelKey = "DcSdn_ExitNodes",
                     Kind = FormFieldKind.MultiChoice, Choices = nodes, Initial = V("exitnodes") });
                 fields.Add(new FormField { Key = "exitnodes-primary", LabelKey = "DcSdn_ExitPrimary",
@@ -162,7 +164,7 @@ internal static partial class SdnActions
 
         fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Kind = FormFieldKind.MultiChoice,
             Choices = nodes, Initial = V("nodes"), Hint = UiText.T("StorageHint_Nodes") });
-        fields.Add(Text("mtu", "NodeNetwork_Mtu", hint: "DcSdn_MtuHint"));
+        fields.Add(Text("mtu", "NodeNetwork_Mtu", hint: "DcSdn_MtuHint", number: new NumberRange(68, 65535)));
         fields.AddRange(await DnsFieldsAsync(api, V));
         return fields;
     }
@@ -248,7 +250,7 @@ internal static partial class SdnActions
                 Required = true, Initial = V("zone") },
             new FormField { Key = "alias", LabelKey = "DcSdn_Alias", Initial = V("alias") },
             new FormField { Key = "tag", LabelKey = "DcSdn_Tag", Initial = V("tag"), Trim = true,
-                Hint = UiText.T("DcSdn_TagHint") },
+                Hint = UiText.T("DcSdn_TagHint"), Number = new NumberRange(1, MaxVni) },
             new FormField { Key = "vlanaware", LabelKey = "NodeNetwork_VlanAware", Kind = FormFieldKind.Bool,
                 Initial = V("vlanaware") is "1" ? "1" : "0" },
             new FormField { Key = "isolate-ports", LabelKey = "DcSdn_IsolatePorts", Kind = FormFieldKind.Bool,

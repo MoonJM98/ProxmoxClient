@@ -89,7 +89,7 @@ internal static class NetworkActions
             {
                 Key = "vlan-raw-device", LabelKey = "NodeNetwork_VlanRawDevice", Initial = Initial("vlan-raw-device")
             });
-            fields.Add(new FormField { Key = "vlan-id", LabelKey = "NodeNetwork_VlanId", Initial = Initial("vlan-id") });
+            fields.Add(new FormField { Key = "vlan-id", LabelKey = "NodeNetwork_VlanId", Initial = Initial("vlan-id"), Number = NumberRange.Vlan });
         }
         else if (type == "bond")
         {
@@ -101,7 +101,7 @@ internal static class NetworkActions
             });
         }
 
-        fields.Add(new FormField { Key = "mtu", LabelKey = "NodeNetwork_Mtu", Initial = Initial("mtu") });
+        fields.Add(new FormField { Key = "mtu", LabelKey = "NodeNetwork_Mtu", Initial = Initial("mtu"), Number = new NumberRange(1280, 65520) });
         fields.Add(new FormField { Key = "comments", LabelKey = "Table_Comment", Initial = Initial("comments") });
         fields.Add(new FormField
         {

@@ -182,7 +182,7 @@ public sealed partial class MainViewModel
         try
         {
             var config = await Session.Api.GetGuestConfigAsync(guest.Node, guest.Kind, guest.VmId);
-            note = config.GetValueOrDefault("description")?.Trim() ?? string.Empty;
+            note = Markdown.Plain(config.GetValueOrDefault("description", string.Empty));
         }
         catch (Exception ex) when (IsTransientError(ex))
         {
@@ -243,9 +243,10 @@ public sealed partial class MainViewModel
         if (SelectedGuest is not { } guest || FindGuestFeature(id, guest) is not { } feature) return Task.CompletedTask;
 
         var view = feature.Create(Session, guest);
-        var title = $"{guest.VmId} · {guest.Name}";
         // 관리 창은 안에서 탭을 옮겨 다니므로 처음 연 탭의 이름을 제목에 넣지 않는다
-        return AppServices.Navigator.PushViewAsync(view is NavWindow ? title : $"{title} · {L.T(feature.LabelKey)}", view);
+        return AppServices.Navigator.PushViewAsync(view is NavWindow
+            ? GuestTasks.Title(guest)
+            : $"{L.T(feature.LabelKey)} · {guest.VmId} {guest.Name}", view);
     }
 
     private bool HasGuestTab(string id)

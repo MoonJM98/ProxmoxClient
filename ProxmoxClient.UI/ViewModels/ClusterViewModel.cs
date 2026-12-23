@@ -54,6 +54,13 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
             : Task.CompletedTask;
     }
 
+    /// <summary>내 암호·2단계 인증·API 토큰·권한.</summary>
+    [RelayCommand]
+    private Task OpenAccount()
+    {
+        return Views.Main.AccountButton.ShowSheetAsync(Session);
+    }
+
     [RelayCommand]
     private async Task RunClusterFeature(ClusterFeature feature)
     {

@@ -30,6 +30,7 @@ public partial class AppShell : UserControl
         // 최상위가 셸 전체에 또 여백을 주면 두 번 띄워진다
         TopLevel.SetAutoSafeAreaPadding(this, false);
         AddHandler(GotFocusEvent, OnFocusChanged, RoutingStrategies.Bubble);
+        Overlay.NoticeSpaceChanged += space => Host.Margin = new Thickness(0, 0, 0, space);
         AppServices.Navigator.Attach(_navigation);
         Host.Page = _navigation;
     }
@@ -130,6 +131,7 @@ public partial class AppShell : UserControl
     {
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
+        Overlay.OnKeyboardChanged(inset > 0);
         if (inset > 0) RevealFocused();
     }
 

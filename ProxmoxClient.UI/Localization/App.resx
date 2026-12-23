@@ -1528,7 +1528,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
         <comment>ServerManagerWindow.cs · 메시지</comment>
   </data>
     <data name="ServerManagerWindow_M05" xml:space="preserve">
-    <value>서버 '{0}'을(를) 삭제할까요?</value>
+    <value>서버 '{0}'을(를) 삭제할까요? 저장된 비밀번호도 함께 지워집니다.</value>
         <comment>ServerManagerWindow.cs · 메시지</comment>
   </data>
     <data name="ServerManagerWindow_M06" xml:space="preserve">
@@ -1540,7 +1540,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
         <comment>TerminalWindow.cs · 메시지</comment>
   </data>
     <data name="TerminalWindow_M02" xml:space="preserve">
-    <value>복사할 텍스트를 먼저 마우스로 선택하세요.</value>
+    <value>복사할 글자를 먼저 고르세요. 끌거나 길게 눌러 고릅니다.</value>
         <comment>TerminalWindow.cs · 메시지</comment>
   </data>
     <data name="TerminalWindow_M03" xml:space="preserve">
@@ -3094,7 +3094,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_SmartTitle" xml:space="preserve">
-    <value>{0} S.M.A.R.T. 정보</value>
+    <value>S.M.A.R.T. 정보 · {0}</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_SmartHint" xml:space="preserve">
@@ -4064,7 +4064,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTokens_Title" xml:space="preserve">
-    <value>{0}의 API 토큰</value>
+    <value>API 토큰 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTokens_Hint" xml:space="preserve">
@@ -4268,7 +4268,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcSdn_SubnetsTitle" xml:space="preserve">
-    <value>{0} 서브넷</value>
+    <value>서브넷 · {0}</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcSdn_SubnetsHint" xml:space="preserve">
@@ -5035,7 +5035,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>생성된 설정 보기</value>
   </data>
   <data name="CloudInit_DumpTitle" xml:space="preserve">
-    <value>VM {0} Cloud-Init 생성 설정</value>
+    <value>Cloud-Init 생성 설정 · VM {0}</value>
   </data>
   <data name="CloudInit_DumpUser" xml:space="preserve">
     <value>사용자</value>
@@ -5092,7 +5092,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>패키지 버전</value>
   </data>
   <data name="NodeApt_VersionsTitle" xml:space="preserve">
-    <value>{0} 패키지 버전</value>
+    <value>패키지 버전 · {0}</value>
   </data>
   <data name="NodeApt_VersionsHint" xml:space="preserve">
     <value>설치된 주요 Proxmox 패키지 버전입니다.</value>
@@ -5211,7 +5211,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>주소 현황</value>
   </data>
   <data name="DcSdn_IpamStatusTitle" xml:space="preserve">
-    <value>IPAM {0} 주소 현황</value>
+    <value>IPAM 주소 현황 · {0}</value>
   </data>
   <data name="DcSdn_IpamStatusHint" xml:space="preserve">
     <value>PVE IPAM 이 나눠 준 주소입니다.</value>
@@ -5589,7 +5589,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>항목</value>
   </data>
   <data name="SdnRoute_EntriesTitle" xml:space="preserve">
-    <value>접두사 목록 {0} 항목</value>
+    <value>접두사 목록 항목 · {0}</value>
   </data>
   <data name="SdnRoute_EntriesHint" xml:space="preserve">
     <value>순서대로 검사해 처음 맞는 항목의 허용·거부를 따릅니다.</value>
@@ -6104,7 +6104,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>게스트 파일 보기 - 폴더 탐색, 내려받기·올리기(끌어다 놓기)</value>
   </data>
   <data name="GuestFiles_Upload" xml:space="preserve">
-    <value>올리기(파일을 끌어다 놓아도 됩니다)</value>
+    <value>올리기</value>
   </data>
   <data name="GuestFiles_Download" xml:space="preserve">
     <value>내려받기(폴더는 tar)</value>
@@ -6211,7 +6211,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>파일 패널이 아직 연결되지 않았습니다.</value>
   </data>
   <data name="GuestFiles_LocalOverwrite" xml:space="preserve">
-    <value>PC 에 같은 이름이 있거나 서로 겹칩니다: {0} (모두 {1}개)
+    <value>이 기기에 같은 이름이 있거나 서로 겹칩니다: {0} (모두 {1}개)
 덮어쓸까요?</value>
   </data>
   <data name="MainWindow_TaskLogHint" xml:space="preserve">
@@ -6337,7 +6337,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>TfaRegistration</comment>
   </data>
   <data name="DcTfa_AddRecovery" xml:space="preserve">
-    <value>복구 코드 만들기</value>
+    <value>복구 키 만들기</value>
     <comment>TfaRegistration</comment>
   </data>
   <data name="DcTfa_SecretTitle" xml:space="preserve">
@@ -6361,11 +6361,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>TfaRegistration</comment>
   </data>
   <data name="DcTfa_RecoveryTitle" xml:space="preserve">
-    <value>복구 코드</value>
+    <value>복구 키</value>
     <comment>TfaRegistration</comment>
   </data>
   <data name="DcTfa_RecoveryText" xml:space="preserve">
-    <value>아래 복구 코드는 지금 한 번만 볼 수 있습니다. 안전한 곳에 보관하세요. 각 코드는 한 번씩만 쓸 수 있습니다.
+    <value>아래 복구 키는 지금 한 번만 볼 수 있습니다. 안전한 곳에 보관하세요. 각 키는 한 번씩만 쓸 수 있습니다.
 
 {0}</value>
     <comment>TfaRegistration</comment>
@@ -8638,7 +8638,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_PermissionsTitle" xml:space="preserve">
-    <value>권한 - {0}</value>
+    <value>권한 · {0}</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_TfaUnlocked" xml:space="preserve">
@@ -9658,7 +9658,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter</comment>
   </data>
   <data name="DcBackup_SimulateTitle" xml:space="preserve">
-    <value>다음 실행 시각 - {0}</value>
+    <value>다음 실행 시각 · {0}</value>
     <comment>Views/Datacenter</comment>
   </data>
   <data name="DcBackup_SimulateHint" xml:space="preserve">
@@ -9941,7 +9941,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="Sftp_PasswordHint" xml:space="preserve"><value>저장된 비밀번호를 사용하려면 비워 두세요.</value></data>
   <data name="Sftp_Remember" xml:space="preserve"><value>비밀번호 기억 (이 기기의 안전한 저장소)</value></data>
   <data name="Sftp_BadPort" xml:space="preserve"><value>포트는 1~65535 사이의 숫자여야 합니다.</value></data>
-  <data name="Sftp_PasswordLong" xml:space="preserve"><value>비밀번호가 Windows 자격 증명 저장 한도를 초과합니다.</value></data>
+  <data name="Sftp_PasswordLong" xml:space="preserve"><value>비밀번호가 너무 길어 이 기기의 안전한 저장소에 넣을 수 없습니다(1280자까지).</value></data>
   <data name="Sftp_AuthFailed" xml:space="preserve"><value>SFTP 인증 실패 — 비밀번호를 다시 입력하세요.</value></data>
   <data name="Sftp_HostKey" xml:space="preserve"><value>SFTP 서버 키 확인</value></data>
   <data name="Sftp_TrustKey" xml:space="preserve"><value>{0} 서버의 SSH 키를 신뢰하시겠습니까?
@@ -9989,7 +9989,7 @@ SHA256:{1}
   <data name="Sftp_Authentication" xml:space="preserve"><value>인증 방식</value></data>
   <data name="Sftp_AuthPassword" xml:space="preserve"><value>비밀번호</value></data>
   <data name="Sftp_AuthPrivateKey" xml:space="preserve"><value>개인 키 파일</value></data>
-  <data name="Sftp_AuthDefaultKeys" xml:space="preserve"><value>이 PC의 기본 .ssh 키</value></data>
+  <data name="Sftp_AuthDefaultKeys" xml:space="preserve"><value>이 기기의 기본 .ssh 키</value></data>
   <data name="Sftp_AuthCertificate" xml:space="preserve"><value>OpenSSH 사용자 인증서</value></data>
   <data name="Sftp_PrivateKeyPath" xml:space="preserve"><value>개인 키 파일</value></data>
   <data name="Sftp_CertificatePath" xml:space="preserve"><value>OpenSSH 인증서 파일</value></data>
@@ -10007,7 +10007,7 @@ SHA256:{1}
   <data name="Sftp_KeyPrompt" xml:space="preserve"><value>SFTP 개인 키 암호</value></data>
   <data name="Sftp_PassphraseFor" xml:space="preserve"><value>{0} 계정의 개인 키 암호 — {1}</value></data>
   <data name="Sftp_KeyAuthFailed" xml:space="preserve"><value>SFTP 키 인증에 실패했습니다. 키 암호와 서버의 키 등록 또는 인증서 설정을 확인하세요.</value></data>
-  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>개인 키 암호가 Windows 자격 증명 저장 한도를 초과합니다.</value></data>
+  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>개인 키 암호가 너무 길어 이 기기의 안전한 저장소에 넣을 수 없습니다(1280자까지).</value></data>
   <data name="Sftp_KeyFilter" xml:space="preserve"><value>개인 키 파일|id_*;*.pem;*.key|모든 파일|*.*</value></data>
   <data name="Sftp_CertificateFilter" xml:space="preserve"><value>OpenSSH 인증서|*-cert.pub;*.pub|모든 파일|*.*</value></data>
   <data name="Sftp_KeyPathRequired" xml:space="preserve"><value>개인 키 파일을 선택하세요.</value></data>
@@ -10031,11 +10031,11 @@ SHA256:{1}
   <data name="SshSetup_TargetUser" xml:space="preserve"><value>SFTP 대상</value></data>
   <data name="SshSetup_CopyCommand" xml:space="preserve"><value>authorized_keys 등록 명령 복사</value></data>
   <data name="SshSetup_PasteCommandHint" xml:space="preserve"><value>복사 버튼은 위 명령과 같은 작업을 하는 한 줄 명령을 복사합니다. 서버 콘솔에 붙여넣고 Enter를 누르세요. added는 새 등록, already는 이미 등록된 키이며, 뒤에 실제 authorized_keys 경로가 표시됩니다.</value></data>
-  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>파일 이름은 authorized_keys입니다. 대상 사용자 홈에 등록해야 하므로 sudo로 다른 사용자의 홈에 실행하지 마세요. 권한은 .ssh 700, authorized_keys 600으로 설정합니다. 개인 키는 이 PC에 보관하고 서버에는 공개 키만 등록합니다. 이 명령은 Linux · Unix용이며, 서버의 AuthorizedKeysFile 설정이 다르면 해당 경로를 사용해야 합니다.</value></data>
+  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>파일 이름은 authorized_keys입니다. 대상 사용자 홈에 등록해야 하므로 sudo로 다른 사용자의 홈에 실행하지 마세요. 권한은 .ssh 700, authorized_keys 600으로 설정합니다. 개인 키는 이 기기에 보관하고 서버에는 공개 키만 등록합니다. 이 명령은 Linux · Unix용이며, 서버의 AuthorizedKeysFile 설정이 다르면 해당 경로를 사용해야 합니다.</value></data>
   <data name="SshSetup_CertificateRegistration" xml:space="preserve"><value>인증서 모드에서는 {0} 사용자의 공개 키를 CA에 전달하여 OpenSSH 사용자 인증서를 발급받으세요. 발급된 인증서와 같은 개인 키를 계정 프로필에 지정합니다.</value></data>
   <data name="SshSetup_CertificateNote" xml:space="preserve"><value>서버는 발급 CA를 신뢰해야 합니다. 관리자가 sshd_config의 TrustedUserCAKeys에 CA 공개 키 파일을 지정하거나 대상 사용자의 authorized_keys에 cert-authority 옵션을 붙인 CA 공개 키를 등록할 수 있습니다. 인증서의 사용자 principal도 허용되어야 합니다. 일반 사용자 공개 키를 등록하는 것만으로 인증서 인증이 설정되지는 않습니다. 새 키 생성 후에는 그 공개 키에 대한 인증서를 별도로 발급받아야 합니다.</value></data>
   <data name="SshSetup_OpenDocs" xml:space="preserve"><value>OpenSSH 등록 안내 열기</value></data>
-  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>키가 없으면 이 PC에 개인 키와 .pub 공개 키 파일을 생성하세요. 기존 파일은 덮어쓰지 않습니다. 생성한 키 경로는 계정 편집기에 반영되며 계정 저장 버튼으로 적용합니다.</value></data>
+  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>키가 없으면 이 기기에 개인 키와 .pub 공개 키 파일을 생성하세요. 기존 파일은 덮어쓰지 않습니다. 생성한 키 경로는 계정 편집기에 반영되며 계정 저장 버튼으로 적용합니다.</value></data>
   <data name="SshSetup_KeyType" xml:space="preserve"><value>키 종류</value></data>
   <data name="SshSetup_Rsa3072" xml:space="preserve"><value>RSA 3072 (키 암호 선택 가능)</value></data>
   <data name="SshSetup_Ed25519" xml:space="preserve"><value>Ed25519 (암호 없는 키)</value></data>
@@ -10043,7 +10043,7 @@ SHA256:{1}
   <data name="SshSetup_NewPath" xml:space="preserve"><value>새 개인 키 저장 위치</value></data>
   <data name="SshSetup_NewPassphrase" xml:space="preserve"><value>새 개인 키 암호 (선택)</value></data>
   <data name="SshSetup_ConfirmPassphrase" xml:space="preserve"><value>개인 키 암호 확인</value></data>
-  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>입력한 암호로 개인 키 파일을 암호화합니다. 비워 두면 암호 없는 키를 만듭니다. 키 암호 기억 여부는 계정 편집기의 Windows 자격 증명 저장 옵션에서 선택하세요.</value></data>
+  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>입력한 암호로 개인 키 파일을 암호화합니다. 비워 두면 암호 없는 키를 만듭니다. 이 암호를 기억할지는 계정 편집기에서 고릅니다.</value></data>
   <data name="SshSetup_Comment" xml:space="preserve"><value>공개 키 설명</value></data>
   <data name="SshSetup_Generate" xml:space="preserve"><value>개인 키와 공개 키 생성</value></data>
   <data name="SshSetup_Working" xml:space="preserve"><value>처리 중…</value></data>
@@ -10139,7 +10139,7 @@ SHA256:{1}
     <value>열린 포트: {0}</value>
   </data>
   <data name="Remote_NoOpenPorts" xml:space="preserve">
-    <value>SSH·SMB·FTP 포트가 열려 있지 않거나 PC에서 닿지 않습니다</value>
+    <value>SSH·SMB·FTP 포트가 열려 있지 않거나 이 기기에서 닿지 않습니다</value>
   </data>
   <data name="Remote_NoAddress" xml:space="preserve">
     <value>게스트 IP를 알 수 없습니다 (VM은 게스트 에이전트, CT는 PVE 8.1 이상 필요)</value>

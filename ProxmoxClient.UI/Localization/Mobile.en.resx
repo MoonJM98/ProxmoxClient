@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Mb_SftpDeleteConnection" xml:space="preserve">
+    <value>Delete the connection profile '{0}' ({1})? Its account and remembered password are kept.</value>
+  </data>
+  <data name="Mb_SftpDeleteConnectionGuests" xml:space="preserve">
+    <value>{0} guest(s) connect with this profile. Once deleted, you have to pick another one to open their files.</value>
+  </data>
+  <data name="Mb_SftpDeleteAccount" xml:space="preserve">
+    <value>Delete the account '{0}' ({1})?</value>
+  </data>
+  <data name="Mb_SftpDeleteAccountSecret" xml:space="preserve">
+    <value>Delete the account '{0}' ({1})? The password or key passphrase remembered on this device is deleted too.</value>
+  </data>
+  <data name="Mb_AndMore" xml:space="preserve">
+    <value>{0} +{1} more</value>
+  </data>
+  <data name="Mb_MailSendmail" xml:space="preserve">
+    <value>Email (sendmail)</value>
+  </data>
+  <data name="Mb_MailSmtp" xml:space="preserve">
+    <value>Email (SMTP)</value>
+  </data>
+  <data name="Mb_OriginUser" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Mb_OriginModified" xml:space="preserve">
+    <value>Built-in (modified)</value>
+  </data>
+  <data name="Mb_HaNodes" xml:space="preserve">
+    <value>Prefers {0}</value>
+  </data>
+  <data name="Mb_HaNodesOnly" xml:space="preserve">
+    <value>Only on {0}</value>
+  </data>
+  <data name="Mb_LogTaskStart" xml:space="preserve">
+    <value>Task started: {0}</value>
+  </data>
+  <data name="Mb_LogTaskEnd" xml:space="preserve">
+    <value>Task ended: {0}</value>
+  </data>
+  <data name="Mb_AclUser" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="Mb_AclGroup" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="Mb_AclHere" xml:space="preserve">
+    <value>This path only</value>
+  </data>
+  <data name="Mb_PrivCount" xml:space="preserve">
+    <value>{0} privileges</value>
+  </data>
+  <data name="Mb_TfaRequired" xml:space="preserve">
+    <value>Two-factor required ({0})</value>
+  </data>
+  <data name="Mb_FwIn" xml:space="preserve">
+    <value>In</value>
+  </data>
+  <data name="Mb_FwOut" xml:space="preserve">
+    <value>Out</value>
+  </data>
+  <data name="Mb_FwForward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Mb_FwFrom" xml:space="preserve">
+    <value>from {0}</value>
+  </data>
+  <data name="Mb_FwTo" xml:space="preserve">
+    <value>to {0}</value>
+  </data>
+  <data name="Tables_State_expired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="Mb_NetBridge" xml:space="preserve">
+    <value>Bridge</value>
+  </data>
+  <data name="Mb_NetBond" xml:space="preserve">
+    <value>Bond</value>
+  </data>
+  <data name="Mb_NetEth" xml:space="preserve">
+    <value>Physical</value>
+  </data>
+  <data name="Mb_NetPorts" xml:space="preserve">
+    <value>Ports</value>
+  </data>
+  <data name="CtNet_Hint_Mobile" xml:space="preserve">
+    <value>Network devices of the container. Tap one for all values, Edit and Remove.</value>
+  </data>
+  <data name="FileRestore_Hint_Mobile" xml:space="preserve">
+    <value>Tap a folder to open it, tap a file to download it. The first listing can take a while while the server starts a restore VM.</value>
+  </data>
+  <data name="Mb_FilesUploadHint" xml:space="preserve">
+    <value>Upload puts the files you choose into the current folder.</value>
+  </data>
+  <data name="Con_TerminalState_Mac" xml:space="preserve">
+    <value>Connected · Copy ⌘C · Paste ⌘V (Ctrl+C goes to the shell)</value>
+  </data>
+  <data name="Main2_SearchHint_Mac" xml:space="preserve">
+    <value>Search (⌘F) · Clear (Esc)</value>
+  </data>
+  <data name="Mb_Account" xml:space="preserve">
+    <value>My account · password, two-factor, API tokens</value>
+  </data>
+  <data name="Mb_AccountTip" xml:space="preserve">
+    <value>My account: {0}</value>
+  </data>
+  <data name="Mb_MyTfaTitle" xml:space="preserve">
+    <value>Two-factor · {0}</value>
+  </data>
+  <data name="Mb_MyTfaHint" xml:space="preserve">
+    <value>Two-factor methods of your account. Create recovery keys too, in case you lose your phone.</value>
+  </data>
+  <data name="Mb_TaskStart" xml:space="preserve">
+    <value>Started {0}</value>
+  </data>
+  <data name="Mb_TaskEnd" xml:space="preserve">
+    <value>Ended {0}</value>
+  </data>
+  <data name="Mb_TaskType" xml:space="preserve">
+    <value>Task type</value>
+  </data>
+  <data name="Mb_TaskTarget" xml:space="preserve">
+    <value>Target</value>
+  </data>
+  <data name="Mb_TaskPid" xml:space="preserve">
+    <value>PID</value>
+  </data>
+  <data name="Mb_TaskNumber" xml:space="preserve">
+    <value>Task ID</value>
+  </data>
+  <data name="Mb_CopyTaskNumber" xml:space="preserve">
+    <value>Copy task ID (UPID)</value>
+  </data>
+  <data name="Mb_Protected" xml:space="preserve">
+    <value>Protected</value>
+  </data>
+  <data name="Mb_NextRunOff" xml:space="preserve">
+    <value>— (off)</value>
+  </data>
+  <data name="Mb_OpenLinkTitle" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="Mb_OpenLink" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="Mb_OpenLinkFailed" xml:space="preserve">
+    <value>The browser could not be opened. Copy the address and open it yourself.
+{0}</value>
+  </data>
+  <data name="MonitorTab_Hint_Mobile" xml:space="preserve">
+    <value>Run QEMU monitor commands (e.g. info status, info block).</value>
+  </data>
+</root>

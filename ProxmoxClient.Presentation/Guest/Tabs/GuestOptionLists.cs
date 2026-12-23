@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Guest.Tabs;
 
@@ -63,7 +64,8 @@ public static class GuestOptions
 
         // ---- CT 전용(웹 UI 옵션 화면 순서)
         DefaultOn("console", "GuestOptions_Console", vmOnly: false),
-        new() { Key = "tty", LabelKey = "GuestOptions_Tty", CtOnly = true, EmptyLabelKey = "GuestOptions_TtyDefault" },
+        new() { Key = "tty", LabelKey = "GuestOptions_Tty", CtOnly = true, EmptyLabelKey = "GuestOptions_TtyDefault",
+            Number = new NumberRange(0, 6) },
         new() { Key = "cmode", LabelKey = "GuestOptions_ConsoleMode", Kind = OptionKind.Choice, CtOnly = true,
             EmptyLabelKey = "GuestOptions_ConsoleTty", Choices = ConsoleModeChoices },
 

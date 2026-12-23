@@ -188,7 +188,8 @@ internal static class AcmeTabs
         });
         fields.Add(new FormField
         {
-            Key = "validation-delay", LabelKey = "DcAcme_Delay", Initial = Initial("validation-delay", "30")
+            Key = "validation-delay", LabelKey = "DcAcme_Delay", Initial = Initial("validation-delay", "30"),
+            Number = new NumberRange(0, 172_800)
         });
         fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Initial = Initial("nodes") });
 

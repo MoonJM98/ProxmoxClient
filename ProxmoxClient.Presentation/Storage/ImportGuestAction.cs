@@ -45,7 +45,7 @@ internal static class ImportGuestAction
 
         var fields = new List<FormField>
         {
-            new() { Key = "vmid", LabelKey = "Table_Id", Required = true, Trim = true,
+            new() { Key = "vmid", LabelKey = "Table_Id", Required = true, Trim = true, Number = NumberRange.VmId,
                 Initial = nextId.ToString(CultureInfo.InvariantCulture) },
             new() { Key = "name", LabelKey = "Table_Name", Trim = true,
                 Initial = meta.CreateArgs.TryGetValue("name", out var name) ? name : string.Empty },

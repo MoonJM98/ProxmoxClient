@@ -12,9 +12,6 @@ namespace ProxmoxClient.Presentation.Guest.Tabs;
 /// </summary>
 public static partial class GuestInputChecks
 {
-    /// <summary>설명(description)의 최대 길이 — VM·CT 모두 8 KiB. 한글은 글자당 3바이트라 바이트로 센다.</summary>
-    public const int DescriptionMaxBytes = 8 * 1024;
-
     /// <summary>스냅숏 이름 최대 길이(pve-snapshot-name maxLength).</summary>
     public const int SnapshotNameMax = 40;
 
@@ -46,10 +43,10 @@ public static partial class GuestInputChecks
         return name.Length <= SnapshotNameMax && ConfigId().IsMatch(name);
     }
 
-    /// <summary>설명이 8 KiB(UTF-8) 이하인가.</summary>
-    public static bool IsDescriptionLengthOk(string text)
+    /// <summary>메모(description)가 서버의 한도 안인가 — 한글은 글자당 3바이트라 바이트로 센다.</summary>
+    public static bool IsDescriptionLengthOk(string text, int maxKib)
     {
-        return Encoding.UTF8.GetByteCount(text) <= DescriptionMaxBytes;
+        return Encoding.UTF8.GetByteCount(text) <= maxKib * 1024;
     }
 
     /// <summary>CT 네트워크 ip — 빈 값, dhcp, manual, 또는 IPv4 주소/접두 길이(0~32).</summary>

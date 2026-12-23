@@ -33,6 +33,9 @@ public sealed class GuestOption
     /// <summary>비워 둘 때 화면에 대신 보여 줄 설명 리소스 키.</summary>
     public string? EmptyLabelKey { get; init; }
 
+    /// <summary>숫자만 받는 Text 항목.</summary>
+    public NumberRange? Number { get; init; }
+
     /// <summary>설정에 없을 때 서버가 쓰는 값 — 편집 창을 이 값으로 연다(예: 태블릿 포인터는 기본 켜짐 "1").</summary>
     public string? DefaultValue { get; init; }
 

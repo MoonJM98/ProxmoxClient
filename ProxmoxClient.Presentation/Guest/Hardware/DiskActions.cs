@@ -135,7 +135,7 @@ internal static class DiskActions
             Fields =
             [
                 new FormField { Key = "size", LabelKey = "HwDisk_SizeIncrement", Initial = "0", Required = true,
-                    Hint = UiText.T("HwDisk_SizeIncrementHint") }
+                    Hint = UiText.T("HwDisk_SizeIncrementHint"), Number = new NumberRange(0, MaxResizeGib, Decimals: true) }
             ],
             // 받는 숫자 형식은 앱마다 다르다(IAppParts.ResizeSize)
             Validate = values => AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib) is not null

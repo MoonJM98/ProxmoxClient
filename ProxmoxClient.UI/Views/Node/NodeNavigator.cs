@@ -13,21 +13,12 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Node;
 
 /// <summary>
-///     노드 탐색 화면을 만든다. 설정 탭(노트·시간)은 게스트 옵션과 같은 '한 줄씩 보고 고치기' 화면을 쓴다.
+///     노드 탐색 화면을 만든다. 설정 탭(시간)은 게스트 옵션과 같은 '한 줄씩 보고 고치기' 화면을 쓴다.
 /// </summary>
 public static class NodeNavigator
 {
     /// <summary>노드 설정 묶음 — 서버 경로(nodes/{node}/{Section})와 그 안의 항목.</summary>
     private sealed record Section(string Path, IReadOnlyList<GuestOption> Options);
-
-    private static readonly Section Notes = new("config",
-    [
-        new GuestOption
-        {
-            Key = "description", LabelKey = "NodeTab_Notes", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        }
-    ]);
 
     private static readonly Section Time = new("time",
     [
@@ -79,7 +70,8 @@ public static class NodeNavigator
                 () => (open?.Invoke("updates") as SubTabsView)?.Open(UpdateTabs.RepositoriesKey)));
         tabs.Add("guests", "Node_Guests", "IconMonitor", PlatformInfo.IsDesktop, // 휴대폰은 앞의 노드 화면에 있다
             () => SearchTab.GuestsOf(api, node, (row, _) => ResourceOpener.Open(session, row)));
-        tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => CreateSectionTab(api, node, Notes));
+        tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.GetNodeSectionAsync(node, "config"),
+            changes => api.UpdateNodeSectionAsync(node, "config", FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
         tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session, node));
         tabs.Add("syslog", "NodeTab_Syslog", "IconFile", permissions.CanSyslog, () => NodeLogs.Syslog(api, node));
     }

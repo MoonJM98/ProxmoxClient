@@ -28,6 +28,15 @@ public static class PlatformInfo
 
     public static bool IsTablet => FormFactor == FormFactor.Tablet;
 
+    /// <summary>이 기기에 맞춰 다르게 말하는 문구의 키 꼬리 — 휴대폰은 누르기·길게 누르기, 맥은 ⌘. 그런 문구가 없으면 원래 것을 쓴다.</summary>
+    public static string? TextSuffix => !IsDesktop ? "_Mobile" : OperatingSystem.IsMacOS() ? "_Mac" : null;
+
+    /// <summary>단축키 표기 — 맥은 터미널의 Ctrl+Shift 도 다른 화면의 Ctrl 도 ⌘ 다.</summary>
+    public static string Shortcut(string keys)
+    {
+        return OperatingSystem.IsMacOS() ? keys.Replace("Ctrl+Shift+", "⌘").Replace("Ctrl+", "⌘") : keys;
+    }
+
     /// <summary>SMB 공유를 열 수 있는지 — Windows 의 SMB 클라이언트를 쓴다.</summary>
     public static bool HasSmbClient { get; } = OperatingSystem.IsWindows();
 }

@@ -8,7 +8,7 @@
              x:DataType="vm:TaskLogViewModel">
     <Grid RowDefinitions="Auto,*" Margin="16,12,16,16">
         <Border Classes="card" Margin="0,0,0,10">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                 <StackPanel Spacing="4" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Ellipse Classes="dot" Fill="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskBrush}}" />
@@ -20,10 +20,38 @@
                     <TextBlock TextWrapping="Wrap" Text="{Binding TaskItem.Status}" IsVisible="{Binding TaskItem.IsFailed}"
                                Foreground="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskBrush}}" />
                     <TextBlock Classes="subtle" TextWrapping="Wrap" Text="{Binding Summary}" />
+                    <TextBlock Classes="subtle" TextWrapping="Wrap" Text="{Binding Times}" />
+                    <ToggleButton x:Name="DetailsButton" Classes="link" AutomationProperties.Name="{l:Tr Dialog_Details}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{l:Tr Dialog_Details}" />
+                            <Path Classes="icon" Width="12" Height="12" />
+                        </StackPanel>
+                    </ToggleButton>
                 </StackPanel>
                 <Button Grid.Column="1" Classes="danger" VerticalAlignment="Center" Margin="12,0,0,0"
                         Content="{l:Tr Tables_StopTask}" ctl:IconAssist.Icon="{StaticResource IconSquare}"
                         Command="{Binding StopCommand}" IsVisible="{Binding TaskItem.IsRunning}" />
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding #DetailsButton.IsChecked}">
+                    <ItemsControl ItemsSource="{Binding Details}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConfigEntry">
+                                <Grid ColumnDefinitions="88,*" Margin="0,3">
+                                    <TextBlock Classes="subtle" Text="{Binding Key}" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnDefinitions="88,*,Auto" HorizontalAlignment="Left">
+                        <TextBlock Classes="subtle" Text="{l:Tr Mb_TaskNumber}" VerticalAlignment="Center" />
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding TaskItem.Upid}" TextWrapping="Wrap"
+                                             VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Classes="icon" Command="{Binding CopyUpidCommand}"
+                                ToolTip.Tip="{l:Tr Mb_CopyTaskNumber}" AutomationProperties.Name="{l:Tr Mb_CopyTaskNumber}">
+                            <Path Classes="icon" Width="16" Height="16" Data="{StaticResource IconCopy}" />
+                        </Button>
+                    </Grid>
+                </StackPanel>
             </Grid>
         </Border>
         <ContentControl x:Name="LogHost" Grid.Row="1" />

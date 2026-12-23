@@ -31,8 +31,8 @@ internal static class ClusterTabs
     private static readonly IReadOnlyList<TableColumn> VnetColumns =
     [
         new() { Key = "vnet", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "zone", HeaderKey = "DcSdn_Zone", Width = 120 },
-        new() { Key = "tag", HeaderKey = "DcSdn_Tag", Width = 80 },
+        new() { Key = "zone", HeaderKey = "DcSdn_Zone", Width = 120, MobileText = CardText.Named("zone", "DcSdn_Zone") },
+        new() { Key = "tag", HeaderKey = "DcSdn_Tag", Width = 80, MobileText = CardText.Named("tag", "DcSdn_Tag") },
         new() { Key = "alias", HeaderKey = "DcSdn_Alias", Width = 0 },
         new() { Key = "vlanaware", HeaderKey = "NodeNetwork_VlanAware", Width = 80, Format = TableFormats.Flag },
         ..SdnPending.StateColumns

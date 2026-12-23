@@ -308,7 +308,8 @@ internal static class DiskTabs
                 Key = "compression", LabelKey = "NodeDisks_Compression", Kind = FormFieldKind.Choice,
                 Choices = Compressions, Initial = "on"
             });
-            fields.Add(new FormField { Key = "ashift", LabelKey = "NodeDisks_Ashift", Initial = "12" });
+            fields.Add(new FormField { Key = "ashift", LabelKey = "NodeDisks_Ashift", Initial = "12",
+                Number = new NumberRange(9, 16) });
         }
         else
         {

@@ -27,7 +27,7 @@ internal static partial class CtEditors
                     Required = true, Initial = storages.FirstOrDefault()?.Id ?? string.Empty,
                     Choices = PlaceChoices.Of(storages) },
                 new FormField { Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultMpSizeGib,
-                    Required = true },
+                    Required = true, Number = DiskEditors.SizeGib },
                 .. MountFields(PropertyString.Empty, isRoot: false, isCreate: true, ctx)
             ],
             Validate = values => ValidSize(V(values, "size")) ? ValidatePath(values) : UiText.T("HwEd_DiskSizeRange"),

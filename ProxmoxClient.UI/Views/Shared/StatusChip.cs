@@ -27,11 +27,11 @@ public static class StatusChip
         var value = text.Trim().ToLowerInvariant();
         if (value.StartsWith("error", StringComparison.Ordinal) || value.Contains("fail", StringComparison.Ordinal) ||
             value.Contains("dead", StringComparison.Ordinal) || value.StartsWith("no quorum", StringComparison.Ordinal) ||
-            value is "down" or "offline" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error"
+            value is "down" or "offline" or "expired" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error"
                 or "drop" or "reject" or "disarmed" or "conflict")
             return StatusLevel.Error;
         if (value.StartsWith("warning", StringComparison.Ordinal) ||
-            value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused" or "expired"
+            value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused"
                 or "notfound" or "invalid" or "unknown" or "out" or "new" or "changed" or "deleted" or "maintenance mode"
                 or "disarming" or "disarm mode")
             return StatusLevel.Warning;

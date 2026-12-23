@@ -21,8 +21,9 @@ internal static class MonitoringTabs
     private static readonly IReadOnlyList<TableColumn> TargetColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 180 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 100 },
-        new() { Key = "origin", HeaderKey = "DcNotify_Origin", Width = 110, Format = NotificationActions.OriginName },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 100, Format = NotificationActions.TypeName, Mobile = MobileColumn.Summary },
+        new() { Key = "origin", HeaderKey = "DcNotify_Origin", Width = 110, Format = NotificationActions.OriginName,
+            Mobile = MobileColumn.Summary },
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];

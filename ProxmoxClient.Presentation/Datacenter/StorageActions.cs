@@ -228,9 +228,10 @@ internal static partial class StorageActions
             Initial = keepAll ? "1" : "0", Hint = UiText.T("StorageHint_KeepAll") };
         foreach (var key in KeepKeys)
             yield return new FormField { Key = key, LabelKey = KeepLabel(key),
-                Initial = p.Get(key), Trim = true };
+                Initial = p.Get(key), Trim = true, Number = new NumberRange(0) };
         yield return new FormField { Key = "max-protected-backups", LabelKey = "StorageField_MaxProtected",
-            Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected") };
+            Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected"),
+            Number = new NumberRange(-1) };
     }
 
     internal static string ContentLabel(string content)

@@ -9,11 +9,13 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// <summary>SDN 부가 설정 — 라우팅 컨트롤러(EVPN·BGP·IS-IS), IP 관리(IPAM), DNS 연동.</summary>
 internal static class SdnExtras
 {
+    private static readonly NumberRange Asn = new(0, uint.MaxValue);
+
     private static readonly IReadOnlyList<TableColumn> ControllerColumns =
     [
         new() { Key = "controller", HeaderKey = "Table_Name", Width = 140 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 70 },
-        new() { Key = "asn", HeaderKey = "DcSdn_Asn", Width = 90 },
+        new() { Key = "asn", HeaderKey = "DcSdn_Asn", Width = 90, MobileText = CardText.Named("asn", "DcSdn_Asn") },
         new() { Key = "peers", HeaderKey = "DcSdn_Peers", Width = 0 },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 100 },
         ..SdnPending.StateColumns
@@ -85,7 +87,7 @@ internal static class SdnExtras
                         {
                             Key = "key", LabelKey = "DcSdn_ApiKey", Kind = FormFieldKind.Password, Required = true
                         },
-                        new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl" }
+                        new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl", Number = new NumberRange(0) }
                     ], values =>
                     {
                         var form = NonEmpty(values);
@@ -118,7 +120,8 @@ internal static class SdnExtras
         switch (type)
         {
             case "evpn":
-                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = "65000" });
+                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = "65000",
+                    Number = Asn });
                 fields.Add(new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true });
                 break;
             case "bgp":
@@ -126,7 +129,7 @@ internal static class SdnExtras
                 {
                     Key = "node", LabelKey = "Table_Node", Kind = FormFieldKind.Choice, Choices = nodes, Required = true
                 });
-                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true });
+                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Number = Asn });
                 fields.Add(new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true });
                 fields.Add(new FormField { Key = "ebgp", LabelKey = "DcSdn_Ebgp", Kind = FormFieldKind.Bool });
                 break;
@@ -173,7 +176,8 @@ internal static class SdnExtras
         }
 
         if (type == "phpipam")
-            fields.Add(new FormField { Key = "section", LabelKey = "DcSdn_Section", Required = true });
+            fields.Add(new FormField { Key = "section", LabelKey = "DcSdn_Section", Required = true,
+                Number = new NumberRange(0) });
 
         return await SubmitAsync(owner, UiText.T("DcSdn_AddIpam"), fields, values =>
         {
@@ -221,19 +225,21 @@ internal static class SdnExtras
         {
             "evpn" =>
             [
-                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn") },
+                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn"),
+                    Number = Asn },
                 new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true, Initial = C(c, "peers") }
             ],
             "bgp" =>
             [
-                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn") },
+                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn"),
+                    Number = Asn },
                 new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true, Initial = C(c, "peers") },
                 new FormField { Key = "ebgp", LabelKey = "DcSdn_Ebgp", Kind = FormFieldKind.Bool,
                     Initial = C(c, "ebgp") is "1" ? "1" : "0" },
                 new FormField { Key = "loopback", LabelKey = "DcSdn_Loopback", Initial = C(c, "loopback"),
                     Advanced = true },
                 new FormField { Key = "ebgp-multihop", LabelKey = "DcSdn_EbgpMultihop",
-                    Initial = C(c, "ebgp-multihop"), Advanced = true },
+                    Initial = C(c, "ebgp-multihop"), Advanced = true, Number = new NumberRange(1, 255) },
                 new FormField { Key = "bgp-multipath-as-path-relax", LabelKey = "DcSdn_MultipathRelax",
                     Kind = FormFieldKind.Bool, Initial = C(c, "bgp-multipath-as-path-relax") is "1" ? "1" : "0",
                     Advanced = true }
@@ -265,7 +271,7 @@ internal static class SdnExtras
         };
         if (type == "phpipam")
             fields.Add(new FormField { Key = "section", LabelKey = "DcSdn_Section", Required = true,
-                Initial = C(c, "section") });
+                Initial = C(c, "section"), Number = new NumberRange(0) });
         return fields;
     }
 
@@ -276,7 +282,7 @@ internal static class SdnExtras
             new FormField { Key = "url", LabelKey = "StorageDownload_Url", Required = true, Initial = C(c, "url") },
             new FormField { Key = "key", LabelKey = "DcSdn_ApiKey", Kind = FormFieldKind.Password,
                 Hint = UiText.T("StorageHint_KeepSecret") },
-            new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl", Initial = C(c, "ttl") },
+            new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl", Initial = C(c, "ttl"), Number = new NumberRange(0) },
             new FormField { Key = "fingerprint", LabelKey = "Table_Fingerprint", Initial = C(c, "fingerprint"),
                 Advanced = true }
         ];

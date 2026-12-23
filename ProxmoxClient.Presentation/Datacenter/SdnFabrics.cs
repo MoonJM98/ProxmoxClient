@@ -118,9 +118,10 @@ internal static partial class SdnFabrics
 
     private static IEnumerable<FormField> FabricFields(string protocol, IReadOnlyDictionary<string, string> config)
     {
-        FormField Text(string key, string labelKey, string? hintKey = null, bool required = false) =>
+        FormField Text(string key, string labelKey, string? hintKey = null, bool required = false,
+            NumberRange? number = null) =>
             new() { Key = key, LabelKey = labelKey, Initial = Value(config, key), Required = required,
-                Hint = hintKey is null ? null : UiText.T(hintKey) };
+                Hint = hintKey is null ? null : UiText.T(hintKey), Number = number };
 
         yield return Text("ip_prefix", "DcFabric_Ip4Prefix", "DcFabric_PrefixHint");
         if (protocol == "ospf")
@@ -130,8 +131,8 @@ internal static partial class SdnFabrics
         }
 
         yield return Text("ip6_prefix", "DcFabric_Ip6Prefix", "DcFabric_PrefixHint");
-        yield return Text("hello_interval", "DcFabric_Hello", "DcFabric_HelloHint");
-        yield return Text("csnp_interval", "DcFabric_Csnp", "DcFabric_CsnpHint");
+        yield return Text("hello_interval", "DcFabric_Hello", "DcFabric_HelloHint", number: new NumberRange(1, 600));
+        yield return Text("csnp_interval", "DcFabric_Csnp", "DcFabric_CsnpHint", number: new NumberRange(1, 600));
     }
 
     internal static string? ValidateFabric(IReadOnlyDictionary<string, string> values)

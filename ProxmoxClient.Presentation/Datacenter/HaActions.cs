@@ -312,9 +312,10 @@ internal static class HaActions
         fields.AddRange(
         [
             new FormField { Key = "max_restart", LabelKey = "Table_MaxRestart", Initial = Initial("max_restart", "1"),
-                Trim = true, Hint = "0–10" },
+                Trim = true, Hint = "0–10", Number = new NumberRange(0, MaxRetries) },
             new FormField { Key = "max_relocate", LabelKey = "Table_MaxRelocate",
-                Initial = Initial("max_relocate", "1"), Trim = true, Hint = "0–10" },
+                Initial = Initial("max_relocate", "1"), Trim = true, Hint = "0–10",
+                Number = new NumberRange(0, MaxRetries) },
             new FormField { Key = "state", LabelKey = "DcHa_Requested", Kind = FormFieldKind.Choice, Choices = HaStates,
                 Initial = Initial("state", "started") },
             new FormField { Key = "_disabled", LabelKey = "Dc2_HaDisabledNotice", Kind = FormFieldKind.Notice,

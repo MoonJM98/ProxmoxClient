@@ -20,9 +20,9 @@ internal static partial class RealmActions
         yield return new FormField { Key = "tfa-type", LabelKey = "DcRealms_TfaType", Kind = FormFieldKind.Choice,
             Choices = TfaTypes, Initial = p.Get("type"), Hint = UiText.T("DcRealms_TfaHint") };
         yield return new FormField { Key = "tfa-step", LabelKey = "DcRealms_TfaStep", Initial = p.Get("step"),
-            Trim = true, Advanced = true, Hint = UiText.T("DcRealms_TfaStepHint") };
+            Trim = true, Advanced = true, Hint = UiText.T("DcRealms_TfaStepHint"), Number = new NumberRange(10) };
         yield return new FormField { Key = "tfa-digits", LabelKey = "DcRealms_TfaDigits", Initial = p.Get("digits"),
-            Trim = true, Advanced = true, Hint = UiText.T("DcRealms_TfaDigitsHint") };
+            Trim = true, Advanced = true, Hint = UiText.T("DcRealms_TfaDigitsHint"), Number = new NumberRange(6, 8) };
         yield return new FormField { Key = "tfa-id", LabelKey = "DcRealms_YubicoId", Initial = p.Get("id"),
             Trim = true, Advanced = true };
         yield return new FormField { Key = "tfa-key", LabelKey = "DcRealms_YubicoKey", Initial = p.Get("key"),

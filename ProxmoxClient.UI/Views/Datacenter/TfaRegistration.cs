@@ -61,7 +61,7 @@ internal static class TfaRegistration
 
         return await SubmitAsync(owner, Loc.T("DcTfa_VerifyTitle", userId),
         [
-            new FormField { Key = "value", LabelKey = "DcTfa_Code", Required = true },
+            new FormField { Key = "value", LabelKey = "DcTfa_Code", Required = true, Number = new NumberRange(0, 999_999) },
             new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
         ], async values =>
         {

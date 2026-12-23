@@ -1,5 +1,5 @@
 # 휴대폰 목록·상세 검사(check:phone)용 — 작업 멈추기, 일시정지·최대 절전, 게스트 삭제·변환·이전, 문제 만들기.
-#   /__fake/phone?offline=pve2     그 노드를 꺼진 것으로
+#   /__fake/phone?offline=pve2     그 노드를 꺼진 것으로(online=pve2 면 다시 켜진 것으로)
 #   /__fake/phone?full=local-lvm   그 스토리지를 97% 로
 #   /__fake/phone?backup=200       이 앱이 시작하지 않은 긴 백업이 그 게스트에서 도는 것으로
 import re
@@ -76,7 +76,12 @@ def phone(m, query, body):
         next(n for n in STATE.NODES if n['node'] == query['offline']).update(status='offline', uptime=0)
         for guest in STATE.GUESTS:
             if guest['node'] == query['offline']:
-                guest['status'] = 'unknown'
+                guest.update(status='unknown', before=guest['status'])
+    if 'online' in query:
+        next(n for n in STATE.NODES if n['node'] == query['online']).update(status='online', uptime=60)
+        for guest in STATE.GUESTS:
+            if guest['node'] == query['online']:
+                guest['status'] = guest.pop('before')
     if 'full' in query:
         storage = next(s for s in STATE.STOR if s['storage'] == query['full'])
         storage['disk'] = storage['maxdisk'] * 97 // 100

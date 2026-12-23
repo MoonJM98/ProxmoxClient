@@ -19,7 +19,8 @@ internal static class NetworkInterfaces
             MobileText = row => row["_address"].Replace("\n", " · ")
         },
         new() { Key = "_gateway", HeaderKey = "Table_Gateway", Width = 60, HideWhenEmpty = true },
-        new() { Key = "_ports", HeaderKey = "Table_Ports", Width = 60, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "_ports", HeaderKey = "Table_Ports", Width = 60, HideWhenEmpty = true, Mobile = MobileColumn.Summary,
+            MobileText = CardText.Named("_ports", "Table_Ports") },
         new() { Key = "_vlan", HeaderKey = "Nh_Vlan", Width = 60, HideWhenEmpty = true },
         new() { Key = "mtu", HeaderKey = "NodeNetwork_Mtu", Width = 60, HideWhenEmpty = true },
         new() { Key = "comments", HeaderKey = "Table_Comment", Width = 0, Format = text => text.Trim() }

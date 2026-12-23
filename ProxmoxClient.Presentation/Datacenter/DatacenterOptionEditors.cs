@@ -47,14 +47,14 @@ internal static partial class DatacenterOptionEditors
 
     /// <summary>한 칸짜리 글자 입력 + 형식 검사(비우면 삭제).</summary>
     public static OptionEditor Checked(string key, string labelKey, Func<string, bool> isValid, string errorKey,
-        string? hintKey = null)
+        string? hintKey = null, NumberRange? number = null)
     {
         return new OptionEditor
         {
             Fields = (raw, _) =>
             [
                 new FormField { Key = key, LabelKey = labelKey, Initial = raw, Trim = true,
-                    Hint = hintKey is null ? null : UiText.T(hintKey) }
+                    Hint = hintKey is null ? null : UiText.T(hintKey), Number = number }
             ],
             Validate = values => V(values, key) is { Length: > 0 } v && !isValid(v) ? UiText.T(errorKey) : null,
             Build = (values, _) => One(key, V(values, key))
@@ -82,7 +82,7 @@ internal static partial class DatacenterOptionEditors
     public static OptionEditor MaxWorkers()
     {
         return Checked("max_workers", "DcOptions_MaxWorkers", v => int.TryParse(v, out var n) && n >= 1,
-            "DcOpt_BadMaxWorkers", "DcOpt_MaxWorkersHint");
+            "DcOpt_BadMaxWorkers", "DcOpt_MaxWorkersHint", new NumberRange(1));
     }
 
     /// <summary>이전·복제 네트워크 — type(secure/insecure) + network(CIDR). 예: type=secure,network=10.1.0.0/24</summary>
@@ -176,7 +176,7 @@ internal static partial class DatacenterOptionEditors
                 var p = PropertyString.Parse(raw);
                 return BwlimitKeys.Select(k => new FormField
                 {
-                    Key = k, LabelKey = BwlimitLabel(k), Trim = true, Hint = "MiB/s",
+                    Key = k, LabelKey = BwlimitLabel(k), Trim = true, Hint = "MiB/s", Number = new NumberRange(0, Decimals: true),
                     Initial = long.TryParse(p.Get(k), out var kib)
                         ? (kib / (double)KibPerMib).ToString("0.##", CultureInfo.InvariantCulture)
                         : string.Empty
@@ -213,9 +213,9 @@ internal static partial class DatacenterOptionEditors
                 return
                 [
                     new FormField { Key = "lower", LabelKey = "DcOpt_NextIdLower", Initial = p.Get("lower"),
-                        Trim = true, Hint = "100" },
+                        Trim = true, Hint = "100", Number = new NumberRange(Min, Max) },
                     new FormField { Key = "upper", LabelKey = "DcOpt_NextIdUpper", Initial = p.Get("upper"),
-                        Trim = true, Hint = "1000000" }
+                        Trim = true, Hint = "1000000", Number = new NumberRange(Min, Max) }
                 ];
             },
             Validate = values =>

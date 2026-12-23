@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
@@ -50,10 +51,10 @@ public sealed partial class TableTab
         return pull;
     }
 
-    /// <summary>제목 열(상태 열이 아닌 첫 열 또는 Title)과 상태 열(status·state 또는 Status, 없으면 -1).</summary>
+    /// <summary>제목 열(상태 열이 아닌 첫 열 또는 Title)과 상태 열(status·state 또는 Status·Chip, 없으면 -1).</summary>
     private static (int Title, int Status) PickTitleAndStatus(IReadOnlyList<TableColumn> columns)
     {
-        var status = IndexOf(columns, c => c.Mobile == MobileColumn.Status);
+        var status = IndexOf(columns, c => c.Mobile == MobileColumn.Status || c.Mobile == MobileColumn.Chip && !PlatformInfo.IsDesktop);
         if (status < 0)
             status = IndexOf(columns, c => c.Mobile == MobileColumn.Auto && c.Key is "status" or "state" or "active-state" or "health");
         var title = IndexOf(columns, c => c.Mobile == MobileColumn.Title);
@@ -103,6 +104,11 @@ public sealed partial class TableTab
         if (_statusColumn < 0) return null;
 
         var column = _columns[_statusColumn];
+        if (_grid is null && column.MobileText?.Invoke(row.Source) is { Length: > 0 } state)
+            return (StatusChip.NameOf(state), StatusChip.LevelOf(state));
+
+        if (column.Mobile == MobileColumn.Chip) return null;
+
         if (TableFormats.IsCheck(column.Format))
             return row[column.Key] == TableFormats.CheckValue
                 ? (L.T("Common_Enabled"), StatusLevel.Good)
@@ -122,6 +128,9 @@ public sealed partial class TableTab
         TableFormats.IsCheck(column.Format)
             ? L.T(row[column.Key] == TableFormats.CheckValue ? "GuestOptions_Yes" : "GuestOptions_No")
             : row[column.Key];
+
+    private string CardTextOf(TableRow row, TableColumn column) =>
+        column.MobileText is { } text ? text(row.Source) : CellText(row, column);
 
     /// <summary>줄여 적은 값(볼륨 이름 등)은 전체로, 비었으면 그 뜻으로.</summary>
     private string FullText(TableRow row, TableColumn column) =>
@@ -144,7 +153,7 @@ public sealed partial class TableTab
             if (row is null) return grid;
 
             if (RowIcon(row, _columns[_titleColumn]) is { } icon) grid.Children.Add(icon);
-            var title = TableFormats.VolumeName(row[_columns[_titleColumn].Key]);
+            var title = TableFormats.VolumeName(CardTextOf(row, _columns[_titleColumn]));
             var heading = new TextBlock
             {
                 Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, FontSize = 15,
@@ -164,8 +173,7 @@ public sealed partial class TableTab
 
             // 정한 요약 열은 모두, 자동이면 비어 있지 않은 앞의 둘만
             var explicitSummary = _columns.Any(c => c.Mobile == MobileColumn.Summary);
-            var summary = string.Join(" · ", _summaryColumns
-                .Select(i => _columns[i].MobileText is { } text ? text(row.Source) : CellText(row, _columns[i]))
+            var summary = string.Join(" · ", _summaryColumns.Select(i => CardTextOf(row, _columns[i]))
                 .Where(text => text.Length > 0).Take(explicitSummary ? int.MaxValue : 2));
             if (summary.Length > 0)
             {
@@ -228,7 +236,7 @@ public sealed partial class TableTab
         foreach (var action in _rowActions.Where(a => Applies(a, row)))
             actions.Add(new SheetAction(L.T(action.LabelKey), action.IconKey, false, action.IsDanger, action));
 
-        var title = FullText(row, _columns[_titleColumn]);
+        var title = _columns[_titleColumn].MobileText?.Invoke(row.Source) ?? FullText(row, _columns[_titleColumn]);
         var status = StatusOf(row);
         var sheet = new RowDetailSheet(title.Length > 0 ? title : "—", status?.Text, status?.Level ?? StatusLevel.Neutral,
             fields, extra, actions);

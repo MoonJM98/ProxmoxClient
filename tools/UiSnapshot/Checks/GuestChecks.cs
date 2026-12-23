@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -10,6 +11,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
@@ -252,9 +254,9 @@ public static class GuestChecks
     {
         FakeConfig(c, 100, "description=<div align='center'>\n<h2>Web</h2>\n</div>\n\n\n접속: http://10.0.0.10\n담당: 운영팀");
         await OpenAsync(c, 100, "summary");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("운영팀") == true));
+        c.WaitFor(() => Notes(c).Contains("운영팀"));
         c.Shot("summary-notes");
-        c.Check("요약의 메모", "HTML 은 글자만, 나머지는 그대로", Notes(c).Replace("\n", " / "), Notes(c) == "Web\n\n접속: http://10.0.0.10\n담당: 운영팀");
+        c.Check("요약의 메모", "HTML 은 글과 제목만, 나머지는 그대로", Notes(c).Replace("\n", " / "), Notes(c) == "Web\n\n접속: http://10.0.0.10\n담당: 운영팀");
         c.Check("태그 색", "데이터센터에서 정한 prod 만 그 색", string.Join(" · ", Tags(c)), Tags(c).SequenceEqual(["prod #ff6a1b9a", "web #ffd95a5a"]));
 
         ClearRequests(c);
@@ -294,7 +296,8 @@ public static class GuestChecks
         await BackAsync(c);
     }
 
-    private static string Notes(CheckContext c) => Visible<SelectableTextBlock>(c).Select(t => t.Text).FirstOrDefault() ?? string.Empty;
+    private static string Notes(CheckContext c) => string.Join("\n\n", Visible<MarkdownView>(c)
+        .SelectMany(memo => memo.GetVisualDescendants().OfType<TextBlock>()).Select(t => AutomationProperties.GetName(t) ?? t.Text));
 
     /// <summary>요약의 태그 칩 — "이름 #배경색".</summary>
     private static List<string> Tags(CheckContext c) => Visible<SummaryTab>(c).SelectMany(s => s.GetVisualDescendants().OfType<TagList>())

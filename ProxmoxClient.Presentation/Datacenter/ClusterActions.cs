@@ -142,7 +142,7 @@ internal static class ClusterActions
                 Required = true },
             ScheduleField.Create(api, "*/15", required: false),
             new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Trim = true,
-                Hint = UiText.T("DcReplication_RateHint") },
+                Hint = UiText.T("DcReplication_RateHint"), Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment" },
             new FormField { Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool, Initial = "1" }
         ], values =>
@@ -192,7 +192,8 @@ internal static class ClusterActions
         return await SubmitAsync(owner, UiText.T("DcReplication_EditTitle", id),
         [
             ScheduleField.Create(api, Value(job, "schedule"), required: false),
-            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Initial = Value(job, "rate"), Trim = true },
+            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Initial = Value(job, "rate"),
+                Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(job, "comment") },
             new FormField
             {

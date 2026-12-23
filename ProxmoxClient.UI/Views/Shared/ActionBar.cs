@@ -20,11 +20,23 @@ public static class ActionBar
         var inMenu = menus.SelectMany(group => group).ToHashSet(ReferenceEqualityComparer.Instance);
 
         var loose = available.Where(action => !inMenu.Contains(action)).ToList();
-        foreach (var action in loose.Where(action => !action.IsDanger))
+        var danger = loose.Where(action => action.IsDanger).ToList();
+        if (!PlatformInfo.IsDesktop && danger.Count > 0)
+        {
+            // 좁은 화면에서 위험한 작업이 이름 없는 아이콘으로 남지 않게 나머지를 ⋯ 로 모은다
+            foreach (var action in danger) AddDanger(action);
+            var others = available.Except(danger).ToList();
+            if (others.Count > 0) panel.Children.Add(CreateMenuButton("Common_More", others, host, status));
+            return;
+        }
+
+        foreach (var action in loose.Except(danger))
             panel.Children.Add(CreateButton(action, host, status));
         foreach (var menu in menus)
             panel.Children.Add(CreateMenuButton(menu.Key, menu.ToList(), host, status));
-        foreach (var action in loose.Where(action => action.IsDanger))
+        foreach (var action in danger) AddDanger(action);
+
+        void AddDanger(TableAction action)
         {
             var button = CreateButton(action, host, status);
             MarkDanger(button, apart: panel.Children.Count > 0);
@@ -40,7 +52,9 @@ public static class ActionBar
     }
 
     /// <summary>WPF 와 같은 아이콘 버튼(IconAssist — 아이콘 + 글자, 아이콘만이면 글자 없이 툴팁).</summary>
-    internal static Button IconButton(string label, string iconKey, Control host, bool iconOnly = false)
+    /// <param name="keepLabel">좁은 화면에서도 글자를 숨기지 않는다.</param>
+    internal static Button IconButton(string label, string iconKey, Control host, bool iconOnly = false,
+        bool keepLabel = false)
     {
         var button = new Button
         {
@@ -52,13 +66,13 @@ public static class ActionBar
             icon is Geometry geometry)
             Controls.IconAssist.SetIcon(button, geometry);
         ToolTip.SetTip(button, label);
-        Controls.CompactButton.Apply(button, label); // 좁은 화면: 아이콘만, 길게 누르면 이름
+        if (!keepLabel) Controls.CompactButton.Apply(button, label); // 좁은 화면: 아이콘만, 길게 누르면 이름
         return button;
     }
 
     private static Button CreateButton(TableAction action, Control host, TextBlock status)
     {
-        var button = IconButton(Loc.T(action.LabelKey), action.IconKey, host, action.IconOnly);
+        var button = IconButton(Loc.T(action.LabelKey), action.IconKey, host, action.IconOnly, keepLabel: action.IsDanger);
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;

@@ -100,11 +100,11 @@ internal static class CpuModelsTab
             new FormField { Key = "phys-bits", LabelKey = "CpuModel_PhysBits", Initial = V("phys-bits"), Trim = true,
                 Advanced = true, Hint = UiText.T("CpuModel_PhysBitsHint") },
             new FormField { Key = "guest-phys-bits", LabelKey = "CpuModel_GuestPhysBits",
-                Initial = V("guest-phys-bits"), Trim = true, Advanced = true },
+                Initial = V("guest-phys-bits"), Trim = true, Advanced = true, Number = new NumberRange(32, 64) },
             new FormField { Key = "hv-vendor-id", LabelKey = "CpuModel_HvVendor", Initial = V("hv-vendor-id"),
                 Trim = true, Advanced = true },
             new FormField { Key = "level", LabelKey = "CpuModel_Level", Initial = V("level"), Trim = true,
-                Advanced = true }
+                Advanced = true, Number = new NumberRange(0, uint.MaxValue) }
         ]);
 
         return await SubmitAsync(owner, row is null ? UiText.T("CpuModel_AddTitle") : UiText.T("CpuModel_EditTitle",

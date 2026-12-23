@@ -111,7 +111,7 @@ internal static class SdnRouting
         var fields = new List<FormField>();
         if (row is null)
             fields.Add(new FormField { Key = "seq", LabelKey = "SdnRoute_Seq", Trim = true,
-                Hint = UiText.T("SdnRoute_SeqHint") });
+                Hint = UiText.T("SdnRoute_SeqHint"), Number = new NumberRange(1, uint.MaxValue) });
         return SubmitAsync(owner, row is null ? UiText.T("SdnRoute_AddEntry") : UiText.T("SdnRoute_EditEntry", V("seq")),
         [
             ..fields,
@@ -119,8 +119,10 @@ internal static class SdnRouting
                 Choices = Actions, Initial = row is null ? "permit" : V("action") },
             new FormField { Key = "prefix", LabelKey = "SdnRoute_Prefix", Initial = V("prefix"), Required = true,
                 Trim = true, Hint = UiText.T("SdnRoute_PrefixHint") },
-            new FormField { Key = "ge", LabelKey = "SdnRoute_Ge", Initial = V("ge"), Trim = true, Advanced = true },
-            new FormField { Key = "le", LabelKey = "SdnRoute_Le", Initial = V("le"), Trim = true, Advanced = true }
+            new FormField { Key = "ge", LabelKey = "SdnRoute_Ge", Initial = V("ge"), Trim = true, Advanced = true,
+                Number = new NumberRange(0, 128) },
+            new FormField { Key = "le", LabelKey = "SdnRoute_Le", Initial = V("le"), Trim = true, Advanced = true,
+                Number = new NumberRange(0, 128) }
         ], async values =>
         {
             if (row is null) await api.SdnRouting.CreatePrefixEntryAsync(id, NonEmpty(values));
@@ -159,7 +161,8 @@ internal static class SdnRouting
             fields.AddRange(
             [
                 new FormField { Key = "route-map-id", LabelKey = "Table_Name", Required = true, Trim = true },
-                new FormField { Key = "order", LabelKey = "SdnRoute_Seq", Required = true, Trim = true }
+                new FormField { Key = "order", LabelKey = "SdnRoute_Seq", Required = true, Trim = true,
+                    Number = new NumberRange(0, 65535) }
             ]);
         fields.AddRange(
         [

@@ -168,7 +168,8 @@ internal static partial class RealmActions
 
         yield return text("server1", "DcRealms_Server1", true, "", null, false);
         yield return text("server2", "DcRealms_Server2", false, "", null, false);
-        yield return text("port", "DcRealms_Port", false, "", "DcRealms_PortHint", false);
+        yield return new FormField { Key = "port", LabelKey = "DcRealms_Port", Initial = v("port", ""), Trim = true,
+            Hint = UiText.T("DcRealms_PortHint"), Number = NumberRange.Port };
         yield return new FormField { Key = "mode", LabelKey = "DcRealms_Mode", Kind = FormFieldKind.Choice,
             Choices = Modes, Initial = mode };
         yield return flag("verify", "DcRealms_Verify", "0");

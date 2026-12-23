@@ -48,7 +48,10 @@ public sealed record TableColumn
     /// <summary>곧 사라질 값이라 취소선을 그을 행인지. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? IsStruck { get; init; }
 
-    /// <summary>휴대폰 카드의 요약에만 쓰는 글 — 머리글이 없어 값만으로는 뜻을 모를 때. 빈 글이면 나오지 않는다.</summary>
+    /// <summary>
+    ///     휴대폰 카드에서 이 자리의 글을 행 전체로 만든다(빈 글이면 뺀다) — 머리글이 없어 값만으로는 뜻을 모를 때. 표와 상세 시트의
+    ///     칸은 그대로다. 상태 자리는 상태 낱말(expired 등)이나 글을 돌려주고, 비우면 원래 상태가 나온다.
+    /// </summary>
     public Func<IReadOnlyDictionary<string, string>, string>? MobileText { get; init; }
 
     /// <summary>줄여 적은 칸의 전체 글(더 알릴 것이 없으면 null) — 툴팁·상세 시트·복사에 쓴다. WPF 는 보지 않는다.</summary>
@@ -65,6 +68,9 @@ public enum MobileColumn
     Auto,
     Title,
     Status,
+
+    /// <summary>카드에만 다는 상태 칩 — 글은 MobileText(비우면 칩이 없다). PC 표에서는 보통 열이다.</summary>
+    Chip,
     Summary,
 
     /// <summary>목록에는 안 보이고 상세 시트에만.</summary>

@@ -211,6 +211,19 @@
         <ScrollViewer>
             <StackPanel Margin="16,12,16,24" Spacing="16">
                 <Border Classes="card" Padding="0">
+                    <Button Classes="row" Padding="14,12" Command="{Binding OpenAccountCommand}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Path Classes="icon" Data="{StaticResource IconUser}" />
+                            <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
+                                <TextBlock Text="{Binding Session.UserDisplay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="subtle" Text="{l:Tr Mb_Account}" />
+                            </StackPanel>
+                            <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                  Data="{StaticResource IconChevronRight}" />
+                        </Grid>
+                    </Button>
+                </Border>
+                <Border Classes="card" Padding="0">
                     <ItemsControl ItemsSource="{Binding ManagementEntries}"
                                   ItemTemplate="{StaticResource MenuEntryTemplate}" />
                 </Border>

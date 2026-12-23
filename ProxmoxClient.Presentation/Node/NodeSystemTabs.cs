@@ -17,7 +17,7 @@ internal static class NodeSystemTabs
         new()
         {
             Key = "startall-onboot-delay", LabelKey = "NodeOptions_StartDelay", Kind = OptionKind.Text,
-            EmptyLabelKey = "DcOptions_Default"
+            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(0, 300)
         },
         new()
         {
@@ -27,7 +27,7 @@ internal static class NodeSystemTabs
         new()
         {
             Key = "ballooning-target", LabelKey = "NodeOptions_BallooningTarget", Kind = OptionKind.Text,
-            EmptyLabelKey = "DcOptions_Default"
+            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(0, 100)
         }
     ];
 
@@ -50,7 +50,8 @@ internal static class NodeSystemTabs
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 70, Mobile = MobileColumn.Summary },
         new()
         {
-            Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate
+            Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate,
+            Mobile = MobileColumn.Summary, MobileText = CardText.Named("last_sync", "NodeReplication_LastSync", TableFormats.EpochMinutes)
         },
         new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 120, Format = TableFormats.NextRun },
         new() { Key = "duration", HeaderKey = "NodeReplication_Duration", Width = 80 },
@@ -73,13 +74,20 @@ internal static class NodeSystemTabs
         ("message", "NodeSubscription_Message")
     ];
 
-    /// <summary>구독 상태(notfound·active 등)는 사람이 읽는 말로 — 모르는 값은 그대로.</summary>
+    /// <summary>구독 상태(notfound·active 등)·등급(c·b·s·p)·확인한 시각은 사람이 읽는 말로 — 모르는 값은 그대로.</summary>
     private static string SubscriptionValue(string key, string value)
     {
-        var status = value.ToLowerInvariant();
-        return key == "status" && status is "new" or "notfound" or "active" or "invalid" or "expired" or "suspended"
-            ? UiText.T("NodeSubscription_Status_" + status)
-            : value;
+        return (key, value.ToLowerInvariant()) switch
+        {
+            ("status", "new" or "notfound" or "active" or "invalid" or "expired" or "suspended") =>
+                UiText.T("NodeSubscription_Status_" + value.ToLowerInvariant()),
+            ("level", "c") => "Community",
+            ("level", "b") => "Basic",
+            ("level", "s") => "Standard",
+            ("level", "p") => "Premium",
+            ("checktime", _) => TableFormats.EpochDate(value),
+            _ => value
+        };
     }
 
     public static OptionsSpec NodeOptions(ProxmoxApiClient api, string node)
@@ -242,7 +250,7 @@ internal static class NodeSystemTabs
                 : off ? "disabled"
                 : Value(job, "error").Length > 0 ? "failed" : "ok",
             ["schedule"] = Value(job, "schedule") is { Length: > 0 } schedule ? schedule : "*/15", // 정하지 않으면 서버가 쓰는 일정
-            ["next_sync"] = off ? string.Empty : Value(job, "next_sync")
+            ["next_sync"] = off ? UiText.T("Mb_NextRunOff") : Value(job, "next_sync")
         };
     }
 
@@ -264,7 +272,7 @@ internal static class NodeSystemTabs
                 Required = true
             },
             ScheduleField.Create(api, "*/15", required: false),
-            new FormField { Key = "rate", LabelKey = "DcReplication_Rate" },
+            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment" }
         ], values =>
         {

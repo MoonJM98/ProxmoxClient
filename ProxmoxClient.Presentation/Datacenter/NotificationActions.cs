@@ -15,7 +15,7 @@ namespace ProxmoxClient.Presentation.Datacenter;
 internal static class NotificationActions
 {
     private static readonly IReadOnlyList<(string, string)> TargetTypes =
-        [("sendmail", "Sendmail"), ("smtp", "SMTP"), ("gotify", "Gotify"), ("webhook", "Webhook")];
+        [("sendmail", "Mb_MailSendmail"), ("smtp", "Mb_MailSmtp"), ("gotify", "Gotify"), ("webhook", "Webhook")];
 
     public static IReadOnlyList<TableAction> Targets(ProxmoxApiClient api, bool canEdit)
     {
@@ -65,6 +65,11 @@ internal static class NotificationActions
             DeleteAction(row => UiText.T("DcNotify_DeleteConfirm", row["name"]), delete, "DcNotify_Deleted",
                 row => !Value(row, "origin").EndsWith("builtin", StringComparison.Ordinal), "DcNotify_BuiltIn")
         ];
+    }
+
+    public static string TypeName(string type)
+    {
+        return TargetTypes.FirstOrDefault(t => t.Item1 == type) is { Item2: { } label } ? UiText.T(label) : type;
     }
 
     public static string OriginName(string origin)
@@ -173,7 +178,8 @@ internal static class NotificationActions
                     new FormField { Key = "mode", LabelKey = "DcRealms_Mode", Kind = FormFieldKind.Choice,
                         Initial = V("mode", "tls"),
                         Choices = [("tls", "TLS"), ("starttls", "STARTTLS"), ("insecure", "DcNotify_Insecure")] },
-                    Text("port", "DcRealms_Port", hint: "DcNotify_SmtpPortHint"),
+                    new FormField { Key = "port", LabelKey = "DcRealms_Port", Initial = V("port"), Trim = true,
+                        Hint = UiText.T("DcNotify_SmtpPortHint"), Number = NumberRange.Port },
                     Text("username", "DcUsers_UserName"), Secret("password", "DcStorage_Password"),
                     Text("from-address", "DcOptions_EmailFrom", true)
                 ]);

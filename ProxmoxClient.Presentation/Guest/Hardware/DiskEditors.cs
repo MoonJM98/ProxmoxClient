@@ -121,6 +121,8 @@ internal static class DiskEditors
         };
     }
 
+    internal static readonly NumberRange SizeGib = new(0.001, 131072, Decimals: true);
+
     private static bool ValidSize(string text)
     {
         // 소수점만 — 값이 "저장소:크기" 로 그대로 가므로 1e3 같은 지수 표기는 막는다

@@ -32,11 +32,12 @@ internal sealed record StorageType(
     public bool HasRetention => FixedContent == "backup" || Contents.Contains("backup");
 
     private static StorageField F(string key, string labelKey, bool required = false, bool createOnly = false,
-        string? hint = null, bool advanced = false)
+        string? hint = null, bool advanced = false, NumberRange? number = null)
     {
         return new StorageField(new FormField
         {
-            Key = key, LabelKey = labelKey, Required = required, Trim = true, Hint = hint, Advanced = advanced
+            Key = key, LabelKey = labelKey, Required = required, Trim = true, Hint = hint, Advanced = advanced,
+            Number = number
         }, createOnly);
     }
 

@@ -91,7 +91,7 @@ internal static class DatacenterOptions
         Row("user-tag-access", "DcOpt_UserTagAccess", DatacenterOptionEditors.UserTagAccess(), "DcOpt_UserAllowDefault"),
         Row("registered-tags", "DcOpt_RegisteredTags", DatacenterOptionEditors.RegisteredTags(), "DcOpt_NoTags"),
         Row("consent-text", "DcOpt_ConsentText", DatacenterOptionEditors.ConsentText(), "GuestOptions_NotSet"),
-        Row("description", "Table_Description", null, "GuestOptions_NotSet")
+        Row("description", "Table_Description", OptionEditors.Notes("description", "Table_Description", 64), "GuestOptions_NotSet")
     ];
 
     /// <summary>GET cluster/options 가 객체로 돌려주는 키(parse_datacenter_config).</summary>

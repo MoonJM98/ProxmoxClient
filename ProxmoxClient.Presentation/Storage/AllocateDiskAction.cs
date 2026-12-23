@@ -17,7 +17,7 @@ internal static class AllocateDiskAction
             Run = (_, owner) => SubmitAsync(owner, "AllocDisk_Action",
             [
                 new FormField { Key = "vmid", LabelKey = "Table_Guest", Required = true, Trim = true,
-                    Hint = UiText.T("AllocDisk_VmidHint") },
+                    Hint = UiText.T("AllocDisk_VmidHint"), Number = NumberRange.VmId },
                 new FormField { Key = "filename", LabelKey = "AllocDisk_FileName", Required = true, Trim = true,
                     Hint = UiText.T("AllocDisk_FileNameHint") },
                 new FormField { Key = "size", LabelKey = "Table_Size", Required = true, Trim = true, Initial = "32G",

@@ -19,7 +19,8 @@ internal static partial class RealmSyncJobs
         new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110, Mobile = MobileColumn.Title },
         new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
+            MobileText = CardText.NextRun },
         new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 80 },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
@@ -45,7 +46,8 @@ internal static partial class RealmSyncJobs
         return new SubTabsSpec(new List<SubTabSpec>
         {
             new("DcTab_Realms", realms),
-            new("DcRealmJob_Tab", () => new TableSpec(() => api.Realms.ListSyncJobsAsync(), Columns,
+            new("DcRealmJob_Tab", () => new TableSpec(
+                    async () => (await api.Realms.ListSyncJobsAsync()).Select(DatacenterTables.WithNextRun).ToList(), Columns,
                     "DcRealmJob_Hint", canEdit ? Actions(api) : null),
                 api.Realms.Feature(nameof(RealmsApi.ListSyncJobsAsync)))
         });

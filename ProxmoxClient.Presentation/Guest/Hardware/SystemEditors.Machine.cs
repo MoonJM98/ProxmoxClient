@@ -46,7 +46,7 @@ internal static partial class SystemEditors
                     Choices = [("", "Hw_Default"), .. HardwareRender.VgaTypes]
                 },
                 new FormField { Key = "memory", LabelKey = "HwEd_VgaMemory", Initial = vga.Get("memory"),
-                    Hint = UiText.T("HwEd_VgaMemoryHint") },
+                    Hint = UiText.T("HwEd_VgaMemoryHint"), Number = new NumberRange(4, 512, 4) },
                 new FormField
                 {
                     Key = "clipboard", LabelKey = "HwEd_Clipboard", Kind = FormFieldKind.Choice, Advanced = true,

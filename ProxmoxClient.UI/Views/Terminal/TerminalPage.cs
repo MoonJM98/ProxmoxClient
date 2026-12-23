@@ -239,7 +239,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     /// <summary>PC 는 툴팁에 단축키도 적는다.</summary>
     private static string Tip(string label, string shortcut)
     {
-        return PlatformInfo.IsTouch ? label : $"{label} ({shortcut})";
+        return PlatformInfo.IsTouch ? label : $"{label} ({PlatformInfo.Shortcut(shortcut)})";
     }
 
     private static Task Run(Action action)

@@ -13,11 +13,12 @@ internal static class AccessExtras
     [
         new() { Key = "userid", HeaderKey = "Table_UserId", Width = 150 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = TfaState.TypeName },
-        new() { Key = "description", HeaderKey = "Table_Description", Width = 0 },
+        new() { Key = "description", HeaderKey = "Table_Description", Width = 0, MobileText = CardText.TfaDescription },
         // enable 이 없으면 켜진 상태(서버 기본값)
         new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
         TfaState.LockColumn,
-        new() { Key = "created", HeaderKey = "DcTfa_Created", Width = 140, Format = TableFormats.EpochDate }
+        new() { Key = "created", HeaderKey = "DcTfa_Created", Width = 140, Format = TableFormats.EpochDate,
+            MobileText = CardText.Named("created", "DcTfa_Created", TableFormats.EpochMinutes) }
     ];
 
     // ------------------------------------------------------------ 2단계 인증

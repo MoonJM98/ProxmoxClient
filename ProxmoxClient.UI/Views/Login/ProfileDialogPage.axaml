@@ -19,7 +19,7 @@
                     <TextBox Text="{Binding Host}" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr FirewallWindow_11}" Hint="{l:Tr ProfileDialog_04}">
-                    <TextBox Text="{Binding Port}" Width="140" HorizontalAlignment="Left" />
+                    <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Digits" Width="140" HorizontalAlignment="Left" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_05}" Hint="{l:Tr ProfileDialog_06}">
                     <StackPanel>
@@ -56,7 +56,7 @@
                         <TextBox Text="{Binding ProxyHost}" />
                     </c:FormRow>
                     <c:FormRow Label="{l:Tr ProfileDialog_14}">
-                        <TextBox Text="{Binding ProxyPortText}" Width="140" HorizontalAlignment="Left" />
+                        <TextBox Text="{Binding ProxyPortText}" TextInputOptions.ContentType="Digits" Width="140" HorizontalAlignment="Left" />
                     </c:FormRow>
                     <c:FormRow Label="{l:Tr ProfileDialog_15}" Hint="{l:Tr ProfileDialog_16}">
                         <TextBox Text="{Binding ProxyUserName}" />

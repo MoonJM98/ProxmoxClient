@@ -256,9 +256,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     {
         var hint = new TextBlock
         {
-            // 휴대폰용 설명이 따로 있으면 그것(누르기·길게 누르기 안내)
-            Text = L.T(!PlatformInfo.IsDesktop && L.Has(hintKey + "_Mobile") ? hintKey + "_Mobile" : hintKey),
-            Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap,
+            Text = L.T(hintKey), Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 4), IsVisible = L.Has(hintKey)
         };
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
@@ -605,7 +603,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         return Query.Length == 0 || Enumerable.Range(0, _columns.Count).Any(i =>
             i == _statusColumn ? Has(StatusOf(row)?.Text) || Has(RawOf(row, _columns[i]))
-            : !TableFormats.IsCheck(_columns[i].Format) && (Has(row[_columns[i].Key]) || Has(NoteOf(row, _columns[i]))));
+            : !TableFormats.IsCheck(_columns[i].Format) && (Has(row[_columns[i].Key]) || Has(NoteOf(row, _columns[i])))
+              || _grid is null && Has(_columns[i].MobileText?.Invoke(row.Source)));
 
         bool Has(string? text) => text?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
     }

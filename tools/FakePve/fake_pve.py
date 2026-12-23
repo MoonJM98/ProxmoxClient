@@ -135,7 +135,7 @@ class H(BaseHTTPRequestHandler):
             u=urllib.parse.unquote(m.group(2)); t=PENDING.get(u)
             if t and time.time()<t['done']: return self.send(dict(status='running',upid=u,starttime=int(t['start'])))
             if t and not t.get('applied'): t['applied']=True; t['apply']()
-            return self.send(dict(status='stopped',exitstatus=t.get('exit','OK') if t else 'OK',upid=u,starttime=now,endtime=int(time.time())))
+            return self.send(dict(status='stopped',exitstatus=t.get('exit','OK') if t else 'OK',upid=u,starttime=int(t['start']) if t else now)) # 끝난 시각은 실서버도 주지 않는다
         m=re.match(r'/nodes/(\w+)/tasks/([^/]+)/log',path)
         if m: return self.send([dict(n=1,t='starting task'),dict(n=2,t='doing things...'),dict(n=3,t='TASK OK')])
         # 모르는 목록 요청은 빈 목록으로 — 화면은 뜨고, 처리 못 한 경로는 로그에 남긴다

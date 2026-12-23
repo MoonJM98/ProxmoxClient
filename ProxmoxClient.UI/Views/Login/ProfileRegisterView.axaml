@@ -21,7 +21,7 @@
                                 Content="{l:Tr ProfileRegisterWindow_04}" Classes="AccentButton" MinWidth="104"
                                 Margin="6,0,0,0" Command="{Binding VerifyCommand}" IsEnabled="{Binding !IsVerifying}"
                                 IsDefault="{Binding !CanRegister}" />
-                        <TextBox Text="{Binding Port}" Width="140" HorizontalAlignment="Left" />
+                        <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Digits" Width="140" HorizontalAlignment="Left" />
                     </DockPanel>
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_05}">

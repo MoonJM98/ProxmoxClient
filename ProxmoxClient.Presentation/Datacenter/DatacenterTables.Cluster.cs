@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Presentation.Shared;
+using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
@@ -33,7 +34,8 @@ internal static partial class DatacenterTables
         new() { Key = "id", HeaderKey = "Table_Id", Width = 120 },
         new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 100, Mobile = MobileColumn.Summary },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 130, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 130, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
+            MobileText = CardText.NextRun },
         new() { Key = "storage", HeaderKey = "Table_Storage", Width = 80, Mobile = MobileColumn.Summary },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 60 },
         new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 110, Mobile = MobileColumn.Title },
@@ -46,8 +48,8 @@ internal static partial class DatacenterTables
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 110 },
         new() { Key = "guest", HeaderKey = "Table_Guest", Width = 80 },
-        new() { Key = "source", HeaderKey = "Table_Source", Width = 100, Mobile = MobileColumn.Summary },
-        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "source", HeaderKey = "Table_Source", Width = 100, Mobile = MobileColumn.Summary, MobileText = CardText.Replication },
+        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Detail },
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 110, Mobile = MobileColumn.Summary },
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
@@ -66,7 +68,7 @@ internal static partial class DatacenterTables
 
     public static TableSpec BackupJobs(ProxmoxApiClient api, bool canEdit)
     {
-        return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).ToList(),
+        return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).Select(WithNextRun).ToList(),
             BackupJobColumns, "DcBackup_Hint", canEdit ? ClusterActions.BackupJobs(api) : null)
         {
             Banner = () => BackupCoverage.BannerAsync(api, canEdit)
@@ -100,6 +102,14 @@ internal static partial class DatacenterTables
             : V("pool") is { Length: > 0 } pool ? UiText.T("DcBackup_PoolSelection", pool)
             : V("vmid");
         return new Dictionary<string, string>(row) { ["_selection"] = selection };
+    }
+
+    /// <summary>꺼진 작업에도 서버는 다음 실행 시각을 준다 — 돌지 않으니 시각 대신 꺼졌다고 적는다.</summary>
+    internal static IReadOnlyDictionary<string, string> WithNextRun(IReadOnlyDictionary<string, string> job)
+    {
+        return job.TryGetValue("enabled", out var enabled) && enabled is "0" or "false"
+            ? new Dictionary<string, string>(job) { ["next-run"] = UiText.T("Mb_NextRunOff") }
+            : job;
     }
 
     public static TableSpec Replication(ProxmoxApiClient api, bool canEdit)

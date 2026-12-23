@@ -180,21 +180,20 @@ internal static partial class OptionEditors
 
     // ------------------------------------------------------------ 단순 입력 몇 가지
 
-    /// <summary>여러 줄 메모(description) — 줄바꿈을 그대로 저장한다.</summary>
-    public static OptionEditor Notes(string key, string labelKey)
+    /// <summary>여러 줄 메모(description) — 줄바꿈을 그대로 저장한다. 한도는 게스트 8 KiB, 노드·데이터센터 64 KiB.</summary>
+    public static OptionEditor Notes(string key, string labelKey, int maxKib = 8)
     {
         return new OptionEditor
         {
             Fields = (raw, _) =>
             [
                 new FormField { Key = "text", LabelKey = labelKey, Kind = FormFieldKind.Multiline,
-                    Initial = raw, CanLoadFile = false }
+                    Initial = raw, CanLoadFile = false, Rows = 10 }
             ],
             Build = (values, _) => One(key, V(values, "text")),
-            // 서버는 8 KiB 넘는 설명을 거절한다(VM·CT description maxLength)
-            Validate = values => GuestInputChecks.IsDescriptionLengthOk(V(values, "text"))
+            Validate = values => GuestInputChecks.IsDescriptionLengthOk(V(values, "text"), maxKib)
                 ? null
-                : UiText.T("GuestOptions_DescriptionTooLong", GuestInputChecks.DescriptionMaxBytes / 1024),
+                : UiText.T("GuestOptions_DescriptionTooLong", maxKib),
             Display = raw => raw.Replace("\r", "").Replace('\n', ' ')
         };
     }

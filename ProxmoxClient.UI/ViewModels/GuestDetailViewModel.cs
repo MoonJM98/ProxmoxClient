@@ -20,6 +20,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 {
     private const int ShownAddresses = 2;
     private const int ShownSnapshots = 3;
+    private const int ShownNoteLines = 6;
     private const int BootSeconds = 300;
     private const int AddressRefreshMs = 30_000;
     private const int LongResult = 60;
@@ -30,6 +31,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     private Task? _addressLoad;
     private long _addressesAt;
     private PveTask? _lastTask;
+    private string _note = string.Empty;
 
     public GuestDetailViewModel(ServerSession session, PveResource guest)
     {
@@ -180,6 +182,17 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     /// <summary>주소를 읽는 중이거나 없는 까닭(멈춘 게스트는 당연하므로 비운다).</summary>
     [ObservableProperty] public partial string AddressHint { get; private set; } = string.Empty;
 
+    /// <summary>메모 — 길면 앞부분만 보이고 눌러서 편다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    public partial string Note { get; private set; } = string.Empty;
+
+    public bool HasNote => Note.Length > 0;
+
+    [ObservableProperty] public partial bool HasMoreNote { get; private set; }
+
+    public bool CanEditNote => Session.Permissions.CanConfigure;
+
     /// <summary>최근 스냅숏 몇 개 — 나머지는 '모두 보기'.</summary>
     public ObservableCollection<PveSnapshot> Snapshots { get; } = [];
 
@@ -259,7 +272,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     [RelayCommand]
     private Task OpenFeature(GuestFeature feature)
     {
-        return AppServices.Navigator.PushViewAsync($"{Title} · {L.T(feature.LabelKey)}", feature.Create(Session, Guest));
+        return AppServices.Navigator.PushViewAsync($"{L.T(feature.LabelKey)} · {Guest.VmId} {Guest.Name}", feature.Create(Session, Guest));
     }
 
     [RelayCommand]
@@ -431,6 +444,33 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         MoreAddressesText = null;
     }
 
+    private void ShowNote(string note)
+    {
+        if (note == _note) return; // 펼쳐 둔 것은 그대로 둔다
+
+        _note = note;
+        Note = Markdown.Preview(note, ShownNoteLines);
+        HasMoreNote = Note != note;
+    }
+
+    [RelayCommand]
+    private void ShowWholeNote()
+    {
+        Note = _note;
+        HasMoreNote = false;
+    }
+
+    [RelayCommand]
+    private async Task EditNote()
+    {
+        await RunAction(new TableAction
+        {
+            LabelKey = "Guest2_NotesEdit", IconKey = "IconPencil",
+            Run = (_, _) => GuestNavigator.EditOptionAsync(Session, Guest, "description")
+        });
+        await LoadConfigAsync();
+    }
+
     private async Task LoadSnapshotsAsync()
     {
         if (Guest.IsTemplate) return; // 템플릿은 스냅숏을 만들 수 없다
@@ -463,9 +503,10 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         try
         {
             var config = await Session.Api.GetGuestConfigAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
+            ShowNote(config.GetValueOrDefault("description", string.Empty).Trim());
             Config.Clear();
             foreach (var (key, value) in config
-                         .Where(pair => pair.Key is not "digest")
+                         .Where(pair => pair.Key is not ("digest" or "description"))
                          .OrderBy(pair => ConfigOrder(pair.Key))
                          .ThenBy(pair => pair.Key, StringComparer.Ordinal))
                 Config.Add(new ConfigEntry(key, key == "sshkeys" ? Uri.UnescapeDataString(value) : value)); // PVE 는 sshkeys 만 URL 인코딩해 준다
@@ -486,7 +527,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         return key switch
         {
             "name" or "hostname" => 0,
-            "description" => 1,
             "cores" or "sockets" or "cpu" or "memory" or "swap" or "balloon" => 2,
             "ostype" or "arch" => 3,
             _ when key.StartsWith("net", StringComparison.Ordinal) => 4,

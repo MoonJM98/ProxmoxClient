@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Resources;
 using ProxmoxClient.Core.Settings;
+using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Localization;
 
@@ -29,6 +30,11 @@ public static class L
         .ThenBy(name => name, StringComparer.Ordinal)
         .Select(name => new ResourceManager(name, typeof(L).Assembly))
         .ToArray();
+
+    /// <summary>기기에 맞춘 문구가 따로 있는 키(예: CtNet_Hint_Mobile) — 없는 키를 문구마다 찾아보지 않게 모아 둔다.</summary>
+    private static readonly Lazy<HashSet<string>> DeviceKeys = new(() => Keys(string.Empty)
+        .Where(key => key.EndsWith("_Mobile", StringComparison.Ordinal) || key.EndsWith("_Mac", StringComparison.Ordinal))
+        .ToHashSet());
 
     /// <summary>
     ///     앱 시작 시 한 번 — 설정의 표시 언어(<see cref="AppSettings.Language" />, "auto" 는 시스템 언어)를 적용한다.
@@ -59,6 +65,7 @@ public static class L
 
     public static string T(string key)
     {
+        if (PlatformInfo.TextSuffix is { } suffix && DeviceKeys.Value.Contains(key + suffix)) key += suffix;
         foreach (var manager in Managers)
             if (manager.GetString(key, CultureInfo.CurrentUICulture) is { } text)
                 return text;

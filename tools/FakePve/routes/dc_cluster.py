@@ -129,7 +129,7 @@ def cluster_options(m, query, body):
 def cluster_log(m, query, body):
     return [
         dict(uid='7', time=NOW - 120, node='pve1', user='root@pam', tag='pvedaemon', pri='6',
-             msg='starting task UPID:pve1:0000A1B2:0012C3D4:qmstart:100:root@pam:'),
+             msg='starting task UPID:pve1:0000A1B2:0012C3D4:68E5A6C0:qmstart:100:root@pam:'),
         dict(uid='6', time=NOW - 900, node='pve2', user='root@pam', tag='pvescheduler', pri='6',
              msg='backup job backup-db-daily started'),
         dict(uid='5', time=NOW - 3600, node='pve1', user='root@pam', tag='pmxcfs', pri='6',

@@ -53,7 +53,7 @@ internal static partial class DeviceEditors
                     Choices = [.. bridges, .. Missing(bridges, net.Get("bridge"))], Required = true,
                     Initial = key is null ? bridges.FirstOrDefault().Value ?? "" : net.Get("bridge") },
                 new FormField { Key = "tag", LabelKey = "GuestSettingsWindow_21", Initial = net.Get("tag"),
-                    Hint = UiText.T("HwEd_NoVlan"), Number = new NumberRange(1, 4094) },
+                    Hint = UiText.T("HwEd_NoVlan"), Number = NumberRange.Vlan },
                 new FormField { Key = "firewall", LabelKey = "FirewallWindow_01", Kind = FormFieldKind.Bool,
                     Initial = key is null || net.IsOn("firewall") ? "1" : "0" },
                 new FormField { Key = "model", LabelKey = "GuestSettingsWindow_18", Kind = FormFieldKind.Choice,
@@ -166,9 +166,9 @@ internal static partial class DeviceEditors
                     Initial = rng.Get("source", "/dev/urandom") },
                 new FormField { Key = "max_bytes", LabelKey = "HwEd_RngLimit",
                     Initial = maxBytes == "0" ? "" : maxBytes,
-                    Hint = UiText.T("HwEd_RngLimitHint") },
+                    Hint = UiText.T("HwEd_RngLimitHint"), Number = new NumberRange(0) },
                 new FormField { Key = "period", LabelKey = "HwEd_RngPeriod", Initial = rng.Get("period"),
-                    Hint = UiText.T("HwEd_RngPeriodHint") }
+                    Hint = UiText.T("HwEd_RngPeriodHint"), Number = new NumberRange(1) }
             ],
             Validate = values => IsNumberOrEmpty(V(values, "max_bytes"), 0) && IsNumberOrEmpty(V(values, "period"), 1)
                 ? null

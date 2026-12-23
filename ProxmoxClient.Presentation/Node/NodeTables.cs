@@ -11,7 +11,8 @@ internal static class NodeTables
     [
         new() { Key = "filename", HeaderKey = "Table_File", Width = 140 },
         new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Format = CertificateInfo.StateName, Mobile = MobileColumn.Status },
-        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 180, Format = CertificateInfo.Expires, Mobile = MobileColumn.Summary },
+        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 180, Format = CertificateInfo.Expires, Mobile = MobileColumn.Summary,
+            MobileText = CardText.Named("notafter", "Table_Expires", CertificateInfo.Expires) },
         new() { Key = "issuer", HeaderKey = "Table_Issuer", Width = 160, Format = CertificateInfo.CommonName },
         new() { Key = "san", HeaderKey = "Table_San", Width = 0 }
     ];

@@ -53,7 +53,7 @@ internal static class RemoteConnectionForm
         {
             fields.Add(new FormField
             {
-                Key = "port", LabelKey = "Remote_Port", Hint = UiText.T("Remote_PortHint"),
+                Key = "port", LabelKey = "Remote_Port", Hint = UiText.T("Remote_PortHint"), Number = NumberRange.Port,
                 Initial = current.Port > 0 ? current.Port.ToString(CultureInfo.InvariantCulture) : string.Empty
             });
             fields.Add(new FormField

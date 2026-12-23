@@ -20,8 +20,10 @@ internal static class HaRuleActions
         new() { Key = "rule", HeaderKey = "Table_Name", Width = 130 },
         new() { Key = "_state", HeaderKey = "Table_State", Width = 100, Mobile = MobileColumn.Status },
         new() { Key = "_affinity", HeaderKey = "DcHaRules_Affinity", Width = 120, Mobile = MobileColumn.Summary },
-        new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 160, Mobile = MobileColumn.Summary },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary },
+        new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 160, Mobile = MobileColumn.Summary,
+            MobileText = CardText.Listed("resources") },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary,
+            MobileText = CardText.Listed("nodes") },
         new() { Key = "strict", HeaderKey = "DcHaRules_Strict", Width = 60, Format = TableFormats.Flag },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];

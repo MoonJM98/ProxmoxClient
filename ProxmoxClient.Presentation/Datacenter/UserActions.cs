@@ -26,7 +26,7 @@ internal static class UserActions
             new()
             {
                 LabelKey = "DcUsers_Password", IconKey = "IconKey", NeedsSelection = true,
-                AppliesTo = row => HasPasswordHere(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
+                AppliesTo = row => CanChangePassword(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
                 Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
             },
             TokenActions.Open(api)
@@ -200,8 +200,8 @@ internal static class UserActions
 
     // ------------------------------------------------------------ 암호
 
-    /// <summary>PAM·PVE 영역만 — 다른 영역의 암호는 그 인증 서버에 있다.</summary>
-    private static bool HasPasswordHere(string userId)
+    /// <summary>암호를 서버가 가진 영역(PAM·PVE)인지 — 다른 영역의 암호는 그 인증 서버에 있다.</summary>
+    internal static bool CanChangePassword(string userId)
     {
         return userId.EndsWith("@pam", StringComparison.Ordinal) || userId.EndsWith("@pve", StringComparison.Ordinal);
     }
@@ -210,7 +210,7 @@ internal static class UserActions
     ///     암호 변경(PUT access/password) — PAM·PVE 영역만. root@pam 이 아니면 내 암호(confirmation-password)가
     ///     필요하다(서버 규칙). 새 암호는 8자 이상 + 확인.
     /// </summary>
-    private static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
+    internal static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
     {
         var isRoot = string.Equals(api.Profile.UserName, "root@pam", StringComparison.Ordinal);
         // 내 암호 확인(confirmation-password)은 8.1+ — 낮은 서버엔 입력 창이 이 칸을 빼 준다(target)

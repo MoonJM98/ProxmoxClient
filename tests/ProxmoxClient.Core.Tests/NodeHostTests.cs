@@ -184,7 +184,7 @@ public sealed class NodeHostTests
         var shown = NodeSystemTabs.WithReplicationState(job);
         Assert.Equal(state, shown["_state"]);
         Assert.Equal("*/15", shown["schedule"]);
-        Assert.Equal(job.ContainsKey("disable") ? "" : "1790000000", shown["next_sync"]);
+        Assert.Equal(job.ContainsKey("disable") ? "Mb_NextRunOff" : "1790000000", shown["next_sync"]);
     }
 
     // ------------------------------------------------------------ ACME

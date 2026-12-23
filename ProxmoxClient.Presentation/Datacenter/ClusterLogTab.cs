@@ -17,7 +17,7 @@ internal static class ClusterLogTab
         new() { Key = "pid", HeaderKey = "Dc2_LogPid", Width = 60, Mobile = MobileColumn.Detail },
         new() { Key = "user", HeaderKey = "ClusterLog_User", Width = 120, Mobile = MobileColumn.Summary },
         new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
-        new() { Key = "msg", HeaderKey = "ClusterLog_Message", Width = 0, Mobile = MobileColumn.Title }
+        new() { Key = "msg", HeaderKey = "ClusterLog_Message", Width = 0, Mobile = MobileColumn.Title, MobileText = CardText.LogMessage }
     ];
 
     public static TableSpec Create(ProxmoxApiClient api)

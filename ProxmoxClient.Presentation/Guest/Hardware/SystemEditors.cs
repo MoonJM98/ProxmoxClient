@@ -44,6 +44,7 @@ internal static partial class SystemEditors
                 new FormField
                 {
                     Key = "memory", LabelKey = "HwEd_MemoryMiB", Initial = memory, Required = true,
+                    Number = new NumberRange(hotplugMemory ? 1024 : 16, Step: 32),
                     Hint = host is null ? null
                         : UiText.T("HostLimit_Memory", host.MemTotalBytes / MiB,
                             Math.Max(host.MemTotalBytes - host.MemUsedBytes, 0) / MiB)
@@ -52,12 +53,12 @@ internal static partial class SystemEditors
                 {
                     Key = "balloon", LabelKey = "HwEd_MinMemory", Advanced = true,
                     Initial = balloon is { Length: > 0 } b && b != "0" ? b : memory,
-                    Hint = UiText.T("HwEd_MinMemoryHint")
+                    Hint = UiText.T("HwEd_MinMemoryHint"), Number = new NumberRange(1, Step: 32)
                 },
                 new FormField
                 {
                     Key = "shares", LabelKey = "HwEd_Shares", Advanced = true, Initial = ctx.Get("shares"),
-                    Hint = UiText.T("HwEd_SharesHint")
+                    Hint = UiText.T("HwEd_SharesHint"), Number = new NumberRange(0, 50000, 10)
                 },
                 new FormField
                 {
@@ -142,10 +143,12 @@ internal static partial class SystemEditors
             Title = UiText.T("HwEd_Processors"),
             Fields =
             [
-                new FormField { Key = "sockets", LabelKey = "HwEd_Sockets", Initial = Or(ctx.Get("sockets"), "1") },
+                new FormField { Key = "sockets", LabelKey = "HwEd_Sockets", Initial = Or(ctx.Get("sockets"), "1"),
+                    Number = new NumberRange(1) },
                 new FormField
                 {
                     Key = "cores", LabelKey = "HwEd_Cores", Initial = Or(ctx.Get("cores"), "1"), Hint = limit,
+                    Number = new NumberRange(1, 256),
                     LiveHint = values => string.Join('\n', new[] { TotalCores(values), limit }.OfType<string>())
                 },
                 new FormField
@@ -155,13 +158,15 @@ internal static partial class SystemEditors
                         .. Keep(models, type)]
                 },
                 new FormField { Key = "vcpus", LabelKey = "HwEd_Vcpus", Advanced = true, Initial = ctx.Get("vcpus"),
-                    Hint = UiText.T("HwEd_VcpusHint") },
+                    Hint = UiText.T("HwEd_VcpusHint"), Number = new NumberRange(1) },
                 new FormField { Key = "cpulimit", LabelKey = "HwEd_CpuLimit", Advanced = true,
-                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint") },
+                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint"),
+                    Number = new NumberRange(0, 128, Decimals: true) },
                 new FormField { Key = "affinity", LabelKey = "HwEd_Affinity", Advanced = true,
                     Initial = ctx.Get("affinity"), Hint = UiText.T("HwEd_AffinityHint") },
                 new FormField { Key = "cpuunits", LabelKey = "HwEd_CpuUnits", Advanced = true,
-                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint") },
+                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint"),
+                    Number = new NumberRange(1, 262144) },
                 new FormField { Key = "numa", LabelKey = "HwEd_Numa", Kind = FormFieldKind.Bool, Advanced = true,
                     Initial = ctx.Get("numa") == "1" ? "1" : "0" },
                 new FormField { Key = "flags", LabelKey = "HwEd_CpuFlags", Advanced = true, Initial = cpu.Get("flags"),
