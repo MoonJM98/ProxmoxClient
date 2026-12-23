@@ -30,6 +30,8 @@ CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture =
     CultureInfo.GetCultureInfo(options.GetValueOrDefault("culture", "ko-KR"));
 var profileDir = Path.Combine(Path.GetTempPath(), "uisnap-" + Guid.NewGuid().ToString("N"));
 AppServices.ProfilesDirectory = profileDir;
+// 설정·마지막 로그인도 임시 폴더에 — 이 컴퓨터에서 쓰는 앱의 파일이나 동시에 도는 다른 검사와 섞이지 않게
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Directory.CreateDirectory(Path.Combine(profileDir, "config")).FullName);
 AppServices.SecretStore = new MemorySecretStore();
 // 테마가 앱 초기화 때 화면 형태를 읽으므로 먼저 정한다
 PlatformInfo.FormFactor = tablet ? FormFactor.Tablet : desktop ? FormFactor.Desktop : FormFactor.Mobile;
@@ -110,6 +112,9 @@ Shot("profile-edit");
 // 화면 키보드 — 아래쪽 입력 칸에 포커스하고 키보드(360px)가 올라오면 그 칸이 키보드 위에 보여야 한다
 if (!desktop)
 {
+    // 화면이 열리며 뜬 인증서 질문은 닫는다 — 대화상자가 떠 있으면 뒤 화면은 포커스를 받지 않는다
+    AppServices.Dialogs.Current?.CancelCommand.Execute(null);
+    Pump(200);
     var shell = window.GetVisualDescendants().OfType<AppShell>().First();
     var lowest = nav.CurrentPage!.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible)
         .OrderByDescending(t => t.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value.Y).First();
@@ -3553,6 +3558,8 @@ void Shot(string name)
 // 버튼 규칙 검사 — 글자가 두 줄로 꺾이거나, 잘리거나, 화면 밖으로 나간 단추를 적는다(사용자 요청: 규칙대로 정리)
 void AuditButtons(string screen)
 {
+    foreach (var unnamed in UiSnapshot.Checks.AccessChecks.Unnamed(window)) Console.WriteLine($"AUDIT {screen} | 이름 없음 | {unnamed}");
+
     var winWidth = window.Bounds.Width;
     // 휴대폰에서 고정 폭으로 좁은 입력 칸(규칙: 모바일 입력은 오른쪽 끝까지)
     if (!desktop)
@@ -3616,11 +3623,6 @@ void AuditButtons(string screen)
         }
         if (!inHScroll && o.X + button.Bounds.Width > winWidth + 1)
             Console.WriteLine($"AUDIT {screen} | 화면 밖 | '{label}' | x {o.X:F0}+{button.Bounds.Width:F0} > {winWidth:F0}");
-        // 접근성 — 화면 낭독기가 읽을 이름(AutomationProperties.Name 또는 글자 내용)이 없는 단추
-        var spoken = Avalonia.Automation.AutomationProperties.GetName(button);
-        if (string.IsNullOrWhiteSpace(spoken) && button.Content is not string && !button.GetVisualDescendants().OfType<TextBlock>()
-                .Any(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)))
-            Console.WriteLine($"AUDIT {screen} | 이름 없음 | '{label}' | {button.GetType().Name} in {button.Parent?.GetType().Name}/{button.Parent?.Parent?.GetType().Name}");
         // 휴대폰 손가락 크기 — 40px 보다 작은 단추
         if (!desktop && (button.Bounds.Width < 40 || button.Bounds.Height < 40))
             Console.WriteLine($"AUDIT {screen} | 작은 터치 | '{label}' | {button.GetType().Name} {button.Bounds.Width:F0}x{button.Bounds.Height:F0}");

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using ProxmoxClient.Core.Profiles;
+using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Views.Login;
 
@@ -14,6 +15,9 @@ public partial class ProfileRegisterView : UserControl
     public ProfileRegisterView(Action<ConnectionProfile>? registered)
     {
         InitializeComponent();
-        DataContext = new ProfileRegisterViewModel(registered);
+        var model = new ProfileRegisterViewModel(registered);
+        DataContext = model;
+        if (!PlatformInfo.IsTouch) Loaded += (_, _) => NameBox.Focus(); // 손가락 화면은 키보드가 저절로 올라오지 않게
+        Unloaded += (_, _) => model.Unverify();
     }
 }

@@ -340,7 +340,7 @@
         <comment>AppSettingsWindow.xaml · Label</comment>
   </data>
     <data name="AppSettingsWindow_06" xml:space="preserve">
-    <value>저장하면 즉시 적용됩니다. 번역이 없는 항목은 기본 언어(한국어)로 표시됩니다.</value>
+    <value>언어는 앱을 다시 시작하면 바뀝니다.</value>
         <comment>AppSettingsWindow.xaml · Hint</comment>
   </data>
     <data name="AppSettingsWindow_07" xml:space="preserve">
@@ -352,11 +352,11 @@
         <comment>AppSettingsWindow.xaml · Hint</comment>
   </data>
     <data name="AppSettingsWindow_09" xml:space="preserve">
-    <value>VNC · 터미널</value>
+    <value>콘솔 화면</value>
         <comment>AppSettingsWindow.xaml · Label</comment>
   </data>
     <data name="AppSettingsWindow_10" xml:space="preserve">
-    <value>인코딩·화질·키 입력·터미널 글꼴</value>
+    <value>인코딩·화질·키 입력 등</value>
         <comment>AppSettingsWindow.xaml · Hint</comment>
   </data>
     <data name="AppSettingsWindow_11" xml:space="preserve">
@@ -756,7 +756,7 @@
         <comment>LoginWindow.xaml · ToolTip</comment>
   </data>
     <data name="LoginWindow_09" xml:space="preserve">
-    <value>비밀번호는 저장되지 않고 로그인에만 사용됩니다.</value>
+    <value>입력한 값은 저장하지 않고 로그인에만 씁니다.</value>
         <comment>LoginWindow.xaml · Text</comment>
   </data>
     <data name="LoginWindow_10" xml:space="preserve">
@@ -860,7 +860,7 @@
         <comment>ProfileRegisterWindow.xaml · Hint</comment>
   </data>
     <data name="ProfileRegisterWindow_03" xml:space="preserve">
-    <value>호스트명 또는 IP (https:// 생략 가능)</value>
+    <value>호스트명 또는 IP. 웹 주소(https://…:8006)를 그대로 붙여 넣어도 됩니다.</value>
         <comment>ProfileRegisterWindow.xaml · Hint</comment>
   </data>
     <data name="ProfileRegisterWindow_04" xml:space="preserve">
@@ -868,7 +868,7 @@
         <comment>ProfileRegisterWindow.xaml · Content</comment>
   </data>
     <data name="ProfileRegisterWindow_05" xml:space="preserve">
-    <value>서버 접속과 로그인 유형만 확인하고 등록합니다. 아이디·비밀번호는 로그인 화면에서 입력하며 저장되지 않습니다.</value>
+    <value>서버 접속과 로그인 유형만 확인하고 등록합니다. 아이디·비밀번호는 로그인 화면에서 입력합니다.</value>
         <comment>ProfileRegisterWindow.xaml · Text</comment>
   </data>
     <data name="ProfileRegisterWindow_06" xml:space="preserve">
@@ -892,7 +892,7 @@
         <comment>ServerManagerWindow.xaml · Text</comment>
   </data>
     <data name="ServerManagerWindow_05" xml:space="preserve">
-    <value>서버 접속 확인 후 등록합니다. 아이디·비밀번호는 로그인 화면에서 입력하며 저장되지 않습니다.</value>
+    <value>서버 접속 확인 후 등록합니다. 아이디·비밀번호는 로그인 화면에서 입력합니다.</value>
         <comment>ServerManagerWindow.xaml · Text</comment>
   </data>
     <data name="SnapshotDialog_02" xml:space="preserve">
@@ -1572,8 +1572,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
         <comment>ProfileRegisterWindow.cs · 메시지</comment>
   </data>
     <data name="ProfileRegisterWindow_M05" xml:space="preserve">
-    <value>서버 확인 실패: {0}
-주소·포트와 '자체 서명 인증서 허용' 옵션을 확인하세요.</value>
+    <value>서버 확인 실패: {0}</value>
         <comment>ProfileRegisterWindow.cs · 메시지</comment>
   </data>
     <data name="ServerManagerWindow_M01" xml:space="preserve">
@@ -1800,7 +1799,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
         <comment>ProfileEditorViewModel.cs</comment>
   </data>
     <data name="AppSettings_LangAuto" xml:space="preserve">
-    <value>자동 (Windows 표시 언어)</value>
+    <value>시스템 언어</value>
         <comment>AppSettingsWindow.xaml.cs</comment>
   </data>
     <data name="AppSettings_LangKo" xml:space="preserve">
@@ -6376,7 +6375,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>PC 와 게스트 클립보드 자동 공유</value>
   </data>
   <data name="ConsoleSettings_RdpClipboardHint" xml:space="preserve">
-    <value>Windows 에서만 동작합니다. 한쪽에서 복사하면 다른 쪽에서 바로 붙여 넣을 수 있습니다(텍스트·이미지 등 표준 형식). 게스트에 클립보드 에이전트(spice-vdagent 등)가 필요할 수 있습니다. 다시 연결하면 적용됩니다.</value>
+    <value>한쪽에서 복사하면 다른 쪽에서 바로 붙여 넣을 수 있습니다(텍스트·이미지 등 표준 형식). 게스트에 클립보드 에이전트(spice-vdagent 등)가 필요할 수 있습니다. 다시 연결하면 적용됩니다.</value>
   </data>
   <data name="GuestFiles_Title" xml:space="preserve">
     <value>파일</value>
@@ -10514,15 +10513,6 @@ SHA256:{1}
   <data name="SshSetup_NewCertificateRequired" xml:space="preserve"><value>새 키에 대한 OpenSSH 사용자 인증서를 발급받아 인증서 파일을 다시 지정하세요.</value></data>
   <data name="GuestFiles_MoreFolders" xml:space="preserve">
     <value>상위 폴더 더 보기</value>
-  </data>
-  <data name="ConsoleSettings_DirectRender" xml:space="preserve">
-    <value>화면 그리기</value>
-  </data>
-  <data name="ConsoleSettings_DirectRenderOn" xml:space="preserve">
-    <value>GPU로 바로 그리기 (화면 지연 감소)</value>
-  </data>
-  <data name="ConsoleSettings_DirectRenderHint" xml:space="preserve">
-    <value>WPF를 거치지 않고 Direct3D로 그려 화면이 더 빨리 바뀝니다. 화면이 깜빡이거나 이상하면 끄세요. VNC·RDP 공통.</value>
   </data>
   <data name="Console_DirectFailed" xml:space="preserve">
     <value>GPU로 바로 그리기를 시작하지 못해 기본 방식으로 그립니다.</value>

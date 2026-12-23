@@ -52,7 +52,7 @@
                         <DataTemplate x:DataType="vm:ProfileItem">
                             <Border Classes="card" Padding="0">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <Button Classes="row"
+                                    <Button Classes="row" AutomationProperties.Name="{Binding}"
                                             Command="{Binding $parent[ItemsControl].((vm:ProfilesViewModel)DataContext).ConnectCommand}"
                                             CommandParameter="{Binding}">
                                         <Grid ColumnDefinitions="Auto,*">
@@ -67,6 +67,8 @@
                                                 <TextBlock Classes="title" Text="{Binding DisplayName}" />
                                                 <TextBlock Classes="subtle" Text="{Binding Address}" />
                                                 <TextBlock Classes="subtle" Text="{Binding Account}" />
+                                                <TextBlock Classes="subtle" Text="{Binding LastConnected}"
+                                                           IsVisible="{Binding LastConnected, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                             </StackPanel>
                                         </Grid>
                                     </Button>

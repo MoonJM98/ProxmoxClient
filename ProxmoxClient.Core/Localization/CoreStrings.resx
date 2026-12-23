@@ -513,4 +513,16 @@
   <data name="Smb_GuestBlocked" xml:space="preserve">
     <value>이 PC의 Windows가 인증 없는 게스트(익명) SMB 접속을 막았습니다. 게스트에 공유용 계정을 만들어 사용자와 비밀번호를 입력하세요.</value>
   </data>
+  <data name="Connect_NameNotFound" xml:space="preserve">
+    <value>서버 주소를 찾을 수 없습니다. 주소를 다시 확인하세요.</value>
+  </data>
+  <data name="Connect_Refused" xml:space="preserve">
+    <value>서버가 연결을 거부했습니다. 서버가 켜져 있는지, 포트가 맞는지 확인하세요.</value>
+  </data>
+  <data name="Connect_Unreachable" xml:space="preserve">
+    <value>서버에 닿지 않습니다. 서버 전원과 네트워크(VPN) 연결을 확인하세요.</value>
+  </data>
+  <data name="Connect_TlsFailed" xml:space="preserve">
+    <value>보안 연결을 맺지 못했습니다. 포트가 맞는지, 자체 서명 인증서면 '자체 서명 인증서 허용'을 켰는지 확인하세요.</value>
+  </data>
 </root>

@@ -145,11 +145,29 @@ public class SettingsStoreTests
     }
 
     [Fact]
-    public async Task CorruptFileGivesDefaultsAndKeepsCopy()
+    public async Task ValuesMissingFromFileKeepDefaults()
+    {
+        // 예전 버전이 저장한 파일에는 그 뒤에 생긴 설정이 없다
+        using var dir = new TempDir();
+        var path = dir.File("settings.json");
+        await File.WriteAllTextAsync(path, """{"language": "ko", "QualityLevel": 3}""");
+
+        Assert.Equal(new AppSettings { Language = "ko" }, await new AppSettingsStore(path).LoadAsync());
+
+        var console = await new ConsoleSettingsStore(path).LoadAsync();
+        Assert.Equal(3, console.QualityLevel);
+        Assert.True(console is { UseQemuExtendedKeys: true, RdpClipboard: true, CompressionLevel: 2, TerminalFontSize: 13 });
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("[]")]
+    [InlineData("""{"RefreshIntervalSeconds": "x"}""")]
+    public async Task CorruptFileGivesDefaultsAndKeepsCopy(string text)
     {
         using var dir = new TempDir();
         var path = dir.File("app-settings.json");
-        await File.WriteAllTextAsync(path, "{ not json");
+        await File.WriteAllTextAsync(path, text);
 
         var loaded = await new AppSettingsStore(path).LoadAsync();
 
@@ -190,10 +208,10 @@ public class SettingsStoreTests
         var profile = new ConnectionProfile
         {
             Name = "lab", Host = "pve.example", Port = 8007, UserName = "admin@pve",
-            AuthMode = AuthMode.ApiToken, ApiTokenId = "admin@pve!ci"
+            AuthMode = AuthMode.ApiToken, ApiTokenId = "admin@pve!ci", LastConnectedUtc = new DateTime(2026, 11, 5, 1, 2, 3, DateTimeKind.Utc)
         };
 
-        await store.SaveAsync(profile);
+        await store.SaveAsync(profile.Clone());
         var loaded = Assert.Single(await store.LoadAsync());
 
         Assert.Equal(profile.Id, loaded.Id);
@@ -203,6 +221,7 @@ public class SettingsStoreTests
         Assert.Equal("admin@pve", loaded.UserName);
         Assert.Equal(AuthMode.ApiToken, loaded.AuthMode);
         Assert.Equal("admin@pve!ci", loaded.ApiTokenId);
+        Assert.Equal(profile.LastConnectedUtc, loaded.LastConnectedUtc);
     }
 }
 

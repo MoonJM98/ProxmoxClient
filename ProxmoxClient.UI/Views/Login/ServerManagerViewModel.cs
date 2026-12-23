@@ -23,7 +23,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
         var profiles = await AppServices.Profiles.LoadAsync();
         Profiles.Clear();
         foreach (var profile in profiles)
-            Profiles.Add(new ProfileItem(profile, AppServices.Profiles.GetSecret(profile) is not null));
+            Profiles.Add(new ProfileItem(profile));
 
         Selected = Profiles.FirstOrDefault(p => p.Profile.Id == previous) ?? Profiles.FirstOrDefault();
     }

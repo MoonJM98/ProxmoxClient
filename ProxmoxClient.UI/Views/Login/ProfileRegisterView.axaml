@@ -10,7 +10,7 @@
         <ScrollViewer Grid.Column="1" Grid.Row="0">
             <StackPanel Margin="20,16,20,10">
                 <c:FormRow Label="{l:Tr ProfileDialog_02}" Hint="{l:Tr ProfileRegisterWindow_02}">
-                    <TextBox Text="{Binding Name}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name}" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_03}" Hint="{l:Tr ProfileRegisterWindow_03}">
                     <TextBox Text="{Binding Host}" />
@@ -19,12 +19,13 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconCheck}"
                                 Content="{l:Tr ProfileRegisterWindow_04}" Classes="AccentButton" MinWidth="104"
-                                Margin="6,0,0,0" Command="{Binding VerifyCommand}" IsEnabled="{Binding !IsVerifying}" />
+                                Margin="6,0,0,0" Command="{Binding VerifyCommand}" IsEnabled="{Binding !IsVerifying}"
+                                IsDefault="{Binding !CanRegister}" />
                         <TextBox Text="{Binding Port}" Width="140" HorizontalAlignment="Left" />
                     </DockPanel>
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_05}">
-                    <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding SelfSigned}" Margin="0,6,0,0" />
+                    <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding SelfSigned}" />
                 </c:FormRow>
 
                 <Border Classes="FormPanel" Margin="0,4,0,6" IsVisible="{Binding ServerInfoVisible}">
@@ -44,9 +45,9 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconSave}" Content="{l:Tr ProfileRegisterWindow_06}"
                             Classes="DialogPrimaryButton" Command="{Binding RegisterCommand}"
-                            IsEnabled="{Binding CanRegister}" />
+                            IsEnabled="{Binding CanRegister}" IsDefault="{Binding CanRegister}" />
                     <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr AppSettingsWindow_13}"
-                            Classes="DialogButton" Command="{Binding CloseCommand}" />
+                            Classes="DialogButton" IsCancel="True" Command="{Binding CloseCommand}" />
                 </StackPanel>
                 <TextBlock Classes="DialogStatus" Text="{Binding Status}" />
             </DockPanel>

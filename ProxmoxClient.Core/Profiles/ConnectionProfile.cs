@@ -161,6 +161,9 @@ public sealed class ConnectionProfile
         }
     }
 
+    /// <summary>마지막으로 연결에 성공한 시각(UTC). null 이면 아직 없다.</summary>
+    public DateTime? LastConnectedUtc { get; set; }
+
     /// <summary>Bring up an OpenVPN tunnel before connecting to this host.</summary>
     public bool UseVpn { get; set; }
 
@@ -191,6 +194,7 @@ public sealed class ConnectionProfile
             ProxyPort = ProxyPort,
             ProxyUserName = ProxyUserName,
             ProxyPassword = ProxyPassword,
+            LastConnectedUtc = LastConnectedUtc,
             UseVpn = UseVpn,
             VpnConfigPath = VpnConfigPath,
             VpnExePath = VpnExePath

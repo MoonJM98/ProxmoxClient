@@ -38,6 +38,11 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         ProxmoxClient.UI.Platform.WebAuthnProviders.Current = new AndroidWebAuthnProvider(this);
         // 설정의 "화면 보호" — 액티비티 창에 FLAG_SECURE
         ProxmoxClient.UI.Platform.ScreenSecurity.Host = new AndroidScreenSecurityHost();
+        // 토스트·대화상자를 TalkBack 이 읽게
+#pragma warning disable CA1422 // 대신 권하는 라이브 영역은 View 마다 거는 것이라, View 하나에 모두 그리는 이 앱에는 맞지 않는다
+        ProxmoxClient.UI.Platform.ScreenReader.Announce = text =>
+            MainActivity.Current?.Window?.DecorView.AnnounceForAccessibility(text);
+#pragma warning restore CA1422
         AppServices.ProfilesDirectory = Path.Combine(FilesDir!.AbsolutePath, "profiles");
 #if DEBUG
         DebugTestHook.Register(this); // 디버그 빌드 전용 자동 검사 고리(에뮬레이터 검사)

@@ -69,7 +69,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
     [RelayCommand]
     private async Task Save()
     {
-        var host = NormalizeHost(Host);
+        var host = CleanHost();
         if (host.Length == 0)
         {
             await AppServices.Dialogs.AlertAsync(L.T("Profile_InvalidTitle"), L.T("Profile_HostRequired"));
@@ -140,18 +140,13 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             await AppServices.Navigator.PopAsync();
     }
 
-    /// <summary>"https://pve.example:8006/" 처럼 붙여 넣어도 호스트만 남긴다(포트가 있으면 포트 칸에 반영).</summary>
-    private string NormalizeHost(string raw)
+    /// <summary>주소 칸을 정리한다 — 브라우저 주소를 붙여 넣어도 호스트만 남기고, 포트가 적혀 있으면 포트 칸에 옮긴다.</summary>
+    private string CleanHost()
     {
-        var text = raw.Trim();
-        if (Uri.TryCreate(text.Contains("://") ? text : "https://" + text, UriKind.Absolute, out var uri) &&
-            uri.Host.Length > 0)
-        {
-            if (!uri.IsDefaultPort && text.Contains(':' + uri.Port.ToString())) Port = uri.Port.ToString();
-            return uri.Host;
-        }
-
-        return text;
+        var (host, port) = ServerAddress.Parse(Host);
+        Host = host;
+        if (port is not null) Port = port.Value.ToString();
+        return host;
     }
 
     /// <summary>영역(realm)을 빼먹으면 PVE 기본인 @pam 을 붙인다.</summary>

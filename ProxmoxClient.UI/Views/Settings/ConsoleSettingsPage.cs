@@ -24,7 +24,7 @@ public enum ConsoleSettingsTab
 
 /// <summary>
 ///     콘솔 설정(WPF ConsoleSettingsWindow) — VNC · RDP · 터미널 탭. 저장은 Core <see cref="ConsoleSettingsStore" /> 로
-///     WPF 와 같은 파일에 쓴다(게스트 파일·SFTP 연결 정보는 건드리지 않는다). 값 범위 보정은 <see cref="ConsoleSettings.Normalize" />.
+///     WPF 와 같은 파일에 쓴다. 이 앱에서 효과가 있는 것만 보이고, 파일의 나머지 값(WPF 전용 설정·SFTP 연결 정보)은 그대로 둔다.
 /// </summary>
 public sealed class ConsoleSettingsPage : UserControl
 {
@@ -35,16 +35,11 @@ public sealed class ConsoleSettingsPage : UserControl
         (nameof(ConsoleSettings.VncEncoding.Raw), "ConsoleSettings_EncRaw")
     ];
 
-    private static readonly (string Value, string Label)[] CursorChoices =
-    [
-        (nameof(ConsoleSettings.LocalCursorMode.Both), "ConsoleSettings_CursorBoth"),
-        (nameof(ConsoleSettings.LocalCursorMode.Arrow), "ConsoleSettings_CursorArrow"),
-        (nameof(ConsoleSettings.LocalCursorMode.Dot), "ConsoleSettings_CursorDot"),
-        (nameof(ConsoleSettings.LocalCursorMode.Hidden), "ConsoleSettings_CursorHidden")
-    ];
+    /// <summary>앱에 넣은 터미널 글꼴 — 파일의 기본값(WPF 의 Cascadia Mono)이면 이것으로 그린다(TerminalRenderer).</summary>
+    private const string AppFont = "JetBrains Mono";
 
     private static readonly string[] FontChoices =
-        ["JetBrains Mono", "Cascadia Mono", "Consolas", "D2Coding", "NanumGothicCoding", "Lucida Console", "Courier New"];
+        [AppFont, "Consolas", "D2Coding", "NanumGothicCoding", "Lucida Console", "Courier New"];
 
     private readonly ConsoleSettingsStore _store = new();
     private readonly Action<ConsoleSettings>? _saved;
@@ -58,16 +53,9 @@ public sealed class ConsoleSettingsPage : UserControl
     private Slider _qualitySlider = null!;
     private Slider _compressionSlider = null!;
     private CheckBox _extendedKeys = null!;
-    private CheckBox _smoothScaling = null!;
-    private CheckBox _directRenderVnc = null!;
-    private CheckBox _directRenderRdp = null!;
-    private CheckBox _clipboardVnc = null!;
-    private ComboBox _cursorVnc = null!;
     private CheckBox _rdpDynamic = null!;
-    private CheckBox _rdpSmooth = null!;
     private CheckBox _rdpClipboard = null!;
-    private ComboBox _cursorRdp = null!;
-    private AutoCompleteBox _font = null!;
+    private ComboBox _font = null!;
     private TextBox _fontSize = null!;
 
     private bool _showingError;
@@ -84,21 +72,21 @@ public sealed class ConsoleSettingsPage : UserControl
         var vnc = BuildVnc(settings, out _quality, out _compression);
         var rdp = BuildRdp(settings);
         var terminal = BuildTerminal(settings);
-        _tabs = new SettingsTabs(
-        [
-            ("ConsoleSettings_TabVnc", vnc),
-            ("ConsoleSettings_TabRdp", rdp),
-            ("ConsoleSettings_TabTerminal", terminal)
-        ], vertical: false);
+        List<(string, Control)> tabs = [("ConsoleSettings_TabVnc", vnc), ("ConsoleSettings_TabRdp", rdp)];
+        // 휴대폰의 터미널은 앱 글꼴을 화면에 맞춘 크기로 쓰고 손가락으로 바꾼다
+        if (PlatformInfo.IsDesktop) tabs.Add(("ConsoleSettings_TabTerminal", terminal));
+        _tabs = new SettingsTabs(tabs, vertical: false);
         _tabs.Changed += OnTabChanged;
         _tabs.SelectedIndex = (int)tab;
 
         _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
         _save.Classes.Add("DialogPrimaryButton");
+        _save.IsDefault = true;
         _save.Click += async (_, _) => await SaveAsync();
 
         var close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
         close.Classes.Add("DialogButton");
+        close.IsCancel = true;
         close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -118,13 +106,13 @@ public sealed class ConsoleSettingsPage : UserControl
         OnTabChanged(_tabs.SelectedIndex);
     }
 
-    /// <summary>VNC 탭 — 인코딩·화질·압축·키 입력·화면 스케일링·GPU 그리기·클립보드·커서.</summary>
+    /// <summary>VNC 탭 — 인코딩·화질·압축·키 입력.</summary>
     private Control BuildVnc(ConsoleSettings s, out Control quality, out Control compression)
     {
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
 
-        _encoding = ChoiceBox.Create(EncodingChoices, s.Encoding.ToString(), stretch: false);
-        _encoding.Width = ProxmoxClient.UI.Platform.PlatformInfo.IsDesktop ? 220 : double.NaN; // 휴대폰은 끝까지
+        _encoding = ChoiceBox.Create(EncodingChoices, s.Encoding.ToString(), stretch: !PlatformInfo.IsDesktop);
+        _encoding.Width = PlatformInfo.IsDesktop ? 220 : double.NaN;
         _encoding.SelectionChanged += (_, _) => UpdateEncodingRows();
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_03"), _encoding,
             Loc.T("ConsoleSettingsWindow_04")));
@@ -141,29 +129,10 @@ public sealed class ConsoleSettingsPage : UserControl
         _extendedKeys = Check(s.UseQemuExtendedKeys, Loc.T("ConsoleSettingsWindow_11"));
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_09"), _extendedKeys,
             Loc.T("ConsoleSettingsWindow_10")));
-
-        _smoothScaling = Check(s.SmoothScaling, Loc.T("ConsoleSettingsWindow_13"));
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_12"), _smoothScaling));
-
-        _directRenderVnc = Check(s.DirectRendering, Loc.T("ConsoleSettings_DirectRenderOn"));
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_DirectRender"), _directRenderVnc,
-            Loc.T("ConsoleSettings_DirectRenderHint")));
-
-        _clipboardVnc = Check(s.AutoClipboardSync, Loc.T("ConsoleSettings_ClipboardAuto"));
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _clipboardVnc,
-            Loc.T("ConsoleSettings_ClipboardHint")));
-
-        _cursorVnc = ChoiceBox.Create(CursorChoices, s.LocalCursor.ToString(), stretch: false);
-        _cursorVnc.Width = ProxmoxClient.UI.Platform.PlatformInfo.IsDesktop ? 220 : double.NaN; // 휴대폰은 끝까지
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_LocalCursor"), _cursorVnc,
-            Loc.T("ConsoleSettings_LocalCursorHint")));
-
-        // GPU 그리기는 VNC·RDP 가 같은 설정 — 두 탭의 체크를 함께 바꾼다(WPF OnDirectRenderClick)
-        _directRenderVnc.IsCheckedChanged += (_, _) => _directRenderRdp.IsChecked = _directRenderVnc.IsChecked;
         return panel;
     }
 
-    /// <summary>RDP 탭 — 해상도 맞춤·클립보드·스케일링·GPU 그리기·커서.</summary>
+    /// <summary>RDP 탭 — 해상도 맞춤·클립보드.</summary>
     private Control BuildRdp(ConsoleSettings s)
     {
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
@@ -178,23 +147,9 @@ public sealed class ConsoleSettingsPage : UserControl
             Loc.T("ConsoleSettings_RdpResolutionHint")));
 
         _rdpClipboard = Check(s.RdpClipboard, Loc.T("ConsoleSettings_RdpClipboardAuto"));
-        // Windows 에서만 된다 — 다른 OS 는 끄지 않고(저장값 유지) 바꿀 수만 없게
-        _rdpClipboard.IsEnabled = ProxmoxClient.Core.Rdp.ProxmoxRdpSession.ClipboardSupported;
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _rdpClipboard,
-            Loc.T("ConsoleSettings_RdpClipboardHint")));
-
-        _rdpSmooth = Check(s.RdpSmoothScaling, Loc.T("ConsoleSettingsWindow_13"));
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_12"), _rdpSmooth));
-
-        _directRenderRdp = Check(s.DirectRendering, Loc.T("ConsoleSettings_DirectRenderOn"));
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_DirectRender"), _directRenderRdp,
-            Loc.T("ConsoleSettings_DirectRenderHint")));
-        _directRenderRdp.IsCheckedChanged += (_, _) => _directRenderVnc.IsChecked = _directRenderRdp.IsChecked;
-
-        _cursorRdp = ChoiceBox.Create(CursorChoices, s.RdpLocalCursor.ToString(), stretch: false);
-        _cursorRdp.Width = ProxmoxClient.UI.Platform.PlatformInfo.IsDesktop ? 220 : double.NaN; // 휴대폰은 끝까지
-        panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_LocalCursor"), _cursorRdp,
-            Loc.T("ConsoleSettings_RdpCursorHint")));
+        if (ProxmoxClient.Core.Rdp.ProxmoxRdpSession.ClipboardSupported) // Windows 만
+            panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _rdpClipboard,
+                Loc.T("ConsoleSettings_RdpClipboardHint")));
         return panel;
     }
 
@@ -203,10 +158,10 @@ public sealed class ConsoleSettingsPage : UserControl
     {
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
 
-        _font = new AutoCompleteBox
+        _font = new ComboBox
         {
-            ItemsSource = FontChoices, Text = s.TerminalFontFamily, Width = 260,
-            HorizontalAlignment = HorizontalAlignment.Left, FilterMode = AutoCompleteFilterMode.StartsWith
+            IsEditable = true, ItemsSource = FontChoices, Width = 260, HorizontalAlignment = HorizontalAlignment.Left,
+            Text = s.TerminalFontFamily == ConsoleSettings.DefaultFontFamily ? AppFont : s.TerminalFontFamily
         };
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_15"), _font,
             Loc.T("ConsoleSettingsWindow_16")));
@@ -264,11 +219,6 @@ public sealed class ConsoleSettingsPage : UserControl
         _compression.IsEnabled = SelectedEncoding != ConsoleSettings.VncEncoding.Raw;
     }
 
-    private static ConsoleSettings.LocalCursorMode SelectedCursor(ComboBox box, ConsoleSettings.LocalCursorMode fallback)
-    {
-        return Enum.TryParse<ConsoleSettings.LocalCursorMode>(ComboChoices.Selected(box), out var mode) ? mode : fallback;
-    }
-
     private async Task SaveAsync()
     {
         if (!int.TryParse(_fontSize.Text, out var fontSize)
@@ -279,36 +229,29 @@ public sealed class ConsoleSettingsPage : UserControl
             return;
         }
 
-        var settings = new ConsoleSettings
-        {
-            Encoding = SelectedEncoding,
-            QualityLevel = (int)Math.Round(_qualitySlider.Value),
-            CompressionLevel = (int)Math.Round(_compressionSlider.Value),
-            UseQemuExtendedKeys = _extendedKeys.IsChecked == true,
-            SmoothScaling = _smoothScaling.IsChecked == true,
-            DirectRendering = _directRenderVnc.IsChecked == true,
-            AutoClipboardSync = _clipboardVnc.IsChecked == true,
-            LocalCursor = SelectedCursor(_cursorVnc, ConsoleSettings.LocalCursorMode.Both),
-            RdpDynamicResolution = _rdpDynamic.IsChecked == true,
-            RdpSmoothScaling = _rdpSmooth.IsChecked == true,
-            RdpClipboard = _rdpClipboard.IsChecked == true,
-            RdpLocalCursor = SelectedCursor(_cursorRdp, ConsoleSettings.LocalCursorMode.Arrow),
-            TerminalFontFamily = _font.Text ?? string.Empty,
-            TerminalFontSize = fontSize
-        }.Normalize();
+        // 칸의 값은 먼저 읽어 둔다 — 파일의 값과 합치는 일은 다른 스레드에서 돈다
+        var encoding = SelectedEncoding;
+        var quality = (int)Math.Round(_qualitySlider.Value);
+        var compression = (int)Math.Round(_compressionSlider.Value);
+        var extendedKeys = _extendedKeys.IsChecked == true;
+        var rdpDynamic = _rdpDynamic.IsChecked == true;
+        var rdpClipboard = _rdpClipboard.IsChecked == true;
+        var font = _font.Text?.Trim() ?? string.Empty;
+        if (font == AppFont) font = ConsoleSettings.DefaultFontFamily;
 
         _save.IsEnabled = false;
         try
         {
-            // 파일 안의 다른 설정(게스트 파일·SFTP 연결 정보)은 저장 시점의 값을 그대로 둔다 — WPF 와 같다
-            settings = await _store.UpdateAsync(current => settings with
+            var settings = await _store.UpdateAsync(current => current with
             {
-                ShowHiddenGuestFiles = current.ShowHiddenGuestFiles,
-                GuestFileConnections = current.GuestFileConnections,
-                SftpAccounts = current.SftpAccounts,
-                SftpConnections = current.SftpConnections,
-                SftpHostKeys = current.SftpHostKeys,
-                FtpCertificates = current.FtpCertificates
+                Encoding = encoding,
+                QualityLevel = quality,
+                CompressionLevel = compression,
+                UseQemuExtendedKeys = extendedKeys,
+                RdpDynamicResolution = rdpDynamic,
+                RdpClipboard = rdpClipboard,
+                TerminalFontFamily = font,
+                TerminalFontSize = fontSize
             });
             _saved?.Invoke(settings);
             _ = AppServices.Navigator.PopAsync();

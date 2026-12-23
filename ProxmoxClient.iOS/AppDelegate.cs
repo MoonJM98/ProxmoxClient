@@ -24,6 +24,9 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
             : FormFactor.Mobile;
         // 비밀번호·토큰은 iOS 키체인(이 기기에서만, 처음 잠금 해제 뒤 읽기)
         AppServices.SecretStore = new IosKeychainSecretStore();
+        // 토스트·대화상자를 VoiceOver 가 읽게
+        ScreenReader.Announce = text =>
+            UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, new NSString(text));
         AppServices.ProfilesDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "profiles");
 

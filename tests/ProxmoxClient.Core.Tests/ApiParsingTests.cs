@@ -90,6 +90,22 @@ public sealed class ApiParsingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UnreachableServerIsNotAnEmptyRealmList()
+    {
+        // 서버가 오류로 답하면(이 서버에는 없는 경로) 빈 목록, 꺼져 있으면 까닭을 알린다
+        Assert.Empty(await _client.GetAuthDomainsAsync());
+
+        var closed = new TcpListener(IPAddress.Loopback, 0);
+        closed.Start();
+        var port = ((IPEndPoint)closed.LocalEndpoint).Port;
+        closed.Stop();
+        using var off = new ProxmoxApiClient(new ConnectionProfile { Host = "127.0.0.1", Port = port });
+        var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetAuthDomainsAsync());
+        Assert.Equal(0, error.StatusCode);
+        Assert.DoesNotContain("refused (", error.Message); // .NET 의 영어 문구가 아니라 앱의 문구
+    }
+
+    [Fact]
     public async Task ClusterOverviewSplitsByType()
     {
         var overview = await _client.GetClusterOverviewAsync();

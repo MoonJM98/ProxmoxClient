@@ -30,6 +30,20 @@ public sealed class ProfileRepository(ProfileStore store, ISecretStore secrets)
         if (!ConnectionProfile.ProxyPasswordInProfile) StoreProxyPassword(profile);
     }
 
+    /// <summary>연결에 성공한 시각을 적는다(바뀐 아이디도 함께). 보안 저장소는 건드리지 않고, 못 적어도 연결에는 영향이 없다.</summary>
+    public async Task MarkConnectedAsync(ConnectionProfile profile)
+    {
+        profile.LastConnectedUtc = DateTime.UtcNow;
+        try
+        {
+            await store.SaveAsync(profile).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 다음 연결 때 다시 적는다
+        }
+    }
+
     public async Task DeleteAsync(ConnectionProfile profile, CancellationToken ct = default)
     {
         await store.DeleteAsync(profile.Id, ct).ConfigureAwait(false);

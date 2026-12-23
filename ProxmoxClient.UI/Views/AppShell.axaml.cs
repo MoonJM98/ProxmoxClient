@@ -141,6 +141,6 @@ public partial class AppShell : UserControl
     /// <summary>뒤로 가기 — 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (AppServices.Dialogs.HandleBack()) e.Handled = true;
+        if (Overlay.GoBack()) e.Handled = true;
     }
 }

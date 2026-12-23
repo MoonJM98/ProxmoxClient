@@ -17,9 +17,6 @@ namespace ProxmoxClient.UI.ViewModels;
 /// </summary>
 public sealed partial class ProfileEditViewModel
 {
-    /// <summary>영역 가져오기 제한 시간 — 닿지 않는 주소에서 오래 돌지 않게.</summary>
-    private static readonly TimeSpan RealmFetchTimeout = TimeSpan.FromSeconds(10);
-
     private (string Host, int Port, string Thumbprint)? _trusted;
 
     /// <summary>진행 중인 영역 가져오기 — 화면을 떠나면 취소한다.</summary>
@@ -91,7 +88,7 @@ public sealed partial class ProfileEditViewModel
     {
         if (IsFetchingRealms) return;
 
-        var host = NormalizeHost(Host);
+        var host = CleanHost();
         if (host.Length == 0 || !int.TryParse(Port.Trim(), out var port) || port is < 1 or > 65535)
         {
             RealmStatus = L.T("Profile_HostRequired");
@@ -113,16 +110,8 @@ public sealed partial class ProfileEditViewModel
         try
         {
             using var client = new ProxmoxApiClient(probe);
-            IReadOnlyList<PveAuthDomain> domains = [];
-            await LoginTrust.RunAsync(
-                async () =>
-                {
-                    // 제한 시간은 요청마다(인증서 확인 대화상자를 기다린 시간은 빼고)
-                    using var attempt = CancellationTokenSource.CreateLinkedTokenSource(fetch.Token);
-                    attempt.CancelAfter(RealmFetchTimeout);
-                    domains = await client.GetAuthDomainsAsync(attempt.Token);
-                },
-                rejection => LoginTrust.ConfirmAsync(rejection, probe));
+            var domains = await LoginTrust.GetRealmsAsync(client, rejection => LoginTrust.ConfirmAsync(rejection, probe),
+                ct: fetch.Token);
             if (IsRemoved) return;
             if (probe.CertificateThumbprint is { } thumb)
             {
@@ -143,10 +132,9 @@ public sealed partial class ProfileEditViewModel
         {
             RealmStatus = L.T("LoginWindow_M01");
         }
-        catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or IOException
-                                       or OperationCanceledException)
+        catch (Exception ex) when (ex is ProxmoxApiException or IOException)
         {
-            RealmStatus = L.T("Realm_Failed", ErrorText.Describe(ex));
+            RealmStatus = L.T("Realm_Failed", ex.Message);
         }
         finally
         {

@@ -25,4 +25,7 @@ public sealed class PveAuthDomain
 
     /// <summary>콤보박스용 라벨 — 기본 영역이면 "(기본)" 표시.</summary>
     public string DisplayLabel => IsDefault ? Res.T("PveAuthDomain_02", DisplayName) : DisplayName;
+
+    /// <summary>화면 낭독기가 콤보박스에서 읽는 글자.</summary>
+    public override string ToString() => DisplayLabel;
 }

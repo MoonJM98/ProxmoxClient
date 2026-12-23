@@ -1,22 +1,34 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Threading;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views;
 
-/// <summary>화면 위에 겹쳐 그리는 대화상자·시트·알림 층(<see cref="DialogService" />). 창마다 맨 위에 하나씩 둔다.</summary>
+/// <summary>
+///     화면 위에 겹쳐 그리는 대화상자·시트·알림 층(<see cref="DialogService" />). 창마다 맨 위에 하나씩 둔다.
+///     창이 여럿이면 대화상자·시트·진행 표시는 그때 쓰던 창에만 뜬다(시트 하나를 두 창에 그릴 수도 없다).
+/// </summary>
 public partial class DialogLayer : UserControl
 {
+    /// <summary>화면에 붙은 층들 — 맨 뒤가 가장 최근에 쓴 창.</summary>
+    private static readonly List<DialogLayer> Layers = [];
+
+    private DialogService _dialogs = AppServices.Dialogs;
+    private TopLevel? _top;
+    private DialogRequest? _dialog;
+    private Control? _sheet;
+    private bool _busy;
     private Thickness _safeArea;
 
     public DialogLayer()
     {
         InitializeComponent();
-        DataContext = AppServices.Dialogs;
+        DataContext = _dialogs;
         SheetOverlay.PointerPressed += OnSheetScrimPressed;
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();
     }
@@ -24,27 +36,114 @@ public partial class DialogLayer : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        AppServices.Dialogs.PropertyChanged += OnDialogsChanged;
-        PlaceSheet();
+        _top = TopLevel.GetTopLevel(this)!;
+        WatchKeys(_top);
+        Join();
         PlaceNotices();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        AppServices.Dialogs.PropertyChanged -= OnDialogsChanged;
+        Leave();
+        UnwatchKeys(_top!);
+        _top = null;
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>입력 대화상자가 열리면 입력란에 바로 포커스(키보드가 올라온다).</summary>
-    private void OnDialogsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    protected override void OnDataContextChanged(EventArgs e)
     {
-        if (e.PropertyName == nameof(DialogService.Sheet)) PlaceSheet();
-        if (e.PropertyName == nameof(DialogService.Current) && AppServices.Dialogs.Current is { HasInput: true })
-            Dispatcher.UIThread.Post(() =>
-            {
-                DialogInput.Focus();
-                DialogInput.SelectAll();
-            }, DispatcherPriority.Input);
+        base.OnDataContextChanged(e);
+        if (_top is null) return;
+
+        Leave();
+        Join();
+    }
+
+    private void Join()
+    {
+        _dialogs = DataContext as DialogService ?? AppServices.Dialogs;
+        _dialogs.PropertyChanged += OnDialogsChanged;
+        _dialogs.Notices.CollectionChanged += OnNoticesChanged;
+        Layers.Add(this);
+        Assign(_dialogs);
+    }
+
+    private void Leave()
+    {
+        _dialogs.PropertyChanged -= OnDialogsChanged;
+        _dialogs.Notices.CollectionChanged -= OnNoticesChanged;
+        Layers.Remove(this);
+        Show(null, null, false);
+        Assign(_dialogs); // 닫힌 창에 떠 있던 것은 남은 창이 이어받는다
+    }
+
+    private void OnDialogsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DialogService.Current) or nameof(DialogService.Sheet) or nameof(DialogService.BusyText))
+            Assign(_dialogs);
+        else if (e.PropertyName == nameof(DialogService.CanCancelBusy))
+            UpdateFocus(); // 취소 단추가 사라졌을 수 있다
+        else if (e.PropertyName == nameof(DialogService.ToastText) && IsLatest)
+            Announce(_dialogs.ToastText);
+    }
+
+    private void OnNoticesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems is [Notice notice] && IsLatest) Announce($"{notice.Title}. {notice.Message}");
+    }
+
+    /// <summary>가장 최근에 쓴 창의 층인가.</summary>
+    private bool IsInUse => Layers.LastOrDefault() == this;
+
+    /// <summary>토스트·남는 알림은 모든 창에 뜬다 — 읽기는 가장 최근에 쓴 창에서 한 번만.</summary>
+    private bool IsLatest => Layers.FindLast(l => l._dialogs == _dialogs) == this;
+
+    /// <summary>화면 낭독기가 읽게 한다. null 이면 지운다.</summary>
+    private void Announce(string? text)
+    {
+        Announcer.Text = text;
+        if (text is not null) ScreenReader.Announce?.Invoke(text);
+    }
+
+    /// <summary>무엇을 어느 창에 그릴지 — 이미 떠 있으면 그 창에 그대로, 새로 뜨면 가장 최근에 쓴 창에.</summary>
+    private static void Assign(DialogService dialogs)
+    {
+        var layers = Layers.FindAll(l => l._dialogs == dialogs);
+        if (layers.Count == 0) return;
+
+        var dialogAt = layers.Find(l => l._dialog is not null && l._dialog == dialogs.Current) ?? layers[^1];
+        var sheetAt = layers.Find(l => l._sheet is not null && l._sheet == dialogs.Sheet) ?? layers[^1];
+        var busyAt = layers.Find(l => l._busy) ?? layers[^1];
+        foreach (var layer in layers)
+            layer.Show(layer == dialogAt ? dialogs.Current : null, layer == sheetAt ? dialogs.Sheet : null,
+                layer == busyAt && dialogs.IsBusyVisible);
+    }
+
+    private void Show(DialogRequest? dialog, Control? sheet, bool busy)
+    {
+        _dialog = dialog;
+        _sheet = sheet;
+        _busy = busy;
+        DialogCard.DataContext = dialog;
+        DialogOverlay.IsVisible = dialog is not null;
+        SheetHost.Content = sheet;
+        SheetOverlay.IsVisible = sheet is not null;
+        BusyOverlay.IsVisible = busy;
+        PlaceSheet();
+        UpdateFocus();
+    }
+
+    /// <summary>
+    ///     뒤로 가기·Esc — 이 창 맨 위에 뜬 것을 취소한다(취소할 수 없는 것은 그대로 둔다). 떠 있는 것이 있으면 true.
+    /// </summary>
+    public bool GoBack()
+    {
+        if (_dialog is not null) _dialog.CancelCommand.Execute(null);
+        else if (_sheet is not null) (_sheet as IDismissible)?.Dismiss();
+        else if (_busy) _dialogs.TryCancelBusy();
+        else return false;
+
+        return true;
     }
 
     /// <summary>안전 영역 — 가림막 안의 카드·알림을 상태 표시줄·탐색 막대·노치 밖으로.</summary>
@@ -64,7 +163,7 @@ public partial class DialogLayer : UserControl
     private void PlaceSheet()
     {
         var safe = _safeArea;
-        if (AppServices.Dialogs.Sheet is IBottomSheet)
+        if (_sheet is IBottomSheet)
         {
             SheetOverlay.Padding = new Thickness(safe.Left, safe.Top + 24, safe.Right, 0);
             SheetCard.VerticalAlignment = VerticalAlignment.Bottom;
@@ -100,7 +199,7 @@ public partial class DialogLayer : UserControl
     /// <summary>바텀 시트 바깥(어두운 곳)을 누르면 닫는다 — 휴대폰 관례.</summary>
     private void OnSheetScrimPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, SheetOverlay) && AppServices.Dialogs.Sheet is IBottomSheet sheet)
+        if (ReferenceEquals(e.Source, SheetOverlay) && _sheet is IBottomSheet sheet)
         {
             sheet.Dismiss();
             e.Handled = true;

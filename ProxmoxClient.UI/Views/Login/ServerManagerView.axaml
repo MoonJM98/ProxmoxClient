@@ -33,17 +33,19 @@
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:ProfileItem">
-                        <StackPanel Orientation="Horizontal" Margin="2,4">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,4">
                             <Path Classes="icon" Width="18" Height="18" Margin="0,0,10,0"
                                   VerticalAlignment="Center" Data="{StaticResource IconServer}" />
-                            <StackPanel>
+                            <StackPanel Grid.Column="1">
                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
                                 <TextBlock Classes="subtle" FontSize="11">
                                     <Run Text="{Binding Profile.Host}" /><Run Text=":" /><Run
                                         Text="{Binding Profile.Port, StringFormat='{}{0}'}" />
                                 </TextBlock>
                             </StackPanel>
-                        </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="subtle" FontSize="11" Text="{Binding LastConnected}"
+                                       VerticalAlignment="Center" Margin="12,0,4,0" />
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -55,7 +57,7 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr FirewallWindow_18}"
-                            Classes="DialogButton" Command="{Binding CloseCommand}" />
+                            Classes="DialogButton" IsCancel="True" Command="{Binding CloseCommand}" />
                 </StackPanel>
                 <TextBlock Classes="DialogStatus" Foreground="{StaticResource BrushDim}" Text="{Binding Status}" />
             </DockPanel>

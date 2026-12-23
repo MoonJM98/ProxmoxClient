@@ -41,37 +41,30 @@ public sealed class FormDialog : UserControl, IDismissible
         ok.Click += (_, _) => Submit();
         var cancel = new Button { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
         cancel.Click += (_, _) => Dismiss();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, ok } };
+        Grid.SetColumn(buttons, 1);
 
-        Content = new DockPanel
+        // 화면 순서 = Tab 순서: 입력 칸 → 고급 → 취소 → 확인
+        Content = new Grid
         {
+            RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Children =
             {
-                Docked(new TextBlock { Text = title, Classes = { "headline" }, Margin = new Thickness(20, 18, 20, 8) },
-                    Dock.Top),
-                Docked(new StackPanel
+                new TextBlock { Text = title, Classes = { "headline" }, Margin = new Thickness(20, 18, 20, 8) },
+                InRow(1, new ScrollViewer
+                {
+                    MaxHeight = 520, Padding = new Thickness(20, 4, 20, 4),
+                    Content = _fields
+                }),
+                InRow(2, new StackPanel
                 {
                     Margin = new Thickness(20, 8, 20, 16), Spacing = 10,
                     Children =
                     {
                         _error,
-                        new DockPanel
-                        {
-                            Children =
-                            {
-                                Docked(new StackPanel
-                                {
-                                    Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, ok }
-                                }, Dock.Right),
-                                _advanced
-                            }
-                        }
+                        new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"), Children = { _advanced, buttons } }
                     }
-                }, Dock.Bottom),
-                new ScrollViewer
-                {
-                    MaxHeight = 520, Padding = new Thickness(20, 4, 20, 4),
-                    Content = _fields
-                }
+                })
             }
         };
     }
@@ -100,6 +93,12 @@ public sealed class FormDialog : UserControl, IDismissible
     private static T Docked<T>(T control, Dock dock) where T : Control
     {
         DockPanel.SetDock(control, dock);
+        return control;
+    }
+
+    private static T InRow<T>(int row, T control) where T : Control
+    {
+        Grid.SetRow(control, row);
         return control;
     }
 

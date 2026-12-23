@@ -451,4 +451,16 @@
   <data name="Smb_GuestBlocked" xml:space="preserve">
     <value>Windows on this PC blocked an unauthenticated guest (anonymous) SMB logon. Create a sharing account on the guest and enter its user name and password.</value>
   </data>
+  <data name="Connect_NameNotFound" xml:space="preserve">
+    <value>The server address could not be found. Check the address.</value>
+  </data>
+  <data name="Connect_Refused" xml:space="preserve">
+    <value>The server refused the connection. Check that it is running and that the port is correct.</value>
+  </data>
+  <data name="Connect_Unreachable" xml:space="preserve">
+    <value>The server cannot be reached. Check that it is powered on and that your network (VPN) is connected.</value>
+  </data>
+  <data name="Connect_TlsFailed" xml:space="preserve">
+    <value>Could not establish a secure connection. Check the port, and if the certificate is self-signed, that 'Allow self-signed certificate' is turned on.</value>
+  </data>
 </root>

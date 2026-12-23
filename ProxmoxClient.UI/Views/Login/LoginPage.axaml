@@ -22,11 +22,16 @@
         <Style Selector="HyperlinkButton.ServerLink:pointerover TextBlock.link">
             <Setter Property="Foreground" Value="{StaticResource BrushAccent}" />
         </Style>
+        <!-- 로그인하는 동안 잠긴 서버 칸이 밝게 번쩍이지 않게 -->
+        <Style Selector="ComboBox:disabled /template/ Border#Background">
+            <Setter Property="Background" Value="{StaticResource BrushControl}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+        </Style>
     </ContentPage.Styles>
 
-    <!-- WPF LoginWindow 과 같은 배치: 470 폭 한 칸을 가운데에 둔다(창 머리글 대신 브랜드 머리글) -->
-    <Grid ColumnDefinitions="*,470,*" RowDefinitions="*,Auto,*">
-        <StackPanel Grid.Column="1" Grid.Row="1">
+    <!-- WPF LoginWindow 과 같은 배치: 470 폭 한 칸을 가운데에 둔다(창 머리글 대신 브랜드 머리글). 낮은 창에서는 스크롤 -->
+    <ScrollViewer>
+        <StackPanel Width="470" HorizontalAlignment="Center" VerticalAlignment="Center">
             <!-- 브랜드 머리글 -->
             <Border Padding="0,26,0,22">
                 <Border.Background>
@@ -59,55 +64,102 @@
 
             <!-- 본문 -->
             <StackPanel Margin="20,14,20,16">
-                <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_04}" />
-                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedServer}"
-                          HorizontalAlignment="Stretch" Margin="0,0,0,10">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ProfileItem">
-                            <StackPanel Margin="2,2">
-                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                                <TextBlock Foreground="{StaticResource BrushDim}" FontSize="11">
-                                    <Run Text="{Binding Profile.Host}" /><Run Text=":" /><Run
-                                        Text="{Binding Profile.Port, StringFormat='{}{0}'}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <!-- 처음 켰을 때 — 서버부터 등록한다 -->
+                <Border Classes="FormPanel" Padding="20" Margin="0,0,0,10" IsVisible="{Binding IsEmpty}">
+                    <StackPanel Spacing="8" HorizontalAlignment="Center">
+                        <Path Classes="icon" Width="32" Height="32" Data="{StaticResource IconServer}"
+                              Stroke="{StaticResource BrushDim}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{l:Tr Profiles_EmptyTitle}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="{l:Tr Access_NoServersText}" Foreground="{StaticResource BrushDim}" FontSize="12"
+                                   TextWrapping="Wrap" TextAlignment="Center" />
+                        <Button c:IconAssist.Icon="{StaticResource IconPlus}" Content="{l:Tr ProfileRegisterWindow_01}"
+                                Classes="AccentButton" HorizontalAlignment="Center" Margin="0,6,0,0"
+                                Command="{Binding RegisterServerCommand}" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel IsVisible="{Binding !IsEmpty}">
+                    <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_04}" />
+                    <ComboBox x:Name="ServerBox" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedServer}"
+                              IsEnabled="{Binding !IsSigningIn}" HorizontalAlignment="Stretch" Margin="0,0,0,10">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProfileItem">
+                                <StackPanel Margin="2,2">
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                                    <TextBlock Foreground="{StaticResource BrushDim}" FontSize="11">
+                                        <Run Text="{Binding Profile.Host}" /><Run Text=":" /><Run
+                                            Text="{Binding Profile.Port, StringFormat='{}{0}'}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
 
                 <!-- 자격 증명(서버를 고른 뒤에만) -->
                 <Border Classes="FormPanel" Padding="12" Margin="0,0,0,10" IsVisible="{Binding ShowCredentials}">
                     <StackPanel>
-                        <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_05}" />
-                        <TextBox Text="{Binding UserText}" Margin="0,0,0,6" />
-                        <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_06}"
-                                   IsVisible="{Binding IsPasswordEntryVisible}" />
-                        <TextBox Text="{Binding LoginPassword}" PasswordChar="•" Margin="0,0,0,6"
-                                 IsVisible="{Binding IsPasswordEntryVisible}"
-                                 TextInputOptions.IsSensitive="True">
-                            <TextBox.KeyBindings>
-                                <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
-                            </TextBox.KeyBindings>
-                        </TextBox>
+                        <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,0,0,6">
+                            <RadioButton GroupName="LoginMode" Content="{l:Tr Profile_AuthPassword}"
+                                         IsChecked="{Binding IsPasswordLogin}" />
+                            <RadioButton GroupName="LoginMode" Content="{l:Tr Profile_AuthToken}"
+                                         IsChecked="{Binding IsTokenLogin}" />
+                        </StackPanel>
+
+                        <StackPanel IsVisible="{Binding IsPasswordLogin}">
+                            <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_05}" />
+                            <TextBox x:Name="UserBox" Text="{Binding UserText}" Margin="0,0,0,6">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding IsTokenLogin}">
+                            <TextBlock Classes="FieldLabel" Text="{l:Tr Profile_TokenId}" />
+                            <TextBox x:Name="TokenBox" Text="{Binding TokenIdText}" PlaceholderText="root@pam!mobile"
+                                     Margin="0,0,0,6">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </StackPanel>
+
+                        <StackPanel IsVisible="{Binding IsSecretEntryVisible}">
+                            <TextBlock Classes="FieldLabel" Text="{Binding SecretLabel}" />
+                            <TextBox x:Name="SecretBox" Text="{Binding LoginPassword}" PasswordChar="•"
+                                     TextInputOptions.IsSensitive="True">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SignInCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <CheckBox Content="{l:Tr Profile_RememberSecret}" IsChecked="{Binding RememberSecret}"
+                                      Command="{Binding ToggleRememberCommand}" IsVisible="{Binding CanRememberSecret}"
+                                      Margin="0,6,0,0" />
+                            <!-- 로그인 때마다 보여 안심시키는 안내라 아이콘 툴팁 대신 글로 둔다 -->
+                            <TextBlock Text="{Binding SecretNote}" Foreground="{StaticResource BrushDim}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,4,0,8" />
+                        </StackPanel>
                         <TextBlock Text="{Binding OpenIdHint}" IsVisible="{Binding IsOpenIdRealm}" TextWrapping="Wrap"
                                    FontSize="11" Foreground="{StaticResource BrushDim}" Margin="0,0,0,6" />
-                        <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_07}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconRefresh}"
-                                    ToolTip.Tip="{l:Tr LoginWindow_08}" Margin="6,0,0,0" Padding="9,6"
-                                    Command="{Binding ReloadRealmsCommand}" IsEnabled="{Binding !IsFetchingRealms}" />
-                            <ComboBox ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"
-                                      HorizontalAlignment="Stretch">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="core:PveAuthDomain">
-                                        <TextBlock Text="{Binding DisplayLabel}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </DockPanel>
-                        <!-- 로그인 때마다 보여 안심시키는 안내라 아이콘 툴팁 대신 글로 둔다 -->
-                        <TextBlock Foreground="{StaticResource BrushDim}" FontSize="11" Margin="0,6,0,0"
-                                   TextWrapping="Wrap" Text="{l:Tr LoginWindow_09}" />
+
+                        <StackPanel IsVisible="{Binding IsPasswordLogin}">
+                            <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_07}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconRefresh}"
+                                        ToolTip.Tip="{l:Tr LoginWindow_08}" Margin="6,0,0,0" Padding="9,6"
+                                        Command="{Binding ReloadRealmsCommand}" IsEnabled="{Binding !IsFetchingRealms}" />
+                                <ComboBox ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"
+                                          PlaceholderText="{l:Tr Realm_Fetching}" HorizontalAlignment="Stretch">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="core:PveAuthDomain">
+                                            <TextBlock Text="{Binding DisplayLabel}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </DockPanel>
+                        </StackPanel>
+                        <TextBlock Text="{l:Tr Access_TokenLimits}" IsVisible="{Binding IsTokenLogin}" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{StaticResource BrushDim}" />
                     </StackPanel>
                 </Border>
 
@@ -116,15 +168,18 @@
 
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button c:IconAssist.Icon="{StaticResource IconLogIn}" Content="{l:Tr LoginWindow_10}"
-                                Classes="DialogPrimaryButton" Command="{Binding SignInCommand}"
-                                IsEnabled="{Binding !IsSigningIn}" />
+                        <!-- 로그인 단추 자리에 두면 두 번 누를 때 바로 취소되므로 왼쪽에 따로 나온다 -->
+                        <Button Content="{l:Tr Common_Cancel}" Classes="DialogButton" IsCancel="True"
+                                IsVisible="{Binding IsSigningIn}" Command="{Binding CancelSignInCommand}" />
+                        <Button x:Name="SignInButton" c:IconAssist.Icon="{StaticResource IconLogIn}"
+                                Content="{l:Tr LoginWindow_10}" Classes="DialogPrimaryButton"
+                                Command="{Binding SignInCommand}" IsEnabled="{Binding CanSignIn}" />
                         <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr LoginWindow_Close}"
                                 Classes="DialogButton" Click="OnCloseClick" />
                     </StackPanel>
                     <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"
                                      FontSize="12" Command="{Binding OpenServerManagerCommand}"
-                                     ToolTip.Tip="{l:Tr LoginWindow_11}">
+                                     IsEnabled="{Binding !IsSigningIn}" ToolTip.Tip="{l:Tr LoginWindow_11}">
                         <TextBlock Classes="link" Text="{l:Tr Login_ServerManager}" />
                     </HyperlinkButton>
                 </DockPanel>
@@ -133,5 +188,5 @@
                 <p:RenderInfoText Margin="0,18,0,0" />
             </StackPanel>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </ContentPage>

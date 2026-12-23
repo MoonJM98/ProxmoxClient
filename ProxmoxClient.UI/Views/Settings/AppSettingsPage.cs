@@ -71,10 +71,12 @@ public sealed class AppSettingsPage : UserControl
 
         _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
         _save.Classes.Add("DialogPrimaryButton");
+        _save.IsDefault = true;
         _save.Click += async (_, _) => await SaveAsync();
 
         _close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
         _close.Classes.Add("DialogButton");
+        _close.IsCancel = true;
         _close.Click += (_, _) => Leave();
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -102,9 +104,10 @@ public sealed class AppSettingsPage : UserControl
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_01"), _interval,
             Loc.T("AppSettingsWindow_M01", AppSettings.MinRefreshIntervalSeconds, AppSettings.MaxRefreshIntervalSeconds)));
 
-        _autoRefresh = new CheckBox { Content = Loc.T("AppSettingsWindow_03"), Margin = new Thickness(0, 6, 0, 0) };
+        _autoRefresh = new CheckBox { Content = Loc.T("AppSettingsWindow_03") };
         _autoRefresh.IsChecked = _current.AutoRefreshOnStart;
-        panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_02"), _autoRefresh));
+        // 휴대폰은 화면이 보이는 동안 늘 새로 고친다 — 끄고 켜는 스위치는 데스크톱 메인 화면에만 있다
+        if (PlatformInfo.IsDesktop) panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_02"), _autoRefresh));
 
         panel.Children.Add(Section("AppSettingsWindow_04"));
 
@@ -238,6 +241,7 @@ public sealed class AppSettingsPage : UserControl
         try
         {
             await _store.SaveAsync(settings);
+            if (settings.Language != _current.Language) AppServices.Dialogs.Toast(Loc.T("AppSettingsWindow_06"));
             _current = settings;
             ByteFormatter.DisplayUnit = settings.ByteUnit;
             if (ScreenSecurity.IsSupported) ScreenSecurity.Set(settings.SecureScreen);

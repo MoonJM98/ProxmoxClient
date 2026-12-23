@@ -87,6 +87,9 @@ public sealed class TableRow
     public IReadOnlyDictionary<string, string> Source { get; }
 
     public string this[string key] => _display.TryGetValue(key, out var value) ? value : string.Empty;
+
+    /// <summary>화면 낭독기가 목록에서 읽는 글자.</summary>
+    public override string ToString() => string.Join(", ", _display.Values.Where(value => value.Length > 0));
 }
 
 /// <summary>자주 쓰는 열 형식.</summary>

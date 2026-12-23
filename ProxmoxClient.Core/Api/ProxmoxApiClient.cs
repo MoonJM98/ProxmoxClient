@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ProxmoxClient.Core.Localization;
@@ -395,8 +396,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
     /// <summary>
     ///     Gets the authentication realms (login types) for the login screen
     ///     (GET /access/domains — explicitly allowed without authentication by
-    ///     pve-proxy). Returns an empty list on failure so callers can fall back
-    ///     to built-in defaults.
+    ///     pve-proxy). Returns an empty list when the server answers with an error so
+    ///     callers can fall back to built-in defaults; an unreachable server still throws.
     /// </summary>
     [Versioning.PveApi("GET", "/access/domains")]
     public async Task<IReadOnlyList<PveAuthDomain>> GetAuthDomainsAsync(CancellationToken ct = default)
@@ -426,7 +427,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
 
             return list;
         }
-        catch (ProxmoxApiException)
+        catch (ProxmoxApiException ex) when (ex.StatusCode != 0)
         {
             return [];
         }
@@ -633,12 +634,25 @@ public sealed partial class ProxmoxApiClient : IDisposable
             // TLS 인증 실패가 인증서 미신뢰·지문 불일치 때문이면 호출자가 사용자에게 확인을 요청할 수 있게 구분한다
             if (CertificateValidator.TryCreateTrustException(ex) is { } trust) throw trust;
 
-            throw new ProxmoxApiException(0, null, Res.T("ProxmoxApiClient_09", ex.Message));
+            throw new ProxmoxApiException(0, null, DescribeConnectFailure(ex));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new ProxmoxApiException(0, null, Res.T("ProxmoxApiClient_10"));
         }
+    }
+    /// <summary>연결하지 못한 까닭과 볼 곳 — .NET 의 문구는 늘 영어다. 모르는 까닭은 그대로 보인다.</summary>
+    private static string DescribeConnectFailure(HttpRequestException ex)
+    {
+        return ex switch
+        {
+            { HttpRequestError: HttpRequestError.NameResolutionError } => Res.T("Connect_NameNotFound"),
+            { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionRefused } } =>
+                Res.T("Connect_Refused"),
+            { HttpRequestError: HttpRequestError.ConnectionError } => Res.T("Connect_Unreachable"),
+            { HttpRequestError: HttpRequestError.SecureConnectionError } => Res.T("Connect_TlsFailed"),
+            _ => Res.T("ProxmoxApiClient_09", ex.Message)
+        };
     }
     /// <summary>티켓 쿠키(모든 인증 요청)와 CSRF 헤더(쓰기 요청)를 요청 단위로 붙인다.</summary>
     private void ApplyAuthHeaders(HttpRequestMessage request, bool requireAuth)

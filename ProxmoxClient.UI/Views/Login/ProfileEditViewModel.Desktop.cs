@@ -233,7 +233,7 @@ public sealed partial class ProfileEditViewModel
     /// </summary>
     private async Task VerifyCertificateAsync(bool automatic)
     {
-        var host = Host.Trim();
+        var host = CleanHost();
         if (host.Length == 0
             || !int.TryParse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port)
             || port is < 1 or > 65535)
@@ -345,6 +345,7 @@ public sealed partial class ProfileEditViewModel
     [RelayCommand]
     private async Task SaveSettings()
     {
+        CleanHost();
         var problem = ValidateDesktop();
         if (problem is not null)
         {
@@ -391,7 +392,10 @@ public sealed partial class ProfileEditViewModel
         return null;
     }
 
-    /// <summary>WPF ProfileEditorViewModel.ToProfile 와 같다 — 원본을 복제해 화면에 없는 값(인증서 지문 등)을 보존한다.</summary>
+    /// <summary>
+    ///     WPF ProfileEditorViewModel.ToProfile 와 같다 — 원본을 복제해 화면에 없는 값은 보존한다. 계정·로그인 방식(비밀번호·
+    ///     API 토큰)도 여기서는 고치지 않는다(로그인 화면에서 고른다).
+    /// </summary>
     private ConnectionProfile BuildDesktopProfile()
     {
         var custom = ProxyMode is not (ProxyMode.None or ProxyMode.System);
@@ -401,18 +405,12 @@ public sealed partial class ProfileEditViewModel
             : null;
 
         var profile = _original?.Clone() ?? new ConnectionProfile();
-        var host = Host.Trim();
         profile.Name = Name.Trim();
-        profile.Host = host;
+        profile.Host = Host;
         profile.Port = int.Parse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture);
         profile.AcceptSelfSignedCertificate = AcceptSelfSigned;
         // 주소·포트가 바뀌면 다른 서버일 수 있으므로 신뢰한 지문을 버린다(다음 연결 때 다시 확인)
         profile.CertificateThumbprint = ThumbprintMatchesAddress ? CertificateThumbprint : null;
-        profile.AuthMode = AuthMode.Password; // 계정/토큰은 편집 대상 아님 — 로그인 화면에서만
-        profile.UserName = UserName.Trim();
-        profile.Password = null;
-        profile.ApiTokenId = null;
-        profile.ApiTokenSecret = null;
         profile.ProxyMode = ProxyMode;
         profile.ProxyHost = custom ? ProxyHost.Trim() : null;
         profile.ProxyPort = proxyPort;
