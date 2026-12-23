@@ -1,17 +1,46 @@
+using System.Globalization;
+using System.Text.Json;
+using ProxmoxClient.Core.Api;
+
 namespace ProxmoxClient.Core.Models;
 
 /// <summary>
-///     가져올 게스트의 정보(GET .../import-metadata) — 새 VM 설정(create-args), 디스크(버스 → 원본 볼륨), 네트워크
+///     가져올 게스트의 정보(GET .../import-metadata) — 새 VM 설정(create-args), 디스크(버스 → 원본), 네트워크
 ///     카드(net0 → MAC·모델), 알려진 문제(warnings).
 /// </summary>
 public sealed record ImportMetadata(
     IReadOnlyDictionary<string, string> CreateArgs,
-    IReadOnlyDictionary<string, string> Disks,
+    IReadOnlyDictionary<string, ImportDisk> Disks,
     IReadOnlyDictionary<string, ImportNic> Nets,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<ImportWarning> Warnings)
+{
+    internal static ImportMetadata Parse(JsonElement data)
+    {
+        return new ImportMetadata(
+            data.Fields("create-args").ToDictionary(p => p.Name, p => ProxmoxApiClient.ToText(p.Value), StringComparer.Ordinal),
+            data.Fields("disks").Select(p => (p.Name, Disk: Disk(p.Value))).Where(d => d.Disk is not null)
+                .ToDictionary(d => d.Name, d => d.Disk!, StringComparer.Ordinal),
+            data.Fields("net").ToDictionary(p => p.Name, p => new ImportNic(p.Value.Text("macaddr"), p.Value.Text("model")), StringComparer.Ordinal),
+            data.Items("warnings").Select(w => new ImportWarning(w.Text("type"), w.Text("key"), w.Text("value"))).ToList());
+    }
 
-/// <summary>가져올 네트워크 카드 — 원래 MAC 과 모델(없으면 null).</summary>
-public sealed record ImportNic(string? MacAddress, string? Model);
+    /// <summary>{volid, size} 또는 볼륨 글자(API 설명서의 모양). 그 밖의 값(옮길 수 없는 efidisk0 = 1)은 없는 것으로 본다.</summary>
+    private static ImportDisk? Disk(JsonElement value)
+    {
+        var volume = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.Text("volid");
+        return volume.Length == 0 ? null
+            : new ImportDisk(volume, long.TryParse(value.Text("size"), NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? size : null);
+    }
+}
+
+/// <summary>가져올 디스크 — 원본 볼륨과 크기(서버가 모르면 null).</summary>
+public sealed record ImportDisk(string Volume, long? Size);
+
+/// <summary>가져올 네트워크 카드 — 원래 MAC 과 모델(없으면 빈 글).</summary>
+public sealed record ImportNic(string MacAddress, string Model);
+
+/// <summary>알려진 문제 — 종류(efi-state-lost …)와 관련 설정(없으면 빈 글).</summary>
+public sealed record ImportWarning(string Type, string Key, string Value);
 
 /// <summary>
 ///     가져오기 정보로 새 VM 만들기 요청을 짠다(웹 UI 가져오기 마법사와 같은 규칙) — 디스크는 대상 저장소에
@@ -28,20 +57,20 @@ public static class ImportPlan
     {
         var form = new Dictionary<string, string>(meta.CreateArgs, StringComparer.Ordinal)
         {
-            ["vmid"] = vmid.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ["vmid"] = vmid.ToString(CultureInfo.InvariantCulture)
         };
         if (!string.IsNullOrWhiteSpace(name)) form["name"] = name.Trim();
 
-        foreach (var (key, volume) in meta.Disks)
-            form[key] = $"{targetStorage}:0,import-from={volume}";
+        foreach (var (key, disk) in meta.Disks)
+            form[key] = $"{targetStorage}:0,import-from={disk.Volume}";
 
         if (form.TryGetValue("bios", out var bios) && bios == "ovmf" && !form.ContainsKey("efidisk0"))
             form["efidisk0"] = $"{targetStorage}:1,efitype=4m";
 
         foreach (var (key, nic) in meta.Nets)
         {
-            var model = string.IsNullOrWhiteSpace(nic.Model) ? DefaultNicModel : nic.Model;
-            var device = string.IsNullOrWhiteSpace(nic.MacAddress) ? model : $"{model}={nic.MacAddress}";
+            var model = nic.Model.Length == 0 ? DefaultNicModel : nic.Model;
+            var device = nic.MacAddress.Length == 0 ? model : $"{model}={nic.MacAddress}";
             form[key] = $"{device},bridge={bridge}";
         }
 

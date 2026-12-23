@@ -10,6 +10,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -37,7 +38,8 @@ internal sealed class WizardStep
 /// <summary>
 ///     웹 UI 와 같은 단계별 만들기 화면(앱 화면 스택의 한 페이지). 위쪽에 단계 표시, 가운데 입력(스크롤),
 ///     아래 이전·다음·만들기. 폭 412px 에서도 한 열로 쌓여 잘리지 않는다.
-///     마지막 단계에서 <c>finish</c> 를 실행하고, 성공하면 만든 게스트의 화면을 연다(실패 문구는 상태 줄에 남긴다).
+///     마지막 단계에서 <c>finish</c> 를 실행하고, 성공하면 만든 게스트의 화면을 연다(실패하면 까닭을 보이고 입력은 남는다).
+///     만드는 동안 로그를 보거나 나갈 수 있다 — 작업은 서버에서 계속된다.
 ///     만들기 요청은 평소 통신 경로(WriteConfirmation)를 거치므로 서버로 보내기 전에 사용자 확인을 받는다.
 /// </summary>
 internal sealed class WizardView : UserControl
@@ -52,6 +54,7 @@ internal sealed class WizardView : UserControl
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _page = new() { Margin = new Thickness(16, 0, 16, 16) };
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
+    private readonly GuestTaskRow _task;
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly AdvancedToggle _advanced = new();
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
@@ -62,6 +65,9 @@ internal sealed class WizardView : UserControl
     private bool _changed;
     private bool _showsProblem;
     private bool _busy;
+    private bool _creating;
+    private PveTask? _started; // 이 화면에서 마지막으로 시작한 작업(파일 받기·만들기)
+    private PveResource? _created;
     private int _current = -1;
     private int _reached;
 
@@ -71,6 +77,7 @@ internal sealed class WizardView : UserControl
         _title = title;
         _steps = steps;
         _finish = finish;
+        _task = new GuestTaskRow(session.Api);
 
         _scroll = new ScrollViewer
         {
@@ -98,6 +105,7 @@ internal sealed class WizardView : UserControl
         buttons.Children.Add(_create);
         buttons.Children.Add(_cancel);
         var footer = new StackPanel { Spacing = 8, Margin = new Thickness(16, 8, 16, 12) };
+        footer.Children.Add(_task);
         footer.Children.Add(_status);
         footer.Children.Add(buttons);
 
@@ -112,10 +120,10 @@ internal sealed class WizardView : UserControl
             if (!_busy && _current > 0) ShowStep(_current - 1);
         };
         _next.Click += async (_, _) => await GoAsync(_current + 1);
-        _create.Click += async (_, _) => await FinishAsync();
+        _create.Click += async (_, _) => await (_created is null ? FinishAsync() : OpenCreatedAsync());
         _cancel.Click += (_, _) =>
         {
-            if (!_busy) _ = AppServices.Navigator.PopAsync();
+            if (!_busy || _creating) _ = AppServices.Navigator.PopAsync();
         };
         _advanced.IsCheckedChanged += (_, _) =>
         {
@@ -124,11 +132,14 @@ internal sealed class WizardView : UserControl
 
         AttachedToVisualTree += (_, _) =>
         {
+            session.Tasks.Changed += ShowTask;
+            if (_started is not null) ShowTask(_started); // 로그를 보는 사이 끝났을 수 있다
             if (_host is not null) return;
 
             _host = this.FindLogicalAncestorOfType<Page>()!;
             _host.Navigating += AskBeforeLeavingAsync;
         };
+        DetachedFromVisualTree += (_, _) => session.Tasks.Changed -= ShowTask;
 
         _ = LoadAsync(load);
     }
@@ -195,6 +206,18 @@ internal sealed class WizardView : UserControl
         else _status.ClearValue(TextBlock.ForegroundProperty);
     }
 
+    /// <summary>이 화면에서 시작한 작업을 단추 위에 보인다. 잘 끝난 것은 작업 알림이 알리므로 줄을 거둔다.</summary>
+    private void ShowTask(PveTask task)
+    {
+        if (task.IsRunning) _started = task;
+        if (task != _started) return;
+
+        _task.Show(task);
+        _task.IsVisible = _creating || !task.IsOk;
+        if (_creating) SetStatus(string.Empty);
+        UpdateChrome();
+    }
+
     /// <summary>목록을 읽거나 만드는 동안 — 입력·단계 이동을 막는다(끝나기 전 값이 섞이지 않게).</summary>
     private void SetBusy(bool busy)
     {
@@ -238,7 +261,8 @@ internal sealed class WizardView : UserControl
     private void UpdateChrome()
     {
         var idle = !_busy;
-        _progress.Opacity = idle ? 0 : 1;
+        var sent = _creating && _started is not null; // 서버가 만들기 시작했다 — 나가도 계속된다
+        _progress.Opacity = idle || sent ? 0 : 1;
         _chips.Children.Clear();
         if (_current < 0)
         {
@@ -275,9 +299,12 @@ internal sealed class WizardView : UserControl
         _back.IsEnabled = idle && _current > 0;
         _next.IsVisible = !last;
         _next.IsEnabled = idle;
+        var created = _created is not null; // 로그를 보는 사이 끝났다
         _create.IsVisible = last;
-        _create.IsEnabled = idle;
-        _cancel.IsEnabled = idle;
+        _create.IsEnabled = idle || created;
+        _create.Content = Loc.T(created ? "Phone_OpenGuest" : "Wizard_Finish");
+        _cancel.IsEnabled = idle || sent;
+        _cancel.Content = Loc.T(created ? "Common_Close" : sent ? "Bk_KeepInBackground" : "AppSettingsWindow_13");
         _advanced.IsEnabled = idle;
     }
 
@@ -328,31 +355,39 @@ internal sealed class WizardView : UserControl
     {
         if (_busy || !CheckBefore(_steps.Count)) return;
 
+        _changed = false; // 보낸 뒤에는 나가도 잃을 것이 없다
+        _creating = true;
+        _started = null;
+        _task.IsVisible = false; // 전에 실패한 작업
         SetBusy(true);
         SetStatus(Loc.T("Wizard_Creating"));
-        _changed = false; // 보낸 뒤에는 나가도 잃을 것이 없다 — 결과는 작업 알림이 알린다
-        PveResource guest;
         try
         {
             // 이름만 알린다 — 확인 창은 POST 직전에 WriteConfirmation 이 띄운다(여기서 미리 확인으로 넘기지 않는다)
             using var flow = WriteConfirmation.Begin(_title);
-            guest = await _finish();
+            _created = await _finish();
         }
         catch (Exception ex)
         {
-            _changed = true;
-            SetBusy(false);
-            SetStatus(string.Empty);
-            if (ex is WriteCancelledException) return;
-
             Trace.TraceWarning($"[만들기] 실패: {ex.Message}");
-            SetStatus(Loc.T("Wizard_Failed", ErrorText.Describe(ex)), isProblem: true);
+            _changed = true;
+            _creating = false;
+            SetBusy(false);
+            if (_started is not null || ex is WriteCancelledException) SetStatus(string.Empty); // 시작한 작업의 실패는 작업 줄에 나와 있다
+            else SetStatus(Loc.T("Wizard_Failed", ErrorText.Describe(ex)), isProblem: true);
             return;
         }
 
-        if (AppServices.Navigator.CurrentPage != _host) return; // 만드는 동안 다른 화면으로 나갔다
+        await OpenCreatedAsync();
+    }
+
+    /// <summary>만든 게스트의 화면으로 — 나갔거나 로그를 보는 중이면 두고, 돌아오면 [게스트 열기]가 있다.</summary>
+    private async Task OpenCreatedAsync()
+    {
+        UpdateChrome();
+        if (AppServices.Navigator.CurrentPage != _host) return;
 
         await AppServices.Navigator.PopAsync();
-        await CreateModule.OpenGuestAsync(_session, guest);
+        if (AppServices.Navigator.CurrentPage != _host) await CreateModule.OpenGuestAsync(_session, _created!);
     }
 }

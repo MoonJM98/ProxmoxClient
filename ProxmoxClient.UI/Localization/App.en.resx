@@ -966,9 +966,6 @@ Detailed log: {1}</value>
     <data name="CloneWindow_M03" xml:space="preserve">
     <value>The new VMID must be {0} or higher.</value>
   </data>
-    <data name="CloneWindow_M04" xml:space="preserve">
-    <value>Linked clones are only possible from a template.</value>
-  </data>
     <data name="CloneWindow_M05" xml:space="preserve">
     <value>Starting the clone task...</value>
   </data>
@@ -3361,13 +3358,10 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Migrate</value>
   </data>
   <data name="GuestLife_MigrateTitle" xml:space="preserve">
-    <value>Migrate guest {0}</value>
+    <value>Migrate guest {0} ({1})</value>
   </data>
   <data name="GuestLife_Online" xml:space="preserve">
     <value>Online (live) migration</value>
-  </data>
-  <data name="GuestLife_Restart" xml:space="preserve">
-    <value>Restart mode</value>
   </data>
   <data name="GuestLife_Template" xml:space="preserve">
     <value>Convert to template</value>
@@ -3385,7 +3379,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Delete guest</value>
   </data>
   <data name="GuestLife_DeleteTitle" xml:space="preserve">
-    <value>Delete guest {0} ({1}) - all disks will be destroyed</value>
+    <value>Delete guest {0} ({1})</value>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
     <value>Also remove from backup jobs, replication and HA</value>
@@ -3420,11 +3414,8 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   <data name="BackupList_ConfigTitle" xml:space="preserve">
     <value>Guest configuration in {0}</value>
   </data>
-  <data name="BackupList_Notes" xml:space="preserve">
-    <value>Notes/protection</value>
-  </data>
   <data name="BackupList_NotesTitle" xml:space="preserve">
-    <value>Backup notes/protection: {0}</value>
+    <value>Backup notes: {0}</value>
   </data>
   <data name="BackupList_Saved" xml:space="preserve">
     <value>Saved.</value>
@@ -3830,9 +3821,6 @@ Continue?</value>
   <data name="Migrate_Blocked" xml:space="preserve">
     <value>Nodes that can't take it:
 {0}</value>
-  </data>
-  <data name="Migrate_LocalResources" xml:space="preserve">
-    <value>Local resources may block online migration: {0}</value>
   </data>
   <data name="Migrate_LocalDisks" xml:space="preserve">
     <value>Local disks to migrate along:
@@ -4711,9 +4699,6 @@ Continue?</value>
   </data>
   <data name="Import_Nics" xml:space="preserve">
     <value>Attaches {0} network card(s) to this bridge with their original MAC.</value>
-  </data>
-  <data name="Import_Warnings" xml:space="preserve">
-    <value>Warnings: {0}</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
     <value>Import finished.</value>

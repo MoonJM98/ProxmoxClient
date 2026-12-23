@@ -50,6 +50,9 @@ public sealed record TableColumn
 
     /// <summary>휴대폰 카드의 요약에만 쓰는 글 — 머리글이 없어 값만으로는 뜻을 모를 때. 빈 글이면 나오지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, string>? MobileText { get; init; }
+
+    /// <summary>줄여 적은 칸의 전체 글(더 알릴 것이 없으면 null) — 툴팁·상세 시트·복사에 쓴다. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string?>? Full { get; init; }
 }
 
 /// <summary>

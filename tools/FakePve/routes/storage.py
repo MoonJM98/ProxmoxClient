@@ -219,22 +219,6 @@ def file_restore_list(m, query, body):
     return rows
 
 
-@front('GET', r'/nodes/([^/]+)/vzdump/extractconfig')
-def backup_config(m, query, body):
-    return ('agent: 1\ncores: 4\nmemory: 4096\nname: web-01\nnet0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0\n'
-            'scsi0: local-lvm:vm-100-disk-0,size=32G\nsockets: 1\n')
-
-
-@front('GET', r'/nodes/([^/]+)/storage/([^/]+)/import-metadata')
-def import_metadata(m, query, body):
-    return {
-        'create-args': {'name': 'esxi-web-01', 'memory': '4096', 'cores': '2', 'ostype': 'l26'},
-        'disks': {'scsi0': 'local-lvm:vm-105-disk-0'},
-        'net': {'net0': {'macaddr': '00:50:56:AA:BB:CC', 'model': 'vmxnet3'}},
-        'warnings': [{'type': 'unsupported', 'key': 'sata0'}],
-    }
-
-
 @front('GET', r'/cluster/nextid')
 def next_vmid(m, query, body):
     return 105

@@ -1259,10 +1259,6 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>새 VMID는 {0} 이상이어야 합니다.</value>
         <comment>CloneWindow.cs · 메시지</comment>
   </data>
-    <data name="CloneWindow_M04" xml:space="preserve">
-    <value>연결 복제는 템플릿에서만 가능합니다.</value>
-        <comment>CloneWindow.cs · 메시지</comment>
-  </data>
     <data name="CloneWindow_M05" xml:space="preserve">
     <value>복제를 시작하는 중...</value>
         <comment>CloneWindow.cs · 메시지</comment>
@@ -4435,15 +4431,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_MigrateTitle" xml:space="preserve">
-    <value>게스트 {0} 이전</value>
+    <value>게스트 {0} ({1}) 이전</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Online" xml:space="preserve">
     <value>실행 중 이전(라이브)</value>
-    <comment>GuestDevices</comment>
-  </data>
-  <data name="GuestLife_Restart" xml:space="preserve">
-    <value>재시작하며 이전</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Template" xml:space="preserve">
@@ -4467,7 +4459,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_DeleteTitle" xml:space="preserve">
-    <value>게스트 {0} ({1}) 삭제 - 디스크까지 모두 사라집니다</value>
+    <value>게스트 {0} ({1}) 삭제</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
@@ -4514,12 +4506,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>{0} 안의 게스트 설정</value>
     <comment>BackupList</comment>
   </data>
-  <data name="BackupList_Notes" xml:space="preserve">
-    <value>메모·보호</value>
-    <comment>BackupList</comment>
-  </data>
   <data name="BackupList_NotesTitle" xml:space="preserve">
-    <value>백업 메모·보호: {0}</value>
+    <value>백업 메모: {0}</value>
     <comment>BackupList</comment>
   </data>
   <data name="BackupList_Saved" xml:space="preserve">
@@ -5017,9 +5005,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="Migrate_Blocked" xml:space="preserve">
     <value>옮길 수 없는 노드:
 {0}</value>
-  </data>
-  <data name="Migrate_LocalResources" xml:space="preserve">
-    <value>로컬 자원이 있어 온라인 이전이 막힐 수 있습니다: {0}</value>
   </data>
   <data name="Migrate_LocalDisks" xml:space="preserve">
     <value>함께 옮길 로컬 디스크:
@@ -5898,9 +5883,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="Import_Nics" xml:space="preserve">
     <value>네트워크 카드 {0}개를 이 브리지에 원래 MAC 으로 붙입니다.</value>
-  </data>
-  <data name="Import_Warnings" xml:space="preserve">
-    <value>주의: {0}</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
     <value>가져오기를 마쳤습니다.</value>

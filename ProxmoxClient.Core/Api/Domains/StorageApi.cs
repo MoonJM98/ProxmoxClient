@@ -71,11 +71,13 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     // ------------------------------------------------------------ 노드별
 
     /// <param name="content">images·rootdir·iso·vztmpl·backup … — 주면 그 내용을 담을 수 있는 켜진 저장소만, 디스크 형식과 함께.</param>
+    /// <param name="target">content 와 함께 주면 그 노드와 함께 쓰는 공유 저장소만.</param>
     [PveApi("GET", "/nodes/{node}/storage")]
     public Task<IReadOnlyList<Row>> NodeStoragesAsync(string node, string? content = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? target = null)
     {
-        var query = content is null ? string.Empty : $"?content={Uri.EscapeDataString(content)}&enabled=1&format=1";
+        var query = content is null ? string.Empty : $"?content={Seg(content)}&enabled=1&format=1";
+        if (target is not null) query += $"&target={Seg(target)}";
         return Api.GetTableAsync($"nodes/{Seg(node)}/storage{query}", ct);
     }
 
@@ -96,6 +98,13 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
         if (vmid is { } id) query.Add($"vmid={id}");
         var suffix = query.Count == 0 ? string.Empty : "?" + string.Join('&', query);
         return Api.GetTableAsync($"{S(node, storage)}/content{suffix}", ct);
+    }
+
+    /// <summary>볼륨 하나의 정보 — 목록에는 메모의 첫 줄만 오고 여기에는 전체가 온다.</summary>
+    [PveApi("GET", "/nodes/{node}/storage/{storage}/content/{volume}")]
+    public Task<Row> VolumeAsync(string node, string storage, string volume, CancellationToken ct = default)
+    {
+        return Api.GetObjectAsync($"{S(node, storage)}/content/{Seg(volume)}", ct);
     }
 
     /// <summary>볼륨 메모(notes)·보호(protected, 7.1+).</summary>

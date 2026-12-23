@@ -13,7 +13,7 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
-///     게스트 스냅숏 탭 — 이어진 순서대로 들여쓴 목록(설명 편집·되돌리기·삭제)과 아래의 새 스냅숏 칸.
+///     게스트 스냅숏 탭 — 이어진 순서대로 들여쓴 목록(설명 편집·되돌리기·복제·삭제)과 아래의 새 스냅숏 칸.
 /// </summary>
 public sealed class SnapshotsTab : UserControl
 {
@@ -65,6 +65,15 @@ public sealed class SnapshotsTab : UserControl
             {
                 LabelKey = "Snapshot_Rollback", IconKey = "IconUndo", NeedsSelection = true,
                 Run = RollbackAsync
+            },
+            new TableAction
+            {
+                LabelKey = "Bk_CloneFromHere", IconKey = "IconCopy", NeedsSelection = true,
+                Run = async (row, _) =>
+                {
+                    await AppServices.Navigator.PushViewAsync(Loc.T("CloneWindow_01"), new CloneWindow(_api, _guest, row!["name"]));
+                    return null;
+                }
             },
             new TableAction
             {

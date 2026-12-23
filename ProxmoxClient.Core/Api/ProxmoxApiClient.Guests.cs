@@ -80,14 +80,15 @@ public sealed partial class ProxmoxApiClient
             new Dictionary<string, string> { ["todisk"] = "1" }, ct);
     }
     /// <summary>
-    ///     Clones a guest (POST .../clone). full=true → 전체 복제, false → 연결 복제.
-    ///     Returns the task UPID.
+    ///     게스트를 복제한다(작업 UPID). full=false 는 템플릿의 연결 복제 — storage 와 format 은 전체 복제에서만 고를 수 있다.
+    ///     snapshot 은 복제할 시점(비우면 지금 상태), format 은 raw·qcow2·vmdk(VM 만).
     /// </summary>
     [Versioning.PveApi("POST", "/nodes/{node}/qemu/{vmid}/clone")]
     [Versioning.PveApi("POST", "/nodes/{node}/lxc/{vmid}/clone")]
     public Task<string> CloneGuestAsync(
         string node, ResourceKind kind, int vmid, int newId, string? name, bool full,
-        string? targetNode = null, string? storage = null, CancellationToken ct = default)
+        string? targetNode = null, string? storage = null, string? snapshot = null, string? pool = null, string? format = null,
+        CancellationToken ct = default)
     {
         var form = new Dictionary<string, string>
         {
@@ -102,17 +103,25 @@ public sealed partial class ProxmoxApiClient
 
         if (!string.IsNullOrWhiteSpace(storage)) form["storage"] = storage;
 
+        if (!string.IsNullOrWhiteSpace(snapshot)) form["snapname"] = snapshot;
+
+        if (!string.IsNullOrWhiteSpace(pool)) form["pool"] = pool;
+
+        if (!string.IsNullOrWhiteSpace(format)) form["format"] = format;
+
         return PostWriteAsync($"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/clone", form, ct);
     }
     /// <summary>
     ///     Starts a vzdump backup of one guest (POST nodes/{node}/vzdump, vmid=…). mode: snapshot|suspend|stop.
     ///     compress: "0" 또는 "" (압축 안 함 — 늘 compress=0 으로 보낸다)|zstd|lzo|gzip. Returns the task UPID.
-    ///     options: 웹 UI 백업 창의 추가 칸(protected·notes-template·notification-mode) — 비었으면 보내지 않는다.
+    ///     options: 웹 UI 백업 창의 추가 칸(protected·notes-template·notification-mode·mailto·remove 등) — 비었으면 보내지 않는다.
+    ///     notification-mode 의 none(보내지 않음)은 9.3 부터다.
     /// </summary>
     [Versioning.PveApi("POST", "/nodes/{node}/vzdump")]
     [Versioning.PveParam("notes-template", "7.1")]
     [Versioning.PveParam("protected", "7.1")]
     [Versioning.PveParam("notification-mode", "8.1")]
+    [Versioning.PveParam("pbs-change-detection-mode", "8.3")]
     public Task<string> BackupGuestAsync(
         string node, ResourceKind kind, int vmid, string storage, string mode, string compress,
         IReadOnlyDictionary<string, string>? options = null, CancellationToken ct = default)
@@ -126,6 +135,8 @@ public sealed partial class ProxmoxApiClient
         };
         // 압축 안 함은 compress=0 으로 보내야 한다 — 빼면 서버가 노드 기본값(vzdump.conf, 보통 zstd)으로 압축한다
         form["compress"] = string.IsNullOrEmpty(compress) ? "0" : compress;
+        // 빼면 서버 기본값(1)이라 저장소의 보관 규칙대로 옛 백업까지 지운다. 정리는 고른 때만(options 의 remove=1)
+        form["remove"] = "0";
         foreach (var (key, value) in options ?? new Dictionary<string, string>())
             if (value.Length > 0 && VzdumpOptions.Contains(key)) form[key] = value;
 

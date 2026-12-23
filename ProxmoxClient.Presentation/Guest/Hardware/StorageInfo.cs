@@ -15,14 +15,18 @@ internal sealed record StorageInfo(string Id, string Type, long FreeBytes)
     /// <summary>새 볼륨을 만들지 못하고 이미 있는 볼륨만 붙이는 저장소(iSCSI).</summary>
     public bool IsExistingOnly { get; init; }
 
+    /// <summary>볼륨이 파일로 놓이는 저장소.</summary>
+    public bool IsFileBased => Type is "dir" or "nfs" or "cifs" or "glusterfs" or "btrfs";
+
     /// <summary>그 내용을 담을 수 있는 켜진 저장소, 이름 순.</summary>
     /// <param name="content">images(VM 디스크)·vm-state(VM 메모리 상태)·rootdir·iso …</param>
+    /// <param name="target">주면 그 노드와 함께 쓰는 저장소만 — 다른 노드로 복제할 때.</param>
     public static async Task<IReadOnlyList<StorageInfo>> LoadAsync(ProxmoxApiClient api, string node, string content,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? target = null)
     {
         // 새 서버는 images 를 디스크(vm-vol)와 메모리 상태(vm-state)로 나누어 허용할 수 있다. 목록은 images 로 묻고 나머지 하나만 되는 곳을 뺀다
         var ofVm = content is "images" or "vm-state";
-        var rows = await api.Storage.NodeStoragesAsync(node, ofVm ? "images" : content, ct);
+        var rows = await api.Storage.NodeStoragesAsync(node, ofVm ? "images" : content, ct, target);
         var part = content == "images" ? "vm-vol" : content;
         return rows.Where(row => !ofVm || FormHelpers.Value(row, "content").Split(',').Any(c => c == "images" || c == part))
             .Select(From).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();

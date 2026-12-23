@@ -22,14 +22,7 @@ public static class StorageTabs
     ];
 
     private static readonly IReadOnlyList<TableColumn> BackupColumns =
-    [
-        new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0 },
-        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
-        new() { Key = "ctime", HeaderKey = "BackupList_Created", Width = 140, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
-        new() { Key = "protected", HeaderKey = "BackupList_Protected", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160, Mobile = MobileColumn.Summary }
-    ];
+        BackupRows.Columns(new TableColumn { Key = "guest", HeaderKey = "Table_Guest", Width = 150, Mobile = MobileColumn.Title });
 
     /// <summary>
     ///     탭 목록 — 저장소 창과 검증용 미리보기가 같이 쓴다. <paramref name="content" /> 에 없는 콘텐츠의 탭은 빠진다.
@@ -54,10 +47,15 @@ public static class StorageTabs
         Add("backup", "GuestTab_Backup", "IconArchive", kinds.Contains("backup"),
             () =>
             {
-                List<TableAction> actions = [BackupConfigAction(api, node), ..RestoreActions(api, node, storage, pluginType)];
-                if (restore is not null) actions.Insert(0, restore);
-                if (canDelete) actions.AddRange([..DeleteActions(api, node, storage), PruneAction.Create(api, node, storage)]);
-                return Content(api, node, storage, "backup", BackupColumns, "StorageContent_BackupHint", actions);
+                // 볼 수 있는 백업은 메모·보호를 바꾸고 지울 수 있다(서버가 같은 권한을 본다)
+                var canChange = permissions.HasAny("Datastore.Allocate", "Datastore.AllocateSpace");
+                List<TableAction> actions =
+                [
+                    ..restore is null ? [] : new[] { restore }, ..RestoreActions(api, node, storage, pluginType),
+                    ..BackupActions.Create(api, _ => (node, storage), canChange)
+                ];
+                if (canChange) actions.Add(PruneAction.Create(api, node, storage));
+                return new TableSpec(() => BackupsAsync(api, node, storage), BackupColumns, "StorageContent_BackupHint", actions);
             });
         Add("iso", "StorageContent_Iso", "IconDownload", kinds.Contains("iso"),
             () => Content(api, node, storage, "iso", FileColumns, "StorageContent_IsoHint",
@@ -78,6 +76,33 @@ public static class StorageTabs
         return tabs;
     }
 
+    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> BackupsAsync(ProxmoxApiClient api, string node, string storage)
+    {
+        var reading = GuestNamesAsync(api);
+        var backups = BackupRows.Sorted(await api.Storage.ContentAsync(node, storage, "backup"));
+        var names = await reading;
+        return backups.Select(backup => new Dictionary<string, string>(backup) { ["guest"] = Label(Value(backup, "vmid")) }).ToList();
+
+        // 지워졌거나 볼 권한이 없는 게스트는 목록에 없다
+        string Label(string vmid) => vmid.Length == 0 ? UiText.T("Common_Unknown")
+            : names is null ? vmid
+            : $"{vmid} · {names.GetValueOrDefault(vmid) ?? UiText.T("Bk_GuestNotListed")}";
+    }
+
+    /// <summary>번호 → 이름. 읽지 못해도 백업 목록은 보여야 하므로 null 로 둔다.</summary>
+    private static async Task<IReadOnlyDictionary<string, string>?> GuestNamesAsync(ProxmoxApiClient api)
+    {
+        try
+        {
+            return (await api.GetClusterResourcesAsync()).ToDictionary(guest => guest.VmId.ToString(), guest => guest.Name);
+        }
+        catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
+        {
+            PresentationLog.Warn($"[백업] 게스트 이름을 읽지 못함: {ex.Message}");
+            return null;
+        }
+    }
+
     private static TableSpec Content(ProxmoxApiClient api, string node, string storage, string content,
         IReadOnlyList<TableColumn> columns, string hintKey, IReadOnlyList<TableAction>? actions)
     {
@@ -91,21 +116,7 @@ public static class StorageTabs
         if (pluginType is null or "pbs") yield return AppParts.Current.FileRestore(api, node, storage);
     }
 
-    private static TableAction BackupConfigAction(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "BackupList_ShowConfig", IconKey = "IconList", NeedsSelection = true,
-            Run = async (row, owner) =>
-            {
-                var text = await api.Guests.BackupConfigAsync(node, row!["volid"]);
-                return AppUi.ShowText(owner, UiText.T("BackupList_ConfigTitle", row["volid"]), text);
-            }
-        };
-    }
-
-    private static IReadOnlyList<TableAction> DeleteActions(ProxmoxApiClient api, string node, string storage,
-        string confirmKey = "BackupList_DeleteConfirm")
+    private static IReadOnlyList<TableAction> DeleteActions(ProxmoxApiClient api, string node, string storage, string confirmKey)
     {
         return
         [

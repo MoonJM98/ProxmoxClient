@@ -129,18 +129,22 @@ internal static class GuestLifecycleActions
         // 이름을 적어 확인하는 창이라 보낼 때 다시 묻지 않는다
         var sent = await AppUi.SubmitFormAsync(owner, title,
         [
-            new FormField { Key = "purge", LabelKey = "GuestLife_Purge", Kind = FormFieldKind.Bool, Initial = "1" },
+            new FormField { Key = "_note", LabelKey = "Bk_DeleteNote", Kind = FormFieldKind.Section },
+            new FormField { Key = "purge", LabelKey = "GuestLife_Purge", Kind = FormFieldKind.Bool, Hint = UiText.T("Bk_PurgeHint") },
             new FormField
             {
                 Key = "destroy-unreferenced-disks", LabelKey = "GuestLife_DestroyUnreferenced",
-                Kind = FormFieldKind.Bool, Initial = "1"
+                Kind = FormFieldKind.Bool, Hint = UiText.T("Bk_UnreferencedHint")
             },
             TypeToConfirmField()
         ], async values =>
         {
+            var leftovers = values["destroy-unreferenced-disks"] == "1";
+            if (leftovers && !await LeftoverDisks.ConfirmAsync(api, guest, owner))
+                throw new WriteCancelledException("DELETE", $"{guest.Kind.ApiSegment()}/{guest.VmId}");
+
             if (stop && guest.Status != "stopped") await StopAsync(api, guest);
-            upid = await api.Guests.DestroyAsync(guest, values["purge"] == "1",
-                values["destroy-unreferenced-disks"] == "1");
+            upid = await api.Guests.DestroyAsync(guest, values["purge"] == "1", leftovers);
         }, TypedMatches(guest.Name));
         return sent is null ? null : await RunTaskAsync(api, Task.FromResult(upid), "GuestLife_Deleted");
     }

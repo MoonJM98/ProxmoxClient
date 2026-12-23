@@ -1,4 +1,4 @@
-# 게스트 탐색 화면(Views/Guest)이 부르는 API 의 예시 응답 — 요약·이전·에이전트·Cloud-Init·복제.
+# 게스트 탐색 화면(Views/Guest)이 부르는 API 의 예시 응답 — 요약·에이전트·Cloud-Init·복제.
 import time
 
 _UPID = 'UPID:pve1:0000B1C2:0013D4E5:{t:08X}:{typ}:{vid}:root@pam:'
@@ -19,17 +19,6 @@ def clone(m, query, body):
         raise STATE.PveError(400, 'Parameter verification failed.\n'
                              f'{wrong}: property is not defined in schema and the schema does not allow additional properties\n')
     return _upid(m.group(1), 'qmclone' if m.group(2) == 'qemu' else 'vzclone', m.group(3))
-
-# 이전 사전 확인 — 허용 노드, 옮길 수 없는 노드와 이유, 로컬 디스크
-@route('GET', r'/nodes/(\w+)/(qemu|lxc)/(\d+)/migrate')
-def migrate_check(m, query, body):
-    return {
-        'running': 0,
-        'allowed_nodes': ['pve2'],
-        'not_allowed_nodes': {'pve3': {'unavailable-storages': 'local-zfs'}},
-        'local_disks': [{'volid': 'local-lvm:vm-100-disk-1', 'size': 8589934592, 'cdrom': 0}],
-        'local_resources': [],
-    }
 
 # 게스트 에이전트 — 요약(호스트 이름·OS·NIC)과 읽기 전용 정보 명령
 @route('GET', r'/nodes/(\w+)/qemu/(\d+)/agent/get-host-name')

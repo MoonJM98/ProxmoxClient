@@ -284,7 +284,7 @@ public sealed partial class ProxmoxApiClient
         return map;
     }
 
-    internal static string ToText(in JsonElement value)
+    internal static string ToText(JsonElement value)
     {
         return value.ValueKind switch
         {

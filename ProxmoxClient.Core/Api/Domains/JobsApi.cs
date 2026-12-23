@@ -6,7 +6,7 @@ namespace ProxmoxClient.Core.Api.Domains;
 /// <summary>
 ///     예약 작업 — 백업 작업(cluster/backup), 복제(cluster/replication), 일정 분석(7.1+), 백업 안 된 게스트.
 ///     백업 작업 파라미터는 버전마다 늘었다: notes-template·protected(7.1), repeat-missed·performance(7.2),
-///     notification-mode(8.1), fleecing·pbs-change-detection-mode(8.2). 서버가 모르는 칸은 보내지 않는다.
+///     notification-mode(8.1), fleecing(8.2), pbs-change-detection-mode(8.3). 서버가 모르는 칸은 보내지 않는다.
 /// </summary>
 public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
 {
@@ -37,7 +37,7 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("performance", "7.2")]
     [PveParam("notification-mode", "8.1")]
     [PveParam("fleecing", "8.2")]
-    [PveParam("pbs-change-detection-mode", "8.2")]
+    [PveParam("pbs-change-detection-mode", "8.3")]
     public Task<string> CreateBackupJobAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
         return Api.PostActionAsync("cluster/backup", Supported(form), ct);
@@ -50,7 +50,7 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("performance", "7.2")]
     [PveParam("notification-mode", "8.1")]
     [PveParam("fleecing", "8.2")]
-    [PveParam("pbs-change-detection-mode", "8.2")]
+    [PveParam("pbs-change-detection-mode", "8.3")]
     public Task<string> UpdateBackupJobAsync(string id, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {

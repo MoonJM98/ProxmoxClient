@@ -172,7 +172,7 @@ internal sealed class WizardData(ServerSession session, string node)
         IReadOnlyDictionary<string, string> values, string name)
     {
         var upid = await api.Guests.CreateAsync(node, kind, values);
-        var status = upid.Length == 0 ? "OK" : (await api.WaitTaskAsync(upid)).Status;
+        var status = upid.Length == 0 ? "OK" : (await AppUi.Current.WaitTaskAsync(api, upid)).Status;
         // "WARNINGS: n" 은 끝까지 성공한 작업이다(게스트는 만들어졌다)
         if (status != "OK" && !status.StartsWith("WARNINGS", StringComparison.Ordinal))
             throw new InvalidOperationException(status);

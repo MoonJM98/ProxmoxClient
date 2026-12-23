@@ -573,7 +573,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     {
         return Only(row => ContentOf(row, "pos", "digest")) ??
                Only(row => ContentOf(row, [.. _columns.Where(c => c.Press is not null).Select(c => c.Key), "digest"])) ??
-               Only(row => string.Join('\n', new[] { _columns[_titleColumn].Key, "node", "id", "upid" }
+               Only(row => string.Join('\n', new[] { _columns[_titleColumn].Key, "node", "id", "upid", "volid" }
                    .Select(key => row.Source.GetValueOrDefault(key))));
 
         TableRow? Only(Func<TableRow, string> identity)

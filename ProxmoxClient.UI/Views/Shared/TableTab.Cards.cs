@@ -123,10 +123,13 @@ public sealed partial class TableTab
             ? L.T(row[column.Key] == TableFormats.CheckValue ? "GuestOptions_Yes" : "GuestOptions_No")
             : row[column.Key];
 
-    /// <summary>줄여 적은 값(볼륨 이름)은 원래 값으로, 비었으면 그 뜻으로.</summary>
+    /// <summary>줄여 적은 값(볼륨 이름 등)은 전체로, 비었으면 그 뜻으로.</summary>
     private string FullText(TableRow row, TableColumn column) =>
-        column.Format is { } format && format == TableFormats.VolumeName ? RawOf(row, column)
-        : TableFormats.IsCheck(column.Format) ? CellText(row, column) : TextOf(row, column);
+        column.Full?.Invoke(row.Source) ?? (column.Format == TableFormats.VolumeName ? RawOf(row, column)
+            : TableFormats.IsCheck(column.Format) ? CellText(row, column) : TextOf(row, column));
+
+    private static bool IsShown(TableColumn column, IEnumerable<TableRow> rows) =>
+        !column.HideWhenEmpty || rows.Any(row => RawOf(row, column).Length > 0);
 
     /// <summary>아이콘 · 제목 · 상태 칩 / 요약 한 줄(값만 · 로 이어서) / 덧붙는 글 · 오른쪽 ›.</summary>
     private FuncDataTemplate<TableRow> CardTemplate()
@@ -213,7 +216,7 @@ public sealed partial class TableTab
     {
         if (_running) return;
 
-        var fields = _columns.Where(c => !c.HideWhenEmpty || row[c.Key].Length > 0)
+        var fields = _columns.Where(c => IsShown(c, [row]))
             .Select(c => (L.T(c.HeaderKey), $"{FullText(row, c)}\n{NoteOf(row, c)}".TrimEnd())).ToList();
         var shownKeys = _columns.SelectMany(c => new[] { c.Key, c.NoteKey }).ToHashSet(StringComparer.Ordinal);
         // '_' 로 시작하는 것은 화면이 줄을 찾으려고 넣은 값이다

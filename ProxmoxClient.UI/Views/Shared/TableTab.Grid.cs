@@ -220,7 +220,7 @@ public sealed partial class TableTab
         for (var i = 0; i < _columns.Count; i++)
         {
             var column = _columns[i];
-            if (column.HideWhenEmpty) _grid.Columns[i].IsVisible = _rows.Exists(row => row[column.Key].Length > 0);
+            _grid.Columns[i].IsVisible = IsShown(column, _rows);
             if (column.Width <= 0 || _fitted[i] > 0 && Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
 
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
@@ -248,8 +248,8 @@ public sealed partial class TableTab
     {
         if (e.Source is not TextBlock cell) return;
 
-        var full = RowAt(cell) is { } row && ColumnAt(cell) is { Format: { } format } column && format == TableFormats.VolumeName
-            ? RawOf(row, column)
+        var full = RowAt(cell) is { } row && ColumnAt(cell) is { } column && !TableFormats.IsCheck(column.Format)
+            ? FullText(row, column)
             : cell.Text;
         var isCut = full != cell.Text || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
         ToolTip.SetTip(cell, isCut ? full : null);
@@ -281,7 +281,7 @@ public sealed partial class TableTab
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
-        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Select(c => FullText(row, c)))));
+        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)))));
         menu.ShowAt(_grid, showAtPointer: true);
     }
 

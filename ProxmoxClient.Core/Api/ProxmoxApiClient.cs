@@ -783,7 +783,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
         var parts = upid.Split(':');
         if (parts.Length < 8 || parts[0] != "UPID") return new PveTask { Upid = upid, Status = string.Empty };
 
-        var startTime = long.TryParse(parts[4], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
+        var time = parts.Length > 9 ? 5 : 4; // Proxmox Backup Server 의 것은 시각 앞에 칸이 하나 더 있다
+        var startTime = long.TryParse(parts[time], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
                             out var unix) && unix > 0
             ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime
             : default;
@@ -792,9 +793,9 @@ public sealed partial class ProxmoxApiClient : IDisposable
         {
             Upid = upid,
             Node = parts[1],
-            Type = parts[5],
-            Id = parts[6],
-            User = parts[7],
+            Type = parts[time + 1],
+            Id = parts[time + 2],
+            User = parts[time + 3],
             StartTimeUtc = startTime
         };
     }

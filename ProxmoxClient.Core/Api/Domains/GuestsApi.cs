@@ -9,7 +9,7 @@ namespace ProxmoxClient.Core.Api.Domains;
 ///     버전 차이(서버가 모르는 설정은 보내지 않는다): VM tpmstate0(7.1)·affinity(7.2)·ciupgrade(8.0)·
 ///     amd-sev·import-working-storage(8.2)·virtiofs(8.3)·allow-ksm·intel-tdx·ha-managed(9.0),
 ///     CT dev(8.1)·entrypoint·env·ha-managed(9.0), 디스크 다른 게스트로 넘기기(7.1), CT 이전 target-storage(7.1),
-///     VM 이전 with-conntrack-state(9.0), Cloud-Init 다시 만들기(7.2).
+///     VM 이전 with-conntrack-state(9.0), 이전 skip-config-check(9.3), Cloud-Init 다시 만들기(7.2).
 /// </summary>
 public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
 {
@@ -32,10 +32,33 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("env", "9.0")]
     [PveParam("ha-managed", "9.0")]
     [PveParam("live-restore", "7.1")]
+    [PveParam("allow-identity-mismatch", "9.3")]
     public Task<string> CreateAsync(string node, ResourceKind kind, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
         return Api.PostActionAsync($"nodes/{Seg(node)}/{kind.ApiSegment()}", Supported(form), ct);
+    }
+
+    /// <summary>게스트의 고유 ID — 9.3 부터이고, 없으면 빈 글.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/status/current")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/status/current")]
+    public async Task<string> UidAsync(PveResource guest, CancellationToken ct = default)
+    {
+        var status = await Api.GetObjectAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/status/current", ct).ConfigureAwait(false);
+        return status.GetValueOrDefault("uid", string.Empty);
+    }
+
+    /// <summary>
+    ///     복제할 수 있는지 — hasFeature, 그리고 받을 수 있는 노드 nodes("pve1, pve2"). VM 은 디스크의 저장소까지 보고,
+    ///     CT 는 저장소를 보지 않으며 9.3 전에는 nodes 가 없다.
+    /// </summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/feature")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/feature")]
+    public Task<Row> CloneSupportAsync(PveResource guest, bool full, string? snapshot = null, CancellationToken ct = default)
+    {
+        var query = full ? "feature=copy" : "feature=clone";
+        if (!string.IsNullOrEmpty(snapshot)) query += $"&snapname={Seg(snapshot)}";
+        return Api.GetObjectAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/feature?{query}", ct);
     }
 
     /// <summary>VM 설정 바꾸기 — 비동기(POST, 작업 UPID). 디스크 만들기처럼 오래 걸리는 변경에 쓴다.</summary>
@@ -81,6 +104,7 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("POST", "/nodes/{node}/lxc/{vmid}/migrate")]
     [PveParam("target-storage", "7.1")]
     [PveParam("with-conntrack-state", "9.0")]
+    [PveParam("skip-config-check", "9.3")]
     public Task<string> MigrateAsync(PveResource guest, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {

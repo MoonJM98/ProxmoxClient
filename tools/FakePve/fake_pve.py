@@ -218,7 +218,7 @@ class H(BaseHTTPRequestHandler):
         sys.stderr.write("UNHANDLED POST %s %s\n"%(path, flat)); self.send(None)
     def do_PUT(self):
         p=urllib.parse.urlparse(self.path); path=urllib.parse.unquote(p.path.replace('/api2/json',''))
-        ln=int(self.headers.get('Content-Length',0)); flat={k:v[0] for k,v in urllib.parse.parse_qs(self.rfile.read(ln).decode()).items()}
+        ln=int(self.headers.get('Content-Length',0)); flat={k:v[0] for k,v in urllib.parse.parse_qs(self.rfile.read(ln).decode(),keep_blank_values=True).items()}
         if self.ext('PUT', path, flat): return
         sys.stderr.write("UNHANDLED PUT %s %s\n"%(path, flat)); self.send(None)
     def do_DELETE(self):

@@ -1,20 +1,24 @@
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
+using ProxmoxClient.Presentation.Guest.Hardware;
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Guest.Tabs;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest;
 
 /// <summary>
-///     게스트 복제 화면 — WPF CloneWindow 와 같은 칸(새 ID · 이름 · 모드 · 대상 노드 · 저장소)과 같은 아래쪽 단추.
-///     연결 복제는 템플릿에서만 되므로 템플릿이 아니면 모드 줄을 숨기고 전체 복제만 한다.
+///     게스트 복제 화면. 연결 복제는 템플릿에서만 되므로 템플릿이 아니면 방식 줄을 숨기고 전체 복제만 한다.
 ///     서버 쓰기는 쓰기 확인 흐름(<see cref="WriteConfirmation" />)을 거쳐 작업 이름이 확인 창에 보인다.
 /// </summary>
 public sealed class CloneWindow : UserControl
@@ -23,38 +27,51 @@ public sealed class CloneWindow : UserControl
 
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
-    // WPF: 새 VMID 칸은 140 폭, 콤보는 줄 폭을 채운다. 휴대폰은 칸을 화면 폭을 꽉 채운다
+    private readonly string? _from; // 스냅숏 목록에서 열었으면 그 스냅숏
     private readonly TextBox _newId = HardwareInput.Numeric(decimals: false, width: PlatformInfo.IsDesktop ? 140 : 0);
     private readonly TextBox _name = new();
     private readonly RadioButton _full;
     private readonly RadioButton _linked;
-    private readonly ComboBox _targetNode = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ComboBox _storage = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _snapshot = Combo();
+    private readonly ComboBox _targetNode = Combo();
+    private readonly ComboBox _storage = Combo();
+    private readonly ComboBox _pool = Combo();
+    private readonly ComboBox _format = Combo();
+    private readonly AdvancedToggle _advanced = new();
     private readonly Control _rowMode;
+    private readonly Control _rowSnapshot;
+    private readonly Control _rowTarget;
+    private readonly Control _rowPool;
+    private readonly Control _rowFormat;
     private readonly StackPanel _form;
     private readonly Button _clone;
     private readonly Button _cancel;
     private readonly GuestTaskRow _task;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap };
-    private IReadOnlyList<PveStorage> _storages = [];
+    private IReadOnlyList<(string Value, string Label)> _online = [];
+    private IReadOnlyList<StorageInfo> _storages = [];
 
-    public CloneWindow(ProxmoxApiClient api, PveResource guest)
+    public CloneWindow(ProxmoxApiClient api, PveResource guest, string? from = null)
     {
         _api = api;
         _guest = guest;
+        _from = from;
         _newId.Text = (guest.VmId + 1).ToString();
 
         var group = "clone-mode-" + Guid.NewGuid().ToString("N");
-        _full = new RadioButton { Content = Loc.T("CloneWindow_06"), GroupName = group, IsChecked = true };
-        _linked = new RadioButton { Content = Loc.T("CloneWindow_07"), GroupName = group };
-        _full.IsCheckedChanged += (_, _) => _storage.IsEnabled = _full.IsChecked == true;
+        // 템플릿은 연결 복제가 기본이다
+        _full = new RadioButton { Content = Loc.T("CloneWindow_06"), GroupName = group, IsChecked = !guest.IsTemplate };
+        _linked = new RadioButton { Content = Loc.T("CloneWindow_07"), GroupName = group, IsChecked = guest.IsTemplate };
         var modes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { _full, _linked } };
-
-        // 웹 UI 처럼 템플릿은 연결 복제가 기본, 템플릿이 아니면 전체 복제만 가능하므로 모드를 묻지 않는다
-        if (guest.IsTemplate) _linked.IsChecked = true;
 
         _rowMode = HardwareInput.Form(Loc.T("BackupWindow_05"), modes, Loc.T("CloneWindow_05"));
         _rowMode.IsVisible = guest.IsTemplate;
+        var stopFirst = guest is { Kind: ResourceKind.Lxc, IsPoweredOn: true };
+        _rowSnapshot = HardwareInput.Form(Loc.T("Bk_CloneFrom"), _snapshot, stopFirst ? Loc.T("Bk_CloneRunningCt") : null);
+        _rowSnapshot.IsVisible = stopFirst;
+        _rowTarget = HardwareInput.Form(Loc.T("CloneWindow_08"), _targetNode);
+        _rowPool = HardwareInput.Form(Loc.T("Table_Pool"), _pool);
+        _rowFormat = HardwareInput.Form(Loc.T("HwEd_Format"), _format);
 
         _clone = HardwareInput.Button(Loc.T("CloneWindow_11"), "IconCopy");
         _clone.Classes.Add("DialogPrimaryButton");
@@ -78,8 +95,12 @@ public sealed class CloneWindow : UserControl
                 HardwareInput.Form(Loc.T("CloneWindow_03"), _newId),
                 HardwareInput.Form(Loc.T("MainWindow_40"), _name, Loc.T("CloneWindow_04")),
                 _rowMode,
-                HardwareInput.Form(Loc.T("CloneWindow_08"), _targetNode),
-                HardwareInput.Form(Loc.T("CloneWindow_09"), _storage, guest.IsTemplate ? Loc.T("CloneWindow_10") : null)
+                _rowSnapshot,
+                _rowTarget,
+                HardwareInput.Form(Loc.T("CloneWindow_09"), _storage, guest.IsTemplate ? Loc.T("CloneWindow_10") : null),
+                _advanced,
+                _rowPool,
+                _rowFormat
             }
         };
 
@@ -101,15 +122,24 @@ public sealed class CloneWindow : UserControl
         };
         DockPanel.SetDock(footer, Dock.Bottom);
 
-        // 전체 복제가 아니면 저장소를 고를 수 없다(연결 복제는 원본 디스크를 공유한다)
-        _storage.IsEnabled = _full.IsChecked == true;
-        _targetNode.SelectionChanged += (_, _) => ShowStorages();
+        _full.IsCheckedChanged += (_, _) =>
+        {
+            UpdateRows();
+            _ = ShowTargetsAsync();
+        };
+        _snapshot.SelectionChanged += (_, _) => _ = ShowTargetsAsync();
+        _targetNode.SelectionChanged += (_, _) => _ = ShowStoragesAsync();
+        _storage.SelectionChanged += (_, _) => UpdateRows();
+        _advanced.IsCheckedChanged += (_, _) => UpdateRows();
+        UpdateRows();
         AttachedToVisualTree += async (_, _) => await LoadChoicesOnceAsync();
     }
 
+    private bool IsFull => _full.IsChecked == true;
+
     private bool _loaded;
 
-    /// <summary>대상 노드·저장소 목록과 다음 빈 VMID — WPF 는 창을 열 때 받아 온 목록을 넘겼다.</summary>
+    /// <summary>고를 것들과 다음 빈 VMID.</summary>
     private async Task LoadChoicesOnceAsync()
     {
         if (_loaded) return;
@@ -117,17 +147,21 @@ public sealed class CloneWindow : UserControl
         _loaded = true;
         try
         {
-            var nodes = (await _api.GetNodesAsync()).Select(n => n.Node).Where(n => n != _guest.Node).ToList();
-            var diskContent = _guest.Kind == ResourceKind.Qemu ? "images" : "rootdir";
-            _storages = (await _api.GetClusterStoragesAsync())
-                .Where(s => s.IsActive && s.Content.Split(',').Contains(diskContent))
-                .OrderBy(s => s.Storage, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var snapshots = _guest.IsTemplate
+                ? Task.FromResult<IReadOnlyList<PveSnapshot>>([])
+                : _api.GetSnapshotsAsync(_guest.Node, _guest.Kind, _guest.VmId);
+            var nodes = _api.GetNodesAsync();
+            var pools = _api.Pools.ListAsync();
+            await Task.WhenAll(snapshots, nodes, pools);
 
-            var targets = new List<Choice> { new("", Loc.T("CloneWindow_M01", _guest.Node)) };
-            targets.AddRange(nodes.Select(n => new Choice(n, n)));
-            _targetNode.ItemsSource = targets;
-            _targetNode.SelectedIndex = 0;
+            _online = PlaceChoices.OnlineNodes(await nodes, except: _guest.Node);
+            Fill(_pool, Loc.T("Common_None"), (await pools).Select(pool => (pool["poolid"], pool["poolid"])));
+            UpdateRows();
+
+            var points = (await snapshots).Where(s => s.Name != "current").OrderByDescending(s => s.SnapTimeUtc).ToList();
+            _rowSnapshot.IsVisible |= points.Count > 0;
+            // 시점이 정해지면 노드가, 노드가 정해지면 저장소가 이어서 채워진다
+            Fill(_snapshot, Loc.T("Bk_CloneNow"), points.Select(s => (s.Name, s.SnapTimeUtc is { } time ? $"{s.Name} · {TimeFormatter.Minutes(time)}" : s.Name)), _from);
         }
         catch (Exception ex)
         {
@@ -144,15 +178,63 @@ public sealed class CloneWindow : UserControl
         }
     }
 
-    /// <summary>고른 대상 노드에서 쓸 수 있는 저장소만 보인다.</summary>
-    private void ShowStorages()
+    /// <summary>켜진 노드 가운데 서버가 이 복제를 받을 수 있다고 한 곳만 — 방식과 시점에 따라 다르다.</summary>
+    private async Task ShowTargetsAsync()
     {
-        var node = _targetNode.SelectedItem is Choice { Value.Length: > 0 } target ? target.Value : _guest.Node;
-        _storage.ItemsSource = _storages.Where(s => s.Node == node)
-            .Select(s => new Choice(s.Storage, StorageText.WithFree(s)))
-            .Prepend(new Choice("", Loc.T("CloneWindow_M02")))
-            .ToList();
-        _storage.SelectedIndex = 0;
+        var asked = (IsFull, Value(_snapshot));
+        var targets = _online;
+        try
+        {
+            var support = await _api.Guests.CloneSupportAsync(_guest, IsFull, Value(_snapshot));
+            if (support.TryGetValue("nodes", out var nodes)) targets = _online.Where(node => nodes.Split(", ").Contains(node.Value)).ToList();
+        }
+        catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
+        {
+            PresentationLog.Warn($"[복제] 복제할 수 있는 노드 조회 실패: {ex.Message}"); // 켜진 노드를 모두 보인다 — 복제할 때 서버가 다시 본다
+        }
+
+        if (asked != (IsFull, Value(_snapshot))) return; // 기다리는 사이 다시 골랐다
+
+        Fill(_targetNode, Loc.T("CloneWindow_M01", _guest.Node), targets);
+        var localDisks = _guest.Kind == ResourceKind.Qemu && _online.Count > 0 && targets.Count == 0;
+        HardwareInput.SetHint(_rowTarget, localDisks ? Loc.T("Bk_CloneLocalDisks") : null);
+    }
+
+    /// <summary>고른 노드로 복제할 때 쓸 수 있는 저장소 — 다른 노드로는 두 노드가 함께 쓰는 것만.</summary>
+    private async Task ShowStoragesAsync()
+    {
+        if (_targetNode.SelectedItem is null) return; // 목록을 바꾸는 중
+
+        var target = Value(_targetNode);
+        IReadOnlyList<StorageInfo> storages = [];
+        try
+        {
+            storages = await StorageInfo.LoadAsync(_api, _guest.Node, _guest.Kind == ResourceKind.Qemu ? "images" : "rootdir",
+                target: target.Length > 0 ? target : null);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+
+        if (target != Value(_targetNode)) return;
+
+        _storages = storages;
+        Fill(_storage, Loc.T("CloneWindow_M02"), PlaceChoices.ForNewVolume(_storages));
+    }
+
+    /// <summary>저장소는 전체 복제에서, 형식은 여러 형식을 담는 저장소로 복제할 때만 고른다.</summary>
+    private void UpdateRows()
+    {
+        _storage.IsEnabled = IsFull;
+        var formats = IsFull && _storages.FirstOrDefault(s => s.Id == Value(_storage)) is { Formats.Count: > 1 } picked ? picked.FormatChoices() : [];
+        Fill(_format, Loc.T("CloneWindow_M02"), formats);
+        _format.IsEnabled = formats.Count > 0;
+
+        var (hasPools, isVm) = (_pool.ItemCount > 1, _guest.Kind == ResourceKind.Qemu);
+        _advanced.IsVisible = hasPools || isVm;
+        _rowPool.IsVisible = hasPools && _advanced.IsChecked == true;
+        _rowFormat.IsVisible = isVm && _advanced.IsChecked == true;
     }
 
     private async Task CloneAsync()
@@ -160,13 +242,6 @@ public sealed class CloneWindow : UserControl
         if (!int.TryParse(_newId.Text, out var newId) || newId < MinVmid)
         {
             SetStatus(Loc.T("CloneWindow_M03", MinVmid));
-            return;
-        }
-
-        var full = _full.IsChecked == true;
-        if (!full && !_guest.IsTemplate)
-        {
-            SetStatus(Loc.T("CloneWindow_M04"));
             return;
         }
 
@@ -181,29 +256,22 @@ public sealed class CloneWindow : UserControl
         var done = false;
         try
         {
-            if (!await _api.IsVmIdFreeAsync(newId))
+            if (await NewGuestId.ProblemAsync(_api, newId) is { } used)
             {
-                SetStatus(Loc.T("Guest2_VmIdInUse", newId, $"{await _api.GetNextVmIdAsync()}"));
+                SetStatus(used);
                 return;
             }
 
-            var target = (_targetNode.SelectedItem as Choice)?.Value ?? string.Empty;
-            var storage = full ? (_storage.SelectedItem as Choice)?.Value ?? string.Empty : string.Empty;
-
             using var flow = WriteConfirmation.Begin(Loc.T("CloneWindow_11"));
-            var upid = await _api.CloneGuestAsync(
-                _guest.Node, _guest.Kind, _guest.VmId, newId,
-                string.IsNullOrWhiteSpace(_name.Text) ? null : _name.Text.Trim(),
-                full,
-                target.Length == 0 ? null : target,
-                storage.Length == 0 ? null : storage);
+            var upid = await _api.CloneGuestAsync(_guest.Node, _guest.Kind, _guest.VmId, newId, _name.Text?.Trim(), IsFull,
+                Value(_targetNode), IsFull ? Value(_storage) : null, Value(_snapshot), Value(_pool), Value(_format));
             var task = ProxmoxApiClient.ParseUpid(upid);
             task.Status = "running";
             _task.Show(task);
             _cancel.Content = Loc.T("Common_Close");
             SetStatus(Loc.T("Guest2_CloneRunning", newId));
 
-            task = await _api.WaitTaskAsync(upid);
+            task = await AppUi.Current.WaitTaskAsync(_api, upid);
             _task.Show(task);
             done = !task.IsFailed;
             SetStatus(done ? Loc.T("Guest2_Cloned", newId) : string.Empty);
@@ -226,6 +294,19 @@ public sealed class CloneWindow : UserControl
     private void SetStatus(string text)
     {
         _status.Text = text;
+    }
+
+    private static ComboBox Combo() => new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    private static string Value(ComboBox box) => (box.SelectedItem as Choice)?.Value ?? string.Empty;
+
+    /// <summary>맨 위에 기본(빈 값)을 두고 채운다. 고르고 있던 것이 목록에 있으면 그대로 둔다.</summary>
+    private static void Fill(ComboBox box, string defaultLabel, IEnumerable<(string Value, string Label)> choices, string? pick = null)
+    {
+        var value = pick ?? Value(box);
+        var items = choices.Select(c => new Choice(c.Value, c.Label)).Prepend(new Choice("", defaultLabel)).ToList();
+        box.ItemsSource = items;
+        box.SelectedIndex = Math.Max(0, items.FindIndex(item => item.Value == value));
     }
 
     /// <summary>콤보 칸 한 줄 — 값(빈 문자열 = 기본)과 보이는 글.</summary>

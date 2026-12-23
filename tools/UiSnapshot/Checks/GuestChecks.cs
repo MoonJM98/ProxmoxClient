@@ -437,13 +437,8 @@ public static class GuestChecks
     {
         await c.Wait(AppServices.Navigator.PushViewAsync(L.T("CloneWindow_01"), new CloneWindow(c.Session.Api, Guest(c, 100))));
         c.Pump(800);
-        var combos = Visible<ComboBox>(c).ToList();
-        var here = combos[1].Items.Select(i => $"{i}").ToList();
-        combos[0].SelectedIndex = 1;
-        c.Pump(200);
-        c.Check("대상 저장소", "고른 노드에서 쓸 수 있는 것만", $"pve1: {string.Join(", ", here)} / pve2: {combos[1].ItemCount - 1}개",
-            here.Count == 2 && here[1].StartsWith("local-lvm") && combos[1].ItemCount == 1);
-        combos[0].SelectedIndex = 0;
+        var storages = Combo(c, "CloneWindow_09").Items.Select(i => $"{i}").ToList();
+        c.Check("대상 저장소", "디스크를 담을 수 있는 것만", string.Join(", ", storages), storages.Count == 2 && storages[1].StartsWith("local-lvm"));
 
         ClearRequests(c);
         Type(c, Field(c, "CloneWindow_03"), "101");
@@ -536,9 +531,9 @@ public static class GuestChecks
         Click(c, "Common_Ok");
         c.WaitFor(() => Requests(c).Count == 2, 15000);
         var sent = Requests(c);
-        c.Check("끄고 삭제", "정지 → 삭제(purge·남은 디스크)", string.Join(" → ", sent.Select(Text)),
+        c.Check("끄고 삭제", "정지 → 삭제(고르지 않은 purge·남은 디스크는 0)", string.Join(" → ", sent.Select(Text)),
             sent.Count == 2 && sent[0]["path"].EndsWith("/101/status/stop") && sent[1]["method"] == "DELETE" && sent[1]["path"].EndsWith("/qemu/101")
-            && sent[1]["purge"] == "1" && sent[1]["destroy-unreferenced-disks"] == "1");
+            && sent[1]["purge"] == "0" && sent[1]["destroy-unreferenced-disks"] == "0");
         c.WaitFor(() => c.Nav.NavigationStack.Count == pages, 15000);
         c.Shot("delete-done");
         c.Check("삭제한 뒤", "그 게스트의 화면에서 나옴", $"쌓인 화면 {pages} → {c.Nav.NavigationStack.Count}", c.Nav.NavigationStack.Count == pages);
@@ -601,7 +596,7 @@ public static class GuestChecks
         var storage = c.Cluster.Storages.First(s => s.Storage == "local");
         await c.Wait(AppServices.Navigator.PushViewAsync("local", FeatureRegistry.Storage!(c.Session, storage)));
         OpenNavTab(c, "GuestTab_Backup");
-        OpenRestore(c, "vzdump-qemu-150");
+        OpenRestore(c, "150 · ");
         c.Shot("restore-deleted");
         ClearRequests(c);
         Click(c, "Common_Ok");

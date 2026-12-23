@@ -369,10 +369,19 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <summary>노드 백업 기본값(/etc/vzdump.conf) — storage·mode·compress 등 설정된 것만.</summary>
+    /// <param name="storage">이 저장소의 보관 규칙(prune-backups)도 읽는다.</param>
     [PveApi("GET", "/nodes/{node}/vzdump/defaults")]
-    public Task<Row> VzdumpDefaultsAsync(string node, CancellationToken ct = default)
+    public Task<Row> VzdumpDefaultsAsync(string node, string? storage = null, CancellationToken ct = default)
     {
-        return Api.GetObjectAsync($"{N(node)}/vzdump/defaults", ct);
+        var query = storage is null ? string.Empty : $"?storage={Seg(storage)}";
+        return Api.GetObjectAsync($"{N(node)}/vzdump/defaults{query}", ct);
+    }
+
+    /// <summary>이 노드의 VM 이전 기능 — has-dbus-vmstate: 연결 추적 정보를 받을 수 있다. Sys.Audit 권한이 필요하다.</summary>
+    [PveApi("GET", "/nodes/{node}/capabilities/qemu/migration", Since = "9.0")]
+    public Task<Row> MigrationCapabilitiesAsync(string node, CancellationToken ct = default)
+    {
+        return Api.GetObjectAsync($"{N(node)}/capabilities/qemu/migration", ct);
     }
 
     /// <summary>
