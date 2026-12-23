@@ -61,6 +61,9 @@ internal static class ResourceOpener
                 StorageNavigator.Create(session.Api, storage.Node, storage.Storage, storage.Content,
                     session.Permissions, storage.PluginType is { Length: > 0 } type ? type : null).Show();
                 break;
+            default:
+                AppServices.Dialogs.Toast(L.T("Main2_NothingToOpen")); // SDN 이거나 그 사이 지워졌다
+                break;
         }
     }
 }

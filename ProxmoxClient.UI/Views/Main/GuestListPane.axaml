@@ -1,0 +1,264 @@
+<!-- 게스트 목록 — 검색 · 필터 · (여러 대를 고르면) 한꺼번에 하는 단추, 표, 오른쪽 클릭 메뉴 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:m="using:ProxmoxClient.Core.Models"
+             xmlns:g="using:ProxmoxClient.Presentation.Guest"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             x:Class="ProxmoxClient.UI.Views.Main.GuestListPane"
+             x:DataType="vm:MainViewModel">
+    <UserControl.Resources>
+        <ContextMenu x:Key="GuestMenu">
+            <MenuItem Header="{l:Tr MainWindow_09}" Icon="{vm:MenuIcon IconMonitor}"
+                      Command="{Binding OpenConsoleCommand}" IsVisible="{Binding CanOpenConsole}" />
+            <MenuItem Header="{l:Tr GuestFiles_Toggle}" Icon="{vm:MenuIcon IconFolder}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="files" IsVisible="{Binding CanOpenConsole}" />
+            <Separator IsVisible="{Binding CanOpenConsole}" />
+            <MenuItem Header="{l:Tr MainWindow_33}" Icon="{vm:MenuIcon IconPlay, Brush=BrushOk}" IsVisible="{Binding ShowStart}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}" />
+            <MenuItem Header="{l:Tr MainWindow_12}" Icon="{vm:MenuIcon IconResume, Brush=BrushOk}" IsVisible="{Binding ShowResume}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Resume}" />
+            <MenuItem Header="{l:Tr MainWindow_35}" Icon="{vm:MenuIcon IconPower, Brush=BrushWarn}" IsVisible="{Binding ShowShutdown}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Shutdown}" />
+            <MenuItem Header="{l:Tr MainWindow_34}" Icon="{vm:MenuIcon IconRotate}" IsVisible="{Binding ShowShutdown}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reboot}" />
+            <MenuItem Header="{l:Tr MainWindow_11}" Icon="{vm:MenuIcon IconPause}" IsVisible="{Binding ShowVmPower}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Suspend}" />
+            <MenuItem Header="{l:Tr MainWindow_13}" Icon="{vm:MenuIcon IconMoon}" IsVisible="{Binding ShowVmPower}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Hibernate}" />
+            <MenuItem Header="{l:Tr Power_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reset}" />
+            <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}" IsVisible="{Binding ShowStop}"
+                      Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
+            <Separator IsVisible="{Binding CanOpenConsole}" />
+            <MenuItem Header="{l:Tr Guest_Snapshots}" Icon="{vm:MenuIcon IconCamera}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="snapshots" IsVisible="{Binding CanOpenSnapshots}" />
+            <MenuItem Header="{l:Tr GuestTab_Backup}" Icon="{vm:MenuIcon IconArchive}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="backup" IsVisible="{Binding Session.Permissions.CanBackup}" />
+            <MenuItem Header="{l:Tr CloneWindow_02}" Icon="{vm:MenuIcon IconCopy}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="clone" IsVisible="{Binding Session.Permissions.CanClone}" />
+            <MenuItem Header="{l:Tr GuestLife_Migrate}" Icon="{vm:MenuIcon IconSwitch}"
+                      Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Migrate" IsVisible="{Binding CanMigrate}" />
+            <MenuItem Header="{l:Tr GuestTab_Firewall}" Icon="{vm:MenuIcon IconShield}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="firewall" IsVisible="{Binding Session.Permissions.CanConfigure}" />
+            <MenuItem Header="{l:Tr MainWindow_04}" Icon="{vm:MenuIcon IconSettings}"
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware" IsVisible="{Binding Session.Permissions.CanConfigure}" />
+            <Separator />
+            <MenuItem Header="{l:Tr Common_Copy}" Icon="{vm:MenuIcon IconClipboard}">
+                <MenuItem Header="{l:Tr Main2_CopyId}" Command="{Binding CopyGuestCommand}" CommandParameter="id" />
+                <MenuItem Header="{l:Tr Main2_CopyName}" Command="{Binding CopyGuestCommand}" CommandParameter="name" />
+                <MenuItem Header="{l:Tr Main2_CopyIp}" Command="{Binding CopyGuestCommand}" CommandParameter="ip"
+                          IsEnabled="{Binding HasGuestAddress}" />
+            </MenuItem>
+            <Separator IsVisible="{Binding Session.Permissions.CanAllocate}" />
+            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+                      Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template" IsVisible="{Binding CanConvertToTemplate}" />
+            <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
+                      Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Delete" IsVisible="{Binding Session.Permissions.CanAllocate}" />
+        </ContextMenu>
+
+        <!-- 여러 대를 골랐을 때 -->
+        <ContextMenu x:Key="BulkMenu">
+            <MenuItem Header="{l:Tr MainWindow_33}" Icon="{vm:MenuIcon IconPlay, Brush=BrushOk}"
+                      Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}" />
+            <MenuItem Header="{l:Tr MainWindow_35}" Icon="{vm:MenuIcon IconPower, Brush=BrushWarn}"
+                      Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Shutdown}" />
+            <MenuItem Header="{l:Tr MainWindow_34}" Icon="{vm:MenuIcon IconRotate}"
+                      Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reboot}" />
+            <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}"
+                      Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
+            <Separator />
+            <MenuItem Header="{l:Tr Main2_ClearSelection}" Icon="{vm:MenuIcon IconX}"
+                      Command="{Binding ClearSelectionCommand}" />
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" Margin="0,0,0,8" MinHeight="34">
+            <Grid.ColumnDefinitions>
+                <!-- 검색 칸은 250 까지 쓰고 화면이 좁으면 줄어든다. 남는 자리는 셋째 칸이 갖는다 -->
+                <ColumnDefinition Width="*" MinWidth="120" MaxWidth="250" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="0.001*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchBox" VerticalAlignment="Center" Text="{Binding GuestQuery}"
+                     PlaceholderText="{l:Tr Cluster_SearchHint}" ToolTip.Tip="{l:Tr Main2_SearchHint}">
+                <TextBox.InnerLeftContent>
+                    <Path Classes="icon" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" Data="{StaticResource IconSearch}" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <StackPanel x:Name="FilterChips" Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0">
+                <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterAll}" IsChecked="{Binding IsFilterAll}" />
+                <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterRunning}" IsChecked="{Binding IsFilterRunning}" />
+                <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterStopped}" IsChecked="{Binding IsFilterStopped}" />
+                <TextBlock x:Name="CountText" Classes="dim" Text="{Binding GuestCountText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
+                <CheckBox Content="{l:Tr MainWindow_ShowTemplates}" IsChecked="{Binding ShowTemplates}" VerticalAlignment="Center" />
+                <ToggleButton x:Name="TapSelectButton" Classes="KeyToggle" Content="{l:Tr Main2_TapSelect}"
+                              VerticalContentAlignment="Center" />
+                <Button x:Name="CreateButton" Classes="AccentButton" c:IconAssist.Icon="{StaticResource IconPlus}"
+                        Content="{l:Tr MainWindow_30}" Click="OnCreateClick"
+                        IsVisible="{Binding CanCreate}" IsEnabled="{Binding HasCreateEntries}" />
+            </StackPanel>
+            <StackPanel x:Name="BulkBar" Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="14,0,0,0"
+                        IsVisible="{Binding IsMultiSelect}">
+                <TextBlock Text="{Binding SelectedCountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Session.Permissions.CanPowerMgmt}">
+                    <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{l:Tr MainWindow_33}"
+                            Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}" />
+                    <Button Classes="Warn" c:IconAssist.Icon="{StaticResource IconPower}" Content="{l:Tr MainWindow_35}"
+                            Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Shutdown}" />
+                    <Button c:IconAssist.Icon="{StaticResource IconRotate}" Content="{l:Tr MainWindow_34}"
+                            Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reboot}" />
+                    <Button Classes="Err" c:IconAssist.Icon="{StaticResource IconSquare}" Content="{l:Tr GuestPower_Stop}"
+                            Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
+                </StackPanel>
+                <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr Main2_ClearSelection}" Margin="8,0,0,0"
+                        Command="{Binding ClearSelectionCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <DataGrid Grid.Row="1" x:Name="GuestGrid" ItemsSource="{Binding VisibleGuests}" SelectionMode="Extended"
+                  AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                  CanUserSortColumns="True">
+            <DataGrid.Columns>
+                <!-- 종류는 아이콘만(모니터 = VM, 상자 = CT) — 글자는 툴팁으로 -->
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_39}" Width="62" SortMemberPath="Kind"
+                                        ClipboardContentBinding="{Binding Kind, Converter={x:Static vm:MainConv.KindLabel}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <Path Classes="icon" Width="14" Height="14" HorizontalAlignment="Left"
+                                  Data="{Binding Kind, Converter={x:Static vm:MainConv.KindIcon}}"
+                                  ToolTip.Tip="{Binding Kind, Converter={x:Static vm:MainConv.KindLabel}}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="VMID" Width="76" SortMemberPath="VmId" Binding="{Binding VmId}" />
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_40}" Width="2.4*" MinWidth="160" SortMemberPath="Name" ClipboardContentBinding="{Binding Name}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <!-- 태그는 이름 옆에 한 줄로 — 자리가 모자라면 태그부터 잘린다 -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <Border Classes="templateChip" IsVisible="{Binding IsTemplate}">
+                                    <TextBlock Classes="dim" Text="{l:Tr MainWindow_43}" FontSize="11" />
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="sys:String">
+                                            <Border Background="{Binding Converter={x:Static vm:MainConv.TagBrush}, Mode=OneWay}"
+                                                    CornerRadius="7" Padding="7,0">
+                                                <TextBlock Text="{Binding}" FontSize="11" Foreground="White" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="90" SortMemberPath="Node"
+                                    Binding="{Binding Node}" />
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="130" SortMemberPath="Status"
+                                        ClipboardContentBinding="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Classes="dot">
+                                    <Ellipse.Fill>
+                                        <MultiBinding Converter="{x:Static vm:MainConv.GuestStateBrush}">
+                                            <Binding Path="Status" />
+                                            <Binding Path="VmId" />
+                                            <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).PowerActivity" />
+                                        </MultiBinding>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <TextBlock VerticalAlignment="Center">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{x:Static vm:MainConv.GuestState}">
+                                            <Binding Path="Status" />
+                                            <Binding Path="VmId" />
+                                            <Binding Path="$parent[DataGrid].((vm:MainViewModel)DataContext).PowerActivity" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="CPU" Width="1.3*" MinWidth="126" SortMemberPath="CpuUsagePercent"
+                                        ClipboardContentBinding="{Binding CpuUsagePercent, StringFormat='{}{0:F1}%'}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <vm:UsageMeter TextWidth="42">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
+                                        <Binding Path="IsRunning" />
+                                        <Binding Path="CpuUsagePercent" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_19}" Width="2*" MinWidth="196" SortMemberPath="MemBytes"
+                                        ClipboardContentBinding="{Binding MemBytes, Converter={x:Static vm:MainConv.Bytes}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <vm:UsageMeter TextWidth="116">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.MemBar}">
+                                        <Binding Path="IsRunning" />
+                                        <Binding Path="MemBytes" />
+                                        <Binding Path="MaxMemBytes" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <!-- VM 은 사용량을 모르므로 크기로 정렬한다 -->
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_20}" Width="2*" MinWidth="196" SortMemberPath="MaxDiskBytes"
+                                        ClipboardContentBinding="{Binding MaxDiskBytes, Converter={x:Static vm:MainConv.Bytes}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveResource">
+                            <vm:UsageMeter TextWidth="116">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.DiskBar}">
+                                        <Binding Path="Kind" />
+                                        <Binding Path="IsRunning" />
+                                        <Binding Path="DiskBytes" />
+                                        <Binding Path="MaxDiskBytes" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="{l:Tr MainWindow_21}" Width="120" SortMemberPath="UptimeSeconds"
+                                    Binding="{Binding UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- 빈 목록 안내 — 읽는 중 · 읽지 못함 · 게스트 없음 · 검색 결과 없음 -->
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" IsVisible="{Binding IsLoading}">
+            <ProgressBar IsIndeterminate="True" Width="180" />
+            <TextBlock Classes="dim" Text="{l:Tr StorageGraph_Loading}" HorizontalAlignment="Center" />
+        </StackPanel>
+        <vm:EmptyNote x:Name="FailedNote" Grid.Row="1" IsVisible="{Binding IsLoadFailed}" Icon="{StaticResource IconAlertTriangle}"
+                      Text="{Binding StatusMessage}" ButtonText="{l:Tr MainWindow_03}" Command="{Binding RefreshCommand}" />
+        <vm:EmptyNote x:Name="NoGuestsNote" Grid.Row="1" IsVisible="{Binding HasNoGuests}" Icon="{StaticResource IconMonitor}"
+                      Text="{l:Tr Main2_NoGuests}" ButtonText="{l:Tr MainWindow_30}" />
+        <vm:EmptyNote x:Name="NoMatchesNote" Grid.Row="1" IsVisible="{Binding HasNoMatches}" Icon="{StaticResource IconSearch}"
+                      Text="{l:Tr Main2_NoMatches}" ButtonText="{l:Tr Main2_ClearSearch}" Command="{Binding ClearGuestSearchCommand}" />
+    </Grid>
+</UserControl>

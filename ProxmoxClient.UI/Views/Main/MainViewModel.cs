@@ -18,20 +18,11 @@ using ProxmoxClient.UI.Views.Settings;
 namespace ProxmoxClient.UI.Views.Main;
 
 /// <summary>
-///     데스크톱 메인 화면(WPF MainWindow 와 같은 배치) 뷰모델. 로그인된 <see cref="ServerSession" /> 을 받아
-///     도구 모음·탭(게스트·노드·스토리지·작업)·게스트 상세·전원 동작을 맡는다.
-///     자동 새로고침은 WPF 와 같이 설정한 간격의 타이머로 돈다. 화면을 떠나면(제거) 세션을 정리한다.
+///     데스크톱 메인 화면 뷰모델. 로그인된 <see cref="ServerSession" /> 을 받아 도구 모음·탭(게스트·노드·스토리지·작업)·
+///     게스트 상세·전원 동작을 맡는다. 자동 새로고침은 설정한 간격의 타이머로 돈다. 화면을 떠나면(제거) 세션을 정리한다.
 /// </summary>
 public sealed partial class MainViewModel : ViewModelBase, IDisposable
 {
-    private const int TaskListCapacity = 100;
-
-    /// <summary>전원 등 작업 완료 여부 확인 간격.</summary>
-    private static readonly TimeSpan TaskPollInterval = TimeSpan.FromSeconds(1);
-
-    /// <summary>실시간 상태를 클러스터 인덱스보다 우선하는 최대 시간(인덱스가 따라오면 즉시 해제).</summary>
-    private static readonly TimeSpan LiveStatusHoldTime = TimeSpan.FromSeconds(20);
-
     /// <summary>rrd 그래프 재조회 최소 간격 — rrddata 는 60초 해상도라 1초마다 조회하면 낭비.</summary>
     private static readonly TimeSpan GraphRefreshInterval = TimeSpan.FromSeconds(30);
 
@@ -41,36 +32,21 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     private static readonly Color NetworkSeriesColor = Color.FromRgb(0xF0, 0x9A, 0x3E);
     private static readonly Color DiskIoSeriesColor = Color.FromRgb(0xB0, 0x7C, 0xF0);
 
-    /// <summary>게스트 선택·상태가 바뀔 때 다시 계산할 표시 값 — 한 번에 알린다.</summary>
-    private static readonly string[] GuestStateProperties =
-    [
-        nameof(HasSelectedGuest), nameof(NoSelectedGuest), nameof(IsSelectedCt), nameof(IsSelectedVm),
-        nameof(GuestMemBar), nameof(GuestDiskBar), nameof(GuestPoolText), nameof(CanOpenConsole),
-        nameof(ShowConsoleMenuButton), nameof(ShowConsolePlainButton), nameof(CanOpenSnapshots),
-        nameof(ShowStartButton), nameof(ShowStopSplit), nameof(ShowShutdownItem), nameof(ShowRebootItem),
-        nameof(ShowSuspendItem), nameof(ShowResumeItem), nameof(ShowHibernateItem), nameof(ShowStopItem),
-        nameof(ShowResetItem), nameof(CanOpenSettingsTab), nameof(CanOpenCloneTab), nameof(CanOpenBackupTab),
-        nameof(CanOpenFirewallTab), nameof(CanOpenSnapshotTab), nameof(IsIdle), nameof(CanRefresh)
-    ];
-
     private readonly AppSettingsStore _settingsStore = new();
     private readonly DispatcherTimer _timer;
 
-    /// <summary>전원 작업 직후 조회한 게스트 실시간 상태(VMID → 상태, 만료 시각).</summary>
-    private readonly Dictionary<int, (string Status, long ExpiresAt)> _liveStatusOverrides = [];
-
     private AppSettings _settings = new();
     private Task<AppSettings>? _settingsTask;
+    private Task _refresh = Task.CompletedTask;
+    private DateTime _refreshedAt;
     private PveResource? _watchedGuest;
     private PveNode? _watchedNode;
     private bool _disposed;
-    private bool _refreshing;
-    private bool _tickBusy;
     /// <summary>화면이 보이는 중(OnAppearing~OnDisappearing) — 앱이 배경에서 돌아올 때 타이머를 다시 켤지.</summary>
     private bool _visible;
     /// <summary>인증서가 바뀌어 자동 새로고침을 멈췄다 — 배경에서 돌아와도 다시 켜지 않는다.</summary>
     private bool _haltedByCertificate;
-    /// <summary>설정을 화면에 옮기는 중 — 그때의 템플릿 표시 변화는 저장하지 않는다(사용자가 바꾼 것만 저장).</summary>
+    /// <summary>설정을 화면에 옮기는 중 — 사용자가 바꾼 것만 저장한다.</summary>
     private bool _applyingSettings;
 
     public MainViewModel(ServerSession session)
@@ -79,9 +55,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(AppSettings.DefaultRefreshIntervalSeconds) };
         _timer.Tick += async (_, _) => await OnTimerTickAsync();
         AppLifecycle.ForegroundChanged += OnForegroundChanged;
+        session.Tasks.Changed += OnTaskChanged;
 
         var profile = session.Profile;
-        ConnectionStatus = L.T("Main_ConnectedTo", profile.Name);
+        ConnectionStatus = L.T("Main_ConnectedTo", session.DisplayName);
         ServerInfo = $"{profile.Host}:{profile.Port} · PVE {session.Version} · " +
                      (profile.AuthMode == AuthMode.Password ? L.T("Main_AuthPassword") : L.T("Main_AuthToken"));
         StatusMessage = L.T("MainViewModel_M04");
@@ -104,22 +81,32 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public ObservableCollection<PveResource> Guests { get; } = [];
 
-    /// <summary>게스트 표에 보이는 목록(템플릿 숨김 반영). 선택·조회는 <see cref="Guests" /> 를 쓴다.</summary>
-    public ObservableCollection<PveResource> VisibleGuests { get; } = [];
-
     public ObservableCollection<PveNode> Nodes { get; } = [];
 
     public ObservableCollection<PveStorage> Storages { get; } = [];
 
-    public ObservableCollection<PveTask> Tasks { get; } = [];
-
     [ObservableProperty] public partial bool AutoRefresh { get; set; } = true;
 
-    [ObservableProperty] public partial string ConnectionStatus { get; set; } = string.Empty;
+    /// <summary>"○○ 연결됨" 또는 "연결 끊김 · 마지막 갱신 12:03:04".</summary>
+    [ObservableProperty] public partial string ConnectionStatus { get; private set; }
 
-    [ObservableProperty] public partial string ServerInfo { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ServerInfo { get; private set; }
 
-    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial string StatusMessage { get; set; }
+
+    /// <summary>목록을 한 번이라도 읽었다 — 그 전에는 빈 목록 대신 진행 표시를 보인다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoadFailed))]
+    public partial bool IsLoaded { get; private set; }
+
+    /// <summary>마지막 새로 고침이 실패했다 — 화면의 값은 그 전에 읽은 것이다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoadFailed))]
+    public partial bool IsConnectionLost { get; private set; }
+
+    public bool IsLoading => !IsLoaded && !IsConnectionLost;
+
+    public bool IsLoadFailed => !IsLoaded && IsConnectionLost;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowGuestsPanel), nameof(ShowNodesPanel), nameof(ShowStoragePanel),
@@ -134,32 +121,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     public bool ShowTasksPanel => NavIndex == 3;
 
-    /// <summary>상태 표시줄 개수 — 전체 게스트·노드 수(WPF Guests.Count · Nodes.Count).</summary>
-    [ObservableProperty] public partial int GuestTotal { get; set; }
-
-    [ObservableProperty] public partial int NodeTotal { get; set; }
-
-    /// <summary>게스트 표에 보이는 줄 수(템플릿 숨김 반영) — WPF GuestsView.Count.</summary>
-    [ObservableProperty] public partial int VisibleGuestCount { get; set; }
-
-    /// <summary>템플릿 표시 — 끄면 목록에서 템플릿과 '템플릿' 열을 숨긴다(설정에 저장).</summary>
-    [ObservableProperty] public partial bool ShowTemplates { get; set; } = true;
-
-    /// <summary>전원 작업 중 — 명령 버튼을 잠근다(WPF IsBusy 와 같은 역할).</summary>
-    public bool IsIdle => !IsBusy;
-
-    public bool CanRefresh => !IsBusy;
-
-    [ObservableProperty] public partial PveResource? SelectedGuest { get; set; }
-
-    [ObservableProperty] public partial PveNode? SelectedNode { get; set; }
-
-    [ObservableProperty] public partial PveNodeStatus? NodeStatus { get; set; }
-
-    /// <summary>게스트 표에서 고른 행의 상세 — WPF SelectedGuest 와 같다.</summary>
-    public bool HasSelectedGuest => SelectedGuest is not null;
-
-    public bool NoSelectedGuest => SelectedGuest is null;
+    /// <summary>상태 표시줄의 "게스트 5개 · 노드 2개".</summary>
+    public string CountSummary =>
+        L.T("MainWindow_61") + Guests.Count + L.T("MainWindow_62") + Nodes.Count + L.T("MainWindow_32");
 
     /// <summary>"만들기" 메뉴 — 등록된 클러스터 기능(마법사 등). 없으면 버튼을 잠근다.</summary>
     public IReadOnlyList<ClusterFeature> CreateEntries => FeatureRegistry.ClusterFeatures
@@ -182,6 +146,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _visible = true;
         if (AppLifecycle.IsForeground && !_haltedByCertificate) _timer.Start();
         _ = InitializeAsync();
+        _ = LoadGuestNoteAsync(); // 설정 화면에서 메모를 고치고 돌아왔을 수 있다
     }
 
     public override void OnDisappearing(bool removed)
@@ -213,6 +178,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _disposed = true;
         _timer.Stop();
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;
+        Session.Tasks.Changed -= OnTaskChanged;
         DetachGuest();
         DetachNode();
         Session.Dispose();
@@ -225,7 +191,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _timer.Interval = interval;
     }
 
-    /// <summary>설정 파일을 한 번 읽는다 — 새로고침 간격·자동 새로고침·용량 단위·템플릿 표시·영역 크기.</summary>
+    /// <summary>설정 파일을 한 번 읽는다 — 새로고침 간격·자동 새로고침·용량 단위와 이 화면의 배치.</summary>
     public Task<AppSettings> LoadSettingsAsync()
     {
         return _settingsTask ??= LoadSettingsCoreAsync();
@@ -241,12 +207,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         return _settingsTask;
     }
 
-    /// <summary>영역 크기 손잡이를 놓았다 — 다음 실행에도 같은 크기로 열리게 저장한다(WPF 와 같다).</summary>
-    public Task SaveLayoutAsync(double guestDetailHeight, double nodeListWidth)
-    {
-        return UpdateSettingsAsync(s => s with { GuestDetailHeight = guestDetailHeight, NodeListWidth = nodeListWidth });
-    }
-
     private async Task<AppSettings> LoadSettingsCoreAsync()
     {
         _settings = (await _settingsStore.LoadAsync().ConfigureAwait(true)).Normalize();
@@ -257,6 +217,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         try
         {
             ShowTemplates = _settings.ShowTemplates;
+            IsDetailCollapsed = _settings.GuestDetailCollapsed;
         }
         finally
         {
@@ -265,7 +226,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         return _settings;
     }
 
-    private async Task UpdateSettingsAsync(Func<AppSettings, AppSettings> change)
+    /// <summary>화면 배치 등 이 화면이 저장하는 값 — 다음 실행에도 같은 모습으로 열린다.</summary>
+    public async Task UpdateSettingsAsync(Func<AppSettings, AppSettings> change)
     {
         _settings = change(_settings).Normalize();
         try
@@ -274,7 +236,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 저장 실패는 다음 실행 때 원래 크기로 열릴 뿐 — 화면 동작에는 영향이 없다
+            // 저장 실패는 다음 실행 때 원래 모습으로 열릴 뿐 — 화면 동작에는 영향이 없다
             System.Diagnostics.Debug.WriteLine($"[설정] 저장 실패: {ex.Message}");
         }
     }
@@ -285,134 +247,119 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         await RefreshDataAsync().ConfigureAwait(true);
     }
 
-    /// <summary>도구 모음 새로고침 · 주기 새로고침 — 클러스터 현황과 최근 작업을 다시 읽는다.</summary>
-    public async Task RefreshDataAsync()
+    /// <summary>클러스터 현황과 최근 작업을 다시 읽는다. 이미 읽는 중이면 그것을 함께 기다린다.</summary>
+    public Task RefreshDataAsync()
     {
-        if (_disposed || IsRemoved || _refreshing) return;
+        if (_refresh.IsCompleted) _refresh = RefreshCoreAsync();
+        return _refresh;
+    }
 
-        _refreshing = true;
-        var api = Session.Api;
+    private async Task RefreshCoreAsync()
+    {
+        if (_disposed || IsRemoved) return;
+
         try
         {
-            var overviewTask = Session.TakePrefetchedOverview() ?? api.GetClusterOverviewAsync();
-            var tasksTask = api.GetClusterTasksAsync();
+            var overviewTask = Session.TakePrefetchedOverview() ?? Session.Api.GetClusterOverviewAsync();
+            var tasksTask = ReadTasksAsync();
             var overview = await overviewTask.ConfigureAwait(true);
-            IReadOnlyList<PveTask> tasks;
-            try
-            {
-                tasks = await tasksTask.ConfigureAwait(true);
-            }
-            catch (Exception ex) when (IsTransientError(ex) || ex is ProxmoxApiException)
-            {
-                tasks = Tasks.ToList(); // 작업 목록 권한이 없어도 나머지는 보여 준다
-            }
-
+            var tasks = await tasksTask.ConfigureAwait(true);
             if (_disposed) return;
 
-            var selectedId = SelectedGuest?.Id;
-            var selectedNodeName = SelectedNode?.Node;
-
-            CollectionSync.Sync(Guests,
-                overview.Guests.Where(r => r.Kind is ResourceKind.Qemu or ResourceKind.Lxc)
-                    .OrderBy(r => r.VmId).ToList(),
-                g => g.Id, (current, fresh) => current.CopyFrom(fresh));
-            ApplyLiveStatusOverrides();
-            CollectionSync.Sync(Nodes,
-                overview.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase).ToList(),
-                n => n.Node, (current, fresh) => current.CopyFrom(fresh));
-            CollectionSync.Sync(Storages,
-                overview.Storages.OrderBy(s => s.Node, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(s => s.Storage, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(s => s.Id, StringComparer.Ordinal).ToList(),
-                s => s.Id, (current, fresh) => current.CopyFrom(fresh));
-            CollectionSync.Sync(Tasks,
-                tasks.OrderByDescending(t => t.StartTimeUtc).ThenBy(t => t.Upid, StringComparer.Ordinal)
-                    .Take(TaskListCapacity).ToList(),
-                t => t.Upid, (current, fresh) => current.CopyFrom(fresh));
-
-            ArrangeVisibleGuests();
-            GuestTotal = Guests.Count;
-            NodeTotal = Nodes.Count;
-
-            // 템플릿을 숨긴 채 템플릿이 된 게스트는 표에 없으므로 다시 고르지 않는다
-            if (selectedId is { } id && SelectedGuest?.Id != id)
-                SelectedGuest = Guests.FirstOrDefault(g => g.Id == id && (ShowTemplates || !g.IsTemplate));
-
-            if (selectedNodeName is { } nodeName && SelectedNode?.Node != nodeName)
-                SelectedNode = Nodes.FirstOrDefault(n => n.Node == nodeName);
-
-            // 첫 로드에는 선택이 비어 있어 노드 정보·그래프가 빈 화면이 된다 — 기본 노드를 골라 준다
-            SelectedNode ??= PickDefaultNode();
+            MarkConnected();
+            Apply(overview, tasks);
 
             // 보이는 탭의 부가 정보만 갱신 — 그래프는 GraphRefreshInterval 주기(선택·기간 변경 시엔 즉시)
+            if (ShowGuestsPanel) _ = LoadGuestAddressesAsync(false); // 에이전트가 답하지 않으면 몇 초 걸린다 — 기다리지 않는다
             await Task.WhenAll(
                     ShowNodesPanel ? LoadNodeStatusAsync() : Task.CompletedTask,
                     ShowGuestsPanel ? LoadGuestGraphAsync(false) : Task.CompletedTask,
                     ShowNodesPanel ? LoadNodeGraphAsync(false) : Task.CompletedTask)
                 .ConfigureAwait(true);
-            StatusMessage = L.T("MainViewModel_M04");
         }
         catch (CertificateTrustException ex)
         {
             // 연결 중 서버 인증서가 바뀜 — 중간자 가능성이 있으므로 조용히 재시도하지 않고 자동 새로고침을 멈춘다
-            StatusMessage = L.T("MainViewModel_M06", ex.Message);
+            MarkLost(L.T("MainViewModel_M06", ex.Message));
             _haltedByCertificate = true;
             _timer.Stop();
         }
         catch (Exception ex) when (IsTransientError(ex))
         {
-            StatusMessage = L.T("MainViewModel_M07", ex.Message);
-        }
-        finally
-        {
-            _refreshing = false;
+            if (!_disposed) MarkLost(L.T("MainViewModel_M07", ErrorText.Describe(ex)));
         }
     }
 
-    /// <summary>화면 주기 틱 — 업타임 갱신, 실행 중 작업 상태, 자동 새로고침.</summary>
+    /// <summary>새로 읽은 값을 목록에 넣는다 — 같은 항목은 객체를 그대로 두어 선택·스크롤이 유지된다.</summary>
+    private void Apply(ClusterOverview overview, IReadOnlyList<PveTask>? tasks)
+    {
+        var selectedNodeName = SelectedNode?.Node;
+
+        CollectionSync.Sync(Guests,
+            overview.Guests.Where(r => r.Kind is ResourceKind.Qemu or ResourceKind.Lxc)
+                .OrderBy(r => r.VmId).ToList(),
+            g => g.Id, (current, fresh) => current.CopyFrom(fresh));
+        GuestNames.Update(Guests);
+        CollectionSync.Sync(Nodes,
+            overview.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase).ToList(),
+            n => n.Node, (current, fresh) => current.CopyFrom(fresh));
+        CollectionSync.Sync(Storages,
+            overview.Storages.OrderBy(s => s.Node, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Storage, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Id, StringComparer.Ordinal).ToList(),
+            s => s.Id, (current, fresh) => current.CopyFrom(fresh));
+        if (tasks is not null) SyncTasks(tasks);
+
+        OnPropertyChanged(nameof(CountSummary));
+        OnPropertyChanged(nameof(HasNoStorages));
+        if (SelectedGuest is { } guest && !Guests.Contains(guest)) SelectedGuest = null; // 지워진 게스트
+        ArrangeVisibleGuests();
+        UpdatePowerActivity();
+        UpdateOverview();
+
+        if (selectedNodeName is not null && SelectedNode?.Node != selectedNodeName)
+            SelectedNode = Nodes.FirstOrDefault(n => n.Node == selectedNodeName);
+
+        // 첫 로드에는 선택이 비어 있어 노드 정보·그래프가 빈 화면이 된다 — 기본 노드를 골라 준다
+        SelectedNode ??= PickDefaultNode();
+    }
+
+    private void MarkConnected()
+    {
+        _refreshedAt = DateTime.Now;
+        IsLoaded = true;
+        if (!IsConnectionLost) return;
+
+        IsConnectionLost = false;
+        ConnectionStatus = L.T("Main_ConnectedTo", Session.DisplayName);
+        StatusMessage = L.T("MainViewModel_M04");
+    }
+
+    private void MarkLost(string reason)
+    {
+        IsConnectionLost = true;
+        ConnectionStatus = IsLoaded
+            ? L.T("Main2_LostSince", _refreshedAt.ToString("HH:mm:ss"))
+            : L.T("Main2_Lost");
+        StatusMessage = reason;
+    }
+
+    /// <summary>화면 주기 틱 — 업타임·작업 시간 갱신, 자동 새로고침.</summary>
     private async Task OnTimerTickAsync()
     {
         if (_disposed || IsRemoved) return;
 
-        // 업타임은 서버 값이 수 초 주기라 그대로 두면 멈춘 것처럼 보인다 — 매 틱 경과 시간을 다시 계산
-        foreach (var guest in Guests) guest.TickUptime();
-        foreach (var node in Nodes) node.TickUptime();
-
-        if (_tickBusy) return;
-
-        _tickBusy = true;
-        try
+        // 업타임은 서버 값이 수 초 주기라 그대로 두면 멈춘 것처럼 보인다 — 매 틱 경과 시간을 다시 계산.
+        // 연결이 끊긴 동안은 켜져 있는지 모르므로 멈춘다
+        if (!IsConnectionLost)
         {
-            var running = Tasks.Where(t => t.IsRunning).Select(t => t.Upid).ToArray();
-            foreach (var upid in running)
-            {
-                var fresh = await Session.Api.GetTaskStatusAsync(upid).ConfigureAwait(true);
-                if (_disposed) return;
-
-                UpsertTask(fresh);
-            }
-
-            if (AutoRefresh && !_refreshing) await RefreshDataAsync().ConfigureAwait(true);
+            foreach (var guest in Guests) guest.TickUptime();
+            foreach (var node in Nodes) node.TickUptime();
         }
-        catch (Exception ex) when (IsTransientError(ex))
-        {
-            // 타이머 경로 — 여기서 새면 전역 예외 창이 매 틱 쌓인다. 다음 틱에 재시도.
-        }
-        finally
-        {
-            _tickBusy = false;
-        }
-    }
 
-    /// <summary>
-    ///     서버 목록 기준으로 게스트 표 보기를 맞춘다 — 템플릿 숨김이면 템플릿을 뺀다.
-    ///     객체는 그대로 두므로 선택·스크롤이 유지된다.
-    /// </summary>
-    private void ArrangeVisibleGuests()
-    {
-        var visible = Guests.Where(g => ShowTemplates || !g.IsTemplate).ToList();
-        CollectionSync.Arrange(VisibleGuests, visible);
-        VisibleGuestCount = visible.Count;
+        OnPropertyChanged(nameof(Now));
+
+        if (AutoRefresh && _refresh.IsCompleted) await RefreshDataAsync().ConfigureAwait(true);
     }
 
     /// <summary>기본 선택 노드 — 접속한 서버와 같은 이름의 노드를 우선하고, 없으면 온라인 노드, 그다음 첫 노드.</summary>
@@ -436,10 +383,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             or OperationCanceledException or ObjectDisposedException;
     }
 
-    /// <summary>도구 모음 "서버 전환" · "연결 끊기" — 프로필 목록으로 돌아간다(세션은 화면이 떠날 때 정리된다).</summary>
+    /// <summary>"서버 전환" — 서버 목록으로 돌아간다(세션은 화면이 떠날 때 정리된다). 도는 작업이 있으면 먼저 묻는다.</summary>
     [RelayCommand]
     private async Task LeaveServerAsync()
     {
+        if (Session.Tasks.HasRunning && !await AppServices.Dialogs.ConfirmAsync(L.T("MainWindow_01"),
+                L.T("Main2_LeaveRunning", Session.Tasks.RunningCount), L.T("MainWindow_01")))
+            return;
+
         if (await Console.ConsoleWindows.ConfirmCloseAsync(Session.Api)) await AppServices.Navigator.PopToRootAsync();
     }
 
@@ -461,18 +412,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
     /// <summary>"만들기" 메뉴 항목 — 기능을 실행하고 목록을 다시 읽는다(WPF 와 같다).</summary>
     public async Task RunCreateAsync(ClusterFeature feature)
     {
-        try
-        {
-            await feature.Run(Session);
-        }
-        catch (WriteCancelledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = ErrorText.Describe(ex);
-        }
-
+        await TryAsync(() => feature.Run(Session));
         await RefreshDataAsync();
     }
 
@@ -494,11 +434,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _watchedGuest = null;
     }
 
-    private void OnWatchedGuestChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        RaiseGuestState();
-    }
-
     private void AttachNode(PveNode? node)
     {
         DetachNode();
@@ -516,35 +451,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
         _watchedNode = null;
     }
 
-    private void OnWatchedNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        OnPropertyChanged(nameof(ShowWakeButton));
-    }
-
-    /// <summary>선택 게스트의 표시 값을 모두 다시 알린다(상태·템플릿·선택 변화).</summary>
-    private void RaiseGuestState()
-    {
-        foreach (var name in GuestStateProperties) OnPropertyChanged(name);
-        OnPropertyChanged(nameof(SelectedGuest));
-    }
-
-    partial void OnSelectedGuestChanged(PveResource? value)
-    {
-        AttachGuest(value);
-        RaiseGuestState();
-        _ = LoadGuestGraphAsync();
-    }
-
-    partial void OnSelectedNodeChanged(PveNode? value)
-    {
-        AttachNode(value);
-        NodeStatus = null;
-        _nodeGraphSignature = null;
-        OnPropertyChanged(nameof(ShowWakeButton));
-        _ = LoadNodeStatusAsync();
-        _ = LoadNodeGraphAsync();
-    }
-
     partial void OnNavIndexChanged(int value)
     {
         if (ShowGuestsPanel)
@@ -558,43 +464,27 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
             _ = LoadNodeGraphAsync();
         }
     }
-
-    partial void OnShowTemplatesChanged(bool value)
-    {
-        ArrangeVisibleGuests();
-        if (!value && SelectedGuest is { IsTemplate: true }) SelectedGuest = null; // 숨긴 행을 선택한 채 두지 않는다
-        if (!_applyingSettings) _ = UpdateSettingsAsync(s => s with { ShowTemplates = value });
-    }
-
-    /// <summary>전원 작업 중 표시 전환 — 버튼 잠금과 게스트 표시 값을 함께 다시 계산한다.</summary>
-    private void SetBusy(bool busy)
-    {
-        IsBusy = busy;
-        OnPropertyChanged(nameof(IsIdle));
-        OnPropertyChanged(nameof(CanRefresh));
-        RaiseGuestState();
-    }
-
-    partial void OnNodeStatusChanged(PveNodeStatus? value)
-    {
-        foreach (var name in NodeStatusProperties) OnPropertyChanged(name);
-    }
-
-    private static readonly string[] NodeStatusProperties =
-    [
-        nameof(NodeKernelText), nameof(NodeCoresText), nameof(NodeLoad1Text), nameof(NodeLoad5Text),
-        nameof(NodeLoad15Text), nameof(NodeUptimeText), nameof(NodeMemBar), nameof(NodeSwapBar), nameof(NodeRootBar)
-    ];
-
-    /// <summary>노드 옆에 깨우기 버튼은 노드가 꺼져 있을 때만 — 켜진 노드가 Wake-on-LAN 패킷을 보낸다.</summary>
-    public bool ShowWakeButton => SelectedNode is { IsOnline: false };
 }
 
 /// <summary>그래프 기간 선택지(WPF 의 시간 범위 목록).</summary>
 public sealed record TimeframeOption(string Key, string Label);
 
-/// <summary>사용량 막대 한 칸 — 값·최대·막대 위 글자(WPF 의 ProgressBar + 겹친 TextBlock).</summary>
-public sealed record UsageBar(double Value, double Maximum, string Text)
+/// <summary>사용량 막대 하나 — 사용률(모르면 null, 막대 없이 글자만)과 글자.</summary>
+public sealed record UsageBar(double? Percent, string Text)
 {
-    public static UsageBar Empty { get; } = new(0, 1, "-");
+    public static UsageBar Empty { get; } = new(null, "-");
+
+    /// <summary>"1.2 GB / 4 GB". 사용량을 모르면 크기만 보인다 — 0 으로 그리면 비어 있는 것처럼 보인다.</summary>
+    public static UsageBar Of(long used, long total, bool known = true)
+    {
+        return known
+            ? new UsageBar(Format.Ratio(used, total), $"{ByteFormatter.Format(used)} / {ByteFormatter.Format(total)}")
+            : new UsageBar(null, ByteFormatter.Format(total));
+    }
+
+    /// <summary>디스크 사용량은 실행 중인 CT 만 안다(VM 은 서버가 0 으로 준다).</summary>
+    public static bool KnowsDisk(ResourceKind kind, bool running)
+    {
+        return kind == ResourceKind.Lxc && running;
+    }
 }

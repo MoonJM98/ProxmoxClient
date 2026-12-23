@@ -10,13 +10,6 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.ViewModels;
 
-public enum TaskFilter
-{
-    All,
-    Running,
-    Failed
-}
-
 /// <summary>작업 탭과, 게스트 줄에 붙는 진행 표시.</summary>
 public sealed partial class ClusterViewModel
 {

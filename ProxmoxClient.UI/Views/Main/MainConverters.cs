@@ -4,6 +4,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -37,8 +38,62 @@ public static class MainConv
         new FuncValueConverter<string?, IBrush>(status => LevelBrush(StatusNames.TaskLevel(status)));
 
     /// <summary>사용률(0~100) → 막대 색(80% 부터 노랑, 90% 부터 빨강).</summary>
-    public static readonly IValueConverter UsageBrush = new FuncValueConverter<double, IBrush>(percent =>
-        StatusNames.UsageLevel(percent) is var level and not StatusLevel.Neutral ? LevelBrush(level) : Accent);
+    public static readonly IValueConverter UsageBrush = new FuncValueConverter<double?, IBrush>(percent =>
+        StatusNames.UsageLevel(percent ?? 0) is var level and not StatusLevel.Neutral ? LevelBrush(level) : Accent);
+
+    /// <summary>문제의 정도 → 색.</summary>
+    public static readonly IValueConverter LevelToBrush = new FuncValueConverter<StatusLevel, IBrush>(LevelBrush);
+
+    /// <summary>(게스트 상태, VMID, 진행 중인 전원 동작 목록) → "실행 중", 전원 작업이 돌면 "종료 중…".</summary>
+    public static readonly IMultiValueConverter GuestState = new FuncMultiValueConverter<object?, string>(values =>
+        Activity(values, out var status) is { } action ? PowerTasks.Progress(action) : StatusNames.Resource(status));
+
+    public static readonly IMultiValueConverter GuestStateBrush = new FuncMultiValueConverter<object?, IBrush>(values =>
+        LevelBrush(Activity(values, out var status) is null ? StatusNames.ResourceLevel(status) : StatusLevel.Busy));
+
+    private static GuestPowerAction? Activity(IReadOnlyList<object?> values, out string? status)
+    {
+        status = values[0] as string;
+        return values is [_, int vmid, IReadOnlyDictionary<int, GuestPowerAction> activity]
+               && activity.TryGetValue(vmid, out var action)
+            ? action
+            : null;
+    }
+
+    /// <summary>(켜져 있는지, 사용률) → CPU 막대.</summary>
+    public static readonly IMultiValueConverter CpuBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
+        values is [true, double percent] ? new UsageBar(percent, $"{percent:F1}%") : UsageBar.Empty);
+
+    /// <summary>(켜져 있는지, 사용량, 전체) → 메모리 막대. 꺼져 있으면 할당한 크기만.</summary>
+    public static readonly IMultiValueConverter MemBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
+        values is [bool on, long used, long total] ? UsageBar.Of(used, total, on) : UsageBar.Empty);
+
+    /// <summary>(게스트 종류, 켜져 있는지, 사용량, 전체) → 디스크 막대.</summary>
+    public static readonly IMultiValueConverter DiskBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
+        values is [ResourceKind kind, bool on, long used, long total]
+            ? UsageBar.Of(used, total, UsageBar.KnowsDisk(kind, on))
+            : UsageBar.Empty);
+
+    /// <summary>(쓸 수 있는지, 사용량, 전체) → 스토리지 막대.</summary>
+    public static readonly IMultiValueConverter StorageBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
+        values is [true, long used, long total] ? UsageBar.Of(used, total) : UsageBar.Empty);
+
+    /// <summary>스토리지 유형(lvmthin) → 이름.</summary>
+    public static readonly IValueConverter StorageTypeName = new FuncValueConverter<string?, string>(type =>
+        StorageType.All.FirstOrDefault(t => t.Type == type) is { } known ? L.T(known.LabelKey) : type ?? string.Empty);
+
+    /// <summary>담는 콘텐츠(backup,iso) → "VZDump 백업, ISO 이미지".</summary>
+    public static readonly IValueConverter StorageContent = new FuncValueConverter<string?, string>(content =>
+        string.Join(", ", (content ?? string.Empty).Split(',').Select(c => L.T(StorageActions.ContentLabel(c)))));
+
+    /// <summary>개수 → "25개".</summary>
+    public static readonly IValueConverter Count = new FuncValueConverter<int, string>(count => L.T("Main2_Count", count));
+
+    /// <summary>(온라인인지, 사용량, 전체) → 퍼센트만 적은 막대 — 자리가 좁은 노드 목록. 문제 목록과 같게 버림한다.</summary>
+    public static readonly IMultiValueConverter PercentBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
+        values is [true, long used, long total] && Format.Ratio(used, total) is var percent
+            ? new UsageBar(percent, $"{(int)percent}%")
+            : UsageBar.Empty);
 
     private static IBrush LevelBrush(StatusLevel level)
     {
@@ -70,6 +125,32 @@ public static class MainConv
     /// <summary>바이트 → 사람이 읽는 값(설정한 단위 — WPF BytesHumanConverter).</summary>
     public static readonly IValueConverter Bytes =
         new FuncValueConverter<long, string>(bytes => ByteFormatter.Format(bytes));
+
+    public static readonly IValueConverter StatusName = new FuncValueConverter<string?, string>(StatusNames.Resource);
+
+    public static readonly IValueConverter TaskStatusName = new FuncValueConverter<string?, string>(StatusNames.Task);
+
+    /// <summary>실패·경고의 까닭(서버 문구) — 잘 끝났거나 도는 작업이면 빈칸.</summary>
+    public static readonly IValueConverter TaskReason = new FuncValueConverter<string?, string>(status =>
+        StatusNames.TaskLevel(status) is StatusLevel.Error or StatusLevel.Warning ? status! : string.Empty);
+
+    /// <summary>작업 종류(qmstart) → 이름.</summary>
+    public static readonly IValueConverter TaskName =
+        new FuncValueConverter<string?, string>(type => TaskTypes.Name(type ?? string.Empty));
+
+    /// <summary>작업 대상 — 게스트 번호면 이름을 붙인다("100 web-01").</summary>
+    public static readonly IValueConverter TaskTarget =
+        new FuncValueConverter<string?, string>(id => GuestNames.Label(id ?? string.Empty));
+
+    /// <summary>(시작, 끝, 지금) → 걸린 시간 "2:05" · "1:02:05". 도는 작업은 지금까지.</summary>
+    public static readonly IMultiValueConverter Elapsed = new FuncMultiValueConverter<object?, string>(values =>
+    {
+        if (values is not [DateTime start, var end, DateTime now] || start == default) return "-";
+
+        var span = (end as DateTime? ?? now) - start;
+        if (span < TimeSpan.Zero) span = TimeSpan.Zero; // 서버 시계가 앞서면 음수가 된다
+        return $"{(span.TotalHours >= 1 ? $"{(int)span.TotalHours}:{span:mm}" : $"{span.Minutes}")}:{span:ss}";
+    });
 
     /// <summary>업타임 → 기간 문구(0 이하는 "-" — WPF UptimeConverter).</summary>
     public static readonly IValueConverter Uptime = new FuncValueConverter<long, string>(seconds =>

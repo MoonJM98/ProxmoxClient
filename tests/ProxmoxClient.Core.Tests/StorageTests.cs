@@ -101,7 +101,7 @@ public class SettingsStoreTests
         var settings = new AppSettings
         {
             RefreshIntervalSeconds = 7, AutoRefreshOnStart = false, ByteUnit = ByteDisplayUnit.GB,
-            ShowTemplates = false
+            ShowTemplates = false, GuestDetailCollapsed = true, GuestSortColumn = "Cpu", GuestSortDescending = true
         };
 
         await store.SaveAsync(settings);
@@ -173,6 +173,22 @@ public class SettingsStoreTests
 
         Assert.Equal(new AppSettings().Normalize(), loaded);
         Assert.Single(Directory.EnumerateFiles(dir.Path, "app-settings.json.corrupt-*"));
+    }
+
+    /// <summary>배치 값이 없던 때의 설정 파일 — 빌드 때 만든 직렬화는 없는 값을 0·null 로 넣는다.</summary>
+    [Fact]
+    public async Task OlderFileGivesDefaultLayout()
+    {
+        using var dir = new TempDir();
+        var path = dir.File("app-settings.json");
+        await File.WriteAllTextAsync(path, """{"ByteUnit": "GB"}""");
+
+        var loaded = await new AppSettingsStore(path).LoadAsync();
+
+        Assert.Equal(string.Empty, loaded.GuestSortColumn);
+        Assert.False(loaded.GuestDetailCollapsed);
+        Assert.Equal(AppSettings.DefaultGuestDetailHeight, loaded.GuestDetailHeight);
+        Assert.Equal(AppSettings.DefaultNodeListWidth, loaded.NodeListWidth);
     }
 
     [Fact]

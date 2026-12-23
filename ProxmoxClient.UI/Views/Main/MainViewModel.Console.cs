@@ -31,8 +31,6 @@ public sealed partial class MainViewModel
     /// <summary>SPICE 항목은 실행 중일 때만 누를 수 있다(WPF 와 같다).</summary>
     public bool SpiceConsoleEnabled => ShowSpiceConsoleItem && SelectedGuest is { IsRunning: true };
 
-    public string SerialConsoleLabel => L.T("Console_KindSerial");
-
     /// <summary>직렬 터미널 — 직렬 포트가 있고 실행 중일 때(WPF 와 같다).</summary>
     public bool SerialConsoleEnabled => ConsoleKinds?.Serial == true && SelectedGuest is { IsRunning: true };
 

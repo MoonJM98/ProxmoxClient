@@ -279,7 +279,8 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     {
         await LoadSettingsAsync(); // 설정 화면에서 바꿨을 수 있다
         ScheduleRdpResize();
-        if (PlatformInfo.IsTouch && !_settings.TouchGuideShown) await ShowGuideAsync();
+        // 연결되는 사이 화면을 떠났으면 띄우지 않는다 — 다른 화면을 덮는다
+        if (PlatformInfo.IsTouch && !_settings.TouchGuideShown && VisualRoot is not null) await ShowGuideAsync();
     }
 
     // ------------------------------------------------------------- 벨

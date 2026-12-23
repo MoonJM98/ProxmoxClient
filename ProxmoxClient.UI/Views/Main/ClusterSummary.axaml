@@ -1,0 +1,80 @@
+<!-- 클러스터 요약 — 게스트를 고르지 않았을 때 위쪽. 문제를 누르면 그 노드·스토리지·실패한 작업으로 간다 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:s="using:ProxmoxClient.UI.Services"
+             x:Class="ProxmoxClient.UI.Views.Main.ClusterSummary"
+             x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <Style Selector="StackPanel.tile">
+            <Setter Property="Margin" Value="0,0,20,0" />
+            <Setter Property="Spacing" Value="6" />
+        </Style>
+        <Style Selector="TextBlock.figure">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="FormPanel" Padding="16,14">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="Auto,Auto,*,*,*">
+                <StackPanel Classes="tile">
+                    <TextBlock Classes="dim" Text="{l:Tr Tab_Nodes}" />
+                    <TextBlock x:Name="NodeFigure" Classes="figure" Text="{Binding NodeSummary}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Classes="tile">
+                    <TextBlock Classes="dim" Text="{l:Tr Tab_Guests}" />
+                    <TextBlock x:Name="GuestFigure" Classes="figure" Text="{Binding GuestSummary}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="tile">
+                    <TextBlock Classes="dim" Text="CPU" />
+                    <TextBlock Classes="figure" Text="{Binding TotalCpuBar.Text}" />
+                    <vm:UsageMeter Bar="{Binding TotalCpuBar}" ShowText="False" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Classes="tile">
+                    <TextBlock Classes="dim" Text="{l:Tr MainWindow_19}" />
+                    <TextBlock Classes="figure" Text="{Binding TotalMemBar.Text}" />
+                    <vm:UsageMeter Bar="{Binding TotalMemBar}" ShowText="False" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="6">
+                    <TextBlock Classes="dim" Text="{l:Tr MainWindow_07}" />
+                    <TextBlock Classes="figure" Text="{Binding TotalStorageBar.Text}" />
+                    <vm:UsageMeter Bar="{Binding TotalStorageBar}" ShowText="False" />
+                </StackPanel>
+            </Grid>
+
+            <Panel>
+                <!-- 노드가 꺼지면 그 노드의 스토리지마다 줄이 생긴다 — 목록 자리를 뺏지 않게 높이를 막는다 -->
+                <ScrollViewer MaxHeight="104" IsVisible="{Binding HasProblems}">
+                    <ItemsControl x:Name="ProblemList" ItemsSource="{Binding Problems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="8" LineSpacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:ClusterProblem">
+                                <Button Command="{Binding $parent[vm:ClusterSummary].((vm:MainViewModel)DataContext).OpenProblemCommand}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconAlertTriangle}"
+                                              Stroke="{Binding Level, Converter={x:Static vm:MainConv.LevelToBrush}}" />
+                                        <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                                        <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconChevronRight}"
+                                              Stroke="{StaticResource BrushDim}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <c:IconLabel Icon="{StaticResource IconCheck}" Text="{l:Tr Main2_NoProblems}"
+                             IsVisible="{Binding HasNoProblems}" />
+            </Panel>
+        </StackPanel>
+    </Border>
+</UserControl>

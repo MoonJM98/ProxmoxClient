@@ -200,7 +200,7 @@ internal static partial class StorageActions
             Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected") };
     }
 
-    private static string ContentLabel(string content)
+    internal static string ContentLabel(string content)
     {
         return content switch
         {

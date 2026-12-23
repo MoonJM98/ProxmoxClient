@@ -37,7 +37,7 @@ public sealed record AppSettings
     /// <summary>표시 언어 코드("auto" = Windows 표시 언어, 그 외 "ko"·"en" 등 문화권 이름).</summary>
     public string Language { get; init; } = AutoLanguage;
 
-    /// <summary>게스트 목록에 템플릿을 보일지 — 숨기면 템플릿 열도 숨긴다.</summary>
+    /// <summary>게스트 목록에 템플릿을 보일지.</summary>
     public bool ShowTemplates { get; init; } = true;
 
     /// <summary>화면 보호(모바일) — 최근 앱 미리보기를 가리고 화면 캡처·녹화를 막는다(Android FLAG_SECURE).</summary>
@@ -45,6 +45,14 @@ public sealed record AppSettings
 
     /// <summary>메인 창 게스트 화면의 위쪽 상세 영역 높이(손잡이로 조절, px).</summary>
     public double GuestDetailHeight { get; init; } = DefaultGuestDetailHeight;
+
+    /// <summary>메인 창 게스트 상세를 접어 둘지 — 접으면 이름·전원 줄만 남고 목록이 넓어진다.</summary>
+    public bool GuestDetailCollapsed { get; init; }
+
+    /// <summary>메인 창 게스트 목록을 정렬하는 열(값 이름, 예: "Name"). 비어 있으면 번호 순.</summary>
+    public string GuestSortColumn { get; init; } = string.Empty;
+
+    public bool GuestSortDescending { get; init; }
 
     /// <summary>메인 창 노드 화면의 왼쪽 노드 목록 너비(손잡이로 조절, px).</summary>
     public double NodeListWidth { get; init; } = DefaultNodeListWidth;
@@ -62,6 +70,7 @@ public sealed record AppSettings
             Math.Clamp(RefreshIntervalSeconds, MinRefreshIntervalSeconds, MaxRefreshIntervalSeconds),
             ByteUnit = Enum.IsDefined(ByteUnit) ? ByteUnit : ByteDisplayUnit.Auto,
             Language = string.IsNullOrWhiteSpace(Language) ? AutoLanguage : Language.Trim(),
+            GuestSortColumn = GuestSortColumn ?? string.Empty,
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,
             NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth

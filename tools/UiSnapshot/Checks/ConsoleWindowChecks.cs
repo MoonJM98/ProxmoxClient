@@ -550,7 +550,7 @@ public static class ConsoleWindowChecks
         await _c.Wait(ConsoleLauncher.OpenNodeShellAsync(_c.Session.Api, "pve1"));
         Connected(1);
         // 누른 것이 창 활성화 알림보다 먼저 올 수 있다(X11) — 그래도 누른 창에서 묻는다
-        Click(ButtonOf(_c.Window, L.T("MainWindow_02")));
+        Click(ButtonOf(_c.Window, L.T("MainWindow_01")));
         Shot(_c.Window, "leave-confirm");
         _c.Check("서버를 떠날 때", "연결된 터미널 창이 있다고 누른 창에서 묻는다", $"대화상자 {DialogIn(_c.Window)}", DialogIn(_c.Window));
         Answer(_c.Window, L.T("Con_CloseAllConfirm"));

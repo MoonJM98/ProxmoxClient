@@ -107,7 +107,7 @@ public sealed partial class MainViewModel
     /// <param name="force">false 면(주기 새로고침) 마지막 조회 후 <see cref="GraphRefreshInterval" /> 가 지나야 조회.</param>
     private async Task LoadNodeGraphAsync(bool force = true)
     {
-        if (_disposed || Session.Api is not { } api || SelectedNode is not { } node)
+        if (_disposed || Session.Api is not { } api || SelectedNode is not { IsOnline: true } node)
         {
             _nodeGraphVersion++;
             _nodeGraphSignature = null;

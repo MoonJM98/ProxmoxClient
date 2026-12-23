@@ -5142,7 +5142,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>먼저 '{0}' 칸을 채우세요.</value>
   </data>
   <data name="GuestPower_Reset" xml:space="preserve">
-    <value>재설정</value>
+    <value>리셋</value>
   </data>
   <data name="Prune_Action" xml:space="preserve">
     <value>정리</value>

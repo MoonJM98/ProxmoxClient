@@ -1,0 +1,233 @@
+<!-- 고른 게스트의 상세 — 머리글(이름 · 상태 · 동작)과 본문(사용량 · 주소 | 그래프). 접으면 머리글만 남는다 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:g="using:ProxmoxClient.Presentation.Guest"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             x:Class="ProxmoxClient.UI.Views.Main.GuestDetailPane"
+             x:DataType="vm:MainViewModel">
+    <Border Classes="FormPanel" Padding="0">
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- 머리글 — 전원 작업이 도는 동안 아래쪽에 진행 막대 -->
+            <DockPanel Grid.Row="0" Margin="14,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+
+                    <!-- 전원 — 켜져 있으면 [종료 | ▾], 종료가 도는 중이거나 일시정지면 [강제 정지] -->
+                    <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{l:Tr MainWindow_33}"
+                            Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}"
+                            IsVisible="{Binding ShowStart}" />
+                    <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconResume}" Content="{l:Tr MainWindow_12}"
+                            Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Resume}"
+                            IsVisible="{Binding ShowResume}" />
+                    <SplitButton x:Name="ShutdownSplit" ToolTip.Tip="{l:Tr MainWindow_PowerMore}"
+                                 Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Shutdown}"
+                                 IsVisible="{Binding ShowShutdownButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconPower}"
+                                  Stroke="{StaticResource BrushWarn}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tr MainWindow_35}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{l:Tr MainWindow_34}" Icon="{vm:MenuIcon IconRotate}"
+                                          Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reboot}" />
+                                <MenuItem Header="{l:Tr MainWindow_11}" Icon="{vm:MenuIcon IconPause}" IsVisible="{Binding ShowVmPower}"
+                                          Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Suspend}" />
+                                <MenuItem Header="{l:Tr MainWindow_13}" Icon="{vm:MenuIcon IconMoon}" IsVisible="{Binding ShowVmPower}"
+                                          Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Hibernate}" />
+                                <Separator />
+                                <MenuItem Header="{l:Tr Power_Reset}" Icon="{vm:MenuIcon IconRotate, Brush=BrushErr}" IsVisible="{Binding ShowVmPower}"
+                                          Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Reset}" />
+                                <MenuItem Header="{l:Tr GuestPower_Stop}" Icon="{vm:MenuIcon IconSquare, Brush=BrushErr}"
+                                          Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                    <Button x:Name="StopButton" Classes="Err" c:IconAssist.Icon="{StaticResource IconSquare}"
+                            Content="{l:Tr GuestPower_Stop}" IsVisible="{Binding ShowStopButton}"
+                            Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
+                    <Border Width="1" Background="{StaticResource BrushBorder}" Margin="4"
+                            IsVisible="{Binding Session.Permissions.CanPowerMgmt}" />
+
+                    <!-- VM 은 [콘솔 | ▾] — 메뉴를 열 때 설정을 읽어 쓸 수 있는 콘솔을 정한다 -->
+                    <SplitButton x:Name="ConsoleSplit" Classes="AccentButton" Command="{Binding OpenConsoleCommand}"
+                                 ToolTip.Tip="{l:Tr Main2_ConsoleHint}" IsVisible="{Binding ShowConsoleMenuButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconMonitor}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tr MainWindow_09}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{l:Tr Console_KindVnc}" Icon="{vm:MenuIcon IconMonitor}"
+                                          Command="{Binding OpenVncConsoleCommand}" />
+                                <MenuItem Header="{l:Tr Console_KindRdp}" Icon="{vm:MenuIcon IconMonitor}"
+                                          Command="{Binding OpenRdpConsoleCommand}" IsVisible="{Binding ShowRdpConsoleItem}" />
+                                <MenuItem Header="{l:Tr Console_KindSpice}" Icon="{vm:MenuIcon IconExternal}"
+                                          Command="{Binding OpenSpiceConsoleCommand}" IsVisible="{Binding ShowSpiceConsoleItem}"
+                                          IsEnabled="{Binding SpiceConsoleEnabled}" />
+                                <MenuItem Header="{l:Tr Console_KindSerial}" Icon="{vm:MenuIcon IconTerminal}"
+                                          Command="{Binding OpenSerialConsoleCommand}" IsEnabled="{Binding SerialConsoleEnabled}" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+                    <Button Classes="AccentButton" c:IconAssist.Icon="{StaticResource IconTerminal}"
+                            Content="{l:Tr MainWindow_09}" ToolTip.Tip="{l:Tr Main2_ConsoleHint}"
+                            Command="{Binding OpenConsoleCommand}" IsVisible="{Binding ShowConsolePlainButton}" />
+
+                    <Button c:IconAssist.Icon="{StaticResource IconCamera}" Content="{l:Tr Guest_Snapshots}"
+                            Command="{Binding OpenGuestTabCommand}" CommandParameter="snapshots"
+                            IsVisible="{Binding CanOpenSnapshots}" />
+
+                    <SplitButton x:Name="SettingsSplit" Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware"
+                                 IsVisible="{Binding Session.Permissions.CanConfigure}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconSettings}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:Tr MainWindow_04}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="{l:Tr GuestFiles_Toggle}" Icon="{vm:MenuIcon IconFolder}"
+                                          Command="{Binding OpenGuestTabCommand}" CommandParameter="files"
+                                          IsVisible="{Binding CanOpenConsole}" />
+                                <MenuItem Header="{l:Tr CloneWindow_02}" Icon="{vm:MenuIcon IconCopy}"
+                                          Command="{Binding OpenGuestTabCommand}" CommandParameter="clone"
+                                          IsVisible="{Binding Session.Permissions.CanClone}" />
+                                <MenuItem Header="{l:Tr GuestTab_Backup}" Icon="{vm:MenuIcon IconArchive}"
+                                          Command="{Binding OpenGuestTabCommand}" CommandParameter="backup"
+                                          IsVisible="{Binding Session.Permissions.CanBackup}" />
+                                <MenuItem Header="{l:Tr GuestTab_Firewall}" Icon="{vm:MenuIcon IconShield}"
+                                          Command="{Binding OpenGuestTabCommand}" CommandParameter="firewall" />
+                                <Separator />
+                                <MenuItem Header="{l:Tr GuestLife_Migrate}" Icon="{vm:MenuIcon IconSwitch}"
+                                          Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Migrate"
+                                          IsVisible="{Binding CanMigrate}" />
+                                <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+                                          Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template"
+                                          IsVisible="{Binding CanConvertToTemplate}" />
+                                <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
+                                          Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Delete"
+                                          IsVisible="{Binding Session.Permissions.CanAllocate}" />
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+
+                    <Button x:Name="CollapseButton" Classes.flip="{Binding !IsDetailCollapsed}" Margin="6,0,0,0"
+                            c:IconAssist.Icon="{StaticResource IconChevronDown}" ToolTip.Tip="{l:Tr Main2_ToggleDetail}"
+                            Command="{Binding ToggleDetailCommand}" />
+                    <Button x:Name="CloseButton" c:IconAssist.Icon="{StaticResource IconX}"
+                            ToolTip.Tip="{l:Tr Main2_CloseDetail}" Command="{Binding ClearSelectionCommand}" />
+                </StackPanel>
+
+                <Path Classes="icon" Width="22" Height="22" Margin="0,0,12,0" DockPanel.Dock="Left"
+                      Data="{Binding SelectedGuest.Kind, Converter={x:Static vm:MainConv.KindIcon}}" />
+                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                    <TextBlock x:Name="GuestName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Text="{Binding SelectedGuest.Name}" />
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Classes="dot">
+                            <Ellipse.Fill>
+                                <MultiBinding Converter="{x:Static vm:MainConv.GuestStateBrush}">
+                                    <Binding Path="SelectedGuest.Status" />
+                                    <Binding Path="SelectedGuest.VmId" />
+                                    <Binding Path="PowerActivity" />
+                                </MultiBinding>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <TextBlock x:Name="StateText" FontSize="12">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static vm:MainConv.GuestState}">
+                                    <Binding Path="SelectedGuest.Status" />
+                                    <Binding Path="SelectedGuest.VmId" />
+                                    <Binding Path="PowerActivity" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Classes="dim" FontSize="12" Text="{Binding GuestIdentity}" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+            <ProgressBar Grid.Row="0" VerticalAlignment="Bottom" Height="2" MinHeight="2" IsIndeterminate="True"
+                         Foreground="{StaticResource BrushAccent}" IsVisible="{Binding IsGuestBusy}" />
+
+            <!-- 본문: 정보 | 그래프 -->
+            <Border Grid.Row="1" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0"
+                    IsVisible="{Binding IsDetailOpen}">
+                <Grid Margin="14,10,14,12" ColumnDefinitions="340,*">
+                    <ScrollViewer Margin="0,0,20,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="7">
+                            <Grid ColumnDefinitions="70,*">
+                                <TextBlock Classes="dim" Text="CPU" />
+                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestCpuBar}" TextWidth="118" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*">
+                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_19}" />
+                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestMemBar}" TextWidth="118" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*">
+                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_20}" />
+                                <vm:UsageMeter Classes="form" Grid.Column="1" x:Name="DiskMeter" Bar="{Binding GuestDiskBar}" TextWidth="118" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*">
+                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_21}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding SelectedGuest.UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*,Auto">
+                                <TextBlock Classes="dim" Text="IP" />
+                                <TextBlock x:Name="AddressText" Grid.Column="1" Text="{Binding GuestAddressText}"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" />
+                                <Button x:Name="CopyAddressButton" Grid.Column="2" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}"
+                                        Command="{Binding CopyGuestCommand}" CommandParameter="ip"
+                                        IsVisible="{Binding HasGuestAddress}">
+                                    <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconCopy}" />
+                                </Button>
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding HasGuestNote}">
+                                <TextBlock Classes="dim" Text="{l:Tr NodeTab_Notes}" />
+                                <TextBlock x:Name="NoteText" Grid.Column="1" Text="{Binding GuestNoteLine}"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestNote}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding SelectedGuest.Pool, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_22}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedGuest.Pool}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding !!SelectedGuest.Tags.Length, FallbackValue=False}">
+                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_23}" />
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding SelectedGuest.Tags}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="sys:String">
+                                            <Border Background="{Binding Converter={x:Static vm:MainConv.TagBrush}, Mode=OneWay}"
+                                                    CornerRadius="7" Padding="7,1">
+                                                <TextBlock Text="{Binding}" FontSize="11" Foreground="White" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                            <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
+                                     DisplayMemberBinding="{Binding Label}"
+                                     SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
+                            <TextBlock Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <c:GraphLine Grid.Row="1" Series="{Binding GuestGraphSeries}" XLabels="{Binding GuestGraphXLabels}"
+                                     Timestamps="{Binding GuestGraphTimes}"
+                                     IsVisible="{Binding GuestGraphSeries, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

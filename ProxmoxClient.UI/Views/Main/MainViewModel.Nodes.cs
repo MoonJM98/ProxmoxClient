@@ -1,28 +1,37 @@
+using System.ComponentModel;
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.ViewModels;
-using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>노드 탭: 선택 노드의 상태 값·깨우기·노드 관리 화면, 그리고 스토리지·작업 줄 더블클릭.</summary>
+/// <summary>노드 탭: 선택 노드의 상태 값·깨우기·노드 관리 화면, 그리고 스토리지 화면 열기.</summary>
 public sealed partial class MainViewModel
 {
-    private bool _waking;
+    private static readonly string[] NodeStatusProperties =
+    [
+        nameof(NodeKernelText), nameof(NodeCoresText), nameof(NodeLoad1Text), nameof(NodeLoad5Text),
+        nameof(NodeLoad15Text), nameof(NodeUptimeText), nameof(NodeMemBar), nameof(NodeSwapBar), nameof(NodeRootBar)
+    ];
 
-    public bool IsWaking
-    {
-        get => _waking;
-        private set
-        {
-            if (!SetProperty(ref _waking, value)) return;
-            OnPropertyChanged(nameof(CanWakeNode));
-        }
-    }
+    [ObservableProperty] public partial PveNode? SelectedNode { get; set; }
+
+    [ObservableProperty] public partial PveNodeStatus? NodeStatus { get; private set; }
+
+    [ObservableProperty] public partial PveStorage? SelectedStorage { get; set; }
+
+    public bool HasNoStorages => IsLoaded && Storages.Count == 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanWakeNode))]
+    public partial bool IsWaking { get; private set; }
+
+    /// <summary>노드 옆에 깨우기 버튼은 노드가 꺼져 있을 때만 — 켜진 노드가 Wake-on-LAN 패킷을 보낸다.</summary>
+    public bool ShowWakeButton => SelectedNode is { IsOnline: false };
 
     /// <summary>깨우기 버튼 — 연타로 요청이 여러 번 가지 않게 보내는 동안 잠근다(WPF 와 같다).</summary>
     public bool CanWakeNode => ShowWakeButton && !IsWaking;
@@ -41,21 +50,38 @@ public sealed partial class MainViewModel
 
     public string NodeUptimeText => NodeStatus is { UptimeSeconds: > 0 } s ? TableFormats.FormatUptime(s.UptimeSeconds) : "-";
 
-    /// <summary>노드 메모리 막대 — 상태를 못 읽었으면 빈 막대에 "-".</summary>
-    public UsageBar NodeMemBar => NodeStatus is { } s
-        ? new UsageBar(s.MemUsedBytes, s.MemTotalBytes,
-            $"{ByteFormatter.Format(s.MemUsedBytes)} / {ByteFormatter.Format(s.MemTotalBytes)}")
-        : UsageBar.Empty;
+    public UsageBar NodeMemBar => NodeStatus is { } s ? UsageBar.Of(s.MemUsedBytes, s.MemTotalBytes) : UsageBar.Empty;
 
-    public UsageBar NodeSwapBar => NodeStatus is { } s
-        ? new UsageBar(s.SwapUsedBytes, s.SwapTotalBytes,
-            $"{ByteFormatter.Format(s.SwapUsedBytes)} / {ByteFormatter.Format(s.SwapTotalBytes)}")
-        : UsageBar.Empty;
+    public UsageBar NodeSwapBar => NodeStatus is { } s ? UsageBar.Of(s.SwapUsedBytes, s.SwapTotalBytes) : UsageBar.Empty;
 
-    public UsageBar NodeRootBar => NodeStatus is { } s
-        ? new UsageBar(s.RootFsUsedBytes, s.RootFsTotalBytes,
-            $"{ByteFormatter.Format(s.RootFsUsedBytes)} / {ByteFormatter.Format(s.RootFsTotalBytes)}")
-        : UsageBar.Empty;
+    public UsageBar NodeRootBar => NodeStatus is { } s ? UsageBar.Of(s.RootFsUsedBytes, s.RootFsTotalBytes) : UsageBar.Empty;
+
+    partial void OnSelectedNodeChanged(PveNode? value)
+    {
+        AttachNode(value);
+        NodeStatus = null;
+        _nodeGraphSignature = null;
+        NodeGraphSeries = null;
+        RaiseWakeState();
+        _ = LoadNodeStatusAsync();
+        _ = LoadNodeGraphAsync();
+    }
+
+    partial void OnNodeStatusChanged(PveNodeStatus? value)
+    {
+        foreach (var name in NodeStatusProperties) OnPropertyChanged(name);
+    }
+
+    private void OnWatchedNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PveNode.IsOnline)) RaiseWakeState();
+    }
+
+    private void RaiseWakeState()
+    {
+        OnPropertyChanged(nameof(ShowWakeButton));
+        OnPropertyChanged(nameof(CanWakeNode));
+    }
 
     /// <summary>온라인 노드의 상태를 읽는다 — 다른 노드를 고르는 사이 이전 노드 값으로 덮지 않는다.</summary>
     private async Task LoadNodeStatusAsync()
@@ -83,7 +109,7 @@ public sealed partial class MainViewModel
         try
         {
             await Session.Api.Nodes.WakeOnLanAsync(node.Node).ConfigureAwait(true);
-            StatusMessage = L.T("NodeWake_Sent", node.Node);
+            AppServices.Dialogs.Toast(L.T("NodeWake_Sent", node.Node));
         }
         catch (WriteCancelledException)
         {
@@ -91,7 +117,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            StatusMessage = L.T("NodeWake_Failed", node.Node, ex.Message);
+            await AppServices.Dialogs.AlertAsync(L.T("Error_Title"), L.T("NodeWake_Failed", node.Node, ErrorText.Describe(ex)));
         }
         finally
         {
@@ -99,34 +125,21 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>"노드 관리" — 선택한 노드의 관리 화면을 연다(등록 전이면 버튼이 잠긴다).</summary>
+    /// <summary>"노드 관리" · 노드 목록 더블클릭 — 노드 관리 화면을 연다(등록 전이면 버튼이 잠긴다).</summary>
     [RelayCommand]
     private Task OpenSelectedNodeAsync()
     {
-        return SelectedNode is { } node ? OpenNodeAsync(node) : Task.CompletedTask;
-    }
-
-    /// <summary>노드 목록 더블클릭 — 노드 관리 화면.</summary>
-    public Task OpenNodeAsync(PveNode node)
-    {
-        return FeatureRegistry.Node is { } create
+        return SelectedNode is { } node && FeatureRegistry.Node is { } create
             ? AppServices.Navigator.PushViewAsync(node.Node, create(Session, node))
             : Task.CompletedTask;
     }
 
-    /// <summary>저장소 줄 더블클릭 — 그 저장소의 콘텐츠 화면(백업·ISO·템플릿·디스크).</summary>
+    /// <summary>저장소 줄 더블클릭·[콘텐츠 열기] — 그 저장소의 콘텐츠 화면(백업·ISO·템플릿·디스크).</summary>
     [RelayCommand]
     private Task OpenStorageAsync(PveStorage storage)
     {
         return FeatureRegistry.Storage is { } create
             ? AppServices.Navigator.PushViewAsync($"{storage.Storage} ({storage.Node})", create(Session, storage))
             : Task.CompletedTask;
-    }
-
-    /// <summary>작업 줄 더블클릭 — 그 작업의 로그 화면.</summary>
-    [RelayCommand]
-    private Task OpenTaskAsync(PveTask task)
-    {
-        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task));
     }
 }

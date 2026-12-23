@@ -1,0 +1,59 @@
+<!-- 스토리지 탭 — 더블클릭·Enter·[콘텐츠 열기] 로 그 스토리지의 백업·ISO·템플릿·디스크를 연다 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:m="using:ProxmoxClient.Core.Models"
+             x:Class="ProxmoxClient.UI.Views.Main.StoragePanel"
+             x:DataType="vm:MainViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconFolder}" Content="{l:Tr Main2_OpenStorage}"
+                    ToolTip.Tip="{l:Tr MainWindow_StorageOpenHint}" Command="{Binding OpenStorageCommand}"
+                    CommandParameter="{Binding SelectedStorage}"
+                    IsEnabled="{Binding SelectedStorage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="dim" Text="{Binding Storages.Count, Converter={x:Static vm:MainConv.Count}}" VerticalAlignment="Center" />
+        </DockPanel>
+        <DataGrid Grid.Row="1" x:Name="StorageGrid" ItemsSource="{Binding Storages}"
+                  SelectedItem="{Binding SelectedStorage, Mode=TwoWay}" SelectionMode="Single" AutoGenerateColumns="False"
+                  IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" CanUserSortColumns="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{l:Tr MainWindow_40}" Width="1.5*" MinWidth="140" Binding="{Binding Storage}" />
+                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="*" MinWidth="80" Binding="{Binding Node}" />
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="110" SortMemberPath="Status">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveStorage">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static vm:MainConv.StatusBrush}}" />
+                                <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="{l:Tr MainWindow_54}" Width="*" MinWidth="164" SortMemberPath="PluginType"
+                                    Binding="{Binding PluginType, Converter={x:Static vm:MainConv.StorageTypeName}}" />
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_56}" Width="2*" MinWidth="230" SortMemberPath="UsagePercent">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="m:PveStorage">
+                            <vm:UsageMeter TextWidth="125">
+                                <vm:UsageMeter.Bar>
+                                    <MultiBinding Converter="{x:Static vm:MainConv.StorageBar}">
+                                        <Binding Path="IsActive" />
+                                        <Binding Path="DiskBytes" />
+                                        <Binding Path="MaxDiskBytes" />
+                                    </MultiBinding>
+                                </vm:UsageMeter.Bar>
+                            </vm:UsageMeter>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="{l:Tr MainWindow_55}" Width="2*" MinWidth="100" SortMemberPath="Content"
+                                    Binding="{Binding Content, Converter={x:Static vm:MainConv.StorageContent}}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" Width="180" IsVisible="{Binding IsLoading}" />
+        <vm:EmptyNote Grid.Row="1" IsVisible="{Binding HasNoStorages}" Icon="{StaticResource IconDatabase}"
+                      Text="{l:Tr Cluster_NoStorage}" />
+    </Grid>
+</UserControl>
