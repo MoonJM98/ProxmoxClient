@@ -36,9 +36,14 @@ internal sealed class WpfAppParts : IAppParts
             : null;
     }
 
-    public ViewSpec StorageGraph(ProxmoxApiClient api, string node, string storage)
+    public IReadOnlyList<NavTabSpec> StorageSummary(ProxmoxApiClient api, string node, string storage)
     {
-        return new NativeView(() => new Storage.StorageGraphTab(api, node, storage));
+        return
+        [
+            new NavTabSpec("summary", "GuestTab_Summary", "IconList", () => Storage.StorageSummary.Create(api, node, storage)),
+            new NavTabSpec("graph", "StorageGraph_Tab", "IconSwitch",
+                () => new NativeView(() => new Storage.StorageGraphTab(api, node, storage)))
+        ];
     }
 
     public TableAction FileRestore(ProxmoxApiClient api, string node, string storage)

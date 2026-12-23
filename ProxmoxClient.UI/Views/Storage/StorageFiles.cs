@@ -131,33 +131,22 @@ internal sealed class LocalFileCopy : IAsyncDisposable
 }
 
 /// <summary>
-///     올릴 파일의 스트림과 길이 — 로컬 경로가 있으면 그 파일을, 없으면(Android content://) 선택기 스트림을 그대로 쓴다.
+///     올릴 파일의 길이와 여는 방법 — 로컬 경로가 있으면 그 파일을, 없으면(Android content://) 선택기 스트림을 그대로 쓴다.
 ///     길이를 알 수 없는 공급자일 때만 임시 복사본을 만든다(서버는 길이 없는 청크 전송을 받지 못한다).
 /// </summary>
-internal sealed class UploadSource : IAsyncDisposable
+internal sealed class UploadSource(long length, Func<Task<Stream>> open, LocalFileCopy? copy = null) : IAsyncDisposable
 {
-    private Stream? _stream;
-    private readonly LocalFileCopy? _copy;
+    public long Length { get; } = length;
 
-    private UploadSource(Stream stream, long length, LocalFileCopy? copy)
+    /// <summary>처음부터 읽는 새 스트림 — 받은 쪽(업로드)이 닫는다.</summary>
+    public Task<Stream> OpenAsync() => open();
+
+    public static async Task<UploadSource> OfAsync(IStorageFile file)
     {
-        _stream = stream;
-        Length = length;
-        _copy = copy;
-    }
+        if (file.TryGetLocalPath() is { } local) return new UploadSource(new FileInfo(local).Length, () => OpenLocal(local));
 
-    public long Length { get; }
-
-    public static async Task<UploadSource> OpenAsync(IStorageFile file)
-    {
-        if (file.TryGetLocalPath() is { } local)
-        {
-            var fs = File.OpenRead(local);
-            return new UploadSource(fs, fs.Length, null);
-        }
-
-        var stream = await file.OpenReadAsync();
-        if (stream.CanSeek) return new UploadSource(stream, stream.Length - stream.Position, null);
+        await using (var stream = await file.OpenReadAsync())
+            if (stream.CanSeek) return new UploadSource(stream.Length, file.OpenReadAsync);
 
         ulong? size = null;
         try
@@ -169,25 +158,13 @@ internal sealed class UploadSource : IAsyncDisposable
             // 크기를 못 읽으면 아래에서 복사본으로
         }
 
-        if (size is > 0) return new UploadSource(stream, (long)size.Value, null);
+        if (size is > 0) return new UploadSource((long)size.Value, file.OpenReadAsync);
 
-        await stream.DisposeAsync();
         var copy = await LocalFileCopy.ForAsync(file);
-        var copied = File.OpenRead(copy.Path);
-        return new UploadSource(copied, copied.Length, copy);
+        return new UploadSource(new FileInfo(copy.Path).Length, () => OpenLocal(copy.Path), copy);
     }
 
-    /// <summary>스트림을 넘긴다 — 받은 쪽(업로드)이 닫는다.</summary>
-    public Stream TakeStream()
-    {
-        var stream = _stream ?? throw new InvalidOperationException("already taken");
-        _stream = null;
-        return stream;
-    }
+    private static Task<Stream> OpenLocal(string path) => Task.FromResult<Stream>(File.OpenRead(path));
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_stream is not null) await _stream.DisposeAsync();
-        if (_copy is not null) await _copy.DisposeAsync();
-    }
+    public ValueTask DisposeAsync() => copy?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

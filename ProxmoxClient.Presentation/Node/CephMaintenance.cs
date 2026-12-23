@@ -7,8 +7,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Node;
 
 /// <summary>
-///     Ceph 유지 보수(9.2+) — 상태 경고 음소거, 데몬 순차 재시작(업그레이드 뒤 오래된 데몬만 등), 설치할 수 있는 릴리스,
-///     CephFS 삭제. 서버가 9.2 보다 낮으면 버튼·탭이 저절로 빠진다.
+///     Ceph 유지 보수(9.2+) — 상태 경고 음소거, 설치할 수 있는 릴리스, CephFS 삭제. 서버가 9.2 보다 낮으면 버튼·탭이 저절로 빠진다.
 /// </summary>
 internal static class CephMaintenance
 {
@@ -34,6 +33,53 @@ internal static class CephMaintenance
         return new SubTabSpec("CephMute_Tab", () => new TableSpec(() => CephTabs.Guard(() => api.Ceph.HealthMutesAsync()),
                 MuteColumns, "CephMute_Hint", canEdit ? MuteActions(api) : null),
             api.Ceph.Feature(nameof(CephApi.HealthMutesAsync)));
+    }
+
+    /// <summary>상태 화면의 경고 하나(code·message·muted)를 끄거나 다시 켠다.</summary>
+    public static IReadOnlyList<TableAction> CheckActions(ProxmoxApiClient api)
+    {
+        var feature = api.Ceph.Feature(nameof(CephApi.SetHealthMuteAsync));
+        return
+        [
+            new TableAction
+            {
+                LabelKey = "St_CephMute", IconKey = "IconPause", Requires = feature, AppliesTo = row => Value(row, "muted") != "1",
+                Run = (row, owner) => MuteAsync(api, row!, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "St_CephUnmute", IconKey = "IconPlay", Requires = feature, AppliesTo = row => Value(row, "muted") == "1",
+                Confirm = row => UiText.T("St_CephUnmuteConfirm", row!["message"]),
+                Run = async (row, _) => await RunTaskAsync(api, api.Ceph.SetHealthMuteAsync(row!["code"], false), "CephMute_Done")
+            }
+        ];
+    }
+
+    private static async Task<string?> MuteAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string> check, object? owner)
+    {
+        var title = UiText.T("St_CephMuteTitle", check["code"]);
+        var values = await AppUi.FormAsync(owner, title,
+        [
+            new FormField
+            {
+                Key = "about", Kind = FormFieldKind.Section, LabelKey = check["message"], Hint = UiText.T("St_CephMuteAbout")
+            },
+            new FormField
+            {
+                Key = "ttl", LabelKey = "St_CephMuteFor", Kind = FormFieldKind.Choice,
+                Choices =
+                [
+                    ("", "St_CephMuteForever"), ("1h", "St_CephMute1h"), ("1d", "St_CephMute1d"), ("1w", "St_CephMute1w"),
+                    ("4w", "St_CephMute4w")
+                ]
+            },
+            new FormField { Key = "sticky", LabelKey = "St_CephMuteSticky", Kind = FormFieldKind.Bool }
+        ]);
+        if (values is null) return null;
+
+        using var flow = AppUi.BeginWrite(title, confirmed: true); // 이 창에서 이미 확인했다
+        await api.Ceph.SetHealthMuteAsync(check["code"], true, values["ttl"], values["sticky"] == "1");
+        return UiText.T("CephMute_Done");
     }
 
     private static IReadOnlyList<TableAction> MuteActions(ProxmoxApiClient api)
@@ -69,20 +115,7 @@ internal static class CephMaintenance
     {
         return
         [
-            new TableAction
-            {
-                LabelKey = "CephRestart_Cluster", IconKey = "IconRotate",
-                Requires = api.Ceph.Feature(nameof(CephApi.ClusterRestartBulkAsync)),
-                Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("CephRestart_Cluster"),
-                [
-                    new FormField
-                    {
-                        Key = "service-type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "osd",
-                        Choices = [("mon", "mon"), ("mgr", "mgr"), ("mds", "mds"), ("osd", "osd")]
-                    },
-                    ..RestartOptions()
-                ], values => api.Ceph.ClusterRestartBulkAsync(NonEmpty(values)), "CephRestart_Done")
-            },
+            CephRestart.Cluster(api, node),
             new TableAction
             {
                 LabelKey = "CephMeta_Show", IconKey = "IconList",
@@ -97,32 +130,6 @@ internal static class CephMaintenance
                     new TableSpec(() => api.Ceph.ReleasesAsync(node), ReleaseColumns, "CephRelease_Hint")))
             }
         ];
-    }
-
-    /// <summary>이 노드 OSD 순차 재시작 — noout 을 잠시 켜 두면 재시작 중 데이터가 옮겨 다니지 않는다.</summary>
-    public static TableAction NodeOsdRestart(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephRestart_NodeOsd", IconKey = "IconRotate",
-            Requires = api.Ceph.Feature(nameof(CephApi.NodeRestartBulkAsync)),
-            Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("CephRestart_NodeOsd"),
-            [
-                new FormField { Key = "set-noout", LabelKey = "CephRestart_SetNoout", Kind = FormFieldKind.Bool,
-                    Initial = "1" },
-                ..RestartOptions()
-            ], values => api.Ceph.NodeRestartBulkAsync(node, NonEmpty(values)), "CephRestart_Done")
-        };
-    }
-
-    private static IEnumerable<FormField> RestartOptions()
-    {
-        yield return new FormField { Key = "only-outdated", LabelKey = "CephRestart_OnlyOutdated",
-            Kind = FormFieldKind.Bool, Initial = "1" };
-        yield return new FormField { Key = "dry-run", LabelKey = "CephRestart_DryRun", Kind = FormFieldKind.Bool,
-            Hint = UiText.T("CephRestart_DryRunHint") };
-        yield return new FormField { Key = "timeout", LabelKey = "CephRestart_Timeout", Trim = true, Advanced = true,
-            Hint = UiText.T("CephRestart_TimeoutHint") };
     }
 
     /// <summary>CephFS 삭제(9.2+) — 이름을 그대로 입력해야 지운다. 풀·PVE 저장소도 함께 지울지 고른다.</summary>

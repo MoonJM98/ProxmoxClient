@@ -129,7 +129,7 @@ public static class NodeNavigator
         tabs.Add("disks", "NodeTab_Disks", "IconDatabase", audit,
             () => DiskTabs.Create(api, node, permissions.CanSysModify));
         tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit,
-            () => CephGate.Wrap(api, node, () => api.Ceph.StatusJsonAsync(node),
+            () => CephGate.Wrap(api, node, permissions.CanSysModify, () => api.Ceph.StatusJsonAsync(node),
                 () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify, permissions.CanSysConsole))));
         tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit, () => NodeSystemTabs.Replication(api, node));
     }

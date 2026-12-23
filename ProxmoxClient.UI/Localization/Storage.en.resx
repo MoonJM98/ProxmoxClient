@@ -1,0 +1,647 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="St_FindingGuest" xml:space="preserve">
+    <value>Looking for guests that use this disk…</value>
+  </data>
+  <data name="St_DiskInUseTitle" xml:space="preserve">
+    <value>Cannot delete</value>
+  </data>
+  <data name="St_DiskInUse" xml:space="preserve">
+    <value>This disk belongs to {0} · {1} ({2}).
+
+Deleting it would break the guest. To delete it, detach and remove it on the guest's {3} tab.</value>
+  </data>
+  <data name="St_DiskInSnapshot" xml:space="preserve">
+    <value>Snapshot {2} of {0} · {1} contains this disk.
+
+Deleting it would make the snapshot unusable. Delete the snapshot instead and the disk goes with it.</value>
+  </data>
+  <data name="St_GuestNodeOffline" xml:space="preserve">
+    <value>Node {0} is offline, so its guests could not be checked.</value>
+  </data>
+  <data name="St_DiskDeleteTitle" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="St_DiskUnused" xml:space="preserve">
+    <value>No guest found that uses this disk</value>
+  </data>
+  <data name="St_DiskUseUnknown" xml:space="preserve">
+    <value>Could not check whether a guest uses this disk</value>
+  </data>
+  <data name="St_DiskMaybeUsed" xml:space="preserve">
+    <value>If a guest uses it, that guest will break.</value>
+  </data>
+  <data name="St_OwnerUnused" xml:space="preserve">
+    <value>The configuration and snapshots of {0} · {1} do not contain it.</value>
+  </data>
+  <data name="St_OwnerElsewhere" xml:space="preserve">
+    <value>{0} · {1} is on node {2} and does not use disks on this node.</value>
+  </data>
+  <data name="St_OwnerGone" xml:space="preserve">
+    <value>Guest {0} is not listed. It was deleted, or you may not have permission to see it.</value>
+  </data>
+  <data name="St_CannotUndo" xml:space="preserve">
+    <value>This cannot be undone.</value>
+  </data>
+  <data name="St_TypeToConfirm" xml:space="preserve">
+    <value>Type {0} to confirm</value>
+  </data>
+  <data name="St_DiskDeleted" xml:space="preserve">
+    <value>Disk image deleted.</value>
+  </data>
+  <data name="St_DeleteIso" xml:space="preserve">
+    <value>Delete ISO image {0}? This cannot be undone.</value>
+  </data>
+  <data name="St_DeleteTemplate" xml:space="preserve">
+    <value>Delete CT template {0}? This cannot be undone.</value>
+  </data>
+  <data name="St_NoOwner" xml:space="preserve">
+    <value>This disk has no guest number. No guest configuration mentions it.</value>
+  </data>
+  <data name="St_NfsOptions" xml:space="preserve">
+    <value>Other mount options</value>
+  </data>
+  <data name="St_NfsOptionsHint" xml:space="preserve">
+    <value>Separate with commas, for example soft,nconnect=4</value>
+  </data>
+  <data name="St_CheckingCeph" xml:space="preserve">
+    <value>Checking whether this is safe for Ceph…</value>
+  </data>
+  <data name="St_CephUnsafeStop" xml:space="preserve">
+    <value>Not safe to stop right now</value>
+  </data>
+  <data name="St_CephUnsafeDelete" xml:space="preserve">
+    <value>Not safe to delete right now</value>
+  </data>
+  <data name="St_CephUnchecked" xml:space="preserve">
+    <value>Could not check whether this is safe</value>
+  </data>
+  <data name="St_CephRisk" xml:space="preserve">
+    <value>{0} — data may become unavailable or be lost.</value>
+  </data>
+  <data name="St_StopAnyway" xml:space="preserve">
+    <value>Stop anyway</value>
+  </data>
+  <data name="St_DeleteAnyway" xml:space="preserve">
+    <value>Delete anyway</value>
+  </data>
+  <data name="St_CephInstallTitle" xml:space="preserve">
+    <value>Install Ceph - {0}</value>
+  </data>
+  <data name="St_CephInstallRoot" xml:space="preserve">
+    <value>Sign in as root@pam to install Ceph.</value>
+  </data>
+  <data name="St_CephInstallAbout" xml:space="preserve">
+    <value>Ceph packages are installed in a terminal</value>
+  </data>
+  <data name="St_CephInstallKeepOpen" xml:space="preserve">
+    <value>Keep the terminal open until it finishes.</value>
+  </data>
+  <data name="St_CephInstallAsksVersion" xml:space="preserve">
+    <value>The server picks the version. Answer y when the terminal asks, and keep it open until it finishes.</value>
+  </data>
+  <data name="St_CephReleaseTest" xml:space="preserve">
+    <value>preview</value>
+  </data>
+  <data name="St_CephRepo" xml:space="preserve">
+    <value>Package repository</value>
+  </data>
+  <data name="St_CephRepoEnterprise" xml:space="preserve">
+    <value>Enterprise (enterprise)</value>
+  </data>
+  <data name="St_CephRepoFree" xml:space="preserve">
+    <value>Free (no-subscription)</value>
+  </data>
+  <data name="St_CephRepoTest" xml:space="preserve">
+    <value>Testing (test)</value>
+  </data>
+  <data name="St_CephRepoManual" xml:space="preserve">
+    <value>Already configured on the node (manual)</value>
+  </data>
+  <data name="St_CephRepoNoSubscription" xml:space="preserve">
+    <value>This node has no valid subscription, so packages cannot be downloaded</value>
+  </data>
+  <data name="St_CephRepoUnchecked" xml:space="preserve">
+    <value>This node needs a valid subscription (its status could not be read)</value>
+  </data>
+  <data name="St_CephRepoFreeNote" xml:space="preserve">
+    <value>Works without a subscription. Not recommended for production</value>
+  </data>
+  <data name="St_CephRepoTestNote" xml:space="preserve">
+    <value>For testing only. Not suitable for production</value>
+  </data>
+  <data name="St_CephRepoManualNote" xml:space="preserve">
+    <value>A Ceph package repository must already be set up on the node</value>
+  </data>
+  <data name="St_CephMuted" xml:space="preserve">
+    <value>{0} muted</value>
+  </data>
+  <data name="St_CephMute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="St_CephUnmute" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="St_CephUnmuteConfirm" xml:space="preserve">
+    <value>Show the warning '{0}' again?</value>
+  </data>
+  <data name="St_CephMuteTitle" xml:space="preserve">
+    <value>Mute warning - {0}</value>
+  </data>
+  <data name="St_CephMuteAbout" xml:space="preserve">
+    <value>Muted warnings no longer affect the overall Ceph health.</value>
+  </data>
+  <data name="St_CephMuteFor" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="St_CephMuteForever" xml:space="preserve">
+    <value>Until unmuted</value>
+  </data>
+  <data name="St_CephMute1h" xml:space="preserve">
+    <value>1 hour</value>
+  </data>
+  <data name="St_CephMute1d" xml:space="preserve">
+    <value>1 day</value>
+  </data>
+  <data name="St_CephMute1w" xml:space="preserve">
+    <value>1 week</value>
+  </data>
+  <data name="St_CephMute4w" xml:space="preserve">
+    <value>4 weeks</value>
+  </data>
+  <data name="St_CephMuteSticky" xml:space="preserve">
+    <value>Stay muted even if it gets worse or comes back</value>
+  </data>
+  <data name="St_CephServices" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="St_CephQuorum" xml:space="preserve">
+    <value>{0} of {1} in quorum</value>
+  </data>
+  <data name="St_CephDaemons" xml:space="preserve">
+    <value>{0} active · {1} standby</value>
+  </data>
+  <data name="St_CephOsds" xml:space="preserve">
+    <value>{0} of {1} up</value>
+  </data>
+  <data name="St_CephOsdsOut" xml:space="preserve">
+    <value>{0} out</value>
+  </data>
+  <data name="St_CephData" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="St_CephPgs" xml:space="preserve">
+    <value>{0} PGs</value>
+  </data>
+  <data name="St_CephPg_Clean" xml:space="preserve">
+    <value>Clean</value>
+  </data>
+  <data name="St_CephPg_Busy" xml:space="preserve">
+    <value>Busy</value>
+  </data>
+  <data name="St_CephPg_Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="St_CephPg_Critical" xml:space="preserve">
+    <value>Critical</value>
+  </data>
+  <data name="St_CephPg_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="St_CephSpeed" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="St_CephRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="St_CephWrite" xml:space="preserve">
+    <value>Write</value>
+  </data>
+  <data name="St_CephRate" xml:space="preserve">
+    <value>{0}/s · {1} IOPS</value>
+  </data>
+  <data name="St_PerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="St_CephRecovery" xml:space="preserve">
+    <value>Recovery</value>
+  </data>
+  <data name="St_CephUnfound" xml:space="preserve">
+    <value>{0:N0} objects not found</value>
+  </data>
+  <data name="St_CephDegraded" xml:space="preserve">
+    <value>{0:N0} objects without enough replicas</value>
+  </data>
+  <data name="St_CephMisplaced" xml:space="preserve">
+    <value>{0:N0} objects to be moved</value>
+  </data>
+  <data name="St_CapacityHistory" xml:space="preserve">
+    <value>Capacity over time</value>
+  </data>
+  <data name="St_Average" xml:space="preserve">
+    <value>Average</value>
+  </data>
+  <data name="St_Maximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="St_Used" xml:space="preserve">
+    <value>Used space</value>
+  </data>
+  <data name="St_StorageOn" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="St_StorageOff" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="St_StorageConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="St_StorageOffline" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="St_ContentVmDisk" xml:space="preserve">
+    <value>VM disks</value>
+  </data>
+  <data name="St_ContentVmState" xml:space="preserve">
+    <value>VM states</value>
+  </data>
+  <data name="St_ContentCtVolume" xml:space="preserve">
+    <value>CT volumes</value>
+  </data>
+  <data name="St_ContentNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="St_Kind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="St_NoGuest" xml:space="preserve">
+    <value>No guest</value>
+  </data>
+  <data name="St_OciDigest" xml:space="preserve">
+    <value>Images given by '@sha256:…' are not supported. Use a tag.</value>
+  </data>
+  <data name="St_OsdLatency" xml:space="preserve">
+    <value>Latency (apply/commit)</value>
+  </data>
+  <data name="St_OsdWeight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="St_OsdReweight" xml:space="preserve">
+    <value>reweight {0}</value>
+  </data>
+  <data name="St_DeepScrub" xml:space="preserve">
+    <value>Deep scrub</value>
+  </data>
+  <data name="St_DeepScrubConfirm" xml:space="preserve">
+    <value>This reads all data on {0} and compares it with its replicas. It takes long and may slow the cluster down. Start?</value>
+  </data>
+  <data name="St_OsdDeleteBlocked" xml:space="preserve">
+    <value>Take it out and stop it first.</value>
+  </data>
+  <data name="St_OsdGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="St_OsdStore" xml:space="preserve">
+    <value>Object store</value>
+  </data>
+  <data name="St_OsdMemory" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="St_OsdNetwork" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="St_OsdFront" xml:space="preserve">
+    <value>Clients and monitors</value>
+  </data>
+  <data name="St_OsdBack" xml:space="preserve">
+    <value>Between OSDs</value>
+  </data>
+  <data name="St_OsdHeartbeatFront" xml:space="preserve">
+    <value>Heartbeat (front)</value>
+  </data>
+  <data name="St_OsdHeartbeatBack" xml:space="preserve">
+    <value>Heartbeat (back)</value>
+  </data>
+  <data name="St_OsdBlock" xml:space="preserve">
+    <value>Data device</value>
+  </data>
+  <data name="St_OsdDb" xml:space="preserve">
+    <value>DB device</value>
+  </data>
+  <data name="St_OsdWal" xml:space="preserve">
+    <value>WAL device</value>
+  </data>
+  <data name="St_LvName" xml:space="preserve">
+    <value>LVM volume</value>
+  </data>
+  <data name="St_RestartUnread" xml:space="preserve">
+    <value>Could not check the Ceph status. The server refuses the restart if a warning blocks it.</value>
+  </data>
+  <data name="St_RestartBlocked" xml:space="preserve">
+    <value>You cannot restart now. Fix these problems first.</value>
+  </data>
+  <data name="St_RestartWarned" xml:space="preserve">
+    <value>The server refuses the restart because of these warnings.</value>
+  </data>
+  <data name="St_RestartForce" xml:space="preserve">
+    <value>Restart despite the warnings</value>
+  </data>
+  <data name="St_RestartNeedsForce" xml:space="preserve">
+    <value>To restart anyway, turn on "Restart despite the warnings".</value>
+  </data>
+  <data name="St_RestartOutdatedHint" xml:space="preserve">
+    <value>These have not been restarted since the upgrade.</value>
+  </data>
+  <data name="St_RestartCount" xml:space="preserve">
+    <value>{0} OSDs · about {1} min</value>
+  </data>
+  <data name="St_RestartOutdated" xml:space="preserve">
+    <value>{0} outdated OSDs (of {1}) · about {2} min</value>
+  </data>
+  <data name="St_RestartAtMost" xml:space="preserve">
+    <value>Up to {0} OSDs · up to about {1} min</value>
+  </data>
+  <data name="St_RestartNone" xml:space="preserve">
+    <value>No outdated OSDs (of {0}).</value>
+  </data>
+  <data name="St_RestartCountHint" xml:space="preserve">
+    <value>Restarts one at a time, moving on once it is safe again. Slow recovery takes longer.</value>
+  </data>
+  <data name="St_RestartAtMostHint" xml:space="preserve">
+    <value>Could not read the OSD versions. The task log shows the exact number.</value>
+  </data>
+  <data name="St_RestartNoneHint" xml:space="preserve">
+    <value>Clear the box above to restart them all.</value>
+  </data>
+  <data name="St_RestartNooutHint" xml:space="preserve">
+    <value>Keeps the data of the restarting OSDs where it is.</value>
+  </data>
+  <data name="St_RestartTimeoutHint" xml:space="preserve">
+    <value>30–1800. Empty: 600</value>
+  </data>
+  <data name="St_CephFlag_pause" xml:space="preserve">
+    <value>Stops all client reads and writes.</value>
+  </data>
+  <data name="St_CephFlag_noup" xml:space="preserve">
+    <value>Keeps OSDs that are down from coming up.</value>
+  </data>
+  <data name="St_CephFlag_nodown" xml:space="preserve">
+    <value>Does not mark unresponsive OSDs down.</value>
+  </data>
+  <data name="St_CephFlag_noout" xml:space="preserve">
+    <value>Does not move data when an OSD goes down. Use it for maintenance.</value>
+  </data>
+  <data name="St_CephFlag_noin" xml:space="preserve">
+    <value>Does not add an OSD back by itself when it starts.</value>
+  </data>
+  <data name="St_CephFlag_nobackfill" xml:space="preserve">
+    <value>Stops filling OSDs with moved data.</value>
+  </data>
+  <data name="St_CephFlag_norebalance" xml:space="preserve">
+    <value>Stops evening out data between OSDs.</value>
+  </data>
+  <data name="St_CephFlag_norecover" xml:space="preserve">
+    <value>Stops restoring missing replicas.</value>
+  </data>
+  <data name="St_CephFlag_noscrub" xml:space="preserve">
+    <value>Stops checking data (scrubbing).</value>
+  </data>
+  <data name="St_CephFlag_nodeep-scrub" xml:space="preserve">
+    <value>Stops checks that read all data (deep scrubbing).</value>
+  </data>
+  <data name="St_CephFlag_notieragent" xml:space="preserve">
+    <value>Stops cache tier flushing and eviction.</value>
+  </data>
+  <data name="St_CephFlag_noautoscale" xml:space="preserve">
+    <value>Does not change pool PG numbers automatically.</value>
+  </data>
+  <data name="St_PoolCopies" xml:space="preserve">
+    <value>Size/min</value>
+  </data>
+  <data name="St_Autoscale_on" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="St_Autoscale_warn" xml:space="preserve">
+    <value>Warn only</value>
+  </data>
+  <data name="St_Autoscale_off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="St_PoolBadName" xml:space="preserve">
+    <value>Colons, slashes and spaces are not allowed.</value>
+  </data>
+  <data name="St_PoolErasure" xml:space="preserve">
+    <value>Erasure-coded pool</value>
+  </data>
+  <data name="St_PoolErasureHint" xml:space="preserve">
+    <value>Size ({0}) and CRUSH rule ({1}) cannot be changed.</value>
+  </data>
+  <data name="St_PoolSizeHint" xml:space="preserve">
+    <value>How many copies of the data to keep. Usually 3</value>
+  </data>
+  <data name="St_PoolMinSizeHint" xml:space="preserve">
+    <value>Reads and writes stop when fewer copies are available. Usually 2</value>
+  </data>
+  <data name="St_PoolRisky" xml:space="preserve">
+    <value>You could lose data if a disk fails.</value>
+  </data>
+  <data name="St_PoolRiskyHint" xml:space="preserve">
+    <value>Keep the minimum at 2 or more, and at least half the size.</value>
+  </data>
+  <data name="St_PoolAutoscaleHint" xml:space="preserve">
+    <value>Adjusts the number of PGs to the pool's usage.</value>
+  </data>
+  <data name="St_PoolRuleHint" xml:space="preserve">
+    <value>Decides which OSDs hold the data, such as SSDs only.</value>
+  </data>
+  <data name="St_PoolPgHint" xml:space="preserve">
+    <value>The number of groups the data is split into. Changes by itself when autoscaling is on.</value>
+  </data>
+  <data name="St_PoolMinPgs" xml:space="preserve">
+    <value>Minimum PGs</value>
+  </data>
+  <data name="St_PoolMinPgsHint" xml:space="preserve">
+    <value>Autoscaling does not go below this. Empty: not set</value>
+  </data>
+  <data name="St_PoolRatioHint" xml:space="preserve">
+    <value>How much this pool will use compared to others. Only for autoscaling. Empty: not set</value>
+  </data>
+  <data name="St_PoolTargetSize" xml:space="preserve">
+    <value>Target size (GiB)</value>
+  </data>
+  <data name="St_PoolTargetSizeHint" xml:space="preserve">
+    <value>How much you expect to store. The target ratio takes precedence.</value>
+  </data>
+  <data name="St_PoolRuleDefault" xml:space="preserve">
+    <value>Server default</value>
+  </data>
+  <data name="St_PoolMinPartsHint" xml:space="preserve">
+    <value>Reads and writes stop when fewer parts are available.</value>
+  </data>
+  <data name="St_VolumeChain" xml:space="preserve">
+    <value>Snapshots as volume chain</value>
+  </data>
+  <data name="St_VolumeChainFileHint" xml:space="preserve">
+    <value>Keeps snapshots of qcow2 disks in separate files, so large disks do not pause the VM for long. You can only set this now.</value>
+  </data>
+  <data name="St_VolumeChainLvmHint" xml:space="preserve">
+    <value>Creates VM disks as qcow2 so they can have snapshots. Each snapshot takes as much space as the disk.</value>
+  </data>
+  <data name="St_VolumeChainEditHint" xml:space="preserve">
+    <value>Applies to new disks only. Cannot be turned off while qcow2 disks remain.</value>
+  </data>
+  <data name="St_OwnCeph" xml:space="preserve">
+    <value>This cluster's Ceph</value>
+  </data>
+  <data name="St_MonhostEditHint" xml:space="preserve">
+    <value>Addresses of the external Ceph monitors, separated by spaces</value>
+  </data>
+  <data name="St_EsxiPortHint" xml:space="preserve">
+    <value>Empty: 443</value>
+  </data>
+  <data name="St_CephPool" xml:space="preserve">
+    <value>Ceph pool</value>
+  </data>
+  <data name="St_FileNameHint" xml:space="preserve">
+    <value>Only letters, digits and . _ - are kept; other characters become _.</value>
+  </data>
+  <data name="St_BadExtension" xml:space="preserve">
+    <value>The name must end with {0}.</value>
+  </data>
+  <data name="St_ImgFormat" xml:space="preserve">
+    <value>For an .img image, append its real format. Ubuntu cloud images are .qcow2.</value>
+  </data>
+  <data name="St_ChecksumHint" xml:space="preserve">
+    <value>Paste the value published with the file and the server compares it. MD5, SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512 are told apart by length.</value>
+  </data>
+  <data name="St_BadChecksum" xml:space="preserve">
+    <value>Not a checksum ({0} characters now). It must be 32, 40, 56, 64, 96 or 128 characters of 0-9 and a-f.</value>
+  </data>
+  <data name="St_NoCompression" xml:space="preserve">
+    <value>As downloaded</value>
+  </data>
+  <data name="St_Decompress" xml:space="preserve">
+    <value>Decompress</value>
+  </data>
+  <data name="St_WillDecompress" xml:space="preserve">
+    <value>decompressed after download</value>
+  </data>
+  <data name="St_UrlHint" xml:space="preserve">
+    <value>Query fills in the name and shows the size and type.</value>
+  </data>
+  <data name="St_QueryUrl" xml:space="preserve">
+    <value>Query</value>
+  </data>
+  <data name="St_UnknownSize" xml:space="preserve">
+    <value>size unknown</value>
+  </data>
+  <data name="St_UrlIsWebPage" xml:space="preserve">
+    <value>This looks like a web page. Enter an address that points directly to the file.</value>
+  </data>
+  <data name="St_VerifyCertificate" xml:space="preserve">
+    <value>Verify the server certificate</value>
+  </data>
+  <data name="St_VerifyCertificateHint" xml:space="preserve">
+    <value>Turn off only when a server you trust uses a private certificate. Queries skip the check too.</value>
+  </data>
+  <data name="St_CertificateHelp" xml:space="preserve">
+    <value>If you trust this server, turn off "Verify the server certificate" under Advanced and query again.</value>
+  </data>
+  <data name="St_UrlFailed" xml:space="preserve">
+    <value>Could not check the address: {0}</value>
+  </data>
+  <data name="St_ImportFiles" xml:space="preserve">
+    <value>Guests and disks to import</value>
+  </data>
+  <data name="St_AllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="St_DeleteImport" xml:space="preserve">
+    <value>Delete the import file {0}? This cannot be undone.</value>
+  </data>
+  <data name="St_UploadSize" xml:space="preserve">
+    <value>Size {0}</value>
+  </data>
+  <data name="St_UploadSizeAndFree" xml:space="preserve">
+    <value>Size {0} · {2} free on {1}</value>
+  </data>
+  <data name="St_UploadVia" xml:space="preserve">
+    <value>The connected server receives the file in /var/tmp first, then moves it to the storage.</value>
+  </data>
+  <data name="St_UploadStorageFull" xml:space="preserve">
+    <value>Not enough free space on storage {0}.</value>
+  </data>
+  <data name="St_UploadServerFull" xml:space="preserve">
+    <value>The connected server has only {0} free on its root disk and may not be able to receive the whole file.</value>
+  </data>
+  <data name="St_UploadOverwrite" xml:space="preserve">
+    <value>A file with this name exists. Uploading overwrites it.</value>
+  </data>
+  <data name="St_UploadFinishing" xml:space="preserve">
+    <value>All sent. Waiting for the server to reply.</value>
+  </data>
+  <data name="St_TimeLeft" xml:space="preserve">
+    <value>about {0} left</value>
+  </data>
+  <data name="St_ScanNode" xml:space="preserve">
+    <value>Node to scan</value>
+  </data>
+  <data name="St_ScanHere" xml:space="preserve">
+    <value>Connected node ({0})</value>
+  </data>
+  <data name="St_ScanNodeHint" xml:space="preserve">
+    <value>Picking another node also limits the storage to that node below.</value>
+  </data>
+  <data name="St_Free" xml:space="preserve">
+    <value>Free</value>
+  </data>
+  <data name="St_CephSetupTitle" xml:space="preserve">
+    <value>Set up Ceph - {0}</value>
+  </data>
+  <data name="St_CephSetupAbout" xml:space="preserve">
+    <value>Done once per cluster</value>
+  </data>
+  <data name="St_CephSetupAboutHint" xml:space="preserve">
+    <value>Creates the Ceph configuration (ceph.conf), then the first monitor and manager on this node.</value>
+  </data>
+  <data name="St_CephSetupSizeHint" xml:space="preserve">
+    <value>Default for new pools. Each pool can use its own value.</value>
+  </data>
+  <data name="St_CephSetupNext" xml:space="preserve">
+    <value>Next steps
+1. Install Ceph on the other nodes you want to use.
+2. With three or more nodes, add monitors until there are three.
+3. Turn disks into OSDs on the OSD tab.
+4. Create a pool on the Pools tab to use it as storage.</value>
+  </data>
+  <data name="St_CephSetupNoMonitor" xml:space="preserve">
+    <value>Ceph is configured, but the first monitor could not be created: {0}
+Try again with 'Create monitor'. If you picked the wrong network, run 'Initialize Ceph' again.</value>
+  </data>
+  <data name="St_CephSetupExists" xml:space="preserve">
+    <value>Ceph is already set up in this cluster. Use 'Create monitor' to add a monitor on this node.</value>
+  </data>
+  <data name="St_CephNotSetUp" xml:space="preserve">
+    <value>Ceph is installed but not set up yet. Open Ceph on the node and choose 'Initialize Ceph'.</value>
+  </data>
+  <data name="St_BadNetwork" xml:space="preserve">
+    <value>Enter a network such as 10.10.10.0/24.</value>
+  </data>
+  <data name="St_CephSetupOffer" xml:space="preserve">
+    <value>Ceph is installed.
+Pick a network to create the configuration and the first monitor.</value>
+  </data>
+  <data name="St_CephSetupDenied" xml:space="preserve">
+    <value>Ceph is installed but not set up yet. Setting it up needs the Sys.Modify privilege.</value>
+  </data>
+  <data name="St_CephSetupRunning" xml:space="preserve">
+    <value>Creating the first monitor…</value>
+  </data>
+  <data name="St_CephOutdated" xml:space="preserve">
+    <value>{0} OSD(s) still run the old version. Restart them to switch.</value>
+  </data>
+</root>

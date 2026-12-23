@@ -79,9 +79,6 @@
   <data name="Tables_CephDetail" xml:space="preserve">
     <value>OSD {0}/{1} 작동 · {2} 사용</value>
   </data>
-  <data name="Tables_CephOut" xml:space="preserve">
-    <value>OSD {0}개는 빠져 있음(out)</value>
-  </data>
   <data name="Tables_CephRaw" xml:space="preserve">
     <value>원본 보기</value>
   </data>

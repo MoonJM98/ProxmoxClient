@@ -251,7 +251,8 @@ public sealed class SummaryTab : UserControl
                 Children =
                 {
                     Section("MainWindow_29"),
-                    new UsageGraphBox(timeframe => _api.GetGuestRrdDataAsync(_guest.Node, _guest.Kind, _guest.VmId, timeframe))
+                    new UsageGraphBox(async (timeframe, cf) =>
+                        new UsageHistory(timeframe, await _api.GetGuestRrdDataAsync(_guest.Node, _guest.Kind, _guest.VmId, timeframe, cf)))
                 }
             }
         };

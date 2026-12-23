@@ -29,7 +29,7 @@ internal sealed class WpfAppUi : IAppUi
         return TextViewWindow.ShowModal(owner as Window, title, text);
     }
 
-    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive)
+    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText)
     {
         var answer = ThemedMessageBox.Show(owner as Window ?? Application.Current.MainWindow!, text, title,
             MessageBoxButton.YesNo, MessageBoxImage.Warning);

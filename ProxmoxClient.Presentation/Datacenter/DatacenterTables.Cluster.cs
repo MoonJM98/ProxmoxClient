@@ -19,13 +19,13 @@ internal static partial class DatacenterTables
 
     private static readonly IReadOnlyList<TableColumn> StorageColumns =
     [
-        new() { Key = "storage", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
-        new() { Key = "content", HeaderKey = "Table_Content", Width = 0 },
-        new() { Key = "_target", HeaderKey = "DcStorage_PathTarget", Width = 180 },
+        new() { Key = "storage", HeaderKey = "Table_Name", Width = 100 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = TableFormats.StorageType, Mobile = MobileColumn.Summary },
+        new() { Key = "content", HeaderKey = "Table_Content", Width = 0, Format = TableFormats.StorageContent, Mobile = MobileColumn.Summary },
+        new() { Key = "_target", HeaderKey = "DcStorage_PathTarget", Width = 140 },
         new() { Key = "shared", HeaderKey = "Table_Shared", Width = 60, Format = TableFormats.Flag },
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 140 }
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 90 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> BackupJobColumns =
@@ -84,7 +84,8 @@ internal static partial class DatacenterTables
             : V("thinpool") is { Length: > 0 } thin ? $"{V("vgname")}/{thin}"
             : V("vgname") is { Length: > 0 } vg ? vg
             : V("pool") is { Length: > 0 } pool ? pool
-            : V("target");
+            : V("target") is { Length: > 0 } lun ? lun
+            : V("server");
         return new Dictionary<string, string>(row) { ["_target"] = target };
     }
 

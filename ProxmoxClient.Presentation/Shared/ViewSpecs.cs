@@ -85,6 +85,32 @@ public sealed class CephStatusSpec(Func<Task<string>> loadJson, string hintKey)
     : TextSpec(async () => (await loadJson(), string.Empty), null, hintKey)
 {
     public Func<Task<string>> LoadJson { get; } = loadJson;
+
+    /// <summary>모든 데몬의 버전(cluster/ceph/metadata). WPF 는 보지 않는다.</summary>
+    public Func<Task<string>>? LoadVersions { get; init; }
+
+    /// <summary>경고 하나에 할 수 있는 작업(음소거 등) — 행은 code·message·muted. WPF 는 보지 않는다.</summary>
+    public IReadOnlyList<TableAction> CheckActions { get; init; } = [];
+}
+
+/// <summary>이름과 값의 묶음 — Avalonia 는 카드로, WPF 는 글로 보인다.</summary>
+public sealed class CardsSpec(Func<Task<IReadOnlyList<InfoCard>>> loadCards)
+    : TextSpec(async () => (InfoCard.Text(await loadCards()), string.Empty), null, string.Empty)
+{
+    public Func<Task<IReadOnlyList<InfoCard>>> LoadCards { get; } = loadCards;
+
+    /// <summary>서버가 준 원본을 보는 단추 — 없으면 두지 않는다.</summary>
+    public Func<Task<string>>? Raw { get; init; }
+}
+
+/// <summary>카드 하나 — 제목과 (이름의 리소스 키, 값)들. 값이 빈 줄은 보이지 않는다.</summary>
+public sealed record InfoCard(string TitleKey, IReadOnlyList<(string LabelKey, string Value)> Lines)
+{
+    internal static string Text(IReadOnlyList<InfoCard> cards)
+    {
+        return string.Join("\n\n", cards.Select(card => string.Join('\n', card.Lines.Where(line => line.Value.Length > 0)
+            .Select(line => $"{UiText.T(line.LabelKey)}: {line.Value}").Prepend(UiText.T(card.TitleKey)))));
+    }
 }
 
 /// <summary>탐색 창 왼쪽 목록의 한 항목(앱의 NavTab) — 이름·아이콘, 처음 고를 때 만드는 내용, 쓰는 API 기능.</summary>

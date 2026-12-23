@@ -75,10 +75,12 @@ public static class ConsoleLauncher
     }
 
     /// <summary>노드 셸 — command 가 있으면(upgrade·ceph_install) 로그인 셸 대신 그 명령.</summary>
-    public static Task OpenNodeShellAsync(ProxmoxApiClient api, string node, string? command = null)
+    /// <param name="options">명령의 인자(<see cref="ConsoleTarget.CommandOptions" />).</param>
+    public static Task OpenNodeShellAsync(ProxmoxApiClient api, string node, string? command = null, string? options = null)
     {
         var title = command is null ? L.T("Console_NodeShellTitle", node) : $"{node} · {command}";
-        return AppServices.Navigator.PushAsync(new TerminalViewModel(api, ConsoleTarget.ForNode(node, command), title));
+        return AppServices.Navigator.PushAsync(
+            new TerminalViewModel(api, ConsoleTarget.ForNode(node, command, options), title));
     }
 
     private static string Title(PveResource guest)

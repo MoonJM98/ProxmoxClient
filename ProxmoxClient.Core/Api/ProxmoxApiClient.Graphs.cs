@@ -9,25 +9,26 @@ public sealed partial class ProxmoxApiClient
 {
     /// <summary>
     ///     게스트 시계열 데이터(GET .../rrddata?timeframe=hour|day|week|month|year) — 앱이 직접 그래프로 그린다.
+    ///     cf: 한 점에 모인 값의 평균(AVERAGE)이나 최대(MAX).
     /// </summary>
     [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/rrddata")]
     [Versioning.PveApi("GET", "/nodes/{node}/lxc/{vmid}/rrddata")]
     public async Task<IReadOnlyList<RrdSample>> GetGuestRrdDataAsync(
-        string node, ResourceKind kind, int vmid, string timeframe = "hour", CancellationToken ct = default)
+        string node, ResourceKind kind, int vmid, string timeframe = "hour", string cf = "AVERAGE", CancellationToken ct = default)
     {
         var data = await GetJsonAsync(
             $"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/rrddata"
-            + $"?timeframe={Uri.EscapeDataString(timeframe)}&cf=AVERAGE",
+            + $"?timeframe={Uri.EscapeDataString(timeframe)}&cf={cf}",
             ct).ConfigureAwait(false);
         return ParseRrdSamples(data);
     }
     /// <summary>노드 시계열 데이터(GET nodes/{node}/rrddata).</summary>
     [Versioning.PveApi("GET", "/nodes/{node}/rrddata")]
     public async Task<IReadOnlyList<RrdSample>> GetNodeRrdDataAsync(
-        string node, string timeframe = "hour", CancellationToken ct = default)
+        string node, string timeframe = "hour", string cf = "AVERAGE", CancellationToken ct = default)
     {
         var data = await GetJsonAsync(
-            $"nodes/{Escape(node)}/rrddata?timeframe={Uri.EscapeDataString(timeframe)}&cf=AVERAGE",
+            $"nodes/{Escape(node)}/rrddata?timeframe={Uri.EscapeDataString(timeframe)}&cf={cf}",
             ct).ConfigureAwait(false);
         return ParseRrdSamples(data);
     }

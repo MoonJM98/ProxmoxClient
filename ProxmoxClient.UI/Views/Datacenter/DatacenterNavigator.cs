@@ -76,7 +76,7 @@ public static class DatacenterNavigator
         tabs.GroupKey = "Tables_GroupStorage";
         tabs.Add("storage", "DcTab_Storage", "IconDatabase", true,
             () => DatacenterTables.Storage(api, permissions.Has("Datastore.Allocate")));
-        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api));
+        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api, permissions.CanSysModify));
         tabs.Add("backup", "GuestTab_Backup", "IconSave", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
         tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit,

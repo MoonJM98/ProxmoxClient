@@ -140,7 +140,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ 저장소 추가 때 찾아보기(scan)
 
-    /// <summary>웹 UI 처럼 요청을 받은 노드(localhost)에서 찾는다 — 저장소 추가는 데이터센터 설정이라 노드가 없다.</summary>
+    /// <summary>네트워크 저장소는 웹 UI 처럼 요청을 받은 노드(localhost)에서 찾는다 — 저장소 추가는 데이터센터 설정이라 노드가 없다.</summary>
     private const string ScanNode = "nodes/localhost/scan";
 
     private static string Query(params (string Key, string? Value)[] pairs)
@@ -178,30 +178,30 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     /// <summary>iSCSI 포털의 타깃 — target·portal.</summary>
     [PveApi("GET", "/nodes/{node}/scan/iscsi")]
-    public Task<IReadOnlyList<Row>> ScanIscsiAsync(string portal, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanIscsiAsync(string node, string portal, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/iscsi{Query(("portal", portal))}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/iscsi{Query(("portal", portal))}", ct);
     }
 
-    /// <summary>이 노드의 LVM 볼륨 그룹 — vg·size·free.</summary>
+    /// <summary>노드의 LVM 볼륨 그룹 — vg·size·free.</summary>
     [PveApi("GET", "/nodes/{node}/scan/lvm")]
-    public Task<IReadOnlyList<Row>> ScanLvmAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanLvmAsync(string node, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/lvm", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/lvm", ct);
     }
 
-    /// <summary>볼륨 그룹 안의 씬 풀 — lv.</summary>
+    /// <summary>볼륨 그룹 안의 씬 풀 — lv·lv_size.</summary>
     [PveApi("GET", "/nodes/{node}/scan/lvmthin")]
-    public Task<IReadOnlyList<Row>> ScanLvmThinAsync(string vg, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanLvmThinAsync(string node, string vg, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/lvmthin{Query(("vg", vg))}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/lvmthin{Query(("vg", vg))}", ct);
     }
 
-    /// <summary>이 노드의 ZFS 풀·데이터셋 — pool.</summary>
+    /// <summary>노드의 ZFS 풀·데이터셋 — pool·size(쓸 수 있는 크기).</summary>
     [PveApi("GET", "/nodes/{node}/scan/zfs")]
-    public Task<IReadOnlyList<Row>> ScanZfsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanZfsAsync(string node, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/zfs", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/zfs", ct);
     }
 
     // ------------------------------------------------------------ 백업 정리(prune)
@@ -229,11 +229,12 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     /// <summary>URL 의 파일 이름·크기·형식(7.1+) — filename·size·mimetype. URL 에서 받기 창이 이름을 채운다.</summary>
     [PveApi("GET", "/nodes/{node}/query-url-metadata", Since = "7.1")]
-    public async Task<Row> QueryUrlMetadataAsync(string node, string url, CancellationToken ct = default)
+    public async Task<Row> QueryUrlMetadataAsync(string node, string url, bool verifyCertificate = true,
+        CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetObjectAsync($"nodes/{Seg(node)}/query-url-metadata{Query(("url", url))}", ct)
-            .ConfigureAwait(false);
+        var query = Query(("url", url), ("verify-certificates", verifyCertificate ? null : "0"));
+        return await Api.GetObjectAsync($"nodes/{Seg(node)}/query-url-metadata{query}", ct).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------ PBS 백업 속 파일 복원
@@ -289,14 +290,17 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
         return text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    /// <summary>저장소 사용량 시계열 — time·used·total(바이트). timeframe: hour·day·week·month·year.</summary>
+    /// <summary>
+    ///     저장소 사용량 시계열 — time·used·total(바이트). timeframe: hour·day·week·month·year,
+    ///     cf: 한 점에 모인 값의 평균(AVERAGE)이나 최대(MAX).
+    /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/rrddata")]
     public Task<IReadOnlyList<Row>> RrdDataAsync(string node, string storage, string timeframe,
-        CancellationToken ct = default)
+        string cf = "AVERAGE", CancellationToken ct = default)
     {
         if (timeframe is not ("hour" or "day" or "week" or "month" or "year"))
             throw new ArgumentOutOfRangeException(nameof(timeframe), timeframe, null);
-        return Api.GetTableAsync($"{S(node, storage)}/rrddata?timeframe={timeframe}&cf=AVERAGE", ct);
+        return Api.GetTableAsync($"{S(node, storage)}/rrddata?timeframe={timeframe}&cf={cf}", ct);
     }
 
     /// <summary>

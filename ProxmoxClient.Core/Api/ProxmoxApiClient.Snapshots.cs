@@ -97,6 +97,16 @@ public sealed partial class ProxmoxApiClient
         var path = $"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot/{Escape(name)}/config";
         return PutActionAsync(path, new Dictionary<string, string> { ["description"] = description }, ct);
     }
+
+    /// <summary>스냅숏을 찍은 때의 게스트 설정(GET .../snapshot/{name}/config).</summary>
+    [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/config")]
+    [Versioning.PveApi("GET", "/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/config")]
+    public Task<IReadOnlyDictionary<string, string>> GetSnapshotConfigAsync(string node, ResourceKind kind, int vmid,
+        string name, CancellationToken ct = default)
+    {
+        return GetObjectAsync($"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot/{Escape(name)}/config", ct);
+    }
+
     private static PveSnapshot MapSnapshot(SnapshotDto dto)
     {
         return new PveSnapshot

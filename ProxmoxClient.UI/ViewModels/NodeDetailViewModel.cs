@@ -48,7 +48,8 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
     private Task OpenGraph()
     {
         return AppServices.Navigator.PushViewAsync($"{Node.Node} · {L.T("Phone_UsageGraph")}",
-            new UsageGraphView(timeframe => Session.Api.GetNodeRrdDataAsync(Node.Node, timeframe)));
+            new UsageGraphView(async (timeframe, cf) =>
+                new UsageHistory(timeframe, await Session.Api.GetNodeRrdDataAsync(Node.Node, timeframe, cf))));
     }
 
     [ObservableProperty] public partial PveNodeStatus? Status { get; private set; }

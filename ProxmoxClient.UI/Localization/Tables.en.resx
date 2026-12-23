@@ -79,9 +79,6 @@
   <data name="Tables_CephDetail" xml:space="preserve">
     <value>OSD {0}/{1} up · {2} used</value>
   </data>
-  <data name="Tables_CephOut" xml:space="preserve">
-    <value>OSDs out: {0}</value>
-  </data>
   <data name="Tables_CephRaw" xml:space="preserve">
     <value>View raw data</value>
   </data>

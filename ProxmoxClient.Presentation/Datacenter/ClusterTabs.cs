@@ -232,8 +232,9 @@ internal static class ClusterTabs
 
     // ------------------------------------------------------------ Ceph
 
-    /// <summary>Ceph 상태(읽기 전용) — 설치·OSD·풀 관리는 노드의 Ceph 화면에서 한다.</summary>
-    public static CephStatusSpec CephStatus(ProxmoxApiClient api)
+    /// <summary>Ceph 상태 — 설치·OSD·풀 관리는 노드의 Ceph 화면에서 한다.</summary>
+    /// <param name="canEdit">경고를 음소거할 수 있는가.</param>
+    public static CephStatusSpec CephStatus(ProxmoxApiClient api, bool canEdit = false)
     {
         // Ceph 가 없는 클러스터(대부분)는 서버가 HTTP 500 "binary not installed: /usr/bin/ceph-mon" 을 준다(실제 PVE 9 로 확인) —
         // 오류 대신 설치 안내를 본문으로
@@ -247,6 +248,13 @@ internal static class ClusterTabs
             {
                 return UiText.T("DcCeph_NotInstalled");
             }
-        }, "DcCeph_Hint");
+            catch (ProxmoxApiException ex) when (Node.CephTabs.IsNotSetUp(ex))
+            {
+                return UiText.T("St_CephNotSetUp");
+            }
+        }, "DcCeph_Hint")
+        {
+            LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(), CheckActions = canEdit ? Node.CephMaintenance.CheckActions(api) : []
+        };
     }
 }

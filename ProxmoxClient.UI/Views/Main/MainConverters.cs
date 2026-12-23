@@ -77,12 +77,12 @@ public static class MainConv
         values is [true, long used, long total] ? UsageBar.Of(used, total) : UsageBar.Empty);
 
     /// <summary>스토리지 유형(lvmthin) → 이름.</summary>
-    public static readonly IValueConverter StorageTypeName = new FuncValueConverter<string?, string>(type =>
-        StorageType.All.FirstOrDefault(t => t.Type == type) is { } known ? L.T(known.LabelKey) : type ?? string.Empty);
+    public static readonly IValueConverter StorageTypeName =
+        new FuncValueConverter<string?, string>(type => TableFormats.StorageType(type ?? string.Empty));
 
     /// <summary>담는 콘텐츠(backup,iso) → "VZDump 백업, ISO 이미지".</summary>
-    public static readonly IValueConverter StorageContent = new FuncValueConverter<string?, string>(content =>
-        string.Join(", ", (content ?? string.Empty).Split(',').Select(c => L.T(StorageActions.ContentLabel(c)))));
+    public static readonly IValueConverter StorageContent =
+        new FuncValueConverter<string?, string>(content => TableFormats.StorageContent(content ?? string.Empty));
 
     /// <summary>개수 → "25개".</summary>
     public static readonly IValueConverter Count = new FuncValueConverter<int, string>(count => L.T("Main2_Count", count));

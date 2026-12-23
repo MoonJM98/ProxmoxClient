@@ -20,17 +20,29 @@ internal static class OciPullAction
             Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("OciPull_Action"),
             [
                 new FormField { Key = "repository", LabelKey = "OciPull_Repository", Required = true, Trim = true,
-                    Hint = UiText.T("OciPull_RepositoryHint") },
+                    Hint = UiText.T("OciPull_RepositoryHint"),
+                    Check = text => text.Contains('@') ? UiText.T("St_OciDigest") : null },
                 new FormField { Key = "tag", LabelKey = "OciPull_Tag", Trim = true, Hint = UiText.T("OciPull_TagHint"),
                     Suggest = values => TagsAsync(api, node, values) },
                 new FormField { Key = "filename", LabelKey = "OciPull_FileName", Trim = true,
                     Hint = UiText.T("OciPull_FileNameHint") }
-            ], values =>
-            {
-                var tag = values["tag"].Length > 0 ? values["tag"] : "latest";
-                return api.Storage.OciPullAsync(node, storage, $"{values["repository"]}:{tag}", values["filename"]);
-            }, "OciPull_Done")
+            ], values => api.Storage.OciPullAsync(node, storage, Reference(values["repository"], values["tag"]), values["filename"]),
+                "OciPull_Done")
         };
+    }
+
+    /// <summary>보낼 이름:태그 — 태그 칸이 비면 이름에 붙여 넣은 태그를, 그것도 없으면 latest.</summary>
+    internal static string Reference(string image, string tag)
+    {
+        var (name, pasted) = Split(image);
+        return $"{name}:{(tag.Length > 0 ? tag : pasted.Length > 0 ? pasted : "latest")}";
+    }
+
+    /// <summary>마지막 '/' 앞의 ':' 는 태그가 아니라 서버의 포트다(localhost:5000/app).</summary>
+    private static (string Name, string Tag) Split(string image)
+    {
+        var colon = image.IndexOf(':', image.LastIndexOf('/') + 1);
+        return colon < 0 ? (image, string.Empty) : (image[..colon], image[(colon + 1)..]);
     }
 
     private static async Task<IReadOnlyList<(string, string)>> TagsAsync(ProxmoxApiClient api, string node,
@@ -40,6 +52,6 @@ internal static class OciPullAction
         if (repository.Length == 0)
             throw new InvalidOperationException(UiText.T("StorageScan_NeedField", UiText.T("OciPull_Repository")));
 
-        return (await api.Storage.OciTagsAsync(node, repository)).Select(tag => (tag, string.Empty)).ToList();
+        return (await api.Storage.OciTagsAsync(node, Split(repository).Name)).Select(tag => (tag, string.Empty)).ToList();
     }
 }

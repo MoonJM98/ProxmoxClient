@@ -3510,12 +3510,6 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   <data name="StorageWindow_Title" xml:space="preserve">
     <value>Storage {0} ({1})</value>
   </data>
-  <data name="StorageSummary_Hint" xml:space="preserve">
-    <value>Storage status and usage.</value>
-  </data>
-  <data name="StorageSummary_Active" xml:space="preserve">
-    <value>Active</value>
-  </data>
   <data name="StorageSummary_Total" xml:space="preserve">
     <value>Total</value>
   </data>
@@ -3541,46 +3535,13 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Container templates. Use 'Templates' to download ones provided by Proxmox.</value>
   </data>
   <data name="StorageContent_ImagesHint" xml:space="preserve">
-    <value>Guest disk images. The server refuses to delete disks still used by a guest.</value>
+    <value>VM disks and CT volumes. 'No guest' means the guest was removed or you are not allowed to see it.</value>
   </data>
   <data name="StorageContent_Deleted" xml:space="preserve">
     <value>Deleted.</value>
   </data>
   <data name="StorageUpload_Button" xml:space="preserve">
     <value>Upload</value>
-  </data>
-  <data name="StorageUpload_ChecksumBoth" xml:space="preserve">
-    <value>Enter both the checksum and the algorithm.</value>
-  </data>
-  <data name="StorageUpload_NoChecksum" xml:space="preserve">
-    <value>Don't verify</value>
-  </data>
-  <data name="StorageUpload_ChecksumHint" xml:space="preserve">
-    <value>Hex value; the server verifies it after receiving and discards the file on mismatch.</value>
-  </data>
-  <data name="StorageUpload_Checksum" xml:space="preserve">
-    <value>Checksum</value>
-  </data>
-  <data name="StorageUpload_ChecksumAlgorithm" xml:space="preserve">
-    <value>Checksum algorithm</value>
-  </data>
-  <data name="StorageUpload_BadTemplateExt" xml:space="preserve">
-    <value>Only .tar, .tar.gz, .tar.xz, .tar.zst or .tar.bz2 files can be uploaded as CT templates: {0}</value>
-  </data>
-  <data name="StorageUpload_BadIsoExt" xml:space="preserve">
-    <value>Only .iso or .img files can be uploaded as ISO images: {0}</value>
-  </data>
-  <data name="StorageUpload_Title" xml:space="preserve">
-    <value>Uploading</value>
-  </data>
-  <data name="StorageUpload_Percent" xml:space="preserve">
-    <value>{0:F0}%</value>
-  </data>
-  <data name="StorageUpload_IsoFilter" xml:space="preserve">
-    <value>ISO images (*.iso;*.img)|*.iso;*.img|All files (*.*)|*.*</value>
-  </data>
-  <data name="StorageUpload_TemplateFilter" xml:space="preserve">
-    <value>CT templates (*.tar.gz;*.tar.xz;*.tar.zst)|*.tar.gz;*.tar.xz;*.tar.zst|All files (*.*)|*.*</value>
   </data>
   <data name="StorageUpload_Done" xml:space="preserve">
     <value>File uploaded.</value>
@@ -3596,12 +3557,6 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   </data>
   <data name="StorageDownload_FileName" xml:space="preserve">
     <value>File name</value>
-  </data>
-  <data name="StorageDownload_ChecksumAlgorithm" xml:space="preserve">
-    <value>Checksum algorithm</value>
-  </data>
-  <data name="StorageDownload_NoChecksum" xml:space="preserve">
-    <value>(None)</value>
   </data>
   <data name="StorageDownload_Checksum" xml:space="preserve">
     <value>Checksum</value>
@@ -4018,9 +3973,6 @@ Continue?</value>
   <data name="CephFlags_Title" xml:space="preserve">
     <value>Change Ceph flags</value>
   </data>
-  <data name="CephFlags_ChangeHint" xml:space="preserve">
-    <value>Checked flags are set, the rest are unset.</value>
-  </data>
   <data name="CephFlags_Changed" xml:space="preserve">
     <value>Ceph flags changed.</value>
   </data>
@@ -4032,9 +3984,6 @@ Continue?</value>
   </data>
   <data name="CephPool_Updated" xml:space="preserve">
     <value>Pool settings changed.</value>
-  </data>
-  <data name="CephPool_BadNumber" xml:space="preserve">
-    <value>Invalid value for '{0}'.</value>
   </data>
   <data name="NodeApt_Versions" xml:space="preserve">
     <value>Package versions</value>
@@ -4179,9 +4128,6 @@ HA will recover guests again if a node fails.</value>
   <data name="DcSdn_IpamStatusPveOnly" xml:space="preserve">
     <value>Allocations are only available for the PVE IPAM.</value>
   </data>
-  <data name="StorageDownload_FileNameHint" xml:space="preserve">
-    <value>Open the list to take the file name from the URL.</value>
-  </data>
   <data name="DcHa_ManagerStatus" xml:space="preserve">
     <value>Manager status</value>
   </data>
@@ -4217,12 +4163,6 @@ HA will recover guests again if a node fails.</value>
   </data>
   <data name="CephPool_StatusTitle" xml:space="preserve">
     <value>Pool {0} status</value>
-  </data>
-  <data name="CephOsd_LvInfo" xml:space="preserve">
-    <value>Volume info</value>
-  </data>
-  <data name="CephOsd_LvInfoTitle" xml:space="preserve">
-    <value>{0} volume info</value>
   </data>
   <data name="HwEd_MdevPickDevice" xml:space="preserve">
     <value>Pick the PCI device (or mapping) first.</value>
@@ -4312,7 +4252,7 @@ HA will recover guests again if a node fails.</value>
     <value>Set noout while restarting</value>
   </data>
   <data name="CephRestart_OnlyOutdated" xml:space="preserve">
-    <value>Only outdated daemons</value>
+    <value>Only OSDs still on the old version</value>
   </data>
   <data name="CephRestart_DryRun" xml:space="preserve">
     <value>Dry run</value>
@@ -4461,23 +4401,20 @@ HA will recover guests again if a node fails.</value>
   <data name="CephRestart_Timeout" xml:space="preserve">
     <value>Wait per daemon (s)</value>
   </data>
-  <data name="CephRestart_TimeoutHint" xml:space="preserve">
-    <value>Empty uses the server default</value>
-  </data>
   <data name="OciPull_Action" xml:space="preserve">
     <value>Pull OCI image</value>
   </data>
   <data name="OciPull_Repository" xml:space="preserve">
-    <value>Repository</value>
+    <value>Image name</value>
   </data>
   <data name="OciPull_RepositoryHint" xml:space="preserve">
-    <value>E.g. docker.io/library/alpine</value>
+    <value>Example: docker.io/library/alpine, nginx:1.27</value>
   </data>
   <data name="OciPull_Tag" xml:space="preserve">
     <value>Tag</value>
   </data>
   <data name="OciPull_TagHint" xml:space="preserve">
-    <value>Open the list to list the repository's tags. Empty means latest.</value>
+    <value>Open the list to load the available tags. Empty uses latest.</value>
   </data>
   <data name="OciPull_FileName" xml:space="preserve">
     <value>File name</value>
@@ -4488,13 +4425,6 @@ HA will recover guests again if a node fails.</value>
   <data name="OciPull_Done" xml:space="preserve">
     <value>OCI image pulled.</value>
   </data>
-  <data name="CephSafety_Unsafe" xml:space="preserve">
-    <value>Stopping or destroying {0} now may not be safe.
-
-{1}
-
-Continue anyway?</value>
-  </data>
   <data name="CephInit_Action" xml:space="preserve">
     <value>Initialize Ceph</value>
   </data>
@@ -4502,16 +4432,16 @@ Continue anyway?</value>
     <value>Public network</value>
   </data>
   <data name="CephInit_NetworkHint" xml:space="preserve">
-    <value>E.g. 10.10.10.0/24 - empty uses the node's default</value>
+    <value>Carries monitor traffic and the guests' disk traffic. Use the magnifier to pick one of this node's networks, or type it (e.g. 10.10.10.0/24).</value>
   </data>
   <data name="CephInit_ClusterNetwork" xml:space="preserve">
     <value>Cluster network</value>
   </data>
   <data name="CephInit_ClusterNetworkHint" xml:space="preserve">
-    <value>Optional network for OSD replication</value>
+    <value>Used only for replication between OSDs. Leave empty to share the public network.</value>
   </data>
   <data name="CephInit_Done" xml:space="preserve">
-    <value>Created the Ceph configuration (ceph.conf).</value>
+    <value>Set up Ceph and created the first monitor.</value>
   </data>
   <data name="DcSdn_VnetFirewallTitle" xml:space="preserve">
     <value>VNet {0} firewall</value>
@@ -4672,20 +4602,8 @@ Continue anyway?</value>
   <data name="GuestAgent_info" xml:space="preserve">
     <value>Agent info</value>
   </data>
-  <data name="StorageGraph_Tab" xml:space="preserve">
-    <value>Usage graph</value>
-  </data>
-  <data name="StorageGraph_Hint" xml:space="preserve">
-    <value>Storage usage over time.</value>
-  </data>
-  <data name="StorageGraph_Usage" xml:space="preserve">
-    <value>Usage</value>
-  </data>
   <data name="StorageGraph_Loading" xml:space="preserve">
     <value>Loading…</value>
-  </data>
-  <data name="StorageGraph_Failed" xml:space="preserve">
-    <value>Couldn't load the graph: {0}</value>
   </data>
   <data name="StorageGraph_NoData" xml:space="preserve">
     <value>No data recorded yet.</value>
@@ -5203,7 +5121,7 @@ Overwrite them?</value>
     <value>Ceph is not installed on this node. Use 'Install Ceph' on the Monitor tab to install it (requires root).</value>
   </data>
   <data name="CephTab_StatusHint" xml:space="preserve">
-    <value>Ceph cluster status (read-only).</value>
+    <value>Ceph cluster status. Select a warning to see its details.</value>
   </data>
   <data name="CephTab_Config" xml:space="preserve">
     <value>Configuration</value>
@@ -5221,13 +5139,13 @@ Overwrite them?</value>
     <value>OSD</value>
   </data>
   <data name="CephTab_OsdHint" xml:space="preserve">
-    <value>Ceph OSDs. Marking one out moves its data to other OSDs.</value>
+    <value>Taking an OSD out moves its data to the others. Only an OSD that is out and stopped can be deleted.</value>
   </data>
   <data name="CephTab_Pools" xml:space="preserve">
     <value>Pools</value>
   </data>
   <data name="CephTab_PoolsHint" xml:space="preserve">
-    <value>Ceph pools.</value>
+    <value>A size/min of 3/2 keeps three copies and keeps working while two are available.</value>
   </data>
   <data name="CephTab_LogHint" xml:space="preserve">
     <value>Ceph log (last 500 lines).</value>

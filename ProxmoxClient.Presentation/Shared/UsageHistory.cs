@@ -17,15 +17,43 @@ public sealed record UsageLine(string Name, IReadOnlyList<double?> Values, bool 
 /// <summary>사용량 그래프 한 장 — 단위가 같은 선만 담아 축은 하나다.</summary>
 public sealed record UsageGraph(string Title, GraphValueUnit Unit, IReadOnlyList<UsageLine> Lines);
 
-/// <summary>한 기간의 사용량 기록(rrddata) — CPU · 메모리 · 네트워크 · 디스크 그래프로 나눈다.</summary>
+/// <summary>한 기간의 사용량 기록(rrddata) — 단위마다 그래프 한 장으로 나눈다.</summary>
 public sealed class UsageHistory
 {
+    /// <summary>게스트·노드 — CPU · 메모리 · 네트워크 · 디스크.</summary>
     public UsageHistory(string timeframe, IReadOnlyList<RrdSample> samples)
+        : this(timeframe, samples.Select(s => s.TimeUnix), MachineGraphs(samples))
     {
-        UsageLine Line(string name, Func<RrdSample, double?> value, bool isLimit = false) =>
-            new(name, samples.Select(value).ToList(), isLimit);
+    }
 
-        UsageGraph[] graphs =
+    /// <summary>저장소 — 쓴 용량과 전체 용량.</summary>
+    /// <param name="rows">time·used·total(바이트)</param>
+    public UsageHistory(string timeframe, IReadOnlyList<IReadOnlyDictionary<string, string>> rows)
+        : this(timeframe, rows.Select(row => (long)(Number(row, "time") ?? 0)),
+        [
+            new UsageGraph(UiText.T("St_CapacityHistory"), GraphValueUnit.Bytes,
+            [
+                new UsageLine(UiText.T("Gs_GraphUsed"), rows.Select(row => Number(row, "used")).ToList()),
+                new UsageLine(UiText.T("Gs_GraphTotal"), rows.Select(row => Number(row, "total")).ToList(), IsLimit: true)
+            ])
+        ])
+    {
+    }
+
+    private UsageHistory(string timeframe, IEnumerable<long> unixTimes, IEnumerable<UsageGraph> graphs)
+    {
+        Graphs = graphs.Where(graph => graph.Lines.Any(line => line.Values.Any(value => value is not null))).ToList();
+        Times = unixTimes.Select(time => time > 0 ? DateTimeOffset.FromUnixTimeSeconds(time).LocalDateTime : (DateTime?)null).ToList();
+        var known = Times.OfType<DateTime>().ToList();
+        var format = timeframe switch { "hour" or "day" => "HH:mm", "year" => "yy/MM", _ => "MM/dd" };
+        TimeLabels = known.Count < 2
+            ? []
+            : new[] { known[0], known[known.Count / 2], known[^1] }.Select(t => t.ToString(format, CultureInfo.InvariantCulture)).ToList();
+    }
+
+    private static UsageGraph[] MachineGraphs(IReadOnlyList<RrdSample> samples)
+    {
+        return
         [
             new("CPU", GraphValueUnit.Percent, [Line("CPU", s => s.Cpu * 100)]),
             new(UiText.T("MainWindow_19"), GraphValueUnit.Bytes,
@@ -39,15 +67,14 @@ public sealed class UsageHistory
             new(UiText.T("Graph_DiskIo"), GraphValueUnit.BytesPerSecond,
                 [Line(UiText.T("Gs_GraphRead"), s => s.DiskRead), Line(UiText.T("Gs_GraphWritten"), s => s.DiskWrite)])
         ];
-        Graphs = graphs.Where(graph => graph.Lines.Any(line => line.Values.Any(value => value is not null))).ToList();
 
-        Times = samples.Select(s => s.TimeUnix > 0 ? DateTimeOffset.FromUnixTimeSeconds(s.TimeUnix).LocalDateTime : (DateTime?)null)
-            .ToList();
-        var known = Times.OfType<DateTime>().ToList();
-        var format = timeframe switch { "hour" or "day" => "HH:mm", "year" => "yy/MM", _ => "MM/dd" };
-        TimeLabels = known.Count < 2
-            ? []
-            : new[] { known[0], known[known.Count / 2], known[^1] }.Select(t => t.ToString(format, CultureInfo.InvariantCulture)).ToList();
+        UsageLine Line(string name, Func<RrdSample, double?> value, bool isLimit = false) =>
+            new(name, samples.Select(value).ToList(), isLimit);
+    }
+
+    private static double? Number(IReadOnlyDictionary<string, string> row, string key)
+    {
+        return double.TryParse(row.GetValueOrDefault(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
     /// <summary>값이 있는 그래프만 — 노드에는 디스크 IO 가 없다.</summary>

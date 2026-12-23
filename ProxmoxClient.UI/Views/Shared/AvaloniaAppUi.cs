@@ -58,10 +58,20 @@ internal sealed class AvaloniaAppUi : IAppUi
         return Datacenter.TokenSecretView.ShowAsync(tokenId, secret);
     }
 
-    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive)
+    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText)
     {
         // WPF 의 Yes/No 경고 창과 같다 — 확인해야 진행한다
-        return Ask.ConfirmAsync(text, title, destructive);
+        return AppServices.Dialogs.ConfirmAsync(title, text, confirmText, destructive);
+    }
+
+    public Task AlertAsync(object? owner, string text, string title)
+    {
+        return AppServices.Dialogs.AlertAsync(title, text);
+    }
+
+    public IDisposable? ShowBusy(string text)
+    {
+        return AppServices.Dialogs.ShowBusy(text);
     }
 
     public Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
@@ -115,7 +125,8 @@ public static class ViewSpecs
         return spec switch
         {
             TableSpec t => Build(t),
-            CephStatusSpec c => new Datacenter.CephStatusTab(c.LoadJson, c.HintKey),
+            CephStatusSpec c => new Datacenter.CephStatusTab(c),
+            CardsSpec c => new CardsView(c),
             TextSpec { LogName: { } name } t => new LogTab(async () => (await t.Load()).Text.Split('\n'), t.HintKey, name),
             TextSpec { TopAligned: true } t => NodeUi.TopAligned(new TextEditTab(t.Load, t.Save, t.HintKey)),
             TextSpec t => new TextEditTab(t.Load, t.Save, t.HintKey),

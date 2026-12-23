@@ -436,7 +436,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Download</value>
   </data>
   <data name="TaskType_imgcopy" xml:space="preserve">
-    <value>Copy disk</value>
+    <value>Copy data</value>
   </data>
   <data name="TaskType_move_volume" xml:space="preserve">
     <value>Move volume</value>
@@ -599,9 +599,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Terminal_ConfirmUpgrade" xml:space="preserve">
     <value>This starts a package upgrade (apt dist-upgrade) in the shell of node {0}. It changes the system — continue?</value>
-  </data>
-  <data name="Terminal_ConfirmCephInstall" xml:space="preserve">
-    <value>This starts the Ceph installer (pveceph install) in the shell of node {0}. It changes the system — continue?</value>
   </data>
   <data name="Session_ExpiredTitle" xml:space="preserve">
     <value>Session expired</value>

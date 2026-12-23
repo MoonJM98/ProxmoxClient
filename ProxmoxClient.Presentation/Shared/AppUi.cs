@@ -59,7 +59,21 @@ public interface IAppUi
     }
 
     /// <summary>경고 예/아니오 확인 — 예면 true. destructive 면 Avalonia 는 확인 단추를 위험 표시(빨강)로 한다.</summary>
-    Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive);
+    /// <param name="confirmText">확인 단추의 글(예: 게스트 열기) — WPF 는 보지 않는다.</param>
+    Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText);
+
+    /// <summary>알림 — 읽고 닫는다. WPF 는 글 보기 창이다.</summary>
+    Task AlertAsync(object? owner, string text, string title)
+    {
+        ShowText(owner, title, text);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>기다리는 동안 하는 일을 보인다 — Dispose 하면 사라진다. WPF 는 보이지 않는다.</summary>
+    IDisposable? ShowBusy(string text)
+    {
+        return null;
+    }
 
     /// <summary>서버 작업이 끝날 때까지 기다린다 — Avalonia 는 결과를 알리는 쪽(TaskTracker)과 함께 기다린다.</summary>
     Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
@@ -131,9 +145,20 @@ public static class AppUi
         return Current.ShowTokenSecretAsync(owner, tokenId, secret);
     }
 
-    public static Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive = false)
+    public static Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive = false,
+        string? confirmText = null)
     {
-        return Current.ConfirmAsync(owner, text, title, destructive);
+        return Current.ConfirmAsync(owner, text, title, destructive, confirmText);
+    }
+
+    public static Task AlertAsync(object? owner, string text, string title)
+    {
+        return Current.AlertAsync(owner, text, title);
+    }
+
+    public static IDisposable? ShowBusy(string text)
+    {
+        return Current.ShowBusy(text);
     }
 
     public static Task<bool> ShowTaskLogAsync(object? owner, ProxmoxApiClient api, string upid)

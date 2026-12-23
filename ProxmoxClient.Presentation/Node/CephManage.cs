@@ -28,31 +28,6 @@ internal static class CephManage
         new() { Key = "data_pool", HeaderKey = "CephTab_DataPool", Width = 0 }
     ];
 
-    /// <summary>
-    ///     Ceph 첫 설정 — 설치 뒤 처음 한 번, 공용·클러스터 네트워크와 복제 수를 정해 ceph.conf 를 만든다(웹 UI 설치
-    ///     마법사의 설정 단계).
-    /// </summary>
-    public static TableAction Init(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephInit_Action", IconKey = "IconSettings",
-            Run = (_, owner) => SubmitAsync(owner, "CephInit_Action",
-            [
-                new FormField { Key = "network", LabelKey = "CephInit_Network", Trim = true,
-                    Hint = UiText.T("CephInit_NetworkHint") },
-                new FormField { Key = "cluster-network", LabelKey = "CephInit_ClusterNetwork", Trim = true,
-                    Advanced = true, Hint = UiText.T("CephInit_ClusterNetworkHint") },
-                new FormField { Key = "size", LabelKey = "CephTab_Size", Initial = "3", Trim = true },
-                new FormField { Key = "min_size", LabelKey = "CephTab_MinSize", Initial = "2", Trim = true }
-            ], async values =>
-            {
-                await api.Ceph.InitAsync(node, NonEmpty(values));
-                return string.Empty;
-            }, "CephInit_Done")
-        };
-    }
-
     public static IReadOnlyList<TableAction> OsdLifecycle(ProxmoxApiClient api, string node)
     {
         return
@@ -65,6 +40,7 @@ internal static class CephManage
             new TableAction
             {
                 LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                AppliesTo = row => !CephOsds.IsUp(row) && !CephOsds.IsIn(row), BlockedKey = "St_OsdDeleteBlocked", // 서버도 거절한다
                 Run = async (row, owner) =>
                 {
                     var osd = row!;
@@ -116,8 +92,6 @@ internal static class CephManage
             ServiceColumns, hintKey, canEdit
             ?
             [
-                ..extra ?? [],
-                ..CephExtras.DaemonControls(api, node, row => $"{kind}.{Value(row, "name")}"),
                 new TableAction
                 {
                     LabelKey = kind == "mon" ? "CephTab_CreateMon" : "CephTab_CreateMgr", IconKey = "IconPlus",
@@ -125,14 +99,17 @@ internal static class CephManage
                     Run = async (_, _) => await RunTaskAsync(api,
                         api.Ceph.CreateServiceAsync(node, kind), "CephTab_ServiceCreated")
                 },
+                ..extra ?? [],
+                ..CephExtras.DaemonControls(api, node, row => $"{kind}.{Value(row, "name")}"),
                 new TableAction
                 {
                     LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                    Run = (row, owner) =>
+                    Run = async (row, owner) =>
                     {
                         var name = Value(row!, "name");
                         var host = HostOf(row!, node);
-                        return SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
+                        if (!await CephExtras.ConfirmSafeAsync(api, host, $"{kind}.{name}", "destroy", owner)) return null;
+                        return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
                             [TypeToConfirmField()],
                             _ => api.Ceph.DeleteServiceAsync(host, kind, name),
                             "CephTab_ServiceDeleted", TypedMatches(name));

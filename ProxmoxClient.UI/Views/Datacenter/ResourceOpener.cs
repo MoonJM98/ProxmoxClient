@@ -40,16 +40,20 @@ internal static class ResourceOpener
         }
     }
 
+    /// <param name="tab">처음 보일 탭 — 휴대폰은 상세 화면에서 고른다.</param>
+    public static void Open(ServerSession session, PveResource guest, string? tab = null)
+    {
+        if (PlatformInfo.IsDesktop) GuestNavigator.Create(session, guest, tab).Show();
+        else _ = AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
+    }
+
     /// <param name="target">게스트(<see cref="PveResource" />)·<see cref="PveNode" />·<see cref="PveStorage" />.</param>
     public static void Open(ServerSession session, ClusterOverview overview, object? target)
     {
         switch (target)
         {
-            case PveResource guest when PlatformInfo.IsDesktop:
-                GuestNavigator.Create(session, guest).Show();
-                break;
             case PveResource guest:
-                _ = AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
+                Open(session, guest);
                 break;
             case PveNode node when PlatformInfo.IsDesktop:
                 NodeNavigator.Create(session, node.Node, "summary").Show(); // 상태를 보러 온 것이다
@@ -59,8 +63,7 @@ internal static class ResourceOpener
                     overview.Guests.Where(g => g.Node == node.Node).ToList()));
                 break;
             case PveStorage storage:
-                StorageNavigator.Create(session.Api, storage.Node, storage.Storage, storage.Content,
-                    session.Permissions, storage.PluginType is { Length: > 0 } type ? type : null).Show();
+                StorageNavigator.Create(session, storage).Show();
                 break;
             default:
                 AppServices.Dialogs.Toast(L.T("Main2_NothingToOpen")); // SDN 이거나 그 사이 지워졌다

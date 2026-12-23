@@ -53,8 +53,8 @@ public interface IAppParts
     /// </summary>
     string? ResizeSize(string text, int maxGib);
 
-    /// <summary>저장소 사용량 그래프 탭 — 그래프 컨트롤이 앱마다 다르다.</summary>
-    ViewSpec StorageGraph(ProxmoxApiClient api, string node, string storage);
+    /// <summary>저장소 요약 탭 — Avalonia 는 상태와 그래프를 한 화면에, WPF 는 표와 그래프 두 탭으로.</summary>
+    IReadOnlyList<NavTabSpec> StorageSummary(ProxmoxApiClient api, string node, string storage);
 
     /// <summary>PBS 백업 속 파일 복원 단추 — 파일 탐색 화면이 앱마다 다르다.</summary>
     TableAction FileRestore(ProxmoxApiClient api, string node, string storage);

@@ -34,8 +34,8 @@ internal static class GuestModule
             {
                 // 휴대폰은 상세 화면이 요약이다 — 거기 없는 그래프만 따로 연다
                 FeatureRegistry.GuestFeatures.Add(new GuestFeature(tab.Id, "Phone_UsageGraph", "IconChart", order,
-                    (session, guest) => new UsageGraphView(timeframe =>
-                        session.Api.GetGuestRrdDataAsync(guest.Node, guest.Kind, guest.VmId, timeframe)),
+                    (session, guest) => new UsageGraphView(async (timeframe, cf) =>
+                        new UsageHistory(timeframe, await session.Api.GetGuestRrdDataAsync(guest.Node, guest.Kind, guest.VmId, timeframe, cf))),
                     _ => !PlatformInfo.IsDesktop));
             }
             else if (tab.Id == "console")

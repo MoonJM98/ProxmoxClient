@@ -10,7 +10,6 @@ public sealed class UsageGraphs : Panel
     public static readonly StyledProperty<UsageHistory?> HistoryProperty =
         AvaloniaProperty.Register<UsageGraphs, UsageHistory?>(nameof(History));
 
-    private const double MinGraphHeight = 160;
     private const double Gap = 16;
     private static readonly Color[] LineColors = [Color.FromRgb(0x4F, 0x8C, 0xFF), Color.FromRgb(0xF0, 0x9A, 0x3E)];
     private static readonly Color LimitColor = Color.FromRgb(0x8A, 0x8A, 0x8A);
@@ -28,6 +27,8 @@ public sealed class UsageGraphs : Panel
 
     /// <summary>한 장이 이보다 좁아지면 옆에 두는 수를 줄인다.</summary>
     public double MinGraphWidth { get; set; } = 340;
+
+    public double MinGraphHeight { get; set; } = 160;
 
     private void Show()
     {
