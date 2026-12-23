@@ -592,7 +592,7 @@
         <comment>FirewallWindow.xaml · Header</comment>
   </data>
     <data name="FirewallWindow_05" xml:space="preserve">
-    <value>활성</value>
+    <value>사용</value>
         <comment>FirewallWindow.xaml · Header</comment>
   </data>
     <data name="FirewallWindow_06" xml:space="preserve">
@@ -620,7 +620,7 @@
         <comment>FirewallWindow.xaml · Header</comment>
   </data>
     <data name="FirewallWindow_12" xml:space="preserve">
-    <value>소스</value>
+    <value>출발지</value>
         <comment>FirewallWindow.xaml · Header</comment>
   </data>
     <data name="FirewallWindow_13" xml:space="preserve">
@@ -636,7 +636,7 @@
         <comment>FirewallWindow.xaml · Hint</comment>
   </data>
     <data name="FirewallWindow_17" xml:space="preserve">
-    <value>규칙 활성</value>
+    <value>규칙 사용</value>
         <comment>FirewallWindow.xaml · Content</comment>
   </data>
     <data name="FirewallWindow_18" xml:space="preserve">
@@ -1014,10 +1014,6 @@
     <data name="Choice_FwOut" xml:space="preserve">
     <value>송신 (out)</value>
         <comment>ComboChoices · 방화벽 방향</comment>
-  </data>
-    <data name="Choice_FwAllProtocols" xml:space="preserve">
-    <value>모두</value>
-        <comment>ComboChoices · 방화벽 프로토콜</comment>
   </data>
     <data name="GuestPower_Start" xml:space="preserve">
     <value>시작</value>
@@ -4086,10 +4082,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>새 사용자 사용 설정</value>
     <comment>DatacenterExtras</comment>
   </data>
-  <data name="DcRealms_DryRun" xml:space="preserve">
-    <value>미리 보기만(실제 반영 안 함)</value>
-    <comment>DatacenterExtras</comment>
-  </data>
   <data name="DcRealms_Synced" xml:space="preserve">
     <value>인증 영역을 동기화했습니다.</value>
     <comment>DatacenterExtras</comment>
@@ -4143,11 +4135,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRoles_BuiltInReadOnly" xml:space="preserve">
-    <value>기본 제공 역할은 고칠 수 없습니다.</value>
+    <value>기본 제공 역할은 고치거나 지울 수 없습니다.</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTfa_Hint" xml:space="preserve">
-    <value>사용자별 2단계 인증 수단입니다. TOTP(인증 앱)와 복구 코드는 여기서 등록하고, WebAuthn·YubiKey 는 웹 UI 에서 등록합니다.</value>
+    <value>보안 키(WebAuthn)는 웹 화면에서만 등록할 수 있습니다.</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTfa_Created" xml:space="preserve">
@@ -4403,7 +4395,9 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcSdn_ApplyConfirm" xml:space="preserve">
-    <value>대기 중인 SDN 변경을 모든 노드에 적용할까요? 잘못된 설정은 게스트 네트워크를 끊을 수 있습니다.</value>
+    <value>대기 중인 SDN 변경을 모든 노드에 적용할까요?
+
+각 노드에서 고쳐 두고 아직 적용하지 않은 네트워크 설정도 함께 적용됩니다. 잘못된 설정은 노드와 게스트의 연결을 끊을 수 있습니다.</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcSdn_Applied" xml:space="preserve">
@@ -8873,20 +8867,16 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>예: https://pve.example.com:8006</value>
     <comment>Views/Datacenter/DatacenterOptions</comment>
   </data>
-  <data name="DcAcl_PickWho" xml:space="preserve">
-    <value>권한을 줄 사용자·그룹·토큰을 고르세요.</value>
-    <comment>Views/Datacenter/UserActions</comment>
-  </data>
   <data name="DcAcl_WhoUser" xml:space="preserve">
-    <value>사용자  {0}</value>
+    <value>사용자 {0}</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcAcl_WhoGroup" xml:space="preserve">
-    <value>그룹  {0}</value>
+    <value>그룹 {0}</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcAcl_WhoToken" xml:space="preserve">
-    <value>API 토큰  {0}</value>
+    <value>API 토큰 {0}</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
@@ -8918,11 +8908,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_KeyIds" xml:space="preserve">
-    <value>키 ID</value>
-    <comment>Views/Datacenter/UserActions</comment>
-  </data>
-  <data name="DcUsers_KeyIdsHint" xml:space="preserve">
-    <value>Yubico 키 ID(쉼표로 구분)</value>
+    <value>Yubico 키 ID</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
@@ -8938,7 +8924,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_PasswordRealmOnly" xml:space="preserve">
-    <value>{0} 영역 사용자의 암호는 그 인증 서버에서 바꿉니다(PAM·PVE 영역만 여기서 변경).</value>
+    <value>이 영역의 암호는 그 인증 서버에서 바꿉니다. PAM·PVE 영역만 여기서 바꿀 수 있습니다.</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_PasswordShort" xml:space="preserve">
@@ -8990,7 +8976,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/ClusterActions</comment>
   </data>
   <data name="Choice_FwForward" xml:space="preserve">
-    <value>forward (전달)</value>
+    <value>전달 (forward)</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_AddressHint" xml:space="preserve">
@@ -9018,11 +9004,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
-    <value>위에서부터 차례로 적용됩니다. 위/아래로 순서를 바꿀 수 있습니다.</value>
+    <value>위에서부터 차례로 적용됩니다. 마우스로 줄을 끌어 순서를 바꿀 수 있습니다.</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_IcmpHint" xml:space="preserve">
-    <value>ICMP 프로토콜일 때만(예: echo-request)</value>
+    <value>비우면 모든 유형. 번호(예: 8)로도 적을 수 있습니다.</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_IcmpType" xml:space="preserve">
@@ -9073,10 +9059,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>없음</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
-  <data name="FwRule_PickGroup" xml:space="preserve">
-    <value>보안 그룹을 고르세요.</value>
-    <comment>Views/Guest/Tabs/FirewallRules</comment>
-  </data>
   <data name="FwRule_PortsNeedProto" xml:space="preserve">
     <value>포트를 쓰려면 프로토콜을 TCP·UDP·SCTP 중에서 고르세요.</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
@@ -9086,7 +9068,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_SourcePort" xml:space="preserve">
-    <value>출발 포트</value>
+    <value>출발지 포트</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_Updated" xml:space="preserve">

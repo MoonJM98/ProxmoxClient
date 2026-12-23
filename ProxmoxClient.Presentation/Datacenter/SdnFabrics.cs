@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -22,7 +23,8 @@ internal static partial class SdnFabrics
         new() { Key = "protocol", HeaderKey = "DcFabric_Protocol", Width = 110 },
         new() { Key = "ip_prefix", HeaderKey = "DcFabric_Ip4Prefix", Width = 150 },
         new() { Key = "ip6_prefix", HeaderKey = "DcFabric_Ip6Prefix", Width = 170 },
-        new() { Key = "area", HeaderKey = "DcFabric_Area", Width = 0 }
+        new() { Key = "area", HeaderKey = "DcFabric_Area", Width = 0 },
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> NodeColumns =
@@ -30,7 +32,8 @@ internal static partial class SdnFabrics
         new() { Key = "node_id", HeaderKey = "Table_Node", Width = 110 },
         new() { Key = "ip", HeaderKey = "DcFabric_NodeIp", Width = 130 },
         new() { Key = "ip6", HeaderKey = "DcFabric_NodeIp6", Width = 170 },
-        new() { Key = "interfaces", HeaderKey = "DcFabric_Interfaces", Width = 0 }
+        new() { Key = "interfaces", HeaderKey = "DcFabric_Interfaces", Width = 0 },
+        ..SdnPending.StateColumns
     ];
 
     private static readonly (string, string)[] Protocols = [("openfabric", "OpenFabric"), ("ospf", "OSPF")];
@@ -53,12 +56,17 @@ internal static partial class SdnFabrics
             new TableAction
             {
                 LabelKey = "DcFabric_Nodes", IconKey = "IconServer", NeedsSelection = true,
-                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
-                    UiText.T("DcFabric_NodesTitle", row!["id"]),
-                    new TableSpec(() => api.Sdn.ListFabricNodesAsync(row["id"]), NodeColumns,
-                        "DcFabric_NodesHint", IsSupported(Value(row, "protocol"))
-                            ? NodeActions(api, row["id"], row["protocol"])
-                            : null)))
+                Run = (row, owner) =>
+                {
+                    var id = row!["id"];
+                    Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> Load() => api.Sdn.ListFabricNodesAsync(id, pending: true);
+                    return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcFabric_NodesTitle", id),
+                        new TableSpec(() => SdnPending.RowsAsync(Load()), NodeColumns, "DcFabric_NodesHint",
+                            IsSupported(Value(row, "protocol")) ? SdnPending.Editable(NodeActions(api, id, row["protocol"])) : null)
+                        {
+                            Banner = SdnPending.Banner(api, canEdit: true, Load)
+                        }));
+                }
             },
             new TableAction
             {
@@ -104,7 +112,7 @@ internal static partial class SdnFabrics
         return await SubmitAsync(owner, UiText.T("DcFabric_EditTitle", row["id"]),
             FabricFields(protocol, config).ToList(),
             values => api.Sdn.UpdateFabricAsync(row["id"],
-                UpdatePairs(values, protocol, new HashSet<string>())),
+                UpdatePairs(values, protocol, new HashSet<string>()), DigestGuard.Of(config)),
             "DcFabric_Updated", false, ValidateFabric);
     }
 

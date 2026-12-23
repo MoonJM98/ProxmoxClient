@@ -20,22 +20,22 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     private readonly Panel _options = new();
     private readonly TextBlock _doing = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _progress;
-    private readonly Button _ok = Button("Common_Ok");
-    private readonly Button _cancel = Button("Common_Cancel");
+    private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private ProxmoxApiException? _outdated;
     private bool _accepted;
 
     protected FormSheet(string title)
     {
-        _ok.Classes.Add("accent");
-        _ok.Click += async (_, _) => await SubmitAsync();
-        _cancel.Click += (_, _) => Dismiss();
+        var ok = SubmitButton(L.T("Common_Ok"));
+        ok.Classes.Add("accent");
+        var cancel = Button(L.T("Common_Cancel"));
+        cancel.Click += (_, _) => Dismiss();
+        _buttons.Children.AddRange([cancel, ok]);
         _progress = new StackPanel
         {
             Spacing = 6, IsVisible = false, Children = { new ProgressBar { IsIndeterminate = true }, _doing }
         };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _cancel, _ok } };
-        Grid.SetColumn(buttons, 1);
+        Grid.SetColumn(_buttons, 1);
         Error.Bind(IsVisibleProperty, Error.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
 
         // 화면 순서 = Tab 순서: 입력 칸 → 고급 → 취소 → 확인
@@ -52,7 +52,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
                     Children =
                     {
                         Error, _progress,
-                        new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"), Children = { _options, buttons } }
+                        new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"), Children = { _options, _buttons } }
                     }
                 })
             }
@@ -70,6 +70,14 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
 
     /// <summary>창 아래의 붉은 글.</summary>
     protected TextBlock Error { get; } = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>[확인] 대신 놓을 단추들 — 누르면 <paramref name="submits" /> 의 일을 하고 보낸다. 마지막이 기본 단추다.</summary>
+    protected void UseSubmits(IEnumerable<(string Label, Action Choose)> submits)
+    {
+        _buttons.Children.RemoveAt(1);
+        _buttons.Children.AddRange(submits.Select(submit => SubmitButton(submit.Label, submit.Choose)));
+        _buttons.Children[^1].Classes.Add("accent");
+    }
 
     public void Dismiss()
     {
@@ -147,13 +155,23 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         _progress.IsVisible = busy;
         _body.IsEnabled = !busy;
         _options.IsEnabled = !busy;
-        _ok.IsEnabled = !busy;
-        _cancel.IsEnabled = !busy;
+        _buttons.IsEnabled = !busy;
     }
 
-    private static Button Button(string key)
+    private Button SubmitButton(string label, Action? choose = null)
     {
-        return new Button { Content = L.T(key), MinWidth = 88, MinHeight = 40 };
+        var button = Button(label);
+        button.Click += async (_, _) =>
+        {
+            choose?.Invoke();
+            await SubmitAsync();
+        };
+        return button;
+    }
+
+    private static Button Button(string label)
+    {
+        return new Button { Content = label, MinWidth = 88, MinHeight = 40 };
     }
 
     private static T InRow<T>(int row, T control) where T : Control

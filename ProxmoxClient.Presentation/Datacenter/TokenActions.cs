@@ -1,0 +1,175 @@
+using System.Globalization;
+using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Formatting;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Shared;
+using static ProxmoxClient.Presentation.Shared.ActionHelpers;
+using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
+
+namespace ProxmoxClient.Presentation.Datacenter;
+
+/// <summary>사용자별 API 토큰. 비밀 값은 만들거나 다시 발급할 때 한 번만 받는다.</summary>
+internal static class TokenActions
+{
+    private static readonly IReadOnlyList<TableColumn> Columns =
+    [
+        new() { Key = "tokenid", HeaderKey = "Table_Name", Width = 160 },
+        new() { Key = "privsep", HeaderKey = "DcTokens_PrivSep", Width = 90, Format = TableFormats.Flag },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+    ];
+
+    /// <summary>사용자 탭의 'API 토큰' 버튼 — 고른 사용자의 토큰을 따로 띄운 창에서 관리한다.</summary>
+    public static TableAction Open(ProxmoxApiClient api)
+    {
+        return new TableAction
+        {
+            LabelKey = "DcTokens_Button", IconKey = "IconTicket", NeedsSelection = true,
+            Run = (row, owner) =>
+            {
+                var user = row!["userid"];
+                return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcTokens_Title", user),
+                    new TableSpec(() => api.Users.ListTokensAsync(user), Columns, "DcTokens_Hint", Actions(api, user))));
+            }
+        };
+    }
+
+    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string user)
+    {
+        return
+        [
+            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, user, owner) },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                Run = (row, owner) => EditAsync(api, user, row!, owner)
+            },
+            // 같은 토큰 ID·권한을 둔 채 비밀 값만 바꾼다(PVE 9.1+ — 낮은 서버엔 버튼이 없다)
+            new TableAction
+            {
+                LabelKey = "DcTokens_Regenerate", IconKey = "IconRefresh", NeedsSelection = true,
+                Requires = api.Users.Feature(nameof(UsersApi.RegenerateTokenAsync), "regenerate"),
+                Confirm = row => UiText.T("DcTokens_RegenerateConfirm", row!["tokenid"]),
+                Run = async (row, owner) => await ShowSecretAsync(owner, $"{user}!{row!["tokenid"]}",
+                    await api.Users.RegenerateTokenAsync(user, row["tokenid"], new Dictionary<string, string>()))
+            },
+            UserPermissions.Action(api, "tokenid", user),
+            DeleteAction(row => UiText.T("DcTokens_DeleteConfirm", row["tokenid"]),
+                row => api.Users.DeleteTokenAsync(user, row["tokenid"]), "DcTokens_Deleted")
+        ];
+    }
+
+    private static async Task<string?> AddAsync(ProxmoxApiClient api, string user, object? owner)
+    {
+        var policy = await PolicyAsync(api);
+        var now = DateTime.Now;
+        List<FormField> fields = [new() { Key = "tokenid", LabelKey = "Table_Name", Required = true }];
+        fields.Add(policy.RequiresPrivsep
+            ? FixedPrivsep()
+            : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = "1" });
+        fields.Add(policy.HasNoDate(now)
+            ? new FormField { Key = "seconds", LabelKey = "Sec_TokenSeconds", Required = true, Initial = $"{policy.MaxLifetime}",
+                Number = new NumberRange(1, policy.MaxLifetime), Hint = UiText.T("Sec_TokenMax", TimeFormatter.Minutes(policy.Latest(now)!.Value)) }
+            : UserActions.ExpireField("", policy.RequiresExpiry, policy.Latest(now)?.ToString(ExpireDate.Format, CultureInfo.InvariantCulture),
+                Rules(policy, "", now)));
+        fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment" });
+
+        Row? created = null;
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_AddTitle", user), fields, async values =>
+        {
+            var form = new Dictionary<string, string> { ["privsep"] = values.GetValueOrDefault("privsep", "1") };
+            if (values["comment"].Length > 0) form["comment"] = values["comment"];
+            if (values.TryGetValue("seconds", out var seconds))
+                form["expire"] = $"{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + long.Parse(seconds, CultureInfo.InvariantCulture)}";
+            else if (ExpireDate.Changed(values["expire"], "") is { } expire) form["expire"] = expire;
+            created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
+        }, values => values.TryGetValue("expire", out var expire) ? ExpireProblem(policy, expire, "", false, DateTime.Now) : null);
+        if (sent is null || created is null) return null;
+
+        await AppUi.ShowTokenSecretAsync(owner, Value(created, "full-tokenid"), Value(created, "value"));
+        return UiText.T("DcTokens_Added");
+    }
+
+    private static async Task<string?> EditAsync(ProxmoxApiClient api, string user, Row row, object? owner)
+    {
+        var policy = await PolicyAsync(api);
+        var (id, epoch, privsep) = (row["tokenid"], Value(row, "expire"), Value(row, "privsep") is "0" ? "0" : "1");
+        var hasEnd = ExpireDate.Time(epoch) is not null;
+
+        List<FormField> fields =
+        [
+            policy.RequiresPrivsep && privsep == "1"
+                ? FixedPrivsep()
+                : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = privsep },
+            UserActions.ExpireField(epoch, hasEnd && (policy.RequiresExpiry || policy.NoExtension), rules: Rules(policy, epoch, DateTime.Now))
+        ];
+        // 만료를 늦출 수 없는 정책이라도, 비밀 값을 함께 새로 받으면 된다
+        if (hasEnd && policy is { NoExtension: true, ExtendsOnRegenerate: true })
+            fields.Add(new FormField { Key = "regenerate", LabelKey = "Sec_TokenRegenerate", Kind = FormFieldKind.Bool, Initial = "0",
+                Hint = UiText.T("Sec_TokenRegenerateHint") });
+        fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(row, "comment") });
+
+        var secret = string.Empty;
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_EditTitle", id), fields, async values =>
+        {
+            var changed = fields.Where(f => f.Key is "privsep" or "comment" && values[f.Key] != f.Initial)
+                .ToDictionary(f => f.Key, f => values[f.Key]);
+            if (ExpireDate.Changed(values["expire"], epoch) is { } expire) changed["expire"] = expire;
+            var form = UpdateForm(changed);
+            if (values.GetValueOrDefault("regenerate") == "1") secret = await api.Users.RegenerateTokenAsync(user, id, form);
+            else if (form.Count > 0) await api.Users.UpdateTokenAsync(user, id, form);
+        }, values => ExpireProblem(policy, values["expire"], epoch, values.GetValueOrDefault("regenerate") == "1", DateTime.Now));
+        if (sent is null) return null;
+        return secret.Length > 0 ? await ShowSecretAsync(owner, $"{user}!{id}", secret) : UiText.T("DcTokens_Updated");
+    }
+
+    private static async Task<string> ShowSecretAsync(object? owner, string tokenId, string secret)
+    {
+        if (secret.Length == 0) return UiText.T("DcTokens_RegenerateUnsupported");
+
+        await AppUi.ShowTokenSecretAsync(owner, tokenId, secret);
+        return UiText.T("DcTokens_Regenerated");
+    }
+
+    // ------------------------------------------------------------ 토큰 정책
+
+    private static async Task<TokenPolicy> PolicyAsync(ProxmoxApiClient api)
+    {
+        try
+        {
+            return TokenPolicy.Parse(Value(await api.Cluster.GetOptionsAsync(), "token-policy"));
+        }
+        catch (ProxmoxApiException)
+        {
+            return new TokenPolicy(); // 미리 알려 주지 못할 뿐이다 — 정책에 어긋나면 서버가 까닭을 돌려준다
+        }
+    }
+
+    /// <summary>정책이 켜 두게 하는 권한 분리.</summary>
+    private static FormField FixedPrivsep()
+    {
+        return new FormField { Key = "_privsep", LabelKey = UiText.T("Sec_TokenPrivsepFixed"), Kind = FormFieldKind.Section };
+    }
+
+    /// <summary>만료 칸 아래에 보일 정책.</summary>
+    private static string? Rules(TokenPolicy policy, string epoch, DateTime now)
+    {
+        List<string> rules = [];
+        if (policy.Latest(now) is { } latest) rules.Add(UiText.T("Sec_TokenMax", TimeFormatter.Minutes(latest)));
+        else if (policy.RequiresExpiry) rules.Add(UiText.T("Sec_TokenNeedsExpiry"));
+        if (policy.NoExtension && ExpireDate.Time(epoch) is not null) rules.Add(UiText.T("Sec_TokenNoExtension"));
+        return rules.Count == 0 ? null : string.Join('\n', rules);
+    }
+
+    /// <summary>정할 수 없는 만료면 그 까닭. 고치지 않은 값은 정책에 어긋나도 둘 수 있다.</summary>
+    internal static string? ExpireProblem(TokenPolicy policy, string text, string epoch, bool regenerate, DateTime now)
+    {
+        if (UserActions.ExpireProblem(text) is { } problem) return problem;
+        if (ExpireDate.Time(ExpireDate.Changed(text, epoch) ?? "") is not { } end) return null;
+
+        if (policy.NoExtension && !regenerate && end > ExpireDate.Time(epoch)) return UiText.T("Sec_TokenNoExtension");
+        return end > policy.Latest(now) ? UiText.T("Sec_TokenMax", TimeFormatter.Minutes(policy.Latest(now)!.Value)) : null;
+    }
+}

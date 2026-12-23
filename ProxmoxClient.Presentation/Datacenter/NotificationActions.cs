@@ -49,6 +49,7 @@ internal static class NotificationActions
             new TableAction
             {
                 LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                AppliesTo = row => Value(row, "origin") != "builtin", BlockedKey = "DcNotify_BuiltIn",
                 Confirm = row => UiText.T("DcNotify_DeleteConfirm", row!["name"]),
                 Run = async (row, _) =>
                 {
@@ -233,6 +234,7 @@ internal static class NotificationActions
             new TableAction
             {
                 LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                AppliesTo = row => Value(row, "origin") != "builtin", BlockedKey = "DcNotify_BuiltIn",
                 Confirm = row => UiText.T("DcNotify_DeleteConfirm", row!["name"]),
                 Run = async (row, _) =>
                 {

@@ -4,6 +4,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Node;
 
 namespace ProxmoxClient.UI.Views.Shared;
@@ -52,6 +53,11 @@ internal sealed class AvaloniaAppUi : IAppUi
         return TextViewWindow.ShowModal(owner as Control, title, text);
     }
 
+    public Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
+    {
+        return Datacenter.TokenSecretView.ShowAsync(tokenId, secret);
+    }
+
     public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive)
     {
         // WPF 의 Yes/No 경고 창과 같다 — 확인해야 진행한다
@@ -61,6 +67,17 @@ internal sealed class AvaloniaAppUi : IAppUi
     public Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
     {
         return TaskTracker.Current is { } tracker ? tracker.WaitAsync(upid) : api.WaitTaskAsync(upid);
+    }
+
+    public async Task<bool> ShowTaskLogAsync(object? owner, ProxmoxApiClient api, string upid)
+    {
+        var task = ProxmoxApiClient.ParseUpid(upid);
+        task.Status = "running";
+        var page = PageFactory.Create(new TaskLogViewModel(api, task));
+        var closed = new TaskCompletionSource<bool>();
+        page.NavigatedFrom += (_, e) => closed.TrySetResult(e.NavigationType == NavigationType.Pop);
+        await AppServices.Navigator.PushPageAsync(page);
+        return await closed.Task;
     }
 
     public string DestructiveIcon(string icon)
@@ -87,7 +104,7 @@ public static class ViewSpecs
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
             spec.Open is { } open ? (row, owner) => open(row, owner) : null,
-            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen, Banner = spec.Banner };
+            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder };
     }
 
     public static Control Build(ViewSpec spec)

@@ -51,6 +51,13 @@ public interface IAppUi
     /// <summary>긴 글을 보기 창으로. 결과 문구(없으면 null).</summary>
     string? ShowText(object? owner, string title, string text);
 
+    /// <summary>새 API 토큰의 비밀 값 — 지금만 볼 수 있다. 닫을 때까지 기다린다. WPF 는 글 창이다.</summary>
+    Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
+    {
+        ShowText(owner, UiText.T("DcTokens_SecretTitle"), UiText.T("DcTokens_Secret", tokenId, secret));
+        return Task.CompletedTask;
+    }
+
     /// <summary>경고 예/아니오 확인 — 예면 true. destructive 면 Avalonia 는 확인 단추를 위험 표시(빨강)로 한다.</summary>
     Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive);
 
@@ -58,6 +65,18 @@ public interface IAppUi
     Task<PveTask> WaitTaskAsync(ProxmoxApiClient api, string upid)
     {
         return api.WaitTaskAsync(upid);
+    }
+
+    /// <summary>
+    ///     작업 로그를 띄우고 닫을 때까지 기다린다 — 사용자가 뒤로 와서 하던 일을 이어도 되면 true(연결이 끊겨 닫혔으면 false).
+    ///     WPF 는 작업이 끝난 뒤 글로 보인다.
+    /// </summary>
+    async Task<bool> ShowTaskLogAsync(object? owner, ProxmoxApiClient api, string upid)
+    {
+        var task = await WaitTaskAsync(api, upid);
+        var lines = await api.Tasks.LogAsync(task.Node, upid, 500);
+        ShowText(owner, task.Status, string.Join('\n', lines.Select(line => line.GetValueOrDefault("t"))));
+        return true;
     }
 
     /// <summary>
@@ -107,9 +126,19 @@ public static class AppUi
         return Current.ShowText(owner, title, text);
     }
 
+    public static Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
+    {
+        return Current.ShowTokenSecretAsync(owner, tokenId, secret);
+    }
+
     public static Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive = false)
     {
         return Current.ConfirmAsync(owner, text, title, destructive);
+    }
+
+    public static Task<bool> ShowTaskLogAsync(object? owner, ProxmoxApiClient api, string upid)
+    {
+        return Current.ShowTaskLogAsync(owner, api, upid);
     }
 
     public static string DestructiveIcon(string icon)

@@ -63,8 +63,8 @@ class H(BaseHTTPRequestHandler):
         super().send_response(code, message)
         if code!=101: self.send_header('Connection','close') # 응답마다 닫는다고 알린다 — 모르면 앱이 닫힌 연결을 다시 쓰다 가끔 실패한다
     def send(self, data, code=200):
-        total={'total':data.total} if isinstance(data, Page) else {}
-        b=json.dumps({'data':data, **total}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+        beside={k:getattr(data,k) for k in ('total','changes') if hasattr(data,k)} # data 옆에 붙는 값
+        b=json.dumps({'data':data, **beside}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
     def send_error_json(self, code, message, errors=None):
         b=json.dumps({'data':None,'message':message, **({'errors':errors} if errors else {})}).encode(); self.send_response(code, message.strip()); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
     def expired(self, path):

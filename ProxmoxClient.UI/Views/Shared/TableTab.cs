@@ -91,7 +91,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _summaryColumns = PickSummary(columns, _titleColumn, _statusColumn);
         _columns = columns.Select((column, i) => WithStateNames(column, i == _statusColumn)).ToList();
 
-        var available = (actions ?? []).Where(a => a.Requires is not { IsAvailable: false }).ToList();
+        var available = Supported(actions ?? []);
         _rowActions = available.Where(a => a.NeedsSelection).ToList();
         if (open is null)
             _default = _rowActions.Find(a => a.IsDefault) ?? _rowActions.Find(a => a.LabelKey == "Action_Edit");
@@ -123,7 +123,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus());
         _clock.Stop();
 
-        var body = new Panel { Children = { list, _notice, _loading } };
+        var body = new Panel { Children = { list, _dropLine, _notice, _loading } };
         var status = new WrapPanel { Children = { _status, _retry, _log } };
         DockPanel.SetDock(_footer, Dock.Right);
         var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, status } };
@@ -161,6 +161,17 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
 
+    /// <summary>찾기 칸과 별개로 보일 행을 좁힌다(옆 목록에서 고른 것만).</summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? Narrow
+    {
+        get;
+        set
+        {
+            field = value;
+            ApplyFilter(Selected);
+        }
+    }
+
     /// <summary>상태 줄 오른쪽에 둘 것(더 보기 단추 등).</summary>
     public Control? Footer
     {
@@ -177,6 +188,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private bool CanActivate(TableRow row) => CanOpen(row) || _default is not null && Applies(_default, row);
 
     private static bool Applies(TableAction action, TableRow row) => action.AppliesTo?.Invoke(row.Source) ?? true;
+
+    /// <summary>고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
+    private string? WhyBlocked(TableAction action) =>
+        action.BlockedKey is { } key && Selected is { } row && !Applies(action, row) ? L.T(key) : null;
 
     /// <summary>고른 행으로 이 작업을 할 수 있는지(고르지 않아도 되는 작업은 늘).</summary>
     private bool CanRun(TableAction action) => !action.NeedsSelection || Selected is { } row && Applies(action, row);
@@ -359,7 +374,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         AddItems(menu, items);
         menu.Opening += (_, _) =>
         {
-            foreach (var item in menu.Items.OfType<MenuItem>()) item.IsEnabled = CanRun((TableAction)item.Tag!);
+            foreach (var item in menu.Items.OfType<MenuItem>())
+            {
+                var action = (TableAction)item.Tag!;
+                item.IsEnabled = CanRun(action);
+                ToolTip.SetTip(item, WhyBlocked(action));
+            }
         };
         button.Flyout = menu;
         _actionPanel.Children.Add(button);
@@ -376,6 +396,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             {
                 var item = new MenuItem { Header = L.T(action.LabelKey), Icon = MenuIcon(action.IconKey), Tag = action };
                 if (action.IsDanger) item.Classes.Add("danger");
+                ToolTip.SetShowOnDisabled(item, true);
                 item.Click += async (_, _) => await RunActionAsync(action, Selected);
                 menu.Items.Add(item);
             }
@@ -395,10 +416,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         foreach (var (button, action) in _actions)
         {
             button.IsEnabled = !_running && (action is null || CanRun(action));
-            if (action is null) continue;
-
-            var blocked = action.BlockedKey is not null && Selected is { } row && !Applies(action, row);
-            ToolTip.SetTip(button, L.T(blocked ? action.BlockedKey! : action.LabelKey));
+            if (action is not null) ToolTip.SetTip(button, WhyBlocked(action) ?? L.T(action.LabelKey));
         }
     }
 
@@ -452,8 +470,14 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         }
 
         _banner.IsError = banner?.IsError == true;
-        _banner.Buttons = banner?.Actions.Select(BannerButton).ToList() ?? [];
+        _banner.Buttons = Supported(banner?.Actions ?? []).Select(BannerButton).ToList();
         _banner.Text = banner?.Text;
+    }
+
+    /// <summary>이 서버가 할 수 있는 작업만.</summary>
+    private static List<TableAction> Supported(IEnumerable<TableAction> actions)
+    {
+        return actions.Where(a => a.Requires is not { IsAvailable: false }).ToList();
     }
 
     private Button BannerButton(TableAction action)
@@ -490,12 +514,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     }
 
     /// <summary>
-    ///     새로 읽은 목록에서 고른 항목을 찾는다 — 자리(pos)만 바뀌었거나 이름·ID 가 같은 것.
+    ///     새로 읽은 목록에서 고른 항목을 찾는다 — 자리(pos)만 바뀌었거나, 누르는 칸만 바뀌었거나, 이름·ID 가 같은 것.
     ///     전에도 지금도 하나뿐일 때만 찾은 것으로 본다(다른 항목이 골라진 채 남아 지워지지 않게).
     /// </summary>
     private TableRow? FindAgain(TableRow old, IReadOnlyList<TableRow> rows)
     {
         return Only(row => ContentOf(row, "pos", "digest")) ??
+               Only(row => ContentOf(row, [.. _columns.Where(c => c.Press is not null).Select(c => c.Key), "digest"])) ??
                Only(row => string.Join('\n', new[] { _columns[_titleColumn].Key, "node", "id", "upid" }
                    .Select(key => row.Source.GetValueOrDefault(key))));
 
@@ -524,6 +549,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private bool Matches(TableRow row)
     {
+        if (Narrow?.Invoke(row.Source) == false) return false;
+
         return Query.Length == 0 || Enumerable.Range(0, _columns.Count).Any(i =>
             i == _statusColumn ? Has(StatusOf(row)?.Text) || Has(RawOf(row, _columns[i]))
             : !TableFormats.IsCheck(_columns[i].Format) && Has(row[_columns[i].Key]));

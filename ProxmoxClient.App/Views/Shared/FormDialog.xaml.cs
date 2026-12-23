@@ -104,7 +104,7 @@ public partial class FormDialog : Window
                     Text = label, Style = (Style)FindResource("FormSection"), Margin = new Thickness(0, 10, 0, 6)
                 });
                 return () => string.Empty;
-            case FormFieldKind.Bool:
+            case FormFieldKind.Bool or FormFieldKind.Submit:
             {
                 var check = new CheckBox
                 {

@@ -460,7 +460,7 @@
     <value>Delete</value>
   </data>
     <data name="FirewallWindow_05" xml:space="preserve">
-    <value>Enabled</value>
+    <value>On</value>
   </data>
     <data name="FirewallWindow_06" xml:space="preserve">
     <value>Pos</value>
@@ -776,9 +776,6 @@
   </data>
     <data name="Choice_FwOut" xml:space="preserve">
     <value>Outbound (out)</value>
-  </data>
-    <data name="Choice_FwAllProtocols" xml:space="preserve">
-    <value>All</value>
   </data>
     <data name="GuestPower_Start" xml:space="preserve">
     <value>Start</value>
@@ -3089,9 +3086,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcRealms_EnableNew" xml:space="preserve">
     <value>Enable new users</value>
   </data>
-  <data name="DcRealms_DryRun" xml:space="preserve">
-    <value>Dry run</value>
-  </data>
   <data name="DcRealms_Synced" xml:space="preserve">
     <value>Realm synchronized.</value>
   </data>
@@ -3132,10 +3126,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Role deleted.</value>
   </data>
   <data name="DcRoles_BuiltInReadOnly" xml:space="preserve">
-    <value>Built-in roles cannot be changed.</value>
+    <value>Built-in roles cannot be edited or deleted.</value>
   </data>
   <data name="DcTfa_Hint" xml:space="preserve">
-    <value>Two-factor methods per user. Register TOTP (authenticator app) and recovery codes here; WebAuthn and YubiKey are registered in the web UI.</value>
+    <value>Security keys (WebAuthn) can only be registered in the web interface.</value>
   </data>
   <data name="DcTfa_Created" xml:space="preserve">
     <value>Created</value>
@@ -3329,7 +3323,9 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Deleted. Press 'Apply' to activate.</value>
   </data>
   <data name="DcSdn_ApplyConfirm" xml:space="preserve">
-    <value>Apply pending SDN changes to all nodes? A wrong configuration can cut guest networking.</value>
+    <value>Apply pending SDN changes to all nodes?
+
+Network changes made on a node but not applied yet are applied too. A wrong configuration can cut off nodes and guests.</value>
   </data>
   <data name="DcSdn_Applied" xml:space="preserve">
     <value>SDN configuration applied.</value>
@@ -7041,17 +7037,14 @@ Overwrite them?</value>
   <data name="DcOpt_OriginHint" xml:space="preserve">
     <value>e.g. https://pve.example.com:8006</value>
   </data>
-  <data name="DcAcl_PickWho" xml:space="preserve">
-    <value>Select a user, group or token.</value>
-  </data>
   <data name="DcAcl_WhoUser" xml:space="preserve">
-    <value>User  {0}</value>
+    <value>User {0}</value>
   </data>
   <data name="DcAcl_WhoGroup" xml:space="preserve">
-    <value>Group  {0}</value>
+    <value>Group {0}</value>
   </data>
   <data name="DcAcl_WhoToken" xml:space="preserve">
-    <value>API Token  {0}</value>
+    <value>API Token {0}</value>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
     <value>Edit Group - {0}</value>
@@ -7075,10 +7068,7 @@ Overwrite them?</value>
     <value>Confirm Password</value>
   </data>
   <data name="DcUsers_KeyIds" xml:space="preserve">
-    <value>Key IDs</value>
-  </data>
-  <data name="DcUsers_KeyIdsHint" xml:space="preserve">
-    <value>Yubico key IDs (comma-separated)</value>
+    <value>Yubico key IDs</value>
   </data>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
     <value>Password of the logged-in {0} - optional for root@pam</value>
@@ -7090,7 +7080,7 @@ Overwrite them?</value>
     <value>Proxmox VE realm only - at least {0} characters</value>
   </data>
   <data name="DcUsers_PasswordRealmOnly" xml:space="preserve">
-    <value>Passwords of {0} realm users are changed on that authentication server (only PAM and PVE realms here).</value>
+    <value>Passwords in this realm are changed on its authentication server. Only the PAM and PVE realms can be changed here.</value>
   </data>
   <data name="DcUsers_PasswordShort" xml:space="preserve">
     <value>Password must be at least {0} characters.</value>
@@ -7129,7 +7119,7 @@ Overwrite them?</value>
     <value>Rate limit must be a number of at least 1 (MB/s).</value>
   </data>
   <data name="Choice_FwForward" xml:space="preserve">
-    <value>forward</value>
+    <value>Forwarded (forward)</value>
   </data>
   <data name="FwRule_AddressHint" xml:space="preserve">
     <value>IP, CIDR, alias or IPSet (+name) - empty = any</value>
@@ -7150,10 +7140,10 @@ Overwrite them?</value>
     <value>Edit Rule - #{0}</value>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
-    <value>Rules are applied top to bottom. Use up/down to reorder.</value>
+    <value>Rules apply from top to bottom. Drag a row with the mouse to reorder.</value>
   </data>
   <data name="FwRule_IcmpHint" xml:space="preserve">
-    <value>Only for ICMP protocols (e.g. echo-request)</value>
+    <value>Leave empty for all types. You can also type a number (e.g. 8).</value>
   </data>
   <data name="FwRule_IcmpType" xml:space="preserve">
     <value>ICMP type</value>
@@ -7190,9 +7180,6 @@ Overwrite them?</value>
   </data>
   <data name="FwRule_NoMacro" xml:space="preserve">
     <value>none</value>
-  </data>
-  <data name="FwRule_PickGroup" xml:space="preserve">
-    <value>Select a security group.</value>
   </data>
   <data name="FwRule_PortsNeedProto" xml:space="preserve">
     <value>Ports require the TCP, UDP or SCTP protocol.</value>

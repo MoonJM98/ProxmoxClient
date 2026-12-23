@@ -73,6 +73,12 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return new Dictionary<string, string>(form, StringComparer.Ordinal) { ["digest"] = digest };
     }
 
+    internal static IReadOnlyList<KeyValuePair<string, string>> WithDigest(IReadOnlyList<KeyValuePair<string, string>> pairs,
+        string? digest)
+    {
+        return string.IsNullOrEmpty(digest) ? pairs : [..pairs, new KeyValuePair<string, string>("digest", digest)];
+    }
+
     [PveApi("GET", "/cluster/firewall/options")]
     [PveApi("GET", "/nodes/{node}/firewall/options")]
     [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/options")]

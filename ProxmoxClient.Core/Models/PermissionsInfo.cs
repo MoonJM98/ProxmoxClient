@@ -39,6 +39,15 @@ public sealed class PermissionsInfo
     /// <summary>사용자·그룹·역할 등 접근 제어를 볼 수 있는지.</summary>
     public bool CanAuditPermissions => HasAny("Permissions.Modify", "Sys.Audit", "User.Modify");
 
+    /// <summary>리소스 매핑을 볼 수 있는지 — 서버는 사용자 정의 CPU 모델과 알림도 이 권한으로 본다.</summary>
+    public bool CanAuditMappings => HasAny("Mapping.Audit", "Mapping.Use", "Mapping.Modify");
+
+    public bool CanModifyMappings => Has("Mapping.Modify");
+
+    /// <summary>알림 대상 — 바깥 서버로 보내는 설정이라 서버가 네트워크·시스템 권한도 본다.</summary>
+    public bool CanModifyNotificationTargets =>
+        CanModifyMappings && (Has("Sys.AccessNetwork") || CanSysAudit && CanSysModify);
+
     public bool Has(string privilege)
     {
         return IsAdmin

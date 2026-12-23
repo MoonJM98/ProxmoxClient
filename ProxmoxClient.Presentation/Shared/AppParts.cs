@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 
 namespace ProxmoxClient.Presentation.Shared;
 
@@ -19,6 +20,23 @@ public interface IAppParts
 
     /// <summary>VNet 방화벽 화면 — 방화벽 옵션 화면이 앱마다 다르다(WPF OptionsTab · Avalonia 표).</summary>
     ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit);
+
+    /// <summary>SDN 적용 미리 보기 — Avalonia 는 노드를 골라 바뀌는 줄을 색으로 보인다. WPF 는 첫 노드를 글로만 보인다.</summary>
+    ViewSpec SdnPreview(ProxmoxApiClient api)
+    {
+        return new TextSpec(async () =>
+        {
+            var (frr, interfaces) = await api.Sdn.DryRunAsync((await api.GetNodesAsync()).First(n => n.IsOnline).Node);
+            return ($"{frr}\n{interfaces}", string.Empty);
+        }, null, "DcSdn_DryRun");
+    }
+
+    /// <summary>사용자·토큰의 실제 권한 — Avalonia 는 경로를 골라 본다. WPF 는 표 하나로 보인다.</summary>
+    ViewSpec Permissions(ProxmoxApiClient api, string id)
+    {
+        return new TableSpec(async () => UserPermissions.Rows(await UserPermissions.ReadAsync(api, id)), UserPermissions.Columns,
+            "DcUsers_PermissionsHint");
+    }
 
     /// <summary>노드 네트워크 표의 작업 버튼 — Avalonia 는 VLAN·IPv6 칸과 적용 전 바뀐 내용 확인이 더 있다.</summary>
     IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node);

@@ -8,20 +8,22 @@ internal static partial class DatacenterTables
 {
     private static readonly IReadOnlyList<TableColumn> UserColumns =
     [
-        new() { Key = "userid", HeaderKey = "Table_UserId", Width = 160 },
+        new() { Key = "userid", HeaderKey = "Table_UserId", Width = 130 },
         new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 130, Format = TableFormats.EpochMinutes },
-        new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 100 },
-        new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 100 },
-        new() { Key = "email", HeaderKey = "Table_Email", Width = 160, Mobile = MobileColumn.Summary },
-        new() { Key = "groups", HeaderKey = "DcTab_Groups", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "keys", HeaderKey = "Table_Tfa", Width = 80, Format = TfaState.InUse, Blank = _ => UiText.T("Sec_NotUsed") },
+        TfaState.LockColumn,
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 120, Format = TableFormats.EpochMinutes, HideIfEmpty = true },
+        new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 70, HideIfEmpty = true },
+        new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 60, HideIfEmpty = true },
+        new() { Key = "email", HeaderKey = "Table_Email", Width = 100, HideIfEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "groups", HeaderKey = "DcTab_Groups", Width = 80, Format = SpacedList, Mobile = MobileColumn.Summary },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> GroupColumns =
     [
         new() { Key = "groupid", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "users", HeaderKey = "DcTab_Users", Width = 0 },
+        new() { Key = "users", HeaderKey = "DcTab_Users", Width = 0, Format = SpacedList },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 200 }
     ];
 
@@ -29,14 +31,15 @@ internal static partial class DatacenterTables
     [
         new() { Key = "roleid", HeaderKey = "Table_Name", Width = 160 },
         new() { Key = "special", HeaderKey = "Table_BuiltIn", Width = 70, Format = TableFormats.Flag },
-        new() { Key = "privs", HeaderKey = "Table_Privileges", Width = 0 }
+        new() { Key = "privs", HeaderKey = "Table_Privileges", Width = 0, Format = SpacedList }
     ];
 
     /// <summary>게스트 창의 권한 탭도 같은 열을 쓴다.</summary>
     internal static readonly IReadOnlyList<TableColumn> AclColumns =
     [
         new() { Key = "path", HeaderKey = "Table_Path", Width = 200 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80,
+            Format = type => UiText.T(type switch { "group" => "DcTab_Groups", "token" => "DcTokens_Button", _ => "DcTab_Users" }) },
         new() { Key = "ugid", HeaderKey = "Table_UserOrGroup", Width = 180, Mobile = MobileColumn.Summary },
         new() { Key = "roleid", HeaderKey = "Table_Role", Width = 0, Mobile = MobileColumn.Summary },
         new() { Key = "propagate", HeaderKey = "Table_Propagate", Width = 70, Format = TableFormats.Flag }
@@ -46,7 +49,7 @@ internal static partial class DatacenterTables
     [
         new() { Key = "realm", HeaderKey = "Table_Name", Width = 140 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
-        new() { Key = "tfa", HeaderKey = "Table_Tfa", Width = 90 },
+        new() { Key = "tfa", HeaderKey = "Table_Tfa", Width = 90, Format = TfaState.TypeName },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
@@ -56,10 +59,13 @@ internal static partial class DatacenterTables
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
+    /// <summary>서버가 쉼표로만 이어 준 목록을 읽기 좋게 띄운다.</summary>
+    private static string SpacedList(string list) => list.Replace(",", ", ");
+
     public static TableSpec Users(ProxmoxApiClient api, bool canEdit)
     {
         // full=1 — 그룹·토큰까지 받는다(웹 UI 와 같다). 버튼은 권한이 없어도 자기 암호·토큰용으로 보인다
-        return new TableSpec(() => api.Users.ListAsync(full: true), UserColumns, "DcUsers_Hint",
+        return new TableSpec(() => TfaState.WithLockAsync(api.Users.ListAsync(full: true)), UserColumns, "DcUsers_Hint",
             UserActions.Actions(api, canEdit));
     }
 
@@ -78,7 +84,7 @@ internal static partial class DatacenterTables
     public static TableSpec Tfa(ProxmoxApiClient api, bool canEdit)
     {
         // 누구나 자기 2단계 인증을 등록·관리한다(서버가 다른 사용자 항목은 권한으로 막는다)
-        return new TableSpec(() => api.Tfa.ListAsync(), AccessExtras.TfaColumns,
+        return new TableSpec(() => TfaState.WithLockAsync(api.Tfa.ListAsync()), AccessExtras.TfaColumns,
             "DcTfa_Hint", [..AppParts.Current.TfaRegistration(api), ..AccessExtras.TfaActions(api)]);
     }
 

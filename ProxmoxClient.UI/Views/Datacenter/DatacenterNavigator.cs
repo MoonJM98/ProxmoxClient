@@ -59,11 +59,11 @@ public static class DatacenterNavigator
         tabs.Add("ha", "DcTab_Ha", "IconRotate", audit, () => DatacenterTables.Ha(api, permissions.CanSysConsole));
         tabs.Add("pools", "DcTab_Pools", "IconBox", true,
             () => DatacenterTables.Pools(api, permissions.Has("Pool.Allocate")));
-        tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.HasAny("Mapping.Audit", "Mapping.Modify"),
-            () => ClusterTabs.Mappings(api, permissions.Has("Mapping.Modify")),
+        tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.CanAuditMappings,
+            () => ClusterTabs.Mappings(api, permissions.CanModifyMappings),
             api.Mappings.Feature(nameof(MappingsApi.ListAsync)));
-        tabs.Add("cpumodels", "CpuModel_Tab", "IconMonitor", audit,
-            () => CpuModelsTab.Create(api, permissions.CanSysModify),
+        tabs.Add("cpumodels", "CpuModel_Tab", "IconMonitor", permissions.CanAuditMappings,
+            () => CpuModelsTab.Create(api, permissions.CanModifyMappings),
             api.Cluster.Feature(nameof(ClusterApi.CpuModelsAsync)));
     }
 
@@ -113,8 +113,8 @@ public static class DatacenterNavigator
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupSystem";
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api));
-        tabs.Add("notifications", "DcTab_Notifications", "IconInfo", audit,
-            () => MonitoringTabs.Notifications(api, permissions.CanSysModify),
+        tabs.Add("notifications", "DcTab_Notifications", "IconInfo", permissions.CanAuditMappings,
+            () => MonitoringTabs.Notifications(api, permissions.CanModifyMappings, permissions.CanModifyNotificationTargets),
             api.Notifications.Feature(nameof(NotificationsApi.ListTargetsAsync)));
         tabs.Add("metrics", "DcTab_Metrics", "IconUpload", audit,
             () => MonitoringTabs.Metrics(api, permissions.CanSysModify));

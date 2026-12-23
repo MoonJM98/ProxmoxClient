@@ -1,11 +1,15 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -35,7 +39,7 @@ internal sealed class FormInput : StackPanel
             FormFieldKind.MultiChoice => AddMultiChoice(),
             FormFieldKind.Multiline => AddMultiline(),
             FormFieldKind.Password => AddPassword(),
-            _ when field.Suggest is not null => AddSuggest(),
+            _ when field.Suggest is not null || field.Choices is { Count: > 0 } => AddSuggest(),
             _ => AddText()
         };
         if (_editor is not null)
@@ -45,8 +49,15 @@ internal sealed class FormInput : StackPanel
             _editor.LostFocus += (_, _) => Problem ??= IsNeeded ? FormatProblem() : null;
         }
 
-        Note = field.Hint;
-        Problem = null;
+        Note = field.HintFor is null ? field.Hint : field.HintFor(Value);
+        if (field.HintFor is not null && !PlatformInfo.IsDesktop)
+        {
+            // 휴대폰에서 길면 접어 두고, 누르면 모두 보인다
+            (_note.MaxLines, _note.TextTrimming) = (3, TextTrimming.CharacterEllipsis);
+            _note.Tapped += (_, _) => _note.MaxLines = 0;
+        }
+
+        Problem = field.Problem;
         Children.Add(_note);
         Children.Add(_problem);
     }
@@ -107,7 +118,8 @@ internal sealed class FormInput : StackPanel
 
     private void OnChanged()
     {
-        Problem = null;
+        Problem = Value == Field.Initial ? Field.Problem : null;
+        if (Field.HintFor is not null) Note = Field.HintFor(Value);
         Changed?.Invoke();
     }
 
@@ -162,7 +174,7 @@ internal sealed class FormInput : StackPanel
         var panel = new WrapPanel();
         var checks = choices.Select(c => (Box: new CheckBox
         {
-            Content = L.T(c.Label), IsChecked = selected.Contains(c.Value), Margin = new Avalonia.Thickness(0, 0, 12, 0)
+            Content = L.T(c.Label), IsChecked = selected.Contains(c.Value), Margin = new Thickness(0, 0, 12, 0)
         }, c.Value)).ToList();
         foreach (var (box, _) in checks)
         {
@@ -212,39 +224,78 @@ internal sealed class FormInput : StackPanel
         return () => box.Text ?? string.Empty;
     }
 
+    /// <summary>적거나 고르는 칸 — 적는 동안에는 맞는 것만, 단추를 누르면 모두 보인다. 목록은 정해져 있거나 서버에서 찾아온다.</summary>
     private Func<string> AddSuggest()
     {
-        var box = new AutoCompleteBox { Text = Field.Initial, FilterMode = AutoCompleteFilterMode.None, MinimumPrefixLength = 0 };
-        box.TextChanged += (_, _) => OnChanged();
-        var refresh = new Button
+        var showAll = false;
+        var box = new AutoCompleteBox
         {
-            Classes = { "icon" }, [ToolTip.TipProperty] = L.T("FormDialog_Refresh"),
-            Content = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon("IconSearch"), Width = 16, Height = 16 }
+            Text = Field.Initial, MinimumPrefixLength = 0, VerticalAlignment = VerticalAlignment.Center,
+            ItemsSource = Suggestion.From(Field.Choices ?? []),
+            ItemFilter = (text, item) => showAll || item is Suggestion found && found.Matches(text ?? string.Empty),
+            ItemTemplate = new FuncDataTemplate<Suggestion>((found, _) => new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Inlines = [new Run(found?.Value), new Run($"   {found?.Description}") { Foreground = RowDetailSheet.Brush("SubtleTextBrush"), FontSize = 12 }]
+            })
         };
-        AutomationProperties.SetName(refresh, L.T("FormDialog_Refresh"));
-        refresh.Click += async (_, _) => await SuggestAsync(box);
-        DockPanel.SetDock(refresh, Dock.Right);
-        AddLabeled(new DockPanel { Children = { refresh, box } });
+        box.TextChanged += (_, _) =>
+        {
+            showAll = false;
+            OnChanged();
+        };
+        box.DropDownClosed += (_, _) => showAll = false;
+
+        var (icon, tip) = Field.Suggest is null ? ("IconChevronDown", "Sec_ShowList") : ("IconSearch", "FormDialog_Refresh");
+        var open = new Button
+        {
+            Classes = { "icon" }, [ToolTip.TipProperty] = L.T(tip), Margin = new Thickness(0, -4), // 글자 칸보다 커서 줄이 벌어지지 않게
+            Content = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon(icon), Width = 16, Height = 16 }
+        };
+        AutomationProperties.SetName(open, L.T(tip));
+        open.Click += async (_, _) =>
+        {
+            if (Field.Suggest is not null && !await FindAsync(box)) return;
+            showAll = true;
+            box.IsDropDownOpen = true;
+        };
+        DockPanel.SetDock(open, Dock.Right);
+        AddLabeled(new DockPanel { Children = { open, box } });
         _editor = box;
         return () => box.Text ?? string.Empty;
     }
 
-    private async Task SuggestAsync(AutoCompleteBox box)
+    /// <summary>서버에서 찾아 목록을 채운다 — 찾은 것이 있으면 true.</summary>
+    private async Task<bool> FindAsync(AutoCompleteBox box)
     {
         Problem = null;
         Note = L.T("FormDialog_Scanning");
         try
         {
             var found = await Field.Suggest!(_values());
-            box.ItemsSource = found.Select(f => f.Value).ToList();
+            box.ItemsSource = Suggestion.From(found);
             Note = found.Count == 0 ? L.T("FormDialog_NothingFound") : Field.Hint;
-            if (found.Count > 0) box.IsDropDownOpen = true;
+            return found.Count > 0;
         }
         catch (Exception ex)
         {
             Note = Field.Hint;
             Problem = L.T("FormDialog_ScanFailed", ex.Message);
+            return false;
         }
+    }
+
+    /// <summary>목록의 한 줄 — 고르면 값만 칸에 들어간다.</summary>
+    private sealed record Suggestion(string Value, string Description)
+    {
+        public static List<Suggestion> From(IReadOnlyList<(string Value, string Description)> found) =>
+            found.Select(f => new Suggestion(f.Value, L.T(f.Description))).ToList();
+
+        /// <summary>적은 글이 들어 있는가 — 다 적었으면 더 권할 것이 없다.</summary>
+        public bool Matches(string text) => !Value.Equals(text, StringComparison.OrdinalIgnoreCase) &&
+            (Value.Contains(text, StringComparison.OrdinalIgnoreCase) || Description.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+        public override string ToString() => Value;
     }
 
     private async Task LoadFileAsync(TextBox box)

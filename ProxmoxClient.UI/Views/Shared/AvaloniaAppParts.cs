@@ -26,6 +26,16 @@ internal sealed class AvaloniaAppParts : IAppParts
         return new NativeView(() => FirewallTabs.ForVnet(api, vnet, canEdit));
     }
 
+    public ViewSpec SdnPreview(ProxmoxApiClient api)
+    {
+        return new NativeView(() => new SdnPreviewView(api));
+    }
+
+    public ViewSpec Permissions(ProxmoxApiClient api, string id)
+    {
+        return new NativeView(() => new PermissionsView(api, id));
+    }
+
     public IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node)
     {
         return Node.NetworkActions.Actions(api, node);

@@ -99,6 +99,7 @@ public sealed partial class TableTab
     /// <summary>상태 이름과 뜻 — 체크 열이면 사용/사용 안 함, 작업(upid 가 있는 행)이면 실패 까닭까지.</summary>
     private (string Text, StatusLevel Level)? StatusOf(TableRow row)
     {
+        if (_columns.FirstOrDefault(c => c.IsProblem && row[c.Key].Length > 0) is { } problem) return (L.T(problem.HeaderKey), StatusLevel.Error);
         if (_statusColumn < 0) return null;
 
         var column = _columns[_statusColumn];
@@ -122,9 +123,10 @@ public sealed partial class TableTab
             ? L.T(row[column.Key] == TableFormats.CheckValue ? "GuestOptions_Yes" : "GuestOptions_No")
             : row[column.Key];
 
-    /// <summary>줄여 적은 값(볼륨 이름)은 원래 값으로.</summary>
+    /// <summary>줄여 적은 값(볼륨 이름)은 원래 값으로, 비었으면 그 뜻으로.</summary>
     private string FullText(TableRow row, TableColumn column) =>
-        column.Format is { } format && format == TableFormats.VolumeName ? RawOf(row, column) : CellText(row, column);
+        column.Format is { } format && format == TableFormats.VolumeName ? RawOf(row, column)
+        : TableFormats.IsCheck(column.Format) ? CellText(row, column) : TextOf(row, column);
 
     /// <summary>제목 · 상태 칩 / 요약 한 줄(값만 · 로 이어서) · 오른쪽 ›.</summary>
     private FuncDataTemplate<TableRow> CardTemplate()
@@ -139,12 +141,14 @@ public sealed partial class TableTab
             if (row is null) return grid;
 
             var title = TableFormats.VolumeName(row[_columns[_titleColumn].Key]);
-            grid.Children.Add(new TextBlock
+            var heading = new TextBlock
             {
                 Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, FontSize = 15,
                 TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            if (LevelOf(row, _columns[_titleColumn]) is not StatusLevel.Neutral and var level) heading.Foreground = StatusChip.BrushOf(level);
+            grid.Children.Add(heading);
 
             if (StatusOf(row) is { } status)
             {
@@ -190,7 +194,7 @@ public sealed partial class TableTab
     {
         if (_running) return;
 
-        var fields = _columns.Select(c => (L.T(c.HeaderKey), FullText(row, c))).ToList();
+        var fields = _columns.Where(c => !c.IsProblem || row[c.Key].Length > 0).Select(c => (L.T(c.HeaderKey), FullText(row, c))).ToList();
         var shownKeys = _columns.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
         var extra = row.Source.Where(pair => !shownKeys.Contains(pair.Key))
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)

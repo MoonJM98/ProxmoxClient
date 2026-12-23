@@ -1,12 +1,12 @@
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
-using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>인증 영역 — 2단계 인증 강제(tfa), 결과 조립, 검사, 동기화 창.</summary>
+/// <summary>인증 영역 — 2단계 인증 강제(tfa), 결과 조립, 검사, 동기화.</summary>
 internal static partial class RealmActions
 {
     private static readonly (string, string)[] TfaTypes =
@@ -31,8 +31,22 @@ internal static partial class RealmActions
             Trim = true, Advanced = true };
     }
 
+    /// <summary>
+    ///     수정할 때 보낼 값 — 고친 것만. 다 보내면 정하지 않아 서버 기본값이던 것이나 옛 방식으로 저장된 것까지 바뀐다.
+    /// </summary>
+    internal static Dictionary<string, string> Changes(string type, IReadOnlyDictionary<string, string> config,
+        IReadOnlyDictionary<string, string> values)
+    {
+        var before = Collect(type, Fields(type, config).ToDictionary(f => f.Key, f => f.Initial), config);
+        var form = Collect(type, values, config).Where(kv => kv.Value != before.GetValueOrDefault(kv.Key)).ToDictionary();
+        if (form.ContainsKey("mode") && config.ContainsKey("secure")) form["secure"] = string.Empty; // 같은 뜻의 옛 값
+        return UpdateForm(form);
+    }
+
     /// <summary>화면 칸 → 서버 값: 표시 칸 제외, tfa·sync-defaults-options 를 하나씩으로 모은다.</summary>
-    internal static Dictionary<string, string> Collect(string type, IReadOnlyDictionary<string, string> values)
+    /// <param name="config">수정이면 지금 설정 — 동기화 기본값 가운데 이 창에 없는 것은 그대로 둔다.</param>
+    private static Dictionary<string, string> Collect(string type, IReadOnlyDictionary<string, string> values,
+        IReadOnlyDictionary<string, string>? config = null)
     {
         var form = values.Where(kv => !kv.Key.StartsWith('_') && !kv.Key.StartsWith("tfa-")
                                       && !kv.Key.StartsWith("sync-"))
@@ -40,12 +54,9 @@ internal static partial class RealmActions
         form["tfa"] = TfaValue(values);
         if (type is "ldap" or "ad")
         {
-            var sync = new List<string>();
-            if (V(values, "sync-scope") is { Length: > 0 } scope) sync.Add($"scope={scope}");
-            sync.Add($"enable-new={(V(values, "sync-enable-new") == "1" ? 1 : 0)}");
-            if (V(values, "sync-remove-vanished") is { Length: > 0 } vanished)
-                sync.Add($"remove-vanished={vanished.Replace(',', ';')}");
-            form["sync-defaults-options"] = string.Join(',', sync);
+            form["sync-defaults-options"] = PropertyString.Parse(config?.GetValueOrDefault("sync-defaults-options"))
+                .With("scope", V(values, "sync-scope")).With("enable-new", V(values, "sync-enable-new"))
+                .With("remove-vanished", V(values, "sync-remove-vanished").Replace(',', ';')).ToString();
             // 연결 확인은 저장할 때만 쓰는 요청 값이다 — 끄면 보내지 않는다
             if (V(values, "check-connection") != "1") form.Remove("check-connection");
         }
@@ -91,34 +102,74 @@ internal static partial class RealmActions
     }
 
     /// <summary>
-    ///     LDAP·AD 동기화 — 범위·새 사용자 사용·사라진 항목 제거(ACL·항목·속성)·시험 실행.
-    ///     처음 값은 영역의 동기화 기본값. OpenID 는 로그인할 때 만들어지므로 동기화가 없다.
+    ///     LDAP·AD 동기화 — 처음 값은 영역의 동기화 기본값. [미리 보기]는 바뀔 것을 작업 로그로 보이고, 로그를 닫으면 넣은 값 그대로
+    ///     이 창으로 돌아온다. OpenID 는 로그인할 때 만들어지므로 동기화가 없다.
     /// </summary>
-    private static async Task<string?> SyncAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string> row,
-        object? owner)
+    private static async Task<string?> SyncAsync(ProxmoxApiClient api, string realm, object? owner)
     {
-        if (Value(row, "type") is not ("ldap" or "ad")) return UiText.T("DcRealms_SyncUnsupported");
-
-        var config = await api.Realms.GetAsync(row["realm"]);
         var defaults = PropertyString.Parse(PropertyString.FromJsonObject(
-            config.TryGetValue("sync-defaults-options", out var d) ? d : string.Empty));
-        return await SubmitTaskAsync(api, owner, UiText.T("DcRealms_SyncTitle", row["realm"]),
+            Value(await api.Realms.GetAsync(realm), "sync-defaults-options")));
+        IReadOnlyDictionary<string, string>? values = new Dictionary<string, string>
+        {
+            ["scope"] = defaults.Get("scope", "both"), ["enable-new"] = defaults.Get("enable-new", "1"),
+            ["remove-vanished"] = VanishedOf(defaults)
+        };
+        var title = UiText.T("DcRealms_SyncTitle", realm);
+        while (true)
+        {
+            var upid = string.Empty;
+            values = await AppUi.SubmitFormAsync(owner, title, SyncFields(values), async v =>
+            {
+                // 미리 보기는 서버를 바꾸지 않으므로 묻지 않는다
+                if (v["dry-run"] != "1" && !await AppUi.ConfirmAsync(owner, SyncQuestion(realm, v), title, V(v, "remove-vanished").Length > 0))
+                    throw new WriteCancelledException("POST", "sync");
+                using (AppUi.BeginWrite(title, confirmed: true)) upid = await api.Realms.SyncAsync(realm, SyncForm(v));
+            }, target: api.Realms.Feature(nameof(RealmsApi.SyncAsync)));
+            if (values is null) return null;
+
+            var isBack = await AppUi.ShowTaskLogAsync(owner, api, upid);
+            if (values["dry-run"] != "1") return await RunTaskAsync(api, Task.FromResult(upid), "DcRealms_Synced");
+            if (!isBack) return null;
+        }
+    }
+
+    /// <summary>지울 것(쉼표로) — 서버는 ; 로 잇고, 없으면 none 이라 적기도 한다.</summary>
+    private static string VanishedOf(PropertyString sync)
+    {
+        return sync.Get("remove-vanished") is var removed and not "none" ? removed.Replace(';', ',') : string.Empty;
+    }
+
+    private static FormField[] SyncFields(IReadOnlyDictionary<string, string> values)
+    {
+        return
         [
             new FormField { Key = "scope", LabelKey = "DcRealms_SyncScope", Kind = FormFieldKind.Choice,
-                Initial = defaults.Get("scope", "both"),
-                Choices = [("both", "DcRealms_SyncBoth"), ("users", "DcTab_Users"), ("groups", "DcTab_Groups")] },
-            new FormField { Key = "enable-new", LabelKey = "DcRealms_EnableNew", Kind = FormFieldKind.Bool,
-                Initial = defaults.Get("enable-new", "1") is "0" ? "0" : "1" },
-            new FormField { Key = "remove-vanished", LabelKey = "DcRealms_RemoveVanished",
-                Kind = FormFieldKind.MultiChoice, Choices = Vanished,
-                Initial = defaults.Get("remove-vanished").Replace(';', ','), Hint = UiText.T("DcRealms_VanishedHint") },
-            new FormField { Key = "dry-run", LabelKey = "DcRealms_DryRun", Kind = FormFieldKind.Bool, Initial = "1" }
-        ], values =>
+                Choices = SyncScopes[1..], Initial = values["scope"] },
+            new FormField { Key = "enable-new", LabelKey = "DcRealms_EnableNew", Kind = FormFieldKind.Bool, Initial = values["enable-new"] },
+            new FormField { Key = "remove-vanished", LabelKey = "DcRealms_RemoveVanished", Kind = FormFieldKind.MultiChoice,
+                Choices = Vanished, Initial = V(values, "remove-vanished"), Hint = UiText.T("DcRealms_VanishedHint") },
+            new FormField { Key = "dry-run", LabelKey = "Sec_Preview", Kind = FormFieldKind.Submit, Initial = "1" },
+            new FormField { Key = "sync", LabelKey = "DcRealms_Sync", Kind = FormFieldKind.Submit }
+        ];
+    }
+
+    /// <summary>보낼 값 — 지울 것이 없으면 none 을 분명히 보낸다. 빼고 보내면 서버가 영역의 기본값대로 지운다.</summary>
+    internal static Dictionary<string, string> SyncForm(IReadOnlyDictionary<string, string> values)
+    {
+        return new Dictionary<string, string>
         {
-            var form = NonEmpty(values);
-            if (form.TryGetValue("remove-vanished", out var vanished))
-                form["remove-vanished"] = vanished.Replace(',', ';');
-            return api.Realms.SyncAsync(row["realm"], form);
-        }, "DcRealms_Synced");
+            ["scope"] = values["scope"], ["enable-new"] = values["enable-new"],
+            ["remove-vanished"] = V(values, "remove-vanished") is { Length: > 0 } vanished ? vanished.Replace(',', ';') : "none",
+            ["dry-run"] = values["dry-run"]
+        };
+    }
+
+    private static string SyncQuestion(string realm, IReadOnlyDictionary<string, string> values)
+    {
+        var scope = SyncScopes.First(s => s.Item1 == values["scope"]).Item2;
+        var vanished = V(values, "remove-vanished").Split(',');
+        var removed = Vanished.Where(v => vanished.Contains(v.Item1)).Select(v => UiText.T(v.Item2)).ToList();
+        return $"{UiText.T("Sec_SyncConfirm", realm)}\n\n{UiText.T("DcRealms_SyncScope")}: {UiText.T(scope)}\n" +
+               $"{UiText.T("DcRealms_RemoveVanished")}: {(removed.Count > 0 ? string.Join(", ", removed) : UiText.T("Common_None"))}";
     }
 }

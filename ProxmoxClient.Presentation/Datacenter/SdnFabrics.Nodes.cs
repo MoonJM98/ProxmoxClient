@@ -1,4 +1,5 @@
 using System.Net.Http;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -64,7 +65,7 @@ internal static partial class SdnFabrics
         var node = Value(config, "node_id");
         return await SubmitAsync(owner, UiText.T("DcFabric_NodeEditTitle", node),
             NodeFields(protocol, config).ToList(),
-            values => api.Sdn.UpdateFabricNodeAsync(fabric, nodeId, NodePairs(values, protocol)),
+            values => api.Sdn.UpdateFabricNodeAsync(fabric, nodeId, NodePairs(values, protocol), DigestGuard.Of(config)),
             "DcFabric_NodeUpdated", false, values => ValidateNode(values, protocol));
     }
 

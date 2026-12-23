@@ -1,5 +1,5 @@
-using System.Net.Http;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -29,8 +29,8 @@ internal static partial class SdnActions
         new() { Key = "cidr", HeaderKey = "Table_Cidr", Width = 160 },
         new() { Key = "gateway", HeaderKey = "Table_Gateway", Width = 130 },
         new() { Key = "snat", HeaderKey = "DcSdn_Snat", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "dhcp-range", HeaderKey = "DcSdn_DhcpRange", Width = 200 },
-        new() { Key = "state", HeaderKey = "Table_State", Width = 0 }
+        new() { Key = "dhcp-range", HeaderKey = "DcSdn_DhcpRange", Width = 0, Format = RangesText },
+        ..SdnPending.StateColumns
     ];
 
     // ------------------------------------------------------------ 영역
@@ -86,8 +86,20 @@ internal static partial class SdnActions
         var type = config.TryGetValue("type", out var t) ? t : "simple";
         var fields = await ZoneFieldsAsync(api, type, config);
         return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", zone), fields,
-            values => api.Sdn.UpdateAsync("zones", zone, UpdateForm(values)), "DcSdn_Updated",
+            values => api.Sdn.UpdateAsync("zones", zone, Edited(fields, values, config), DigestGuard.Of(config)), "DcSdn_Updated",
             titleIsKey: false);
+    }
+
+    /// <summary>
+    ///     수정할 때 보낼 값 — 웹 UI 처럼 있던 설정은 고치지 않았어도 함께 보낸다(빠진 설정을 지우는 서버에서도 남도록).
+    ///     서버에 없고 고치지 않은 칸은 뺀다 — 0 을 보내면 그것까지 바뀐 것으로 나온다. 비밀 값은 적었을 때만.
+    /// </summary>
+    internal static Dictionary<string, string> Edited(IEnumerable<FormField> fields, IReadOnlyDictionary<string, string> values,
+        IReadOnlyDictionary<string, string> config)
+    {
+        return UpdateForm(fields
+            .Where(f => values[f.Key] != f.Initial || (config.ContainsKey(f.Key) && f.Kind != FormFieldKind.Password))
+            .ToDictionary(f => f.Key, f => values[f.Key]));
     }
 
     /// <summary>config 가 null 이면 추가(이름 칸 포함). 유형은 만든 뒤 바꿀 수 없다.</summary>
@@ -209,9 +221,10 @@ internal static partial class SdnActions
                 Run = (row, owner) =>
                 {
                     var vnet = row!["vnet"];
+                    Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> Load() => api.Sdn.ListSubnetsAsync(vnet, pending: true);
                     return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcSdn_SubnetsTitle", vnet),
-                        new TableSpec(() => api.Sdn.ListSubnetsAsync(vnet, pending: true), SubnetColumns,
-                            "DcSdn_SubnetsHint", Subnets(api, vnet))));
+                        new TableSpec(() => SdnPending.RowsAsync(Load()), SubnetColumns, "DcSdn_SubnetsHint",
+                            SdnPending.Editable(Subnets(api, vnet))) { Banner = SdnPending.Banner(api, canEdit: true, Load) }));
                 }
             },
             DeleteAction(row => UiText.T("DcSdn_DeleteConfirm", row["vnet"]),
@@ -245,7 +258,7 @@ internal static partial class SdnActions
         return await SubmitAsync(owner, vnet is null ? UiText.T("DcSdn_AddVnet") : UiText.T("DcSdn_EditTitle", vnet),
             fields, values => vnet is null
                 ? api.Sdn.CreateAsync("vnets", NonEmpty(values))
-                : api.Sdn.UpdateAsync("vnets", vnet, UpdateForm(values)),
+                : api.Sdn.UpdateAsync("vnets", vnet, Edited(fields, values, config!), DigestGuard.Of(config)),
             vnet is null ? "DcSdn_Added" : "DcSdn_Updated", titleIsKey: false,
             validate: v => IdProblem(v, "vnet"));
     }
@@ -272,7 +285,8 @@ internal static partial class SdnActions
                     var id = Value(row!, "subnet");
                     var config = await api.Sdn.GetSubnetAsync(vnet, id);
                     return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", Value(row!, "cidr")),
-                        SubnetFields(config), values => api.Sdn.UpdateSubnetAsync(vnet, id, SubnetPairs(values, false)),
+                        SubnetFields(config),
+                        values => api.Sdn.UpdateSubnetAsync(vnet, id, SubnetPairs(values, false), DigestGuard.Of(config)),
                         "DcSdn_Updated", titleIsKey: false, validate: ValidateSubnet);
                 }
             },
@@ -315,6 +329,13 @@ internal static partial class SdnActions
             if (p.Get("start-address") is { Length: > 0 } start && p.Get("end-address") is { Length: > 0 } end)
                 yield return (start, end);
         }
+    }
+
+    /// <summary>목록의 dhcp-range(범위들이 한 줄에 이어져 온다) → "시작 - 끝, …".</summary>
+    private static string RangesText(string line)
+    {
+        IEnumerable<string> All(string key) => Regex.Matches(line, key + "\"?[=:]\"?([^,\"}]+)").Select(m => m.Groups[1].Value);
+        return string.Join(", ", All("start-address").Zip(All("end-address"), (start, end) => $"{start} - {end}"));
     }
 
     /// <summary>"시작 - 끝" 한 줄 → (시작, 끝). 형식이 틀리면 null.</summary>

@@ -65,6 +65,11 @@ public sealed class Navigator
         return Navigation.PushAsync(new ContentPage { Header = title, Content = content });
     }
 
+    internal Task PushPageAsync(Page page)
+    {
+        return Navigation.PushAsync(page);
+    }
+
     /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
     public bool IsClosing { get; private set; }
 

@@ -216,6 +216,10 @@
         <Setter Property="Padding" Value="6,2" />
         <Setter Property="CornerRadius" Value="4" />
     </Style>
+    <!-- 적는 동안 뜬 목록 — 다른 곳을 누르면 닫히면서 그것도 눌린다 -->
+    <Style Selector="AutoCompleteBox /template/ Popup#PART_Popup">
+        <Setter Property="OverlayDismissEventPassThrough" Value="True" />
+    </Style>
     <Style Selector="TextBox, AutoCompleteBox /template/ TextBox">
         <Setter Property="Background" Value="{StaticResource BrushControl}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />

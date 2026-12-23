@@ -7,10 +7,10 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Datacenter;
 
 /// <summary>
-///     SDN 적용 전 확인·되돌리기와 IPAM 상태 — 미리 보기(9.1+)는 노드에서 바뀔 내용을, 되돌리기(9.0+)는 적용하지 않은
-///     변경을 모두 버린다. IPAM 상태(8.1+)는 PVE IPAM 이 나눠 준 주소 목록.
+///     SDN 적용 전 변경 — 목록은 적용하면 될 값으로 보이고(SdnPending.Changes.cs), 미리 보기(9.1+)는 노드에서 바뀔 내용을,
+///     되돌리기(9.0+)는 적용하지 않은 변경을 모두 버린다. IPAM 상태(8.1+)는 PVE IPAM 이 나눠 준 주소 목록.
 /// </summary>
-internal static class SdnPending
+internal static partial class SdnPending
 {
     private static readonly IReadOnlyList<TableColumn> IpamColumns =
     [
@@ -26,12 +26,12 @@ internal static class SdnPending
     {
         return
         [
+            new TableAction { LabelKey = "NodeNetwork_Apply", IconKey = "IconCheck", Run = (_, owner) => ApplyAsync(api, owner) },
             new TableAction
             {
                 LabelKey = "DcSdn_DryRun", IconKey = "IconSearch",
-                Requires = api.Sdn.Feature(nameof(SdnApi.DryRunJsonAsync)),
-                Run = async (_, owner) => AppUi.ShowText(owner, UiText.T("DcSdn_DryRun"),
-                    await api.Sdn.DryRunJsonAsync())
+                Requires = api.Sdn.Feature(nameof(SdnApi.DryRunAsync)),
+                Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("DcSdn_DryRun"), AppParts.Current.SdnPreview(api)))
             },
             new TableAction
             {
@@ -41,6 +41,37 @@ internal static class SdnPending
                 Run = async (_, _) => await RunTaskAsync(api, api.Sdn.RollbackAsync(), "DcSdn_RolledBack")
             }
         ];
+    }
+
+    /// <summary>적용 — 노드에서 고쳐 두고 적용하지 않은 네트워크 설정도 함께 적용되므로, 그런 노드를 알리고 묻는다.</summary>
+    private static async Task<string?> ApplyAsync(ProxmoxApiClient api, object? owner)
+    {
+        var title = UiText.T("NodeNetwork_Apply");
+        var text = UiText.T("DcSdn_ApplyConfirm");
+        var nodes = await NodesWithNetworkChangesAsync(api);
+        if (nodes.Count > 0) text += "\n\n" + UiText.T("Sec_SdnPendingNodes", string.Join(", ", nodes));
+        if (!await AppUi.ConfirmAsync(owner, text, title, destructive: true)) return null;
+
+        using var flow = AppUi.BeginWrite(title, confirmed: true);
+        return await RunTaskAsync(api, api.Sdn.ApplyAsync(), "DcSdn_Applied");
+    }
+
+    /// <summary>적용하지 않은 네트워크 변경이 있는 노드. 볼 권한이 없거나 3초 안에 답하지 않은 노드는 뺀다.</summary>
+    private static async Task<IReadOnlyList<string>> NodesWithNetworkChangesAsync(ProxmoxApiClient api)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var found = await Task.WhenAll((await api.GetNodesAsync()).Where(n => n.IsOnline).Select(async n =>
+        {
+            try
+            {
+                return (await api.Nodes.PendingNetworkChangesAsync(n.Node, limit.Token)).Trim().Length > 0 ? n.Node : null;
+            }
+            catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or OperationCanceledException)
+            {
+                return null;
+            }
+        }));
+        return found.OfType<string>().Order().ToList();
     }
 
     /// <summary>VNet 방화벽(8.3+) — 전달 정책과 같은 판에 들어와 그 옵션이 있는 서버에서만 보인다.</summary>
@@ -88,11 +119,11 @@ internal static class SdnPending
             new TableAction
             {
                 LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Requires = feature,
+                AppliesTo = row => Value(row, "vnet").Length > 0, BlockedKey = "DcSdn_IpNoVnet",
                 Confirm = row => UiText.T("DcSdn_IpDeleteConfirm", Value(row!, "ip")),
                 Run = async (row, _) =>
                 {
                     var vnet = Value(row!, "vnet");
-                    if (vnet.Length == 0) return UiText.T("DcSdn_IpNoVnet"); // 게이트웨이 등 VNet 이 없는 줄
                     var zone = Value(row!, "zone");
                     if (zone.Length == 0)
                         zone = (await api.Sdn.ListAsync("vnets")).Where(v => Value(v, "vnet") == vnet)
@@ -111,11 +142,10 @@ internal static class SdnPending
         {
             LabelKey = "DcSdn_IpamStatus", IconKey = "IconList", NeedsSelection = true,
             Requires = api.Sdn.Feature(nameof(SdnApi.IpamStatusAsync)),
+            AppliesTo = row => Value(row, "type") is "" or "pve", BlockedKey = "DcSdn_IpamStatusPveOnly",
             Run = (row, owner) =>
             {
                 var ipam = row!["ipam"];
-                if (row.TryGetValue("type", out var type) && type != "pve")
-                    return Task.FromResult<string?>(UiText.T("DcSdn_IpamStatusPveOnly"));
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcSdn_IpamStatusTitle", ipam),
                     new TableSpec(() => api.Sdn.IpamStatusAsync(ipam), IpamColumns, "DcSdn_IpamStatusHint",
                         canEdit ? IpMappingActions(api) : null)));

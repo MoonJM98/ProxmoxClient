@@ -45,13 +45,9 @@ internal static class TfaRegistration
 
     private static async Task<string?> AddTotpAsync(ProxmoxApiClient api, object? owner)
     {
-        var users = await UserChoicesAsync(api);
         var target = await FormDialog.ShowAsync(Loc.T("DcTfa_AddTotp"),
         [
-            new FormField
-            {
-                Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users, Required = true
-            },
+            await UserFieldAsync(api),
             new FormField { Key = "description", LabelKey = "Table_Description", Initial = "TOTP" }
         ]);
         if (target is null) return null;
@@ -88,11 +84,9 @@ internal static class TfaRegistration
     /// </summary>
     private static async Task<string?> AddYubicoAsync(ProxmoxApiClient api, object? owner)
     {
-        var users = await UserChoicesAsync(api);
         return await SubmitAsync(owner, "DcTfa_AddYubico",
         [
-            new FormField { Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users,
-                Required = true },
+            await UserFieldAsync(api),
             new FormField { Key = "description", LabelKey = "Table_Description", Initial = "YubiKey" },
             new FormField { Key = "value", LabelKey = "DcTfa_YubicoOtp", Required = true, Trim = true,
                 Hint = Loc.T("DcTfa_YubicoHint") },
@@ -112,14 +106,10 @@ internal static class TfaRegistration
     /// <summary>복구 코드 — 서버가 만든 일회용 코드를 지금 한 번만 보여 준다.</summary>
     private static async Task<string?> AddRecoveryAsync(ProxmoxApiClient api, object? owner)
     {
-        var users = await UserChoicesAsync(api);
         IReadOnlyDictionary<string, string>? created = null;
         var sent = await FormDialog.SubmitAsync(Loc.T("DcTfa_AddRecovery"),
         [
-            new FormField
-            {
-                Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users, Required = true
-            },
+            await UserFieldAsync(api),
             new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
         ], async values =>
         {
@@ -134,12 +124,16 @@ internal static class TfaRegistration
         return Loc.T("DcTfa_Added");
     }
 
-    private static async Task<List<(string, string)>> UserChoicesAsync(ProxmoxApiClient api)
+    /// <summary>등록할 사용자 — 처음은 로그인한 나(토큰 로그인이면 그 토큰의 사용자). 목록에 없으면 비워 두고 고르게 한다.</summary>
+    private static async Task<FormField> UserFieldAsync(ProxmoxApiClient api)
     {
-        return (await api.Users.ListAsync())
-            .Select(u => (Value(u, "userid"), Value(u, "userid")))
-            .OrderBy(u => u.Item1, StringComparer.Ordinal)
-            .ToList();
+        var users = (await api.Users.ListAsync()).Select(u => Value(u, "userid")).Order(StringComparer.Ordinal).ToList();
+        var me = api.AuthenticatedUser ?? api.Profile.ApiTokenId?.Split('!')[0];
+        return new FormField
+        {
+            Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Required = true,
+            Choices = users.Select(u => (u, u)).ToList(), Initial = users.Find(u => u == me) ?? string.Empty
+        };
     }
 
     /// <summary>인증 앱이 읽는 otpauth 주소 — 웹 UI 와 같은 형식(SHA1·6자리·30초).</summary>

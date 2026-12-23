@@ -34,12 +34,7 @@ internal sealed class TotpQrWindow : UserControl, IDismissible
                     new TextBlock { Text = L.T("DcTfa_SecretTitle"), Classes = { "headline" } },
                     new TextBlock { Text = L.T("DcTfa_ScanHint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                     new QrCodeView(uri) { HorizontalAlignment = HorizontalAlignment.Center },
-                    new TextBlock { Text = L.T("DcTfa_SecretManual"), Classes = { "section" } },
-                    new TextBox
-                    {
-                        Text = secret, IsReadOnly = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                        FontFamily = ProxmoxClient.UI.AppFonts.MonoText
-                    },
+                    CopyBox.Create("DcTfa_SecretManual", secret),
                     close
                 }
             }

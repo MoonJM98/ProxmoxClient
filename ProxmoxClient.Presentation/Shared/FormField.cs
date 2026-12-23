@@ -18,7 +18,10 @@ public enum FormFieldKind
     MultiChoice,
 
     /// <summary>구역 제목(입력 없음) — 웹 UI 편집 창의 탭·구분선처럼 칸 묶음을 나눈다. 결과에 들어가지 않는다.</summary>
-    Section
+    Section,
+
+    /// <summary>[확인] 자리에 놓을 단추(마지막이 기본 단추) — 누른 것의 값만 "1" 이다. WPF 는 확인란이다.</summary>
+    Submit
 }
 
 /// <summary>입력 대화상자의 한 칸 — 서버 필드 이름과 입력 방식.</summary>
@@ -30,7 +33,10 @@ public sealed class FormField
 
     public FormFieldKind Kind { get; init; } = FormFieldKind.Text;
 
-    /// <summary>선택 목록(값, 표시 이름). 표시 이름이 리소스 키가 아니면 그대로 보인다.</summary>
+    /// <summary>
+    ///     선택 목록(값, 표시 이름). 표시 이름이 리소스 키가 아니면 그대로 보인다.
+    ///     Text 칸에 주면 적거나 고르는 칸이 되고, 표시 이름은 값 옆의 설명이다(WPF 는 적기만 한다).
+    /// </summary>
     public IReadOnlyList<(string Value, string Label)>? Choices { get; init; }
 
     public bool Required { get; init; }
@@ -43,6 +49,12 @@ public sealed class FormField
 
     /// <summary>칸 아래 작은 안내(이미 번역된 문구). 예: "비우면 기본값(1000)".</summary>
     public string? Hint { get; init; }
+
+    /// <summary>지금 값이 잘못됐다고 서버가 알린 까닭 — 고치기 전까지 칸 아래에 붉게 보인다. WPF 는 보이지 않는다.</summary>
+    public string? Problem { get; set; }
+
+    /// <summary>적거나 고른 값에 맞춰 바뀌는 안내. WPF 는 보이지 않는다.</summary>
+    public Func<string, string?>? HintFor { get; init; }
 
     /// <summary>Multiline 칸에 "파일에서 불러오기" 버튼을 붙일지(인증서·키 입력용). 메모 같은 칸은 끈다.</summary>
     public bool CanLoadFile { get; init; } = true;

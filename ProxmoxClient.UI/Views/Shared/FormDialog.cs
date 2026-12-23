@@ -18,6 +18,8 @@ public sealed class FormDialog : FormSheet
     private readonly Func<IReadOnlyDictionary<string, string>, string?>? _validate;
     private readonly Func<IReadOnlyDictionary<string, string>, Task>? _send;
     private readonly AdvancedToggle _advanced = new();
+    private readonly List<string> _submits;
+    private string? _pressed;
 
     private FormDialog(string title, IReadOnlyList<FormField> fields,
         Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target,
@@ -26,7 +28,10 @@ public sealed class FormDialog : FormSheet
         _title = title;
         _validate = validate;
         _send = send;
-        _inputs = Available(fields, target).Select(field => new FormInput(field, Values)).ToList();
+        var shown = Available(fields, target).ToLookup(field => field.Kind == FormFieldKind.Submit);
+        _inputs = shown[false].Select(field => new FormInput(field, Values)).ToList();
+        _submits = shown[true].Select(field => field.Key).ToList();
+        if (_submits.Count > 0) UseSubmits(shown[true].Select(field => (L.T(field.LabelKey), (Action)(() => _pressed = field.Key))));
         Body.AddRange(_inputs);
         foreach (var input in _inputs) input.Changed += UpdateShown;
 
@@ -101,8 +106,9 @@ public sealed class FormDialog : FormSheet
 
     private Dictionary<string, string> Values()
     {
-        return _inputs.Where(i => i.Field.Kind != FormFieldKind.Section)
-            .ToDictionary(i => i.Field.Key, i => i.Value, StringComparer.Ordinal);
+        return _inputs.Where(i => i.Field.Kind != FormFieldKind.Section).Select(i => (i.Field.Key, i.Value))
+            .Concat(_submits.Select(key => (key, key == _pressed ? "1" : "0")))
+            .ToDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>지금 값에 필요한 칸만 보인다 — 한 칸이 사라지면 그 칸을 보는 다른 칸도 달라지므로 멎을 때까지.</summary>

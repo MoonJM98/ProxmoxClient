@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -20,7 +21,6 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>PC·태블릿의 표 — 정렬, 열 폭, 상태 색, 잘린 값 툴팁, 오른쪽 클릭 메뉴.</summary>
 public sealed partial class TableTab
 {
-    private const double MaxAutoColumnWidth = 400;
     private const double MaxStatusWidth = 210; // 실패 까닭은 길다 — 전체는 툴팁으로
     private const double MinFillColumnWidth = 200;
     private static readonly Thickness CellMargin = new(2, 0); // 칸 여백 6 과 더해 머리글 글자와 왼쪽을 맞춘다
@@ -66,6 +66,7 @@ public sealed partial class TableTab
         }, RoutingStrategies.Tunnel);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;
+        AddDragging(grid);
         return grid;
     }
 
@@ -81,6 +82,7 @@ public sealed partial class TableTab
         Func<TableRow?, Control>? cell = TableFormats.IsCheck(column.Format) ? row => CheckCell(row, column)
             : isStatus ? StatusCell
             : IsUsage(column) ? row => UsageCell(row, column)
+            : column.Colored || column.IsProblem || column.Blank is not null ? row => MeaningCell(row, column)
             : null;
         DataGridColumn created = cell is null
             ? new DataGridTextColumn { Binding = text }
@@ -92,18 +94,61 @@ public sealed partial class TableTab
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
         created.MinWidth = fill ? MinFillColumnWidth : 0;
         created.CustomSortComparer = new RowComparer(column);
+        created.CanUserSort = true; // 직접 그리는 칸은 정렬할 수 없는 열로 본다
         return created;
     }
 
-    private static TextBlock CheckCell(TableRow? row, TableColumn column)
+    private Control CheckCell(TableRow? row, TableColumn column)
     {
         var on = row?[column.Key] == TableFormats.CheckValue;
+        if (row is not null && column.Press?.FirstOrDefault(a => Applies(a, row)) is { } press) return PressCell(row, column, on, press);
+
         return new TextBlock
         {
             Text = on ? "✓" : "–", Foreground = Brush(on ? "BrushOk" : "BrushDim"),
             FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center
         };
     }
+
+    /// <summary>누르면 바뀌는 체크 칸 — 표시는 서버가 바꾼 뒤 다시 읽을 때 바뀐다.</summary>
+    private CheckBox PressCell(TableRow row, TableColumn column, bool on, TableAction press)
+    {
+        var box = new CheckBox { IsChecked = on, MinHeight = 0, Margin = CellMargin, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, L.T(column.HeaderKey));
+        ToolTip.SetTip(box, L.T(press.LabelKey));
+        box.Click += async (_, _) =>
+        {
+            box.IsChecked = on;
+            _grid!.SelectedItem = row;
+            await RunActionAsync(press, row);
+        };
+        return box;
+    }
+
+    /// <summary>뜻을 색으로도 보이는 값, 비었으면 그 뜻을 흐리게.</summary>
+    private static TextBlock MeaningCell(TableRow? row, TableColumn column)
+    {
+        if (row is null) return new TextBlock();
+
+        var cell = new TextBlock { Text = TextOf(row, column), VerticalAlignment = VerticalAlignment.Center };
+        if (row[column.Key].Length == 0)
+        {
+            cell.Classes.Add("subtle");
+        }
+        else if (LevelOf(row, column) is not StatusLevel.Neutral and var level)
+        {
+            cell.Foreground = StatusChip.BrushOf(level);
+        }
+
+        return cell;
+    }
+
+    private static StatusLevel LevelOf(TableRow row, TableColumn column) =>
+        column.IsProblem ? StatusLevel.Error : column.Colored ? StatusChip.LevelOf(row[column.Key]) : StatusLevel.Neutral;
+
+    /// <summary>칸의 글 — 비었으면 그 뜻.</summary>
+    private static string TextOf(TableRow row, TableColumn column) =>
+        row[column.Key] is { Length: > 0 } text ? text : column.Blank?.Invoke(row.Source) ?? string.Empty;
 
     private static bool IsUsage(TableColumn column) => column.Format == TableFormats.Percent;
 
@@ -126,11 +171,13 @@ public sealed partial class TableTab
         };
     }
 
-    /// <summary>꺼 둔 항목(사용하지 않는 백업 작업·사용자 등) — 흐리게 보인다.</summary>
+    /// <summary>꺼 둔 항목(사용하지 않는 백업 작업·사용자 등)과 지울 예정인 SDN 항목 — 흐리게 보인다.</summary>
     private bool IsOff(TableRow row)
     {
-        return _statusColumn >= 0 && TableFormats.IsCheck(_columns[_statusColumn].Format) &&
-               row[_columns[_statusColumn].Key] != TableFormats.CheckValue;
+        if (_statusColumn < 0) return false;
+
+        var status = _columns[_statusColumn];
+        return TableFormats.IsCheck(status.Format) ? row[status.Key] != TableFormats.CheckValue : RawOf(row, status) == "deleted";
     }
 
     /// <summary>색 점과 이름 — 문제(경고·오류)는 글자도 그 색으로.</summary>
@@ -150,7 +197,7 @@ public sealed partial class TableTab
         return new DockPanel { Margin = CellMargin, Children = { dot, name } };
     }
 
-    /// <summary>열 폭을 내용에 맞춘다(지정 폭 이상 · 400 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.</summary>
+    /// <summary>열 폭을 내용에 맞춘다(지정 폭 이상 · MaxWidth 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.</summary>
     private void FitColumns()
     {
         if (_grid is null) return;
@@ -163,15 +210,16 @@ public sealed partial class TableTab
         for (var i = 0; i < _columns.Count; i++)
         {
             var column = _columns[i];
+            if (column.HideIfEmpty) _grid.Columns[i].IsVisible = _rows.Exists(row => row[column.Key].Length > 0);
             if (column.Width <= 0 || _fitted[i] > 0 && Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
 
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
             var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
-            var isStatus = i == _statusColumn;
+            var isStatus = i == _statusColumn && !TableFormats.IsCheck(column.Format);
             var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : 0);
             foreach (var row in _rows)
-                widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : row[column.Key], face) + padding);
-            _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : MaxAutoColumnWidth));
+                widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding);
+            _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : column.MaxWidth));
             _grid.Columns[i].MinWidth = _fitted[i]; // 없으면 좁은 창에서 옆으로 밀리지 않고 열이 눌려 글자가 안 보인다
             _grid.Columns[i].Width = new DataGridLength(_fitted[i]);
         }

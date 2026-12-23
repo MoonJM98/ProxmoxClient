@@ -1,16 +1,32 @@
 namespace ProxmoxClient.Core.Models;
 
+/// <summary>방화벽이 걸리는 곳의 종류.</summary>
+public enum FirewallLevel
+{
+    Datacenter,
+    SecurityGroup,
+    Node,
+    Guest,
+    Vnet
+}
+
 /// <summary>
 ///     방화벽이 걸리는 범위 — 데이터센터·노드·게스트마다 같은 규칙/옵션 API 가 경로만 달리해 존재한다.
 /// </summary>
 public sealed class FirewallScope
 {
-    private FirewallScope(string basePath, string? rulesPath = null, bool hasOptions = true)
+    private FirewallScope(FirewallLevel level, string name, string basePath, string? rulesPath = null)
     {
+        Level = level;
+        Name = name;
         BasePath = basePath;
         RulesPath = rulesPath ?? $"{basePath}/rules";
-        HasOptions = hasOptions;
     }
+
+    public FirewallLevel Level { get; }
+
+    /// <summary>노드·VNet·보안 그룹의 이름이나 게스트 번호(데이터센터는 비어 있다).</summary>
+    public string Name { get; }
 
     /// <summary>".../firewall" 까지의 API 상대 경로(이미 이스케이프됨).</summary>
     public string BasePath { get; }
@@ -19,33 +35,44 @@ public sealed class FirewallScope
     public string RulesPath { get; }
 
     /// <summary>사용 여부 등 옵션이 있는지 — 보안 그룹에는 없다.</summary>
-    public bool HasOptions { get; }
+    public bool HasOptions => Level != FirewallLevel.SecurityGroup;
 
     /// <summary>SDN VNet 방화벽인지 — 지나가는(forward) 트래픽 규칙만 있다.</summary>
-    public bool IsVnet => BasePath.StartsWith("cluster/sdn/vnets/", StringComparison.Ordinal);
+    public bool IsVnet => Level == FirewallLevel.Vnet;
 
-    public static FirewallScope Cluster { get; } = new("cluster/firewall");
+    /// <summary>사용 여부를 정하지 않았을 때 서버가 쓰는 값 — 노드만 켜짐이다.</summary>
+    public bool EnabledByDefault => Level == FirewallLevel.Node;
+
+    /// <summary>읽은 옵션으로 본 사용 여부. 서버는 정한 값만 돌려준다.</summary>
+    public bool IsEnabled(IReadOnlyDictionary<string, string> options)
+    {
+        // 데이터센터의 값은 참/거짓이 아니라 0 이상의 수다
+        return options.TryGetValue("enable", out var value) ? value != "0" : EnabledByDefault;
+    }
+
+    public static FirewallScope Cluster { get; } = new(FirewallLevel.Datacenter, string.Empty, "cluster/firewall");
 
     /// <summary>데이터센터 보안 그룹 — 여러 게스트가 함께 쓰는 규칙 묶음.</summary>
     public static FirewallScope ForSecurityGroup(string group)
     {
-        return new FirewallScope("cluster/firewall",
-            $"cluster/firewall/groups/{Uri.EscapeDataString(group)}", hasOptions: false);
+        return new FirewallScope(FirewallLevel.SecurityGroup, group, "cluster/firewall",
+            $"cluster/firewall/groups/{Uri.EscapeDataString(group)}");
     }
 
     /// <summary>SDN VNet 방화벽(8.3+) — 규칙과 옵션(전달 정책·로그)만 있다. 별칭·IP 집합은 데이터센터 것을 쓴다.</summary>
     public static FirewallScope ForVnet(string vnet)
     {
-        return new FirewallScope($"cluster/sdn/vnets/{Uri.EscapeDataString(vnet)}/firewall");
+        return new FirewallScope(FirewallLevel.Vnet, vnet, $"cluster/sdn/vnets/{Uri.EscapeDataString(vnet)}/firewall");
     }
 
     public static FirewallScope ForNode(string node)
     {
-        return new FirewallScope($"nodes/{Uri.EscapeDataString(node)}/firewall");
+        return new FirewallScope(FirewallLevel.Node, node, $"nodes/{Uri.EscapeDataString(node)}/firewall");
     }
 
     public static FirewallScope ForGuest(string node, ResourceKind kind, int vmid)
     {
-        return new FirewallScope($"nodes/{Uri.EscapeDataString(node)}/{kind.ApiSegment()}/{vmid}/firewall");
+        return new FirewallScope(FirewallLevel.Guest, $"{vmid}",
+            $"nodes/{Uri.EscapeDataString(node)}/{kind.ApiSegment()}/{vmid}/firewall");
     }
 }

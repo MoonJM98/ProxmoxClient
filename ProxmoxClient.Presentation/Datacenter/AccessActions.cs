@@ -96,50 +96,60 @@ internal static class AccessActions
     }
 
     /// <summary>
-    ///     권한 추가(PUT access/acl) — 웹 UI 처럼 사용자·그룹·API 토큰 중 고르고(목록), 경로도 목록에서 고른다.
+    ///     권한 추가(PUT access/acl) — 경로와 대상을 적거나 고른다. 처음에는 비워 두어, 엉뚱한 곳이나 사람에게 주지 않는다.
     ///     역할은 NoAccess 로 시작한다(첫 항목 Administrator 가 실수로 부여되지 않게).
     /// </summary>
     private static async Task<string?> AddAclAsync(ProxmoxApiClient api, object? owner, string? fixedPath)
     {
-        var roles = (await api.Access.ListRolesAsync())
-            .Select(r => (r["roleid"], r["roleid"]))
-            .OrderBy(r => r.Item1, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var principals = await AclChoices.PrincipalsAsync(api);
-
-        var fields = new List<FormField>();
+        var roles = (await api.Access.ListRolesAsync()).ToDictionary(r => r["roleid"], r => Value(r, "privs"));
+        List<FormField> fields = [];
         if (fixedPath is null)
             fields.Add(new FormField
             {
-                Key = "path", LabelKey = "Table_Path", Kind = FormFieldKind.Choice, Initial = "/",
-                Choices = await AclChoices.PathsAsync(api)
+                Key = "path", LabelKey = "Table_Path", Required = true, Choices = await AclChoices.PathsAsync(api),
+                Hint = UiText.T("Sec_AclPathHint"), Check = path => path.StartsWith('/') ? null : UiText.T("Sec_AclPathSlash")
             });
-
-        return await SubmitAsync(owner, "DcAcl_AddTitle",
+        fields.AddRange(
         [
-            ..fields,
             new FormField
             {
-                Key = "who", LabelKey = "Table_UserOrGroup", Kind = FormFieldKind.Choice, Choices = principals,
-                Required = true
+                Key = "who", LabelKey = "Table_UserOrGroup", Required = true, Choices = await AclChoices.PrincipalsAsync(api)
             },
             new FormField
             {
-                Key = "roles", LabelKey = "Table_Role", Kind = FormFieldKind.Choice, Choices = roles,
-                Initial = roles.Any(r => r.Item1 == "NoAccess") ? "NoAccess" : ""
+                Key = "roles", LabelKey = "Table_Role", Kind = FormFieldKind.Choice, Required = true,
+                Choices = roles.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(r => (r, r)).ToList(),
+                Initial = roles.ContainsKey("NoAccess") ? "NoAccess" : "",
+                HintFor = role => roles.TryGetValue(role, out var privs) ? RoleHint(privs) : null
             },
             new FormField { Key = "propagate", LabelKey = "Table_Propagate", Kind = FormFieldKind.Bool, Initial = "1" }
-        ], values =>
+        ]);
+
+        var title = UiText.T("DcAcl_AddTitle");
+        return await SubmitAsync(owner, title, fields, async values =>
         {
-            var (type, id) = AclChoices.Split(values["who"]);
-            return api.Access.UpdateAclAsync(new Dictionary<string, string>
+            var path = fixedPath ?? values["path"];
+            var (parameter, who) = AclChoices.Kind(values["who"]);
+            var question = UiText.T("Sec_AclConfirm", path, UiText.T(who, values["who"]), values["roles"],
+                UiText.T(values["propagate"] == "1" ? "Sec_AclBelowToo" : "Sec_AclPathOnly"));
+            if (!await AppUi.ConfirmAsync(owner, question, title)) throw new WriteCancelledException("PUT", "access/acl");
+
+            using var flow = AppUi.BeginWrite(title, confirmed: true);
+            return await api.Access.UpdateAclAsync(new Dictionary<string, string>
             {
-                ["path"] = fixedPath ?? values["path"],
+                ["path"] = path,
                 ["roles"] = values["roles"],
-                [AclTargetKey(type)] = id,
+                [parameter] = values["who"],
                 ["propagate"] = values["propagate"]
             });
-        }, "DcAcl_Added", validate: values => values["who"].Length == 0 ? UiText.T("DcAcl_PickWho") : null);
+        }, "DcAcl_Added", titleIsKey: false);
+    }
+
+    /// <summary>역할이 허락하는 것 — 권한이 없는 역할은 이어받은 권한까지 막는다.</summary>
+    private static string RoleHint(string privileges)
+    {
+        var names = privileges.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        return names.Length == 0 ? UiText.T("Sec_RoleNothing") : UiText.T("Sec_RolePrivileges", names.Length, string.Join(", ", names));
     }
 
     private static string AclTargetKey(string type)

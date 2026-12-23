@@ -12,7 +12,7 @@ public sealed class NoticeBar : UserControl
 {
     private readonly TextBlock _text = new()
         { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, VerticalAlignment = VerticalAlignment.Center };
-    private readonly WrapPanel _buttons = new();
+    private readonly WrapPanel _buttons = new() { LineSpacing = 8 };
     private readonly Border _box;
     private readonly Avalonia.Controls.Shapes.Path _icon = new()
     {

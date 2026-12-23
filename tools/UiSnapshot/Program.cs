@@ -948,7 +948,7 @@ if (target == "manage")
             var texts = rowSheet.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToHashSet();
             string[] headers = ["FirewallWindow_06", "FirewallWindow_05", "FirewallWindow_07", "FirewallWindow_08",
                 "FirewallWindow_09", "FwRule_Iface", "FirewallWindow_10", "FirewallWindow_12", "FwRule_SourcePort",
-                "FwRule_Dest", "FirewallWindow_11", "FwRule_Log", "FirewallWindow_13"];
+                "FwRule_Dest", "Sec_DestPort", "FwRule_Log", "FirewallWindow_13"];
             var missing = headers.Where(h => !texts.Contains(L.T(h))).ToList();
             ManageCheck("row-sheet-all-columns", missing.Count == 0, "빠진 열: " + string.Join(",", missing));
         }

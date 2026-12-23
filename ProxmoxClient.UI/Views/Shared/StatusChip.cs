@@ -27,7 +27,8 @@ public static class StatusChip
         var value = text.Trim().ToLowerInvariant();
         if (value.StartsWith("error", StringComparison.Ordinal) || value.Contains("fail", StringComparison.Ordinal) ||
             value.Contains("dead", StringComparison.Ordinal) || value.StartsWith("no quorum", StringComparison.Ordinal) ||
-            value is "down" or "offline" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error")
+            value is "down" or "offline" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error"
+                or "drop" or "reject")
             return StatusLevel.Error;
         if (value.StartsWith("warning", StringComparison.Ordinal) ||
             value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused" or "expired"
@@ -37,7 +38,7 @@ public static class StatusChip
             or "queued" or "syncing" or "activating" or "deactivating" or "reloading")
             return StatusLevel.Busy;
         if (value.StartsWith("up:", StringComparison.Ordinal) || value is "ok" or "running" or "active" or "online" or "available" or "up" or "started" or "health_ok"
-            or "enabled" or "in" or "true" or "yes" or "1" or "connected" or "established" or "healthy" or "passed")
+            or "enabled" or "in" or "true" or "yes" or "1" or "connected" or "established" or "healthy" or "passed" or "accept")
             return StatusLevel.Good;
         return StatusLevel.Neutral;
     }

@@ -180,12 +180,12 @@ internal static class MonitoringTabs
 
     // ------------------------------------------------------------ 알림
 
-    public static SubTabsSpec Notifications(ProxmoxApiClient api, bool canEdit)
+    public static SubTabsSpec Notifications(ProxmoxApiClient api, bool canEdit, bool canEditTargets = true)
     {
         return new SubTabsSpec(
         [
             ("DcNotify_TargetsTab", () => new TableSpec(() => api.Notifications.ListTargetsAsync(),
-                TargetColumns, "DcNotify_TargetsHint", NotificationActions.Targets(api, canEdit))),
+                TargetColumns, "DcNotify_TargetsHint", NotificationActions.Targets(api, canEdit && canEditTargets))),
             ("DcNotify_MatchersTab", () => new TableSpec(() => api.Notifications.ListMatchersAsync(),
                 MatcherColumns, "DcNotify_MatchersHint",
                 [..(canEdit ? NotificationActions.Matchers(api) : []), NotificationActions.FieldValues(api)]))

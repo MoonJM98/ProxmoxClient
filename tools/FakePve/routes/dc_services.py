@@ -77,34 +77,7 @@ def ha_rules(m, query, body):
     ]
 
 
-# ---------------------------------------------------------------- SDN
-@route('GET', r'/cluster/sdn/zones')
-def sdn_zones(m, query, body):
-    return [
-        dict(zone='prod', type='vlan', bridge='vmbr0', nodes='pve1,pve2', mtu=1500, state='ok'),
-        dict(zone='dev', type='simple', bridge='', nodes='', mtu='', state='pending'),
-    ]
-
-
-@route('GET', r'/cluster/sdn/vnets')
-def sdn_vnets(m, query, body):
-    return [
-        dict(vnet='vnet100', zone='prod', tag=100, alias='web', vlanaware=1, state='ok'),
-        dict(vnet='vnet200', zone='prod', tag=200, alias='db', vlanaware=0, state='ok'),
-        dict(vnet='devnet', zone='dev', tag='', alias='개발', vlanaware=0, state='pending'),
-    ]
-
-
-@route('GET', r'/cluster/sdn/vnets/([^/]+)/subnets')
-def sdn_subnets(m, query, body):
-    return [dict(subnet='prod-10.10.100.0-24', cidr='10.10.100.0/24', gateway='10.10.100.1', snat=1, state='ok')]
-
-
-@route('GET', r'/cluster/sdn/controllers')
-def sdn_controllers(m, query, body):
-    return [dict(controller='evpn1', type='evpn', asn=65000, peers='10.0.0.1,10.0.0.2', node='pve1', state='ok')]
-
-
+# ---------------------------------------------------------------- SDN(영역·VNet·서브넷·컨트롤러·패브릭은 access2.py)
 @route('GET', r'/cluster/sdn/ipams')
 def sdn_ipams(m, query, body):
     return [dict(ipam='pve', type='pve'), dict(ipam='netbox', type='netbox', url='https://netbox.example.lan/api')]
@@ -113,11 +86,6 @@ def sdn_ipams(m, query, body):
 @route('GET', r'/cluster/sdn/dns')
 def sdn_dns(m, query, body):
     return [dict(dns='cloudflare', type='powerdns', url='https://dns.example.lan/api', ttl=3600)]
-
-
-@route('GET', r'/cluster/sdn/fabrics/fabric')
-def sdn_fabrics(m, query, body):
-    return [dict(id='fab1', protocol='openfabric', ip_prefix='10.100.0.0/24', ip6_prefix='', area='49.0001')]
 
 
 @route('GET', r'/cluster/sdn/prefix-lists')

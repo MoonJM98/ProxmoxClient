@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -15,7 +16,7 @@ internal static class SdnExtras
         new() { Key = "asn", HeaderKey = "DcSdn_Asn", Width = 90 },
         new() { Key = "peers", HeaderKey = "DcSdn_Peers", Width = 0 },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 100 },
-        new() { Key = "state", HeaderKey = "Table_State", Width = 80 }
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> IpamColumns =
@@ -35,10 +36,9 @@ internal static class SdnExtras
 
     public static TableSpec Controllers(ProxmoxApiClient api, bool canEdit)
     {
-        return new TableSpec(() => api.Sdn.ListAsync("controllers", pending: true), ControllerColumns,
+        return new TableSpec(() => SdnPending.RowsAsync(api.Sdn.ListAsync("controllers", pending: true)), ControllerColumns,
             "DcSdn_ControllersHint", canEdit
-                ?
-                [
+                ? SdnPending.Editable([
                     new TableAction
                     {
                         LabelKey = "Action_Add", IconKey = "IconPlus",
@@ -46,8 +46,8 @@ internal static class SdnExtras
                     },
                     Edit(api, "controllers", "controller", ControllerFields),
                     Delete(api, "controllers", "controller")
-                ]
-                : null);
+                ])
+                : null) { Banner = SdnPending.Banner(api, canEdit) };
     }
 
     public static TableSpec Ipams(ProxmoxApiClient api, bool canEdit)
@@ -59,7 +59,10 @@ internal static class SdnExtras
                 {
                     LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddIpamAsync(api, owner)
                 },
-                Edit(api, "ipams", "ipam", IpamFields),
+                Edit(api, "ipams", "ipam", IpamFields) with
+                {
+                    AppliesTo = row => Value(row, "type") != "pve", BlockedKey = "Sec_IpamBuiltIn"
+                },
                 Delete(api, "ipams", "ipam"),
                 SdnPending.IpamStatus(api, true)
             ]
@@ -199,14 +202,10 @@ internal static class SdnExtras
             {
                 var id = row![idKey];
                 var config = await api.Sdn.GetAsync(collection, id);
-                var type = config.TryGetValue("type", out var t) ? t : string.Empty;
-                return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", row[idKey]), fields(type, config), values =>
-                {
-                    var form = values.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-                    foreach (var secret in new[] { "token", "key" })
-                        if (form.TryGetValue(secret, out var v) && v.Length == 0) form.Remove(secret);
-                    return api.Sdn.UpdateAsync(collection, id, UpdateForm(form));
-                }, "DcSdn_Updated", titleIsKey: false);
+                var shown = fields(config.TryGetValue("type", out var t) ? t : string.Empty, config);
+                return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", row[idKey]), shown,
+                    values => api.Sdn.UpdateAsync(collection, id, SdnActions.Edited(shown, values, config), DigestGuard.Of(config)),
+                    "DcSdn_Updated", titleIsKey: false);
             }
         };
     }

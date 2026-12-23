@@ -25,7 +25,7 @@ internal static class ClusterTabs
         new() { Key = "bridge", HeaderKey = "DcSdn_Bridge", Width = 110 },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
         new() { Key = "mtu", HeaderKey = "NodeNetwork_Mtu", Width = 70 },
-        new() { Key = "state", HeaderKey = "Table_State", Width = 90 }
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> VnetColumns =
@@ -35,7 +35,7 @@ internal static class ClusterTabs
         new() { Key = "tag", HeaderKey = "DcSdn_Tag", Width = 80 },
         new() { Key = "alias", HeaderKey = "DcSdn_Alias", Width = 0 },
         new() { Key = "vlanaware", HeaderKey = "NodeNetwork_VlanAware", Width = 80, Format = TableFormats.Flag },
-        new() { Key = "state", HeaderKey = "Table_State", Width = 90 }
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> SdnStatusColumns =
@@ -194,31 +194,29 @@ internal static class ClusterTabs
 
     public static SubTabsSpec Sdn(ProxmoxApiClient api, bool canEdit)
     {
-        var apply = new TableAction
-        {
-            LabelKey = "NodeNetwork_Apply", IconKey = "IconCheck",
-            Confirm = _ => UiText.T("DcSdn_ApplyConfirm"),
-            Run = async (_, _) => await RunTaskAsync(api,
-                api.Sdn.ApplyAsync(), "DcSdn_Applied")
-        };
-        IReadOnlyList<TableAction> pending = [apply, ..SdnPending.Actions(api)];
+        // 새 노드를 더한 뒤처럼 바꾼 것이 없어도 적용할 때가 있어, 변경이 없을 때도 [더 보기]에 둔다
+        var apply = SdnPending.Actions(api).Select(a => a with { MenuKey = "GuestLife_MoreMenu" });
+        TableSpec Table(Func<Task<IReadOnlyList<IReadOnlyDictionary<string, string>>>> load, IReadOnlyList<TableColumn> columns,
+            string hintKey, params IReadOnlyList<TableAction> actions) =>
+            new(() => SdnPending.RowsAsync(load()), columns, hintKey, canEdit ? [..SdnPending.Editable(actions), ..apply] : null)
+            {
+                Banner = SdnPending.Banner(api, canEdit)
+            };
 
         return new SubTabsSpec(new List<SubTabSpec>
         {
             // 노드마다 영역이 제대로 적용됐는지(웹 UI 의 SDN 상태) — 적용 뒤 확인용
             new("DcSdn_Status", () => new TableSpec(() => SdnStatusAsync(api), SdnStatusColumns, "DcSdn_StatusHint")
-                { IsLive = true }),
-            new("DcSdn_Zones", () => new TableSpec(() => api.Sdn.ListAsync("zones", pending: true), ZoneColumns,
-                "DcSdn_ZonesHint", canEdit ? [..SdnActions.Zones(api), ..pending] : null)),
-            new("DcSdn_Vnets", () => new TableSpec(() => api.Sdn.ListAsync("vnets", pending: true), VnetColumns,
-                "DcSdn_VnetsHint",
-                canEdit ? [..SdnActions.Vnets(api), SdnPending.VnetFirewall(api), ..pending] : null)),
+                { IsLive = true, Banner = SdnPending.Banner(api, canEdit) }),
+            new("DcSdn_Zones", () => Table(() => api.Sdn.ListAsync("zones", pending: true), ZoneColumns, "DcSdn_ZonesHint",
+                SdnActions.Zones(api))),
+            new("DcSdn_Vnets", () => Table(() => api.Sdn.ListAsync("vnets", pending: true), VnetColumns, "DcSdn_VnetsHint",
+                [..SdnActions.Vnets(api), SdnPending.VnetFirewall(api)])),
             new("DcSdn_Controllers", () => SdnExtras.Controllers(api, canEdit)),
             new("DcSdn_Ipam", () => SdnExtras.Ipams(api, canEdit)),
             new("DcSdn_Dns", () => SdnExtras.Dns(api, canEdit)),
-            new("DcSdn_Fabrics", () => new TableSpec(() => api.Sdn.ListFabricsAsync(), SdnFabrics.FabricColumns,
-                    "DcSdn_FabricsHint", canEdit ? [..SdnFabrics.Fabrics(api), ..pending] : null),
-                api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync))),
+            new("DcSdn_Fabrics", () => Table(() => api.Sdn.ListFabricsAsync(pending: true), SdnFabrics.FabricColumns,
+                "DcSdn_FabricsHint", SdnFabrics.Fabrics(api)), api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync))),
             SdnRouting.Tab(api, canEdit)
         });
     }

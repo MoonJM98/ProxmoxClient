@@ -15,6 +15,24 @@ public sealed record TableColumn
     /// <summary>0 이하이면 남은 폭을 채운다.</summary>
     public double Width { get; init; } = 120;
 
+    /// <summary>내용에 맞춰 넓히는 끝 — 더 길면 말줄임하고 툴팁으로 보인다. 아래 다섯과 함께 WPF 는 보지 않는다.</summary>
+    public double MaxWidth { get; init; } = 400;
+
+    /// <summary>모든 행이 비었으면 PC 표에서 숨긴다.</summary>
+    public bool HideIfEmpty { get; init; }
+
+    /// <summary>값의 뜻을 글자 색으로도 보인다(허용은 초록, 차단은 빨강).</summary>
+    public bool Colored { get; init; }
+
+    /// <summary>값이 있으면 문제가 있는 행 — 빨갛게 적고, 휴대폰 카드의 상태는 이 열의 이름(오류·잠김)이 된다.</summary>
+    public bool IsProblem { get; init; }
+
+    /// <summary>값이 비었을 때 흐리게 적을 글 — 빈칸이 무슨 뜻인지(방화벽 규칙의 포트가 비면 모두).</summary>
+    public Func<IReadOnlyDictionary<string, string>, string>? Blank { get; init; }
+
+    /// <summary>PC 표의 체크 칸을 누르면 할 작업 — 이 가운데 그 행에 할 수 있는 것(켜기·끄기).</summary>
+    public IReadOnlyList<TableAction>? Press { get; init; }
+
     /// <summary>원래 문자열을 화면용으로 바꾼다. 없으면 그대로 보인다.</summary>
     public Func<string, string>? Format { get; init; }
 

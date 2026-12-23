@@ -39,6 +39,12 @@ public sealed class TableSpec(
 
     /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null. WPF 는 보지 않는다.</summary>
     public Func<Task<TableBanner?>>? Banner { get; init; }
+
+    /// <summary>
+    ///     PC 에서 마우스로 줄을 끌어 옮기기 — 끈 행과, 놓은 자리 바로 뒤의 행(맨 끝이면 null)으로 할 작업을 만든다.
+    ///     WPF 는 보지 않는다.
+    /// </summary>
+    public Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>?, TableAction>? Reorder { get; init; }
 }
 
 /// <summary>표 위에 두는 안내 한 줄 — 주의할 상태(IsError 면 빨강)와 그 자리에서 할 작업(고른 행 없이 부른다).</summary>

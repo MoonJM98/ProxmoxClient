@@ -115,6 +115,7 @@ internal static class DiskTabs
             new TableAction
             {
                 LabelKey = "NodeDisks_InitGpt", IconKey = "IconPlus", NeedsSelection = true,
+                AppliesTo = row => Value(row, "used") is "" or "unused", BlockedKey = "Sec_DiskInUse",
                 Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Disks.InitGptAsync(node, row!["devpath"]), "NodeDisks_InitGptDone")

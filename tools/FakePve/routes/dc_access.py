@@ -71,7 +71,7 @@ def domains(m, query, body):
     return [
         {'realm': 'pam', 'type': 'pam', 'comment': 'Linux PAM 표준 인증'},
         {'realm': 'pve', 'type': 'pve', 'comment': 'Proxmox VE 인증 서버'},
-        {'realm': 'corp-ldap', 'type': 'ldap', 'comment': '사내 LDAP', 'tfa': 'type=oath,step=30,digits=6'},
+        {'realm': 'corp-ldap', 'type': 'ldap', 'comment': '사내 LDAP', 'tfa': 'oath'},
         {'realm': 'corp-ad', 'type': 'ad', 'comment': '사내 Active Directory'},
         {'realm': 'sso', 'type': 'openid', 'comment': 'OpenID Connect(사내 SSO)'},
     ]

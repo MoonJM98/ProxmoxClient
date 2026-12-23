@@ -140,21 +140,21 @@ internal static class FirewallTabs
                 "DcFirewall_GroupsHint", GroupActions(api, canEdit))),
             ("DcFirewall_Aliases", () => Aliases(api, FirewallScope.Cluster, canEdit)),
             ("DcFirewall_IpSets", () => IpSets(api, FirewallScope.Cluster, canEdit)),
-            ("GuestTab_Options", () => Options(api, FirewallScope.Cluster, ClusterOptions))
+            ("GuestTab_Options", () => Options(api, FirewallScope.Cluster, ClusterOptions, canEdit))
         ]);
     }
 
     private static readonly FirewallOption[] VnetOptions =
     [
-        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool },
+        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool, Default = "0" },
         new()
         {
             Key = "policy_forward", LabelKey = "DcFirewall_PolicyForward", Input = OptionInput.Choice,
-            Choices = [("ACCEPT", "ACCEPT"), ("DROP", "DROP")]
+            Choices = [("ACCEPT", "ACCEPT"), ("DROP", "DROP")], Default = "ACCEPT"
         },
         new()
         {
-            Key = "log_level_forward", LabelKey = "DcFirewall_LogForward", Input = OptionInput.Choice, Choices = LogLevels
+            Key = "log_level_forward", LabelKey = "DcFirewall_LogForward", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog"
         }
     ];
 
@@ -165,7 +165,7 @@ internal static class FirewallTabs
         return new SubTabsView(
         [
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
-            ("GuestTab_Options", () => Options(api, scope, VnetOptions))
+            ("GuestTab_Options", () => Options(api, scope, VnetOptions, canEdit))
         ]);
     }
 
@@ -176,7 +176,7 @@ internal static class FirewallTabs
         return new SubTabsView(
         [
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
-            ("GuestTab_Options", () => Options(api, scope, NodeOptions)),
+            ("GuestTab_Options", () => Options(api, scope, NodeOptions, canEdit)),
             ("DcFirewall_Log", () => Log(api, scope))
         ]);
     }
@@ -190,7 +190,7 @@ internal static class FirewallTabs
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit, guest)),
             ("DcFirewall_Aliases", () => Aliases(api, scope, canEdit)),
             ("DcFirewall_IpSets", () => IpSets(api, scope, canEdit)),
-            ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions)),
+            ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions, canEdit)),
             ("DcFirewall_Log", () => Log(api, scope))
         ]);
     }
@@ -213,11 +213,12 @@ internal static class FirewallTabs
     ///     옵션 — 서버가 모르는 옵션(예: 8.3 전의 policy_forward)은 목록에 두지 않는다. 한 줄을 눌러 그 옵션만 고친다.
     ///     (WPF 는 게스트 옵션 화면 OptionsTab 을 쓰지만, 그 화면은 아직 옮기지 않아 여기서는 최소 형태로 둔다.)
     /// </summary>
-    private static TableTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options)
+    private static TableTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options, bool canEdit)
     {
         var target = api.Firewall.Feature(nameof(FirewallApi.UpdateOptionsAsync));
         var shown = options.Where(o => target?.Accepts(o.Key) ?? true).ToList();
         return new TableTab(() => OptionRowsAsync(api, scope, shown), OptionColumns, "DcFirewall_OptionsHint",
+            !canEdit ? null :
             [
                 new TableAction
                 {
