@@ -608,4 +608,20 @@ The HA guests that were moved away come back once HA is armed again.</value>
   <data name="Dc2_NodePriority" xml:space="preserve">
     <value>{0} (priority {1})</value>
   </data>
+  <data name="Dc2_VnetTagVlan" xml:space="preserve">
+    <value>VLAN ID (1-4094)</value>
+  </data>
+  <data name="Dc2_VnetTagQinq" xml:space="preserve">
+    <value>Inner VLAN ID (1-4094). Leave empty to use only the service VLAN.</value>
+  </data>
+  <data name="Dc2_VnetTagVni" xml:space="preserve">
+    <value>VNI (1-16777215). Must not be used by another VNet.</value>
+  </data>
+  <data name="Dc2_VnetTagNeeded" xml:space="preserve">
+    <value>A VNet in a {0} zone needs a tag.</value>
+  </data>
+  <data name="Dc2_DhcpLine" xml:space="preserve">
+    <value>Line {0} of the DHCP ranges is not valid: {1}
+Write it like '10.0.0.100 - 10.0.0.200'.</value>
+  </data>
 </root>

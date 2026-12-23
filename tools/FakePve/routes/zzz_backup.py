@@ -103,7 +103,8 @@ def _with_edits(row):
 def _volume(m):
     node, storage, volid = m.groups()
     name = volid.split(':')[1]
-    kinds = [name.split('/')[0]] if '/' in name else ['images', 'rootdir']
+    kind = name.split('/')[0]
+    kinds = ['images', 'rootdir'] if kind == name or kind.isdigit() else [kind]  # local-lvm:vm-100-disk-0 · local:100/vm-100-disk-1.qcow2
     rows = [r for kind in kinds for r in others('GET', f'/nodes/{node}/storage/{storage}/content', {'content': kind})] + VOLUMES
     row = next((r for r in rows if r['volid'] == volid and volid not in DELETED), None)
     if row is None:
@@ -196,7 +197,7 @@ def _check_import(node, body):
     for key, value in body.items():
         if 'import-from=' not in value:
             continue
-        found = re.fullmatch(r'[\w-]+:0,import-from=(([\w-]+):[^,{}]+)', value)
+        found = re.fullmatch(r'[\w-]+:0,import-from=(([\w-]+):[^,{}]+)(,format=(raw|qcow2|vmdk))?', value)
         if not found:
             raise STATE.PveError(400, 'Parameter verification failed.', {key: 'invalid format - format error'})
         if '.ova/' not in found.group(1):

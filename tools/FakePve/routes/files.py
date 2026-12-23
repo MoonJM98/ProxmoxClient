@@ -1,6 +1,7 @@
 # 게스트 파일 화면의 예시 응답 — 게스트 에이전트(VM 100, Linux) 경로.
 # 에이전트 명령(exec)은 목록 출력만 돌려준다(어떤 명령이든 같은 목록): 가짜 서버는 반복 인자를 첫 값만 받으므로
 # 명령을 구분할 수 없다. 쓰기(file-write)·지우기·만들기는 성공으로 응답한다(목록은 다시 읽으면 그대로 보인다).
+# /__fake/set?exec_blocked=1 이면 게스트가 명령 실행을 막아 두었다.
 # CT(노드 셸) 경로는 termproxy 웹소켓(셸 대화)이 필요해 여기서 흉내 내지 않는다 — 화면은 연결 실패 안내를 보인다.
 import base64
 import itertools
@@ -42,7 +43,8 @@ def _listing_base64():
 def agent_info(m, query, body):
     names = ['guest-exec', 'guest-exec-status', 'guest-file-read', 'guest-file-write', 'guest-get-osinfo',
              'guest-get-host-name', 'guest-network-get-interfaces', 'guest-get-fsinfo', 'guest-ping', 'guest-info']
-    return {'result': {'supported_commands': [{'name': n, 'enabled': 1, 'success-response': 1} for n in names]}}
+    blocked = STATE.STATE_FLAGS.get('exec_blocked') == '1'
+    return {'result': {'supported_commands': [{'name': n, 'enabled': int(not (blocked and n.startswith('guest-exec'))), 'success-response': 1} for n in names]}}
 
 
 @route('GET', r'/nodes/([^/]+)/qemu/(\d+)/agent/get-osinfo')

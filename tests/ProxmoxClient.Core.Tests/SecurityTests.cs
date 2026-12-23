@@ -12,6 +12,16 @@ public class SecurityTests
     private static Dictionary<string, string> Map(params string[] pairs) =>
         pairs.Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
 
+    [Theory]
+    [InlineData("in")]
+    [InlineData("out")]
+    [InlineData("forward")]
+    public void Firewall_card_and_table_use_the_same_word_for_the_direction(string type)
+    {
+        var column = FirewallRules.Create(null!, FirewallScope.Cluster).Columns.Single(c => c.Key == "type");
+        Assert.EndsWith(" · " + column.Format!(type), CardText.FirewallTitle(Map("pos=0", "action=ACCEPT", "type=" + type)));
+    }
+
     [Fact]
     public void Firewall_without_a_setting_uses_the_server_default()
     {
@@ -96,6 +106,25 @@ public class SecurityTests
     }
 
     [Theory]
+    [InlineData("icmp", "echo-request", "proto=icmp;icmp-type=echo-request")]
+    [InlineData("1", "8", "proto=icmp;dport=8")] // 서버는 프로토콜을 이름으로, 번호로 적은 유형은 포트 칸으로만 받는다
+    [InlineData("58", "", "proto=ipv6-icmp")]
+    [InlineData("tcp", "echo-request", "proto=tcp")]
+    public void Icmp_type_is_sent_the_way_the_server_takes_it(string proto, string type, string sent)
+    {
+        var values = Map("macro=", $"proto={proto}", $"icmp-type={type}", "sport=", "dport=");
+        Assert.Equal(Map(sent.Split(';')), FormHelpers.NonEmpty(FirewallRules.RuleForm(values)));
+    }
+
+    [Fact]
+    public void Firewall_card_tells_icmp_types_apart()
+    {
+        Assert.Equal("icmp/echo-request", CardText.FirewallRule(Map("proto=icmp", "icmp-type=echo-request")));
+        Assert.Equal("icmp", CardText.FirewallRule(Map("proto=icmp")));
+        Assert.Equal("#0 ACCEPT · Sec_FwIn", CardText.FirewallTitle(Map("pos=0", "type=in", "action=ACCEPT")));
+    }
+
+    [Theory]
     [InlineData("type=ipset;name=management;ref=+management;scope=dc", "+dc/management")]
     [InlineData("type=alias;name=office;ref=office;scope=guest", "guest/office")]
     [InlineData("type=ipset;name=management;ref=+management", "+management")]
@@ -165,8 +194,30 @@ public class SecurityTests
         var current = new DateTimeOffset(new DateTime(2027, 1, 10, 9, 0, 0)).ToUnixTimeSeconds().ToString();
         var policy = new TokenPolicy(30 * 86400, RequiresExpiry: true, NoExtension: true, ExtendsOnRegenerate: true);
 
-        Assert.Equal(problem, TokenActions.ExpireProblem(policy, text, current, regenerate, new DateTime(2027, 1, 1, 12, 0, 0)));
-        Assert.Null(TokenActions.ExpireProblem(new TokenPolicy(), "2099-12-31", current, regenerate, DateTime.Now));
+        Assert.Equal(problem, TokenActions.ExpireProblem(policy, Map($"expire={text}", $"regenerate={(regenerate ? 1 : 0)}"), current, new DateTime(2027, 1, 1, 12, 0, 0)));
+        Assert.Null(TokenActions.ExpireProblem(new TokenPolicy(), Map("expire=2099-12-31"), current, DateTime.Now));
+    }
+
+    [Theory]
+    [InlineData("", false, null)] // 비우면 지금 만료 그대로
+    [InlineData("600", false, null)]
+    [InlineData("6e2", false, null)] // 숫자 칸이 받는 적기
+    [InlineData("3600", false, "Sec_TokenNoExtension")]
+    [InlineData("3600", true, null)]
+    public void Token_expiry_under_a_day_is_set_in_seconds(string seconds, bool regenerate, string? problem)
+    {
+        var current = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds().ToString();
+        var policy = new TokenPolicy(3600, RequiresExpiry: true, NoExtension: true, ExtendsOnRegenerate: true);
+        Assert.Equal(problem, TokenActions.ExpireProblem(policy, Map($"seconds={seconds}", $"regenerate={(regenerate ? 1 : 0)}"), current, DateTime.Now));
+    }
+
+    [Theory]
+    [InlineData(3600, 3540)] // 이 기기의 시계가 조금 빨라도 받아들여지게 1분을 남긴다
+    [InlineData(600, 600)]
+    public void Token_lifetime_leaves_room_for_a_fast_clock(long seconds, long sent)
+    {
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(now.ToUnixTimeSeconds() + sent, new TokenPolicy(3600).End(seconds, now));
     }
 
     [Fact]
@@ -270,6 +321,10 @@ public class SecurityTests
         Assert.Equal(Map("mode=ldap", "delete=secure"), RealmChanges("ldap", Map("server1=a", "secure=1"), "mode=ldap"));
         Assert.Equal(Map("delete=comment"), RealmChanges("ldap", Map("server1=a", "comment=old"), "comment="));
         Assert.Empty(RealmChanges("openid", Map("issuer-url=https://a", "client-id=b", "client-key=secret")));
+
+        // 연결 확인만 보내면 서버는 바꿀 것이 없다고 거절한다
+        Assert.Equal(Map("check-connection=1", "server1=a"), RealmChanges("ldap", Map("server1=a"), "check-connection=1"));
+        Assert.Equal(Map("check-connection=1", "comment=x"), RealmChanges("ad", Map("server1=a"), "check-connection=1", "comment=x"));
     }
 
     [Theory]

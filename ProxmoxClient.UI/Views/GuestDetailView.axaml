@@ -141,9 +141,12 @@
                             <ProgressBar Classes="usage level" Value="{Binding DiskBar.Percent, TargetNullValue=0}"
                                          IsVisible="{Binding DiskBar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
-                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Guest.IsRunning}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Guest.IsRunning}">
                             <TextBlock Text="{l:Tr Common_Network}" />
-                            <TextBlock Grid.Column="1" Classes="subtle">
+                            <!-- 위아래로 넓게 눌리되 줄은 높아지지 않게 -->
+                            <Button Grid.Column="1" Classes="link" MinHeight="44" Margin="0,-14" Content="{l:Tr Gs_NetworkDetails}"
+                                    Command="{Binding ShowNetworkCommand}" IsVisible="{Binding HasNetworkCards}" />
+                            <TextBlock Grid.Column="2" Classes="subtle">
                                 <Run Text="↓" />
                                 <Run Text="{Binding Guest.NetInBytes, Converter={x:Static c:Conv.Bytes}}" />
                                 <Run Text="  ↑" />

@@ -7198,9 +7198,6 @@ Overwrite them?</value>
   <data name="DcSdn_AutoDhcp" xml:space="preserve">
     <value>Automatic DHCP</value>
   </data>
-  <data name="DcSdn_DhcpBoth" xml:space="preserve">
-    <value>Enter both the DHCP start and end address.</value>
-  </data>
   <data name="DcSdn_DhcpDns" xml:space="preserve">
     <value>DHCP DNS Server</value>
   </data>

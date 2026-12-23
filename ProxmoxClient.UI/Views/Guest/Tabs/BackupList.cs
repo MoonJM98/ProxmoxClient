@@ -63,6 +63,9 @@ internal static class BackupList
         }, Columns, "BackupList_Hint", actions);
     }
 
+    /// <summary>번호만 같은 다른 종류의 백업이 아닌가 — 지운 CT 의 번호를 VM 이 다시 쓰면 옛 백업도 같은 번호로 나온다.</summary>
+    public static bool IsOf(PveResource guest, Row backup) => BackupRestore.KindOf(backup) is not { } kind || kind == guest.Kind;
+
     /// <summary>백업 저장소를 한꺼번에 읽는다 — 하나를 못 읽어도 나머지는 보인다.</summary>
     public static async Task<GuestBackups> FindAsync(ProxmoxApiClient api, PveResource guest)
     {
@@ -88,8 +91,7 @@ internal static class BackupList
             }
         }));
         return new GuestBackups(BackupRows.Sorted(files
-            // 지운 CT 의 번호를 VM 이 다시 쓰면 옛 백업도 같은 번호로 나온다
-            .SelectMany(f => f.Files.Where(file => BackupRestore.KindOf(file) is not { } kind || kind == guest.Kind).Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
+            .SelectMany(f => f.Files.Where(file => IsOf(guest, file)).Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
             {
                 ["storage"] = f.Storage.Storage, ["node"] = f.Storage.Node, ["place"] = f.Place
             }))), unread);

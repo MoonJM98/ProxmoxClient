@@ -51,7 +51,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     public string KindText => Guest.Kind == ResourceKind.Qemu ? L.T("Guest_KindVm") : L.T("Guest_KindCt");
 
-
     public UsageBar DiskBar => UsageBar.Of(Guest.DiskBytes, Guest.MaxDiskBytes, UsageBar.KnowsDisk(Guest.Kind, Guest.IsRunning));
 
     public string DiskLabel => UsageBar.DiskLabel(Guest.Kind);
@@ -90,6 +89,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
                 OnPropertyChanged(nameof(FavoriteText));
                 return;
             case nameof(PveResource.IsTemplate):
+                _managementEntries = null; // 템플릿에는 스냅숏·모니터·파일이 없다
+                OnPropertyChanged(nameof(ManagementEntries));
                 OnPropertyChanged(nameof(ActionEntries));
                 break;
             case nameof(PveResource.RunningTask):
@@ -180,6 +181,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     /// <summary>에이전트가 꺼져 있어 주소를 모른다 — 그 자리에서 켤 수 있다.</summary>
     [ObservableProperty] public partial bool CanTurnAgentOn { get; private set; }
+
+    /// <summary>네트워크 카드를 안다 — 카드마다 이름·MAC·주소를 볼 수 있다.</summary>
+    [ObservableProperty] public partial bool HasNetworkCards { get; private set; }
 
     /// <summary>마지막 백업 — 읽기 전에도 자리를 잡아 둬 아래 전원 단추가 밀리지 않게 한다.</summary>
     [ObservableProperty] public partial string LastBackup { get; private set; } = "…";
@@ -293,9 +297,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         try
         {
             var result = await ActionRunner.RunAsync(action, null, AppServices.Navigator.CurrentPage) ?? string.Empty;
+            if (result.Length == 0) return;
+
+            _ = _refresher.RefreshNowAsync(); // 작업 없이 바로 바뀌는 것도 있다(CT 템플릿 변환)
             // 옮길 수 없는 까닭처럼 긴 결과는 잠깐 뜨는 알림으로는 다 읽지 못한다
             if (result.Length > LongResult) await AppServices.Dialogs.AlertAsync(L.T(action.LabelKey), result);
-            else if (result.Length > 0) AppServices.Dialogs.Toast(result);
+            else AppServices.Dialogs.Toast(result);
         }
         catch (Exception ex) when (IsReported(ex))
         {
@@ -404,7 +411,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         {
             // 멈춘 게스트에 지난 IP 가 남아 있으면 지금도 그 주소인 것처럼 보인다
             ShowAddresses([], string.Empty);
-            CanTurnAgentOn = false;
+            CanTurnAgentOn = HasNetworkCards = false;
             return;
         }
 
@@ -414,6 +421,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             var network = await Session.Api.GetGuestNetworkAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
             ShowAddresses(network.Addresses, network.Addresses.Count > 0 ? string.Empty : GuestNetworkView.Hint(network));
             CanTurnAgentOn = network.Reason == NoAddressReason.AgentOff && Session.Permissions.CanConfigure;
+            HasNetworkCards = network.Interfaces.Count > 0;
         }
         catch (Exception ex) when (!Lifetime.IsCancellationRequested)
         {
@@ -461,6 +469,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     {
         foreach (var address in _allAddresses.Skip(Addresses.Count)) Addresses.Add(address);
         MoreAddressesText = null;
+    }
+
+    [RelayCommand]
+    private void ShowNetwork()
+    {
+        GuestNetworkView.Show(Session.Api, Guest, AppServices.Navigator.CurrentPage);
     }
 
     [RelayCommand]

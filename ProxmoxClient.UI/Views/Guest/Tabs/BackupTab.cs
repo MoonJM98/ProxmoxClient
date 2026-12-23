@@ -281,7 +281,7 @@ public sealed class BackupTab : UserControl
             var backups = await _api.Storage.ContentAsync(_guest.Node, storage.Storage, "backup", _guest.VmId);
             if (storage != Storage) return;
 
-            _unprotected = backups.Count(b => Value(b, "protected") is not ("1" or "true"));
+            _unprotected = backups.Count(b => BackupList.IsOf(_guest, b) && Value(b, "protected") is not ("1" or "true"));
             ShowRetention();
         }
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)

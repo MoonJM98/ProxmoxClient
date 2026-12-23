@@ -25,8 +25,8 @@ public sealed partial class TableTab
     private RefreshContainer CreateCards()
     {
         var list = new ListBox { ItemsSource = _cards, ItemTemplate = CardTemplate(), Classes = { "cards" } };
-        var held = false; // 길게 누른 손가락을 떼도 줄이 골라진다 — 그때는 열지 않는다(RowMenu 와 같다)
-        list.AddHandler(PointerPressedEvent, (_, _) => held = false, RoutingStrategies.Tunnel);
+        var held = false; // 길게 누른 손가락을 떼거나 마우스 오른쪽 단추를 눌러도 줄이 골라진다 — 그때는 열지 않는다
+        list.AddHandler(PointerPressedEvent, (_, e) => held = e.GetCurrentPoint(null).Properties.IsRightButtonPressed, RoutingStrategies.Tunnel);
         // 카드를 누르면 바로 상세 시트(고른 상태는 남기지 않는다 — 다시 눌러도 열리게)
         list.SelectionChanged += (_, _) =>
         {

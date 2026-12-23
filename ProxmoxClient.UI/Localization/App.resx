@@ -9089,10 +9089,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>자동 DHCP</value>
     <comment>Views/Datacenter/SdnActions</comment>
   </data>
-  <data name="DcSdn_DhcpBoth" xml:space="preserve">
-    <value>DHCP 범위는 시작과 끝을 함께 적습니다.</value>
-    <comment>Views/Datacenter/SdnActions</comment>
-  </data>
   <data name="DcSdn_DhcpDns" xml:space="preserve">
     <value>DHCP DNS 서버</value>
     <comment>Views/Datacenter/SdnActions</comment>

@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Rdp;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
@@ -53,6 +54,8 @@ public static class ConsoleWindowChecks
         await ReconnectAsync(main);
         await TerminalToolsAsync();
         await ContainerAsync();
+        await CephInstallAsync();
+        await RdpSizeAsync();
         await WindowsAsync(main); // 마지막에 서버를 떠난다
     }
 
@@ -412,6 +415,13 @@ public static class ConsoleWindowChecks
         _c.WaitFor(() => terminal.IsConnected);
         var asked = string.Join(" ", ServerLog("TERM termproxy"));
         _c.Check("옮겨진 컨테이너", "다시 연결하면 지금 있는 노드에 물음", asked, terminal.IsConnected && asked.Contains("/nodes/pve1/lxc/200/"));
+        _c.Fake("console_drop=5");
+        _c.WaitFor(() => terminal.CanReconnect);
+        await _c.Wait(ConsoleLauncher.OpenGuestAsync(_c.Session, terminal.Guest));
+        _c.WaitFor(() => terminal.IsConnected);
+        asked = string.Join(" ", ServerLog("TERM termproxy"));
+        _c.Check("옮겨진 컨테이너의 [콘솔]", "열린 창에서 지금 있는 노드로 다시 연결", $"창 {ConsoleWindows.All.Count}개 · {asked}",
+            ConsoleWindows.All.Count == 1 && terminal.IsConnected && asked.Contains("/nodes/pve1/lxc/200/"));
         await MoveAsync(from);
         window.Close();
 
@@ -420,6 +430,43 @@ public static class ConsoleWindowChecks
             _c.Fake("vmid=200&node=" + node, "main2");
             await _c.Wait(_c.Main!.RefreshCommand.ExecuteAsync(null));
         }
+    }
+
+    /// <summary>Ceph 설치를 다시 누르면 — 새로 고른 것은 새 창에서, 같은 것은 열린 창에서.</summary>
+    private static async Task CephInstallAsync()
+    {
+        ServerLog("TERM");
+        foreach (var repository in new[] { "enterprise", "no-subscription", "no-subscription" })
+        {
+            await _c.Wait(ConsoleLauncher.OpenNodeShellAsync(_c.Session.Api, "pve1", "ceph_install", $"--repository\0{repository}"));
+            _c.WaitFor(() => ConsoleWindows.All.All(IsConnected));
+            _c.Pump(300);
+        }
+
+        var ran = ServerLog("TERM termproxy");
+        _c.Check("Ceph 설치에서 다른 저장소를 고름", "새 창에서 고른 것으로 실행, 같은 것을 또 고르면 그 창", $"창 {ConsoleWindows.All.Count}개 · {string.Join(" / ", ran)}",
+            ConsoleWindows.All.Count == 2 && ran.Count == 2 && ran[0].Contains("enterprise") && ran[1].Contains("no-subscription"));
+        ConsoleWindows.CloseAll();
+        _c.Pump(300);
+    }
+
+    /// <summary>RDP 의 첫 해상도 — 창 크기에 맞추기를 끄면 첫 연결부터 듣는다.</summary>
+    private static async Task RdpSizeAsync()
+    {
+        foreach (var fit in new[] { true, false })
+        {
+            await _c.Wait(new ConsoleSettingsStore().UpdateAsync(s => s with { RdpDynamicResolution = fit }));
+            await _c.Wait(ConsoleLauncher.OpenAsync(_c.Session, _c.Cluster.Guests.First(g => g.VmId == 100), ConsoleProtocol.Rdp));
+            _c.Pump(1500);
+            var window = ConsoleWindows.All.Single();
+            var screen = window.GetVisualDescendants().OfType<VncSurface>().Single().Bounds.Size;
+            var first = ((ProxmoxRdpSession)((ConsoleViewModel)window.Console).Vnc).InitialSize;
+            _c.Check($"RDP 해상도 맞춤 {(fit ? "켬" : "끔")}", fit ? "첫 연결부터 화면 크기로" : "첫 연결부터 기본 1280×800", $"화면 {screen} · {first}",
+                first == (fit ? ((int)screen.Width, (int)screen.Height) : (1280, 800)));
+            window.Close();
+        }
+
+        await _c.Wait(new ConsoleSettingsStore().UpdateAsync(s => s with { RdpDynamicResolution = new ConsoleSettings().RdpDynamicResolution }));
     }
 
     private static async Task WindowsAsync(MainViewModel main)

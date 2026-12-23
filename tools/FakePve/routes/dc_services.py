@@ -38,7 +38,7 @@ def cluster_resources(m, query, body):
 
 
 # ---------------------------------------------------------------- HA
-# ---------------------------------------------------------------- SDN(영역·VNet·서브넷·컨트롤러·패브릭은 access2.py)
+# ---------------------------------------------------------------- SDN(IPAM·DNS 말고는 access2.py)
 @route('GET', r'/cluster/sdn/ipams')
 def sdn_ipams(m, query, body):
     return [dict(ipam='pve', type='pve'), dict(ipam='netbox', type='netbox', url='https://netbox.example.lan/api')]
@@ -47,21 +47,6 @@ def sdn_ipams(m, query, body):
 @route('GET', r'/cluster/sdn/dns')
 def sdn_dns(m, query, body):
     return [dict(dns='cloudflare', type='powerdns', url='https://dns.example.lan/api', ttl=3600)]
-
-
-@route('GET', r'/cluster/sdn/prefix-lists')
-def sdn_prefix_lists(m, query, body):
-    return [dict(id='pl-internal', state='ok')]
-
-
-@route('GET', r'/cluster/sdn/prefix-lists/([^/]+)/entries')
-def sdn_prefix_entries(m, query, body):
-    return [dict(seq=10, action='permit', prefix='10.0.0.0/8', ge=16, le=24)]
-
-
-@route('GET', r'/cluster/sdn/route-maps/entries')
-def sdn_route_maps(m, query, body):
-    return [dict(**{'route-map-id': 'rm-out', 'order': 10, 'action': 'permit', 'match': 'ip address prefix-list pl-internal', 'set': ''})]
 
 
 # ---------------------------------------------------------------- 방화벽(데이터센터·게스트)

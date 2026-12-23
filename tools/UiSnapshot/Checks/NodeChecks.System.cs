@@ -92,8 +92,9 @@ public static partial class NodeChecks
         c.WaitFor(() => SheetErrors(c).Count > 0);
         c.Check("그사이 바뀐 노드 설정", "저장하지 않고 알림", SheetError(c), SheetError(c) == L.T("FormDialog_Outdated"));
         Click(c, "Common_Cancel");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("EE:99") == true));
-        c.Check("닫으면", "다시 읽은 값", $"{TextBlocks(c).Any(t => t.Text?.Contains("EE:99") == true)}", TextBlocks(c).Any(t => t.Text?.Contains("EE:99") == true));
+        c.WaitFor(() => Shows(c, "EE:99") && HasText(c, "Digest_Changed"));
+        c.Shot("options-outdated");
+        c.Check("닫으면", "다시 읽은 값 · 저장하지 않았다는 글은 주의 색", $"{Shows(c, "EE:99")} · 주의 색 {WarnsNotSaved(c)}", Shows(c, "EE:99") && WarnsNotSaved(c));
     }
 
     private static void EditDelay(CheckContext c, string seconds)

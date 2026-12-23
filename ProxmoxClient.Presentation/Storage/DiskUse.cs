@@ -40,8 +40,9 @@ internal sealed record DiskUse(
 
         var owner = overview.Guests.FirstOrDefault(g =>
             g.VmId.ToString(CultureInfo.InvariantCulture) == Value(disk, "vmid"));
+        var place = overview.Storages.FirstOrDefault(s => s.Node == node && s.Storage == storage);
         // 이 노드에만 있는 저장소면 다른 노드의 게스트는 이름만 같은 다른 디스크를 쓴다
-        var shared = overview.Storages.FirstOrDefault(s => s.Node == node && s.Storage == storage) is not { IsShared: false };
+        var shared = place is not { IsShared: false };
         var guests = overview.Guests.Where(g => shared || g.Node == node).OrderByDescending(g => g == owner);
         var offline = overview.Nodes.Where(n => !n.IsOnline).Select(n => n.Node).ToHashSet(StringComparer.Ordinal);
 
@@ -57,7 +58,8 @@ internal sealed record DiskUse(
         }
 
         var isReplica = false;
-        if (!shared && owner is not null && owner.Node != node)
+        // 복제는 ZFS 저장소에서만 된다 — 다른 저장소의 것은 남은 디스크다
+        if (place is { IsShared: false, PluginType: "zfspool" } && owner is not null && owner.Node != node)
             try
             {
                 isReplica = (await api.Jobs.ListReplicationAsync()).Any(job => Value(job, "guest") == Value(disk, "vmid") && Value(job, "target") == node);

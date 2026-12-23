@@ -36,7 +36,7 @@ def start_task(node, kind, subject, apply=lambda: None, fail=None):
 @front('GET', r'/version')
 def version(m, query, body):
     now, chosen = answer('GET', m.string, query, body), os.environ.get('DC_CLUSTER_PVE_VERSION')
-    return {**now, 'version': chosen, 'release': chosen.rsplit('.', 1)[0]} if chosen else now
+    return {**now, 'version': chosen, 'release': chosen.rsplit('.', 1)[0]} if chosen and not flag('pve_version') else now
 
 
 @front('GET', r'/access/permissions')
@@ -298,12 +298,15 @@ def osd_metadata(m, query, body):
     osd = OSDS[int(m.group(2))]
     address = lambda port: f'[v2:192.168.10.11:{port}/2041,v1:192.168.10.11:{port + 1}/2041]'
     up = dict(pid=2041, mem_usage=3_435_973_836) if osd['status'] == 'up' else dict(mem_usage=0)
+    # 9.1.18 부터 알려 준다 — osd.1 은 암호화했다
+    version = flag('pve_version') or os.environ.get('DC_CLUSTER_PVE_VERSION', '9.0.10')
+    encrypted = dict(encrypted=int(osd['id'] == 1)) if [int(n) for n in version.split('.')] >= [9, 1, 18] else {}
     devices = [dict(device='block', dev_node='dm-1', physical_device='sdb', size=960_197_124_096, type='ssd', support_discard=1)]
     if osd.get('dbdev'):
         devices.append(dict(device='db', dev_node='dm-4', physical_device='nvme0n1', size=64_424_509_440, type='ssd'))
     return dict(osd=dict(id=osd['id'], hostname=m.group(1), osd_objectstore='bluestore', osd_data=f'/var/lib/ceph/osd/ceph-{osd["id"]}',
-                         version='ceph version 19.2.3 (f55b1a4) squid (stable)', encrypted=0, front_addr=address(6800),
-                         back_addr=address(6804), hb_front_addr=address(6806), hb_back_addr=address(6808), **up), devices=devices)
+                         version='ceph version 19.2.3 (f55b1a4) squid (stable)', front_addr=address(6800), back_addr=address(6804),
+                         hb_front_addr=address(6806), hb_back_addr=address(6808), **encrypted, **up), devices=devices)
 
 
 @front('GET', r'/nodes/([^/]+)/ceph/osd/(\d+)/lv-info')

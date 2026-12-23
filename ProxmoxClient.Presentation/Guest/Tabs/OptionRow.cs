@@ -19,14 +19,6 @@ public sealed class OptionRow
         HasPending = config.HasPending(option.KeysForPending);
     }
 
-    /// <summary>값 하나만으로 만든다(대기 중 변경 없음).</summary>
-    public OptionRow(GuestOption option, string raw)
-        : this(option, GuestPendingConfig.FromConfig(raw.Length > 0
-            ? new Dictionary<string, string> { [option.Key] = raw }
-            : new Dictionary<string, string>()))
-    {
-    }
-
     public GuestOption Option { get; }
 
     /// <summary>지금 적용된 값.</summary>
@@ -56,9 +48,10 @@ public sealed class OptionRow
         : After;
 
     /// <summary>값 하나를 목록에 보이는 글로 — 바꾸기 전 확인 창에 쓴다.</summary>
-    public static string TextOf(GuestOption option, string raw)
+    /// <param name="config">옛 형식의 부팅 순서는 장치 목록이 있어야 읽을 수 있다.</param>
+    public static string TextOf(GuestOption option, string raw, IReadOnlyDictionary<string, string> config)
     {
-        return new OptionRow(option, raw).Display;
+        return new OptionRow(option, GuestPendingConfig.FromConfig(new Dictionary<string, string>(config) { [option.Key] = raw })).Display;
     }
 
     private string Render(string raw, IReadOnlyDictionary<string, string> config)

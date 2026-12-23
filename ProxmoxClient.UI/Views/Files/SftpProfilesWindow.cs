@@ -24,14 +24,10 @@ internal sealed class SftpProfilesWindow : UserControl
     {
         _navigator = navigator;
         _editor = new SftpProfilesEditor(selectedProfileId, allowConnect: true);
-        _editor.ConnectionSelected += (_, _) =>
-        {
-            _selection = _editor.SelectedProfileId is { } id && _editor.SelectedAccount is { } account
-                ? new SftpSelection(id, _editor.SelectedPassword, account)
-                : null;
-            Close();
-        };
-        _editor.CloseRequested += (_, _) => Close();
+        _editor.ConnectionSelected += (_, _) => Close(_editor.SelectedProfileId is { } id && _editor.SelectedAccount is { } account
+            ? new SftpSelection(id, _editor.SelectedPassword, account)
+            : null);
+        _editor.CloseRequested += (_, _) => Close(null);
         Content = _editor;
         Navigator.OnClosed(this, () => _done.TrySetResult(_selection));
     }
@@ -44,9 +40,10 @@ internal sealed class SftpProfilesWindow : UserControl
         return await view._done.Task;
     }
 
-    /// <summary>화면을 빼고 결과를 확정한다(뒤로 가기로 빠진 것은 생성자의 OnClosed 가 처리).</summary>
-    private void Close()
+    /// <summary>화면을 뺀다 — 화면이 넘어가는 중이면 빠지지 않으므로, 결과는 정말 빠질 때(생성자의 OnClosed) 준다.</summary>
+    private void Close(SftpSelection? selection)
     {
-        if (_done.TrySetResult(_selection)) _ = _navigator.PopAsync();
+        _selection = selection;
+        _ = _navigator.PopAsync();
     }
 }

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
@@ -31,10 +32,10 @@ public static class GuestChecks
         var home = c.Nav.CurrentPage;
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
-                     ("settings", SettingsAsync), ("header", HeaderAsync), ("files", FilesAsync), ("summary", SummaryAsync),
-                     ("snapshots", SnapshotsAsync), ("backup", BackupAsync),
-                     ("clone", CloneAsync), ("migrate", MigrateAsync), ("restore", RestoreAsync), ("delete", DeleteAsync),
-                     ("wizard", WizardAsync)
+                     ("settings", SettingsAsync), ("unread", UnreadAsync), ("options", OptionsAsync), ("header", HeaderAsync),
+                     ("files", FilesAsync), ("summary", SummaryAsync), ("snapshots", SnapshotsAsync), ("backup", BackupAsync),
+                     ("clone", CloneAsync), ("template", TemplateAsync), ("migrate", MigrateAsync), ("restore", RestoreAsync),
+                     ("delete", DeleteAsync), ("wizard", WizardAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -130,6 +131,142 @@ public static class GuestChecks
     }
 
     private static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? string.Empty;
+
+    // ---------------------------------------------------------------- 설정을 읽지 못한 간편 설정
+
+    private static async Task UnreadAsync(CheckContext c)
+    {
+        TextBox Cores() => Field(c, "CreateGuestWindow_08");
+        Button Save() => Visible<Button>(c).First(b => LabelOf(b) == L.T("AppSettingsWindow_12"));
+        void ReadAgain() // 저절로 다시 읽는 차례처럼 — 이 화면으로 돌아올 때도 읽는다
+        {
+            c.Fake("config_denied=0");
+            Click(c, "GuestHardware_All");
+            Click(c, "GuestHardware_Quick");
+            c.WaitFor(() => Cores().Text == "8");
+        }
+
+        c.Fake("config_denied=101");
+        await OpenAsync(c, 101, "hardware");
+        Click(c, "GuestHardware_Quick");
+        c.WaitFor(() => Shows(c, "VM.Audit"));
+        Type(c, Cores(), "6");
+        ClearRequests(c);
+        ClickAt(c, Save());
+        c.Shot("unread");
+        c.Check("설정을 읽지 못함", "까닭을 보이고 [저장]이 꺼짐 — 빈 칸으로 네트워크를 덮어쓰지 않음", $"저장 {Save().IsEnabled}, 물음 {AppServices.Dialogs.IsDialogOpen}, 요청 {Requests(c).Count}건",
+            Shows(c, "VM.Audit") && !Save().IsEnabled && !AppServices.Dialogs.IsDialogOpen && Requests(c).Count == 0);
+        ReadAgain();
+        c.Check("서버가 다시 답하면", "칸이 채워지고 저장할 수 있음", $"코어 {Cores().Text}, 저장 {Save().IsEnabled}", Cores().Text == "8" && Save().IsEnabled);
+
+        // 저장은 됐는데 다시 읽지 못함 — 적은 값이 저장하지 않은 변경으로 남지 않는다
+        Type(c, Cores(), "6");
+        Field(c, "CreateGuestWindow_09").Text = string.Empty;
+        c.Fake("config_denied=101");
+        Click(c, "AppSettingsWindow_12");
+        Confirm(c);
+        c.WaitFor(() => Shows(c, "VM.Audit"));
+        var sent = Text(Requests(c).Single());
+        var closed = !Save().IsEnabled;
+        ReadAgain();
+        c.Check("저장한 뒤 읽지 못함", "바꾼 것만 보내고(비운 칸은 delete), 다시 읽을 때까지 [저장]이 꺼짐", $"{sent} · 코어 {Cores().Text}",
+            closed && sent.EndsWith("/101/config cores=6 delete=memory digest=aaa") && Cores().Text == "8" && Save().IsEnabled);
+        await BackAsync(c);
+    }
+
+    // ---------------------------------------------------------------- 옵션·Cloud-Init
+
+    private static async Task OptionsAsync(CheckContext c)
+    {
+        // 차례가 뜻이 있는 칸 — 차례만 바꿔도 확인 창에 앞뒤가 보인다
+        async Task OrderTagsAsync(string by)
+        {
+            c.Fake($"tag_ordering={by}");
+            await c.Wait(GuestTags.LoadAsync(c.Session.Api)); // 접속할 때 읽어 두는 값
+        }
+
+        await OrderTagsAsync("config");
+        FakeConfig(c, 100, "boot=cn"); // 옛 형식(디스크 → 네트워크)
+        FakeConfig(c, 100, "bootdisk=scsi0");
+        await OpenAsync(c, 100, "options");
+        Edit(c, "MainWindow_23");
+        MoveSecondUp(c);
+        c.Shot("options-tags");
+        var (asked, sent) = Saved(c);
+        c.Check("태그의 차례만 바꿈", "확인 창에 앞뒤가 보임", $"{asked} → {sent}",
+            asked.EndsWith($"{L.T("MainWindow_23")}: web, prod → prod, web") && sent.Contains("tags=prod;web"));
+        Edit(c, "GuestSettingsWindow_09");
+        MoveSecondUp(c);
+        (asked, sent) = Saved(c);
+        c.Check("부팅 순서를 바꿈", "옛 형식도 장치 이름으로 앞뒤가 보임", $"{asked} → {sent}",
+            asked.EndsWith($"{L.T("GuestSettingsWindow_09")}: scsi0, net0 → net0, scsi0") && sent.Contains("boot=order=net0;scsi0"));
+        await BackAsync(c);
+        FakeConfig(c, 100, "tags=web;prod");
+        await OrderTagsAsync("alphabetical");
+
+        // Cloud-Init 비밀번호 — 서버는 가린 값만 준다
+        FakeConfig(c, 100, "ide3=local-lvm:vm-100-cloudinit,media=cdrom");
+        FakeConfig(c, 100, "cipassword=**********");
+        FakeConfig(c, 100, "ipconfig0=ip=dhcp");
+        c.Fake($"vmid=100&net0={Uri.EscapeDataString("virtio=BC:24:11:AA:BB:CC,bridge=vmbr1")}&ipconfig0=ip%3D10.0.0.9%2F24", "pending");
+        await OpenAsync(c, 100, "cloudinit");
+        ClearRequests(c);
+        Edit(c, "CloudInit_Password");
+        c.Shot("options-password");
+        Click(c, "Common_Ok");
+        c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
+        c.Check("비밀번호를 비워 둠", "묻지도 보내지도 않음", $"물음 {AppServices.Dialogs.IsDialogOpen}, 요청 {Requests(c).Count}건",
+            !AppServices.Dialogs.IsDialogOpen && Requests(c).Count == 0);
+        Edit(c, "CloudInit_Password");
+        Type(c, Field(c, "CloudInit_Password"), "secret");
+        (asked, sent) = Saved(c);
+        c.Check("새 비밀번호", "값은 가리고 적었다고만", $"{asked} → {sent}",
+            asked.EndsWith($"{L.T("CloudInit_Password")}: {L.T("FormChange_Entered")}") && sent.Contains("cipassword=secret"));
+        Edit(c, "CloudInit_Password");
+        ClickAt(c, CheckBoxOf(c, "CloudInit_PasswordClear"));
+        c.Shot("options-password-clear");
+        (asked, sent) = Saved(c);
+        c.Check("[비밀번호 지우기]", "지운다고 묻고 지움", $"{asked} → {sent}",
+            asked.EndsWith($"{L.T("CloudInit_PasswordClear")}: {L.T("FormChange_On")}") && sent.Contains("delete=cipassword"));
+
+        // 네트워크 카드의 변경도 재부팅을 기다린다 — IP 줄에서 되돌리는 것은 IP 뿐이다
+        ClearRequests(c);
+        if (c.Desktop) SelectRow(c, "(net0)");
+        else TextBlocks(c).First(t => t.Text?.Contains("(net0)") == true).RaiseEvent(new ContextRequestedEventArgs()); // 길게 누름
+        c.Pump(400);
+        Click(c, "OptionsTab_Revert");
+        Confirm(c);
+        c.WaitFor(() => Requests(c).Count > 0);
+        c.Pump(500);
+        c.Check("IP 되돌리기", "네트워크 카드의 변경은 두고 IP 만", Text(Requests(c).Single()), Requests(c).Single()["revert"] == "ipconfig0");
+        await BackAsync(c);
+    }
+
+    /// <summary>옵션 한 줄을 고치는 창을 연다 — 휴대폰은 줄을 누르면 바로 열린다.</summary>
+    private static void Edit(CheckContext c, string labelKey)
+    {
+        SelectRow(c, L.T(labelKey));
+        if (c.Desktop) Click(c, "Action_Edit");
+        c.WaitFor(() => AppServices.Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+    }
+
+    /// <summary>차례를 정하는 칸에서 둘째를 맨 위로.</summary>
+    private static void MoveSecondUp(CheckContext c) =>
+        ClickAt(c, Visible<Button>(c).Where(b => ToolTip.GetTip(b) as string == L.T("BootOrder_Up")).ElementAt(1));
+
+    /// <summary>창의 값을 보낸다 — 확인 창의 글과 보낸 요청.</summary>
+    private static (string Asked, string Sent) Saved(CheckContext c)
+    {
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        var asked = AppServices.Dialogs.Current!.Message;
+        Confirm(c);
+        c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
+        c.Pump(800);
+        return (asked.ReplaceLineEndings(" "), Text(Requests(c).Single()));
+    }
 
     // ---------------------------------------------------------------- 관리 창 머리글
 
@@ -474,9 +611,73 @@ public static class GuestChecks
         await BackAsync(c);
     }
 
+    // ---------------------------------------------------------------- 템플릿 변환
+
+    private static async Task TemplateAsync(CheckContext c)
+    {
+        c.Fake("vmid=104&node=pve1&type=qemu&name=mail", "add-guest");
+        await c.Wait(c.Cluster.RefreshAsync(false));
+        await OpenActionsAsync(c, 104);
+        bool Told() => HasText(c, "GuestLife_Templated") || AppServices.Dialogs.ToastText == L.T("GuestLife_Templated");
+
+        c.Fake("guest_task_ms=2000&guest_task_fail=qmtemplate");
+        Act(c, "GuestLife_Template");
+        Confirm(c);
+        c.Pump(1000);
+        c.Shot("template-running");
+        var early = Told();
+        c.WaitFor(() => AppServices.Dialogs.Notices.Count > 0, 15000);
+        c.Pump(500);
+        c.Shot("template-failed");
+        c.Check("템플릿으로 바꾸지 못함", "끝까지 기다려 까닭을 알리고, 바꿨다고 하지 않음", $"끝나기 전 {early}, 끝난 뒤 {Told()}, 알림 {AppServices.Dialogs.Notices.Count}",
+            !early && !Told() && AppServices.Dialogs.Notices.Count > 0 && !Guest(c, 104).IsTemplate);
+
+        c.Fake("guest_task_ms=600&guest_task_fail=none");
+        Act(c, "GuestLife_Template");
+        Confirm(c);
+        c.WaitFor(() => Told() && Guest(c, 104).IsTemplate, 15000);
+        c.Shot("template-done");
+        c.Check("템플릿 변환", "바뀐 뒤에 알림", $"{Told()}, 템플릿 {Guest(c, 104).IsTemplate}", Told() && Guest(c, 104).IsTemplate);
+        await BackAsync(c);
+
+        c.Fake("vmid=300&node=pve1&type=lxc&name=cache", "add-guest");
+        await c.Wait(c.Cluster.RefreshAsync(false));
+        await OpenActionsAsync(c, 300);
+        var notices = AppServices.Dialogs.Notices.Count;
+        Act(c, "GuestLife_Template");
+        Confirm(c);
+        c.WaitFor(() => Guest(c, 300).IsTemplate);
+        c.Pump(300);
+        c.Shot("template-ct");
+        c.Check("CT 템플릿 변환", "작업 없이 바로 바뀌고, 휴대폰의 관리 목록에서 스냅숏이 빠짐", $"템플릿 {Guest(c, 300).IsTemplate}",
+            Guest(c, 300).IsTemplate && AppServices.Dialogs.Notices.Count == notices && (c.Desktop || !HasText(c, "GuestTab_Snapshots")));
+        await BackAsync(c);
+    }
+
+    /// <summary>템플릿 변환·삭제가 있는 화면 — 휴대폰은 상세 화면의 "관리" 목록에 있다.</summary>
+    private static async Task OpenActionsAsync(CheckContext c, int vmid)
+    {
+        if (c.Desktop)
+        {
+            await OpenAsync(c, vmid, "summary");
+            return;
+        }
+
+        await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, vmid))));
+        c.Pump(800);
+    }
+
+    private static void Act(CheckContext c, string labelKey)
+    {
+        if (c.Desktop) ClickMenu(c, "GuestLife_MoreMenu", labelKey);
+        else Click(c, labelKey);
+    }
+
     private static async Task MigrateAsync(CheckContext c)
     {
-        await OpenAsync(c, 200, "summary");
+        c.Fake("guest=200&source=pve2&target=pve1", "replication/101-0");
+        await OpenAsync(c, 200, c.Desktop ? "replication" : "summary");
+        if (c.Desktop) OpenNavTab(c, "GuestTab_Summary");
         ClearRequests(c);
         Click(c, "GuestLife_Migrate");
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
@@ -489,6 +690,19 @@ public static class GuestChecks
         c.Shot("migrate-done");
         c.Check("이전", "끝까지 기다려 결과를 보이고 새 노드로 바뀜", Text(Requests(c).Single()) + $" → {Guest(c, 200).Node}",
             Requests(c).Single()["target"] == "pve1" && Guest(c, 200).Node == "pve1");
+        if (c.Desktop) // 이전하기 전에 연 탭
+        {
+            c.Fake("source=pve1&target=pve2", "replication/101-0"); // 서버는 이전한 뒤 방향을 뒤집는다
+            OpenNavTab(c, "DcTab_Replication");
+            SelectRow(c, "101-0");
+            ClearRequests(c);
+            Click(c, "NodeReplication_RunNow");
+            Confirm(c);
+            c.WaitFor(() => Requests(c).Count > 0);
+            c.Shot("migrate-replication");
+            c.Check("이전한 뒤의 복제 탭", "새 노드에 물음", Text(Requests(c).Single()), Requests(c).Single()["path"] == "/nodes/pve1/replication/101-0/schedule_now");
+        }
+
         await BackAsync(c);
     }
 
@@ -497,19 +711,9 @@ public static class GuestChecks
     private static async Task DeleteAsync(CheckContext c)
     {
         var pages = c.Nav.NavigationStack.Count;
-        if (!c.Desktop) // 휴대폰은 상세 화면의 "관리" 목록에서 연다
-        {
-            await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 101))));
-            c.Pump(800);
-        }
-        else
-        {
-            await OpenAsync(c, 101, "summary");
-        }
-
+        await OpenActionsAsync(c, 101);
         ClearRequests(c);
-        if (c.Desktop) ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
-        else Click(c, "GuestLife_Delete");
+        Act(c, "GuestLife_Delete");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("delete-stop-first");
         c.Check("켜진 게스트 삭제", "먼저 끄고 지울지 물음", AppServices.Dialogs.Current?.Message ?? string.Empty,

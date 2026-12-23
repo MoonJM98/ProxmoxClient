@@ -37,6 +37,26 @@ public static partial class NodeChecks
         c.Shot("status-summary");
         c.Check("노드 관리의 요약", "같은 값 · KSM 이 없으면 숨김", StatusLines(c),
             StatusLines(c).Contains(L.T("Nh_IoWait")) && StatusLines(c).Contains(L.T("Nh_LegacyBios")) && !StatusLines(c).Contains(L.T("Nh_KsmShared")));
+
+        c.Fake("report_fail=1");
+        Click(c, "NodeReport_Action");
+        c.WaitFor(() => Shows(c, "got timeout"));
+        c.Fake("report_fail=0");
+        c.Fake("old_node_status=1");
+        await c.Wait(AppServices.Navigator.PushViewAsync("다른 화면", new Border()));
+        await BackAsync(c); // 돌아오면 상태를 새로 읽는다
+        c.WaitFor(() => !StatusLines(c).Contains(L.T("Nh_IoWait")));
+        c.Shot("status-report-failed");
+        c.Check("시스템 보고서 실패", "상태를 새로 읽어도 까닭이 남음", string.Join(" ", TextBlocks(c).Select(t => t.Text).Where(t => t?.Contains("timeout") == true)),
+            !StatusLines(c).Contains(L.T("Nh_IoWait")) && Shows(c, "got timeout"));
+        c.Fake("old_node_status=0");
+
+        var summary = c.Nav.CurrentPage;
+        Click(c, "NodeReport_Action");
+        c.WaitFor(() => c.Nav.CurrentPage != summary);
+        c.Pump(300);
+        await BackAsync(c);
+        c.Check("다시 만든 시스템 보고서", "앞의 실패가 남지 않음", $"실패 글 {Shows(c, "got timeout")}", c.Nav.CurrentPage == summary && !Shows(c, "got timeout"));
     }
 
     /// <summary>PC 는 메인 화면의 노드 탭, 휴대폰은 노드 화면.</summary>

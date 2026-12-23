@@ -237,6 +237,8 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         }
         catch (Exception ex)
         {
+            _loadedNet0 = null; // 칸의 값이 지금 설정이 아니다 — 다시 읽을 때까지 저장을 막는다
+            _save.IsEnabled = false;
             SetStatus(Loc.T("GuestSettingsWindow_M03", ex.Message));
             return false;
         }
@@ -524,7 +526,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         finally
         {
             _busy = false;
-            _save.IsEnabled = true;
+            _save.IsEnabled = _loadedNet0 is not null;
         }
     }
 

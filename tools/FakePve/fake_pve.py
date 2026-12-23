@@ -161,7 +161,7 @@ class H(BaseHTTPRequestHandler):
         sys.stderr.write("UNHANDLED GET %s\n"%path); self.send([])
     def do_POST(self):
         p=urllib.parse.urlparse(self.path); path=p.path.replace('/api2/json','')
-        ln=int(self.headers.get('Content-Length',0)); body=urllib.parse.parse_qs(self.rfile.read(ln).decode())
+        ln=int(self.headers.get('Content-Length',0)); body=urllib.parse.parse_qs(self.rfile.read(ln).decode(),keep_blank_values=True)
         flat={k:v[0] for k,v in body.items()}
         if self.expired(path): return
         if path.endswith('/termproxy'):

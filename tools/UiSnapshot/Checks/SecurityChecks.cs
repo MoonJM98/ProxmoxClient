@@ -6,6 +6,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -28,6 +29,9 @@ public static class SecurityChecks
         await PermissionsAsync(c, home);
         await BlockedAsync(c, home);
         await WhoAsync(c);
+        await HomeAsync(c, home);
+        await MyLockAsync(c, home);
+        await AcmePluginsAsync(c);
         await HomeAsync(c, home);
         await MappingAccessAsync(c, home);
     }
@@ -60,7 +64,7 @@ public static class SecurityChecks
     internal static bool HasRow(CheckContext c, string text) => TextBlocks(c).Any(t => t.Text?.Contains(text) == true);
 
     /// <summary>그 줄을 골라 칸 하나를 고치고 보낸 요청.</summary>
-    internal static IReadOnlyDictionary<string, string> Edit(CheckContext c, string row, (string LabelKey, string Text) field)
+    internal static IReadOnlyDictionary<string, string> Edit(CheckContext c, string row, (string LabelKey, string Text) field, string? shot = null)
     {
         SelectRow(c, row);
         Click(c, "Action_Edit");
@@ -69,6 +73,7 @@ public static class SecurityChecks
         var box = Field(c, field.LabelKey);
         if (field.Text.Length > 0) Type(c, box, field.Text);
         else box.Clear();
+        if (shot is not null) c.Shot(shot);
         ClearRequests(c);
         Click(c, "Common_Ok");
         Confirm(c);
@@ -297,7 +302,21 @@ public static class SecurityChecks
         var brief = AddToken(c, "brief", null);
         CloseSecret(c);
         var seconds = long.Parse(brief.Split("expire=")[^1]) - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        c.Check("하루가 안 되는 정책", "날짜 대신 초로 정함", $"{brief} (지금부터 {seconds}초)", seconds is > 3500 and <= 3600);
+        c.Check("하루가 안 되는 정책", "날짜 대신 초로 정하고, 이 기기의 시계가 빨라도 받아들여지게 1분을 남김", $"{brief} (지금부터 {seconds}초)", seconds is > 3440 and <= 3540);
+
+        SelectRow(c, "monitor");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+        c.Shot("token-policy-short");
+        var (noDate, first) = (FieldOrNull(c, "Table_Expires") is null, Field(c, "Sec_TokenSeconds").Text);
+        Dialogs.HandleBack();
+        c.Pump(300);
+        var kept = Edit(c, "monitor", ("Table_Comment", "점검"));
+        var soon = Edit(c, "monitor", ("Sec_TokenSeconds", "600"));
+        var left = long.Parse(soon["expire"]) - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        c.Check("하루가 안 되는 정책 — 고치기", "초로 정하고, 비워 두면 만료는 보내지 않음", $"날짜 없음 {noDate} · 처음 '{first}' · {Text(kept)} | {Text(soon)} (지금부터 {left}초)",
+            noDate && string.IsNullOrEmpty(first) && Text(kept) == "PUT /access/users/alice@pve/token/monitor comment=점검" && left is > 500 and <= 600);
         c.Fake("token_policy=0");
     }
 
@@ -447,6 +466,57 @@ public static class SecurityChecks
         c.Pump(300);
     }
 
+    /// <summary>내 계정의 2단계 인증 — 잠겼으면 사용자 목록에서처럼 그렇다고 보인다.</summary>
+    private static async Task MyLockAsync(CheckContext c, Page? home)
+    {
+        c.Fake("tfa_locked=" + c.Session.Api.AuthenticatedUser);
+        var section = c.Cluster.SectionIndex;
+        if (c.Desktop)
+        {
+            ClickMenuItem(c, Visible<AccountButton>(c).Single(), L.T("DcTab_Tfa"));
+        }
+        else
+        {
+            c.Cluster.SectionIndex = 4;
+            c.Pump(400);
+            ClickAt(c, TextBlocks(c).First(t => t.Text == c.Session.UserDisplay));
+            c.Pump(300);
+            Click(c, "DcTab_Tfa");
+        }
+
+        c.WaitFor(() => HasRow(c, "YubiKey"));
+        c.Pump(300);
+        c.Shot("my-tfa-locked");
+        var (locked, what) = (HasText(c, "Sec_Locked"), HasText(c, "Sec_LockedTotp"));
+        c.Fake("tfa_locked=0");
+        await HomeAsync(c, home);
+        c.Cluster.SectionIndex = section;
+        c.Check("내 2단계 인증이 잠겼을 때", "잠겼다고 보임", $"잠김 {locked} · TOTP {what}", locked && (what || !c.Desktop));
+    }
+
+    /// <summary>인증서 DNS 플러그인 — 자동으로 만들어진 standalone 은 고칠 것이 없어 빼고, 대기 시간이 기본값이어도 고칠 수 있다.</summary>
+    private static async Task AcmePluginsAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Acme");
+        Click(c, "DcAcme_Plugins");
+        c.WaitFor(() => HasRow(c, "cf-dns"));
+        c.Pump(300);
+        c.Shot("acme-plugins");
+        var standalone = HasRow(c, "standalone");
+        SelectRow(c, "cf-dns");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+        var (delay, hint) = (Field(c, "DcAcme_Delay").Text, HasText(c, "Sec_AcmeDelayHint"));
+        c.Shot("acme-plugin-edit");
+        Dialogs.HandleBack();
+        c.Pump(300);
+        var sent = Text(Edit(c, "cf-dns", ("DcStorage_Nodes", "pve1,pve2")));
+        c.Check("ACME 플러그인", "standalone 은 없고, 빈 대기 시간은 기본값이라 알리며 다른 칸만 고칠 수 있음", $"standalone {standalone} · 대기 시간 '{delay}' {hint} · {sent}",
+            !standalone && string.IsNullOrEmpty(delay) && hint && sent.StartsWith("PUT /cluster/acme/plugins/cf-dns ") && sent.Contains("nodes=pve1,pve2") &&
+            !sent.Contains("validation-delay="));
+    }
+
     /// <summary>매핑·CPU 모델·알림 — 시스템 권한이 아니라 매핑 권한으로 보이고, 고칠 권한이 있어야 단추가 있다.</summary>
     private static async Task MappingAccessAsync(CheckContext c, Page? home)
     {
@@ -527,6 +597,20 @@ public static class SecurityChecks
         var ad = Edit(c, "corp-ad", ("Table_Comment", "본사 AD"));
         c.Check("영역 설명만 고치기", "암호화(LDAPS)로 보이고 설명만 보냄 — 방식·대소문자 구분·동기화 기본값은 그대로", $"{mode} · {Text(ldap)} | {Text(ad)}",
             mode == "LDAPS" && Text(ldap) == "PUT /access/domains/old-ldap comment=본사" && Text(ad) == "PUT /access/domains/corp-ad comment=본사 AD");
+
+        SelectRow(c, "old-ldap");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => Dialogs.Sheet is not null);
+        c.Pump(300);
+        ClickAt(c, CheckBoxOf(c, "DcRealms_CheckConnection"));
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null || SheetError(c).Length > 0);
+        c.Shot("realm-check-only");
+        var tried = Text(Requests(c, clear: true).Single());
+        c.Check("영역 연결 확인만", "바꿀 것이 없다고 거절되지 않게 지금 서버 주소를 함께 보냄", $"{tried} · 창 닫힘 {Dialogs.Sheet is null}",
+            tried == "PUT /access/domains/old-ldap check-connection=1 server1=ldap.example.com" && Dialogs.Sheet is null);
         c.Fake("old_realm=0");
     }
 

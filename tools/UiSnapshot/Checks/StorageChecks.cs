@@ -1,8 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
@@ -30,12 +34,24 @@ public static class StorageChecks
                      ("upload", UploadAsync),
                      ("edit", EditSettingsAsync), ("types", StorageTypesAsync), ("scan", ScanAsync), ("ceph-safety", CephSafetyAsync),
                      ("ceph-install", CephInstallAsync), ("ceph-setup", CephSetupAsync), ("ceph-status", CephStatusAsync), ("ceph-osd", CephOsdAsync),
-                     ("ceph-flags", CephFlagsAsync), ("ceph-restart", CephRestartAsync), ("ceph-pools", CephPoolsAsync)
+                     ("ceph-flags", CephFlagsAsync), ("ceph-restart", CephRestartAsync), ("ceph-pools", CephPoolsAsync),
+                     ("guest-files", GuestFilesAsync), ("sftp", SftpSettingsAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
 
-            await check(c);
+            try
+            {
+                await check(c);
+            }
+            catch (Exception ex) // 한 묶음이 막혀도 나머지는 본다
+            {
+                c.Shot("stuck-" + name);
+                Console.WriteLine(ex.StackTrace);
+                c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                for (var i = 0; i < 5 && Dialogs.HandleBack(); i++) c.Pump(200);
+            }
+
             await HomeAsync(c, home);
         }
     }
@@ -142,7 +158,7 @@ public static class StorageChecks
         DeleteRow(c, "vm-200-disk-0");
         c.WaitFor(() => Dialogs.Sheet is not null);
         c.Check("다른 노드로 옮긴 게스트의 디스크", "그 게스트가 다른 노드에 있다고 알림",
-            string.Join(" / ", TextBlocks(c).Select(t => t.Text)), HasTextPart(c, "200 · dns") && HasTextPart(c, "pve2"));
+            string.Join(" / ", TextBlocks(c).Select(t => t.Text)), HasTextPart(c, "200 · dns") && HasTextPart(c, "pve2") && HasText(c, "St_DiskUnused"));
         Dialogs.TryCancelCurrent();
         c.Pump(300);
 
@@ -162,6 +178,31 @@ public static class StorageChecks
         c.Shot("storage-open-guest");
         c.Check("게스트 열기", "그 디스크의 게스트(db-01) 하드웨어", $"{c.Nav.CurrentPage?.Header}",
             c.Nav.CurrentPage?.Header?.ToString()?.Contains("db-01") == true || HasTextPart(c, "db-01"));
+
+        // pve2 는 pve1 의 게스트 100 을 복제해 두는 노드다
+        c.Fake("volid=local-zfs:vm-100-disk-0&content=images&format=raw&vmid=100&size=34359738368&ctime=1760000000", "volume");
+        await DeleteOnTargetAsync("local-zfs", "zfspool");
+        c.Shot("storage-disk-replica");
+        c.Check("복제 대상 노드의 디스크", "쓰지 않는 디스크가 아니라 복제해 둔 사본이라고 알림", string.Join(" / ", TextBlocks(c).Select(t => t.Text)),
+            HasText(c, "St_DiskReplica") && HasTextPart(c, L.T("St_ReplicaHint", 100, "web-01", "pve1")) && !HasText(c, "St_DiskUnused"));
+        Dialogs.TryCancelCurrent();
+        c.Pump(300);
+
+        await DeleteOnTargetAsync("local-lvm", "lvmthin");
+        c.Check("복제할 수 없는 저장소에 남은 디스크", "사본이라고 하지 않음", string.Join(" / ", TextBlocks(c).Select(t => t.Text)),
+            HasText(c, "St_DiskUnused") && HasTextPart(c, L.T("St_OwnerElsewhere", 100, "web-01", "pve1")) && !HasText(c, "St_DiskReplica"));
+        Dialogs.TryCancelCurrent();
+        c.Pump(300);
+
+        async Task DeleteOnTargetAsync(string storage, string type)
+        {
+            c.Fake($"node=pve2&storage={storage}&type={type}&content=images,rootdir", "storage");
+            var place = new PveStorage { Id = $"storage/pve2/{storage}", Storage = storage, Node = "pve2", PluginType = type, Content = "images,rootdir" };
+            await OpenWindowAsync(c, FeatureRegistry.Storage!(c.Session, place), "StorageContent_Images");
+            c.WaitFor(() => HasTextPart(c, "vm-100-disk-0"));
+            DeleteRow(c, "vm-100-disk-0");
+            c.WaitFor(() => Dialogs.Sheet is not null);
+        }
     }
 
     /// <summary>ISO 표는 파일 이름만, OCI 이미지는 붙여 넣은 태그를 나눠 보낸다.</summary>
@@ -590,6 +631,21 @@ public static class StorageChecks
             Combo(c, "St_CephRepo").SelectedIndex == 0 && !HasText(c, "St_CephRepoNoSubscription"));
         Dialogs.TryCancelCurrent();
         c.Pump(300);
+
+        foreach (var (version, count) in new[] { ("9.0.10", 3), ("9.1.1", 4) })
+        {
+            await SetVersionAsync(c, version);
+            Action(c, "CephTab_Install");
+            c.WaitFor(() => Dialogs.Sheet is not null);
+            c.Pump(300);
+            var offered = Combo(c, "St_CephRepo").Items.Select(item => $"{item}").ToList();
+            c.Check($"{version} 의 저장소", "노드에 설정해 둔 저장소(manual)는 9.1 부터", string.Join(" / ", offered),
+                offered.Count == count && offered.Contains(L.T("St_CephRepoManual")) == (count == 4));
+            Dialogs.TryCancelCurrent();
+            c.Pump(300);
+        }
+
+        await SetVersionAsync(c, "");
     }
 
     /// <summary>Ceph 첫 설정 — 네트워크를 목록에서 고르고 첫 모니터까지 만든다. 모니터만 실패하면 설정은 됐다고 알린다.</summary>
@@ -818,6 +874,22 @@ public static class StorageChecks
             string.Join(" / ", TextBlocks(c).Select(t => t.Text).Where(t => t?.Contains("192.168") == true || t?.Contains("device") == true)),
             HasText(c, "St_OsdGeneral") && HasText(c, "St_OsdBlock") && HasText(c, "St_OsdDb") && HasTextPart(c, "no \"db\" device"));
 
+        await BackAsync(c);
+        foreach (var (version, osd, answer) in new[] { ("9.0.10", "osd.1", null), ("9.2.0", "osd.1", "GuestOptions_Yes"), ("9.2.0", "osd.0", "GuestOptions_No") })
+        {
+            await SetVersionAsync(c, version);
+            RowAction(c, osd, "CephOsd_Details");
+            c.WaitFor(() => HasText(c, "St_OsdNetwork"));
+            c.Pump(300);
+            c.Shot($"ceph-osd-encrypted-{version}-{osd}");
+            c.Check($"{version} 의 {osd} 암호화", answer is null ? "알려 주지 않는 서버면 줄이 없음" : L.T(answer),
+                string.Join(" / ", TextBlocks(c).Select(t => t.Text).SkipWhile(t => t != L.T("CephTab_Encrypted")).Take(2)),
+                HasText(c, "CephTab_Encrypted") == answer is not null && (answer is null || HasText(c, answer)));
+            await BackAsync(c);
+        }
+
+        await SetVersionAsync(c, "");
+
         void CancelUnsafe(string name, string confirmKey)
         {
             c.WaitFor(() => Dialogs.Current is not null);
@@ -1023,6 +1095,191 @@ public static class StorageChecks
             c.WaitFor(() => Dialogs.Sheet is null && Requests(c).Count > 0);
             c.Pump(1200);
         }
+    }
+
+    // ---------------------------------------------------------------- 게스트 파일
+
+    /// <summary>게스트 파일 — 연결을 끊으면 앞의 목록과 안내가 남지 않고, 도구 줄 단추에서 누른 키는 그 단추가 받는다.</summary>
+    private static async Task GuestFilesAsync(CheckContext c)
+    {
+        await OpenGuestFilesAsync(c, 100);
+        c.WaitFor(() => Listed(c));
+        if (c.Desktop) FileKeys(c);
+
+        ClickMenuItem(c, Tip(c, "Guest2_FilesMethod"), L.T("Files_Ftp"));
+        c.WaitFor(() => Dialogs.Sheet is not null);
+        Click(c, "Common_Cancel");
+        c.WaitFor(() => HasText(c, "Guest2_FilesNotConnected"));
+        ClickAt(c, Tip(c, "GuestFiles_ShowHidden"));
+        c.Shot("files-disconnected");
+        c.Check("연결을 끊고 [숨김 파일]", "앞에서 읽은 목록이 되살아나지 않음", $"옛 목록 {Listed(c)}",
+            !Listed(c) && HasText(c, "Guest2_FilesNotConnected"));
+        ClickAt(c, Tip(c, "GuestFiles_ShowHidden"));
+        if (c.Desktop)
+        {
+            c.Window.KeyPressQwerty(PhysicalKey.L, RawInputModifiers.Control);
+            c.Pump(300);
+            var path = Visible<TextBox>(c).FirstOrDefault(box => box.Text?.StartsWith('/') == true)?.Text;
+            c.Check("연결을 끊고 Ctrl+L", "앞 연결의 경로가 적힌 칸이 열리지 않음", path ?? "없음", path is null);
+        }
+
+        await BackAsync(c);
+
+        c.Fake("exec_blocked=1");
+        await OpenGuestFilesAsync(c, 101);
+        c.WaitFor(() => HasText(c, "GuestFiles_ExecBlockedTitle"));
+        c.Shot("files-blocked");
+        ClickMenuItem(c, Tip(c, "Guest2_FilesMethod"), "SFTP");
+        c.WaitFor(() => HasText(c, "Sftp_UseForGuest"));
+        await BackAsync(c);
+        c.Shot("files-blocked-sftp");
+        c.Check("막힌 게스트에서 SFTP 를 고르다 그만둠", "에이전트 안내가 남지 않음", $"안내 {HasText(c, "GuestFiles_ExecBlockedTitle")}",
+            !HasText(c, "GuestFiles_ExecBlockedTitle") && HasText(c, "Guest2_FilesNotConnected"));
+        c.Fake("exec_blocked=0");
+    }
+
+    private static bool Listed(CheckContext c) => TextBlocks(c).Any(t => t.Text == "etc");
+
+    private static void FileKeys(CheckContext c)
+    {
+        SelectRow(c, "etc");
+        var hidden = Tip(c, "GuestFiles_ShowHidden");
+        Press(c, PhysicalKey.Space, hidden);
+        c.Check("폴더를 고른 채 [숨김 파일]에서 Space", "숨김만 바뀌고 폴더는 그대로", $"{Folder(c)} · .bashrc {HasTextPart(c, ".bashrc")}",
+            Folder(c) == "/" && !HasTextPart(c, ".bashrc"));
+        Press(c, PhysicalKey.Space, hidden);
+
+        SelectRow(c, "etc");
+        var method = Tip(c, "Guest2_FilesMethod");
+        Press(c, PhysicalKey.Enter, method);
+        c.Shot("files-method-key");
+        c.Check("폴더를 고른 채 연결 방식에서 Enter", "메뉴가 열리고 폴더는 그대로", $"{Folder(c)} · 메뉴 {method.Flyout!.IsOpen}", Folder(c) == "/" && method.Flyout.IsOpen);
+        method.Flyout.Hide();
+        c.Pump(300);
+
+        SelectRow(c, "etc");
+        Press(c, PhysicalKey.Enter);
+        c.WaitFor(() => Folder(c) == "/etc");
+        c.Pump(500);
+        Press(c, PhysicalKey.ArrowDown);
+        Press(c, PhysicalKey.Space);
+        c.WaitFor(() => Folder(c).StartsWith("/etc/"));
+        c.Check("목록에서 Enter·Space", "고른 폴더로, 이어서 그 아래로", Folder(c), Folder(c).StartsWith("/etc/"));
+    }
+
+    private static void Press(CheckContext c, PhysicalKey key, Control? on = null)
+    {
+        on?.Focus();
+        c.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        c.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        c.Pump(500);
+    }
+
+    /// <summary>주소 표시줄의 마지막 조각 — 풍선 도움말이 그 폴더의 전체 경로다.</summary>
+    private static string Folder(CheckContext c) =>
+        Visible<Button>(c).Select(b => ToolTip.GetTip(b) as string).LastOrDefault(tip => tip?.StartsWith('/') == true) ?? "-";
+
+    private static Button Tip(CheckContext c, string key) => Visible<Button>(c).First(b => ToolTip.GetTip(b) as string == L.T(key));
+
+    /// <summary>파일 화면을 열고 에이전트로 읽는 것을 허락한다.</summary>
+    private static async Task OpenGuestFilesAsync(CheckContext c, int vmid)
+    {
+        await OpenAsync(c, vmid, c.Desktop ? "summary" : "files");
+        if (c.Desktop) OpenTab(c, "GuestFiles_Toggle");
+        Confirm(c);
+    }
+
+    /// <summary>SFTP 설정 — SSH 키 설정을 다녀와도 적던 계정이 남고, 새 키로 저장해 연결을 고를 수 있다.</summary>
+    private static async Task SftpSettingsAsync(CheckContext c)
+    {
+        var before = c.Nav.CurrentPage;
+        var key = Path.Combine(AppServices.ProfilesDirectory!, "id_check"); // 검사가 끝나면 함께 지우는 폴더
+        var chosen = OpenSettings();
+        OpenEditorTab("Sftp_Accounts");
+        Fill("Sftp_ProfileName", "배포 계정");
+        Fill("Sftp_User", "deploy");
+        Click(c, "Sftp_KeySetup");
+        c.WaitFor(() => HasText(c, "SshSetup_GenerationTab"));
+        c.Pump(300);
+
+        // 작업 알림에서 연 로그처럼 위에 다른 화면이 떴다 가도 닫힌 것이 아니다
+        await c.Wait(AppServices.Navigator.PushViewAsync("다른 화면", new Border()));
+        await BackAsync(c);
+        OpenEditorTab("SshSetup_GenerationTab");
+        Type(c, Visible<TextBox>(c).First(box => box.Text?.Contains("id_") == true), key);
+        Click(c, "SshSetup_Generate");
+        c.WaitFor(() => HasText(c, "SshSetup_Generated", key), 30000);
+        c.Shot("sftp-key-made");
+        Click(c, "Sftp_Close");
+        c.WaitFor(() => HasText(c, "Sftp_UseForGuest"));
+        c.Pump(500);
+        c.Shot("sftp-key-back");
+        var kept = Visible<TextBox>(c).Select(box => box.Text ?? "").ToList();
+        c.Check("SSH 키를 만들고 돌아옴", "적던 이름·사용자와 새 키 경로", string.Join(" / ", kept),
+            !chosen.IsCompleted && kept.Contains("배포 계정") && kept.Contains("deploy") && kept.Contains(key));
+
+        Click(c, "Sftp_SaveProfile");
+        c.WaitFor(() => HasText(c, "Sftp_Saved"));
+        OpenEditorTab("Sftp_Connections");
+        Fill("Sftp_ProfileName", "web-01");
+        Fill("Sftp_Host", "192.168.10.21");
+        c.Shot("sftp-connection");
+        Click(c, "Sftp_UseForGuest");
+        c.WaitFor(() => c.Nav.CurrentPage == before);
+        c.Pump(500);
+        var result = $"{chosen.GetType().GetProperty("Result")!.GetValue(chosen)}";
+        var saved = new ConsoleSettingsStore().LoadAsync().GetAwaiter().GetResult().SftpAccounts.Values.Single(a => a.Name == "배포 계정");
+        c.Check("[이 게스트에 연결]", "새 키로 저장한 계정의 접속을 돌려주고 닫힘", $"{result} · {saved.UserName} {saved.PrivateKeyPath}",
+            c.Nav.CurrentPage == before && result.Contains("배포 계정") && saved.PrivateKeyPath == key);
+
+        // 키 설정의 [닫기]를 두 번 누르면 두 번째는 넘어오는 화면의 [닫기]에 닿는다
+        chosen = OpenSettings();
+        OpenEditorTab("Sftp_Accounts");
+        var close = CloseButton();
+        Click(c, "Sftp_KeySetup");
+        c.WaitFor(() => HasText(c, "SshSetup_GenerationTab"));
+        c.Pump(500);
+        foreach (var button in new[] { CloseButton(), close }) button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        c.WaitFor(() => HasText(c, "Sftp_KeySetup"));
+        c.Pump(500);
+        var stays = !chosen.IsCompleted;
+        Click(c, "Sftp_Close");
+        c.WaitFor(() => c.Nav.CurrentPage == before);
+        c.Check("[닫기]를 두 번 누름", "화면이 넘어가는 동안 누른 것은 버리고, 다시 누르면 닫힘", $"남음 {stays} · 닫힘 {c.Nav.CurrentPage == before}",
+            stays && c.Nav.CurrentPage == before && chosen.IsCompleted);
+
+        // 앱 안에서만 여는(internal) 화면이라 이름으로 찾아 연다
+        Task OpenSettings()
+        {
+            var shown = (Task)typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Views.Files.SftpProfilesWindow")!.GetMethod("ShowAsync")!.Invoke(null, [null])!;
+            c.Pump(800);
+            return shown;
+        }
+
+        Button CloseButton() => Visible<Button>(c).First(b => LabelOf(b) == L.T("Sftp_Close"));
+
+        void OpenEditorTab(string tab)
+        {
+            ClickAt(c, Visible<TabItem>(c).First(item => item.Header as string == L.T(tab)));
+            c.Pump(300);
+        }
+
+        // 이름표와 칸이 한 줄로 놓여 있다 — 이름표 바로 다음 칸
+        void Fill(string label, string text)
+        {
+            var name = TextBlocks(c).First(t => t.Text == L.T(label));
+            var parts = ((Panel)name.Parent!).Children;
+            Type(c, (TextBox)parts[parts.IndexOf(name) + 1], text);
+        }
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    /// <summary>그 버전의 서버처럼 답하게 한다 — 비우면 원래 버전.</summary>
+    private static async Task SetVersionAsync(CheckContext c, string version)
+    {
+        c.Fake("pve_version=" + version);
+        await c.Wait(c.Session.Api.GetVersionAsync());
     }
 
     private static List<string> ServerLog(string prefix)

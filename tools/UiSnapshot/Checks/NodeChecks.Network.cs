@@ -49,6 +49,15 @@ public static partial class NodeChecks
         sent = Send(c);
         c.Check("새 브리지", "VLAN 인식을 끈 채 만듦", Text(sent), sent["iface"] == "vmbr7" && !sent.ContainsKey("bridge_vlan_aware"));
 
+        // 표를 읽은 뒤 다른 관리자가 주소를 바꿨다
+        c.Fake("cidr=192.168.10.77/24&bridge_ports=eno1+eno4", "network/pve1/vmbr0");
+        EditInterface(c, "vmbr0");
+        c.Shot("network-changed");
+        Type(c, Field(c, "Table_Comment"), "설명만");
+        sent = Send(c);
+        c.Check("그사이 다른 사람이 바꾼 주소", "표의 옛 값으로 되돌리지 않음", Text(sent),
+            sent["cidr"] == "192.168.10.77/24" && sent["bridge_ports"] == "eno1 eno4" && sent["comments"] == "설명만");
+
         static bool? VlanAware(CheckContext c) => CheckBoxOf(c, "NodeNetwork_VlanAware").IsChecked;
     }
 

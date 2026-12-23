@@ -100,8 +100,8 @@ internal static partial class SystemEditors
                 {
                     Key = "type", LabelKey = "Hw_Machine", Kind = FormFieldKind.Choice, Initial = type,
                     Choices = [("", "Hw_MachineDefault"), ("q35", "q35")],
-                    FillOthers = values => One("version", versions.FirstOrDefault(v => V(values, "version").Length > 0
-                        && IsQ35(v.Value) == (V(values, "type") == "q35") && VersionOf(v.Value) == VersionOf(V(values, "version"))).Value ?? "")
+                    FillOthers = values => One("version", versions.FirstOrDefault(v => IsQ35(v.Value) == (V(values, "type") == "q35")
+                        && NumberOf(v.Value) == NumberOf(V(values, "version"))).Value ?? "")
                 },
                 new FormField
                 {
@@ -145,6 +145,12 @@ internal static partial class SystemEditors
     private static bool IsQ35(string machine)
     {
         return machine.Contains("q35", StringComparison.Ordinal);
+    }
+
+    /// <summary>pc-q35-10.1+pve1 → 10.1+pve1</summary>
+    private static string NumberOf(string machine)
+    {
+        return machine[(machine.LastIndexOf('-') + 1)..];
     }
 
     /// <summary>pc-q35-10.1+pve1 → 10.1</summary>

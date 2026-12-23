@@ -83,6 +83,49 @@ public sealed class HardwareTests
     }
 
     [Theory]
+    [InlineData("q35", "pc-q35-9.2", "virtio", "pc-q35-9.2,viommu=virtio,aw-bits=48,enable-s3=1")]
+    [InlineData("q35", "pc-q35-9.2", "intel", "pc-q35-9.2,viommu=intel,enable-s3=1")] // 주소 폭은 vIOMMU 종류에 딸린 값
+    [InlineData("q35", "", "", "q35,enable-s3=1")]
+    [InlineData("", "", "", "pc,enable-s3=1")]
+    public void MachineKeepsWhatTheFormDoesNotShow(string type, string version, string viommu, string expected)
+    {
+        var machine = PropertyString.Parse("pc-q35-9.2,viommu=virtio,aw-bits=48,enable-s3=1", "type");
+        Assert.Equal(expected, SystemEditors.FormatMachine(machine, type, version, viommu));
+    }
+
+    [Theory]
+    [InlineData("mode", "raw", "0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom")]
+    [InlineData("rombar", "0", "0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom,rombar=0")]
+    [InlineData("pcie", "0", "0000:01:00,driver=keep,legacy-igd=1,romfile=gpu.rom")]
+    [InlineData("multifunction", "0", "0000:01:00.0,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom")]
+    [InlineData("mode", "mapped", "pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom,mapping=gpu1")]
+    public void PciKeepsWhatTheFormDoesNotShow(string key, string value, string expected)
+    {
+        var pci = PropertyString.Parse("0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom", "host");
+        var values = new Dictionary<string, string>
+        {
+            ["mode"] = "raw", ["mapping"] = "gpu1", ["host"] = "0000:01:00.0", ["multifunction"] = "1", ["pcie"] = "1", ["rombar"] = "1", [key] = value
+        };
+        Assert.Equal(expected, PassthroughEditors.FormatPci(values, pci));
+    }
+
+    [Theory]
+    [InlineData("model", "virtio", "virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1,trunks=10;20,host-tunnel=1")]
+    [InlineData("tag", "30", "virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1,trunks=10;20,host-tunnel=1,tag=30")]
+    [InlineData("firewall", "0", "virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,trunks=10;20,host-tunnel=1")]
+    [InlineData("model", "e1000", "e1000=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1,trunks=10;20")] // host-tunnel 은 VirtIO 만
+    [InlineData("mac", "", "virtio,bridge=vmbr0,firewall=1,trunks=10;20,host-tunnel=1")]
+    public void NetworkKeepsWhatTheFormDoesNotShow(string key, string value, string expected)
+    {
+        var net = PropertyString.Parse("virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1,trunks=10;20,host-tunnel=1");
+        var values = new Dictionary<string, string>
+        {
+            ["model"] = "virtio", ["mac"] = "BC:24:11:AA:BB:CC", ["bridge"] = "vmbr0", ["firewall"] = "1", [key] = value
+        };
+        Assert.Equal(expected, DeviceEditors.FormatNetwork(values, net));
+    }
+
+    [Theory]
     [InlineData("**********", "", "0", "**********")]
     [InlineData("**********", "new", "0", "new")]
     [InlineData("**********", "", "1", "")]
@@ -94,6 +137,31 @@ public sealed class HardwareTests
         var editor = OptionEditors.Password("cipassword", "CloudInit_Password");
         Assert.Equal(raw.Length > 0, editor.Fields(raw, new Dictionary<string, string>()).Any(field => field.Key == "clear"));
         Assert.Equal(sent, editor.Build(values, raw)["cipassword"]);
+    }
+
+    [Fact]
+    public void CloudInitRevertsOnlyItsOwnKey()
+    {
+        // 같은 줄이라도 네트워크 카드(netN)의 변경까지 되돌리면 안 된다
+        Assert.All(CloudInitOptions.All, option => Assert.Equal([option.Key], option.KeysForPending));
+    }
+
+    [Fact]
+    public void BootOrderTextReadsTheOldFormat()
+    {
+        var boot = GuestOptions.All.First(option => option.Key == "boot");
+        var config = new Dictionary<string, string> { ["bootdisk"] = "scsi0", ["scsi0"] = "local-lvm:vm-100-disk-0", ["net0"] = "virtio,bridge=vmbr0" };
+        Assert.Equal("scsi0, net0", OptionRow.TextOf(boot, "cdn", config));
+        Assert.Equal("net0, scsi0", OptionRow.TextOf(boot, "order=net0;scsi0", config));
+    }
+
+    [Fact]
+    public void GuestFirewallFollowsTheGuest()
+    {
+        var guest = new PveResource { VmId = 100, Kind = ResourceKind.Qemu, Node = "pve1" };
+        var scope = FirewallScope.ForGuest(guest);
+        guest.CopyFrom(new PveResource { VmId = 100, Kind = ResourceKind.Qemu, Node = "pve2" });
+        Assert.Equal("nodes/pve2/qemu/100/firewall", scope.BasePath);
     }
 
     [Theory]

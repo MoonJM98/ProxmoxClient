@@ -36,6 +36,9 @@ public static class TablesChecks
         await TaskHistoryAsync(c);
         await c.Wait(AppServices.Navigator.PopAsync());
         await MenuAsync(c);
+        await GuestTasksAsync(c);
+        await OptionMenuAsync(c);
+        if (!c.Desktop) StorageCards(c);
     }
 
     // ------------------------------------------------------------ 로그
@@ -232,8 +235,11 @@ public static class TablesChecks
         await EditAsync(c);
         await ResultAsync(c);
         await UnreadableAsync(c);
+        await DoneButUnreadableAsync(c);
         await BannerAsync(c);
         await LiveAsync(c);
+        if (c.Desktop) await ResizeAsync(c);
+        else await HoldAsync(c);
     }
 
     private static async Task GridAsync(CheckContext c, TableTab table, Action change, Func<int> opened)
@@ -466,6 +472,57 @@ public static class TablesChecks
         c.Pump(300);
     }
 
+    /// <summary>작업은 됐는데 그 뒤로 목록을 못 읽으면 둘 다 알린다 — 결과만 보이면 옛 목록이 지금 상태인 줄 안다.</summary>
+    private static async Task DoneButUnreadableAsync(CheckContext c)
+    {
+        var fails = false;
+        var table = new TableTab(() => fails
+                ? throw new InvalidOperationException("command timed out")
+                : Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>([new Dictionary<string, string> { ["name"] = "a" }]),
+            [new TableColumn { Key = "name", HeaderKey = "Table_Name" }], "",
+            [
+                new TableAction
+                {
+                    LabelKey = "Action_Add", IconKey = "IconPlus",
+                    Run = (_, _) =>
+                    {
+                        fails = true;
+                        return Task.FromResult<string?>("추가했습니다.");
+                    }
+                }
+            ], refreshEvery: TimeSpan.FromMilliseconds(300));
+        await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        c.WaitFor(() => Rows(c).Count == 1);
+        Click(c, ButtonOf(c, "Action_Add")!);
+        c.Pump(300);
+        c.Shot("table-done-unreadable");
+        var atOnce = State();
+        fails = false;
+        RunTimers(c, 800); // 저절로 하는 읽기
+        var read = State();
+        fails = true;
+        RunTimers(c, 800);
+        var later = State();
+        if (ButtonOf(c, "Tables_Retry") is { } retry) Click(c, retry); // 이제 앞 작업의 결과는 지운다
+        var retried = State();
+
+        var why = L.T("MainViewModel_M07", "command timed out");
+        var both = $"추가했습니다.\n{why} / {StatusLevel.Error} / 다시 시도 True";
+        c.Check("작업 뒤 목록을 못 읽음", "결과와 까닭을 함께 붉게, [다시 시도] · 저절로 읽히면 결과만 · 또 못 읽으면 다시 함께 · [다시 시도]를 눌러도 못 읽으면 까닭만",
+            $"{atOnce} → {read} → {later} → {retried}".Replace('\n', '|'),
+            atOnce == both && read == $"추가했습니다. / {StatusLevel.Good} / 다시 시도 False" && later == both &&
+            retried == $"{why} / {StatusLevel.Error} / 다시 시도 True" && Rows(c).Count == 1);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+
+        string State()
+        {
+            var line = StatusLine(c);
+            var level = new[] { StatusLevel.Error, StatusLevel.Good }.FirstOrDefault(x => line?.Foreground == StatusChip.BrushOf(x), StatusLevel.Neutral);
+            return $"{line?.Text} / {level} / 다시 시도 {ButtonOf(c, "Tables_Retry") is not null}";
+        }
+    }
+
     /// <summary>표 위의 안내 — 그 자리에서 하는 작업이 끝나 알릴 것이 없어지면 사라진다. PC 의 사용률 열은 막대도 그린다.</summary>
     private static async Task BannerAsync(CheckContext c)
     {
@@ -533,6 +590,94 @@ public static class TablesChecks
         c.Check("저절로 새로 고침", "보이는 동안 돌고, 대화상자가 떠 있거나 닫으면 쉼 · 한 줄이면 필터 칸 없음",
             $"보임 {seen}번 · 대화상자 {during}번 · 다시 {resumed}번 · 닫은 뒤 {loads - closed}번 · 필터 칸 {filter}",
             seen >= 4 && during == 0 && resumed > 0 && loads == closed && !filter);
+    }
+
+    /// <summary>열 경계를 끌면 그 열만 좁아지고 넓어지며 새로 읽어도 그대로다. 경계가 아닌 곳을 끌면 그대로 둔다.</summary>
+    private static async Task ResizeAsync(CheckContext c)
+    {
+        string[] keys = ["Table_Name", "Table_Node", "Table_State", "MainWindow_54"];
+        foreach (var (name, letters) in new[] { ("들어가는 표", 20), ("옆으로 넘치는 표", 60), ("빈 표", 0) })
+        {
+            var loads = 0;
+            var table = new TableTab(() =>
+                {
+                    var row = keys.ToDictionary(key => key, _ => new string('a', letters));
+                    row["note"] = $"{loads++}"; // 바뀐 것이 있어야 표를 새로 그린다
+                    return Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>(letters == 0 ? [] : [row]);
+                },
+                [
+                    .. keys.Select(key => new TableColumn { Key = key, HeaderKey = key, Width = 120 }),
+                    new TableColumn { Key = "note", HeaderKey = "Table_Comment", Width = 0 }
+                ], "");
+            await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+            c.Pump(400);
+            var before = Widths();
+            var middle = await DragAsync(0.5, -60);
+            var narrow = await DragAsync(1, -60);
+            if (letters == 60) c.Shot("table-narrow-column");
+            var wide = await DragAsync(1, 100);
+            c.Check($"열 폭 바꾸기 — {name}", "머리글 가운데를 끌면 그대로 · 둘째 열의 경계를 끌면 그 열만 60 좁아지고 100 넓어짐(새로 읽은 뒤)",
+                string.Join(" → ", new[] { before, middle, narrow, wide }.Select(widths => string.Join(",", widths))),
+                middle.SequenceEqual(before) && narrow.SequenceEqual(SecondBy(-60)) && wide.SequenceEqual(SecondBy(40)));
+            await c.Wait(AppServices.Navigator.PopAsync());
+            c.Pump(300);
+
+            double[] Widths() => [.. Find<DataGrid>(c)!.Columns.Take(keys.Length).Select(column => Math.Round(column.ActualWidth))];
+
+            double[] SecondBy(double change) => [before[0], before[1] + change, before[2], before[3]];
+
+            async Task<double[]> DragAsync(double at, double by)
+            {
+                var header = Find<DataGridColumnHeader>(c, h => h.Content as string == L.T(keys[1]))!;
+                var from = header.TranslatePoint(new Point(header.Bounds.Width * at - 2, header.Bounds.Height / 2), c.Window)!.Value;
+                c.Window.MouseMove(from);
+                c.Window.MouseDown(from, MouseButton.Left);
+                c.Window.MouseMove(from + new Vector(by / 2, 0), RawInputModifiers.LeftMouseButton);
+                c.Window.MouseMove(from + new Vector(by, 0), RawInputModifiers.LeftMouseButton);
+                c.Window.MouseUp(from + new Vector(by, 0), MouseButton.Left);
+                c.Pump(300);
+                await c.Wait(table.ReloadAsync());
+                c.Pump(300);
+                return Widths();
+            }
+        }
+    }
+
+    /// <summary>카드를 길게 누르면(마우스는 오른쪽 단추) 상세 시트만 — 손가락을 떼도 누르기(바로 열기·시트)가 이어지지 않는다.</summary>
+    private static async Task HoldAsync(CheckContext c)
+    {
+        foreach (var tapOpens in new[] { true, false })
+        {
+            var opened = 0;
+            var table = new TableTab(
+                () => Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>([new Dictionary<string, string> { ["name"] = "a" }]),
+                [new TableColumn { Key = "name", HeaderKey = "Table_Name" }], "",
+                [new TableAction { LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Run = (_, _) => Task.FromResult<string?>(null) }],
+                open: (_, _) => opened++) { TapOpens = tapOpens };
+            await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+            c.WaitFor(() => Rows(c).Count == 1);
+            Hold(c, RowOf(c, _ => true)!);
+            var held = CloseAll();
+            Click(c, RowOf(c, _ => true)!, MouseButton.Right);
+            var right = CloseAll();
+            var before = opened;
+            Click(c, RowOf(c, _ => true)!);
+            var tapped = CloseAll();
+            c.Check(tapOpens ? "길게 누르기 — 누르면 바로 여는 목록" : "길게 누르기 — 누르면 시트가 뜨는 목록",
+                "길게 누르기·오른쪽 단추는 시트 하나뿐 · 누르기는 평소대로", $"길게 {held} · 오른쪽 {right} · 누름 {tapped}, 열기 {before} → {opened}번",
+                (held, right, before) == (1, 1, 0) && (tapped, opened) == (tapOpens ? (0, 1) : (1, 0)));
+            await c.Wait(AppServices.Navigator.PopAsync());
+            c.Pump(300);
+        }
+
+        // 하나씩 닫으며 몇 장이 떠 있었는지 센다
+        int CloseAll()
+        {
+            RunTimers(c, 300);
+            var sheets = 0;
+            for (; AppServices.Dialogs.IsSheetOpen && sheets < 5; sheets++) CloseSheet(c);
+            return sheets;
+        }
     }
 
     // ------------------------------------------------------------ 데이터센터
@@ -686,24 +831,22 @@ public static class TablesChecks
         await c.Wait(AppServices.Navigator.PopAsync());
         c.Pump(400);
 
-        // 도는 작업만 멈출 수 있다 · 응답하지 않는 노드는 알린다
+        // 도는 작업만 멈출 수 있고, 상태는 어디서나 같은 말이다
         Click(c, ButtonOf(c, "Tables_ClearConditions")!);
         Click(c, Find<RadioButton>(c, r => r.Content as string == L.T("TaskStatus_Running"))!);
         c.WaitFor(() => count() == L.T("TableTab_Count", 1));
         c.Pump(300); // 줄이 다시 놓인 뒤 누른다
-        if (c.Desktop)
-        {
-            Click(c, RowOf(c, _ => true)!);
-            var canStop = ButtonOf(c, "Tables_StopTask")!.IsEffectivelyEnabled;
-            Click(c, Find<RadioButton>(c, r => r.Content as string == L.T("Cluster_FilterAll"))!);
-            c.WaitFor(() => count()?.Contains("100") == true);
-            c.Pump(300);
-            Click(c, RowOf(c, r => r["status"] == "OK")!);
-            c.Check("작업 중지 단추", "도는 작업에서만 눌림", $"진행 중 {canStop} · 끝난 작업 {ButtonOf(c, "Tables_StopTask")!.IsEffectivelyEnabled}",
-                canStop && !ButtonOf(c, "Tables_StopTask")!.IsEffectivelyEnabled);
-        }
+        var (canStop, running) = (CanStop(c, _ => true), await StatusWordsAsync(c, _ => true));
+        Click(c, Find<RadioButton>(c, r => r.Content as string == L.T("Cluster_FilterAll"))!);
+        c.WaitFor(() => count()?.Contains("100") == true);
+        c.Pump(300);
+        var (canStopDone, ok) = (CanStop(c, r => r["status"] == "OK"), await StatusWordsAsync(c, r => r["status"] == "OK"));
+        c.Check("작업 중지 단추", "도는 작업에서만 눌림(휴대폰은 시트에 나옴)", $"진행 중 {canStop} · 끝난 작업 {canStopDone}", canStop && !canStopDone);
+        c.Check("작업 상태의 말", $"{(c.Desktop ? "칸 · 툴팁 · 값 복사" : "카드의 칩 · 시트의 칩 · 시트의 줄")}에 같은 말",
+            $"{string.Join(",", running)} · {string.Join(",", ok)}",
+            running is [_, _, _] && running.TrueForAll(w => w == L.T("TaskStatus_Running")) && ok is [_, _, _] && ok.TrueForAll(w => w == L.T("TaskStatus_Ok")));
 
-        c.Fake("tasks_down=pve2");
+        c.Fake("tasks_down=pve2"); // 응답하지 않는 노드는 알린다
         await c.Wait(tab.GetVisualDescendants().OfType<TableTab>().First().ReloadAsync());
         c.Pump(300);
         c.Shot("tasks-node-down");
@@ -715,6 +858,125 @@ public static class TablesChecks
         c.Pump(300);
 
         static bool IsFailedTasks(TextBlock text) => Enumerable.Range(1, 9).Any(n => text.Text == L.T("Problem_TasksFailed", n));
+    }
+
+    /// <summary>게스트의 작업 기록 — 노드·클러스터와 같은 화면이라 더 보고, 거르고, 저절로 새로 읽고, 도는 작업만 멈춘다.</summary>
+    private static async Task GuestTasksAsync(CheckContext c)
+    {
+        c.Fake("guest_tasks=150");
+        await Screen.OpenAsync(c, 100, "tasks");
+        c.WaitFor(() => Rows(c).Count > 0);
+        c.Pump(300);
+        c.Shot("guest-tasks");
+        var tab = Find<TaskHistoryTab>(c)!;
+        var table = tab.GetVisualDescendants().OfType<TableTab>().First();
+        var (first, firstExpected) = (Status(), L.T("Tables_CountOfTotal", 100, table.Total));
+        Click(c, ButtonOf(c, "Common_More")!);
+        c.WaitFor(() => Status() == L.T("TableTab_Count", table.Total));
+        var (all, allExpected) = (Status(), L.T("TableTab_Count", table.Total));
+        c.Fake("guest_tasks=151"); // 예약 작업처럼 이 앱이 시작하지 않은 것
+        for (var i = 0; i < 24 && Status() == all; i++) RunTimers(c, 500);
+        c.Check("게스트 작업 기록", "100개 → 더 보기로 모두 → 다른 곳에서 시작한 작업도 저절로 나타남", $"{first} → {all} → {Status()}",
+            table.Total > 150 && first == firstExpected && all == allExpected && Status() == L.T("TableTab_Count", table.Total) && Status() != all);
+
+        if (!c.Desktop) Click(c, ButtonOf(c, "Tables_Conditions")!);
+        tab.GetVisualDescendants().OfType<ComboBox>().First().SelectedItem = L.T("TaskType_qmsnapshot");
+        Click(c, tab.GetVisualDescendants().OfType<TextBox>().First(b => b.PlaceholderText == L.T("MainWindow_60")));
+        c.Window.KeyTextInput("backup");
+        RunTimers(c, 700);
+        c.WaitFor(() => Status() == L.T("TableTab_Count", 51));
+        c.Pump(300);
+        c.Shot("guest-tasks-filtered");
+        c.Check("게스트 작업 기록 조건", "유형·사용자로 이 게스트의 작업을 거름", $"{Status()}",
+            Status() == L.T("TableTab_Count", 51) && Rows(c).TrueForAll(r => r.Source["user"] == "backup@pve"));
+        Click(c, ButtonOf(c, "Tables_ClearConditions")!);
+        RunTimers(c, 500); // 사용자 칸은 적기를 멈춘 뒤에 거른다
+        if (!c.Desktop) Click(c, ButtonOf(c, "Tables_Conditions")!);
+
+        // 이 앱에서 시작한 작업은 바로 나타난다 — 묻고 멈춘다
+        c.Fake("power_ms=60000");
+        var guest = c.Cluster.Guests.First(g => g.VmId == 100);
+        Task<string> reboot;
+        using (WriteConfirmation.Begin("test", confirmed: true)) reboot = c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
+        await c.Wait(reboot);
+        c.WaitFor(() => RowOf(c, IsReboot) is not null);
+        c.Pump(300);
+        var (canStop, canStopDone) = (CanStop(c, IsReboot), CanStop(c, r => r["status"] == "OK"));
+        if (c.Desktop) Click(c, RowOf(c, IsReboot)!);
+        else Hold(c, RowOf(c, IsReboot)!); // 누르면 로그가 열린다
+        c.Shot("guest-tasks-stop");
+        Click(c, WindowButton(c, "Tables_StopTask")!);
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        var question = AppServices.Dialogs.Current?.Message;
+        AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
+        c.WaitFor(() => Status() == L.T("TasksTab_Stopped"));
+        c.Pump(300);
+        var still = RowOf(c, IsReboot) is not null;
+        c.Shot("guest-tasks-stopped");
+        c.Check("게스트의 작업 멈추기", "도는 작업만, 무엇을 멈출지 묻고 · 멈춘 줄은 '중단됨'", $"진행 중 {canStop} · 끝난 작업 {canStopDone} · '{question}' · {Status()} · 아직 돎 {still}",
+            canStop && !canStopDone && question?.Contains(L.T("TaskType_qmreboot")) == true && Status() == L.T("TasksTab_Stopped") && !still &&
+            Find<TextBlock>(c, t => t.Text == L.T("TaskStatus_Aborted")) is not null);
+        c.Fake("power_ms=1500");
+        c.Fake("guest_tasks=0");
+        await Screen.BackAsync(c);
+
+        string? Status() => StatusLine(c)?.Text;
+
+        bool IsReboot(IReadOnlyDictionary<string, string> row) =>
+            row["type"].StartsWith(L.T("TaskType_qmreboot")) && StatusNames.TaskLevel(row["status"]) == StatusLevel.Busy;
+    }
+
+    /// <summary>옵션 줄의 메뉴(PC 는 오른쪽 클릭, 휴대폰은 길게 누르기)에 고치는 단추는 하나다. 두 번 누르기(휴대폰은 누르기)도 고친다.</summary>
+    private static async Task OptionMenuAsync(CheckContext c)
+    {
+        await Screen.OpenAsync(c, 100, "options");
+        c.WaitFor(() => Rows(c).Count > 0);
+        c.Pump(300);
+        List<string?> items;
+        if (c.Desktop)
+        {
+            Click(c, RowOf(c, IsName)!, MouseButton.Right);
+            c.Pump(300);
+            c.Shot("option-menu");
+            items = [.. c.Window.GetVisualDescendants().OfType<MenuItem>().Where(m => m.IsEffectivelyVisible).Select(m => m.Header as string)];
+            Key(c, Avalonia.Input.Key.Escape);
+        }
+        else
+        {
+            Hold(c, RowOf(c, IsName)!);
+            c.Shot("option-menu");
+            items = [.. ((Control)AppServices.Dialogs.Sheet!).GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content as string)];
+            CloseSheet(c);
+        }
+
+        var closed = !AppServices.Dialogs.IsSheetOpen;
+        OpenRow(c, IsName);
+        c.Pump(400);
+        string[] expected = c.Desktop
+            ? [L.T("ServerManagerWindow_03"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")]
+            : [L.T("ServerManagerWindow_03"), L.T("Common_Close")];
+        c.Check("옵션 줄의 메뉴", $"{string.Join(" · ", expected)} · 닫으면 끝 · 누르면 편집 창",
+            $"{string.Join(" · ", items)} · 닫힘 {closed} · {AppServices.Dialogs.Sheet?.GetType().Name}",
+            items.SequenceEqual(expected) && closed && AppServices.Dialogs.Sheet is FormSheet);
+        CloseSheet(c);
+        await Screen.BackAsync(c);
+
+        static bool IsName(IReadOnlyDictionary<string, string> row) => row["_key"] == "name";
+    }
+
+    /// <summary>휴대폰의 저장소 목록 — 유형과 콘텐츠는 서버의 낱말(lvmthin, images) 대신 PC 와 같은 이름으로.</summary>
+    private static void StorageCards(CheckContext c)
+    {
+        Click(c, Find<TabItem>(c, t => t.Header as string == L.T("Cluster_TabStorage"))!);
+        c.Pump(400);
+        c.Shot("storage-cards");
+        var texts = c.Nav.CurrentPage!.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)
+            .Select(t => t.Inlines?.Text ?? t.Text ?? "").ToList();
+        string[] expected = [$"pve1 · {L.T("StorageType_LvmThin")}", $"{L.T("StorageContent_Images")}, {L.T("StorageContent_rootdir")}", $"pve1 · {L.T("StorageType_Dir")}"];
+        c.Check("저장소 카드", string.Join(" / ", expected), string.Join(" / ", texts.Where(t => t.Contains("pve") || t.Contains(','))),
+            expected.All(texts.Contains) && !texts.Exists(t => t.Contains("lvmthin") || t.Contains("rootdir") || t.Contains("vztmpl")));
+        Click(c, Find<TabItem>(c, t => t.Header as string == L.T("Cluster_TabGuests"))!);
+        c.Pump(300);
     }
 
     // ------------------------------------------------------------ 메뉴
@@ -793,6 +1055,12 @@ public static class TablesChecks
         return c.Window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b =>
             b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } &&
             (ToolTip.GetTip(b) as string == L.T(labelKey) || b.Content as string == L.T(labelKey)));
+    }
+
+    /// <summary>표 아래의 상태 줄.</summary>
+    private static TextBlock? StatusLine(CheckContext c)
+    {
+        return Find<TextBlock>(c, t => t.Classes.Contains("DialogStatus") && t.Text?.Length > 0);
     }
 
     /// <summary>탐색 창의 메뉴.</summary>
@@ -880,6 +1148,61 @@ public static class TablesChecks
     {
         Click(c, RowOf(c, match)!);
         if (c.Desktop) Click(c, RowOf(c, match)!);
+    }
+
+    /// <summary>손가락으로 길게 눌렀다 뗀다.</summary>
+    private static void Hold(CheckContext c, Control target)
+    {
+        target.BringIntoView();
+        c.Pump(100);
+        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), c.Window)!.Value;
+        var finger = c.Window.TouchBegin(at, RawInputModifiers.None);
+        RunTimers(c, 900);
+        c.Window.TouchEnd(finger, at, RawInputModifiers.None);
+        RunTimers(c, 400);
+    }
+
+    private static void CloseSheet(CheckContext c)
+    {
+        if (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.HandleBack();
+        RunTimers(c, 400);
+    }
+
+    /// <summary>이 작업을 멈출 수 있는지 — PC 는 고르면 위의 단추가 켜지고, 휴대폰은 길게 눌러 연 시트에 나온다.</summary>
+    private static bool CanStop(CheckContext c, Func<IReadOnlyDictionary<string, string>, bool> match)
+    {
+        if (c.Desktop) Click(c, RowOf(c, match)!);
+        else Hold(c, RowOf(c, match)!);
+        var can = WindowButton(c, "Tables_StopTask") is not null;
+        CloseSheet(c);
+        return can;
+    }
+
+    /// <summary>한 작업의 상태를 이르는 말 — PC 는 칸·툴팁·값 복사, 휴대폰은 카드의 칩·시트의 칩·시트의 줄.</summary>
+    private static async Task<List<string?>> StatusWordsAsync(CheckContext c, Func<IReadOnlyDictionary<string, string>, bool> match)
+    {
+        if (c.Desktop)
+        {
+            var cell = RowOf(c, match)!.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text?.Length > 0);
+            var at = cell.TranslatePoint(new Point(5, 5), c.Window)!.Value;
+            c.Window.MouseMove(at);
+            c.Window.MouseMove(at + new Vector(2, 0));
+            c.Pump(100);
+            var tip = ToolTip.GetTip(cell) as string ?? cell.Text; // 칸에 다 보이면 툴팁이 없다
+            Click(c, cell, MouseButton.Right);
+            ClickMenu(c, "Tables_CopyValue");
+            return [cell.Text, tip, await ClipboardAsync(c)];
+        }
+
+        var chip = Chip(RowOf(c, match)!);
+        Hold(c, RowOf(c, match)!);
+        var sheet = (Control)AppServices.Dialogs.Sheet!;
+        var label = sheet.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == L.T("MainWindow_42"));
+        List<string?> words = [chip, Chip(sheet), label.GetVisualParent()!.GetVisualDescendants().OfType<TextBlock>().Last().Text];
+        CloseSheet(c);
+        return words;
+
+        static string? Chip(Control root) => root.GetVisualDescendants().OfType<TextBlock>().First(t => t.Parent is Border { CornerRadius.TopLeft: 10 }).Text;
     }
 
     private static void Click(CheckContext c, Control target, MouseButton button = MouseButton.Left)

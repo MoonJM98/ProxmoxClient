@@ -52,7 +52,7 @@ def version(m, query, body):
 
 
 def _version():
-    return tuple(int(n) for n in FLAGS.get('pve_version', '9.0.10').split('.')[:2])
+    return tuple(int(n) for n in (FLAGS.get('pve_version') or '9.0.10').split('.')[:2])
 
 
 def _invalid(**errors):
@@ -637,7 +637,7 @@ def mapping_delete(m, query, body):
 
 # ---------------------------------------------------------------- 복제 작업·ACME 플러그인·CPU 모델
 _PLUGINS = [
-    {'plugin': 'cf-dns', 'type': 'dns', 'api': 'cf', 'validation-delay': 30, 'nodes': 'pve1', 'data': 'Q0ZfVG9rZW49dGVzdA=='},
+    {'plugin': 'cf-dns', 'type': 'dns', 'api': 'cf', 'nodes': 'pve1', 'data': 'Q0ZfVG9rZW49dGVzdA=='},  # 대기 시간이 기본값(30초)이면 설정에 없다
     {'plugin': 'standalone', 'type': 'standalone', 'disable': 1},
 ]
 

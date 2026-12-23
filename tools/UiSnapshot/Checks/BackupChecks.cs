@@ -26,7 +26,7 @@ public static class BackupChecks
         var home = c.Nav.CurrentPage;
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
-                     ("lists", ListsAsync), ("now", NowAsync), ("pbs", BackupToPbsAsync), ("restore", RestoreAsync), ("import", ImportAsync),
+                     ("lists", ListsAsync), ("now", NowAsync), ("kinds", OtherKindAsync), ("pbs", BackupToPbsAsync), ("restore", RestoreAsync), ("import", ImportAsync),
                      ("notes", NotesAsync), ("leave", LeaveAsync),
                      ("clone", CloneAsync), ("migrate", MigrateAsync), ("delete", DeleteAsync) // 게스트가 옮겨지거나 사라지므로 맨 뒤에
                  })
@@ -111,6 +111,28 @@ public static class BackupChecks
         ClickAt(c, CheckBoxOf(c, "Bk_Prune"));
         c.Check("보관 한도", "찼으면 알리고, 보호하거나 정리를 켜면 사라짐", $"{full} / '{whenProtected}' / '{Notice(c)}'",
             full == L.T("Bk_BackupLimit", 1) && whenProtected.Length == 0 && Notice(c).Length == 0);
+        c.Fake("bk_prune=0");
+    }
+
+    /// <summary>지운 CT 의 번호를 VM 이 다시 씀 — 남아 있는 CT 의 백업은 이 VM 의 백업이 아니다.</summary>
+    private static async Task OtherKindAsync(CheckContext c)
+    {
+        var yesterday = DateTimeOffset.UtcNow.AddDays(-1);
+        var rest = $"&content=backup&vmid=101&size=324000000&ctime={yesterday.ToUnixTimeSeconds()}&notes=old-ct";
+        c.Fake("node=pve1&storage=pbs-main&type=pbs&content=backup", "storage");
+        c.Fake($"volid=local:backup/vzdump-lxc-101-{yesterday:yyyy_MM_dd-HH_mm_ss}.tar.zst&format=tar.zst{rest}", "volume");
+        c.Fake($"volid=pbs-main:backup/ct/101/{yesterday:yyyy-MM-ddTHH:mm:ssZ}&format=pbs-ct{rest}", "volume");
+        c.Fake("bk_prune=keep-last%3D2");
+        await OpenAsync(c, 101, "backup");
+        c.WaitFor(() => Notice(c).Length > 0);
+        c.Shot("kinds");
+        c.Check("같은 번호를 쓰던 CT 의 백업", "목록에 섞이지 않고 마지막 백업이 오래됐다고 알림", $"{Notice(c)} · {Rows(c).Count}줄",
+            Notice(c).Contains(L.T("Guest2_BackupStale", 8)) && Rows(c).Count == 1 && !Shows(c, "old-ct"));
+        Click(c, "BackupList_Now");
+        c.WaitFor(() => CanPrune(c));
+        c.Pump(500);
+        var full = Shows(c, L.T("Bk_BackupLimit", 2));
+        c.Check("CT 의 백업과 보관 한도", "서버처럼 이 VM 의 백업만 세어, 다 찼다고 하지 않음", $"백업 1개, 한도 2개, 다 찼다고 알림 {full}", !full);
         c.Fake("bk_prune=0");
     }
 
@@ -602,7 +624,8 @@ public static class BackupChecks
             SheetError(c) == L.T("Guest2_VmIdInUse", 100, free) && Requests(c).Count == 0 && Field(c, "Table_Name").Text == "web-new");
         Type(c, Field(c, "Table_Id"), free);
         var sent = Imported(c);
-        c.Check("ESXi 가져오기", "디스크는 볼륨에서 복사, EFI 디스크는 새로", sent,
+        c.Check("ESXi 가져오기", "디스크는 볼륨에서 복사, EFI 디스크는 새로, CPU 종류를 밝힘", sent,
+            sent.Contains(" cpu=x86-64-v2-AES ") &&
             sent.Contains(" scsi0=local-lvm:0,import-from=esxi:ha-datacenter/ds1/web-01/web-01.vmdk ") && sent.Contains(" efidisk0=local-lvm:1,efitype=4m ")
             && sent.Contains(" name=web-new ") && sent.Contains(" net0=vmxnet3=00:50:56:AA:BB:CC,bridge=vmbr0 ") && !sent.Contains("import-working-storage"));
         await BackAsync(c);
@@ -628,8 +651,8 @@ public static class BackupChecks
             places.Count == 2 && places.All(p => p.StartsWith("files")) && HasText(c, "FormDialog_RequiredPick", L.T("Bk_ImportWorkingStorage")));
         Combo(c, "Bk_ImportWorkingStorage").SelectedIndex = 0;
         sent = Imported(c);
-        c.Check("OVA 가져오기", "풀 저장소를 보냄", sent,
-            sent.Contains(" scsi0=files:0,import-from=ova:import/legacy.ova/legacy-disk1.vmdk ") && sent.Contains(" import-working-storage=files "));
+        c.Check("OVA 가져오기", "풀 저장소와, 스냅숏이 되는 디스크 형식을 보냄", sent,
+            sent.Contains(" scsi0=files:0,import-from=ova:import/legacy.ova/legacy-disk1.vmdk,format=qcow2 ") && sent.Contains(" import-working-storage=files "));
         await BackAsync(c);
     }
 

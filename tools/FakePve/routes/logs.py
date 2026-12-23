@@ -1,7 +1,8 @@
 # 로그 — 파일 로그(방화벽·Ceph·복제)는 실서버처럼 앞에서부터 start·limit 만큼 주고 전체 줄 수(total)를 붙인다.
 # 시스템 로그(journal)는 커서로 이어 읽는다: 9.3 전에는 글자 목록(첫 줄과 끝 줄이 커서), 9.3 부터 structured=1 이면 나눈 값.
 # /__fake/set 으로: syslog_extra=N 새 줄 N 개, fw_log_extra=N 방화벽 새 줄, fw_log_rotated=N 돌려 써 N 줄만 남은 방화벽 로그,
-# fw_log_quiet=1 막은 기록이 드문 방화벽 로그, fw_log_fail=1 읽지 못하는 방화벽 로그, fw_log_delay_ms=N 늦게 답한다.
+# fw_log_quiet=1 막은 기록이 드문 방화벽 로그, fw_log_fail=1 읽지 못하는 방화벽 로그, fw_log_delay_ms=N 늦게 답한다,
+# syslog_hold=all 비울 때까지 시스템 로그에 답하지 않는다, syslog_hold=4 이면 그 등급으로 거른 것만.
 import fnmatch
 import os
 import time
@@ -74,6 +75,8 @@ def _priorities(value):
 def journal(m, query, body):
     node = m.group(1)
     _ask(query)
+    while STATE.STATE_FLAGS.get('syslog_hold') in ('all', query.get('priority', 'any')):
+        time.sleep(0.05)
     version = STATE.STATE_FLAGS.get('pve_version') or os.environ.get('DC_CLUSTER_PVE_VERSION', '9.0.10')
     unknown = [key for key in _STRUCTURED_ONLY if key in query] if [int(v) for v in version.split('.')[:2]] < [9, 3] else []
     if unknown:

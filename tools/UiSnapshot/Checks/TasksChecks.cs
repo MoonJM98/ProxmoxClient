@@ -1,6 +1,10 @@
+using Avalonia.Controls;
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Shared;
+using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
@@ -47,5 +51,69 @@ public static class TasksChecks
             c.Nav.CurrentPage?.DataContext is TaskLogViewModel && dialogs.Notices.Count == 0);
         await c.Wait(AppServices.Navigator.PopAsync());
         c.Fake("power_fail=");
+        await FollowingAsync(c);
+    }
+
+    /// <summary>표는 제가 시작한 작업만 따라간다 — 그 사이 다른 화면에서 시작한 작업과 섞이지 않는다. 입력 창에서 시작해도 같다.</summary>
+    private static async Task FollowingAsync(CheckContext c)
+    {
+        var (dialogs, api) = (AppServices.Dialogs, c.Session.Api);
+        var table = new TableTab(
+            () => Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>([new Dictionary<string, string> { ["name"] = "a" }]),
+            [new TableColumn { Key = "name", HeaderKey = "Table_Name" }], "",
+            [
+                new TableAction
+                {
+                    LabelKey = "GuestPower_Reboot", IconKey = "IconPlay",
+                    Run = async (_, _) => await FormHelpers.RunTaskAsync(api, Reboot(100), "NodeDisks_Created")
+                },
+                new TableAction
+                {
+                    LabelKey = "Action_Edit", IconKey = "IconPencil",
+                    Run = (_, owner) => ActionHelpers.SubmitTaskAsync(api, owner, "재부팅", [new FormField { Key = "note", LabelKey = "Table_Comment" }],
+                        _ => Reboot(100), "NodeDisks_Created")
+                }
+            ]);
+        await c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        c.Pump(400);
+        foreach (var key in new[] { "GuestPower_Reboot", "Action_Edit" })
+        {
+            c.Fake("power_ms=4000");
+            Click(c, key);
+            if (dialogs.IsSheetOpen) Click(c, "Common_Ok");
+            Confirm(c);
+            c.WaitFor(() => Status().Text?.StartsWith(L.T("TaskType_qmreboot")) == true);
+
+            // 다른 화면이 시작한 작업이 먼저, 실패로 끝난다
+            c.Fake("power_ms=300");
+            c.Fake("power_fail=101");
+            using (WriteConfirmation.Begin("test", confirmed: true)) await c.Wait(Reboot(101));
+            c.WaitFor(() => dialogs.Notices.Count > 0);
+            c.Pump(200);
+            c.Shot("following-" + key);
+            var doing = Status().Text;
+            foreach (var notice in dialogs.Notices.ToList()) notice.Close();
+            c.WaitFor(() => Status().Text == L.T("NodeDisks_Created"));
+            var (done, good) = (Status().Text, Status().Foreground == StatusChip.BrushOf(StatusLevel.Good));
+            Click(c, "TaskNotice_OpenLog");
+            c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel);
+            var log = (c.Nav.CurrentPage?.DataContext as TaskLogViewModel)?.TaskItem;
+            c.Check($"표가 따라가는 작업 — {L.T(key)}", "101 의 재부팅이 실패해도 100 의 진행 → 초록 결과 → 100 의 로그",
+                $"'{doing}' → '{done}' 초록 {good} → 로그 {log?.Type} {log?.Id}",
+                doing?.Contains(" 100") == true && done == L.T("NodeDisks_Created") && good && log is { Type: "qmreboot", Id: "100" });
+            await BackAsync(c);
+        }
+
+        c.Fake("power_fail=");
+        c.Fake("power_ms=1500");
+        await BackAsync(c);
+
+        TextBlock Status() => TextBlocks(c).First(t => t.Classes.Contains("DialogStatus"));
+
+        Task<string> Reboot(int vmid)
+        {
+            var guest = Guest(c, vmid);
+            return api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
+        }
     }
 }

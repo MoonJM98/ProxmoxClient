@@ -16,6 +16,7 @@ public sealed class OptionEditDialog : FormSheet
 
     private readonly GuestOption _option;
     private readonly string _currentValue;
+    private readonly IReadOnlyDictionary<string, string> _config;
     private readonly Func<string, Task> _send;
     private readonly TextBlock _hint = new()
     {
@@ -34,6 +35,7 @@ public sealed class OptionEditDialog : FormSheet
     {
         _option = option;
         _currentValue = currentValue;
+        _config = config;
         _send = send;
         var label = Loc.T(option.LabelKey);
 
@@ -151,7 +153,7 @@ public sealed class OptionEditDialog : FormSheet
     {
         var value = Value();
         using var flow = WriteConfirmation.Begin(TitleOf(_option), changes: _ =>
-            [$"{_option.Label}: {OptionRow.TextOf(_option, _currentValue)} → {OptionRow.TextOf(_option, value)}"]);
+            [$"{_option.Label}: {OptionRow.TextOf(_option, _currentValue, _config)} → {OptionRow.TextOf(_option, value, _config)}"]);
         await _send(value);
     }
 

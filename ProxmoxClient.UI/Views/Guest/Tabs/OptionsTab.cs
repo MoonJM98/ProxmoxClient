@@ -145,7 +145,7 @@ public partial class OptionsTab : UserControl
     public async Task<string?> EditAsync(string key)
     {
         await LoadRowsAsync();
-        return await EditAsync(_rows[key]);
+        return await DigestGuard.RunAsync(() => EditAsync(_rows[key]));
     }
 
     private TableAction EditAction()
@@ -209,14 +209,7 @@ public partial class OptionsTab : UserControl
             done = Loc.T("GuestSettingsWindow_M06");
         }
 
-        try
-        {
-            return await SubmitAsync(item, SaveAsync) ? done : null;
-        }
-        catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
-        {
-            return Loc.T("Digest_Changed");
-        }
+        return await SubmitAsync(item, SaveAsync) ? done : null;
     }
 
     private async Task<string?> RevertAsync(OptionRow item)

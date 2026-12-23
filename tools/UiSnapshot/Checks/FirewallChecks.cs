@@ -295,6 +295,13 @@ public static class FirewallChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("멀티캐스트") == true));
         var igmp = Edit(c, "멀티캐스트", ("FirewallWindow_13", "IGMP"));
         var macro = Edit(c, "관리망에서 SSH", ("FirewallWindow_13", "관리 SSH"));
+        c.Shot("fw-rules-icmp");
+        var ping = Edit(c, "핑만", ("FirewallWindow_13", "핑"), "fw-rule-old-icmp");
+        c.Check("옛 ICMP 규칙", "포트 칸에 적힌 유형을 유형으로 옮겨 보냄 — 모든 ICMP 를 여는 규칙이 되지 않음", Text(ping),
+            ping["proto"] == "icmp" && ping.GetValueOrDefault("icmp-type") == "echo-request" && !ping.ContainsKey("dport") && ping["delete"].Split(',').Contains("dport"));
+        var number = Edit(c, "핑", ("FwRule_IcmpType", "8"));
+        c.Check("ICMP 유형 번호", "서버가 번호를 받는 포트 칸으로 보냄", Text(number),
+            number["proto"] == "icmp" && number.GetValueOrDefault("dport") == "8" && !number.ContainsKey("icmp-type") && number["delete"].Split(',').Contains("icmp-type"));
         c.Fake("fw_no_macros=0");
         await HomeAsync(c, home);
 

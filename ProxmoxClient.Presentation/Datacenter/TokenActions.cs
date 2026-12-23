@@ -70,8 +70,7 @@ internal static class TokenActions
             ? FixedPrivsep()
             : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = "1" });
         fields.Add(policy.HasNoDate(now)
-            ? new FormField { Key = "seconds", LabelKey = "Sec_TokenSeconds", Required = true, Initial = $"{policy.MaxLifetime}",
-                Number = new NumberRange(1, policy.MaxLifetime), Hint = UiText.T("Sec_TokenMax", TimeFormatter.Minutes(policy.Latest(now)!.Value)) }
+            ? SecondsField(policy, null, now)
             : UserActions.ExpireField("", policy.RequiresExpiry, policy.Latest(now)?.ToString(ExpireDate.Format, CultureInfo.InvariantCulture),
                 Rules(policy, "", now)));
         fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment" });
@@ -81,11 +80,9 @@ internal static class TokenActions
         {
             var form = new Dictionary<string, string> { ["privsep"] = values.GetValueOrDefault("privsep", "1") };
             if (values["comment"].Length > 0) form["comment"] = values["comment"];
-            if (values.TryGetValue("seconds", out var seconds))
-                form["expire"] = $"{policy.End(long.Parse(seconds, CultureInfo.InvariantCulture), DateTimeOffset.UtcNow)}";
-            else if (ExpireDate.Changed(values["expire"], "") is { } expire) form["expire"] = expire;
+            if (NewExpire(policy, values, "") is { } expire) form["expire"] = expire;
             created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
-        }, values => values.TryGetValue("expire", out var expire) ? ExpireProblem(policy, expire, "", false, DateTime.Now) : null);
+        }, values => ExpireProblem(policy, values, "", DateTime.Now));
         if (sent is null || created is null) return null;
 
         await AppUi.ShowTokenSecretAsync(owner, Value(created, "full-tokenid"), Value(created, "value"));
@@ -96,17 +93,19 @@ internal static class TokenActions
     {
         var policy = await PolicyAsync(api);
         var (id, epoch, privsep) = (row["tokenid"], Value(row, "expire"), Value(row, "privsep") is "0" ? "0" : "1");
-        var hasEnd = ExpireDate.Time(epoch) is not null;
+        var (end, now) = (ExpireDate.Time(epoch), DateTime.Now);
 
         List<FormField> fields =
         [
             policy.RequiresPrivsep && privsep == "1"
                 ? FixedPrivsep()
                 : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = privsep },
-            UserActions.ExpireField(epoch, hasEnd && (policy.RequiresExpiry || policy.NoExtension), rules: Rules(policy, epoch, DateTime.Now))
+            policy.HasNoDate(now)
+                ? SecondsField(policy, epoch, now)
+                : UserActions.ExpireField(epoch, end is not null && (policy.RequiresExpiry || policy.NoExtension), rules: Rules(policy, epoch, now))
         ];
         // 만료를 늦출 수 없는 정책이라도, 비밀 값을 함께 새로 받으면 된다
-        if (hasEnd && policy is { NoExtension: true, ExtendsOnRegenerate: true })
+        if (end is not null && policy is { NoExtension: true, ExtendsOnRegenerate: true })
             fields.Add(new FormField { Key = "regenerate", LabelKey = "Sec_TokenRegenerate", Kind = FormFieldKind.Bool, Initial = "0",
                 Hint = UiText.T("Sec_TokenRegenerateHint") });
         fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(row, "comment") });
@@ -116,11 +115,11 @@ internal static class TokenActions
         {
             var changed = fields.Where(f => f.Key is "privsep" or "comment" && values[f.Key] != f.Initial)
                 .ToDictionary(f => f.Key, f => values[f.Key]);
-            if (ExpireDate.Changed(values["expire"], epoch) is { } expire) changed["expire"] = expire;
+            if (NewExpire(policy, values, epoch) is { } expire) changed["expire"] = expire;
             var form = UpdateForm(changed);
             if (values.GetValueOrDefault("regenerate") == "1") secret = await api.Users.RegenerateTokenAsync(user, id, form);
             else if (form.Count > 0) await api.Users.UpdateTokenAsync(user, id, form);
-        }, values => ExpireProblem(policy, values["expire"], epoch, values.GetValueOrDefault("regenerate") == "1", DateTime.Now));
+        }, values => ExpireProblem(policy, values, epoch, DateTime.Now));
         if (sent is null) return null;
         return secret.Length > 0 ? await ShowSecretAsync(owner, $"{user}!{id}", secret) : UiText.T("DcTokens_Updated");
     }
@@ -163,13 +162,37 @@ internal static class TokenActions
         return rules.Count == 0 ? null : string.Join('\n', rules);
     }
 
-    /// <summary>정할 수 없는 만료면 그 까닭. 고치지 않은 값은 정책에 어긋나도 둘 수 있다.</summary>
-    internal static string? ExpireProblem(TokenPolicy policy, string text, string epoch, bool regenerate, DateTime now)
+    /// <summary>최대 시간이 하루보다 짧은 정책에서 날짜 대신 받는 칸.</summary>
+    /// <param name="epoch">지금 만료 — 비워 두면 그대로다. 만들 때는 null.</param>
+    private static FormField SecondsField(TokenPolicy policy, string? epoch, DateTime now)
     {
-        if (UserActions.ExpireProblem(text) is { } problem) return problem;
-        if (ExpireDate.Time(ExpireDate.Changed(text, epoch) ?? "") is not { } end) return null;
+        var keep = epoch is null ? null : UiText.T("StorageHint_KeepSecret");
+        if (ExpireDate.Time(epoch ?? "") is { } end) keep += $" · {UiText.T("Sec_ExpiresNow", TimeFormatter.Minutes(end))}";
+        return new FormField
+        {
+            Key = "seconds", LabelKey = "Sec_TokenSeconds", Required = epoch is null, Initial = epoch is null ? $"{policy.MaxLifetime}" : "",
+            Number = new NumberRange(1, policy.MaxLifetime), Hint = $"{keep}\n{Rules(policy, epoch ?? "", now)}".Trim()
+        };
+    }
 
-        if (policy.NoExtension && !regenerate && end > ExpireDate.Time(epoch)) return UiText.T("Sec_TokenNoExtension");
+    /// <summary>보낼 만료. 고치지 않았으면 null.</summary>
+    private static string? NewExpire(TokenPolicy policy, Row values, string epoch)
+    {
+        if (values.TryGetValue("expire", out var date)) return ExpireDate.Changed(date, epoch);
+
+        // 숫자 칸은 6e2 처럼 적은 것도 받는다
+        return values["seconds"] is { Length: > 0 } seconds
+            ? $"{policy.End((long)double.Parse(seconds, CultureInfo.InvariantCulture), DateTimeOffset.UtcNow)}"
+            : null;
+    }
+
+    /// <summary>정할 수 없는 만료면 그 까닭. 고치지 않은 값은 정책에 어긋나도 둘 수 있다.</summary>
+    internal static string? ExpireProblem(TokenPolicy policy, Row values, string epoch, DateTime now)
+    {
+        if (values.TryGetValue("expire", out var date) && UserActions.ExpireProblem(date) is { } problem) return problem;
+        if (ExpireDate.Time(NewExpire(policy, values, epoch) ?? "") is not { } end) return null;
+
+        if (policy.NoExtension && values.GetValueOrDefault("regenerate") != "1" && end > ExpireDate.Time(epoch)) return UiText.T("Sec_TokenNoExtension");
         return end > policy.Latest(now) ? UiText.T("Sec_TokenMax", TimeFormatter.Minutes(policy.Latest(now)!.Value)) : null;
     }
 }

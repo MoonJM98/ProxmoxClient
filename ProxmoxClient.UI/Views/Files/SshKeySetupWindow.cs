@@ -91,7 +91,7 @@ internal sealed class SshKeySetupWindow : UserControl
         Content = BuildLayout();
         _tabs.SelectedIndex = _existingKey.Text.Length == 0 ? 1 : 0;
 
-        DetachedFromVisualTree += (_, _) =>
+        Navigator.OnClosed(this, () =>
         {
             _closed = true;
             _done.TrySetResult(CurrentResult());
@@ -99,7 +99,7 @@ internal sealed class SshKeySetupWindow : UserControl
             _passphrase = null;
             _newPassphrase.Text = string.Empty;
             _confirmPassphrase.Text = string.Empty;
-        };
+        });
     }
 
     /// <summary>키 설정 페이지를 열고 닫힐 때까지 기다린다.</summary>
@@ -116,12 +116,6 @@ internal sealed class SshKeySetupWindow : UserControl
 
     private SshKeySetupResult CurrentResult() => new(_generatedPath, _generatedPassphrase);
 
-    /// <summary>닫기 — 페이지를 빼고 결과를 돌려준다(뒤로 가기로 빠진 경우에는 DetachedFromVisualTree 가 처리).</summary>
-    private void Close()
-    {
-        if (_done.TrySetResult(CurrentResult())) _ = AppServices.Navigator.PopAsync();
-    }
-
     private Control BuildLayout()
     {
         _tabs.Items.Add(new TabItem { Header = Loc.T("SshSetup_RegistrationTab"), Content = RegistrationTab() });
@@ -129,7 +123,7 @@ internal sealed class SshKeySetupWindow : UserControl
 
         _status.Text = string.Empty;
         var close = new Button { Content = Loc.T("Sftp_Close"), Classes = { "DialogButton" }, MinWidth = 88, MinHeight = 40 };
-        close.Click += (_, _) => Close();
+        close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
         var footer = new DockPanel
         {
             Margin = new Thickness(20, 10),

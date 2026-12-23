@@ -30,6 +30,7 @@ public static class PhoneChecks
             Favorites(c);
             SortAndFilter(c);
             Tasks(c);
+            Facts(c);
             GuestDetail(c);
             ForceStop(c);
             await c.Wait(AppServices.Navigator.PopAsync());
@@ -275,6 +276,60 @@ public static class PhoneChecks
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is ProfilesViewModel);
         c.Check("뒤로 가기", "묻고, 취소하면 그대로·확인하면 로그아웃. 진행 중 작업을 알림", $"{question?.ReplaceLineEndings(" ")} / 취소 뒤 그대로 {stayed}",
             question?.Contains(L.T("Phone_LogoutTasks", 1)) == true && stayed && c.Nav.CurrentPage?.DataContext is ProfilesViewModel);
+    }
+
+    /// <summary>요약 화면에만 있던 것이 상세에 — 풀·마지막 백업·네트워크 카드·에이전트 켜기. 늦게 온 값이 전원 단추를 밀지 않는다.</summary>
+    private static void Facts(CheckContext c)
+    {
+        double Power() => c.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Classes.Contains("tile")).TranslatePoint(default, c.Window)!.Value.Y;
+        List<string> Shown() => Text(c.Nav.CurrentPage!);
+
+        c.Fake("pools=1&guest_content_ms=2000&guest_agent_ms=1000");
+        c.WaitFor(() => c.Cluster.RefreshAsync(false).IsCompleted);
+        Tap(c, Row(c, Guest(c, 100))!);
+        c.Shot("facts-loading");
+        var (waiting, first) = (Shown().Contains("…") && Shown().Contains(L.T("Phone_AddressesLoading")), Power());
+        c.WaitFor(() => !Shown().Contains("…"));
+        c.Shot("facts");
+        var backup = Shown().FirstOrDefault(t => t.Contains(L.T("Guest2_DaysAgo", 2)));
+        c.Check("늦게 온 주소와 마지막 백업", "그 자리에 나타나고 전원 단추는 밀리지 않음", $"읽는 중 {waiting}, {backup}, 전원 단추 {first:F0} → {Power():F0}",
+            waiting && backup is not null && Find(c, "192.168.10.21") is not null && Power() == first);
+        var pool = Shown().FirstOrDefault(t => t.StartsWith(L.T("MainWindow_22")));
+        c.Check("요약에만 있던 것", "풀이 보이고, 관리 목록에 요약이 없음", $"{pool}, 관리 {string.Join("·", ((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!).ManagementEntries.Select(e => e.Label))}",
+            pool?.Contains("prod") == true && Find(c, L.T("GuestTab_Summary")) is null && Find(c, L.T("Phone_UsageGraph")) is not null);
+
+        Tap(c, Find(c, L.T("Gs_NetworkDetails"))!);
+        c.WaitFor(() => Shown().Any(t => t.Contains("BC:24:11:AA:BB:CC")));
+        c.Shot("facts-network");
+        c.Check("주소 자세히", "네트워크 카드마다 MAC 과 주소", "", Shown().Any(t => t.Contains("BC:24:11:AA:BB:CC")));
+        c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
+        c.Pump(300);
+
+        c.Fake("pools=0&guest_content_ms=0&guest_agent_ms=0");
+        c.Fake("vmid=100&agent=0", "config");
+        var width = c.Window.Width;
+        foreach (var narrow in new[] { 360, width })
+        {
+            c.Window.Width = narrow;
+            Tap(c, Find(c, L.T("Common_Refresh"))!);
+            c.WaitFor(() => Find(c, L.T("Gs_TurnAgentOn")) is not null);
+            c.Pump(300);
+            c.Shot($"facts-agent-off-{narrow}");
+            var line = ((Control)Find(c, L.T("Gs_TurnAgentOn"))!.Parent!).Bounds.Height;
+            c.Check($"에이전트 꺼짐(폭 {narrow})", "까닭과 [에이전트 켜기]가 주소 한 줄의 높이 안에", $"높이 {line:F0}, 전원 단추 {Power():F0}", line == 44 && Power() == first);
+        }
+
+        Tap(c, Find(c, L.T("Gs_TurnAgentOn"))!);
+        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
+        Tap(c, AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<CheckBox>().First(b => b.Content as string == L.T("Agent_Enabled")));
+        c.Shot("facts-agent-form");
+        Tap(c, Find(c, L.T("Common_Ok"))!);
+        Answer(c);
+        c.WaitFor(() => Find(c, "192.168.10.21") is not null);
+        c.Shot("facts-agent-on");
+        c.Check("에이전트 켜기", "그 자리에서 켜고 주소를 다시 물음", "", Find(c, "192.168.10.21") is not null && Find(c, L.T("Gs_TurnAgentOn")) is null);
+        c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
+        c.Pump(300);
     }
 
     /// <summary>상세 첫 화면과 전원·작업 목록.</summary>

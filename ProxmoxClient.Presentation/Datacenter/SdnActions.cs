@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
@@ -256,7 +257,8 @@ internal static partial class SdnActions
     {
         var config = vnet is null ? null : await api.Sdn.GetAsync("vnets", vnet);
         string V(string key) => config is not null && config.TryGetValue(key, out var v) ? v : string.Empty;
-        var zones = (await api.Sdn.ListAsync("zones")).Select(z => (Value(z, "zone"), Value(z, "zone"))).ToList();
+        var types = (await api.Sdn.ListAsync("zones")).ToDictionary(z => Value(z, "zone"), z => Value(z, "type"));
+        string TypeOf(IReadOnlyDictionary<string, string> v) => types.GetValueOrDefault(Value(v, "zone"), string.Empty);
 
         var fields = new List<FormField>();
         if (vnet is null)
@@ -264,23 +266,47 @@ internal static partial class SdnActions
                 Hint = UiText.T("DcSdn_VnetIdHint") });
         fields.AddRange(
         [
-            new FormField { Key = "zone", LabelKey = "DcSdn_Zone", Kind = FormFieldKind.Choice, Choices = zones,
-                Required = true, Initial = V("zone") },
+            new FormField { Key = "zone", LabelKey = "DcSdn_Zone", Kind = FormFieldKind.Choice, Required = true, Initial = V("zone"),
+                Choices = types.Select(z => (z.Key, $"{z.Key} ({z.Value})")).ToList() },
             new FormField { Key = "alias", LabelKey = "DcSdn_Alias", Initial = V("alias") },
-            new FormField { Key = "tag", LabelKey = "DcSdn_Tag", Initial = V("tag"), Trim = true,
-                Hint = UiText.T("DcSdn_TagHint"), Number = new NumberRange(1, MaxVni) },
+            // 서버가 받지 않는 것은 숨긴다 — simple 은 태그, evpn 은 VLAN 인식
+            new FormField { Key = "tag", LabelKey = "DcSdn_Tag", Initial = V("tag"), Trim = true, Hint = UiText.T("DcSdn_TagHint"),
+                LiveHint = v => TagHint(TypeOf(v)), Number = new NumberRange(1, MaxVni), VisibleWhen = v => TypeOf(v) != "simple" },
             new FormField { Key = "vlanaware", LabelKey = "NodeNetwork_VlanAware", Kind = FormFieldKind.Bool,
-                Initial = V("vlanaware") is "1" ? "1" : "0" },
+                Initial = V("vlanaware") is "1" ? "1" : "0", VisibleWhen = v => TypeOf(v) != "evpn" },
             new FormField { Key = "isolate-ports", LabelKey = "DcSdn_IsolatePorts", Kind = FormFieldKind.Bool,
                 Initial = V("isolate-ports") is "1" ? "1" : "0", Advanced = true }
         ]);
 
         return await SubmitAsync(owner, vnet is null ? UiText.T("DcSdn_AddVnet") : UiText.T("DcSdn_EditTitle", vnet),
             fields, values => vnet is null
-                ? api.Sdn.CreateAsync("vnets", NonEmpty(values))
+                // 끈 칸은 보내지 않는다 — 포트 격리를 모르는 옛 서버는 0 도 거절한다
+                ? api.Sdn.CreateAsync("vnets", values.Where(v => v.Value is not ("" or "0")).ToDictionary())
                 : api.Sdn.UpdateAsync("vnets", vnet, Edited(fields, values, config!), DigestGuard.Of(config)),
             vnet is null ? "DcSdn_Added" : "DcSdn_Updated", titleIsKey: false,
-            validate: v => IdProblem(v, "vnet"));
+            validate: v => IdProblem(v, "vnet") ?? TagProblem(TypeOf(v), Value(v, "tag")));
+    }
+
+    private static string? TagHint(string zoneType)
+    {
+        return zoneType switch
+        {
+            "vlan" => UiText.T("Dc2_VnetTagVlan"),
+            "qinq" => UiText.T("Dc2_VnetTagQinq"),
+            "vxlan" or "evpn" => UiText.T("Dc2_VnetTagVni"),
+            _ => null
+        };
+    }
+
+    /// <summary>영역의 종류에 맞는 VNet 태그인가 — VLAN·VXLAN·EVPN 은 꼭 있어야 하고, VLAN 번호는 4094 까지다(서버 규칙).</summary>
+    internal static string? TagProblem(string zoneType, string tag)
+    {
+        if (tag.Length == 0)
+            return zoneType is "vlan" or "vxlan" or "evpn" ? UiText.T("Dc2_VnetTagNeeded", zoneType) : null;
+
+        return zoneType is "vlan" or "qinq" && NumberRange.Vlan.Problem(tag) is { } problem
+            ? $"{UiText.T("DcSdn_Tag")}: {problem}"
+            : null;
     }
 
     // ------------------------------------------------------------ 서브넷
@@ -361,9 +387,8 @@ internal static partial class SdnActions
     /// <summary>"시작 - 끝" 한 줄 → (시작, 끝). 형식이 틀리면 null.</summary>
     private static (string Start, string End)? ParseRange(string line)
     {
-        var parts = line.Split(" - ", 2, StringSplitOptions.TrimEntries);
-        if (parts.Length != 2) parts = line.Split('-', 2, StringSplitOptions.TrimEntries);
-        return parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0 ? (parts[0], parts[1]) : null;
+        var parts = line.Split('-', StringSplitOptions.TrimEntries);
+        return parts is [var start, var end] && IPAddress.TryParse(start, out _) && IPAddress.TryParse(end, out _) ? (start, end) : null;
     }
 
     /// <summary>
@@ -397,12 +422,12 @@ internal static partial class SdnActions
         return pairs;
     }
 
-    private static string? ValidateSubnet(IReadOnlyDictionary<string, string> values)
+    internal static string? ValidateSubnet(IReadOnlyDictionary<string, string> values)
     {
         if (values.TryGetValue("subnet", out var cidr) && !cidr.Contains('/')) return UiText.T("Wz_NeedCidr");
-        return values["dhcp-ranges"].Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .All(line => ParseRange(line) is not null)
-            ? null
-            : UiText.T("DcSdn_DhcpBoth");
+
+        var lines = values["dhcp-ranges"].Split('\n', StringSplitOptions.TrimEntries);
+        var wrong = Array.FindIndex(lines, line => line.Length > 0 && ParseRange(line) is null);
+        return wrong < 0 ? null : UiText.T("Dc2_DhcpLine", wrong + 1, lines[wrong]);
     }
 }

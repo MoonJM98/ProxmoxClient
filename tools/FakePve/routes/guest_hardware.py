@@ -164,6 +164,7 @@ def cpu_models(m, query, body):
 def machines(m, query, body):
     return [
         {'id': 'pc-q35-10.1', 'type': 'q35', 'version': '10.1'},
+        {'id': 'pc-q35-9.2+pve1', 'type': 'q35', 'version': '9.2+pve1'},
         {'id': 'pc-q35-9.2', 'type': 'q35', 'version': '9.2'},
         {'id': 'pc-i440fx-10.1', 'type': 'i440fx', 'version': '10.1'},
         {'id': 'pc-i440fx-9.2', 'type': 'i440fx', 'version': '9.2'},

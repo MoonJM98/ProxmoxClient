@@ -120,6 +120,7 @@ public static class ActionBar
 
     private static async Task RunAsync(TableAction action, Control host, TextBlock status)
     {
+        status.Text = string.Empty; // 이번에 잘되면 알릴 글이 없을 수 있다 — 앞의 실패가 남지 않게
         try
         {
             if (await ActionRunner.RunAsync(action, null, host) is { } result) status.Text = result;

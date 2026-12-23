@@ -202,6 +202,10 @@ jobs:
       - name: 빌드(tools/UiSnapshot)
         run: dotnet build tools/UiSnapshot -c Release
 
+      # 진짜 셸로 하는 검사(파일 올리기)에서 가짜 노드가 CT 200 의 파일을 두는 곳
+      - name: CT 루트 자리 만들기
+        run: sudo install -d -o "$USER" /var/lib/lxc
+
       - name: 화면 검사(tools/UiSnapshot/Checks)
         run: CONFIG=Release tools/UiSnapshot/run-checks.sh ${{ matrix.mode }}
 

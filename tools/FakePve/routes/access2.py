@@ -4,11 +4,13 @@
 #   fw_rule_error=1    둘째 규칙이 잘못됐다고 알린다
 #   fw_no_macros=1     매크로 목록을 읽을 수 없다
 #   old_realm=1        옛 방식(secure)으로 저장된 LDAP 영역 old-ldap 이 있다
-#   odd_values=1       목록에 없는 값 — 백업 작업은 꺼진 저장소 archive 를 쓰고, crs 의 ha 는 dynamic 이다
+#   odd_values=1       목록에 없는 값 — 백업 작업은 꺼진 저장소 archive 를 쓰고, crs 의 ha 는 dynamic 이다. 방화벽에는 옛 ICMP 규칙이 있다
 #   privs=Sys.Audit,…  로그인한 사용자의 권한이 이것뿐이다
 #   token_policy=1     토큰 정책 — 최대 90일·권한 분리·만료 늦추기 금지(short 면 최대 1시간)
 #   tokens_denied=1    사용자 한 명의 토큰 목록을 볼 수 없다
+#   tfa_locked=사용자    그 사용자의 TOTP 도 잠겼다
 #   sdn_denied=1       SDN 적용 미리 보기를 볼 권한이 없다
+#   sdn_delay_ms       SDN 적용 미리 보기의 답이 늦는 시간(ms)
 #   stale=1            읽은 뒤에 다른 사람이 설정을 바꾼 것처럼 거절한다
 import copy
 import hashlib
@@ -83,6 +85,8 @@ def _rules_of(base):
 @route('GET', _FW + '/rules')
 def fw_rules(m, query, body):
     rules = _rules_of(m[1])
+    if flag('odd_values') == '1' and 'icmp' not in [r.get('proto') for r in rules]:  # icmp-type 이 없던 때에는 유형을 포트 칸에 적었다
+        rules.insert(0, dict(type='in', action='ACCEPT', enable=1, proto='icmp', dport='echo-request', comment='핑만'))
     rows = [dict(r, pos=i, digest=digest_of(rules)) for i, r in enumerate(rules)]
     if flag('fw_rule_error') == '1':
         rows[1]['errors'] = {'source': "no such alias 'office'"}
@@ -184,7 +188,7 @@ def permissions(m, query, body):
 
 @route('GET', r'/access/tfa')
 def tfa(m, query, body):
-    return [dict(u, **{'totp-locked': 1}) if u['userid'] == 'bob@pve' else u for u in answer('GET', m.string, query, body)]
+    return [dict(u, **{'totp-locked': 1}) if u['userid'] in ('bob@pve', flag('tfa_locked')) else u for u in answer('GET', m.string, query, body)]
 
 
 # ---------------------------------------------------------------- 인증 영역
@@ -194,17 +198,24 @@ def domains(m, query, body):
     return rows + [dict(realm='old-ldap', type='ldap', comment='옛 방식(secure)')] * (flag('old_realm') == '1')
 
 
-# 옛 버전이 만든 LDAP(방식 대신 secure) · 대소문자 구분을 정하지 않은 AD
+# 옛 버전이 만든 LDAP(방식 대신 secure, 동기화는 full — 읽을 때 서버가 같은 뜻의 remove-vanished 를 더한다) · 대소문자 구분을 정하지 않은 AD
 @route('GET', r'/access/domains/old-ldap')
 def old_ldap(m, query, body):
     return dict(realm='old-ldap', type='ldap', base_dn='dc=example,dc=com', user_attr='uid', server1='ldap.example.com', secure=1,
-                comment='옛 방식(secure)', digest='realm1', **{'sync-defaults-options': 'full=1,scope=users'})
+                comment='옛 방식(secure)', digest='realm1', **{'sync-defaults-options': 'full=1,remove-vanished=entry;properties,scope=users'})
 
 
 @route('GET', r'/access/domains/corp-ad')
 def corp_ad(m, query, body):
     return dict(realm='corp-ad', type='ad', domain='corp.example.com', server1='ad1.example.com', mode='ldap+starttls', verify=1,
                 comment='사내 Active Directory', digest='realm1')
+
+
+# 연결 확인은 설정이 아니다 — 그것만 오면 바꿀 것이 없다고 거절한다
+@route('PUT', r'/access/domains/([^/]+)')
+def realm_change(m, query, body):
+    if not body.keys() - {'check-connection', 'digest'}:
+        raise STATE.PveError(500, 'update auth server failed: no options specified\n')
 
 
 # 동기화 — 작업 로그에 무엇이 바뀌는지 적는다
@@ -269,9 +280,14 @@ def token_edit(m, query, body):
 
 
 # ---------------------------------------------------------------- SDN — 적용한 설정(running)과 고쳐 둔 설정
+def _map_entry(name, order, action, **more):
+    return {'route-map-id': name, 'order': order, 'action': action, **more}
+
+
 _running = {
     'zones': {
         'lab': dict(type='simple', nodes='pve2'),
+        'overlay': dict(type='vxlan', fabric='fab1'),
         'prod': dict(type='vlan', bridge='vmbr0', nodes='pve1,pve2', mtu=1500, ipam='pve'),
         'tunnel': dict(type='vxlan', peers='192.168.10.11,192.168.10.12'),
     },
@@ -280,9 +296,21 @@ _running = {
         'vnet200': dict(type='vnet', zone='prod', tag=200, alias='db'),
     },
     'subnets': {'prod-10.10.100.0-24': dict(type='subnet', vnet='vnet100', cidr='10.10.100.0/24', gateway='10.10.100.1', snat=1)},
-    'controllers': {'evpn1': dict(type='evpn', asn=65000, peers='10.0.0.1,10.0.0.2')},
+    'controllers': {
+        'evpn1': dict(type='evpn', asn=65000, peers='10.0.0.1,10.0.0.2'),
+        'evpn2': dict(type='evpn', asn=65010, fabric='fab1', **{'peer-group-name': 'LAB'}),
+    },
     'fabric': {'fab1': dict(protocol='openfabric', ip_prefix='10.100.0.0/24')},
     'node': {'fab1_pve1': dict(node_id='pve1', protocol='openfabric', ip='10.100.0.1', interfaces=['name=ens19'])},
+    'prefix-lists': {
+        'pl-internal': dict(entries=[dict(seq=10, action='permit', prefix='10.0.0.0/8')]),
+        'pl-old': dict(entries=[]),
+    },
+    'route-maps': {
+        'rm-in/entry/10': _map_entry('rm-in', 10, 'permit', match=['key=ip-address-prefix-list,value=pl-internal'], set=['key=local-preference,value=200']),
+        'rm-old/entry/10': _map_entry('rm-old', 10, 'permit'),
+        'rm-out/entry/10': _map_entry('rm-out', 10, 'permit', match=['key=ip-address-prefix-list,value=pl-internal', 'key=metric,value=5']),
+    },
 }
 _config = copy.deepcopy(_running)
 _config['zones']['prod'].update(mtu=9000, dns='cloudflare')
@@ -291,7 +319,11 @@ _config['zones']['dev'] = dict(type='simple', nodes='pve1', mtu=1450, ipam='pve'
 _config['vnets']['devnet'] = dict(type='vnet', zone='dev', alias='개발')
 _config['subnets']['prod-10.10.101.0-24'] = dict(type='subnet', vnet='vnet100', cidr='10.10.101.0/24', gateway='10.10.101.1',
                                                  **{'dhcp-range': ['start-address=10.10.101.50,end-address=10.10.101.99']})
-_NAMES = {'zones': 'zone', 'vnets': 'vnet', 'subnets': 'subnet', 'controllers': 'controller', 'fabric': 'id', 'node': 'node_id'}
+_config['prefix-lists']['pl-partner'] = dict(entries=[dict(seq=10, action='permit', prefix='172.16.0.0/12', le=24)])
+del _config['prefix-lists']['pl-old'], _config['route-maps']['rm-old/entry/10']
+_config['route-maps']['rm-out/entry/10']['action'] = 'deny'
+_config['route-maps']['rm-new/entry/20'] = _map_entry('rm-new', 20, 'permit', set=['key=metric,value=100', 'key=tag,value=7'])
+_NAMES = {'zones': 'zone', 'vnets': 'vnet', 'subnets': 'subnet', 'controllers': 'controller', 'fabric': 'id', 'node': 'node_id', 'prefix-lists': 'id'}
 
 
 def _pending(kind, query):
@@ -303,7 +335,8 @@ def _pending(kind, query):
     for name in sorted(_running[kind].keys() | _config[kind].keys()):
         old, new = _running[kind].get(name), _config[kind].get(name)
         row = dict(old or {k: new[k] for k in ('type', 'vnet', 'protocol', 'node_id') if k in new})
-        row.setdefault(_NAMES[kind], name)
+        if kind in _NAMES:  # 라우트 맵의 새 항목은 이름도 pending 안에만 있다
+            row.setdefault(_NAMES[kind], name)
         if new is None:
             row.update(state='deleted', pending={})
         elif new != old:
@@ -351,15 +384,61 @@ def sdn_item(m, query, body):
 def sdn_change(m, query, body):
     kind, name = _sdn_path(m[1])
     check(body.pop('digest', None), _config[kind])
+    item = dict(_config[kind][name])
     for key in body.pop('delete', '').split(','):
-        _config[kind][name].pop(key, None)
-    _config[kind][name].update(body)
+        item.pop(key, None)
+    item.update(body)
+    if item.get('type') == 'vxlan' and ('peers' in item) == ('fabric' in item):
+        raise STATE.PveError(400, 'Parameter verification failed.', dict.fromkeys(('peers', 'fabric'), 'must have exactly one of peers / fabric defined'))
+    _config[kind][name] = item
 
 
 @route('DELETE', _ITEM)
 def sdn_delete(m, query, body):
     kind, name = _sdn_path(m[1])
     del _config[kind][name]
+
+
+# ---- 라우팅 정책(9.1+) — 접두사 목록은 이름과 state 만 온다. 항목은 고쳐 둔 것뿐이고, 라우트 맵에는 줄마다 digest 가 있다
+def _change_entry(item, body, removable):
+    """delete 는 배열이라 이름마다 따로 온다(줄로 이어져 있다) — 쉼표로 이은 한 칸은 모르는 이름이 된다."""
+    for key in filter(None, body.pop('delete', '').split('\n')):
+        if key not in removable:
+            raise STATE.PveError(400, 'Parameter verification failed.',
+                                 {'delete[0]': f"value '{key}' does not have a value in the enumeration '{', '.join(removable)}'"})
+        item.pop(key, None)
+    item.update({k: v.split('\n') if k in ('match', 'set') else v for k, v in body.items()})
+
+
+@route('GET', r'/cluster/sdn/prefix-lists')
+def prefix_lists(m, query, body):
+    return [{k: row[k] for k in ('id', 'state') if k in row} for row in _pending('prefix-lists', query)]
+
+
+@route('GET', r'/cluster/sdn/prefix-lists/([^/]+)/entries')
+def prefix_entries(m, query, body):
+    return _config['prefix-lists'][m[1]]['entries']
+
+
+@route('PUT', r'/cluster/sdn/prefix-lists/([^/]+)/entries/(\d+)')
+def prefix_entry_change(m, query, body):
+    entry = next(e for e in _config['prefix-lists'][m[1]]['entries'] if e['seq'] == int(m[2]))
+    _change_entry(entry, body, ('le', 'ge', 'seq'))
+
+
+@route('GET', r'/cluster/sdn/route-maps/entries')
+def route_maps(m, query, body):
+    return [dict(row, digest=digest_of(_config['route-maps'])) for row in _pending('route-maps', query)]
+
+
+@route('PUT', r'/cluster/sdn/route-maps/entries/([^/]+/entry/\d+)')
+def route_map_change(m, query, body):
+    _change_entry(_config['route-maps'][m[1]], body, ('set', 'match', 'call', 'exit-action'))
+
+
+@route('DELETE', r'/cluster/sdn/route-maps/entries/([^/]+/entry/\d+)')
+def route_map_delete(m, query, body):
+    del _config['route-maps'][m[1]]
 
 
 def _sdn_task(kind):
@@ -425,6 +504,7 @@ def sdn_dry_run(m, query, body):
     node = query.get('node')
     if not node:
         raise STATE.PveError(400, 'Parameter verification failed.', {'node': 'property is missing and it is not optional'})
+    time.sleep(int(flag('sdn_delay_ms') or 0) / 1000)
     if flag('sdn_denied') == '1':
         raise STATE.PveError(403, f'Permission check failed (/nodes/{node}, Sys.Audit)')
     return {'frr-diff': _FRR_DIFF, 'interfaces-diff': _IF_DIFF} if node == 'pve1' else {}

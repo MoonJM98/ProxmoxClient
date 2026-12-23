@@ -30,7 +30,8 @@ public static class HardwareChecks
                      ("boot", BootOrderAsync), ("reassign", ReassignAsync), ("modes", ModesAsync), ("narrow", NarrowAsync),
                      ("formats", FormatsAsync), ("state", StateStorageAsync), ("ct-cores", CtCoresAsync), ("graphs", GraphsAsync),
                      ("addresses", AddressesAsync), ("tags", TagsAsync), ("cloudinit", CloudInitAsync), ("bridge", BridgeAsync),
-                     ("fold", FoldAsync), ("snapshot", SnapshotAsync), ("network", CtNetworkAsync), ("monitor", MonitorAsync)
+                     ("fold", FoldAsync), ("snapshot", SnapshotAsync), ("network", CtNetworkAsync), ("monitor", MonitorAsync),
+                     ("memory", MemoryAsync), ("hidden", HiddenAsync), ("machine", MachineAsync), ("keep", KeepUnknownAsync), ("iso", IsoDownAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -125,6 +126,7 @@ public static class HardwareChecks
             Requests(c).Single()["delete"] == "unused0" && FindRow(c, L.T("Hw_Unused", "0")) is null);
         FakeConfig(c, 100, "scsi0=local-lvm:vm-100-disk-0,discard=on,iothread=1,size=32G,ssd=1");
         FakeConfig(c, 100, "unused0=local-lvm:vm-100-disk-3");
+        Tick(c); // 누르는 사이에 표가 다시 만들어지지 않게
 
         PickRow(c, L.T("Hw_Memory"));
         ClearRequests(c);
@@ -856,6 +858,20 @@ public static class HardwareChecks
             Requests(c).Single() is var r && r["path"].EndsWith("/100/move_disk") && r["target-vmid"] == "101" && r["target-disk"] == "scsi2"
             && r["disk"] == "scsi0" && r["digest"] == "abc" && r["target-digest"] == "aaa");
 
+        c.Fake("slow_config=101");
+        PickRow(c, L.T("Hw_Disk", "scsi0"));
+        RunRow(c, "Hw_DiskReassign", "Hw_DiskMenu");
+        WaitForm(c);
+        Combo(c, "HwDisk_TargetGuest").SelectedIndex = 0;
+        c.Pump(100);
+        Combo(c, "HwDisk_TargetGuest").SelectedIndex = 1;
+        c.Pump(2500);
+        ClearRequests(c);
+        SaveSheet(c);
+        c.Check("받을 게스트를 바로 바꿈", "앞서 고른 게스트의 답이 늦게 와도 고른 게스트의 digest", Text(Requests(c).Single()),
+            Requests(c).Single() is var late && late["target-vmid"] == "104" && late["target-disk"] == "scsi1" && late["target-digest"] == "ddd");
+        c.Fake("slow_config=");
+
         // 연결하지 않은 디스크는 연결하지 않은 채로만 넘긴다
         PickRow(c, L.T("Hw_Unused", "0"));
         RunRow(c, "Hw_DiskReassign", "Hw_DiskMenu");
@@ -1203,6 +1219,164 @@ public static class HardwareChecks
         c.Pump(300);
     }
 
+    // ---------------------------------------------------------------- 최소 메모리
+
+    private static async Task MemoryAsync(CheckContext c)
+    {
+        await OpenHardwareAsync(c, 102);
+        OpenRow(c, L.T("Hw_Memory"));
+        WaitForm(c);
+        ShowAdvanced(c);
+        TypeByLetter(c, Field(c, "HwEd_MemoryMiB"), "16384");
+        c.Shot("memory-follow");
+        var shown = Field(c, "HwEd_MinMemory").Text;
+        var (message, sent) = SaveAndRead(c);
+        c.Check("최소를 정하지 않은 VM 의 메모리", "최소 메모리 칸도 눈앞에서 같이 바뀌고 확인 글에도 보임", $"{shown} · {message} · {Text(sent)}",
+            shown == "16384" && message.Contains($"{L.T("HwEd_MinMemory")}: 8192 → 16384") && sent["memory"] == "16384" && !sent.ContainsKey("balloon"));
+
+        OpenRow(c, L.T("Hw_Memory"));
+        WaitForm(c);
+        Type(c, Field(c, "HwEd_MemoryMiB"), "16384");
+        Type(c, Field(c, "HwEd_MinMemory"), "8192");
+        (_, sent) = SaveAndRead(c);
+        c.Check("전 메모리를 최소로 적음", "적은 대로 보냄", Text(sent), sent["memory"] == "16384" && sent.GetValueOrDefault("balloon") == "8192");
+        await BackAsync(c);
+
+        FakeConfig(c, 100, "balloon=1024");
+        await OpenHardwareAsync(c, 100);
+        OpenRow(c, L.T("Hw_Memory"));
+        WaitForm(c);
+        TypeByLetter(c, Field(c, "HwEd_MemoryMiB"), "10240");
+        c.Shot("memory-own-minimum");
+        shown = Field(c, "HwEd_MinMemory").Text;
+        ShowAdvanced(c, false);
+        (_, sent) = SaveAndRead(c);
+        c.Check("최소를 1024 로 정한 VM 에 10240 을 침", "치는 동안 1024 를 지나가도 정한 최소는 그대로", $"{shown} · {Text(sent)}",
+            shown == "1024" && sent["memory"] == "10240" && !sent.ContainsKey("balloon") && !sent.ContainsKey("delete"));
+    }
+
+    // ---------------------------------------------------------------- 접어 둔 고급 칸이 저장을 막을 때
+
+    private static async Task HiddenAsync(CheckContext c)
+    {
+        foreach (var set in new[] { "balloon=1024", "sockets=1", "cores=4", "vcpus=4", "machine=q35,viommu=intel" }) FakeConfig(c, 100, set);
+        await OpenHardwareAsync(c, 100);
+        foreach (var (row, hidden, problem, change) in new (string, string, string, Action)[]
+                 {
+                     ("Hw_Memory", "HwEd_MinMemory", L.T("HwEd_BalloonRange"), () => Type(c, Field(c, "HwEd_MemoryMiB"), "512")),
+                     ("Hw_Processors", "HwEd_Vcpus", L.T("HwEd_VcpusRange", 1), () => Type(c, Field(c, "HwEd_Cores"), "1")),
+                     ("Hw_Machine", "HwEd_Viommu", L.T("HwEd_IntelViommuQ35"), () => Combo(c, "Hw_Machine").SelectedIndex = 0)
+                 })
+        {
+            OpenRow(c, L.T(row));
+            WaitForm(c);
+            var folded = !HasText(c, hidden);
+            change();
+            ClearRequests(c);
+            Click(c, "Common_Ok");
+            c.Pump(300);
+            c.Shot("hidden-" + row);
+            c.Check($"{L.T(row)} — 접힌 칸과 맞지 않음", "그 칸을 펼쳐 까닭과 함께 보임. 앞 창에서 펼친 것은 이어지지 않음", $"접힘 {folded} → 보임 {HasText(c, hidden)} · {SheetError(c)}",
+                folded && HasText(c, hidden) && SheetError(c) == problem && Requests(c).Count == 0 && AppServices.Dialogs.Current is null);
+            CloseSheet(c);
+        }
+    }
+
+    // ---------------------------------------------------------------- 머신 버전
+
+    private static async Task MachineAsync(CheckContext c)
+    {
+        FakeConfig(c, 100, "machine=pc-i440fx-9.2");
+        await OpenHardwareAsync(c, 100);
+        OpenRow(c, L.T("Hw_Machine"));
+        WaitForm(c);
+        ShowAdvanced(c);
+        c.Shot("machine");
+        var versions = Combo(c, "HwEd_MachineVersion").Items.OfType<string>().Skip(1).ToList();
+        c.Check("머신 버전", "종류마다 높은 버전이 위로", string.Join(" ", versions),
+            versions.SequenceEqual(["pc-q35-10.1", "pc-q35-9.2+pve1", "pc-q35-9.2", "pc-i440fx-10.1", "pc-i440fx-9.2"]));
+
+        ShowAdvanced(c, false);
+        Combo(c, "Hw_Machine").SelectedIndex = 1;
+        c.Pump(200);
+        var (message, sent) = SaveAndRead(c);
+        c.Check("버전을 고정한 VM 의 종류", "같은 번호의 그 종류로 바뀌고, 접혀 있어도 확인 글에 보임", $"{message} · {Text(sent)}",
+            message.Contains("pc-i440fx-9.2 → pc-q35-9.2") && sent["machine"] == "pc-q35-9.2");
+
+        FakeConfig(c, 100, "machine=pc-i440fx-8.0");
+        Tick(c);
+        OpenRow(c, L.T("Hw_Machine"));
+        WaitForm(c);
+        Combo(c, "Hw_Machine").SelectedIndex = 1;
+        c.Pump(200);
+        (_, sent) = SaveAndRead(c);
+        c.Check("그 종류에 없는 번호", "최신으로", Text(sent), sent["machine"] == "q35");
+    }
+
+    // ---------------------------------------------------------------- 창에 없는 설정
+
+    /// <summary>명령줄로 정해 둔 것처럼 앱의 창에 없는 설정은 다른 것을 고쳐도 남는가.</summary>
+    private static async Task KeepUnknownAsync(CheckContext c)
+    {
+        FakeConfig(c, 100, "machine=pc-q35-9.2,viommu=virtio,aw-bits=48,enable-s3=1");
+        FakeConfig(c, 100, "net1=virtio=BC:24:11:AA:BB:DD,bridge=vmbr0,firewall=1,host-tunnel=1,trunks=10;20");
+        FakeConfig(c, 100, "hostpci0=0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom");
+        await OpenHardwareAsync(c, 100);
+        foreach (var (row, key, change, expected) in new (string, string, Action, string)[]
+                 {
+                     (L.T("Hw_Machine"), "machine", () =>
+                     {
+                         ShowAdvanced(c);
+                         Combo(c, "HwEd_Viommu").SelectedIndex = 0;
+                         ShowAdvanced(c, false);
+                     }, "pc-q35-9.2,enable-s3=1"),
+                     (L.T("Hw_Net", "net1"), "net1", () => ClickAt(c, CheckBoxOf(c, "FirewallWindow_01")), "virtio=BC:24:11:AA:BB:DD,bridge=vmbr0,host-tunnel=1,trunks=10;20"),
+                     (L.T("Hw_Pci", "hostpci0"), "hostpci0", () => ClickAt(c, CheckBoxOf(c, "HwEd_PrimaryGpu")), "0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom,x-vga=1")
+                 })
+        {
+            ClearRequests(c);
+            OpenRow(c, row);
+            WaitForm(c);
+            Click(c, "Common_Ok");
+            c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
+            c.Check($"{row} — 바꾸지 않고 확인", "보내지 않음", $"요청 {Requests(c).Count}건", Requests(c).Count == 0 && AppServices.Dialogs.Current is null);
+
+            OpenRow(c, row);
+            WaitForm(c);
+            change();
+            c.Pump(200);
+            var (_, sent) = SaveAndRead(c);
+            c.Check($"{row} — 하나만 바꿈", "창에 없는 설정은 그대로", Text(sent), sent[key] == expected);
+        }
+    }
+
+    // ---------------------------------------------------------------- 읽을 수 없는 ISO 저장소
+
+    private static async Task IsoDownAsync(CheckContext c)
+    {
+        c.Fake("guest_storage_down=nas");
+        await OpenHardwareAsync(c, 102);
+        OpenRow(c, L.T("Hw_Cdrom", "ide2"));
+        WaitForm(c);
+        c.Shot("iso-storage-down");
+        var isos = Combo(c, "DeviceTable_Iso").Items.OfType<string>().ToList();
+        c.Check("ISO 저장소 하나가 꺼져 있음", "읽은 저장소의 ISO 로 열고, 못 읽은 저장소와 까닭을 칸 아래에", string.Join(" ", isos),
+            isos.Count > 0 && isos.All(iso => iso.StartsWith("local:")) && Shows(c, "storage 'nas' is not online"));
+        Combo(c, "DeviceTable_Iso").SelectedIndex = 1;
+        ClearRequests(c);
+        SaveSheet(c);
+        c.Check("읽은 ISO 넣기", "그대로 넣음", Text(Requests(c).Single()), Requests(c).Single()["ide2"] == "local:iso/ubuntu-24.04.2-live-server-amd64.iso,media=cdrom");
+
+        c.Fake("node=pve2&storage=ova&type=nfs&content=import", "storage");
+        c.Fake("guest_storage_down=ova");
+        ClickMenu(c, "Hw_AddMenu", "HwAdd_ImportDisk");
+        WaitForm(c);
+        c.Shot("import-storage-down");
+        c.Check("디스크 이미지 저장소가 꺼져 있음", "창은 열리고 까닭을 칸 아래에", $"이미지 {Combo(c, "HwEd_ImportImage").ItemCount}개", Shows(c, "storage 'ova' is not online"));
+        CloseSheet(c);
+        c.Fake("guest_storage_down=");
+    }
+
     // ---------------------------------------------------------------- CT 코어
 
     private static async Task CtCoresAsync(CheckContext c)
@@ -1270,11 +1444,22 @@ public static class HardwareChecks
         c.Pump(500);
     }
 
-    /// <summary>고급 칸을 보인다 — 켜 둔 것은 앱이 기억한다.</summary>
-    private static void ShowAdvanced(CheckContext c)
+    /// <summary>고급 칸을 보이거나 접는다 — 눌러서 바꾼 것은 앱이 기억한다.</summary>
+    private static void ShowAdvanced(CheckContext c, bool show = true)
     {
-        if (CheckBoxOf(c, "FormDialog_Advanced").IsChecked != true) ClickAt(c, CheckBoxOf(c, "FormDialog_Advanced"));
+        if (CheckBoxOf(c, "FormDialog_Advanced").IsChecked != show) ClickAt(c, CheckBoxOf(c, "FormDialog_Advanced"));
         c.Pump(200);
+    }
+
+    /// <summary>한 글자씩 친다 — 치는 동안 지나가는 값에도 다른 칸이 따라 바뀐다.</summary>
+    private static void TypeByLetter(CheckContext c, TextBox box, string text)
+    {
+        Type(c, box, text[..1]);
+        foreach (var letter in text[1..])
+        {
+            c.Window.KeyTextInput($"{letter}");
+            c.Pump(100);
+        }
     }
 
     /// <summary>순서를 정하는 목록에서 그 줄을 한 칸 올린다.</summary>
@@ -1291,6 +1476,19 @@ public static class HardwareChecks
         Confirm(c);
         c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
         c.Pump(800);
+    }
+
+    /// <summary>창의 값을 보내고 확인 창의 글과 보낸 요청을 돌려준다.</summary>
+    private static (string Message, IReadOnlyDictionary<string, string> Sent) SaveAndRead(CheckContext c)
+    {
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        var message = AppServices.Dialogs.Current!.Message.Replace("\n", " / ");
+        Confirm(c);
+        c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
+        c.Pump(800);
+        return (message, Requests(c).Single());
     }
 
     /// <summary>하드웨어의 전체 장치 표를 연다.</summary>

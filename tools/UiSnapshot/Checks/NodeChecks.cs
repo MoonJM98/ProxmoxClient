@@ -99,11 +99,15 @@ public static partial class NodeChecks
         Click(c, "Common_Cancel");
         c.WaitFor(() => HasText(c, "Digest_Changed"));
         c.Shot("dns-outdated");
-        c.Check("닫으면", "다시 읽은 값", string.Join(" · ", TextBlocks(c).Select(t => t.Text).Where(t => t == "9.9.9.9")),
-            HasText(c, "Digest_Changed") && TextBlocks(c).Any(t => t.Text == "9.9.9.9"));
+        c.Check("닫으면", "다시 읽은 값 · 저장하지 않았다는 글은 주의 색", $"{string.Join(" · ", TextBlocks(c).Select(t => t.Text).Where(t => t == "9.9.9.9"))} · 주의 색 {WarnsNotSaved(c)}",
+            TextBlocks(c).Any(t => t.Text == "9.9.9.9") && WarnsNotSaved(c));
     }
 
     // ---------------------------------------------------------------- 도우미
+
+    /// <summary>'저장하지 않았다'는 글이 주의 색인가 — 초록이면 저장된 것으로 안다.</summary>
+    private static bool WarnsNotSaved(CheckContext c) =>
+        TextBlocks(c).Any(t => t.Text == L.T("Digest_Changed") && $"{t.Foreground}" == $"{Application.Current!.FindResource("BrushWarn")}");
 
     private static List<string> UiTabs(CheckContext c, params string[] privileges) =>
         NodeNavigator.Tabs(c.Session, "pve1", new PermissionsInfo { Privileges = privileges.ToHashSet() }).Select(tab => tab.Id).ToList();

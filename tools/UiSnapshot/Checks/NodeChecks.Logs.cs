@@ -64,6 +64,7 @@ public static partial class NodeChecks
     /// <summary>9.3 서버 — 심각도·서비스는 서버가 거른다.</summary>
     private static async Task JournalAsync(CheckContext c)
     {
+        var home = c.Nav.CurrentPage;
         await SetVersionAsync(c, "9.3.1");
         await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
         c.WaitFor(() => LogText(c).Length > 499);
@@ -121,6 +122,23 @@ public static partial class NodeChecks
         c.Pump(300);
         c.Check("여러 조건 지우기", "한 번만 다시 읽음", $"{LogReads(c) - reads}번", LogReads(c) == reads + 1);
         await ReadOlderAsync(c, "endcursor", 1002);
+
+        // 답이 오기 전에 조건을 바꾸면 그 답은 버린다 — 첫 답이 온 뒤에 청하는 것도 이름을 함께 청해야 한다
+        await HomeAsync(c, home);
+        c.Fake("syslog_hold=all");
+        await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
+        Click(c, "Nh_LogWarnings");
+        c.Fake("syslog_hold=4");
+        c.Pump(500);
+        Click(c, "Nh_LogErrors");
+        c.Fake("syslog_hold=");
+        c.WaitFor(() => LogText(c).Length > 0);
+        c.Pump(300);
+        OpenConditions(c);
+        var names = Visible<ComboBox>(c).First(box => box.Items.Contains(L.T("Nh_LogAllServices"))).Items;
+        c.Shot("journal-slow");
+        c.Check("답을 기다리다 등급을 잇따라 바꾸면", "서비스 이름을 다시 청해 채움", $"이름 {names.Count}개 · {string.Join(" ", Asked(c))}",
+            names.Contains("pvedaemon.service") && Asked(c).Contains("priority=3") && Asked(c).Contains("units=1"));
         await SetVersionAsync(c, "9.0.10");
     }
 

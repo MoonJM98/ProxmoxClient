@@ -146,6 +146,14 @@ public sealed class ApiParsingTests : IAsyncLifetime
     }
 
     [Fact]
+    public void GuestTasksUseTheSameConditions()
+    {
+        Assert.Equal("source=all&limit=100", new TaskQuery().ToQueryString());
+        Assert.Equal("source=active&limit=200&typefilter=vzdump&vmid=100",
+            new TaskQuery { Source = "active", Limit = 200, Type = "vzdump", VmId = 100 }.ToQueryString());
+    }
+
+    [Fact]
     public async Task NodeStatusLeavesOutWhatOldServersDoNotSend()
     {
         var status = await _client.GetNodeStatusAsync("pve1");

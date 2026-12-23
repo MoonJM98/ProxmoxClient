@@ -25,6 +25,8 @@ public static partial class NodeChecks
             ? ["pve-manager | 9.0.10 | 9.0.11 | Proxmox VE management tools", $"{kernel} |  | 6.17.4-1 | Proxmox Kernel Image (signed)"]
             : ["pve-manager 9.0.10 → 9.0.11", $"{kernel} {L.T("Nh_NewPackage", "6.17.4-1")}"]));
 
+        await PackageVersionsAsync(c);
+
         // 구독 없이 기업용 저장소
         await HomeAsync(c, home);
         c.Fake("no_subscription=1");
@@ -108,6 +110,37 @@ public static partial class NodeChecks
         await SetVersionAsync(c, "9.0.10");
 
         c.Check("권한이 없으면", "업데이트 탭도 없음", string.Join(" ", UiTabs(c, "Sys.Console")), !UiTabs(c, "Sys.Console").Contains("updates"));
+    }
+
+    /// <summary>서버의 Version 은 받을 수 있는 버전이라, 설치된 것(OldVersion)과 다를 때 드러난다.</summary>
+    private static async Task PackageVersionsAsync(CheckContext c)
+    {
+        TableAction(c, "NodeApt_Versions");
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "zfsutils-linux"));
+        c.Pump(300);
+        c.Shot("package-versions");
+        string installed = L.T("Nh_PackageInstalled"), missing = L.T("Nh_PackageMissing"), broken = L.T("Nh_PackageBroken");
+        var rows = c.Desktop
+            ? RowTexts(c, "proxmox-ve", "pve-manager", "ceph", "zfsutils-linux").Select(row => string.Join(" | ", row.Take(4))).ToList()
+            : [CardText(c, "pve-manager"), CardText(c, "ceph"), CardText(c, "zfsutils-linux")];
+        c.Check("패키지 버전", "받을 버전이 아니라 설치된 버전 · 설치하지 않은 것은 비움 · PC 는 실행 중인 버전도", string.Join(" / ", rows), rows.SequenceEqual(c.Desktop
+            ?
+            [
+                $"proxmox-ve | 9.0.0 | 6.14.8-1-pve | {installed}", $"pve-manager | 9.0.10 | 9.0.10/a1b2c3d4 | {installed}",
+                $"ceph |  |  | {missing}", $"zfsutils-linux | 2.3.3-pve1 |  | {broken}"
+            ]
+            : [$"pve-manager {installed} 9.0.10", $"ceph {missing}", $"zfsutils-linux {broken} 2.3.3-pve1"]));
+        if (!c.Desktop)
+        {
+            SelectRow(c, "pve-manager");
+            c.Shot("package-detail");
+            c.Check("휴대폰의 자세한 내용", "실행 중인 버전", string.Join(" ", TextBlocks(c).Select(t => t.Text)),
+                HasText(c, "Nh_PackageRunning") && TextBlocks(c).Any(t => t.Text == "9.0.10/a1b2c3d4"));
+            AppServices.Dialogs.HandleBack();
+            c.Pump(300);
+        }
+
+        await BackAsync(c);
     }
 
     private static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? "";

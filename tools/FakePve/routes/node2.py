@@ -6,6 +6,7 @@
 #   hosts_error=1      hosts 파일을 읽지 못한다
 #   acme_staging=1     ACME 계정이 둘이다
 #   no_subscription=1  구독이 없다
+#   report_fail=1      시스템 보고서를 만들지 못한다
 import copy
 import difflib
 import hashlib
@@ -143,6 +144,21 @@ def create_interface(m, query, body):
     _edit(m[1], add)
 
 
+@front('GET', r'/nodes/([^/]+)/network/([^/]+)')
+def interface(m, query, body):
+    """이름(iface)은 답에 없다."""
+    if m[2] not in _interfaces(m[1]):
+        raise STATE.PveError(400, 'Parameter verification failed.', {'iface': 'interface does not exist'})
+    return dict(_interfaces(m[1])[m[2]])
+
+
+@front('GET', r'/__fake/network/([^/]+)/([^/]+)')
+def fake_interface(m, query, body):
+    """다른 관리자가 고친 것처럼 — ?cidr=… 처럼 준 값을 바꾼다."""
+    _edit(m[1], lambda interfaces: _store(interfaces[m[2]], {'type': interfaces[m[2]]['type'], **query}))
+    return True
+
+
 @front('PUT', r'/nodes/([^/]+)/network/([^/]+)')
 def update_interface(m, query, body):
     if m[2] not in _interfaces(m[1]):
@@ -176,6 +192,13 @@ def apply_network(m, query, body):
 @front('DELETE', r'/nodes/([^/]+)/network')
 def revert_network(m, query, body):
     EDITED.pop(m[1], None)
+
+
+@front('GET', r'/nodes/([^/]+)/report')
+def report(m, query, body):
+    if flag('report_fail'):
+        raise STATE.PveError(500, "command 'pvereport' failed: got timeout")
+    return answer('GET', m.string, query, body)
 
 
 # ---- DNS: 받은 값만으로 다시 쓴다(보내지 않은 서버는 사라진다). digest 도 delete 도 받지 않는다 ----

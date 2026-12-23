@@ -34,7 +34,7 @@ internal static partial class SystemEditors
         var memory = ctx.Get("memory") is { Length: > 0 } m ? m : "512";
         var balloon = ctx.Get("balloon");
         var hotplugMemory = ctx.Get("hotplug").Split(',').Contains("memory");
-        var last = memory; // 최소 메모리가 메모리와 같은 동안은 메모리를 따라간다(웹 UI 와 같이)
+        string? following = memory; // 최소 메모리 칸이 이 값인 동안은 메모리를 따라간다. 따로 정한 값이면 null
         return new HardwareEdit
         {
             Title = UiText.T("HwEd_Memory"),
@@ -46,9 +46,9 @@ internal static partial class SystemEditors
                     Number = new NumberRange(hotplugMemory ? 1024 : 16, Step: 32),
                     FillOthers = values =>
                     {
-                        var before = last;
-                        last = V(values, "memory");
-                        return One("balloon", V(values, "balloon") == before ? last : V(values, "balloon"));
+                        // 한 번 달라졌으면 치는 동안 같은 수를 지나가도(1024 → 10240) 다시 따라가지 않는다
+                        following = V(values, "balloon") == following ? V(values, "memory") : null;
+                        return One("balloon", following ?? V(values, "balloon"));
                     },
                     Hint = host is null ? null
                         : UiText.T("HostLimit_Memory", host.MemTotalBytes / MiB,
@@ -77,8 +77,8 @@ internal static partial class SystemEditors
                     Initial = ctx.Get("allow-ksm") == "0" ? "0" : "1"
                 }
             ],
-            Validate = values => ValidateMemory(Follow(values, last), hotplugMemory),
-            Build = values => BuildMemory(Follow(values, last))
+            Validate = values => ValidateMemory(Follow(values, following), hotplugMemory),
+            Build = values => BuildMemory(Follow(values, following))
         };
     }
 
@@ -94,7 +94,7 @@ internal static partial class SystemEditors
     }
 
     /// <summary>WPF 입력 창은 다른 칸을 함께 바꿔 주지 않는다 — 최소 메모리 칸이 옛 메모리 그대로면 새 메모리로 보고 보낸다.</summary>
-    private static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values, string oldMemory)
+    private static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values, string? oldMemory)
     {
         if (V(values, "balloon") != oldMemory) return values;
         return new Dictionary<string, string>(values, StringComparer.Ordinal) { ["balloon"] = V(values, "memory") };

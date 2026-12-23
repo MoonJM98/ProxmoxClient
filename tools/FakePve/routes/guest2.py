@@ -2,8 +2,10 @@
 #   /__fake/add-guest?vmid=201&node=pve2&type=lxc&name=files   게스트를 더한다
 #   /__fake/pending?vmid=100&acpi=0&serial0=-                  재시작하면 바뀔 값('-' 는 지워질 것)
 #   /__fake/set?guest_agent=silent|denied|many                 에이전트가 답하지 않음 · 권한 없음 · 주소가 여럿
+#   /__fake/set?guest_agent_ms=1500                            에이전트의 답이 늦게 온다
 #   /__fake/set?no_snapshot=100                                그 게스트는 스냅숏을 찍을 수 없음
-#   /__fake/set?config_denied=101                              그 게스트의 설정을 볼 권한이 없음(101·102·201 만)
+#   /__fake/set?config_denied=101                              그 게스트의 설정을 볼 권한이 없음(101·102·104·201 만)
+#   /__fake/set?slow_config=101                                그 게스트의 설정을 늦게 답함(같은 게스트들만)
 #   /__fake/snapshot?vmid=100&name=elsewhere                   다른 곳에서 만든 스냅숏
 import math, time
 
@@ -20,16 +22,20 @@ OTHERS = {
     102: {'name': 'win11-test', 'ostype': 'win11', 'cores': '4', 'memory': '8192', 'scsihw': 'virtio-scsi-single',
           'boot': 'order=scsi0;ide2', 'scsi0': 'local-lvm:vm-102-disk-0,size=64G', 'ide2': 'none,media=cdrom',
           'net0': 'virtio=BC:24:11:AA:BB:02,bridge=vmbr0', 'digest': 'bbb'},
+    104: {'name': 'mail', 'ostype': 'l26', 'cores': '2', 'memory': '2048', 'boot': 'order=scsi0',
+          'scsi0': 'local-lvm:vm-104-disk-0,size=8G', 'digest': 'ddd'},
     201: {'hostname': 'files', 'ostype': 'debian', 'arch': 'amd64', 'cores': '1', 'memory': '512', 'swap': '512',
           'rootfs': 'local-lvm:vm-201-disk-0,size=8G', 'mp0': 'local-lvm:vm-201-disk-1,mp=/srv,size=4G',
           'net0': 'name=eth0,bridge=vmbr0,hwaddr=BC:24:11:12:34:57,ip=dhcp', 'digest': 'ccc'},
 }
 
 
-@route('GET', r'/nodes/[^/]+/(?:qemu|lxc)/(101|102|201)/(config|pending)')
+@route('GET', r'/nodes/[^/]+/(?:qemu|lxc)/(101|102|104|201)/(config|pending)')
 def other_config(m, query, body):
     if STATE.STATE_FLAGS.get('config_denied') == m.group(1):
         raise STATE.PveError(403, f'Permission check failed (/vms/{m.group(1)}, VM.Audit)')
+    if STATE.STATE_FLAGS.get('slow_config') == m.group(1):
+        time.sleep(1.5)
     config = OTHERS[int(m.group(1))]
     return dict(config) if m.group(2) == 'config' else [dict(key=k, value=v) for k, v in config.items()]
 
@@ -94,6 +100,7 @@ def feature(m, query, body):
 def agent_interfaces(m, query, body):
     """guest_agent=silent|denied — 답하지 않는 에이전트, 권한 없음. 설정에서 꺼 두면(agent=0) 서버가 묻지도 않는다."""
     vmid, mode = m.group(2), STATE.STATE_FLAGS.get('guest_agent')
+    time.sleep(int(STATE.STATE_FLAGS.get('guest_agent_ms', '0')) / 1000)
     if mode == 'denied':
         raise STATE.PveError(403, f'Permission check failed (/vms/{vmid}, VM.GuestAgent.Audit|VM.GuestAgent.Unrestricted)')
     if zz('CONFIGS').get(int(vmid), [{}])[0].get('agent', '1').startswith('0'):

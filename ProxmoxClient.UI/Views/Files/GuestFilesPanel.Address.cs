@@ -170,6 +170,8 @@ public partial class GuestFilesPanel
 
     private void BeginAddressEdit()
     {
+        if (_files is null) return; // 갈 곳이 없다 — 앞 연결의 경로를 보이지 않게
+
         _pathBox.Text = _current;
         _crumbScroll.IsVisible = false;
         _pathBox.IsVisible = true;

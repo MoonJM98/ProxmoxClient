@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.VisualTree;
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -19,6 +20,8 @@ public static class SdnChecks
         c.Fake("version=9.1.2");
         await c.Wait(c.Session.Api.GetVersionAsync());
         await ChangesAsync(c, home);
+        await UnderlayAsync(c, home);
+        await RoutingAsync(c, home);
         await ApplyAsync(c);
     }
 
@@ -47,19 +50,14 @@ public static class SdnChecks
     {
         await OpenDatacenterAsync(c, "DcTab_Sdn");
         Click(c, "DcSdn_Zones");
-        c.WaitFor(() => HasRow(c, "dev") && HasText(c, "Sec_SdnChanges", 4));
+        c.WaitFor(() => HasRow(c, "dev") && HasText(c, "Sec_SdnChanges", 9)); // 라우팅 정책의 다섯 개까지
         c.Pump(300);
         c.Shot("sdn-zones");
         const string changes = "MTU: 1500 → 9000";
-        var deleted = false;
         var fresh = false;
         if (c.Desktop)
         {
             fresh = HasRow(c, "1450") && HasRow(c, changes); // 새로 만든 영역의 값은 pending 에만 있다
-            SelectRow(c, "lab");
-            deleted = Visible<Button>(c).First(b => LabelOf(b) == L.T("Action_Edit")) is { IsEffectivelyEnabled: false } edit &&
-                      ToolTip.GetTip(edit) as string == L.T("Sec_SdnDeleted");
-            c.Shot("sdn-zone-deleted");
         }
         else
         {
@@ -69,15 +67,12 @@ public static class SdnChecks
             fresh = HasRow(c, changes);
             Dialogs.HandleBack();
             c.Pump(300);
-            SelectRow(c, "lab");
-            c.Pump(400);
-            deleted = !HasText(c, "Action_Edit") && !HasText(c, "Action_Delete");
-            Dialogs.HandleBack();
-            c.Pump(300);
         }
 
+        var deleted = Locked(c, "lab", "sdn-zone-deleted");
+        var notice = Visible<NoticeBar>(c).First(n => n.IsVisible).Text;
         c.Check("SDN 적용 전 변경", "새 값·바뀐 내용·개수를 보이고, 지운 것은 고칠 수 없음",
-            $"{Visible<NoticeBar>(c).First(n => n.IsVisible).Text} · 새 값 {fresh} · 지운 줄 잠김 {deleted}", fresh && deleted);
+            $"{notice} · 새 값 {fresh} · 지운 줄 잠김 {deleted}", notice == L.T("Sec_SdnChanges", 9) && fresh && deleted);
 
         var sent = new List<IReadOnlyDictionary<string, string>> { Edit(c, "prod", ("NodeNetwork_Mtu", "9100")) };
         Click(c, "DcSdn_Vnets");
@@ -108,6 +103,8 @@ public static class SdnChecks
             Text(sent[1]).StartsWith("PUT /cluster/sdn/vnets/vnet100 zone=prod alias=웹 tag=100 vlanaware=1 digest=") &&
             Text(sent[3]).StartsWith("PUT /cluster/sdn/controllers/evpn1 asn=65001 peers=10.0.0.1,10.0.0.2 digest="));
         await HomeAsync(c, home);
+        await VnetFieldsAsync(c);
+        await HomeAsync(c, home);
 
         await OpenDatacenterAsync(c, "DcTab_Sdn");
         Click(c, "DcSdn_Zones");
@@ -130,6 +127,135 @@ public static class SdnChecks
         await HomeAsync(c, home);
     }
 
+    /// <summary>VNet 의 칸은 고른 영역의 종류를 따르고, 서브넷의 잘못된 DHCP 줄은 몇째 줄인지 알린다.</summary>
+    private static async Task VnetFieldsAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        Click(c, "DcSdn_Vnets");
+        c.WaitFor(() => HasRow(c, "vnet100"));
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        Type(c, Field(c, "Table_Name"), "office");
+        var seen = new List<string>();
+        foreach (var zone in new[] { "dev", "tunnel", "prod" })
+        {
+            var box = Combo(c, "DcSdn_Zone");
+            box.SelectedIndex = box.Items.Cast<object>().ToList().FindIndex(i => $"{i}".Contains(zone));
+            c.Pump(200);
+            seen.Add($"{zone} 태그 {FieldOrNull(c, "DcSdn_Tag") is not null}");
+        }
+
+        Click(c, "Common_Ok");
+        c.Pump(300);
+        var needed = SheetError(c);
+        c.Shot("sdn-vnet-tag");
+        Type(c, Field(c, "DcSdn_Tag"), "5000");
+        Click(c, "Common_Ok");
+        c.Pump(300);
+        var range = SheetError(c);
+        Type(c, Field(c, "DcSdn_Tag"), "500");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Requests(c).Count > 0);
+        var sent = Text(Requests(c, clear: true)[0]);
+        c.Check("VNet 의 영역과 태그", "simple 은 태그 없음, vlan 은 태그가 꼭 있고 4094 까지", $"{string.Join(", ", seen)} · {needed} · {range} · {sent}",
+            seen is ["dev 태그 False", "tunnel 태그 True", "prod 태그 True"] && needed == L.T("Dc2_VnetTagNeeded", "vlan") &&
+            range.Contains("4094") && sent == "POST /cluster/sdn/vnets vnet=office zone=prod tag=500");
+
+        c.WaitFor(() => HasRow(c, "vnet100"));
+        SelectRow(c, "vnet100");
+        Act(c, "DcSdn_Subnets");
+        c.WaitFor(() => HasRow(c, "10.10.101.0/24"));
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        Type(c, Field(c, "Table_Cidr"), "10.10.102.0/24");
+        Type(c, Field(c, "DcSdn_DhcpRange"), "10.10.102.10 - 10.10.102.20\n10.10.102.50");
+        Click(c, "Common_Ok");
+        c.Pump(300);
+        c.Shot("sdn-subnet-range");
+        c.Check("DHCP 범위의 잘못된 줄", "몇째 줄인지 알림", SheetError(c).ReplaceLineEndings(" "), SheetError(c) == L.T("Dc2_DhcpLine", 2, "10.10.102.50"));
+        Dialogs.HandleBack();
+        c.Pump(300);
+        if (Dialogs.Current is not null) Confirm(c);
+    }
+
+    /// <summary>패브릭 위에 만든 VXLAN·EVPN — 상대 주소 없이도 다른 칸을 고칠 수 있다.</summary>
+    private static async Task UnderlayAsync(CheckContext c, Page? home)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        Click(c, "DcSdn_Zones");
+        c.WaitFor(() => HasRow(c, "overlay"));
+        var zone = Text(Edit(c, "overlay", ("NodeNetwork_Mtu", "1400"), "sdn-zone-fabric"));
+
+        SelectRow(c, "tunnel");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+        Combo(c, "Sec_SdnFabric").SelectedIndex = 1;
+        c.Pump(200);
+        var hidden = FieldOrNull(c, "DcSdn_Peers") is null;
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null);
+        c.Pump(500);
+        var moved = Text(Requests(c, clear: true).Single());
+
+        Click(c, "DcSdn_Controllers");
+        c.WaitFor(() => HasRow(c, "evpn2"));
+        var controller = Text(Edit(c, "evpn2", ("DcSdn_Asn", "65011")));
+        c.Check("패브릭을 쓰는 SDN", "상대 주소를 묻지 않고, 패브릭과 고친 값을 보냄 — 주소를 쓰던 것은 패브릭을 고르면 주소를 지움", $"{zone} | {moved} | {controller}",
+            zone.StartsWith("PUT /cluster/sdn/zones/overlay fabric=fab1 mtu=1400 digest=") &&
+            hidden && moved.StartsWith("PUT /cluster/sdn/zones/tunnel fabric=fab1 delete=peers digest=") &&
+            controller.StartsWith("PUT /cluster/sdn/controllers/evpn2 asn=65011 fabric=fab1 digest="));
+        await HomeAsync(c, home);
+    }
+
+    /// <summary>라우팅 정책 — 다른 SDN 목록처럼 적용하면 될 값을 보이고, 그 값에서 고친다.</summary>
+    private static async Task RoutingAsync(CheckContext c, Page? home)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        Click(c, "SdnRoute_Tab");
+        c.WaitFor(() => HasRow(c, "pl-partner"));
+        c.Pump(300);
+        c.Shot("sdn-prefix-lists");
+        var lists = Rows(c);
+        SelectRow(c, "pl-internal");
+        Act(c, "SdnRoute_Entries");
+        c.WaitFor(() => HasRow(c, "10.0.0.0/8"));
+        var entry = Text(Edit(c, "10.0.0.0/8", ("SdnRoute_Prefix", "10.0.0.0/9")));
+        c.WaitFor(() => HasRow(c, "10.0.0.0/9"));
+        c.Shot("sdn-prefix-entries");
+        c.Check("접두사 항목 고치기", "비어 있는 최소·최대 길이는 따로따로 지워 달라고 해 저장됨", $"{entry} → {string.Join(" / ", Rows(c))}",
+            entry == "PUT /cluster/sdn/prefix-lists/pl-internal/entries/10 action=permit prefix=10.0.0.0/9 delete=ge\nle" && HasRow(c, "10.0.0.0/9"));
+        await BackAsync(c);
+
+        Click(c, "SdnRoute_RouteMaps");
+        c.WaitFor(() => HasRow(c, "rm-new"));
+        c.Pump(300);
+        c.Shot("sdn-route-maps");
+        var maps = Rows(c);
+        bool Has(IEnumerable<string> rows, string name, string text, string state) =>
+            rows.Single(row => row.Contains(name)) is var row && row.Contains(text) && row.Contains(state);
+        var (added, changed, removed) = (L.T("Tables_State_new"), L.T("Tables_State_changed"), L.T("Tables_State_deleted"));
+        var locked = Locked(c, "rm-old", "sdn-route-map-deleted");
+        c.Check("라우팅 정책의 적용 전 변경", "새 항목은 새 값으로, 바뀐 것은 바뀔 값으로, 지운 것은 고칠 수 없음",
+            $"{string.Join(" / ", lists)} | {string.Join(" / ", maps)} · 지운 줄 잠김 {locked}",
+            Has(lists, "pl-partner", "", added) && Has(lists, "pl-old", "", removed) && lists.Single(row => row.Contains("pl-internal")) == "pl-internal" &&
+            Has(maps, "rm-new", "permit", added) && Has(maps, "rm-out", "deny", changed) && Has(maps, "rm-old", "permit", removed) &&
+            !new[] { added, changed, removed }.Any(maps.Single(row => row.Contains("rm-in")).Contains) && locked);
+
+        var edited = Text(Edit(c, "rm-out", ("SdnRoute_Set", "key=metric,value=7"), "sdn-route-map-edit"));
+        SelectRow(c, "rm-new");
+        var deleted = Ask(c, () => Act(c, "Action_Delete"));
+        c.Check("라우트 맵 고치기·지우기", "적용 전 동작(deny)과 조건 두 줄을 그대로 보내고, 새 항목은 이름과 순서로 지움", $"{edited} | {deleted}",
+            edited == "PUT /cluster/sdn/route-maps/entries/rm-out/entry/10 action=deny match=key=ip-address-prefix-list,value=pl-internal\nkey=metric,value=5 " +
+            "set=key=metric,value=7 delete=call\nexit-action" &&
+            deleted == $"{L.T("SdnRoute_DeleteMapConfirm", "rm-new", 20)} / DELETE /cluster/sdn/route-maps/entries/rm-new/entry/20" && !HasRow(c, "rm-new"));
+        await HomeAsync(c, home);
+    }
+
     /// <summary>적용 미리 보기와 적용 — 노드마다 바뀌는 것을 보이고, 함께 적용되는 노드 설정을 알린 뒤 묻는다.</summary>
     private static async Task ApplyAsync(CheckContext c)
     {
@@ -144,7 +270,12 @@ public static class SdnChecks
         c.Shot("sdn-preview");
         var node = Visible<ComboBox>(c).First();
         var (local, added, removed) = (node.SelectedItem, DiffLine(c, "+ vni 10000"), DiffLine(c, "- bgp router-id 192.168.10.1\n"));
+        c.Fake("sdn_delay_ms=600");
         node.SelectedItem = "pve2";
+        c.Pump(200);
+        c.Shot("sdn-preview-loading");
+        var reading = HasText(c, "StorageGraph_Loading");
+        c.Fake("sdn_delay_ms=0");
         c.WaitFor(() => HasText(c, "Sec_SdnNoChangeOnNode"));
         c.Shot("sdn-preview-none");
         var none = HasText(c, "Sec_SdnNoChangeOnNode");
@@ -156,10 +287,10 @@ public static class SdnChecks
         c.Fake("sdn_denied=0");
         Click(c, "Tables_Retry");
         c.WaitFor(() => DiffLine(c, "+ vni 10000") is not null);
-        c.Check("SDN 적용 미리 보기", "접속한 노드의 바뀌는 줄을 색으로, 없으면 없다고, 권한이 없으면 까닭을",
-            $"{local} · +{added?.Foreground} -{removed?.Foreground} · 없음 {none} · {denied}",
+        c.Check("SDN 적용 미리 보기", "접속한 노드의 바뀌는 줄을 색으로, 다른 노드는 읽는 중이라고, 없으면 없다고, 권한이 없으면 까닭을",
+            $"{local} · +{added?.Foreground} -{removed?.Foreground} · 읽는 중 {reading} · 없음 {none} · {denied}",
             local as string == "pve1" && added?.Foreground == StatusChip.BrushOf(StatusLevel.Good) &&
-            removed?.Foreground == StatusChip.BrushOf(StatusLevel.Error) && none && denied == L.T("Sec_SdnPreviewDenied") &&
+            removed?.Foreground == StatusChip.BrushOf(StatusLevel.Error) && reading && none && denied == L.T("Sec_SdnPreviewDenied") &&
             DiffLine(c, "+ vni 10000") is not null);
         await BackAsync(c);
 
@@ -179,6 +310,26 @@ public static class SdnChecks
             question.IsDestructive && question.Message.Contains("pve2") && !question.Message.Contains("pve1") && cancelled == 0 &&
             sent is ["PUT /cluster/sdn"]);
     }
+
+    /// <summary>지우고 적용하지 않은 줄 — PC 는 단추를 끄고 까닭을, 휴대폰은 단추를 빼고 보인다.</summary>
+    private static bool Locked(CheckContext c, string row, string shot)
+    {
+        SelectRow(c, row);
+        c.Shot(shot);
+        if (c.Desktop)
+            return Visible<Button>(c).First(b => LabelOf(b) == L.T("Action_Edit")) is { IsEffectivelyEnabled: false } edit &&
+                   ToolTip.GetTip(edit) as string == L.T("Sec_SdnDeleted");
+
+        var none = !HasText(c, "Action_Edit") && !HasText(c, "Action_Delete");
+        Dialogs.HandleBack();
+        c.Pump(300);
+        return none;
+    }
+
+    /// <summary>표의 줄(휴대폰은 카드)마다 보이는 글.</summary>
+    private static List<string> Rows(CheckContext c) =>
+        [.. Visible<Control>(c).Where(x => x is DataGridRow or ListBoxItem && x.DataContext is TableRow)
+            .Select(x => string.Join(" ", x.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t))))];
 
     private static Run? DiffLine(CheckContext c, string start)
     {

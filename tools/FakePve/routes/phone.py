@@ -42,12 +42,6 @@ def suspend(m, query, body):
     return _start(m.group(1), 'qmpause', guest['vmid'], lambda: guest.update(status='paused', qmp='paused'))
 
 
-@route('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/template')
-def template(m, query, body):
-    _guest(m.group(3))['template'] = 1
-    return None
-
-
 @route('GET', r'/__fake/phone')
 def phone(m, query, body):
     if 'offline' in query:

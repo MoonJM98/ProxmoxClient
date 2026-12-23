@@ -4,6 +4,7 @@
 #   guest_task_ms              이 파일의 작업이 걸리는 시간(ms, 기본 600)
 #   guest_task_fail=유형       그 유형(qmrestore 등)의 작업을 실패로 끝낸다
 #   guest_storage_down=이름    그 저장소의 파일 목록을 읽을 수 없다
+#   guest_content_ms=1500     저장소의 파일 목록이 늦게 온다
 #   fw_datacenter=0           데이터센터 방화벽이 꺼진 상태로 답한다
 #   tag_ordering=alphabetical  태그의 순서를 정한 데이터센터(config 면 적은 순서대로)
 #   guest_no_files=1          ISO·CT 템플릿이 아직 없는 노드(여기서 받은 파일만 보인다)
@@ -20,7 +21,7 @@ _ext = STATE.H.ext
 
 def _record(self, method, path, body=None):
     if method != 'GET':
-        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query, keep_blank_values=True)
         REQUESTS.append({'method': method, 'path': path, **{k: v[0] for k, v in query.items()}, **(body or {})})
     return _ext(self, method, path, body)
 
@@ -123,6 +124,7 @@ MADE_BACKUPS = []
 @front('GET', r'/nodes/([^/]+)/storage/([^/]+)/content')
 def content(m, query, body):
     storage = m.group(2)
+    time.sleep(int(STATE.STATE_FLAGS.get('guest_content_ms', '0')) / 1000)
     if STATE.STATE_FLAGS.get('guest_storage_down') == storage:
         raise STATE.PveError(500, f"storage '{storage}' is not online")
     rows = answer('GET', m.string, query, body)
@@ -208,6 +210,16 @@ def clone(m, query, body):
                       lambda: _add_guest(body.get('target', node), kind, new, name, False))
 
 
+@front('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/template')
+def to_template(m, query, body):
+    """VM 은 작업으로 바꾸고, CT 는 바로 바꾼 뒤 아무것도 돌려주지 않는다."""
+    node, kind, vmid = m.groups()
+
+    def apply():
+        _guest(vmid)['template'] = 1
+    return start_task(node, 'qmtemplate', vmid, apply) if kind == 'qemu' else apply()
+
+
 @front('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/migrate')
 def migrate(m, query, body):
     node, kind, vmid = m.groups()
@@ -262,10 +274,14 @@ def delete_snapshot(m, query, body):
 CONFIGS = {vmid: tuple(shared('GET', '/nodes/pve1/qemu/100/pending', f'{kind}_{name}') for name in ('CONFIG', 'PENDING')) for vmid, kind in ((100, 'VM'), (200, 'CT'))}
 CONFIGS[100][0]['tags'] = 'web;prod'
 WAITS_FOR_REBOOT = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'net0')
+NOT_BLANK = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'swap', 'onboot')  # 비우려면 delete 로 보내야 한다
 
 
 @front('PUT', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/config')
 def set_config(m, query, body):
+    blank = {key: "type check failed - got ''" for key in NOT_BLANK if body.get(key) == ''}
+    if blank:
+        raise STATE.PveError(400, 'Parameter verification failed.', blank)
     answer('PUT', m.string, query, body)
     vmid = int(m.group(3))
     if vmid not in CONFIGS:
@@ -276,6 +292,8 @@ def set_config(m, query, body):
     for key in body.pop('delete', '').split(','):
         config.pop(key, None)
     body.pop('digest', None)
+    if 'cipassword' in body:
+        body['cipassword'] = '*' * 10  # 서버는 비밀번호를 가려서 돌려준다
     waits = _guest(vmid)['status'] == 'running'
     for key, value in body.items():
         (pending if waits and key in WAITS_FOR_REBOOT else config)[key] = value
