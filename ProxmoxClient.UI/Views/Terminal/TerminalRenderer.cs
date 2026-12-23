@@ -26,6 +26,9 @@ internal sealed class TerminalRenderer
 
     public const uint DefaultBackground = TerminalColor.DefaultBackgroundRgb;
 
+    /// <summary>두 칸 글자를 키우는 한도 — 줄 높이 안에 드는 만큼.</summary>
+    private const double MaxWideScale = 1.2;
+
     private readonly Dictionary<uint, IImmutableSolidColorBrush> _brushes = [];
     private readonly Dictionary<(int Rune, bool Bold), Fallback?> _fallbacks = [];
     private readonly List<GlyphInfo> _runGlyphs = [];
@@ -417,13 +420,13 @@ internal sealed class TerminalRenderer
             return;
         }
 
-        // 칸보다 넓은 글리프는 줄여서 옆 칸을 덮지 않게
-        var size = FontSize;
-        var advance = fallback.Advance * size;
-        if (advance > span + 0.5) size *= span / advance;
+        // 칸보다 넓은 글리프는 줄여서 옆 칸을 덮지 않게, 두 칸보다 좁은 한글 등은 키워 글자 사이가 벌어지지 않게
+        var fit = span / (fallback.Advance * FontSize);
+        var size = FontSize * Math.Min(fit, width == 2 ? MaxWideScale : 1);
         var glyphWidth = fallback.Advance * size;
         var text = char.ConvertFromUtf32(rune).ToCharArray();
-        var baseline = new Point(cellOrigin.X + (span - glyphWidth) / 2, cellOrigin.Y + Baseline);
+        var drop = Math.Max(0, Math.Round((size - FontSize) * 0.35)); // 위로만 커지지 않게
+        var baseline = new Point(cellOrigin.X + (span - glyphWidth) / 2, cellOrigin.Y + Baseline + drop);
         var run = new GlyphRun(fallback.Face, size, text, [new GlyphInfo(fallback.Glyph, 0, glyphWidth)], baseline);
         using (Italic(context, italic, baseline))
         {
