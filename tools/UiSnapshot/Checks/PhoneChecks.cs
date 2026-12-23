@@ -313,7 +313,7 @@ public static class PhoneChecks
             && Find(c, L.T("GuestLife_Template")) is not null && Find(c, L.T("GuestLife_Delete")) is not null);
     }
 
-    /// <summary>사용량 그래프를 열어 하루로 바꿔 보고 돌아온다 — 값이 그려진 항목 이름.</summary>
+    /// <summary>사용량 그래프를 열어 하루로 바꿔 보고 돌아온다 — 그려진 그래프 제목.</summary>
     private static string Graph(CheckContext c, string shot)
     {
         Tap(c, Find(c, L.T("Phone_UsageGraph"))!);
@@ -321,7 +321,7 @@ public static class PhoneChecks
         Tap(c, Choice(c, L.T("MainWindow_25"))!);
         c.Pump(500);
         c.Shot(shot);
-        var drawn = c.Window.GetVisualDescendants().OfType<GraphLine>().Last().Series!.Where(s => s.HasData).Select(s => s.Name).ToList();
+        var drawn = c.Window.GetVisualDescendants().OfType<GraphLine>().Select(g => g.Title).ToList();
         c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
         c.Pump(300);
         return string.Join("·", drawn);

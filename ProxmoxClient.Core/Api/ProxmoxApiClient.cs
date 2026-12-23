@@ -497,7 +497,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
     /// <summary>GET → "data" 요소(복제본). 1초 주기 목록 조회는 복제 없이 문서에서 바로 매핑하는 <see cref="GetListAsync{T,TDto}" /> 사용.</summary>
-    private async Task<JsonElement> GetJsonAsync(string relative, CancellationToken ct, TimeSpan? timeout = null)
+    internal async Task<JsonElement> GetJsonAsync(string relative, CancellationToken ct, TimeSpan? timeout = null)
     {
         using var doc = await GetDocumentAsync(relative, ct, timeout).ConfigureAwait(false);
         return DataElement(doc).Clone(); // Clone() survives doc disposal.

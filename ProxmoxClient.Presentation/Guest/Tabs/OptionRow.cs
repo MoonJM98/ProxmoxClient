@@ -41,22 +41,19 @@ public sealed class OptionRow
 
     public string Display => Render(Raw, _config.Current);
 
-    /// <summary>대기 중 값 — 삭제 예정이면 "삭제 예정(기본값)" 을, 아니면 반영 후 모습을 보인다.</summary>
-    public string PendingText
-    {
-        get
-        {
-            if (!HasPending) return string.Empty;
+    /// <summary>재시작 후의 모습.</summary>
+    public string After => Render(EffectiveRaw, _config.Effective);
 
-            var after = Render(EffectiveRaw, _config.Effective);
-            // 이 줄의 값 키가 지워지거나, (지금 있는) 키가 모두 지워질 예정이면 삭제로 보인다(웹 UI 의 취소선)
-            var present = Option.KeysForPending.Where(_config.Current.ContainsKey).ToList();
-            var deleted = _config.DeletedKeys.Contains(Option.Key)
-                          || present.Count > 0 && present.All(_config.DeletedKeys.Contains);
-            if (deleted) return UiText.T("OptionsTab_PendingDelete", after);
-            return after == Display ? string.Empty : after;
-        }
-    }
+    /// <summary>이 줄의 값 키가 지워지거나, (지금 있는) 키가 모두 지워질 예정이다.</summary>
+    public bool IsDeleted => _config.DeletedKeys.Contains(Option.Key)
+                             || Option.KeysForPending.Where(_config.Current.ContainsKey).ToList() is { Count: > 0 } present
+                             && present.All(_config.DeletedKeys.Contains);
+
+    /// <summary>대기 중 값 — 삭제 예정이면 "삭제 예정(기본값)" 을, 아니면 반영 후 모습을 보인다.</summary>
+    public string PendingText => !HasPending ? string.Empty
+        : IsDeleted ? UiText.T("OptionsTab_PendingDelete", After)
+        : After == Display ? string.Empty
+        : After;
 
     /// <summary>값 하나를 목록에 보이는 글로 — 바꾸기 전 확인 창에 쓴다.</summary>
     public static string TextOf(GuestOption option, string raw)

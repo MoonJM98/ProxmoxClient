@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,12 +24,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 {
     /// <summary>rrd 그래프 재조회 최소 간격 — rrddata 는 60초 해상도라 1초마다 조회하면 낭비.</summary>
     private static readonly TimeSpan GraphRefreshInterval = TimeSpan.FromSeconds(30);
-
-    // 통합 그래프 시리즈 색 — 왼쪽 축(%) 파랑·초록, 오른쪽 축(초당 바이트) 주황·보라 (WPF 와 같다)
-    private static readonly Color CpuSeriesColor = Color.FromRgb(0x4F, 0x8C, 0xFF);
-    private static readonly Color MemorySeriesColor = Color.FromRgb(0x3F, 0xB9, 0x6E);
-    private static readonly Color NetworkSeriesColor = Color.FromRgb(0xF0, 0x9A, 0x3E);
-    private static readonly Color DiskIoSeriesColor = Color.FromRgb(0xB0, 0x7C, 0xF0);
 
     private readonly AppSettingsStore _settingsStore = new();
     private readonly DispatcherTimer _timer;

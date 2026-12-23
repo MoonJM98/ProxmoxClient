@@ -247,6 +247,14 @@
         <Setter Property="Padding" Value="8,2" />
         <Setter Property="CornerRadius" Value="4" />
     </Style>
+    <Style Selector="ComboBox:focus-within /template/ Border#Background, ComboBox:pointerover /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
+        <Setter Property="Background" Value="{StaticResource BrushControl}" />
+    </Style>
+    <!-- 적을 수도 있는 칸 — 안의 글자 칸이 바깥 테두리를 덮지 않게 -->
+    <Style Selector="ComboBox /template/ TextBox:focus /template/ Border#PART_BorderElement, ComboBox /template/ TextBox:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
 
     <!-- ===================================================================== 목록 -->
     <Style Selector="ListBox">

@@ -11,14 +11,6 @@ namespace ProxmoxClient.Presentation.Guest;
 /// </summary>
 internal static class GuestAgentActions
 {
-    private static readonly IReadOnlyList<TableColumn> InterfaceColumns =
-    [
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 90 },
-        new() { Key = "hwaddr", HeaderKey = "GuestAgent_Mac", Width = 140 },
-        new() { Key = "inet", HeaderKey = "GuestAgent_Ipv4", Width = 150 },
-        new() { Key = "inet6", HeaderKey = "GuestAgent_Ipv6", Width = 0 }
-    ];
-
     /// <summary>서버가 받는 게스트 암호 최소 길이.</summary>
     private const int MinPasswordLength = 5;
 
@@ -32,10 +24,7 @@ internal static class GuestAgentActions
                 {
                     LabelKey = "GuestAgent_CtNetwork", IconKey = "IconSwitch",
                     Requires = api.Guests.Feature(nameof(GuestsApi.CtInterfacesAsync)),
-                    Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                        UiText.T("GuestAgent_CtNetworkTitle", guest.VmId),
-                        new TableSpec(() => api.Guests.CtInterfacesAsync(guest.Node, guest.VmId), InterfaceColumns,
-                            "GuestAgent_CtNetworkHint")))
+                    Run = (_, owner) => Task.FromResult(GuestNetworkView.Show(api, guest, owner))
                 }
             ];
 

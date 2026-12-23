@@ -7,6 +7,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
+using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Create;
@@ -22,9 +23,15 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
 {
     public WizardView Window { get; } = view;
 
-    private bool Skip(bool advanced)
+    /// <summary>고급이라 그리지 않은 칸에 고칠 것이 있다.</summary>
+    public bool HidesProblem { get; private set; }
+
+    private bool Skip(bool advanced, Func<string?>? check = null)
     {
-        return advanced && !showAdvanced;
+        if (!advanced || showAdvanced) return false;
+
+        HidesProblem |= check?.Invoke() is not null;
+        return true;
     }
 
     private HardwareInput.Row Row(string labelKey, Control input, string? hint)
@@ -78,14 +85,14 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
     public void Text(string labelKey, Func<string> get, Action<string> set, string? hint = null, bool advanced = false,
         Func<string?>? check = null)
     {
-        if (!Skip(advanced)) Input(labelKey, new TextBox(), get, set, hint, check);
+        if (!Skip(advanced, check)) Input(labelKey, new TextBox(), get, set, hint, check);
     }
 
     /// <summary>숫자 칸 — 다른 글자는 들어가지 않고 휴대폰에는 숫자 키보드가 뜬다.</summary>
     public void Number(string labelKey, Func<string> get, Action<string> set, string? hint = null, bool advanced = false,
         Func<string?>? check = null, bool decimals = false)
     {
-        if (!Skip(advanced)) Input(labelKey, HardwareInput.Numeric(decimals), get, set, hint, check);
+        if (!Skip(advanced, check)) Input(labelKey, HardwareInput.Numeric(decimals), get, set, hint, check);
     }
 
     public void Password(string labelKey, Func<string> get, Action<string> set, Func<string?>? check = null)
@@ -134,6 +141,25 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
             if (rebuild) Window.Rebuild();
         };
         Row(labelKey, combo, hint);
+    }
+
+    /// <summary>태그 — 옵션의 태그 편집과 같은 칸(있는 태그는 고르고 없는 태그는 적는다). 고급에 둔다.</summary>
+    public void Tags(Func<string> get, Action<string> set)
+    {
+        if (Skip(advanced: true, () => WizardChecks.Tags(get()))) return;
+
+        var editor = OptionEditors.Tags("tags");
+        List<FormInput> inputs = [];
+        IReadOnlyDictionary<string, string> Values() => inputs.ToDictionary(input => input.Field.Key, input => input.Value);
+        inputs = editor.Fields(get(), new Dictionary<string, string>()).Select(field => new FormInput(field, Values)).ToList();
+        foreach (var input in inputs)
+        {
+            input.Margin = new Thickness(0, 0, 0, 10);
+            input.Changed += () => Set(get, set, editor.Build(Values(), string.Empty)["tags"].Replace(";", ", "));
+            panel.Children.Add(input);
+        }
+
+        if (showProblems) inputs[0].Problem = WizardChecks.Tags(get()); // 다시 그리면 적었던 태그도 고른 것으로 나온다
     }
 
     /// <summary>ISO·CT 템플릿 고르기 — 없으면 이 자리에서 노드의 저장소로 받거나 올린다(저장소 화면과 같은 작업).</summary>

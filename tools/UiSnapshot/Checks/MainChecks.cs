@@ -145,8 +145,8 @@ public static class MainChecks
 
         _main.SelectedGuest = _main.Guests.First(g => g.VmId == 100);
         _c.Check("다른 게스트로 바꾸면", "읽을 때까지 앞 게스트의 IP·메모·그래프가 남지 않음",
-            $"{_main.GuestAddressText} · 메모 '{_main.GuestNoteLine}' · 그래프 {_main.GuestGraphSeries is not null}",
-            _main is { HasGuestAddress: false, HasGuestNote: false, GuestGraphSeries: null });
+            $"{_main.GuestAddressText} · 메모 '{_main.GuestNoteLine}' · 그래프 {_main.GuestUsage is not null}",
+            _main is { HasGuestAddress: false, HasGuestNote: false, GuestUsage: null });
         ClickRow(101);
         _c.WaitFor(() => _main is { HasGuestAddress: true, HasGuestNote: true });
 
@@ -600,8 +600,8 @@ public static class MainChecks
         _c.Pump(300);
         _c.Shot("main-node-offline");
         _c.Check("꺼진 노드 문제", "노드 탭의 pve3 · [깨우기] · 앞 노드의 그래프는 없음",
-            $"탭 {_main.NavIndex} · {_main.SelectedNode?.Node} · 깨우기 {_main.ShowWakeButton} · 그래프 {_main.NodeGraphSeries is not null}",
-            _main is { NavIndex: 1, SelectedNode.Node: "pve3", ShowWakeButton: true, NodeGraphSeries: null });
+            $"탭 {_main.NavIndex} · {_main.SelectedNode?.Node} · 깨우기 {_main.ShowWakeButton} · 그래프 {_main.NodeUsage is not null}",
+            _main is { NavIndex: 1, SelectedNode.Node: "pve3", ShowWakeButton: true, NodeUsage: null });
 
         _c.Fake("wake_fail=1");
         Click(TextButton("NodeWake_Button"));

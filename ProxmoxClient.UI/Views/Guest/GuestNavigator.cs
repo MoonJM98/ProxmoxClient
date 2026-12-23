@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
@@ -20,6 +21,9 @@ namespace ProxmoxClient.UI.Views.Guest;
 /// </summary>
 public static class GuestNavigator
 {
+    /// <summary>보이는 화면을 저절로 다시 읽는 간격 — 다른 곳에서 바꾼 것과, 재부팅해 적용된 것이 보이게.</summary>
+    internal static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(PlatformInfo.IsDesktop ? 5 : 10);
+
     public static NavWindow Create(ServerSession session, PveResource guest, string? initialTabId = null)
     {
         var window = new NavWindow(
@@ -88,19 +92,18 @@ public static class GuestNavigator
         return tabId switch
         {
             "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions),
-                permissions.CanConfigure ? GuestOptionsTab(api, guest, GuestOptions.All) : null),
+                permissions.CanConfigure ? GuestOptionsTab(session, guest, GuestOptions.All) : null),
             "console" => new ConsoleTab(session, guest),
-            // 웹 UI 처럼 간편(HardwareTab) · 목록(HardwareView) 두 칸
-            "hardware" => HardwareSubTabs.For(session, guest),
+            "hardware" => new HardwareSubTabs(session, guest),
             "network" => CtNetwork.Create(api, guest),
-            "dns" => GuestOptionsTab(api, guest, GuestOptions.CtDns),
-            "cloudinit" => CloudInitTab(api, guest),
-            "options" => GuestOptionsTab(api, guest, GuestOptions.All),
+            "dns" => GuestOptionsTab(session, guest, GuestOptions.CtDns),
+            "cloudinit" => CloudInitTab(session, guest),
+            "options" => GuestOptionsTab(session, guest, GuestOptions.All),
             "tasks" => Tasks(session, guest),
             "monitor" => new MonitorTab(api, guest),
             "backup" => Backups(session, guest),
             "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, guest.Node, guest.VmId, canEdit: true)),
-            "snapshots" => new SnapshotsTab(api, guest),
+            "snapshots" => Snapshots(session, guest),
             "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure),
             "permissions" => PermissionsTab(api, guest, permissions),
             _ => throw new ArgumentOutOfRangeException(nameof(tabId), tabId, "알 수 없는 게스트 탭")
@@ -110,6 +113,13 @@ public static class GuestNavigator
     private static BackupView Backups(ServerSession session, PveResource guest)
     {
         var view = new BackupView(session.Api, guest, session.Permissions.CanAllocate);
+        GuestTasks.Watch(view, session.Tasks, guest, view.OnTaskChanged);
+        return view;
+    }
+
+    private static SnapshotsTab Snapshots(ServerSession session, PveResource guest)
+    {
+        var view = new SnapshotsTab(session.Api, guest);
         GuestTasks.Watch(view, session.Tasks, guest, view.OnTaskChanged);
         return view;
     }
@@ -135,35 +145,56 @@ public static class GuestNavigator
             permissions.Has("Permissions.Modify") ? AccessActions.Acl(api, path) : null);
     }
 
+    /// <summary>태그 편집 창 — 옵션 화면을 열지 않고 그 자리에서 고친다. 취소하면 null.</summary>
+    public static async Task<string?> EditTagsAsync(ServerSession session, PveResource guest)
+    {
+        await GuestTags.LoadAsync(session.Api);
+        return await GuestOptionsTab(session, guest, GuestOptions.All).EditAsync("tags");
+    }
+
     /// <summary>
     ///     게스트 설정을 읽고 쓰는 옵션 화면 — 이 게스트에 해당하는 항목만 넘긴다.
     ///     웹 UI 처럼 …/pending 으로 읽어 재시작 후 적용될 값을 따로 보여 주고, 되돌리기(revert)를 할 수 있다.
     /// </summary>
-    private static OptionsTab GuestOptionsTab(ProxmoxApiClient api, PveResource guest,
+    private static OptionsTab GuestOptionsTab(ServerSession session, PveResource guest,
         IReadOnlyList<GuestOption> options, IReadOnlyList<TableAction>? extraActions = null)
     {
+        var api = session.Api;
         // 서버 버전이 모르는 설정(예: 8.0 전의 ciupgrade)은 옵션 목록이 저장 요청(target)을 보고 뺀다
         // 노드는 그때그때 읽는다 — 이 화면을 연 채로 다른 노드로 이전할 수 있다
         var kind = guest.Kind;
         var vmid = guest.VmId;
-        return new OptionsTab(
+        var tab = new OptionsTab(
             options.Where(o => o.AppliesTo(kind)).ToList(),
             () => api.GetGuestPendingAsync(guest.Node, kind, vmid),
             changes => api.UpdateGuestConfigAsync(guest.Node, kind, vmid, FormHelpers.UpdateForm(changes)),
             keys => api.RevertGuestPendingAsync(guest.Node, kind, vmid, keys),
             extraActions,
-            api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)));
+            api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)), RefreshEvery);
+        tab.ChooseFrom("vmstatestorage", async () =>
+            [("", "VmState_Auto"), .. PlaceChoices.ForNewVolume(await StorageInfo.LoadAsync(api, guest.Node, "vm-state"))]);
+        GuestTasks.Watch(tab, session.Tasks, guest, task =>
+        {
+            if (!task.IsRunning) _ = tab.RefreshAsync();
+        });
+        return tab;
     }
 
     /// <summary>
     ///     Cloud-Init 탭 — 웹 UI 처럼 Cloud-Init 드라이브(ide/sata/scsi N = …:cloudinit)가 있어야 고칠 수 있다.
     ///     없으면 목록을 흐리게 두고 하드웨어에서 드라이브를 추가하라고 알린다.
     /// </summary>
-    private static OptionsTab CloudInitTab(ProxmoxApiClient api, PveResource guest)
+    private static OptionsTab CloudInitTab(ServerSession session, PveResource guest)
     {
-        var tab = GuestOptionsTab(api, guest, CloudInitOptions.All,
+        var api = session.Api;
+        var tab = GuestOptionsTab(session, guest, CloudInitOptions.All,
             [RegenerateCloudInit(api, guest), ..CloudInitViews.Actions(api, guest)]);
-        tab.LockedReason = config => HasCloudInitDrive(config) ? null : Loc.T("CloudInit_NoDrive");
+        tab.LockWhen(config => HasCloudInitDrive(config) ? null : Loc.T("CloudInit_NoDrive"), session.Permissions.CanConfigure
+            ? new TableAction
+            {
+                LabelKey = "Gs_AddCloudInitDrive", IconKey = "IconPlus", Run = (_, _) => HardwareView.AddCloudInitDriveAsync(session, guest)
+            }
+            : null);
         return tab;
     }
 

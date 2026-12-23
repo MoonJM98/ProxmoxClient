@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Gs_AgentSyncTime" xml:space="preserve">
+    <value>재개·스냅숏·되돌리기·이전 뒤 게스트 시각 맞추기</value>
+  </data>
+  <data name="Gs_AgentSyncTimeHint" xml:space="preserve">
+    <value>VM 이 멈춰 있던 동안 뒤처진 게스트 시계를 노드 시각으로 바로 맞춥니다.</value>
+  </data>
+  <data name="Gs_AgentTrim" xml:space="preserve">
+    <value>옮긴 뒤 TRIM</value>
+  </data>
+  <data name="Gs_AgentNoFreeze" xml:space="preserve">
+    <value>동결 안 함</value>
+  </data>
+  <data name="Gs_AgentSync" xml:space="preserve">
+    <value>시각 맞추기</value>
+  </data>
+  <data name="Gs_PickAboveFirst" xml:space="preserve">
+    <value>위 칸을 먼저 고르세요</value>
+  </data>
+  <data name="Gs_GuestChoice" xml:space="preserve">
+    <value>{0} · {1} · {2}</value>
+  </data>
+  <data name="Gs_TargetSlot" xml:space="preserve">
+    <value>연결할 자리</value>
+  </data>
+  <data name="Gs_TargetSlotHint" xml:space="preserve">
+    <value>대상 게스트에서 비어 있는 자리만 보입니다.</value>
+  </data>
+  <data name="Gs_SlotUnused" xml:space="preserve">
+    <value>{0} (연결하지 않고 넘기기)</value>
+  </data>
+  <data name="Gs_ReassignSummary" xml:space="preserve">
+    <value>{0} ({1}) 디스크를 {2} 에서 {3} 의 {4} 로 넘깁니다.</value>
+  </data>
+  <data name="Gs_CtCoresHint" xml:space="preserve">
+    <value>비우면 이 노드의 모든 코어({0}개)를 씁니다. 더 크게 적어도 {0}개까지만 씁니다.</value>
+  </data>
+  <data name="Gs_AfterRestart" xml:space="preserve">
+    <value>재시작 후: {0}</value>
+  </data>
+  <data name="Gs_Gone" xml:space="preserve">
+    <value>제거됨</value>
+  </data>
+  <data name="Gs_DefaultOf" xml:space="preserve">
+    <value>기본값({0})</value>
+  </data>
+  <data name="Gs_GraphUsed" xml:space="preserve">
+    <value>사용</value>
+  </data>
+  <data name="Gs_GraphTotal" xml:space="preserve">
+    <value>전체</value>
+  </data>
+  <data name="Gs_GraphReceived" xml:space="preserve">
+    <value>받기</value>
+  </data>
+  <data name="Gs_GraphSent" xml:space="preserve">
+    <value>보내기</value>
+  </data>
+  <data name="Gs_GraphRead" xml:space="preserve">
+    <value>읽기</value>
+  </data>
+  <data name="Gs_GraphWritten" xml:space="preserve">
+    <value>쓰기</value>
+  </data>
+  <data name="Gs_AgentOff" xml:space="preserve">
+    <value>에이전트 꺼짐</value>
+  </data>
+  <data name="Gs_AgentOffHint" xml:space="preserve">
+    <value>게스트 에이전트가 꺼져 있어 IP를 알 수 없습니다. 옵션에서 켠 뒤 재부팅하세요.</value>
+  </data>
+  <data name="Gs_AgentPending" xml:space="preserve">
+    <value>재부팅 필요</value>
+  </data>
+  <data name="Gs_AgentPendingHint" xml:space="preserve">
+    <value>게스트 에이전트를 켰습니다. 재부팅하면 적용됩니다.</value>
+  </data>
+  <data name="Gs_AgentSilent" xml:space="preserve">
+    <value>에이전트 응답 없음</value>
+  </data>
+  <data name="Gs_AgentSilentHint" xml:space="preserve">
+    <value>게스트 에이전트가 응답하지 않습니다. 게스트 안에 qemu-guest-agent를 설치하고 실행하세요.</value>
+  </data>
+  <data name="Gs_NoAddress" xml:space="preserve">
+    <value>주소 없음</value>
+  </data>
+  <data name="Gs_NetworkRefused" xml:space="preserve">
+    <value>읽지 못함</value>
+  </data>
+  <data name="Gs_VmNetworkTitle" xml:space="preserve">
+    <value>VM {0} 네트워크</value>
+  </data>
+  <data name="Gs_NetworkDetails" xml:space="preserve">
+    <value>자세히</value>
+  </data>
+  <data name="Gs_TurnAgentOn" xml:space="preserve">
+    <value>에이전트 켜기</value>
+  </data>
+  <data name="Gs_Ip" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="Gs_AddCloudInitDrive" xml:space="preserve">
+    <value>Cloud-Init 드라이브 추가</value>
+  </data>
+  <data name="Gs_MdevFree" xml:space="preserve">
+    <value>{0}개 남음</value>
+  </data>
+  <data name="Gs_NoSnapshot" xml:space="preserve">
+    <value>디스크나 장치가 스냅숏을 지원하지 않아 새로 만들 수 없습니다.</value>
+  </data>
+  <data name="Gs_SnapshotRam" xml:space="preserve">
+    <value>메모리 내용(약 {0})도 저장해 시간과 공간이 더 듭니다.</value>
+  </data>
+  <data name="Gs_SnapshotFiles" xml:space="preserve">
+    <value>쓰던 파일이 어긋날 수 있습니다</value>
+  </data>
+  <data name="Gs_SnapshotFilesHint" xml:space="preserve">
+    <value>메모리를 포함하거나 게스트 에이전트를 켜세요.</value>
+  </data>
+  <data name="Gs_CtNetHint" xml:space="preserve">
+    <value>켜져 있으면 지금 쓰는 IP 주소를 보입니다. 두 번 누르거나 편집으로 고칩니다.</value>
+  </data>
+  <data name="Gs_CtNetHint_Mobile" xml:space="preserve">
+    <value>켜져 있으면 지금 쓰는 IP 주소를 보입니다. 눌러서 고칩니다.</value>
+  </data>
+  <data name="Gs_CloudInitIpHint" xml:space="preserve">
+    <value>예: {0} - IPv4·IPv6 모두 비우면 DHCP</value>
+  </data>
+  <data name="Gs_GatewayNeedsIp" xml:space="preserve">
+    <value>게이트웨이를 쓰려면 같은 종류의 IP 주소도 적으세요.</value>
+  </data>
+  <data name="Gs_AddressNow" xml:space="preserve">
+    <value>{0} (지금은 {1})</value>
+  </data>
+  <data name="Gs_FormatSnapshots" xml:space="preserve">
+    <value>{0} (스냅숏 가능)</value>
+  </data>
+  <data name="Gs_StorageSkipped" xml:space="preserve">
+    <value>새 볼륨을 만들 수 없는 저장소는 뺐습니다: {0}</value>
+  </data>
+  <data name="Gs_ExistingVolume" xml:space="preserve">
+    <value>붙일 볼륨</value>
+  </data>
+  <data name="Gs_ExistingVolumeHint" xml:space="preserve">
+    <value>이 저장소에는 새 볼륨을 만들 수 없어, 있는 볼륨을 붙입니다.</value>
+  </data>
+  <data name="Gs_TotalCores" xml:space="preserve">
+    <value>총 {0}코어</value>
+  </data>
+  <data name="Gs_MonitorConfirm" xml:space="preserve">
+    <value>{0} 에서 이 명령을 실행합니다.
+
+{1}</value>
+  </data>
+  <data name="Gs_MonitorStops" xml:space="preserve">
+    <value>VM 이 꺼지거나 다시 시작됩니다. 저장하지 않은 작업은 사라질 수 있습니다.</value>
+  </data>
+  <data name="Gs_MonitorHistory" xml:space="preserve">
+    <value>위·아래 화살표로 이전 명령을 불러옵니다.</value>
+  </data>
+</root>

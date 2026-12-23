@@ -9,7 +9,7 @@ def next_vmid(m, query, body):
 
 _ALL_NETWORK = [
     {'iface': 'vmbr0', 'type': 'bridge', 'active': 1, 'address': '192.168.10.10/24'},
-    {'iface': 'vmbr1', 'type': 'bridge', 'active': 1, 'bridge_ports': 'eno2'},
+    {'iface': 'vmbr1', 'type': 'bridge', 'comments': '사무실망\n2층\n', 'bridge_ports': 'eno2'},
     {'iface': 'eno1', 'type': 'eth', 'active': 1},
 ]
 

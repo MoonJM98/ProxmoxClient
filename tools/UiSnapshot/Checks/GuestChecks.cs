@@ -64,6 +64,7 @@ public static class GuestChecks
     private static async Task SettingsAsync(CheckContext c)
     {
         await OpenAsync(c, 100, "hardware");
+        Click(c, "GuestHardware_Quick");
         c.WaitFor(() => Notice(c).Length > 0);
         c.Shot("settings-waiting");
         c.Check("대기 중인 값", "지금 값 → 새 값으로 알림", Notice(c), Notice(c).Contains("4096 → 8192"));

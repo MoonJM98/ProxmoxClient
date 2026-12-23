@@ -19,13 +19,15 @@ internal static class DiskEditors
         return values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
     }
 
-    /// <summary>담을 저장소 — 웹 UI 처럼 첫 저장소를 골라 둔다.</summary>
+    /// <summary>새 볼륨을 담을 저장소 — 웹 UI 처럼 첫 저장소를 골라 둔다.</summary>
     private static FormField StorageField(string labelKey, IReadOnlyList<StorageInfo> storages, string? hint = null)
     {
+        var choices = PlaceChoices.ForNewVolume(storages);
         return new FormField
         {
-            Key = "storage", LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = PlaceChoices.Of(storages),
-            Initial = storages.FirstOrDefault()?.Id ?? string.Empty, Required = true, Hint = hint
+            Key = "storage", LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = choices,
+            Initial = choices.FirstOrDefault().Value ?? string.Empty, Required = true,
+            Hint = PlaceChoices.NewVolumeHint(storages, hint)
         };
     }
 
@@ -42,29 +44,38 @@ internal static class DiskEditors
         };
     }
 
-    private static FormField FormatField()
+    /// <summary>디스크 형식 — 고른 저장소가 받는 것만. 옮길 때는 지금 형식(<paramref name="current" />)을 먼저 둔다.</summary>
+    internal static FormField FormatField(IReadOnlyList<StorageInfo> storages, string? current = null)
     {
         return new FormField
         {
-            Key = "format", LabelKey = "HwEd_Format", Kind = FormFieldKind.Choice, Advanced = true,
-            Choices = [("", "HwEd_FormatAuto"), ("raw", "raw"), ("qcow2", "qcow2"), ("vmdk", "vmdk")],
-            Hint = UiText.T("HwEd_FormatHint")
+            Key = "format", LabelKey = "HwEd_Format", Kind = FormFieldKind.Choice, Advanced = current is null,
+            VisibleWhen = values => !IsExistingOnly(storages, values),
+            ChoicesFrom = new ChoiceSource("storage",
+                id => Task.FromResult(storages.First(s => s.Id == id).FormatChoices(current)))
         };
     }
 
-    /// <summary>형식을 고르지 않으면 웹 UI 처럼 qcow2 를 지원하는 저장소에서 qcow2 를 쓴다(그 밖은 저장소 기본).</summary>
-    private static string ResolveFormat(IReadOnlyList<StorageInfo> storages, string storage, string chosen)
+    private static string FormatToSend(IReadOnlyList<StorageInfo> storages, IReadOnlyDictionary<string, string> values)
     {
-        if (chosen.Length > 0) return chosen;
-        return storages.FirstOrDefault(s => s.Id == storage) is { SupportsQcow2: true } ? "qcow2" : string.Empty;
+        return storages.First(s => s.Id == V(values, "storage")).FormatToSend(V(values, "format"));
+    }
+
+    private static bool IsExistingOnly(IReadOnlyList<StorageInfo> storages, IReadOnlyDictionary<string, string> values)
+    {
+        return storages.Any(s => s.IsExistingOnly && s.Id == V(values, "storage"));
     }
 
     // ------------------------------------------------------------ 하드 디스크
 
-    /// <summary>새 하드 디스크 — 저장소:크기(GiB), 예: scsi1=local-lvm:32,iothread=on</summary>
+    /// <summary>
+    ///     새 하드 디스크 — 저장소:크기(GiB), 예: scsi1=local-lvm:32,iothread=on
+    ///     새 볼륨을 만들지 못하는 저장소(iSCSI)를 고르면 크기 대신 그 저장소에 있는 볼륨을 고른다.
+    /// </summary>
     public static async Task<HardwareEdit> CreateDiskAsync(HardwareContext ctx)
     {
         var storages = await ctx.StoragesAsync("images");
+        var existing = storages.Where(s => s.IsExistingOnly).ToList();
         var preferredBus = DiskOptions.PreferredBus(ctx);
         return new HardwareEdit
         {
@@ -73,25 +84,40 @@ internal static class DiskEditors
             Fields =
             [
                 SlotField(ctx, DiskBuses, $"{preferredBus}0"),
-                StorageField("Table_Storage", storages),
                 new FormField
                 {
-                    Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultSizeGib, Required = true
+                    Key = "storage", LabelKey = "Table_Storage", Kind = FormFieldKind.Choice, Required = true,
+                    Choices = PlaceChoices.Of(storages), Initial = storages.Except(existing).FirstOrDefault()?.Id ?? string.Empty
                 },
-                FormatField(),
+                new FormField
+                {
+                    Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultSizeGib, Required = true,
+                    Check = size => ValidSize(size) ? null : UiText.T("HwEd_DiskSizeRange"),
+                    VisibleWhen = values => !IsExistingOnly(storages, values)
+                },
+                .. existing.Count > 0 ? [ExistingVolumeField(ctx, existing)] : Array.Empty<FormField>(),
+                FormatField(storages),
                 .. DiskOptions.Fields(PropertyString.Empty, preferredBus, isCreate: true, ctx.Get("scsihw"))
             ],
-            Validate = values => ValidSize(V(values, "size"))
-                ? DiskOptions.Validate(values)
-                : UiText.T("HwEd_DiskSizeRange"),
             Build = values =>
             {
                 var slot = V(values, "slot");
-                var storage = V(values, "storage");
-                var drive = PropertyString.Parse($"{storage}:{V(values, "size")}", "file")
-                    .With("format", ResolveFormat(storages, storage, V(values, "format")));
+                var file = IsExistingOnly(storages, values) ? V(values, "volume") : $"{V(values, "storage")}:{V(values, "size")}";
+                var drive = PropertyString.Parse(file, "file").With("format", FormatToSend(storages, values));
                 return One(slot, DiskOptions.Apply(drive, values, DiskOptions.BusOf(slot)).Format("file"));
             }
+        };
+    }
+
+    private static FormField ExistingVolumeField(HardwareContext ctx, IReadOnlyList<StorageInfo> storages)
+    {
+        return new FormField
+        {
+            Key = "volume", LabelKey = "Gs_ExistingVolume", Kind = FormFieldKind.Choice, Required = true,
+            Hint = UiText.T("Gs_ExistingVolumeHint"), VisibleWhen = values => IsExistingOnly(storages, values),
+            ChoicesFrom = new ChoiceSource("storage", async id => storages.All(s => s.Id != id) ? []
+                : (await ctx.Api.GetStorageContentAsync(ctx.Guest.Node, id, "images"))
+                    .Select(f => (f.Volid, $"{f.Volid} · {TableFormats.BytesText(f.SizeBytes)}")).ToList(), PickFirst: false)
         };
     }
 
@@ -111,7 +137,6 @@ internal static class DiskEditors
             Title = UiText.T("HwEd_EditDisk", key, drive.Get("file")),
             Background = true,
             Fields = DiskOptions.Fields(drive, bus, isCreate: false, ctx.Get("scsihw")),
-            Validate = DiskOptions.Validate,
             Build = values => One(key, DiskOptions.Apply(drive, values, bus).Format("file"))
         };
     }
@@ -133,7 +158,6 @@ internal static class DiskEditors
                 SlotField(ctx, DiskBuses, $"{preferredBus}0"),
                 .. DiskOptions.Fields(PropertyString.Empty, preferredBus, isCreate: true, ctx.Get("scsihw"))
             ],
-            Validate = DiskOptions.Validate,
             Build = values =>
             {
                 var slot = V(values, "slot");
@@ -162,17 +186,15 @@ internal static class DiskEditors
                 new FormField { Key = "source", LabelKey = "HwEd_ImportImage", Kind = FormFieldKind.Choice,
                     Choices = images, Required = true, Hint = images.Count == 0 ? UiText.T("HwEd_NoImportImages") : null },
                 StorageField("HwEd_TargetStorage", targets),
-                FormatField(),
+                FormatField(targets),
                 .. DiskOptions.Fields(PropertyString.Empty, preferredBus, isCreate: true, ctx.Get("scsihw"))
             ],
-            Validate = DiskOptions.Validate,
             Build = values =>
             {
                 var slot = V(values, "slot");
-                var storage = V(values, "storage");
-                var drive = PropertyString.Parse($"{storage}:0", "file")
+                var drive = PropertyString.Parse($"{V(values, "storage")}:0", "file")
                     .With("import-from", V(values, "source"))
-                    .With("format", ResolveFormat(targets, storage, V(values, "format")));
+                    .With("format", FormatToSend(targets, values));
                 return One(slot, DiskOptions.Apply(drive, values, DiskOptions.BusOf(slot)).Format("file"));
             }
         };
@@ -181,7 +203,8 @@ internal static class DiskEditors
     // ------------------------------------------------------------ CD/DVD
 
     /// <summary>
-    ///     CD/DVD — ISO 이미지 / 실제 드라이브 / 미디어 없음. 새로 만들면 ide2(비었으면)에.
+    ///     CD/DVD — ISO 이미지 / 실제 드라이브 / 미디어 없음. 새로 만들면 ide2(비었으면)에. 빈 드라이브를 여는 것은 넣기 위해서라
+    ///     ISO 를 고르는 것부터 보인다.
     ///     편집할 때 media 외의 원래 키(size 등)는 뒤에 그대로 둔다. 예: ide2=local:iso/debian.iso,media=cdrom
     /// </summary>
     public static async Task<HardwareEdit> CdromAsync(HardwareContext ctx, string? key)
@@ -189,29 +212,25 @@ internal static class DiskEditors
         var isos = await ctx.IsoChoicesAsync();
         var drive = key is null ? PropertyString.Empty : PropertyString.Parse(ctx.Get(key), "file");
         var file = drive.Get("file");
-        var media = file switch { "cdrom" => "cdrom", "none" or "" when key is not null => "none", _ => "iso" };
+        var iso = file is "cdrom" or "none" ? string.Empty : file;
         var fields = new List<FormField>();
         if (key is null) fields.Add(SlotField(ctx, CdBuses, "ide2"));
         fields.Add(new FormField
         {
-            Key = "media", LabelKey = "HwEd_CdMedia", Kind = FormFieldKind.Choice, Initial = media,
+            Key = "media", LabelKey = "HwEd_CdMedia", Kind = FormFieldKind.Choice, Initial = file == "cdrom" ? "cdrom" : "iso",
             Choices = [("iso", "HwEd_CdIso"), ("cdrom", "HwEd_CdPhysical"), ("none", "HwEd_CdNone")]
         });
         fields.Add(new FormField
         {
-            Key = "iso", LabelKey = "DeviceTable_Iso", Kind = FormFieldKind.Choice,
-            Choices = [.. isos, .. media == "iso" && file.Length > 0 && isos.All(i => i.Value != file) ? [(file, file)]
-                : Array.Empty<(string, string)>()],
-            Initial = media == "iso" ? file : string.Empty
+            Key = "iso", LabelKey = "DeviceTable_Iso", Kind = FormFieldKind.Choice, Required = true,
+            Choices = [.. isos, .. iso.Length > 0 && isos.All(i => i.Value != iso) ? [(iso, iso)] : Array.Empty<(string, string)>()],
+            Initial = iso, VisibleWhen = values => V(values, "media") == "iso"
         });
         return new HardwareEdit
         {
             Title = key is null ? UiText.T("HwAdd_Cdrom") : UiText.T("Hw_Cdrom", key),
             Background = true,
             Fields = fields,
-            Validate = values => V(values, "media") == "iso" && V(values, "iso").Length == 0
-                ? UiText.T("HwEd_CdPickIso")
-                : null,
             Build = values =>
             {
                 var target = key ?? V(values, "slot");
@@ -238,18 +257,13 @@ internal static class DiskEditors
             [
                 StorageField("HwEd_EfiStorage", storages,
                     ctx.Get("bios") == "ovmf" ? null : UiText.T("HwEd_EfiNeedsOvmf")),
-                FormatField(),
+                FormatField(storages),
                 new FormField { Key = "keys", LabelKey = "HwEd_PreEnroll", Kind = FormFieldKind.Bool, Initial = "1",
                     Hint = UiText.T("HwEd_PreEnrollHint") }
             ],
-            Build = values =>
-            {
-                var storage = V(values, "storage");
-                var drive = PropertyString.Parse($"{storage}:1", "file").With("efitype", "4m")
-                    .With("pre-enrolled-keys", V(values, "keys") == "1" ? "1" : null)
-                    .With("format", ResolveFormat(storages, storage, V(values, "format")));
-                return One("efidisk0", drive.Format("file"));
-            }
+            Build = values => One("efidisk0", PropertyString.Parse($"{V(values, "storage")}:1", "file").With("efitype", "4m")
+                .With("pre-enrolled-keys", V(values, "keys") == "1" ? "1" : null)
+                .With("format", FormatToSend(storages, values)).Format("file"))
         };
     }
 
@@ -281,15 +295,10 @@ internal static class DiskEditors
             [
                 SlotField(ctx, CdBuses, "ide2"),
                 StorageField("Table_Storage", storages),
-                FormatField()
+                FormatField(storages)
             ],
-            Build = values =>
-            {
-                var storage = V(values, "storage");
-                var drive = PropertyString.Parse($"{storage}:cloudinit", "file")
-                    .With("format", ResolveFormat(storages, storage, V(values, "format")));
-                return One(V(values, "slot"), drive.Format("file"));
-            }
+            Build = values => One(V(values, "slot"), PropertyString.Parse($"{V(values, "storage")}:cloudinit", "file")
+                .With("format", FormatToSend(storages, values)).Format("file"))
         };
     }
 

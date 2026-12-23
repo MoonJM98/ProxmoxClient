@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+using ProxmoxClient.Presentation.Create;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
 
@@ -81,27 +83,46 @@ internal static partial class OptionEditors
     {
         return new OptionEditor
         {
-            Fields = (raw, _) =>
-            {
-                var p = PropertyString.Parse(raw);
-                var v4 = p.Get("ip") == "dhcp" ? "dhcp" : "static";
-                var ip6 = p.Get("ip6");
-                var v6 = ip6 is "dhcp" or "auto" ? ip6 : "static";
-                return
-                [
-                    new FormField { Key = "v4", LabelKey = "IpConfig_V4Mode", Kind = FormFieldKind.Choice,
-                        Choices = [("static", "IpConfig_Static"), ("dhcp", "DHCP")], Initial = v4 },
-                    new FormField { Key = "ip", LabelKey = "IpConfig_V4Cidr",
-                        Initial = v4 == "static" ? p.Get("ip") : "", Hint = UiText.T("IpConfig_StaticOnly") },
-                    new FormField { Key = "gw", LabelKey = "IpConfig_V4Gateway", Initial = p.Get("gw") },
-                    new FormField { Key = "v6", LabelKey = "IpConfig_V6Mode", Kind = FormFieldKind.Choice,
-                        Choices = [("static", "IpConfig_Static"), ("dhcp", "DHCP"), ("auto", "SLAAC")], Initial = v6 },
-                    new FormField { Key = "ip6", LabelKey = "IpConfig_V6Cidr",
-                        Initial = v6 == "static" ? p.Get("ip6") : "", Hint = UiText.T("IpConfig_StaticOnly") },
-                    new FormField { Key = "gw6", LabelKey = "IpConfig_V6Gateway", Initial = p.Get("gw6") }
-                ];
-            },
+            Fields = (raw, _) => IpFields(PropertyString.Parse(raw), "Gs_CloudInitIpHint"),
+            Validate = values => V(values, "gw").Length > 0 && V(values, "ip").Length == 0
+                                 || V(values, "gw6").Length > 0 && V(values, "ip6").Length == 0
+                ? UiText.T("Gs_GatewayNeedsIp")
+                : null,
             Build = (values, _) => One(key, FormatIpConfig(values))
+        };
+    }
+
+    /// <summary>IPv4·IPv6 칸 — 고정일 때만 주소와 게이트웨이를 적는다. CT 네트워크 창도 쓴다.</summary>
+    /// <param name="hintKey">주소 칸의 안내 — {0} 에 예가 들어간다.</param>
+    internal static IReadOnlyList<FormField> IpFields(PropertyString p, string hintKey)
+    {
+        return
+        [
+            Mode("v4", "IpConfig_V4Mode", "ip", [("static", "IpConfig_Static"), ("dhcp", "DHCP")]),
+            Address("v4", "ip", "IpConfig_V4Cidr", AddressFamily.InterNetwork),
+            Gateway("v4", "gw", "IpConfig_V4Gateway", AddressFamily.InterNetwork),
+            Mode("v6", "IpConfig_V6Mode", "ip6", [("static", "IpConfig_Static"), ("dhcp", "DHCP"), ("auto", "SLAAC")]),
+            Address("v6", "ip6", "IpConfig_V6Cidr", AddressFamily.InterNetworkV6),
+            Gateway("v6", "gw6", "IpConfig_V6Gateway", AddressFamily.InterNetworkV6)
+        ];
+
+        FormField Mode(string key, string labelKey, string ip, IReadOnlyList<(string Value, string Label)> modes) => new()
+        {
+            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = modes,
+            Initial = modes.Any(mode => mode.Value == p.Get(ip)) ? p.Get(ip) : "static"
+        };
+
+        FormField Address(string mode, string key, string labelKey, AddressFamily family) => new()
+        {
+            Key = key, LabelKey = labelKey, Initial = p.Get(key) is "dhcp" or "auto" ? "" : p.Get(key),
+            Hint = UiText.T(hintKey, WizardChecks.CidrExample(family)), VisibleWhen = values => V(values, mode) == "static",
+            Check = ip => ip == "manual" ? null : WizardChecks.Cidr(ip, family) // manual(게스트 안에서 직접 정함)은 서버가 받는다
+        };
+
+        FormField Gateway(string mode, string key, string labelKey, AddressFamily family) => new()
+        {
+            Key = key, LabelKey = labelKey, Initial = p.Get(key), VisibleWhen = values => V(values, mode) == "static",
+            Check = gateway => WizardChecks.Gateway(gateway, family)
         };
     }
 

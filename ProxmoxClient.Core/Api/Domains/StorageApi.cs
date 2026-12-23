@@ -70,12 +70,12 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ 노드별
 
-    /// <param name="content">images·rootdir·iso·vztmpl·backup … — 주면 그 내용을 담을 수 있는 켜진 저장소만.</param>
+    /// <param name="content">images·rootdir·iso·vztmpl·backup … — 주면 그 내용을 담을 수 있는 켜진 저장소만, 디스크 형식과 함께.</param>
     [PveApi("GET", "/nodes/{node}/storage")]
     public Task<IReadOnlyList<Row>> NodeStoragesAsync(string node, string? content = null,
         CancellationToken ct = default)
     {
-        var query = content is null ? string.Empty : $"?content={Uri.EscapeDataString(content)}&enabled=1";
+        var query = content is null ? string.Empty : $"?content={Uri.EscapeDataString(content)}&enabled=1&format=1";
         return Api.GetTableAsync($"nodes/{Seg(node)}/storage{query}", ct);
     }
 

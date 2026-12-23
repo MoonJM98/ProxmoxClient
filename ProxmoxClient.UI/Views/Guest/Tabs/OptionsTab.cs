@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -20,29 +19,19 @@ namespace ProxmoxClient.UI.Views.Guest.Tabs;
 /// </summary>
 public partial class OptionsTab : UserControl
 {
-    private static readonly IReadOnlyList<TableColumn> Columns =
-    [
-        new() { Key = "label", HeaderKey = "MainWindow_40", Width = 200 },
-        new() { Key = "display", HeaderKey = "DeviceTable_Value", Width = 0 },
-        new() { Key = "pending", HeaderKey = "OptionsTab_Pending", Width = 240 }
-    ];
-
     private readonly IReadOnlyList<GuestOption> _options;
     private readonly Func<Task<GuestPendingConfig>> _load;
     private readonly Func<IReadOnlyDictionary<string, string>, Task> _save;
     private readonly Func<IReadOnlyList<string>, Task>? _revert;
+    private readonly ApiFeature? _target;
     private readonly TableTab _table;
-    private readonly TextBlock _lockText;
-    private readonly Border _lockPanel;
+    private readonly TextBlock _lockText = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+    private readonly Button _lockFix = new() { Classes = { "AccentButton" }, HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
+    private readonly StackPanel _lockPanel;
+    private readonly Dictionary<string, Func<Task<IReadOnlyList<(string Value, string Label)>>>> _choices = [];
     private GuestPendingConfig _config = GuestPendingConfig.Empty;
-    private IReadOnlyList<OptionRow> _rows = [];
-    private string? _lockReason;
-
-    /// <summary>
-    ///     읽어 온 설정을 보고 이 화면을 쓸 수 없는 이유를 돌려준다(쓸 수 있으면 null) — 예: Cloud-Init 드라이브가 없으면
-    ///     웹 UI 처럼 항목을 고칠 수 없다.
-    /// </summary>
-    public Func<IReadOnlyDictionary<string, string>, string?>? LockedReason { get; set; }
+    private Dictionary<string, OptionRow> _rows = [];
+    private Func<IReadOnlyDictionary<string, string>, string?>? _lockedReason;
 
     /// <param name="options">보여 줄 설정 항목(호출자가 미리 걸러서 넘긴다).</param>
     /// <param name="load">현재 값·대기 중 변경을 읽어 오는 함수.</param>
@@ -50,34 +39,40 @@ public partial class OptionsTab : UserControl
     /// <param name="revert">대기 중 변경을 취소하는 함수(게스트 설정만). 없으면 되돌리기 버튼이 없다.</param>
     /// <param name="extraActions">추가 버튼(예: Cloud-Init 이미지 다시 만들기).</param>
     /// <param name="target">저장 요청(target)이 지금 서버에서 모르는 옵션은 목록에 두지 않는다.</param>
+    /// <param name="refreshEvery">다른 곳에서 바꾼 것이 보이게 다시 읽는 간격(기본 10초).</param>
     public OptionsTab(
         IReadOnlyList<GuestOption> options,
         Func<Task<GuestPendingConfig>> load,
         Func<IReadOnlyDictionary<string, string>, Task> save,
         Func<IReadOnlyList<string>, Task>? revert = null,
         IReadOnlyList<TableAction>? extraActions = null,
-        ApiFeature? target = null)
+        ApiFeature? target = null,
+        TimeSpan? refreshEvery = null)
     {
         _options = options.Where(o => target?.Accepts(o.Key) ?? true).ToList();
         _load = load;
         _save = save;
         _revert = revert;
+        _target = target;
 
         var actions = new List<TableAction> { EditAction() };
         if (revert is not null) actions.Add(RevertAction());
         actions.AddRange((extraActions ?? []).Where(a => a.Requires is not { IsAvailable: false }));
 
-        _table = new TableTab(LoadRowsAsync, Columns, "OptionsTab_Hint", actions,
-            open: (row, owner) => _ = OpenAsync(row)) { TapOpens = true };
+        IReadOnlyList<TableColumn> columns =
+        [
+            new() { Key = "label", HeaderKey = "MainWindow_40", Width = 200 },
+            new() { Key = "display", HeaderKey = "DeviceTable_Value", Width = 0, NoteKey = "after", IsStruck = row => row.ContainsKey("_gone") }
+        ];
+        _table = new TableTab(LoadRowsAsync, columns, "OptionsTab_Hint", actions, open: (row, owner) => _ = RunAsync(() => EditAsync(_rows[row["_key"]])),
+            refreshEvery: refreshEvery ?? TimeSpan.FromSeconds(10)) { TapOpens = true };
 
-        _lockText = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-        _lockPanel = new Border
+        _lockPanel = new StackPanel
         {
-            Classes = { "card" }, MaxWidth = 360, Margin = new Thickness(16), IsVisible = false,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Child = _lockText
+            Spacing = 12, MaxWidth = 360, Margin = new Thickness(24), IsVisible = false,
+            VerticalAlignment = VerticalAlignment.Center, Children = { _lockText, _lockFix }
         };
-        Content = new Grid { Children = { _table, _lockPanel } };
+        Content = new Panel { Children = { _table, _lockPanel } };
     }
 
     /// <summary>대기 중 변경이 없는 설정(노드·데이터센터 옵션 등).</summary>
@@ -90,6 +85,35 @@ public partial class OptionsTab : UserControl
     {
     }
 
+    /// <summary>
+    ///     읽어 온 설정으로는 쓸 수 없는 화면이면 목록 대신 까닭을 보인다 — 예: Cloud-Init 드라이브가 없는 VM.
+    /// </summary>
+    /// <param name="reason">쓸 수 없는 까닭, 쓸 수 있으면 null.</param>
+    /// <param name="fix">그 까닭을 없애는 작업. 할 수 없는 사용자면 null.</param>
+    public void LockWhen(Func<IReadOnlyDictionary<string, string>, string?> reason, TableAction? fix)
+    {
+        _lockedReason = reason;
+        if (fix is null) return;
+
+        _lockFix.Content = Loc.T(fix.LabelKey);
+        _lockFix.IsVisible = true;
+        _lockFix.Click += async (_, _) =>
+        {
+            _lockFix.IsEnabled = false;
+            await RunAsync(() => fix.Run(null, this));
+            _lockFix.IsEnabled = true;
+        };
+    }
+
+    /// <summary>그 항목은 적는 대신 고르게 한다 — 목록은 고칠 때마다 읽고, 못 읽으면 까닭을 알리고 적게 한다.</summary>
+    public void ChooseFrom(string key, Func<Task<IReadOnlyList<(string Value, string Label)>>> load)
+    {
+        _choices[key] = load;
+    }
+
+    /// <summary>지금 다시 읽는다 — 고치는 창이 떠 있으면 쉰다.</summary>
+    public Task RefreshAsync() => _table.RefreshAsync();
+
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadRowsAsync()
     {
         _config = await _load();
@@ -97,33 +121,29 @@ public partial class OptionsTab : UserControl
         // 삭제 예정인 키도 줄이 보여야 되돌릴 수 있으므로 현재 값과 반영 후 값을 합쳐 판단한다
         var union = _config.Current.Concat(_config.Effective.Where(kv => !_config.Current.ContainsKey(kv.Key)))
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        _rows = _options.Where(o => o.VisibleIf?.Invoke(union) ?? true)
-            .Select(o => new OptionRow(o, _config))
-            .ToList();
-        ApplyLock(LockedReason?.Invoke(union));
+        var rows = _options.Where(o => o.VisibleIf?.Invoke(union) ?? true).Select(o => new OptionRow(o, _config)).ToList();
+        _rows = rows.ToDictionary(row => row.Option.Key, StringComparer.Ordinal);
+        _lockText.Text = _lockedReason?.Invoke(union);
+        _lockPanel.IsVisible = _lockText.Text is not null;
+        _table.IsVisible = !_lockPanel.IsVisible;
 
-        return _rows.Select((row, index) => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(StringComparer.Ordinal)
+        return rows.Select(row =>
         {
-            ["index"] = index.ToString(CultureInfo.InvariantCulture),
-            ["label"] = row.Label,
-            ["display"] = row.Display,
-            ["pending"] = row.PendingText
+            var shown = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["_key"] = row.Option.Key, ["label"] = row.Label, ["display"] = row.Display
+            };
+            if (row.IsDeleted) (shown["_gone"], shown["after"]) = ("1", Loc.T("Gs_AfterRestart", Loc.T("Gs_DefaultOf", row.After)));
+            else if (row.PendingText.Length > 0) shown["after"] = Loc.T("Gs_AfterRestart", row.PendingText);
+            return shown;
         }).ToList();
-    }
-
-    private void ApplyLock(string? reason)
-    {
-        _lockReason = reason;
-        _lockText.Text = reason ?? string.Empty;
-        _lockPanel.IsVisible = reason is not null;
-        _table.IsEnabled = reason is null;
     }
 
     /// <summary>목록을 띄우지 않고 한 항목만 고친다(요약의 태그·메모). 취소하면 null.</summary>
     public async Task<string?> EditAsync(string key)
     {
         await LoadRowsAsync();
-        return await EditAsync(_rows.First(row => row.Option.Key == key));
+        return await EditAsync(_rows[key]);
     }
 
     private TableAction EditAction()
@@ -131,9 +151,7 @@ public partial class OptionsTab : UserControl
         return new TableAction
         {
             LabelKey = "ServerManagerWindow_03", IconKey = "IconPencil", NeedsSelection = true,
-            Run = (row, _) => row is null || !TryRow(row, out var item)
-                ? Task.FromResult<string?>(null)
-                : EditAsync(item)
+            Run = (row, _) => EditAsync(_rows[row!["_key"]])
         };
     }
 
@@ -142,21 +160,17 @@ public partial class OptionsTab : UserControl
         return new TableAction
         {
             LabelKey = "OptionsTab_Revert", IconKey = "IconUndo", NeedsSelection = true,
-            Run = (row, _) => row is null || !TryRow(row, out var item) || !item.HasPending || _revert is null
-                ? Task.FromResult<string?>(null)
-                : RevertAsync(item)
+            AppliesTo = row => _rows.GetValueOrDefault(row["_key"])?.HasPending == true, Run = (row, _) => RevertAsync(_rows[row!["_key"]])
         };
     }
 
-    /// <summary>줄을 두 번 누르면 편집 — 목록 버튼 "편집" 과 같은 흐름.</summary>
-    private async Task OpenAsync(IReadOnlyDictionary<string, string> row)
+    /// <summary>표의 단추를 거치지 않는 작업(줄을 바로 열기 등) — 결과를 잠깐 띄우고 다시 읽는다.</summary>
+    private async Task RunAsync(Func<Task<string?>> run)
     {
-        if (!TryRow(row, out var item) || _lockReason is not null) return;
-
         string? message;
         try
         {
-            message = await EditAsync(item);
+            message = await run();
         }
         catch (Exception ex)
         {
@@ -173,8 +187,6 @@ public partial class OptionsTab : UserControl
     /// <summary>편집 시트에서 바꿀 설정을 받아 저장한다. 바뀐 것이 없으면 그렇게 알리고, 취소면 null.</summary>
     private async Task<string?> EditAsync(OptionRow item)
     {
-        if (_lockReason is not null) return null;
-
         var option = item.Option;
         if (option.ReadOnly)
         {
@@ -182,16 +194,16 @@ public partial class OptionsTab : UserControl
             return null;
         }
 
+        var config = _config; // 창에 보인 값의 digest 로 보내야 그 사이 바뀐 것을 덮어쓰지 않는다
         var done = Loc.T("GuestSettingsWindow_M04");
 
         async Task SaveAsync(IReadOnlyDictionary<string, string> changes)
         {
-            var changed = changes.Where(kv => _config.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
+            var changed = changes.Where(kv => config.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
             if (changed.Count == 0) return;
 
-            // 읽을 때 받은 digest 를 함께 보낸다 — 그 사이 다른 곳에서 바뀌었으면 서버가 거절하고, 다시 읽어 알린다
-            await _save(_config.AddDigest(changed));
+            await _save(config.AddDigest(changed));
             done = Loc.T("GuestSettingsWindow_M06");
         }
 
@@ -212,6 +224,20 @@ public partial class OptionsTab : UserControl
         return Loc.T("OptionsTab_Reverted", item.Label);
     }
 
+    private static async Task<FormField> ChoiceAsync(GuestOption option, string current,
+        Func<Task<IReadOnlyList<(string Value, string Label)>>> load)
+    {
+        try
+        {
+            return new FormField { Key = option.Key, LabelKey = option.LabelKey, Kind = FormFieldKind.Choice, Choices = await load(), Initial = current };
+        }
+        catch (ProxmoxApiException ex)
+        {
+            return new FormField { Key = option.Key, LabelKey = option.LabelKey, Initial = current,
+                Hint = $"{Loc.T("FormDialog_ScanFailed", ErrorText.Describe(ex))}\n{Loc.T("GuestOptions_EmptyHint", Loc.T(option.EmptyLabelKey!))}" };
+        }
+    }
+
     /// <summary>입력 칸(여러 칸 편집기)이 있으면 그 폼을, 없으면 한 칸 시트를 띄운다. 취소면 false.</summary>
     private async Task<bool> SubmitAsync(OptionRow item, Func<IReadOnlyDictionary<string, string>, Task> save)
     {
@@ -221,10 +247,15 @@ public partial class OptionsTab : UserControl
 
         if (option.Editor is { } editor)
         {
-            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label),
-                editor.Fields(current, _config.Effective), values => save(editor.Build(values, item.EffectiveRaw)),
-                editor.Validate) is not null;
+            // 서버가 모르는 칸은 뺀다 — 이미 켜져 있으면 끌 수 있게 둔다
+            var fields = editor.Fields(current, _config.Effective)
+                .Where(f => f.Initial == "1" || _target?.Accepts(f.Key) != false).ToList();
+            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label), fields,
+                values => save(editor.Build(values, item.EffectiveRaw)), editor.Validate) is not null;
         }
+
+        if (_choices.TryGetValue(option.Key, out var load))
+            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label), [await ChoiceAsync(option, current, load)], save) is not null;
 
         return await OptionEditDialog.SubmitAsync(option, current, _config.Effective, value =>
         {
@@ -232,19 +263,5 @@ public partial class OptionsTab : UserControl
             var send = option.DeleteDefault && value == option.DefaultValue ? string.Empty : value;
             return save(new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = send });
         });
-    }
-
-    /// <summary>표의 줄(행 번호 "index")을 이 탭이 만든 옵션 줄로 되돌린다.</summary>
-    private bool TryRow(IReadOnlyDictionary<string, string> row, out OptionRow item)
-    {
-        if (int.TryParse(row.GetValueOrDefault("index"), NumberStyles.Integer, CultureInfo.InvariantCulture,
-                out var index) && index >= 0 && index < _rows.Count)
-        {
-            item = _rows[index];
-            return true;
-        }
-
-        item = null!;
-        return false;
     }
 }

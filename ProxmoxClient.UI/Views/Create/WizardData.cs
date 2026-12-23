@@ -21,6 +21,10 @@ internal sealed class WizardData(ServerSession session, string node)
 
     public string NextId { get; private set; } = string.Empty;
     public IReadOnlyList<StorageInfo> ImageStorages { get; private init; } = [];
+
+    /// <summary>새 디스크를 만들 수 없어 <see cref="ImageStorages" /> 에서 뺀 저장소 안내.</summary>
+    public string? ImageStorageHint { get; private init; }
+
     public IReadOnlyList<StorageInfo> RootStorages { get; private init; } = [];
 
     /// <summary>ISO·CT 템플릿 파일 목록을 아직 읽는 중.</summary>
@@ -63,9 +67,9 @@ internal sealed class WizardData(ServerSession session, string node)
         var ct = cts.Token;
         var host = TryAsync<PveNodeStatus?>(async () => await api.GetNodeStatusAsync(node, ct), null);
         var nextId = TryAsync<int?>(() => api.GetNextVmIdAsync(ct), null);
-        var images = StoragesAsync(api, node, "images", ct);
-        var roots = StoragesAsync(api, node, "rootdir", ct);
-        var bridges = TryAsync(() => api.GetNodeBridgesAsync(node, ct), []);
+        var images = TryAsync(() => StorageInfo.LoadAsync(api, node, "images", ct), []);
+        var roots = TryAsync(() => StorageInfo.LoadAsync(api, node, "rootdir", ct), []);
+        var bridges = TryAsync(() => BridgeChoices.LoadAsync(api, node, ct), []);
         var pools = TryAsync(() => api.Pools.ListAsync(ct), []);
         var cpus = TryAsync(() => api.Guests.CpuModelsAsync(node, null, ct), []);
         await Task.WhenAll(host, nextId, images, roots, bridges, pools, cpus);
@@ -73,9 +77,10 @@ internal sealed class WizardData(ServerSession session, string node)
         var data = new WizardData(session, node)
         {
             NextId = nextId.Result?.ToString() ?? string.Empty,
-            ImageStorages = images.Result,
+            ImageStorages = images.Result.Where(s => !s.IsExistingOnly).ToList(),
+            ImageStorageHint = PlaceChoices.NewVolumeHint(images.Result),
             RootStorages = roots.Result,
-            Bridges = bridges.Result.Select(b => (b, b)).ToList(),
+            Bridges = bridges.Result,
             Pools = pools.Result.Select(r => FormHelpers.Value(r, "poolid")).Where(p => p.Length > 0).Select(p => (p, p)).ToList(),
             CpuModels = cpus.Result.Select(r => FormHelpers.Value(r, "name")).Where(n => n.Length > 0)
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).Select(n => (n, n)).ToList(),
@@ -128,10 +133,15 @@ internal sealed class WizardData(ServerSession session, string node)
 
     private static bool IsId(string id) => int.TryParse(id, out var number) && number >= 100;
 
-    /// <summary>저장소에 맞는 새 디스크 형식 — qcow2 를 지원하면 qcow2(웹 UI 기본), 아니면 저장소 기본(빈 값).</summary>
-    public string FormatOf(string storage)
+    public IReadOnlyList<(string Value, string Label)> FormatChoices(string storage)
     {
-        return ImageStorages.FirstOrDefault(s => s.Id == storage) is { SupportsQcow2: true } ? "qcow2" : string.Empty;
+        return ImageStorages.FirstOrDefault(s => s.Id == storage)?.FormatChoices() ?? [];
+    }
+
+    /// <summary>요청에 적을 디스크 형식 — 저장소와 고른 형식(고르지 않았으면 빈 글)으로 정한다.</summary>
+    public string FormatOf(string storage, string chosen)
+    {
+        return ImageStorages.FirstOrDefault(s => s.Id == storage)?.FormatToSend(chosen) ?? string.Empty;
     }
 
     private static async Task<T> TryAsync<T>(Func<Task<T>> load, T fallback)
@@ -147,17 +157,9 @@ internal sealed class WizardData(ServerSession session, string node)
         }
     }
 
-    private static async Task<IReadOnlyList<StorageInfo>> StoragesAsync(ProxmoxApiClient api, string node,
-        string content, CancellationToken ct)
-    {
-        var rows = await TryAsync(() => api.Storage.NodeStoragesAsync(node, content, ct), []);
-        return rows.Select(StorageInfo.From)
-            .Where(s => s.Id.Length > 0).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
-    }
-
     private async Task<WizardFiles> FilesAsync(string content, CancellationToken ct)
     {
-        var storages = await StoragesAsync(session.Api, node, content, ct);
+        var storages = await TryAsync(() => StorageInfo.LoadAsync(session.Api, node, content, ct), []);
         var lists = await Task.WhenAll(storages.Select(storage =>
             TryAsync(() => session.Api.GetStorageContentAsync(node, storage.Id, content, ct), [])));
         return new WizardFiles(content, storages, lists.SelectMany(files => files.Select(f => (f.Volid, f.Volid))).ToList());

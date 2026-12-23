@@ -33,6 +33,13 @@ public static partial class GuestInputChecks
         return mac.Length == 0 || UnicastMac().IsMatch(mac);
     }
 
+    /// <summary>CT 코어 — 비우면 노드의 모든 코어. 노드보다 크게 적어도 서버가 받는다(VM 과 다르다).</summary>
+    public static bool IsCtCores(string cores)
+    {
+        cores = cores.Trim();
+        return cores.Length == 0 || int.TryParse(cores, out var value) && value is >= 1 and <= 8192;
+    }
+
     /// <summary>스냅숏 이름 — 글자로 시작, 글자·숫자·_·- 만, 2~40자.</summary>
     public static bool IsSnapshotName(string name)
     {

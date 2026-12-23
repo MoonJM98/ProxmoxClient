@@ -8,7 +8,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -21,25 +20,13 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
-///     게스트 요약 탭 — 상태·자원 사용량·RRD 그래프. 화면이 보이는 동안만 주기적으로 새로 읽는다
-///     (상태·사용량은 /cluster/resources 한 번, 그래프는 rrddata).
+///     게스트 요약 탭 — 상태·자원 사용량·그래프. 화면이 보이는 동안만 주기적으로 새로 읽는다.
 /// </summary>
 public sealed class SummaryTab : UserControl
 {
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan GraphInterval = TimeSpan.FromSeconds(30);
-
-    private static readonly (string Id, string LabelKey)[] Timeframes =
-    [
-        ("hour", "MainWindow_24"), ("day", "MainWindow_25"), ("week", "MainWindow_26"),
-        ("month", "MainWindow_27"), ("year", "MainWindow_28")
-    ];
-
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
-    private readonly DispatcherTimer _refreshTimer = new() { Interval = RefreshInterval };
-    private readonly DispatcherTimer _graphTimer = new() { Interval = GraphInterval };
-    private readonly string _timeframeGroup = "guest-summary-timeframe-" + Guid.NewGuid().ToString("N");
+    private readonly PeriodicRefresher _refresher;
     private readonly Ellipse _dot = new() { Classes = { "dot" } };
     private readonly TextBlock _statusName = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _node = ValueText();
@@ -53,20 +40,16 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _noTags = new() { Text = "-" };
     private readonly SelectableTextBlock _notes = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _backup = ValueText();
-    private readonly ProgressBar _cpuBar = UsageBar();
-    private readonly ProgressBar _memBar = UsageBar();
-    private readonly ProgressBar _diskBar = UsageBar();
+    private readonly ProgressBar _cpuBar = Meter();
+    private readonly ProgressBar _memBar = Meter();
+    private readonly ProgressBar _diskBar = Meter();
     private readonly TextBlock _cpuText = SubtleText();
     private readonly TextBlock _memText = SubtleText();
     private readonly TextBlock _diskText = SubtleText();
-    private readonly GraphLine _graph = new() { MinHeight = 200 };
-    private readonly TextBlock _graphStatus = SubtleText();
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
     /// <summary>작업 결과 — 주기 조회의 상태(<see cref="_status" />)가 지우지 않게 따로 둔다.</summary>
     private readonly TextBlock _actionStatus = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly OptionsTab? _options;
-    private string _timeframe = "hour";
-    private int _graphVersion;
     private CancellationTokenSource? _lifetime;
 
     /// <param name="actions">상단 작업 버튼(이전·템플릿 변환·삭제 등 — 권한에 맞게 호출자가 고른다).</param>
@@ -76,8 +59,7 @@ public sealed class SummaryTab : UserControl
         _api = api;
         _guest = guest;
         _options = options;
-        _refreshTimer.Tick += async (_, _) => await RefreshAsync();
-        _graphTimer.Tick += async (_, _) => await LoadGraphAsync();
+        _refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, () => RefreshAsync());
 
         var stack = new StackPanel { Margin = new Thickness(16), Spacing = 12 };
         if (actions.Count > 0)
@@ -92,7 +74,7 @@ public sealed class SummaryTab : UserControl
             if (e.Property != TextBlock.TextProperty) return;
 
             _actionStatus.IsVisible = !string.IsNullOrEmpty(_actionStatus.Text);
-            _ = RefreshAsync(); // 이전처럼 노드·상태가 바뀌는 작업이 있다
+            _ = RefreshAsync(now: true); // 이전처럼 노드·상태가 바뀌는 작업이 있다
         };
         stack.Children.Add(_actionStatus);
         stack.Children.Add(SideBySide(IdentityCard(), NotesCard()));
@@ -121,7 +103,7 @@ public sealed class SummaryTab : UserControl
         return new TextBlock { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None };
     }
 
-    private static ProgressBar UsageBar()
+    private static ProgressBar Meter()
     {
         return new ProgressBar { Classes = { "usage" }, Minimum = 0, Maximum = 100 };
     }
@@ -149,14 +131,15 @@ public sealed class SummaryTab : UserControl
         var info = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto")
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,Auto")
         };
         AddInfoRow(info, 0, "MainWindow_41", _node);
         AddInfoRow(info, 1, "MainWindow_47", _cores);
         AddInfoRow(info, 2, "MainWindow_21", _uptime);
-        AddInfoRow(info, 3, "MainWindow_22", _pool);
-        AddInfoRow(info, 4, "MainWindow_23", Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } }));
-        AddInfoRow(info, 5, "Guest2_LastBackupLabel", _backup);
+        AddInfoRow(info, 3, "Gs_Ip", new GuestAddressView(_api, _guest, _options));
+        AddInfoRow(info, 4, "MainWindow_22", _pool);
+        AddInfoRow(info, 5, "MainWindow_23", Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } }));
+        AddInfoRow(info, 6, "Guest2_LastBackupLabel", _backup);
 
         var status = new StackPanel
         {
@@ -200,7 +183,7 @@ public sealed class SummaryTab : UserControl
             {
                 if (key == "tags") await GuestTags.LoadAsync(_api);
                 if (await _options.EditAsync(key) is { } result) AppServices.Dialogs.Toast(result);
-                await Task.WhenAll(RefreshAsync(), LoadNotesAsync());
+                await Task.WhenAll(RefreshAsync(now: true), LoadNotesAsync());
                 return null;
             }
         }], this, _actionStatus);
@@ -259,30 +242,17 @@ public sealed class SummaryTab : UserControl
 
     private Border GraphCard()
     {
-        var chips = new WrapPanel();
-        foreach (var (id, labelKey) in Timeframes)
-        {
-            var chip = new RadioButton
-            {
-                Content = Loc.T(labelKey), GroupName = _timeframeGroup, Classes = { "chip" }, IsChecked = id == _timeframe
-            };
-            chip.IsCheckedChanged += (_, _) =>
-            {
-                if (chip.IsChecked != true || _timeframe == id) return;
-
-                _timeframe = id;
-                _ = LoadGraphAsync();
-            };
-            chips.Children.Add(chip);
-        }
-
         return new Border
         {
             Classes = { "card" },
             Child = new StackPanel
             {
                 Spacing = 8,
-                Children = { Section("MainWindow_29"), chips, _graph, _graphStatus }
+                Children =
+                {
+                    Section("MainWindow_29"),
+                    new UsageGraphBox(timeframe => _api.GetGuestRrdDataAsync(_guest.Node, _guest.Kind, _guest.VmId, timeframe))
+                }
             }
         };
     }
@@ -294,10 +264,8 @@ public sealed class SummaryTab : UserControl
         _lifetime = new CancellationTokenSource();
         _guest.PropertyChanged += OnGuestChanged;
         Apply();
-        _refreshTimer.Start();
-        _graphTimer.Start();
-        _ = RefreshAsync();
-        _ = LoadGraphAsync();
+        _refresher.Start();
+        _ = _refresher.RefreshNowAsync();
         _ = LoadBackupAsync();
         _ = LoadNotesAsync();
     }
@@ -305,19 +273,18 @@ public sealed class SummaryTab : UserControl
     /// <summary>화면을 벗어나면 주기 조회를 멈추고 진행 중인 요청을 취소한다.</summary>
     private void Stop()
     {
-        _refreshTimer.Stop();
-        _graphTimer.Stop();
+        _refresher.Stop();
         _guest.PropertyChanged -= OnGuestChanged;
         _lifetime?.Cancel();
     }
 
     private CancellationToken Token => _lifetime?.Token ?? CancellationToken.None;
 
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(bool now = false)
     {
         try
         {
-            await GuestStatus.RefreshAsync(_api, _guest, Token);
+            await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
             Apply();
             _status.Text = string.Empty;
         }
@@ -366,32 +333,6 @@ public sealed class SummaryTab : UserControl
         }
     }
 
-    /// <summary>선택한 기간의 rrddata 를 읽어 그래프를 다시 그린다. 더 새 요청이 있으면 결과를 버린다.</summary>
-    private async Task LoadGraphAsync()
-    {
-        var version = ++_graphVersion;
-        var timeframe = _timeframe;
-        try
-        {
-            var samples = await _api.GetGuestRrdDataAsync(_guest.Node, _guest.Kind, _guest.VmId, timeframe, Token);
-            if (version != _graphVersion) return;
-
-            var chart = GuestRrdChart.Build(timeframe, samples);
-            _graph.Series = chart.Series;
-            _graph.XLabels = chart.XLabels;
-            _graph.Timestamps = chart.Times;
-            _graphStatus.Text = samples.Count == 0 ? Loc.T("TableTab_Empty") : string.Empty;
-        }
-        catch (Exception ex) when (!Token.IsCancellationRequested)
-        {
-            // 일시 오류는 마지막 그래프를 두고 다음 주기에 다시 — 문구만 알린다
-            _graphStatus.Text = Loc.T("MainViewModel_M07", ex.Message);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
     /// <summary>진행 막대와 글자는 값 두 개(사용량·전체)를 함께 써야 해서 바인딩 대신 코드로 채운다.</summary>
     private void Apply()
     {
@@ -407,7 +348,9 @@ public sealed class SummaryTab : UserControl
         _cpuBar.Value = Math.Clamp(_guest.CpuUsagePercent, 0, 100);
         _cpuText.Text = Loc.T("SummaryTab_CpuUsage", _guest.CpuUsagePercent, _guest.CpuCount);
         SetUsage(_memBar, _memText, _guest.MemBytes, _guest.MaxMemBytes);
-        SetUsage(_diskBar, _diskText, _guest.DiskBytes, _guest.MaxDiskBytes);
+        _diskBar.IsVisible = UsageBar.KnowsDisk(_guest.Kind, _guest.IsRunning);
+        if (_diskBar.IsVisible) SetUsage(_diskBar, _diskText, _guest.DiskBytes, _guest.MaxDiskBytes);
+        else _diskText.Text = Format.Bytes(_guest.MaxDiskBytes);
     }
 
     private static void SetUsage(ProgressBar bar, TextBlock text, long used, long total)

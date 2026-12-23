@@ -1,18 +1,21 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
 /// <summary>
-///     RRD 사용량 그래프 — WPF GraphLine 과 같은 속성(Series · XLabels · Timestamps).
-///     왼쪽·오른쪽 두 축, 격자, 범례, 결측 구간은 선을 끊는다. 마우스를 올리거나(데스크톱) 누르면(모바일)
+///     시간에 따른 값 그래프 한 장 — 제목·범례·격자, 결측 구간은 선을 끊는다. 마우스를 올리거나(데스크톱) 누르면(모바일)
 ///     그 시점의 값을 보여 준다.
 /// </summary>
 public sealed class GraphLine : Control
 {
+    public static readonly StyledProperty<string?> TitleProperty =
+        AvaloniaProperty.Register<GraphLine, string?>(nameof(Title));
+
     public static readonly StyledProperty<IReadOnlyList<GraphSeries>?> SeriesProperty =
         AvaloniaProperty.Register<GraphLine, IReadOnlyList<GraphSeries>?>(nameof(Series));
 
@@ -22,17 +25,20 @@ public sealed class GraphLine : Control
     public static readonly StyledProperty<IReadOnlyList<DateTime?>?> TimestampsProperty =
         AvaloniaProperty.Register<GraphLine, IReadOnlyList<DateTime?>?>(nameof(Timestamps));
 
-    private const int GridDivisions = 4;
+    public static readonly StyledProperty<int?> HoverProperty = AvaloniaProperty.Register<GraphLine, int?>(nameof(Hover));
+
     private const double FontSize = 11;
+    private const double HeaderHeight = 24;
+    private const double XLabelHeight = 18;
+    private const double MinAxisWidth = 58; // 위아래로 놓인 그래프의 시간축이 맞게
     private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#8A8A8A"));
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#338A8A8A")), 1);
     private static readonly IPen AxisPen = new Pen(new SolidColorBrush(Color.Parse("#668A8A8A")), 1);
-    private int? _hover;
     private Rect _plot;
 
     static GraphLine()
     {
-        AffectsRender<GraphLine>(SeriesProperty, XLabelsProperty, TimestampsProperty);
+        AffectsRender<GraphLine>(TitleProperty, SeriesProperty, XLabelsProperty, TimestampsProperty, HoverProperty);
     }
 
     public GraphLine()
@@ -41,6 +47,14 @@ public sealed class GraphLine : Control
         ClipToBounds = true;
     }
 
+    /// <summary>왼쪽 위 제목 — 있으면 선이 하나일 때 범례를 따로 두지 않는다.</summary>
+    public string? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+
+    /// <summary>단위가 같은 선들.</summary>
     public IReadOnlyList<GraphSeries>? Series
     {
         get => GetValue(SeriesProperty);
@@ -59,6 +73,16 @@ public sealed class GraphLine : Control
         set => SetValue(TimestampsProperty, value);
     }
 
+    /// <summary>가리킨 표본 — 옆 그래프도 같은 때를 보이도록 밖에서도 정한다.</summary>
+    public int? Hover
+    {
+        get => GetValue(HoverProperty);
+        set => SetValue(HoverProperty, value);
+    }
+
+    /// <summary>눈금의 끝을 정해 둘 때(사용률 100% 등) — 없으면 값에 맞춘다.</summary>
+    public double? Max { get; init; }
+
     public override void Render(DrawingContext dc)
     {
         var bounds = Bounds;
@@ -66,45 +90,19 @@ public sealed class GraphLine : Control
         var series = (Series ?? []).Where(s => s.HasData).ToList();
         if (series.Count == 0 || bounds.Width < 80 || bounds.Height < 60) return;
 
-        var left = series.Where(s => s.Axis == GraphAxis.Left).ToList();
-        var right = series.Where(s => s.Axis == GraphAxis.Right).ToList();
-        var leftMax = AxisMax(left);
-        var rightMax = AxisMax(right);
-        var leftUnit = left.FirstOrDefault()?.Unit ?? GraphValueUnit.Number;
-        var rightUnit = right.FirstOrDefault()?.Unit ?? GraphValueUnit.Number;
+        var unit = series[0].Unit;
+        var (step, divisions) = Scale(Max ?? series.SelectMany(s => s.Values).Max() ?? 0, unit);
+        var ticks = Enumerable.Range(0, divisions + 1).Select(i => Text(FormatValue(step * i, unit))).ToList();
+        var axisWidth = Math.Max(MinAxisWidth, ticks.Max(t => t.Width) + 6);
+        _plot = new Rect(axisWidth, HeaderHeight + 4, Math.Max(10, bounds.Width - axisWidth - 8),
+            Math.Max(10, bounds.Height - HeaderHeight - XLabelHeight - 6));
 
-        const double legendHeight = 20;
-        const double xLabelHeight = 16;
-        var leftWidth = Enumerable.Range(0, GridDivisions + 1)
-            .Max(i => Text(FormatValue(leftMax * i / GridDivisions, leftUnit)).Width) + 6;
-        var rightWidth = right.Count == 0
-            ? 8
-            : Enumerable.Range(0, GridDivisions + 1).Max(i => Text(FormatValue(rightMax * i / GridDivisions, rightUnit)).Width) + 6;
-        _plot = new Rect(leftWidth, legendHeight + 4, Math.Max(10, bounds.Width - leftWidth - rightWidth),
-            Math.Max(10, bounds.Height - legendHeight - xLabelHeight - 8));
-
-        for (var i = 0; i <= GridDivisions; i++)
+        DrawHeader(dc, series);
+        for (var i = 0; i <= divisions; i++)
         {
-            var y = _plot.Top + _plot.Height * i / GridDivisions;
-            dc.DrawLine(i == GridDivisions ? AxisPen : GridPen, new Point(_plot.Left, y), new Point(_plot.Right, y));
-            var value = leftMax * (GridDivisions - i) / GridDivisions;
-            var label = Text(FormatValue(value, leftUnit));
-            dc.DrawText(label, new Point(_plot.Left - label.Width - 4, y - label.Height / 2));
-            if (right.Count > 0)
-            {
-                var r = Text(FormatValue(rightMax * (GridDivisions - i) / GridDivisions, rightUnit));
-                dc.DrawText(r, new Point(_plot.Right + 4, y - r.Height / 2));
-            }
-        }
-
-        // 범례
-        var x = _plot.Left;
-        foreach (var s in series)
-        {
-            dc.FillRectangle(new SolidColorBrush(s.Color), new Rect(x, 6, 10, 10), 2);
-            var name = Text(s.Name);
-            dc.DrawText(name, new Point(x + 14, 4));
-            x += 14 + name.Width + 14;
+            var y = _plot.Bottom - _plot.Height * i / divisions;
+            dc.DrawLine(i == 0 ? AxisPen : GridPen, new Point(_plot.Left, y), new Point(_plot.Right, y));
+            dc.DrawText(ticks[i], new Point(_plot.Left - ticks[i].Width - 6, y - ticks[i].Height / 2));
         }
 
         // 가로축 이름(처음·가운데·끝)
@@ -114,50 +112,62 @@ public sealed class GraphLine : Control
                 var t = Text(labels[index]);
                 var px = PointX(index, labels.Count) - t.Width / 2;
                 px = Math.Clamp(px, _plot.Left, _plot.Right - t.Width);
-                dc.DrawText(t, new Point(px, _plot.Bottom + 3));
+                dc.DrawText(t, new Point(px, _plot.Bottom + 4));
             }
 
-        foreach (var s in series) DrawSeries(dc, s, s.Axis == GraphAxis.Left ? leftMax : rightMax);
+        foreach (var s in series) DrawSeries(dc, s, step * divisions);
 
-        if (_hover is { } hover) DrawHover(dc, series, hover, leftMax, rightMax);
+        if (Hover is { } hover) DrawHover(dc, series, hover, step * divisions);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        SetHover(e.GetPosition(this));
+        HoverAt(e.GetPosition(this));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        SetHover(e.GetPosition(this));
+        HoverAt(e.GetPosition(this));
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        _hover = null;
-        InvalidateVisual();
+        Hover = null;
     }
 
-    private void SetHover(Point point)
+    private void HoverAt(Point point)
     {
         var count = Series?.FirstOrDefault()?.Values.Count ?? 0;
-        if (count < 2 || !_plot.Contains(point))
-        {
-            _hover = null;
-        }
-        else
-        {
-            _hover = (int)Math.Round((point.X - _plot.Left) / _plot.Width * (count - 1));
-        }
-
-        InvalidateVisual();
+        Hover = count < 2 || !_plot.Contains(point)
+            ? null
+            : (int)Math.Round((point.X - _plot.Left) / _plot.Width * (count - 1));
     }
 
-    private void DrawHover(DrawingContext dc, IReadOnlyList<GraphSeries> series, int index, double leftMax,
-        double rightMax)
+    private void DrawHeader(DrawingContext dc, IReadOnlyList<GraphSeries> series)
+    {
+        var x = 0.0;
+        if (Title is { Length: > 0 } title)
+        {
+            var name = Text(title, TextElement.GetForeground(this), 12, FontWeight.SemiBold);
+            dc.DrawText(name, new Point(0, 2));
+            if (series.Count == 1) return;
+
+            x = name.Width + 16;
+        }
+
+        foreach (var s in series)
+        {
+            dc.FillRectangle(new SolidColorBrush(s.Color), new Rect(x, 5, 10, 10), 2);
+            var name = Text(s.Name);
+            dc.DrawText(name, new Point(x + 14, 3));
+            x += 14 + name.Width + 12;
+        }
+    }
+
+    private void DrawHover(DrawingContext dc, IReadOnlyList<GraphSeries> series, int index, double max)
     {
         var count = series[0].Values.Count;
         if (index < 0 || index >= count) return;
@@ -165,21 +175,18 @@ public sealed class GraphLine : Control
         var px = PointX(index, count);
         dc.DrawLine(AxisPen, new Point(px, _plot.Top), new Point(px, _plot.Bottom));
         var lines = new List<string>();
-        if (Timestamps is { } stamps && index < stamps.Count && stamps[index] is { } time)
-            lines.Add(TimeFormatter.Minutes(time));
-        else if (XLabels is { } labels && index < labels.Count)
-            lines.Add(labels[index]);
+        if (Timestamps is { } stamps && index < stamps.Count && stamps[index] is { } time) lines.Add(TimeFormatter.Minutes(time));
         foreach (var s in series)
             if (index < s.Values.Count && s.Values[index] is { } v)
             {
                 lines.Add($"{s.Name}: {FormatValue(v, s.Unit)}");
-                var max = s.Axis == GraphAxis.Left ? leftMax : rightMax;
                 dc.DrawEllipse(new SolidColorBrush(s.Color), null, new Point(px, PointY(v, max)), 3, 3);
             }
 
         var text = Text(string.Join("\n", lines), Brushes.White);
-        var box = new Rect(Math.Min(px + 8, _plot.Right - text.Width - 12), _plot.Top + 4, text.Width + 12,
-            text.Height + 8);
+        var width = text.Width + 12;
+        var left = px + 8 + width <= _plot.Right ? px + 8 : Math.Max(0, px - 8 - width);
+        var box = new Rect(left, _plot.Top + 4, width, text.Height + 8);
         dc.FillRectangle(new SolidColorBrush(Color.Parse("#E6303030")), box, 6);
         dc.DrawText(text, new Point(box.X + 6, box.Y + 4));
     }
@@ -231,37 +238,37 @@ public sealed class GraphLine : Control
         return _plot.Bottom - _plot.Height * Math.Clamp(value / max, 0, 1);
     }
 
-    private static double AxisMax(IReadOnlyList<GraphSeries> series)
+    /// <summary>눈금 간격과 칸 수 — 0 부터 값이 다 들어오는 보기 좋은 수까지. 거의 쉬는 게스트의 잔물결이 커 보이지 않게 간격에 아래 끝을 둔다.</summary>
+    private static (double Step, int Divisions) Scale(double max, GraphValueUnit unit)
     {
-        if (series.Count == 0) return 1;
-        if (series.All(s => s.Unit == GraphValueUnit.Percent)) return 100;
+        double step;
+        if (unit == GraphValueUnit.Percent)
+        {
+            var rough = Math.Max(1, max / 4);
+            var ten = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+            step = ten * new[] { 1, 2, 2.5, 5 }.FirstOrDefault(n => n * ten >= rough, 10);
+        }
+        else
+        {
+            step = Math.Pow(2, Math.Ceiling(Math.Log2(Math.Max(256, max / 4)))); // 1024 로 나눠 보이므로 2의 거듭제곱이 떨어진다
+        }
 
-        var max = series.SelectMany(s => s.Values).Where(v => v is not null).Select(v => v!.Value)
-            .DefaultIfEmpty(0).Max();
-        if (max <= 0) return 1;
-
-        // 보기 좋은 눈금(1·2·5 × 10^n)
-        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(max)));
-        foreach (var step in new[] { 1.0, 2, 5, 10 })
-            if (max <= step * magnitude)
-                return step * magnitude;
-        return 10 * magnitude;
+        return (step, Math.Max(2, (int)Math.Ceiling(max / step)));
     }
 
     private static string FormatValue(double value, GraphValueUnit unit)
     {
         return unit switch
         {
-            GraphValueUnit.Percent => value.ToString("0", CultureInfo.CurrentCulture) + "%",
-            GraphValueUnit.BytesPerSecond => ByteFormatter.Format(value) + "/s",
-            _ => value >= 100 ? value.ToString("0", CultureInfo.CurrentCulture)
-                : value.ToString("0.##", CultureInfo.CurrentCulture)
+            GraphValueUnit.Percent => value.ToString("0.#", CultureInfo.CurrentCulture) + "%",
+            GraphValueUnit.Bytes => ByteFormatter.Format(value),
+            _ => ByteFormatter.Format(value) + "/s"
         };
     }
 
-    private static FormattedText Text(string text, IBrush? brush = null)
+    private static FormattedText Text(string text, IBrush? brush = null, double size = FontSize, FontWeight weight = FontWeight.Normal)
     {
-        return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default,
-            FontSize, brush ?? TextBrush);
+        return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),
+            size, brush ?? TextBrush);
     }
 }

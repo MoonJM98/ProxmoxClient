@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
@@ -32,12 +34,39 @@ public sealed class FormDialog : FormSheet
         _inputs = shown[false].Select(field => new FormInput(field, Values)).ToList();
         _submits = shown[true].Select(field => field.Key).ToList();
         if (_submits.Count > 0) UseSubmits(shown[true].Select(field => (L.T(field.LabelKey), (Action)(() => _pressed = field.Key))));
-        Body.AddRange(_inputs);
+        AddInputs();
         foreach (var input in _inputs) input.Changed += UpdateShown;
 
         _advanced.IsCheckedChanged += (_, _) => UpdateShown();
         Options.Add(_advanced);
         UpdateShown();
+    }
+
+    /// <summary>칸을 차례로 놓는다 — 접을 수 있는 구역은 다음 구역 제목까지를 한 묶음으로 넣는다.</summary>
+    private void AddInputs()
+    {
+        var into = Body;
+        Expander? fold = null;
+        foreach (var input in _inputs)
+        {
+            if (input.Field.Kind == FormFieldKind.Section)
+            {
+                fold = null;
+                into = Body;
+            }
+
+            if (input.Field.CanFold)
+            {
+                var group = new StackPanel { Spacing = 10 };
+                fold = new Expander { Header = L.T(input.Field.LabelKey), Content = group, HorizontalAlignment = HorizontalAlignment.Stretch };
+                Body.Add(fold);
+                into = group.Children;
+                continue;
+            }
+
+            into.Add(input);
+            if (fold is not null && input.Field.Initial is not ("" or "0")) fold.IsExpanded = true;
+        }
     }
 
     /// <summary>값만 받는다 — 확인하면 닫고 돌려준다. 받은 값을 서버로 보낼 것이면 <see cref="SubmitAsync" /> 를 쓴다.</summary>
@@ -114,6 +143,12 @@ public sealed class FormDialog : FormSheet
     /// <summary>지금 값에 필요한 칸만 보인다 — 한 칸이 사라지면 그 칸을 보는 다른 칸도 달라지므로 멎을 때까지.</summary>
     private void UpdateShown()
     {
+        foreach (var input in _inputs)
+        {
+            input.UpdateChoices(Values());
+            input.UpdateNote(Values());
+        }
+
         for (var pass = 0; pass < _inputs.Count; pass++)
         {
             var values = Values();
@@ -128,6 +163,7 @@ public sealed class FormDialog : FormSheet
     private void Reveal(FormInput input)
     {
         if (input.Field.Advanced) _advanced.IsChecked = true;
+        if (input.FindLogicalAncestorOfType<Expander>() is { } fold) fold.IsExpanded = true;
         Dispatcher.UIThread.Post(() =>
         {
             input.BringIntoView();

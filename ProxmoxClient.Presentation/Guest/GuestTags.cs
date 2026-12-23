@@ -14,6 +14,9 @@ public static partial class GuestTags
     public static IReadOnlyDictionary<string, (string Back, string Text)> Colors { get; private set; } =
         new Dictionary<string, (string, string)>();
 
+    /// <summary>적은 순서를 지키는가 — 데이터센터 기본값은 서버가 저장할 때 가나다순으로 고친다.</summary>
+    public static bool KeepsOrder { get; private set; }
+
     // pve-common JSONSchema 의 PVE_TAG_RE
     [GeneratedRegex(@"^[a-z0-9_][a-z0-9_\-+.]*\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TagPattern();
@@ -37,6 +40,7 @@ public static partial class GuestTags
             var options = await api.Cluster.GetOptionsAsync(ct);
             Allowed = Split(options.GetValueOrDefault("allowed-tags", ""));
             var style = PropertyString.Parse(PropertyString.FromJsonObject(options.GetValueOrDefault("tag-style", "")));
+            KeepsOrder = style.Get("ordering") == "config";
             Colors = style.Get("color-map").Split(';').Select(entry => entry.Split(':')).Where(parts => parts.Length > 1)
                 .GroupBy(parts => parts[0])
                 .ToDictionary(g => g.Key, g => (g.Last()[1], g.Last().ElementAtOrDefault(2) ?? TextOn(g.Last()[1])));

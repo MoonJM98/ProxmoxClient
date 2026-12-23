@@ -19,8 +19,6 @@ namespace ProxmoxClient.UI.Views.Guest;
 /// <summary>관리 창 머리글 — 게스트 상태, 상태에 맞는 전원 단추와 콘솔, 걸린 작업. 창이 보이는 동안 상태를 새로 읽는다.</summary>
 public sealed class GuestHeader : UserControl
 {
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
-
     /// <summary>단추로 바로 두는 동작 — 나머지는 [전원 ▾] 에.</summary>
     private static readonly GuestPowerAction[] Main =
         [GuestPowerAction.Start, GuestPowerAction.Resume, GuestPowerAction.Shutdown, GuestPowerAction.Reboot];
@@ -56,13 +54,13 @@ public sealed class GuestHeader : UserControl
         GuestTasks.Watch(this, session.Tasks, guest, task =>
         {
             Update();
-            if (!task.IsRunning) _ = _refresher?.RefreshNowAsync(); // 전원 작업이 끝나면 바로 반영한다
+            if (!task.IsRunning && _refresher is not null) _ = RefreshAsync(now: true); // 전원 작업이 끝나면 바로 반영한다
         });
         AttachedToVisualTree += (_, _) =>
         {
             _guest.PropertyChanged += OnGuestChanged;
             Update();
-            _refresher = new PeriodicRefresher(RefreshInterval, RefreshAsync);
+            _refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, () => RefreshAsync());
             _refresher.Start();
             _ = _refresher.RefreshNowAsync();
         };
@@ -79,11 +77,11 @@ public sealed class GuestHeader : UserControl
         if (e.PropertyName is nameof(PveResource.Status) or nameof(PveResource.Node) or nameof(PveResource.IsTemplate)) Update();
     }
 
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(bool now = false)
     {
         try
         {
-            if (await GuestStatus.RefreshAsync(_session.Api, _guest)) return;
+            if (await GuestStatus.RefreshAsync(_session.Api, _guest, now)) return;
 
             _state.Text = L.T("Guest2_Gone"); // 다른 곳에서 지웠거나, 작업 로그를 보는 사이 지워졌다
             _buttons.IsVisible = false;
@@ -154,21 +152,5 @@ public sealed class GuestHeader : UserControl
         button.FontSize = 12; // 좁은 칸에 영어 "Shut down" 까지 들어가게
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         return button;
-    }
-}
-
-/// <summary>게스트의 최신 값 읽기.</summary>
-internal static class GuestStatus
-{
-    /// <summary>클러스터 목록의 상태는 몇 초 늦으므로 상태만 게스트에 직접 묻는다. 지워진 게스트면 false.</summary>
-    public static async Task<bool> RefreshAsync(ProxmoxApiClient api, PveResource guest, CancellationToken ct = default)
-    {
-        var resources = await api.GetClusterResourcesAsync(ct);
-        if (resources.FirstOrDefault(r => r.Id == guest.Id) is not { } fresh) return false;
-
-        var status = await api.GetGuestCurrentStatusAsync(fresh.Node, fresh.Kind, fresh.VmId, ct);
-        guest.CopyFrom(fresh);
-        if (status.Length > 0) guest.HoldStatus(status);
-        return true;
     }
 }

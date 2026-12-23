@@ -104,15 +104,16 @@ internal static partial class PassthroughEditors
             new() { Key = "mode", LabelKey = "HwEd_UsbMode", Kind = FormFieldKind.Choice, Initial = mode,
                 Choices = [("spice", "HwEd_UsbSpice"), ("mapped", "HwEd_UsbMapped"), ("device", "HwEd_UsbDevice"),
                     ("port", "HwEd_UsbPort")] },
-            new() { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice,
-                Choices = await MappingsAsync(ctx, "usb"), Initial = usb.Get("mapping") },
-            new() { Key = "device", LabelKey = "HwEd_UsbDeviceId", Kind = FormFieldKind.Choice,
+            new() { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice, Required = true,
+                Choices = await MappingsAsync(ctx, "usb"), Initial = usb.Get("mapping"), VisibleWhen = Mode("mapped") },
+            new() { Key = "device", LabelKey = "HwEd_UsbDeviceId", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("device"),
                 Choices = [.. devices, .. mode == "device" && devices.All(d => d.Item1 != NormalizeUsbId(host))
                     ? [(NormalizeUsbId(host), NormalizeUsbId(host))]
                     : Array.Empty<(string, string)>()],
                 Initial = mode == "device" ? NormalizeUsbId(host) : "" },
-            new() { Key = "port", LabelKey = "HwEd_UsbPortPath", Initial = mode == "port" ? host : "",
-                Hint = UiText.T("HwEd_UsbPortHint") }
+            new() { Key = "port", LabelKey = "HwEd_UsbPortPath", Initial = mode == "port" ? host : "", Required = true,
+                Hint = UiText.T("HwEd_UsbPortHint"), VisibleWhen = Mode("port"),
+                Check = port => UsbPort().IsMatch(port) ? null : UiText.T("HwEd_UsbPortInvalid") }
         };
         if (max == MaxUsbOld)
             fields.Add(new FormField { Key = "usb3", LabelKey = "HwEd_Usb3", Kind = FormFieldKind.Bool,
@@ -121,7 +122,7 @@ internal static partial class PassthroughEditors
         {
             Title = key is null ? UiText.T("HwAdd_Usb") : UiText.T("Hw_Usb", key),
             Fields = fields,
-            Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "usb") : ValidateUsb(values),
+            Validate = _ => target is null ? UiText.T("HwEd_NoFreeSlot", "usb") : null,
             Build = values => One(target!, FormatUsb(values, max == MaxUsbOld))
         };
     }
@@ -139,15 +140,10 @@ internal static partial class PassthroughEditors
         return m.Success ? $"{m.Groups[2].Value}:{m.Groups[4].Value}".ToLowerInvariant() : value;
     }
 
-    private static string? ValidateUsb(IReadOnlyDictionary<string, string> values)
+    /// <summary>고른 연결 방식의 칸만 보인다.</summary>
+    private static Func<IReadOnlyDictionary<string, string>, bool> Mode(string mode)
     {
-        return V(values, "mode") switch
-        {
-            "mapped" when V(values, "mapping").Length == 0 => UiText.T("HwEd_PickDevice"),
-            "device" when !UsbId().IsMatch(V(values, "device")) => UiText.T("HwEd_UsbIdInvalid"),
-            "port" when !UsbPort().IsMatch(V(values, "port")) => UiText.T("HwEd_UsbPortInvalid"),
-            _ => null
-        };
+        return values => V(values, "mode") == mode;
     }
 
     internal static string FormatUsb(IReadOnlyDictionary<string, string> values, bool allowUsb3)

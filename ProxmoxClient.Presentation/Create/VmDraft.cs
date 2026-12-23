@@ -168,9 +168,9 @@ internal sealed class VmDraft
 
     /// <summary>
     ///     서버에 보낼 값 — 기본값(삭제에 해당)은 보내지 않는다(웹 UI 마법사가 delete 를 버리는 것과 같다).
-    ///     <paramref name="formatOf" /> 는 저장소에 맞는 형식(qcow2 지원이면 qcow2, 아니면 빈 값).
+    ///     <paramref name="formatOf" /> 는 (저장소, 고른 형식)으로 요청에 적을 형식을 준다(적지 않으면 빈 글).
     /// </summary>
-    public IReadOnlyDictionary<string, string> BuildParams(Func<string, string> formatOf)
+    public IReadOnlyDictionary<string, string> BuildParams(Func<string, string, string> formatOf)
     {
         var p = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -201,7 +201,7 @@ internal sealed class VmDraft
         return p;
     }
 
-    private void AddSystem(Dictionary<string, string> p, Func<string, string> formatOf)
+    private void AddSystem(Dictionary<string, string> p, Func<string, string, string> formatOf)
     {
         if (Vga.Length > 0) p["vga"] = Vga;
         if (Vga.StartsWith("serial", StringComparison.Ordinal)) p[Vga] = "socket";
@@ -209,7 +209,7 @@ internal sealed class VmDraft
         if (Bios.Length > 0) p["bios"] = Bios;
         if (Bios == "ovmf" && AddEfi)
             p["efidisk0"] = $"{EfiStorage}:1,efitype=4m" + (PreEnrollKeys ? ",pre-enrolled-keys=1" : "")
-                            + FormatSuffix(formatOf(EfiStorage));
+                            + FormatSuffix(formatOf(EfiStorage, string.Empty));
         if (ScsiHw.Length > 0) p["scsihw"] = ScsiHw;
         if (Agent) p["agent"] = "1";
         if (AddTpm) p["tpmstate0"] = $"{TpmStorage}:1,version={TpmVersion}";
@@ -221,11 +221,11 @@ internal sealed class VmDraft
     }
 
     /// <summary>예: scsi0=local-lvm:32,iothread=on / scsi0=local:32,format=qcow2,iothread=on</summary>
-    internal static string DiskValue(DiskDraft d, Func<string, string> formatOf)
+    internal static string DiskValue(DiskDraft d, Func<string, string, string> formatOf)
     {
         var bus = new string(d.Slot.TakeWhile(char.IsLetter).ToArray());
         var parts = new List<string> { $"{d.Storage}:{d.SizeGib.Trim()}" };
-        var format = d.Format.Length > 0 ? d.Format : formatOf(d.Storage);
+        var format = formatOf(d.Storage, d.Format);
         if (format.Length > 0) parts.Add($"format={format}");
         if (!d.Backup) parts.Add("backup=0");
         if (d.Discard) parts.Add("discard=on");

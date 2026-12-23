@@ -50,6 +50,7 @@ public sealed partial class TableTab
                 new Setter(MarginProperty, CellMargin)
             }
         });
+        if (_columns.Any(c => c.NoteKey is not null)) FitRowHeights(grid);
         for (var i = 0; i < _columns.Count; i++) grid.Columns.Add(CreateColumn(_columns[i], i == _statusColumn));
         grid.LoadingRow += (_, e) => e.Row.Classes.Set("off", e.Row.DataContext is TableRow row && IsOff(row));
         grid.SelectionChanged += (_, _) => UpdateActionState();
@@ -82,6 +83,7 @@ public sealed partial class TableTab
         Func<TableRow?, Control>? cell = TableFormats.IsCheck(column.Format) ? row => CheckCell(row, column)
             : isStatus ? StatusCell
             : IsUsage(column) ? row => UsageCell(row, column)
+            : column.Icon is not null || column.NoteKey is not null ? row => NotedCell(row, column)
             : column.Colored || column.IsProblem || column.Blank is not null ? row => MeaningCell(row, column)
             : null;
         DataGridColumn created = cell is null
@@ -216,7 +218,7 @@ public sealed partial class TableTab
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
             var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
             var isStatus = i == _statusColumn && !TableFormats.IsCheck(column.Format);
-            var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : 0);
+            var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : column.Icon is not null ? IconWidth : 0);
             foreach (var row in _rows)
                 widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding);
             _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : column.MaxWidth));

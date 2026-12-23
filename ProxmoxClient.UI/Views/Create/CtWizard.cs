@@ -74,7 +74,7 @@ internal sealed class CtWizard(ServerSession session)
                     _d.Unprivileged ? Loc.T("Wz_Unprivileged") : Loc.T("Guest2_Privileged")) },
             new WizardStep { TitleKey = "Wz_Template", Build = Template, Validate = ValidateTemplate, Summary = () => _d.Template },
             new WizardStep { TitleKey = "Wz_Disks", Build = Disks, Validate = ValidateDisks, Summary = DisksSummary },
-            new WizardStep { TitleKey = "Wz_Cpu", Build = Cpu, Validate = ValidateCpu, Summary = () => $"{Loc.T("HwEd_Cores")} {_d.Cores}" },
+            new WizardStep { TitleKey = "Wz_Cpu", Build = Cpu, Validate = ValidateCpu, Summary = () => $"{Loc.T("HwEd_Cores")} {(_d.Cores.Length > 0 ? _d.Cores : Loc.T("Ct_Unlimited"))}" },
             new WizardStep { TitleKey = "Wz_Memory", Build = Memory, Validate = ValidateMemory,
                 Summary = () => $"{_d.Memory} MiB · {Loc.T("Ct_Swap")} {_d.Swap} MiB" },
             new WizardStep { TitleKey = "Wz_Network", Build = Network, Validate = ValidateNetwork, Summary = NetworkSummary },
@@ -100,7 +100,7 @@ internal sealed class CtWizard(ServerSession session)
         page.Password("Wz_ConfirmPassword", () => _d.ConfirmPassword, v => _d.ConfirmPassword = v,
             () => _d.Password != _d.ConfirmPassword ? Loc.T("Ct_PasswordMismatch") : null);
         page.Multiline("Wz_SshKeys", () => _d.SshKeys, v => _d.SshKeys = v, Loc.T("Wz_SshKeysHint"));
-        page.Text("Wz_Tags", () => _d.Tags, v => _d.Tags = v, Loc.T("Wz_TagsHint"), true, () => WizardChecks.Tags(_d.Tags));
+        page.Tags(() => _d.Tags, v => _d.Tags = v);
     }
 
     private string? ValidateGeneral()
@@ -184,7 +184,7 @@ internal sealed class CtWizard(ServerSession session)
     private void Cpu(WizardPage page)
     {
         page.Number("HwEd_Cores", () => _d.Cores, v => _d.Cores = v,
-            _data.HostCpus > 0 ? Loc.T("HostLimit_Cores", _data.HostCpus, 1) : null, check: CoresProblem);
+            _data.HostCpus > 0 ? Loc.T("Gs_CtCoresHint", _data.HostCpus) : Loc.T("Ct_CoresHint"), check: CoresProblem);
         page.Number("Wz_CpuLimit", () => _d.CpuLimit, v => _d.CpuLimit = v, Loc.T("Wz_CpuLimitHint"), true, CpuLimitProblem, decimals: true);
         page.Number("Wz_CpuUnits", () => _d.CpuUnits, v => _d.CpuUnits = v, Loc.T("Wz_CpuUnitsHint"), true, CpuUnitsProblem);
     }
@@ -196,7 +196,7 @@ internal sealed class CtWizard(ServerSession session)
 
     private string? CoresProblem()
     {
-        return int.TryParse(_d.Cores, out var c) && c is >= 1 and <= 8192 ? null : Loc.T("Ct_CoresRange");
+        return GuestInputChecks.IsCtCores(_d.Cores) ? null : Loc.T("Ct_CoresRange");
     }
 
     private string? CpuLimitProblem()

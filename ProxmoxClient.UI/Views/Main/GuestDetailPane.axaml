@@ -223,9 +223,11 @@
                                      SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
                             <TextBlock Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" />
                         </DockPanel>
-                        <c:GraphLine Grid.Row="1" Series="{Binding GuestGraphSeries}" XLabels="{Binding GuestGraphXLabels}"
-                                     Timestamps="{Binding GuestGraphTimes}"
-                                     IsVisible="{Binding GuestGraphSeries, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <!-- 높으면 그래프도 높이를 채우고, 낮으면 굴려서 본다 -->
+                        <ScrollViewer x:Name="GraphScroll" Grid.Row="1">
+                            <c:UsageGraphs History="{Binding GuestUsage}" MinGraphWidth="190"
+                                           MinHeight="{Binding #GraphScroll.Viewport.Height}" />
+                        </ScrollViewer>
                     </Grid>
                 </Grid>
             </Border>

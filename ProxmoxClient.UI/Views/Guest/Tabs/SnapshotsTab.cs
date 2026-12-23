@@ -7,6 +7,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
@@ -19,7 +20,7 @@ public sealed class SnapshotsTab : UserControl
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "tree", HeaderKey = "MainWindow_40", Width = 200 },
-        new() { Key = "created", HeaderKey = "SnapshotDialog_02", Width = 170, Mobile = MobileColumn.Summary },
+        new() { Key = "created", HeaderKey = "SnapshotDialog_02", Width = 170, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
         new() { Key = "ram", HeaderKey = "Common_Memory", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "description", HeaderKey = "FirewallWindow_13", Width = 0, Mobile = MobileColumn.Summary }
     ];
@@ -33,10 +34,12 @@ public sealed class SnapshotsTab : UserControl
     private readonly TextBox _newName = new();
     private readonly TextBox _newDescription = new();
     private readonly CheckBox _includeRam = new() { Content = Loc.T("SnapshotDialog_09") };
+    private readonly TextBlock _note = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Button _create;
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 8, 16, 10) };
     private HashSet<string> _names = [];
     private string _suggested = string.Empty;
+    private SnapshotOptions _options = SnapshotOptions.Unknown;
 
     public SnapshotsTab(ProxmoxApiClient api, PveResource guest)
     {
@@ -47,7 +50,8 @@ public sealed class SnapshotsTab : UserControl
         var mobile = !PlatformInfo.IsDesktop;
         var createAction = new TableAction
         {
-            LabelKey = "SnapshotDialog_06", IconKey = "IconCamera", Run = (_, _) => CreateFromFormAsync()
+            LabelKey = "SnapshotDialog_06", IconKey = "IconCamera", Enabled = () => _options.IsSupported,
+            Run = (_, _) => CreateFromFormAsync()
         };
         _table = new TableTab(LoadAsync, Columns, "SnapshotsTab_Hint",
         [
@@ -65,12 +69,15 @@ public sealed class SnapshotsTab : UserControl
             new TableAction
             {
                 LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                Confirm = row => Loc.T("Snapshot_DeleteText", row!["name"]),
+                Confirm = row => Loc.T("Snapshot_DeleteText", row!["_name"]),
                 Run = async (row, _) => await WaitAsync(
-                    await _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["name"]),
-                    Loc.T("Snapshot_Deleting", row["name"]))
+                    await _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["_name"]),
+                    Loc.T("Snapshot_Deleting", row["_name"]))
             }
-        ]);
+        ], refreshEvery: GuestNavigator.RefreshEvery)
+        {
+            Banner = () => Task.FromResult(_options.IsSupported ? null : new TableBanner(Loc.T("Gs_NoSnapshot")))
+        };
 
         _create = ActionBar.IconButton(Loc.T("SnapshotDialog_08"), "IconCamera", this);
         _create.Classes.Add("accent");
@@ -79,10 +86,11 @@ public sealed class SnapshotsTab : UserControl
         // RAM 상태 저장은 VM 만(컨테이너 스냅숏에는 없다). VM 도 꺼져 있으면 저장할 메모리가 없다 — 켜져 있을 때만 고른다
         _includeRam.IsVisible = _guest.Kind == ResourceKind.Qemu;
         _includeRam.IsEnabled = false;
+        _includeRam.IsCheckedChanged += (_, _) => ShowNote();
         AttachedToVisualTree += async (_, _) =>
         {
             FillName();
-            await UpdateRamOptionAsync();
+            await LoadOptionsAsync();
         };
 
         var form = new StackPanel
@@ -99,7 +107,8 @@ public sealed class SnapshotsTab : UserControl
                 {
                     Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 4, 0, 0),
                     Children = { _includeRam, _create }
-                }
+                },
+                _note
             }
         };
 
@@ -114,6 +123,15 @@ public sealed class SnapshotsTab : UserControl
         Content = grid;
     }
 
+    /// <summary>다른 곳에서 건 스냅숏·전원 작업이 끝나면 바로 맞춘다.</summary>
+    public void OnTaskChanged(PveTask task)
+    {
+        if (task.IsRunning) return;
+
+        _ = _table.RefreshAsync();
+        _ = LoadOptionsAsync();
+    }
+
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync()
     {
         var snapshots = await _api.GetSnapshotsAsync(_guest.Node, _guest.Kind, _guest.VmId);
@@ -122,7 +140,7 @@ public sealed class SnapshotsTab : UserControl
             .Select(s => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["tree"] = s.Label,
-                ["name"] = s.Snapshot.Name,
+                ["_name"] = s.Snapshot.Name,
                 ["created"] = TableFormats.Epoch(s.Snapshot.SnapTimeUtc),
                 ["ram"] = s.Snapshot.HasRam ? Loc.T("SnapshotDialog_03") : string.Empty,
                 ["description"] = s.Snapshot.Description?.Trim() ?? string.Empty
@@ -166,23 +184,26 @@ public sealed class SnapshotsTab : UserControl
         _newName.Text = _suggested = SuggestName();
     }
 
-    private async Task UpdateRamOptionAsync()
+    private async Task LoadOptionsAsync()
     {
-        if (_guest.Kind != ResourceKind.Qemu) return;
+        var before = _options;
+        _options = await SnapshotOptions.LoadAsync(_api, _guest);
+        _create.IsEnabled = _options.IsSupported;
+        _includeRam.IsEnabled = _options.CanIncludeRam;
+        if (_options.CanIncludeRam != before.CanIncludeRam) _includeRam.IsChecked = _options.CanIncludeRam;
+        ToolTip.SetTip(_includeRam, _options.CanIncludeRam ? null : Loc.T("Snapshot_RamNeedsRunning"));
+        ShowNote();
+        if (_options.IsSupported != before.IsSupported) await _table.RefreshAsync();
+    }
 
-        bool running;
-        try
-        {
-            running = PveResource.IsOn(await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId));
-        }
-        catch (ProxmoxApiException)
-        {
-            running = _guest.IsPoweredOn;
-        }
-
-        _includeRam.IsEnabled = running;
-        if (!running) _includeRam.IsChecked = false;
-        ToolTip.SetTip(_includeRam, running ? null : Loc.T("Snapshot_RamNeedsRunning"));
+    /// <summary>메모리를 담으면 얼마나 커지는지, 빼면 무엇을 잃을 수 있는지. 확인란이 움직이지 않게 줄은 늘 남긴다.</summary>
+    private void ShowNote()
+    {
+        var withRam = _includeRam.IsChecked == true;
+        _note.IsVisible = _options.CanIncludeRam;
+        _note.Text = withRam ? _options.RamHint
+            : _options.NeedsRam ? $"{Loc.T("Gs_SnapshotFiles")}. {Loc.T("Gs_SnapshotFilesHint")}" : string.Empty;
+        _note.Foreground = HardwareInput.Brush(withRam ? "SubtleTextBrush" : "BrushWarn");
     }
 
     /// <summary>
@@ -193,7 +214,7 @@ public sealed class SnapshotsTab : UserControl
     {
         if (row is null) return null;
 
-        var name = row["name"];
+        var name = row["_name"];
         var warning = Loc.T("Snapshot_RollbackText", name, $"{_guest.VmId} {_guest.Name}");
         var canStart = _api.Supports(Core.Api.Versioning.PveApiVersion.Parse(ProxmoxApiClient.RollbackStartSince))
                        && row["ram"].Length == 0;
@@ -233,7 +254,7 @@ public sealed class SnapshotsTab : UserControl
     {
         if (row is null) return null;
 
-        var name = row["name"];
+        var name = row["_name"];
         return await ActionHelpers.SubmitAsync(owner, Loc.T("SnapshotDialog_EditNoteTitle", name),
         [
             new FormField
@@ -266,18 +287,10 @@ public sealed class SnapshotsTab : UserControl
     /// <summary>휴대폰: 이름·설명·RAM 을 입력 창으로 받아 만든다.</summary>
     private async Task<string?> CreateFromFormAsync()
     {
-        await UpdateRamOptionAsync();
-        var fields = new List<FormField>
-        {
-            new() { Key = "name", LabelKey = "MainWindow_40", Required = true, Trim = true, Initial = SuggestName() },
-            new() { Key = "description", LabelKey = "FirewallWindow_13", Trim = true }
-        };
-        if (_includeRam.IsVisible && _includeRam.IsEnabled)
-            fields.Add(new FormField { Key = "ram", LabelKey = "SnapshotDialog_09", Kind = FormFieldKind.Bool, Initial = "0" });
+        await LoadOptionsAsync();
         var upid = string.Empty;
-        var values = await FormDialog.SubmitAsync(Loc.T("SnapshotDialog_06"), fields,
-            async v => upid = await CreateAsync(v["name"], v["description"], v.GetValueOrDefault("ram") == "1"),
-            v => GuestInputChecks.IsSnapshotName(v["name"]) ? null : Loc.T("Snapshot_NameInvalid"));
+        var values = await FormDialog.SubmitAsync(Loc.T("SnapshotDialog_06"), _options.Fields(SuggestName()),
+            async v => upid = await CreateAsync(v["name"], v["description"], v.GetValueOrDefault("ram") == "1"));
         return values is null ? null : await WaitAsync(upid, Loc.T("Snapshot_Creating", values["name"]));
     }
 
@@ -301,7 +314,7 @@ public sealed class SnapshotsTab : UserControl
             await _table.ReloadAsync();
             _newName.Text = _newDescription.Text = string.Empty;
             FillName();
-            _includeRam.IsChecked = false;
+            _includeRam.IsChecked = _options.CanIncludeRam;
         }
         catch (WriteCancelledException)
         {
@@ -312,7 +325,7 @@ public sealed class SnapshotsTab : UserControl
         }
         finally
         {
-            _create.IsEnabled = true;
+            _create.IsEnabled = _options.IsSupported;
         }
     }
 

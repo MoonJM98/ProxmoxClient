@@ -128,24 +128,25 @@ public sealed partial class TableTab
         column.Format is { } format && format == TableFormats.VolumeName ? RawOf(row, column)
         : TableFormats.IsCheck(column.Format) ? CellText(row, column) : TextOf(row, column);
 
-    /// <summary>제목 · 상태 칩 / 요약 한 줄(값만 · 로 이어서) · 오른쪽 ›.</summary>
+    /// <summary>아이콘 · 제목 · 상태 칩 / 요약 한 줄(값만 · 로 이어서) / 덧붙는 글 · 오른쪽 ›.</summary>
     private FuncDataTemplate<TableRow> CardTemplate()
     {
         return new FuncDataTemplate<TableRow>((row, _) =>
         {
             var grid = new Grid
             {
-                ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,Auto"), RowDefinitions = RowDefinitions.Parse("Auto,Auto"),
+                ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto,Auto"), RowDefinitions = RowDefinitions.Parse("Auto,Auto,Auto"),
                 Margin = new Thickness(0, 4), MinHeight = 40
             };
             if (row is null) return grid;
 
+            if (RowIcon(row, _columns[_titleColumn]) is { } icon) grid.Children.Add(icon);
             var title = TableFormats.VolumeName(row[_columns[_titleColumn].Key]);
             var heading = new TextBlock
             {
                 Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, FontSize = 15,
                 TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center, [Grid.ColumnProperty] = 1
             };
             if (LevelOf(row, _columns[_titleColumn]) is not StatusLevel.Neutral and var level) heading.Foreground = StatusChip.BrushOf(level);
             grid.Children.Add(heading);
@@ -154,7 +155,7 @@ public sealed partial class TableTab
             {
                 var chip = StatusChip.Create(status.Text, status.Level);
                 chip.Margin = new Thickness(8, 0, 0, 0);
-                Grid.SetColumn(chip, 1);
+                Grid.SetColumn(chip, 2);
                 grid.Children.Add(chip);
             }
 
@@ -169,9 +170,22 @@ public sealed partial class TableTab
                     Text = summary, Foreground = Brush("BrushDim"), FontSize = 13, TextWrapping = TextWrapping.Wrap,
                     MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0)
                 };
+                if (_summaryColumns.Exists(i => _columns[i].IsStruck?.Invoke(row.Source) == true))
+                    line.TextDecorations = TextDecorations.Strikethrough;
                 Grid.SetRow(line, 1);
+                Grid.SetColumn(line, 1);
                 Grid.SetColumnSpan(line, 2);
                 grid.Children.Add(line);
+            }
+
+            if (_summaryColumns.Select(i => NoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
+            {
+                var note = NoteLine(added);
+                note.TextWrapping = TextWrapping.Wrap;
+                Grid.SetRow(note, 2);
+                Grid.SetColumn(note, 1);
+                Grid.SetColumnSpan(note, 2);
+                grid.Children.Add(note);
             }
 
             var chevron = new Avalonia.Controls.Shapes.Path
@@ -179,8 +193,8 @@ public sealed partial class TableTab
                 Classes = { "icon" }, Width = 14, Height = 14, Data = Icon("IconChevronRight"), Opacity = 0.5,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0)
             };
-            Grid.SetColumn(chevron, 2);
-            Grid.SetRowSpan(chevron, 2);
+            Grid.SetColumn(chevron, 3);
+            Grid.SetRowSpan(chevron, 3);
             grid.Children.Add(chevron);
             return grid;
         });
@@ -194,9 +208,11 @@ public sealed partial class TableTab
     {
         if (_running) return;
 
-        var fields = _columns.Where(c => !c.IsProblem || row[c.Key].Length > 0).Select(c => (L.T(c.HeaderKey), FullText(row, c))).ToList();
-        var shownKeys = _columns.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
-        var extra = row.Source.Where(pair => !shownKeys.Contains(pair.Key))
+        var fields = _columns.Where(c => !c.IsProblem || row[c.Key].Length > 0)
+            .Select(c => (L.T(c.HeaderKey), $"{FullText(row, c)}\n{NoteOf(row, c)}".TrimEnd())).ToList();
+        var shownKeys = _columns.SelectMany(c => new[] { c.Key, c.NoteKey }).ToHashSet(StringComparer.Ordinal);
+        // '_' 로 시작하는 것은 화면이 줄을 찾으려고 넣은 값이다
+        var extra = row.Source.Where(pair => !shownKeys.Contains(pair.Key) && !pair.Key.StartsWith('_'))
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => (pair.Key, pair.Value)).ToList();
         var actions = new List<SheetAction>();

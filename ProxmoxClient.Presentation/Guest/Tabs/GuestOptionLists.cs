@@ -19,9 +19,9 @@ public static class GuestOptions
     [
         new() { Key = "hostname", LabelKey = "MainWindow_40", CtOnly = true, Editor = OptionEditors.Hostname() },
         new() { Key = "searchdomain", LabelKey = "GuestSettingsWindow_25", CtOnly = true,
-            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns() },
+            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns(isCt: true) },
         new() { Key = "nameserver", LabelKey = "GuestSettingsWindow_23", CtOnly = true,
-            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns() }
+            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns(isCt: true) }
     ];
 
     public static readonly IReadOnlyList<GuestOption> All =
@@ -124,9 +124,9 @@ public static class CloudInitOptions
         new() { Key = "cipassword", LabelKey = "CloudInit_Password", VmOnly = true, EmptyLabelKey = "Common_None",
             Editor = OptionEditors.Password("cipassword", "CloudInit_Password") },
         new() { Key = "searchdomain", LabelKey = "GuestSettingsWindow_25", VmOnly = true,
-            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns() },
+            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns(isCt: false) },
         new() { Key = "nameserver", LabelKey = "GuestSettingsWindow_23", VmOnly = true,
-            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns() },
+            EmptyLabelKey = "GuestOptions_UseHost", Editor = OptionEditors.Dns(isCt: false) },
         new() { Key = "sshkeys", LabelKey = "CloudInit_SshKeys", VmOnly = true, EmptyLabelKey = "Common_None",
             Editor = OptionEditors.SshKeys("sshkeys") },
         // 웹 UI 는 늘 ciupgrade=1/0 을 보낸다(삭제하지 않음). 설정이 없으면 서버 기본값은 켜짐

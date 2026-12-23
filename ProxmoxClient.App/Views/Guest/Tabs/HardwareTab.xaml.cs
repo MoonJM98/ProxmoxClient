@@ -109,7 +109,7 @@ public partial class HardwareTab : UserControl
     {
         try
         {
-            BridgeBox.ItemsSource = await _api.GetNodeBridgesAsync(_guest.Node);
+            BridgeBox.ItemsSource = (await _api.GetNodeBridgesAsync(_guest.Node)).Select(b => b.Name).ToList();
         }
         catch (Exception ex)
         {

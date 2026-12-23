@@ -128,7 +128,7 @@ public sealed partial class MainViewModel
 
         // 읽는 동안(또는 읽지 못하면) 앞 게스트의 그래프·메모가 남아 보이지 않게 비운다
         _guestGraphSignature = null;
-        GuestGraphSeries = null;
+        GuestUsage = null;
         GuestNote = string.Empty;
         _ = LoadGuestGraphAsync();
         _ = LoadGuestAddressesAsync();

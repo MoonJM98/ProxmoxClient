@@ -6,13 +6,15 @@ using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
 ///     VM 의 QEMU 모니터 — 명령을 보내고 결과를 이어 붙여 보여 준다(웹 UI 의 Monitor 탭).
-///     Enter 로 보내고 위·아래 화살표로 이전 명령을 다시 불러온다. 위험한 명령은 서버가 권한으로 막는다.
+///     Enter 로 보내고 위·아래 화살표로 이전 명령을 다시 불러온다. 보기만 하는 명령 말고는 먼저 확인한다.
 /// </summary>
 public sealed class MonitorTab : UserControl
 {
@@ -48,6 +50,8 @@ public sealed class MonitorTab : UserControl
 
         _run = ActionBar.IconButton(Loc.T("MonitorTab_Run"), "IconPlay", this);
         _run.MinWidth = 96;
+        _run.Margin = new Thickness(8, 0, 0, 0);
+        _run.VerticalAlignment = VerticalAlignment.Stretch;
         _run.Click += async (_, _) => await RunAsync();
 
         var input = new DockPanel
@@ -66,7 +70,8 @@ public sealed class MonitorTab : UserControl
         };
         var hint = new TextBlock
         {
-            Text = Loc.T("MonitorTab_Hint"), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
+            Text = PlatformInfo.IsTouch ? Loc.T("MonitorTab_Hint") : $"{Loc.T("MonitorTab_Hint")} {Loc.T("Gs_MonitorHistory")}",
+            Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         };
         Grid.SetRow(hint, 0);
@@ -110,18 +115,16 @@ public sealed class MonitorTab : UserControl
 
         _busy = true;
         _run.IsEnabled = false;
-        _history.Add(command);
-        _historyIndex = _history.Count;
-        _command.Text = string.Empty;
         try
         {
+            if (!MonitorCommands.IsQuery(command) && !await ConfirmAsync(command)) return; // 적은 명령은 그대로 남는다
+
+            _history.Add(command);
+            _historyIndex = _history.Count;
+            _command.Text = string.Empty;
+            using var flow = WriteConfirmation.Begin(null, confirmed: true);
             var output = await _api.Guests.MonitorAsync(_guest.Node, _guest.VmId, command);
             Append($"# {command}\n{output.Replace("\r\n", "\n")}");
-        }
-        catch (WriteCancelledException)
-        {
-            // 확인에서 취소 — 명령은 보내지 않았으므로 입력을 되돌려 둔다
-            _command.Text = command;
         }
         catch (Exception ex)
         {
@@ -133,6 +136,14 @@ public sealed class MonitorTab : UserControl
             _run.IsEnabled = true;
             _command.Focus();
         }
+    }
+
+    private Task<bool> ConfirmAsync(string command)
+    {
+        var stops = MonitorCommands.StopsGuest(command);
+        var text = Loc.T("Gs_MonitorConfirm", $"{_guest.Kind.Label()} {_guest.VmId} {_guest.Name}", command);
+        return AppServices.Dialogs.ConfirmAsync(Loc.T("GuestTab_Monitor"), stops ? $"{text}\n\n{Loc.T("Gs_MonitorStops")}" : text,
+            Loc.T("MonitorTab_Run"), stops);
     }
 
     private void Append(string text)

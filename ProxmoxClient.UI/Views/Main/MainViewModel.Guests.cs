@@ -34,10 +34,10 @@ public sealed partial class MainViewModel
     /// <summary>상세 본문(사용량·그래프)이 보인다 — 이때만 높이를 끌어 바꿀 수 있다.</summary>
     public bool IsDetailOpen => HasSelectedGuest && !IsDetailCollapsed;
 
-    /// <summary>실행 중인 게스트의 IP 주소. 아직 읽지 못했으면 null.</summary>
+    /// <summary>실행 중인 게스트의 IP 주소와, 없으면 그 까닭. 아직 읽지 못했으면 null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GuestAddressText), nameof(GuestAddressHint), nameof(HasGuestAddress))]
-    public partial IReadOnlyList<string>? GuestAddresses { get; private set; }
+    public partial GuestNetwork? GuestNetwork { get; private set; }
 
     /// <summary>게스트 설정의 메모(없으면 빈 글자).</summary>
     [ObservableProperty]
@@ -67,16 +67,17 @@ public sealed partial class MainViewModel
         : UsageBar.Empty;
 
     public string GuestAddressText => SelectedGuest is not { IsRunning: true } ? "-"
-        : GuestAddresses is not { } addresses ? L.T("StorageGraph_Loading")
-        : addresses.Count == 0 ? L.T("Status_Unknown")
-        : string.Join(", ", addresses);
+        : GuestNetwork is not { } network ? L.T("StorageGraph_Loading")
+        : HasGuestAddress ? string.Join(", ", network.Addresses)
+        : GuestNetworkView.Short(network);
 
-    /// <summary>주소를 모르는 까닭, 알면 주소 전체(길면 화면에서는 잘린다).</summary>
-    public string GuestAddressHint => SelectedGuest is not { IsRunning: true } ? L.T("Guest_AddressesStopped")
-        : HasGuestAddress ? string.Join("\n", GuestAddresses!)
-        : L.T(IsSelectedVm ? "Guest_AddressesNoAgent" : "Guest_AddressesNone");
+    /// <summary>주소를 모르는 까닭과 할 일, 알면 주소 전체(길면 화면에서는 잘린다).</summary>
+    public string? GuestAddressHint => SelectedGuest is not { IsRunning: true } ? L.T("Guest_AddressesStopped")
+        : GuestNetwork is not { } network ? null
+        : HasGuestAddress ? string.Join("\n", network.Addresses)
+        : GuestNetworkView.Hint(network);
 
-    public bool HasGuestAddress => GuestAddresses is { Count: > 0 };
+    public bool HasGuestAddress => GuestNetwork is { Addresses.Count: > 0 };
 
     public string GuestNoteLine => GuestNote.Split('\n', 2)[0].TrimEnd('\r');
 
@@ -153,13 +154,13 @@ public sealed partial class MainViewModel
         if (!force && !IsGraphDue(_addressesLoadedAt)) return;
 
         _addressesLoadedAt = Environment.TickCount64;
-        if (force) GuestAddresses = null; // 다른 게스트의 주소가 남아 보이지 않게
+        if (force) GuestNetwork = null; // 다른 게스트의 주소가 남아 보이지 않게
         if (SelectedGuest is not { IsRunning: true } guest) return;
 
         try
         {
-            var addresses = await Session.Api.GetGuestAddressesAsync(guest.Node, guest.Kind, guest.VmId);
-            if (ReferenceEquals(SelectedGuest, guest) && guest.IsRunning) GuestAddresses = addresses;
+            var network = await Session.Api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId);
+            if (ReferenceEquals(SelectedGuest, guest) && guest.IsRunning) GuestNetwork = network;
         }
         catch (Exception ex) when (IsTransientError(ex))
         {
@@ -193,7 +194,7 @@ public sealed partial class MainViewModel
         {
             "id" => SelectedGuest?.VmId.ToString(),
             "name" => SelectedGuest?.Name,
-            _ => GuestAddresses?.FirstOrDefault()
+            _ => GuestNetwork?.Addresses.FirstOrDefault()
         };
         return text is { Length: > 0 } ? ClipboardHelper.SetTextAsync(text) : Task.CompletedTask;
     }

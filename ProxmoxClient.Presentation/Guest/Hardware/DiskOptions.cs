@@ -1,4 +1,3 @@
-using System.Globalization;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
 
@@ -45,41 +44,44 @@ internal static class DiskOptions
     }
 
     /// <summary>
-    ///     디스크 옵션 칸. <paramref name="bus" /> 가 VirtIO 면 SSD 를 뺀다(웹 UI 는 끔).
+    ///     디스크 옵션 칸 — 그 버스가 쓰는 것만 보인다. 새 디스크는 고른 자리(slot 칸)의 버스를 따른다.
     ///     새 디스크의 IO 스레드는 VirtIO, 또는 VirtIO SCSI single 컨트롤러의 SCSI 에서 기본으로 켠다.
     /// </summary>
     public static IReadOnlyList<FormField> Fields(PropertyString drive, string bus, bool isCreate, string scsihw)
     {
-        var iothreadDefault = isCreate && (bus == "virtio" || bus == "scsi" && scsihw == "virtio-scsi-single");
+        var iothreadDefault = isCreate && (bus == "virtio" || scsihw == "virtio-scsi-single");
+        string Bus(IReadOnlyDictionary<string, string> values) => isCreate ? BusOf(V(values, "slot")) : bus;
+        bool HasThreads(IReadOnlyDictionary<string, string> values) => Bus(values) is "virtio" or "scsi";
         var fields = new List<FormField>
         {
             new() { Key = "cache", LabelKey = "HwEd_Cache", Kind = FormFieldKind.Choice, Choices = CacheChoices,
                 Initial = drive.Get("cache") == "off" ? "none" : drive.Get("cache") },
             Check("discard", "HwEd_Discard", On(drive, "discard")),
-            Check("iothread", "HwEd_IoThread", isCreate ? iothreadDefault : On(drive, "iothread"),
-                UiText.T("HwEd_IoThreadHint")),
-            Check("ssd", "HwEd_Ssd", On(drive, "ssd"), UiText.T("HwEd_SsdHint"), advanced: true),
-            Check("ro", "HwEd_ReadOnly", On(drive, "ro"), UiText.T("HwEd_ReadOnlyHint"), advanced: true),
+            Check("iothread", "HwEd_IoThread", isCreate ? iothreadDefault : On(drive, "iothread"), visible: HasThreads),
+            Check("ssd", "HwEd_Ssd", On(drive, "ssd"), advanced: true, visible: values => Bus(values) != "virtio"),
+            Check("ro", "HwEd_ReadOnly", On(drive, "ro"), advanced: true, visible: HasThreads),
             Check("backup", "HwEd_Backup", drive.Get("backup") != "0", advanced: true),
             Check("noreplicate", "HwEd_SkipReplication", drive.Get("replicate") is "0" or "no", advanced: true),
             new() { Key = "aio", LabelKey = "HwEd_Aio", Kind = FormFieldKind.Choice, Choices = AioChoices,
                 Initial = drive.Get("aio"), Advanced = true },
-            new() { Key = "__bandwidth", LabelKey = "HwEd_Bandwidth", Kind = FormFieldKind.Section }
+            new() { Key = "__bandwidth", LabelKey = "HwEd_Bandwidth", Kind = FormFieldKind.Section, CanFold = true }
         };
         fields.AddRange(Bandwidth.Select(b => new FormField
         {
             Key = b.Key, LabelKey = b.LabelKey, Initial = drive.Get(b.Key),
+            Number = b.Integer ? new NumberRange(10) : new NumberRange(1, Decimals: true),
             Hint = UiText.T(b.Key.EndsWith("_max", StringComparison.Ordinal) ? "HwEd_BurstHint" : "HwEd_UnlimitedHint")
         }));
         return fields;
     }
 
-    private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false)
+    private static FormField Check(string key, string labelKey, bool on, bool advanced = false,
+        Func<IReadOnlyDictionary<string, string>, bool>? visible = null)
     {
         return new FormField
         {
-            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = on ? "1" : "0", Hint = hint,
-            Advanced = advanced
+            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = on ? "1" : "0",
+            Advanced = advanced, VisibleWhen = visible
         };
     }
 
@@ -101,22 +103,6 @@ internal static class DiskOptions
             .With("cache", V(values, "cache"))
             .With("aio", V(values, "aio"));
         return Bandwidth.Aggregate(result, (d, b) => d.With(b.Key, V(values, b.Key)));
-    }
-
-    /// <summary>대역폭 칸 검사 — 비었거나(무제한) 양수. ops 는 정수 10 이상.</summary>
-    public static string? Validate(IReadOnlyDictionary<string, string> values)
-    {
-        foreach (var (key, labelKey, integer) in Bandwidth)
-        {
-            var text = V(values, key);
-            if (text.Length == 0) continue;
-            var ok = integer
-                ? int.TryParse(text, out var i) && i >= 10
-                : double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d >= 1;
-            if (!ok) return UiText.T("HwEd_BandwidthInvalid", UiText.T(labelKey));
-        }
-
-        return null;
     }
 
     /// <summary>

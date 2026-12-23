@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
@@ -9,6 +8,8 @@ using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Guest;
+using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.ViewModels;
@@ -19,15 +20,14 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     private const int ShownAddresses = 2;
     private const int ShownSnapshots = 3;
     private const int BootSeconds = 300;
+    private const int AddressRefreshMs = 30_000;
     private const int LongResult = 60;
     private const string AgentMenu = "GuestLife_AgentMenu";
-
-    /// <summary>PVE 스냅숏 이름 규칙 — 영문자로 시작, 영숫자·밑줄·하이픈(최대 40자).</summary>
-    private static readonly Regex SnapshotName = new("^[A-Za-z][A-Za-z0-9_-]{1,39}$", RegexOptions.CultureInvariant);
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
     private Task? _addressLoad;
+    private long _addressesAt;
     private PveTask? _lastTask;
 
     public GuestDetailViewModel(ServerSession session, PveResource guest)
@@ -69,6 +69,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     /// <summary>이 게스트에 진행 중인 작업이 있다 — 전원 단추 자리에 진행 상황을 보인다.</summary>
     public bool IsTaskRunning => Guest.RunningTask is not null;
 
+    public bool CanCreateSnapshot => !IsTaskRunning && CanSnapshot;
+
     public bool CanForceStop => GuestTasks.CanForceStop(Guest.RunningTask) && Session.Permissions.CanPowerMgmt;
 
     public bool CanOpenTaskLog => Guest.RunningTask is { Upid.Length: > 0 };
@@ -88,6 +90,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
                 break;
             case nameof(PveResource.RunningTask):
                 OnPropertyChanged(nameof(IsTaskRunning));
+                OnPropertyChanged(nameof(CanCreateSnapshot));
                 OnPropertyChanged(nameof(CanForceStop));
                 OnPropertyChanged(nameof(CanOpenTaskLog));
                 OnTaskEnded(_lastTask);
@@ -169,6 +172,11 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     public ObservableCollection<PveSnapshot> Snapshots { get; } = [];
 
     [ObservableProperty] public partial bool HasNoSnapshots { get; private set; }
+
+    /// <summary>디스크나 장치가 스냅숏을 지원한다(못 읽었으면 막지 않는다).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreateSnapshot))]
+    public partial bool CanSnapshot { get; private set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMoreSnapshots))]
@@ -304,7 +312,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
             ErrorMessage = null;
             // 켜진 뒤에도 게스트 에이전트가 뜨기까지 시간이 걸린다 — 부팅 중에는 주소를 계속 다시 묻는다
-            if (!Guest.IsRunning || (_allAddresses.Count == 0 && Guest.UptimeDisplaySeconds < BootSeconds)) LoadAddresses();
+            if (!Guest.IsRunning || (_allAddresses.Count == 0 && Guest.UptimeDisplaySeconds < BootSeconds)
+                || Environment.TickCount64 - _addressesAt >= AddressRefreshMs) LoadAddresses();
         }
         catch (Exception) when (Lifetime.IsCancellationRequested)
         {
@@ -333,7 +342,10 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     /// <summary>에이전트가 답하지 않으면 몇 초 걸린다 — 앞선 것이 도는 중이면 겹쳐 부르지 않는다.</summary>
     private void LoadAddresses()
     {
-        if (_addressLoad is null or { IsCompleted: true }) _addressLoad = LoadAddressesAsync();
+        if (_addressLoad is not (null or { IsCompleted: true })) return;
+
+        _addressesAt = Environment.TickCount64;
+        _addressLoad = LoadAddressesAsync();
     }
 
     private async Task LoadAddressesAsync()
@@ -348,15 +360,13 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         if (_allAddresses.Count == 0 && AddressHint.Length == 0) AddressHint = L.T("Phone_AddressesLoading");
         try
         {
-            var addresses = await Session.Api.GetGuestAddressesAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
-            ShowAddresses(addresses, addresses.Count > 0
-                ? string.Empty
-                : IsQemu ? L.T("Guest_AddressesNoAgent") : L.T("Guest_AddressesNone"));
+            var network = await Session.Api.GetGuestNetworkAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
+            ShowAddresses(network.Addresses, network.Addresses.Count > 0 ? string.Empty : GuestNetworkView.Hint(network));
         }
         catch (Exception ex) when (!Lifetime.IsCancellationRequested)
         {
-            // 에이전트 없음은 서버 계층이 빈 목록으로 돌려준다 — 여기 오는 것은 통신·권한 실패
-            ShowAddresses([], L.T("Guest_LoadFailed", ErrorText.Describe(ex)));
+            // 다시 읽다가 한 번 실패한 것이면 아는 주소를 둔다
+            if (_allAddresses.Count == 0) AddressHint = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
         }
         catch
         {
@@ -374,6 +384,24 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         MoreAddressesText = addresses.Count > ShownAddresses
             ? L.T("Phone_MoreCount", addresses.Count - ShownAddresses)
             : null;
+    }
+
+    public bool CanEditTags => Session.Permissions.CanConfigure;
+
+    [RelayCommand]
+    private async Task EditTagsAsync()
+    {
+        try
+        {
+            if (await GuestNavigator.EditTagsAsync(Session, Guest) is not { } result) return;
+
+            AppServices.Dialogs.Toast(result);
+            await _refresher.RefreshNowAsync();
+        }
+        catch (Exception ex)
+        {
+            await Ask.ErrorAsync(ErrorText.Describe(ex));
+        }
     }
 
     [RelayCommand]
@@ -397,6 +425,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             MoreSnapshotsText = snapshots.Count > ShownSnapshots ? L.T("Phone_ShowAll", snapshots.Count) : null;
             SnapshotsError = null;
             HasNoSnapshots = Snapshots.Count == 0;
+            CanSnapshot = await SnapshotOptions.IsSupportedAsync(Session.Api, Guest);
         }
         catch (Exception) when (Lifetime.IsCancellationRequested)
         {
@@ -458,25 +487,17 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     [RelayCommand]
     private async Task CreateSnapshot()
     {
-        var includeRamOption = IsQemu && Guest.IsRunning;
-        var answer = await AppServices.Dialogs.PromptAsync(L.T("Snapshot_CreateTitle"), L.T("Snapshot_CreateText"),
-            $"snap-{DateTime.Now:yyyyMMdd-HHmm}", watermark: L.T("Snapshot_Name"),
-            checkLabel: includeRamOption ? L.T("Snapshot_IncludeRam") : null);
-        if (answer is null) return;
+        var options = await SnapshotOptions.LoadAsync(Session.Api, Guest);
+        var values = await FormDialog.ShowAsync(L.T("Snapshot_CreateTitle"), options.Fields($"snap-{DateTime.Now:yyyyMMdd-HHmm}"));
+        if (values is null) return;
 
-        var name = answer.Text.Trim();
-        if (!SnapshotName.IsMatch(name))
-        {
-            await AppServices.Dialogs.AlertAsync(L.T("Snapshot_CreateTitle"), L.T("Snapshot_NameInvalid"));
-            return;
-        }
-
-        var includeRam = includeRamOption && answer.IsChecked;
+        var name = values["name"];
+        var includeRam = values.GetValueOrDefault("ram") == "1";
         await RunSnapshotAsync("snapshot",
             new Confirmation(L.T("Snapshot_CreateTitle"),
                 L.T(includeRam ? "Snapshot_CreateConfirmRam" : "Snapshot_CreateConfirm", name, Title),
                 L.T("Snapshot_Create")),
-            () => Session.Api.CreateSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, name, null, includeRam));
+            () => Session.Api.CreateSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, name, values["description"], includeRam));
     }
 
     [RelayCommand]

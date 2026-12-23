@@ -34,7 +34,7 @@ internal sealed class SshKeySetupWindow : UserControl
     private readonly CancellationTokenSource _cancel = new();
     private readonly bool _certificateMode;
     private readonly TabControl _tabs = new();
-    private readonly AutoCompleteBox _existingKey = new() { FilterMode = AutoCompleteFilterMode.None, MinimumPrefixLength = 0 };
+    private readonly SuggestBox _existingKey = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBox _publicKey = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 85, FontFamily = Mono };
     private readonly Button _copyPublicKey = new() { Content = null, IsEnabled = false };
     private readonly Button _savePublicKey = new() { IsEnabled = false };
@@ -44,7 +44,7 @@ internal sealed class SshKeySetupWindow : UserControl
     private readonly Button _copyCommand = new() { IsEnabled = false };
     private readonly TextBlock _certificateDescription = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, IsVisible = false };
     private readonly ComboBox _keyType = new() { MinWidth = 200 };
-    private readonly AutoCompleteBox _newKeyPath = new() { FilterMode = AutoCompleteFilterMode.None, MinimumPrefixLength = 0 };
+    private readonly TextBox _newKeyPath = new();
     private readonly StackPanel _passphrasePanel = new() { Spacing = 4 };
     private readonly TextBlock _ed25519Hint = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, IsVisible = false, Text = Loc.T("SshSetup_Ed25519Hint") };
     private readonly TextBox _newPassphrase = new() { PasswordChar = '•' };
@@ -79,7 +79,7 @@ internal sealed class SshKeySetupWindow : UserControl
         _comment.Text = userName.Length > 0 ? $"{userName}@ProxmoxClient" : "ProxmoxClient";
         var paths = !defaultKeysMode && !string.IsNullOrWhiteSpace(privateKeyPath)
             ? new List<string> { privateKeyPath } : SshKeySetup.DiscoverDefaultKeys().ToList();
-        _existingKey.ItemsSource = paths;
+        _existingKey.Fill(paths.Select(path => (path, path)));
         _existingKey.Text = !defaultKeysMode && privateKeyPath.Length > 0 ? privateKeyPath : paths.FirstOrDefault() ?? string.Empty;
         _registrationDescription.Text = Loc.T(certificateMode ? "SshSetup_CertificateRegistration" : "SshSetup_RegistrationDescription",
             userName.Length > 0 ? userName : Loc.T("SshSetup_TargetUser"));
@@ -87,7 +87,7 @@ internal sealed class SshKeySetupWindow : UserControl
         _certificateDescription.IsVisible = certificateMode;
         _certificateDescription.Text = Loc.T("SshSetup_CertificateNote");
 
-        _existingKey.TextChanged += (_, _) => InvalidatePublicKey();
+        _existingKey.TextChanged += InvalidatePublicKey;
         Content = BuildLayout();
         _tabs.SelectedIndex = _existingKey.Text.Length == 0 ? 1 : 0;
 
@@ -199,9 +199,6 @@ internal sealed class SshKeySetupWindow : UserControl
     private Control GenerationTab()
     {
         _keyType.SelectionChanged += (_, _) => OnKeyTypeChanged();
-        _newKeyPath.Text = string.Empty;
-        _newKeyPath.FilterMode = AutoCompleteFilterMode.None;
-        _newKeyPath.MinimumPrefixLength = 0;
         var pathRow = PlatformInfo.IsDesktop
             ? (Control)Row(BrowseNewPathButton(), _newKeyPath)
             : _newKeyPath;

@@ -1,4 +1,3 @@
-using System.Text;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
 
@@ -121,23 +120,26 @@ internal static partial class OptionEditors
 
     // ------------------------------------------------------------ QEMU 게스트 에이전트 (agent)
 
-    /// <summary>게스트 에이전트 — 사용·trim·파일시스템 동결(기본 켬)·종류(고급).</summary>
+    private const string SyncTime = "sync-time-on-resume";
+
+    /// <summary>게스트 에이전트 — 사용·trim·파일시스템 동결(기본 켬)·시각 맞추기·종류(고급).</summary>
     public static OptionEditor Agent(string key)
     {
         return new OptionEditor
         {
             Fields = (raw, _) =>
             {
-                var p = PropertyString.Parse(raw, "enabled");
-                var freeze = p["freeze-fs"] ?? p["freeze-fs-on-backup"]; // 옛 키도 같은 뜻
+                var p = ParseAgent(raw);
                 return
                 [
                     new FormField { Key = "enabled", LabelKey = "Agent_Enabled", Kind = FormFieldKind.Bool,
                         Initial = p.IsOn("enabled") ? "1" : "0" },
-                    new FormField { Key = "fstrim", LabelKey = "Agent_Fstrim", Kind = FormFieldKind.Bool,
+                    new FormField { Key = "fstrim_cloned_disks", LabelKey = "Agent_Fstrim", Kind = FormFieldKind.Bool,
                         Initial = p.IsOn("fstrim_cloned_disks") ? "1" : "0" },
-                    new FormField { Key = "freeze", LabelKey = "Agent_FreezeFs", Kind = FormFieldKind.Bool,
-                        Initial = freeze is "0" ? "0" : "1", Hint = UiText.T("Agent_FreezeFsHint") },
+                    new FormField { Key = "freeze-fs", LabelKey = "Agent_FreezeFs", Kind = FormFieldKind.Bool,
+                        Initial = p.IsOn("freeze-fs", true) ? "1" : "0", Hint = UiText.T("Agent_FreezeFsHint") },
+                    new FormField { Key = SyncTime, LabelKey = "Gs_AgentSyncTime", Kind = FormFieldKind.Bool,
+                        Initial = p.IsOn(SyncTime) ? "1" : "0", Hint = UiText.T("Gs_AgentSyncTimeHint") },
                     new FormField
                     {
                         Key = "type", LabelKey = "Agent_Type", Kind = FormFieldKind.Choice, Advanced = true,
@@ -146,38 +148,47 @@ internal static partial class OptionEditors
                     }
                 ];
             },
-            Build = (values, _) => One(key, FormatAgent(V(values, "enabled") == "1", V(values, "fstrim") == "1",
-                V(values, "freeze") == "1", V(values, "type"))),
+            Build = (values, raw) => One(key, FormatAgent(raw, values)),
             Display = DescribeAgent
         };
     }
 
-    /// <summary>enabled 를 맨 앞에, 나머지는 이름순 — 예: 1,freeze-fs=0,fstrim_cloned_disks=1,type=isa</summary>
-    internal static string FormatAgent(bool enabled, bool fstrim, bool freezeFs, string type)
+    /// <summary>동결은 이름이 셋이다 — freeze-fs 하나로 모은다(기본값인 켬은 적지 않는다).</summary>
+    private static PropertyString ParseAgent(string raw)
     {
-        var parts = new List<string> { enabled ? "1" : "0" };
-        if (enabled && !freezeFs) parts.Add("freeze-fs=0");
-        if (enabled && fstrim) parts.Add("fstrim_cloned_disks=1");
-        if (type.Length > 0) parts.Add($"type={type}");
-        return string.Join(',', parts);
+        var p = PropertyString.Parse(raw, "enabled");
+        var freeze = p.IsOn("freeze-fs", p.IsOn("freeze-fs-on-backup", p.IsOn("guest-fsfreeze", true)));
+        return p.With("freeze-fs-on-backup", null).With("guest-fsfreeze", null).With("freeze-fs", freeze ? null : "0");
+    }
+
+    /// <summary>창에 있는 칸만 바꾼다 — 앱이 모르는 설정은 그대로 남는다. 바뀐 것이 없으면 원래 값.</summary>
+    internal static string FormatAgent(string raw, IReadOnlyDictionary<string, string> values)
+    {
+        var before = ParseAgent(raw);
+        var after = before.With("freeze-fs", V(values, "freeze-fs") == "0" ? "0" : null).With("type", V(values, "type"));
+        foreach (var key in new[] { "enabled", "fstrim_cloned_disks", SyncTime })
+            if (values.ContainsKey(key) && before.IsOn(key) != (V(values, key) == "1"))
+                after = after.With(key, V(values, key) == "1" ? "1" : null);
+
+        if (after.Format() == before.Format()) return raw;
+
+        return after.With("enabled", after.IsOn("enabled") ? "1" : "0").Format("enabled"); // enabled 는 꼭 있어야 한다
     }
 
     internal static string DescribeAgent(string raw)
     {
-        var p = PropertyString.Parse(raw, "enabled");
+        var p = ParseAgent(raw);
         if (!p.IsOn("enabled")) return UiText.T("Common_Disabled");
 
-        var text = new StringBuilder(UiText.T("Common_Enabled"));
-        foreach (var (k, v) in p.Items.Where(kv => kv.Key != "enabled"))
+        var parts = p.Items.Where(kv => kv.Key != "enabled").Select(kv => kv.Key switch
         {
-            // 파일시스템 동결은 켜진 게 기본이라 꺼졌을 때만 보인다
-            if (k is "freeze-fs" or "freeze-fs-on-backup" && v != "0") continue;
-            var value = k == "type" ? v == "isa" ? "ISA" : "VirtIO"
-                : UiText.T(v is "1" or "on" ? "Common_Enabled" : "Common_Disabled");
-            text.Append($", {k}: {value}");
-        }
-
-        return text.ToString();
+            "freeze-fs" => UiText.T("Gs_AgentNoFreeze"),
+            "fstrim_cloned_disks" => p.IsOn(kv.Key) ? UiText.T("Gs_AgentTrim") : null,
+            SyncTime => p.IsOn(kv.Key) ? UiText.T("Gs_AgentSync") : null,
+            "type" => kv.Value == "isa" ? "ISA" : "VirtIO",
+            _ => $"{kv.Key}={kv.Value}"
+        });
+        return string.Join(" · ", parts.Prepend(UiText.T("Common_Enabled")).Where(text => text is not null));
     }
 
     // ------------------------------------------------------------ SPICE 향상 (spice_enhancements)

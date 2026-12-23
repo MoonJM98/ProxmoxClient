@@ -12,7 +12,8 @@ namespace ProxmoxClient.Presentation.Guest.Hardware;
 internal static class DiskActions
 {
     private const int MaxResizeGib = 131072;
-    private static readonly string[] Buses = ["ide", "sata", "scsi", "virtio"];
+    private const int MaxVolumes = 256; // mpN·unusedN
+    private static readonly string[] Buses = ["scsi", "virtio", "sata", "ide"];
 
     /// <summary>디스크 작업 요청 — 설정 변경이 아니라 별도 요청(move_disk·resize)으로 보낸다(작업 UPID).</summary>
     internal sealed record DiskRequest(Func<ProxmoxApiClient, Task<string>> Send);
@@ -26,19 +27,21 @@ internal static class DiskActions
         return values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
     }
 
-    /// <summary>저장소 이동 — move_disk disk·storage[·format][·delete=1]. 원본 삭제는 기본으로 끈다(웹 UI 와 같이).</summary>
+    /// <summary>저장소 이동 — move_disk disk·storage[·format][·delete=1]. 형식은 그대로 둘 때는 적지 않고, 원본 삭제는 기본으로 끈다(웹 UI 와 같이).</summary>
     public static async Task<DiskDialog> MoveAsync(HardwareContext ctx, string key)
     {
         var storages = await ctx.StoragesAsync(ctx.IsCt ? "rootdir" : "images");
-        var current = PropertyString.Parse(ctx.Get(key), ctx.IsCt ? "volume" : "file").Get(ctx.IsCt ? "volume" : "file").Split(':')[0];
+        var volume = Volume(ctx, key);
+        var format = Path.GetExtension(volume) is ".qcow2" or ".vmdk" ? Path.GetExtension(volume)[1..] : "raw";
         var edit = new HardwareEdit
         {
             Title = UiText.T("HwDisk_MoveTitle", key),
             Fields =
             [
                 new FormField { Key = "storage", LabelKey = "HwEd_TargetStorage", Kind = FormFieldKind.Choice,
-                    Choices = PlaceChoices.Of(storages), Required = true, Hint = UiText.T("HwDisk_MoveFrom", current) },
-                .. ctx.IsCt ? Array.Empty<FormField>() : [FormatChoice()],
+                    Choices = PlaceChoices.ForNewVolume(storages), Required = true,
+                    Hint = PlaceChoices.NewVolumeHint(storages, UiText.T("HwDisk_MoveFrom", volume.Split(':')[0])) },
+                .. ctx.IsCt ? Array.Empty<FormField>() : [DiskEditors.FormatField(storages, format)],
                 new FormField { Key = "delete", LabelKey = "DeviceTable_DeleteSource", Kind = FormFieldKind.Bool,
                     Initial = "0" }
             ],
@@ -50,63 +53,77 @@ internal static class DiskActions
             {
                 [ctx.IsCt ? "volume" : "disk"] = key, ["storage"] = V(values, "storage")
             };
-            if (V(values, "format").Length > 0) form["format"] = V(values, "format");
+            if (V(values, "format") is { Length: > 0 } chosen && chosen != format) form["format"] = chosen;
             if (V(values, "delete") == "1") form["delete"] = "1";
             return new DiskRequest(api => api.Guests.MoveDiskAsync(ctx.Guest, form));
         });
     }
 
-    private static FormField FormatChoice()
-    {
-        return new FormField
-        {
-            Key = "format", LabelKey = "HwEd_Format", Kind = FormFieldKind.Choice,
-            Choices = [("", "HwEd_FormatKeep"), ("raw", "raw"), ("qcow2", "qcow2"), ("vmdk", "vmdk")]
-        };
-    }
-
     /// <summary>
-    ///     소유자 변경 — 같은 노드의 다른 VM(템플릿 제외)으로 디스크를 넘긴다.
-    ///     move_disk vmid·disk·target-vmid·target-disk(버스+번호, 미사용 디스크는 unused).
+    ///     소유자 변경 — 같은 노드의 다른 게스트(템플릿 제외)로 디스크를 넘긴다. 받을 게스트를 고르면 그 게스트의 설정을 읽어
+    ///     빈 자리만 고르게 한다. 읽은 뒤 그 게스트의 설정이 바뀌었으면 서버가 거절한다(target-digest).
     /// </summary>
     public static async Task<DiskDialog> ReassignAsync(HardwareContext ctx, string key)
     {
-        var vms = (await ctx.Api.Cluster.ResourcesAsync("vm"))
-            .Where(r => FormHelpers.Value(r, "type") == (ctx.IsCt ? "lxc" : "qemu")
-                        && FormHelpers.Value(r, "node") == ctx.Guest.Node
-                        && FormHelpers.Value(r, "template") != "1"
-                        && FormHelpers.Value(r, "vmid") != ctx.Guest.VmId.ToString(CultureInfo.InvariantCulture))
-            .Select(r => (FormHelpers.Value(r, "vmid"),
-                $"{FormHelpers.Value(r, "vmid")} ({FormHelpers.Value(r, "name")})"))
-            .OrderBy(r => int.TryParse(r.Item1, out var id) ? id : int.MaxValue)
-            .ToList();
-        var isUnused = key.StartsWith("unused", StringComparison.Ordinal);
-        string[] buses = isUnused ? ["unused"] : ctx.IsCt ? ["mp"] : Buses;
+        var guests = (await ctx.Api.GetClusterResourcesAsync())
+            .Where(g => g.Kind == ctx.Guest.Kind && g.Node == ctx.Guest.Node && !g.IsTemplate && g.VmId != ctx.Guest.VmId)
+            .OrderBy(g => g.VmId).ToList();
+        HardwareContext? receiver = null;
+        PveResource Target(IReadOnlyDictionary<string, string> values) =>
+            guests.First(g => V(values, "target") == Id(g));
+
         var edit = new HardwareEdit
         {
             Title = UiText.T("HwDisk_ReassignTitle", key),
             Fields =
             [
-                new FormField { Key = "target", LabelKey = "HwDisk_TargetGuest", Kind = FormFieldKind.Choice,
-                    Choices = vms, Required = true },
-                new FormField { Key = "bus", LabelKey = "DeviceTable_Bus", Kind = FormFieldKind.Choice,
-                    Choices = buses.Select(b => (b, b)).ToList(),
-                    Initial = isUnused ? "unused" : DiskOptions.BusOf(key) },
-                new FormField { Key = "id", LabelKey = "HwDisk_TargetId", Initial = "0", Required = true,
-                    Hint = UiText.T("HwDisk_TargetIdHint") }
+                new FormField { Key = "target", LabelKey = "HwDisk_TargetGuest", Kind = FormFieldKind.Choice, Required = true,
+                    Choices = guests.Select(g => (Id(g), UiText.T("Gs_GuestChoice", Id(g), g.Name, UiText.T(StatusKey(g))))).ToList() },
+                new FormField { Key = "slot", LabelKey = "Gs_TargetSlot", Kind = FormFieldKind.Choice, Required = true,
+                    Hint = UiText.T("Gs_TargetSlotHint"), ChoicesFrom = new ChoiceSource("target", async id =>
+                    {
+                        var guest = guests.First(g => Id(g) == id);
+                        receiver = new HardwareContext(ctx.Api, guest,
+                            await ctx.Api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId), PveResource.IsOn(guest.Status));
+                        return FreeSlots(receiver, DiskOptions.BusOf(key));
+                    }) }
             ],
-            Validate = values => int.TryParse(V(values, "id"), out var id) && id >= 0
-                ? null
-                : UiText.T("HwDisk_TargetIdHint"),
+            Summary = values => UiText.T("Gs_ReassignSummary", key, Volume(ctx, key), Name(ctx.Guest), Name(Target(values)), V(values, "slot")),
             Build = _ => new Dictionary<string, string>()
         };
-        return new DiskDialog(edit, values => new DiskRequest(api => api.Guests.MoveDiskAsync(ctx.Guest,
-            new Dictionary<string, string>(StringComparer.Ordinal)
+        return new DiskDialog(edit, values =>
+        {
+            var form = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["vmid"] = ctx.Guest.VmId.ToString(CultureInfo.InvariantCulture), [ctx.IsCt ? "volume" : "disk"] = key,
-                ["target-vmid"] = V(values, "target"),
-                [ctx.IsCt ? "target-volume" : "target-disk"] = $"{V(values, "bus")}{V(values, "id")}"
-            })));
+                ["vmid"] = Id(ctx.Guest), [ctx.IsCt ? "volume" : "disk"] = key,
+                ["target-vmid"] = V(values, "target"), [ctx.IsCt ? "target-volume" : "target-disk"] = V(values, "slot")
+            };
+            ctx.Config.AddDigest(form);
+            if (receiver!.Config.Digest is { Length: > 0 } digest) form["target-digest"] = digest;
+            return new DiskRequest(api => api.Guests.MoveDiskAsync(ctx.Guest, form));
+        });
+
+        static string Id(PveResource guest) => guest.VmId.ToString(CultureInfo.InvariantCulture);
+        static string Name(PveResource guest) => $"{guest.Kind.Label()} {guest.VmId} {guest.Name}";
+        static string StatusKey(PveResource guest) => PveResource.IsOn(guest.Status) ? "Status_Running" : "Status_Stopped";
+    }
+
+    /// <summary>받을 게스트의 빈 자리 — 원래 버스를 앞에, 연결하지 않고 넘기는 자리(unusedN)를 맨 뒤에 둔다.</summary>
+    private static List<(string Value, string Label)> FreeSlots(HardwareContext receiver, string bus)
+    {
+        List<(string Value, string Label)> slots = [];
+        if (receiver.IsCt && bus != "unused") slots.Add((receiver.FreeSlot("mp", MaxVolumes)!, receiver.FreeSlot("mp", MaxVolumes)!));
+        else if (bus != "unused") slots.AddRange(DiskOptions.FreeSlots(receiver, Buses.OrderBy(b => b != bus)));
+
+        var unused = receiver.FreeSlot("unused", MaxVolumes)!;
+        slots.Add((unused, UiText.T("Gs_SlotUnused", unused)));
+        return slots;
+    }
+
+    private static string Volume(HardwareContext ctx, string key)
+    {
+        var name = ctx.IsCt ? "volume" : "file";
+        return PropertyString.Parse(ctx.Get(key), name).Get(name);
     }
 
     /// <summary>크기 늘리기 — resize disk·size=+NG (소수 셋째 자리까지).</summary>

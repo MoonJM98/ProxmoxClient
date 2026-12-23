@@ -38,6 +38,15 @@ public sealed record TableColumn
 
     /// <summary>휴대폰 카드 목록에서 이 열이 맡는 자리 — 정하지 않으면 자동(상세 시트에는 늘 모든 열이 나온다).</summary>
     public MobileColumn Mobile { get; init; } = MobileColumn.Auto;
+
+    /// <summary>행마다 값 앞에 둘 아이콘(리소스 키). WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string>? Icon { get; init; }
+
+    /// <summary>값 아래에 노란 글로 덧붙일 필드(재시작 후 적용될 값 등) — 비어 있으면 줄이 없다. WPF 는 보지 않는다.</summary>
+    public string? NoteKey { get; init; }
+
+    /// <summary>곧 사라질 값이라 취소선을 그을 행인지. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? IsStruck { get; init; }
 }
 
 /// <summary>
@@ -74,6 +83,9 @@ public sealed record TableAction
     /// <summary>고른 행에 할 수 있는 작업인지(없으면 늘) — 안 되면 단추를 끈다. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? AppliesTo { get; init; }
 
+    /// <summary>고르지 않고 하는 작업을 지금 할 수 있는지(없으면 늘) — 빈 자리가 없는 추가 등. WPF 는 보지 않는다.</summary>
+    public Func<bool>? Enabled { get; init; }
+
     /// <summary><see cref="AppliesTo" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>
     public string? BlockedKey { get; init; }
 
@@ -99,6 +111,9 @@ public sealed record TableAction
     ///     자주 쓰지 않는 작업으로 버튼 줄이 길어지지 않게 한다. null 이면 제 버튼을 갖는다.
     /// </summary>
     public string? MenuKey { get; init; }
+
+    /// <summary>모은 버튼의 아이콘(없으면 ⋯) — 표만 본다.</summary>
+    public string? MenuIconKey { get; init; }
 
     /// <summary>글자 없이 아이콘만 두고 이름은 툴팁으로(위로·아래로처럼 아이콘만으로 뜻이 분명한 버튼).</summary>
     public bool IconOnly { get; init; }

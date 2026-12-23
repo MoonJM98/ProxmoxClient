@@ -69,9 +69,7 @@ internal static partial class CtEditors
             Fields =
             [
                 new FormField { Key = "cores", LabelKey = "Ct_Cores", Initial = ctx.Get("cores"),
-                    Hint = host is null ? UiText.T("Ct_CoresHint")
-                        : UiText.T("Ct_CoresHint") + " "
-                          + UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1)) },
+                    Hint = host is null ? UiText.T("Ct_CoresHint") : UiText.T("Gs_CtCoresHint", host.CpuCores) },
                 new FormField { Key = "cpulimit", LabelKey = "HwEd_CpuLimit", Advanced = true,
                     Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint") },
                 new FormField { Key = "cpuunits", LabelKey = "HwEd_CpuUnits", Advanced = true,
@@ -79,7 +77,7 @@ internal static partial class CtEditors
             ],
             Validate = values =>
             {
-                if (!IsIntOrEmpty(V(values, "cores"), 1, 8192)) return UiText.T("Ct_CoresRange");
+                if (!Tabs.GuestInputChecks.IsCtCores(V(values, "cores"))) return UiText.T("Ct_CoresRange");
                 if (V(values, "cpulimit") is { Length: > 0 } limit
                     && !(double.TryParse(limit, NumberStyles.Float, CultureInfo.InvariantCulture, out var l) && l >= 0))
                     return UiText.T("HwEd_CpuLimitRange");

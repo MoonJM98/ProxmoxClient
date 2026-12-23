@@ -61,7 +61,7 @@ public sealed partial class MainViewModel
         AttachNode(value);
         NodeStatus = null;
         _nodeGraphSignature = null;
-        NodeGraphSeries = null;
+        NodeUsage = null;
         RaiseWakeState();
         _ = LoadNodeStatusAsync();
         _ = LoadNodeGraphAsync();

@@ -35,8 +35,8 @@ CT_CONFIG = {
     'digest': 'def',
 }
 
-# 대기 중 변경: 메모리(재시작 후 적용), 디스크 한 줄 삭제 예정(delete), CT 코어 대기
-VM_PENDING = {'memory': '8192', 'hotplug': 'network,disk,usb'}
+# 대기 중 변경: 메모리(재시작 후 적용), 지워질 시리얼 포트(None)
+VM_PENDING = {'memory': '8192', 'hotplug': 'network,disk,usb', 'serial0': None}
 CT_PENDING = {'memory': '1024'}
 
 
@@ -44,12 +44,12 @@ def _pending_rows(config, pending):
     rows = []
     for key, value in config.items():
         row = {'key': key, 'value': value}
-        if key in pending:
+        if pending.get(key) is not None:
             row['pending'] = pending[key]
+        elif key in pending:
+            row['delete'] = 1
         rows.append(row)
-    # 재시작 후 지워질 항목 — 웹 UI 의 delete=1 표시
-    rows.append({'key': 'serial0', 'value': 'socket', 'delete': 1})
-    return rows
+    return rows + [{'key': key, 'pending': value} for key, value in pending.items() if value is not None and key not in config]
 
 
 def _config_for(vmid):
@@ -96,24 +96,41 @@ def guest_pending(m, query, body):
 def node_bridges(m, query, body):
     return [
         {'iface': 'vmbr0', 'type': 'bridge', 'active': 1, 'address': '192.168.10.10/24'},
-        {'iface': 'vmbr1', 'type': 'bridge', 'active': 1, 'bridge_ports': 'eno2'},
+        {'iface': 'vmbr1', 'type': 'bridge', 'comments': '사무실망\n2층\n', 'bridge_ports': 'eno2'},
         {'iface': 'eno1', 'type': 'eth', 'active': 1},
     ]
 
 
+_FILE_FORMATS = {'default': 'raw', 'supported': ['raw', 'qcow2', 'vmdk', 'subvol']}
+_RAW_ONLY = {'default': 'raw', 'supported': ['raw']}
 _STORAGES = [
-    {'storage': 'local', 'type': 'dir', 'content': 'iso,vztmpl,backup', 'enabled': 1, 'active': 1, 'shared': 0},
-    {'storage': 'local-lvm', 'type': 'lvmthin', 'content': 'images,rootdir', 'enabled': 1, 'active': 1, 'shared': 0},
-    {'storage': 'nas', 'type': 'nfs', 'content': 'backup,iso', 'enabled': 1, 'active': 1, 'shared': 1},
+    {'storage': 'local', 'type': 'dir', 'content': 'iso,vztmpl,backup', 'enabled': 1, 'active': 1, 'shared': 0, 'formats': _FILE_FORMATS},
+    {'storage': 'local-lvm', 'type': 'lvmthin', 'content': 'images,rootdir', 'enabled': 1, 'active': 1, 'shared': 0, 'formats': _RAW_ONLY},
+    {'storage': 'nas', 'type': 'nfs', 'content': 'backup,iso', 'enabled': 1, 'active': 1, 'shared': 1, 'formats': _FILE_FORMATS},
+]
+# /__fake/set?more_storages=1 — 형식을 고를 수 있는 저장소(파일, 스냅숏 체인을 켠 LVM), VM 의 디스크나 메모리 상태만 되는 저장소,
+# 있는 볼륨만 붙이는 저장소. no_storages=1 — 목록을 읽지 못한다
+_MORE_STORAGES = [
+    {'storage': 'nas-vm', 'type': 'nfs', 'content': 'images', 'enabled': 1, 'active': 1, 'shared': 1, 'formats': _FILE_FORMATS},
+    {'storage': 'san', 'type': 'lvm', 'content': 'vm-vol', 'enabled': 1, 'active': 1, 'shared': 1,
+     'formats': {'default': 'qcow2', 'supported': ['qcow2', 'raw']}},
+    {'storage': 'states', 'type': 'dir', 'content': 'vm-state', 'enabled': 1, 'active': 1, 'shared': 0, 'formats': _FILE_FORMATS},
+    {'storage': 'iscsi', 'type': 'iscsi', 'content': 'images', 'enabled': 1, 'active': 1, 'shared': 1, 'formats': _RAW_ONLY,
+     'select_existing': 1},
 ]
 
 
 @route('GET', r'/nodes/([^/]+)/storage')
 def node_storages(m, query, body):
+    if STATE.STATE_FLAGS.get('no_storages') == '1':
+        raise STATE.PveError(500, "can't lock file '/var/lock/pve-manager/pve-storage-nas' - got timeout")
     want = query.get('content')
-    if not want:
-        return list(_STORAGES)
-    return [s for s in _STORAGES if want in s['content'].split(',')]
+    wanted = {'images', 'vm-vol', 'vm-state'} if want == 'images' else {want}
+    rows = [s for s in _STORAGES + (_MORE_STORAGES if STATE.STATE_FLAGS.get('more_storages') == '1' else [])
+            if not want or wanted & set(s['content'].split(','))]
+    if query.get('format') == '1':
+        return rows
+    return [{k: v for k, v in s.items() if k not in ('formats', 'select_existing')} for s in rows]
 
 
 @route('GET', r'/nodes/([^/]+)/storage/([^/]+)/content')

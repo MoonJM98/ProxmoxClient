@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -18,8 +17,6 @@ public sealed class OptionEditDialog : FormSheet
     private readonly GuestOption _option;
     private readonly string _currentValue;
     private readonly Func<string, Task> _send;
-    private readonly List<BootItem> _boot = [];
-    private readonly StackPanel _bootRows = new() { Spacing = 4 };
     private readonly TextBlock _hint = new()
     {
         Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false
@@ -30,6 +27,7 @@ public sealed class OptionEditDialog : FormSheet
     private ComboBox? _version;
     private Control? _versionRow;
     private TextBox? _text;
+    private OrderPicker? _boot;
 
     private OptionEditDialog(GuestOption option, string currentValue, IReadOnlyDictionary<string, string> config,
         Func<string, Task> send) : base(TitleOf(option))
@@ -56,7 +54,9 @@ public sealed class OptionEditDialog : FormSheet
                 break;
 
             case OptionKind.BootOrder:
-                ShowBootOrder(currentValue, config);
+                _boot = new OrderPicker(BootOrder.Parse(currentValue, config).Select(d => (d.Name, d.Name, d.Description, d.Enabled)));
+                Body.Add(_boot);
+                ShowHint(Loc.T("BootOrder_Hint"));
                 break;
 
             default:
@@ -65,7 +65,8 @@ public sealed class OptionEditDialog : FormSheet
                 break;
         }
 
-        if (option.EmptyLabelKey is { } hintKey) ShowHint(Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)));
+        // 부팅 순서는 비울 수 없다
+        if (_boot is null && option.EmptyLabelKey is { } hintKey) ShowHint(Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)));
     }
 
     /// <summary>
@@ -81,12 +82,6 @@ public sealed class OptionEditDialog : FormSheet
     private static string TitleOf(GuestOption option)
     {
         return Loc.T("GuestOptions_EditTitle", option.Label);
-    }
-
-    private static T Docked<T>(T control, Dock dock) where T : Control
-    {
-        DockPanel.SetDock(control, dock);
-        return control;
     }
 
     private void AddLabeled(string label, Control input)
@@ -142,72 +137,9 @@ public sealed class OptionEditDialog : FormSheet
         _versionRow.IsVisible = OsTypes.HasVersionChoice(family);
     }
 
-    private void ShowBootOrder(string currentValue, IReadOnlyDictionary<string, string> config)
-    {
-        foreach (var device in BootOrder.Parse(currentValue, config))
-            _boot.Add(new BootItem { Name = device.Name, Description = device.Description, Enabled = device.Enabled });
-
-        Body.Add(_bootRows);
-        RenderBoot();
-        ShowHint(Loc.T("BootOrder_Hint"));
-    }
-
-    /// <summary>부팅 목록을 다시 그린다 — 줄마다 체크·위·아래(모바일에서도 손가락으로 순서를 바꾼다).</summary>
-    private void RenderBoot()
-    {
-        _bootRows.Children.Clear();
-        for (var index = 0; index < _boot.Count; index++)
-        {
-            var item = _boot[index];
-            var position = index;
-            var check = new CheckBox
-            {
-                IsChecked = item.Enabled,
-                Content = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock { Text = item.Name },
-                        new TextBlock { Text = item.Description, Classes = { "subtle" } }
-                    }
-                }
-            };
-            check.IsCheckedChanged += (_, _) => item.Enabled = check.IsChecked == true;
-
-            var up = ActionBar.IconButton(Loc.T("BootOrder_Up"), "IconArrowUp", this, iconOnly: true);
-            up.IsEnabled = index > 0;
-            up.Click += (_, _) => MoveBoot(position, -1);
-            var down = ActionBar.IconButton(Loc.T("BootOrder_Down"), "IconArrowDown", this, iconOnly: true);
-            down.IsEnabled = index < _boot.Count - 1;
-            down.Click += (_, _) => MoveBoot(position, 1);
-
-            var row = new DockPanel
-            {
-                Children =
-                {
-                    Docked(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal, Spacing = 2, Children = { up, down }
-                    }, Dock.Right),
-                    check
-                }
-            };
-            _bootRows.Children.Add(row);
-        }
-    }
-
-    private void MoveBoot(int index, int offset)
-    {
-        var target = index + offset;
-        if (target < 0 || target >= _boot.Count) return;
-
-        (_boot[index], _boot[target]) = (_boot[target], _boot[index]);
-        RenderBoot();
-    }
-
     protected override bool Check()
     {
-        if (_option.Kind != OptionKind.BootOrder || _boot.Any(i => i.Enabled)) return true;
+        if (_boot is null || _boot.Picked.Any()) return true;
 
         Error.Text = Loc.T("BootOrder_NeedOne");
         return false;
@@ -228,19 +160,8 @@ public sealed class OptionEditDialog : FormSheet
             OptionKind.Bool => _check?.IsChecked == true ? "1" : "0",
             OptionKind.Choice => ComboChoices.Selected(_combo!),
             OptionKind.OsType => ComboChoices.Selected(_version!),
-            OptionKind.BootOrder => BootOrder.Format(
-                _boot.Select(i => new BootDevice(i.Name, i.Description, i.Enabled))),
+            OptionKind.BootOrder => BootOrder.Format(_boot!.Picked.Select(name => new BootDevice(name, string.Empty, true))),
             _ => _text?.Text?.Trim() ?? string.Empty
         };
-    }
-
-    /// <summary>부팅 목록 한 줄의 편집 상태 — 체크 상태만 바뀌고 확인 때 <see cref="BootDevice" /> 로 옮긴다.</summary>
-    private sealed class BootItem
-    {
-        public required string Name { get; init; }
-
-        public required string Description { get; init; }
-
-        public bool Enabled { get; set; }
     }
 }

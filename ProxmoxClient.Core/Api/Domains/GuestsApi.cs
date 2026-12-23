@@ -70,6 +70,7 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("intel-tdx", "9.0")]
     [PveParam("entrypoint", "9.0")]
     [PveParam("env", "9.0")]
+    [PveParam("sync-time-on-resume", "9.3")] // agent 값 안의 항목
     public Task<string> SetConfigAsync(string node, ResourceKind kind, int vmid,
         IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
@@ -223,12 +224,29 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
             new Dictionary<string, string> { ["username"] = username, ["password"] = password }, ct);
     }
 
-    /// <summary>CT 네트워크 인터페이스와 IP(8.1+) — name·hwaddr·inet·inet6.</summary>
+    /// <summary>지금 설정으로 스냅숏을 찍을 수 있는가 — 디스크가 놓인 저장소와 장치에 달렸다.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/feature")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/feature")]
+    public async Task<bool> CanSnapshotAsync(PveResource guest, CancellationToken ct = default)
+    {
+        var answer = await Api.GetJsonAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/feature?feature=snapshot", ct).ConfigureAwait(false);
+        return answer.GetProperty("hasFeature").ToString() is "1" or "True";
+    }
+
+    /// <summary>VM 의 네트워크 카드와 IP — 게스트 에이전트가 답한다.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/agent/network-get-interfaces")]
+    public async Task<IReadOnlyList<GuestInterface>> AgentInterfacesAsync(string node, int vmid, CancellationToken ct = default)
+    {
+        return GuestInterface.Parse(await Api.GetJsonAsync($"{G(node, ResourceKind.Qemu, vmid)}/agent/network-get-interfaces", ct)
+            .ConfigureAwait(false));
+    }
+
+    /// <summary>CT 의 네트워크 카드와 IP(8.1+).</summary>
     [PveApi("GET", "/nodes/{node}/lxc/{vmid}/interfaces", Since = "8.1")]
-    public async Task<IReadOnlyList<Row>> CtInterfacesAsync(string node, int vmid, CancellationToken ct = default)
+    public async Task<IReadOnlyList<GuestInterface>> CtInterfacesAsync(string node, int vmid, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetTableAsync($"{G(node, ResourceKind.Lxc, vmid)}/interfaces", ct).ConfigureAwait(false);
+        return GuestInterface.Parse(await Api.GetJsonAsync($"{G(node, ResourceKind.Lxc, vmid)}/interfaces", ct).ConfigureAwait(false));
     }
 
     /// <summary>에이전트에 물어볼 수 있는 읽기 전용 정보(보기 좋게 들여쓴 JSON 으로 돌려준다).</summary>

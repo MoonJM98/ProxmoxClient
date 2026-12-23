@@ -184,7 +184,7 @@
         <comment>MainWindow.xaml · Content</comment>
   </data>
     <data name="MainWindow_29" xml:space="preserve">
-    <value>CPU · 메모리 · 네트워크 · 디스크 IO</value>
+    <value>사용량 그래프</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
     <data name="MainWindow_30" xml:space="preserve">
@@ -1966,7 +1966,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>OptionsTab.xaml.cs</comment>
   </data>
   <data name="GuestOptions_No" xml:space="preserve">
-    <value>아니오</value>
+    <value>아니요</value>
     <comment>OptionsTab.xaml.cs</comment>
   </data>
   <data name="GuestOptions_EditTitle" xml:space="preserve">
@@ -4218,7 +4218,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestExtras</comment>
   </data>
   <data name="MonitorTab_Hint" xml:space="preserve">
-    <value>QEMU 모니터 명령을 실행합니다(예: info status, info block). 위·아래 화살표로 이전 명령을 불러옵니다.</value>
+    <value>QEMU 모니터 명령을 실행합니다. 보기만 하는 명령(info status, help 등)은 바로, 그 밖의 명령은 확인한 뒤에 실행합니다.</value>
     <comment>GuestExtras</comment>
   </data>
   <data name="MonitorTab_Run" xml:space="preserve">
@@ -6188,7 +6188,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>일괄 작업</value>
   </data>
   <data name="CloudInit_NoDrive" xml:space="preserve">
-    <value>Cloud-Init 드라이브가 없습니다. 하드웨어 → 추가 → CloudInit 드라이브를 먼저 추가하세요.</value>
+    <value>Cloud-Init 드라이브가 없습니다.
+추가하면 사용자·비밀번호·네트워크를 정할 수 있습니다.</value>
   </data>
   <data name="CephGate_NotInstalledRoot" xml:space="preserve">
     <value>Ceph 가 설치되지 않았습니다. 지금 설치할까요?</value>
@@ -6912,7 +6913,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/OsTypes.cs</comment>
   </data>
   <data name="BootOrder_Hint" xml:space="preserve">
-    <value>체크한 장치를 위에서부터 차례로 시도합니다. 장치를 고른 뒤 위로·아래로 버튼으로 순서를 바꿉니다.</value>
+    <value>체크한 장치를 위에서부터 차례로 시도합니다.</value>
     <comment>Views/Guest/Tabs/OsTypes.cs</comment>
   </data>
   <data name="BootOrder_Up" xml:space="preserve">
@@ -7095,10 +7096,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>고정</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
-  <data name="IpConfig_StaticOnly" xml:space="preserve">
-    <value>고정일 때만 씁니다.</value>
-    <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
-  </data>
   <data name="IpConfig_V4Cidr" xml:space="preserve">
     <value>IPv4/CIDR</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
@@ -7117,10 +7114,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="LocalTime_Default" xml:space="preserve">
     <value>기본값 (Windows면 사용)</value>
-    <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
-  </data>
-  <data name="OptionsTab_Pending" xml:space="preserve">
-    <value>대기 중 (재부팅 후 적용)</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
   <data name="OptionsTab_PendingDelete" xml:space="preserve">
@@ -7340,7 +7333,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_CloudInit" xml:space="preserve">
-    <value>CloudInit 드라이브 ({0})</value>
+    <value>Cloud-Init 드라이브 ({0})</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_Net" xml:space="preserve">
@@ -7420,7 +7413,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwAdd_CloudInit" xml:space="preserve">
-    <value>CloudInit 드라이브</value>
+    <value>Cloud-Init 드라이브</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwAdd_Audio" xml:space="preserve">
@@ -7671,16 +7664,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>형식</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwEd_FormatAuto" xml:space="preserve">
-    <value>자동 (파일 저장소는 qcow2)</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwEd_FormatKeep" xml:space="preserve">
-    <value>그대로</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwEd_FormatHint" xml:space="preserve">
-    <value>파일 기반 저장소(dir·NFS·CIFS)에서만 고를 수 있습니다.</value>
+    <value>{0} (그대로)</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_EditDisk" xml:space="preserve">
@@ -7727,16 +7712,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>SSD 에뮬레이션</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwEd_SsdHint" xml:space="preserve">
-    <value>VirtIO 버스에서는 쓸 수 없습니다.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwEd_ReadOnly" xml:space="preserve">
     <value>읽기 전용</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwEd_ReadOnlyHint" xml:space="preserve">
-    <value>VirtIO·SCSI 버스에서만 씁니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_Backup" xml:space="preserve">
@@ -7797,10 +7774,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="HwEd_BurstHint" xml:space="preserve">
     <value>비우면 기본값</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwEd_BandwidthInvalid" xml:space="preserve">
-    <value>"{0}" 값이 올바르지 않습니다(MB 는 1 이상, ops 는 10 이상 정수).</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_CdMedia" xml:space="preserve">
@@ -7868,31 +7841,19 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_MtuHint" xml:space="preserve">
-    <value>비우면 브리지와 같음, 1 은 브리지 MTU 를 따름. VirtIO 만.</value>
+    <value>비우거나 1 이면 브리지와 같음</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_MtuRange" xml:space="preserve">
     <value>MTU 는 1 또는 576~65520 이어야 합니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwEd_MtuVirtioOnly" xml:space="preserve">
-    <value>MTU 는 VirtIO 모델에서만 쓸 수 있습니다.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwEd_RateLimit" xml:space="preserve">
     <value>속도 제한 (MB/s)</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwEd_RateRange" xml:space="preserve">
-    <value>속도 제한은 0~10240 사이여야 합니다.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwEd_Multiqueue" xml:space="preserve">
     <value>멀티큐</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwEd_QueuesRange" xml:space="preserve">
-    <value>멀티큐는 1~64 사이여야 합니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_NoFreeSlot" xml:space="preserve">
@@ -7979,14 +7940,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>USB3 사용</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="HwEd_PickDevice" xml:space="preserve">
-    <value>장치를 고르세요.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="HwEd_UsbIdInvalid" xml:space="preserve">
-    <value>제조사:장치 ID 형식이어야 합니다 (예: 046d:c52b).</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="HwEd_UsbPortInvalid" xml:space="preserve">
     <value>포트 형식이 올바르지 않습니다 (예: 1-2.3).</value>
     <comment>Views/Guest/Hardware</comment>
@@ -8012,7 +7965,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_AllFunctionsHint" xml:space="preserve">
-    <value>원시 장치에서 장치의 모든 기능을 함께 넘깁니다.</value>
+    <value>장치의 모든 기능을 함께 넘깁니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_Mdev" xml:space="preserve">
@@ -8231,10 +8184,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>비우면 0</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
-  <data name="CtNet_Hint" xml:space="preserve">
-    <value>컨테이너의 네트워크 장치입니다. 두 번 누르거나 편집으로 고칩니다.</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
   <data name="CtNet_Gateway" xml:space="preserve">
     <value>게이트웨이</value>
     <comment>Views/Guest/Hardware</comment>
@@ -8253,10 +8202,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="CtNet_MtuHint" xml:space="preserve">
     <value>비우면 브리지와 같음 (576~65535)</value>
-    <comment>Views/Guest/Hardware</comment>
-  </data>
-  <data name="CtNet_MtuRange" xml:space="preserve">
-    <value>MTU 는 576~65535 사이여야 합니다.</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_PasswordMismatch" xml:space="preserve">
@@ -8377,10 +8322,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="Wz_SshKeysHint" xml:space="preserve">
     <value>한 줄에 키 하나</value>
-    <comment>Views/Create</comment>
-  </data>
-  <data name="Wz_Tags" xml:space="preserve">
-    <value>태그</value>
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_TagsHint" xml:space="preserve">
@@ -10509,9 +10450,6 @@ SHA-256: {5}</value>
   </data>
   <data name="Remote_GuestInfo" xml:space="preserve">
     <value>게스트 네트워크</value>
-  </data>
-  <data name="FormDialog_Refresh" xml:space="preserve">
-    <value>지금 입력한 값으로 다시 찾기</value>
   </data>
   <data name="NodeSubscription_Status_new" xml:space="preserve">
     <value>새로 등록</value>

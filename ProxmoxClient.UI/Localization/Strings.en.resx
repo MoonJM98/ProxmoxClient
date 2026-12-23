@@ -222,9 +222,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Format_UptimeMinutes" xml:space="preserve">
     <value>{0}m</value>
   </data>
-  <data name="Guest_AddressesNoAgent" xml:space="preserve">
-    <value>Address unknown. The VM needs the QEMU guest agent installed and enabled.</value>
-  </data>
   <data name="Guest_AddressesNone" xml:space="preserve">
     <value>No addresses.</value>
   </data>
@@ -390,9 +387,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Snapshot_CreateConfirmRam" xml:space="preserve">
     <value>Create snapshot "{0}" of {1} now? The VM may pause briefly while its memory is saved.</value>
   </data>
-  <data name="Snapshot_CreateText" xml:space="preserve">
-    <value>Snapshot name (starts with a letter; letters, digits, _ and -)</value>
-  </data>
   <data name="Snapshot_CreateTitle" xml:space="preserve">
     <value>Create snapshot</value>
   </data>
@@ -401,12 +395,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Snapshot_DeleteTitle" xml:space="preserve">
     <value>Delete snapshot</value>
-  </data>
-  <data name="Snapshot_IncludeRam" xml:space="preserve">
-    <value>Include RAM state</value>
-  </data>
-  <data name="Snapshot_Name" xml:space="preserve">
-    <value>Name</value>
   </data>
   <data name="Snapshot_NameInvalid" xml:space="preserve">
     <value>A snapshot name starts with a letter and uses only letters, digits, underscores and hyphens (2-40 characters).</value>

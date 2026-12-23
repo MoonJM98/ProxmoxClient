@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.UI.Localization;
@@ -7,8 +6,8 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Hardware;
 
-/// <summary>하드웨어 화면의 추가 메뉴·편집 창 연결·디스크 작업(WPF HardwareView.Menus.cs 와 같은 규칙).</summary>
-public partial class HardwareView
+/// <summary>추가 메뉴 · 줄마다의 편집 창 · 디스크 작업.</summary>
+public sealed partial class HardwareView
 {
     private const int MaxNet = 32;
     private const int MaxPci = 16;
@@ -16,100 +15,54 @@ public partial class HardwareView
     private const int MaxVirtiofs = 10;
     private const int MaxCtDevices = 256;
 
-    /// <summary>추가 메뉴 — 웹 UI 순서. 자리가 없거나 이미 있는 장치(EFI·TPM·오디오·RNG·CloudInit)는 끈다.</summary>
-    private void BuildAddMenu(IReadOnlyList<HardwareRow> rows)
+    /// <summary>추가 메뉴 — 웹 UI 순서. 자리가 없거나 하나만 둘 수 있는 장치(EFI·TPM·오디오·RNG·Cloud-Init)가 이미 있으면 끈다.</summary>
+    private IReadOnlyList<TableAction> AddActions()
     {
-        _addMenu.Items.Clear();
-        if (_ctx is not { } ctx) return;
-
         if (_isCt)
-        {
-            AddItem("CtAdd_MountPoint", true, () => CtEditors.CreateMountPointAsync(ctx));
-            AddItem("CtAdd_Device", ctx.Count("dev") < MaxCtDevices,
-                () => Task.FromResult(CtEditors.Device(ctx, null)), Config(ctx, "dev0"));
-            return;
-        }
+            return
+            [
+                Add("CtAdd_MountPoint", HardwareItem.MountPoint, _ => true, CtEditors.CreateMountPointAsync),
+                Add("CtAdd_Device", HardwareItem.Device, ctx => ctx.Count("dev") < MaxCtDevices,
+                    ctx => Task.FromResult(CtEditors.Device(ctx, null)), "dev0")
+            ];
 
-        var hasCloudInit = rows.Any(r => r.Item == HardwareItem.CloudInit);
-        var maxUsb = PassthroughEditors.MaxUsb(ctx.Get("ostype"), ctx.Get("machine"));
-        AddItem("HwAdd_HardDisk", true, () => DiskEditors.CreateDiskAsync(ctx));
-        AddItem("HwAdd_ImportDisk", true, () => DiskEditors.ImportDiskAsync(ctx));
-        AddItem("HwAdd_Cdrom", true, () => DiskEditors.CdromAsync(ctx, null));
-        AddItem("HwAdd_Network", ctx.Count("net") < MaxNet, () => DeviceEditors.NetworkAsync(ctx, null));
-        AddItem("HwAdd_Efi", !Has(ctx, "efidisk0"), () => DiskEditors.EfiAsync(ctx));
-        AddItem("HwAdd_Tpm", !Has(ctx, "tpmstate0"), () => DiskEditors.TpmAsync(ctx), Config(ctx, "tpmstate0"));
-        AddItem("HwAdd_Usb", ctx.Count("usb") < maxUsb, () => PassthroughEditors.UsbAsync(ctx, null));
-        AddItem("HwAdd_Pci", ctx.Count("hostpci") < MaxPci, () => PassthroughEditors.PciAsync(ctx, null));
-        AddItem("HwAdd_Serial", ctx.Count("serial") < MaxSerial, () => Task.FromResult(DeviceEditors.Serial(ctx)));
-        AddItem("HwAdd_CloudInit", !hasCloudInit, () => DiskEditors.CloudInitAsync(ctx));
-        AddItem("HwAdd_Audio", !Has(ctx, "audio0"), () => Task.FromResult(DeviceEditors.Audio(ctx)));
-        AddItem("HwAdd_Rng", !Has(ctx, "rng0"), () => Task.FromResult(DeviceEditors.Rng(ctx)));
-        AddItem("HwAdd_Virtiofs", ctx.Count("virtiofs") < MaxVirtiofs,
-            () => PassthroughEditors.VirtiofsAsync(ctx, null), Config(ctx, "virtiofs0"));
+        return
+        [
+            Add("HwAdd_HardDisk", HardwareItem.Disk, _ => true, DiskEditors.CreateDiskAsync),
+            Add("HwAdd_ImportDisk", HardwareItem.Disk, _ => true, DiskEditors.ImportDiskAsync),
+            Add("HwAdd_Cdrom", HardwareItem.Cdrom, _ => true, ctx => DiskEditors.CdromAsync(ctx, null)),
+            Add("HwAdd_Network", HardwareItem.Network, ctx => ctx.Count("net") < MaxNet, ctx => DeviceEditors.NetworkAsync(ctx, null)),
+            Add("HwAdd_Efi", HardwareItem.Efi, ctx => !Has(ctx, "efidisk0"), DiskEditors.EfiAsync),
+            Add("HwAdd_Tpm", HardwareItem.Tpm, ctx => !Has(ctx, "tpmstate0"), DiskEditors.TpmAsync, "tpmstate0"),
+            Add("HwAdd_Usb", HardwareItem.Usb, ctx => ctx.Count("usb") < PassthroughEditors.MaxUsb(ctx.Get("ostype"), ctx.Get("machine")),
+                ctx => PassthroughEditors.UsbAsync(ctx, null)),
+            Add("HwAdd_Pci", HardwareItem.Pci, ctx => ctx.Count("hostpci") < MaxPci, ctx => PassthroughEditors.PciAsync(ctx, null)),
+            Add("HwAdd_Serial", HardwareItem.Serial, ctx => ctx.Count("serial") < MaxSerial, ctx => Task.FromResult(DeviceEditors.Serial(ctx))),
+            Add("HwAdd_CloudInit", HardwareItem.CloudInit, _ => _rows.Values.All(row => row.Item != HardwareItem.CloudInit),
+                DiskEditors.CloudInitAsync),
+            Add("HwAdd_Audio", HardwareItem.Audio, ctx => !Has(ctx, "audio0"), ctx => Task.FromResult(DeviceEditors.Audio(ctx))),
+            Add("HwAdd_Rng", HardwareItem.Rng, ctx => !Has(ctx, "rng0"), ctx => Task.FromResult(DeviceEditors.Rng(ctx))),
+            Add("HwAdd_Virtiofs", HardwareItem.Virtiofs, ctx => ctx.Count("virtiofs") < MaxVirtiofs,
+                ctx => PassthroughEditors.VirtiofsAsync(ctx, null), "virtiofs0")
+        ];
+    }
+
+    /// <param name="key">서버가 이 설정을 모르면(예: 7.1 전의 tpmstate0) 메뉴에 두지 않는다.</param>
+    private TableAction Add(string labelKey, HardwareItem item, Func<HardwareContext, bool> hasRoom,
+        Func<HardwareContext, Task<HardwareEdit>> open, string? key = null)
+    {
+        return new TableAction
+        {
+            LabelKey = labelKey, IconKey = IconOf(item), MenuKey = "Hw_AddMenu", MenuIconKey = "IconPlus",
+            Enabled = () => _ctx is { } ctx && hasRoom(ctx),
+            Requires = key is null ? null : _api.Guests.Feature(nameof(GuestsApi.SetConfigAsync), key),
+            Run = (_, _) => DigestGuard.RunAsync(() => EditAsync(_ctx!, () => open(_ctx!)))
+        };
     }
 
     private static bool Has(HardwareContext ctx, string key)
     {
         return ctx.Config.Current.ContainsKey(key) || ctx.Effective.ContainsKey(key);
-    }
-
-    /// <summary>그 설정(장치)을 저장하는 기능 — 서버가 모르는 설정(예: 7.1 전의 tpmstate0)이면 메뉴에 두지 않는다.</summary>
-    private static ApiFeature Config(HardwareContext ctx, string key)
-    {
-        return ctx.Api.Guests.Feature(nameof(GuestsApi.SetConfigAsync), key);
-    }
-
-    /// <param name="requires">메뉴가 쓰는 API 기능 — 서버가 못 쓰면 메뉴 항목을 두지 않는다.</param>
-    private void AddItem(string labelKey, bool enabled, Func<Task<HardwareEdit>> open, ApiFeature? requires = null)
-    {
-        if (requires is { IsAvailable: false }) return;
-
-        var item = new MenuItem { Header = Loc.T(labelKey), IsEnabled = enabled };
-        item.Click += async (_, _) => await OpenEditorAsync(open);
-        _addMenu.Items.Add(item);
-    }
-
-    /// <summary>편집 창에 필요한 목록(저장소·브리지 등)을 불러온 뒤 창을 연다. 불러오기 실패는 상태 줄에.</summary>
-    private async Task OpenEditorAsync(Func<Task<HardwareEdit>> open)
-    {
-        if (_busy) return;
-
-        if (await LoadDialogAsync(open) is { } edit) await ApplyEditAsync(edit);
-    }
-
-    /// <summary>
-    ///     편집 창에 필요한 목록을 불러온다 — 그동안 다른 작업을 막고, 실패하면 상태 줄에 보인다(null).
-    /// </summary>
-    private async Task<T?> LoadDialogAsync<T>(Func<Task<T>> load) where T : class
-    {
-        _busy = true;
-        UpdateButtons();
-        try
-        {
-            _status.Text = Loc.T("Hw_Loading");
-            var result = await load();
-            _status.Text = string.Empty;
-            return result;
-        }
-        catch (Exception ex)
-        {
-            _status.Text = Loc.T("TableTab_ActionFailed", ex.Message);
-            return null;
-        }
-        finally
-        {
-            _busy = false;
-            UpdateButtons();
-        }
-    }
-
-    private async Task OnEditAsync()
-    {
-        if (_busy || _ctx is not { } ctx || Selected is not { HasEditor: true } row) return;
-
-        var key = row.Key;
-        var open = _isCt ? CtEditor(ctx, row) : VmEditor(ctx, row, key);
-        if (open is not null) await OpenEditorAsync(open);
     }
 
     /// <summary>CT 리소스 줄의 편집 창.</summary>
@@ -119,8 +72,7 @@ public partial class HardwareView
         {
             HardwareItem.Memory or HardwareItem.Swap => () => CtEditors.MemoryAsync(ctx),
             HardwareItem.Cores => () => CtEditors.CpuAsync(ctx),
-            HardwareItem.RootFs or HardwareItem.MountPoint =>
-                () => Task.FromResult(CtEditors.EditMountPoint(ctx, row.Key)),
+            HardwareItem.RootFs or HardwareItem.MountPoint => () => Task.FromResult(CtEditors.EditMountPoint(ctx, row.Key)),
             HardwareItem.Unused => () => Task.FromResult(CtEditors.AttachUnused(ctx, row.Key)),
             HardwareItem.Device => () => Task.FromResult(CtEditors.Device(ctx, row.Key)),
             _ => null
@@ -128,8 +80,9 @@ public partial class HardwareView
     }
 
     /// <summary>VM 하드웨어 줄의 편집 창.</summary>
-    private static Func<Task<HardwareEdit>>? VmEditor(HardwareContext ctx, HardwareRow row, string key)
+    private static Func<Task<HardwareEdit>>? VmEditor(HardwareContext ctx, HardwareRow row)
     {
+        var key = row.Key;
         return row.Item switch
         {
             HardwareItem.Memory => () => SystemEditors.MemoryAsync(ctx),
@@ -153,38 +106,54 @@ public partial class HardwareView
 
     // ------------------------------------------------------------ 디스크 작업
 
-    private async Task OnMoveDiskAsync()
+    /// <summary>쓸 수 있는 줄은 웹 UI 와 같다 — CT 의 미사용 볼륨은 옮길 수 없고 루트 디스크는 넘길 수 없다. TPM 은 꺼져 있을 때만 옮긴다.</summary>
+    private IReadOnlyList<TableAction> DiskActionMenu()
     {
-        if (_busy || _ctx is not { } ctx || Selected is not { } row) return;
-
-        if (await LoadDialogAsync(() => DiskActions.MoveAsync(ctx, row.Key)) is { } dialog)
-            await ApplyDiskActionAsync(dialog.Edit, dialog.Request);
+        return
+        [
+            DiskAction("Hw_DiskMove", "IconSwitch", row => row.IsDisk && !(_isCt && row.Item == HardwareItem.Unused)
+                || row.Item == HardwareItem.Efi || row.Item == HardwareItem.Tpm && !_guest.IsPoweredOn,
+                row => RunDiskAsync(ctx => DiskActions.MoveAsync(ctx, row.Key))),
+            DiskAction("Hw_DiskReassign", "IconExternal", row => row.Item is HardwareItem.Disk or HardwareItem.Unused or HardwareItem.MountPoint,
+                row => RunDiskAsync(ctx => DiskActions.ReassignAsync(ctx, row.Key)))
+                with { Requires = _api.Guests.Feature(nameof(GuestsApi.MoveDiskAsync), "target-vmid") },
+            DiskAction("Hw_DiskResize", "IconMaximize", row => row.IsUsedDisk,
+                row => RunDiskAsync(ctx => Task.FromResult(DiskActions.Resize(ctx, row.Key)))),
+            .. _isCt ? [] : new[]
+            {
+                DiskAction("Hw_DiskEnroll", "IconShield", row => row.Item == HardwareItem.Efi && DiskActions.CanEnrollCertificates(_ctx!),
+                    _ => EnrollCertificatesAsync())
+            }
+        ];
     }
 
-    private async Task OnReassignDiskAsync()
+    private TableAction DiskAction(string labelKey, string iconKey, Func<HardwareRow, bool> applies, Func<HardwareRow, Task<string?>> run)
     {
-        if (_busy || _ctx is not { } ctx || Selected is not { } row) return;
-
-        if (await LoadDialogAsync(() => DiskActions.ReassignAsync(ctx, row.Key)) is { } dialog)
-            await ApplyDiskActionAsync(dialog.Edit, dialog.Request);
+        return RowAction(labelKey, iconKey, row => row is { HasPending: false, IsDeleted: false } && applies(row), run)
+            with { MenuKey = _isCt ? "Ct_VolumeMenu" : "Hw_DiskMenu", MenuIconKey = "IconDatabase" };
     }
 
-    private async Task OnResizeDiskAsync()
+    /// <summary>창에서 받은 값으로 요청(move_disk·resize)을 보내고 작업이 끝날 때까지 기다린다.</summary>
+    private async Task<string?> RunDiskAsync(Func<HardwareContext, Task<DiskActions.DiskDialog>> open)
     {
-        if (_busy || _ctx is not { } ctx || Selected is not { IsUsedDisk: true } row) return;
-
-        var dialog = DiskActions.Resize(ctx, row.Key);
-        await ApplyDiskActionAsync(dialog.Edit, dialog.Request);
+        var (edit, request) = await PrepareAsync(() => open(_ctx!));
+        var upid = string.Empty;
+        var sent = await FormDialog.SubmitAsync(edit.Title, edit.Fields, async values =>
+        {
+            using var flow = edit.Summary is { } summary
+                ? WriteConfirmation.Begin(edit.Title, changes: _ => [summary(values)])
+                : null;
+            upid = await request(values).Send(_api);
+        }, edit.Validate, _api.Guests.Feature(nameof(GuestsApi.MoveDiskAsync)));
+        return sent is null ? null : await FormHelpers.RunTaskAsync(_api, Task.FromResult(upid), "Hw_TaskDone");
     }
 
     /// <summary>EFI 새 인증서 등록 — BitLocker 를 쓰면 복구 키가 필요할 수 있어 먼저 확인한다.</summary>
-    private async Task OnEnrollCertsAsync()
+    private async Task<string?> EnrollCertificatesAsync()
     {
-        if (_busy || _ctx is not { } ctx || Selected?.Item != HardwareItem.Efi) return;
-
-        var title = Loc.T("Hw_DiskEnroll");
-        if (!await Ask.ConfirmAsync(Loc.T("Hw_EnrollConfirm"), title, destructive: false)) return;
-
-        await SendConfirmedAsync(DiskActions.EnrollCertificates(ctx), background: true, Loc.T("GuestSettingsWindow_M06"), title);
+        var title = L.T("Hw_DiskEnroll");
+        return await Ask.ConfirmAsync(L.T("Hw_EnrollConfirm"), title)
+            ? await SendConfirmedAsync(DiskActions.EnrollCertificates(_ctx!), background: true, L.T("GuestSettingsWindow_M06"), title)
+            : null;
     }
 }

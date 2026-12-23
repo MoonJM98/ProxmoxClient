@@ -30,6 +30,15 @@
                     <!-- 꺼진 입력 칸 — 테마의 밝은 회색은 켜진 칸보다 눈에 띈다 -->
                     <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#252526" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#252526" />
+                    <!-- 접는 구역의 제목 — 테마의 검은 바탕 대신 단추와 같은 색 -->
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#3F3F46" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#007ACC" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#007ACC" />
+                    <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#3F3F46" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="AccentBrush" Color="#007ACC" />

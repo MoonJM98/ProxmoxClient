@@ -39,6 +39,12 @@ public sealed class FormField
     /// </summary>
     public IReadOnlyList<(string Value, string Label)>? Choices { get; init; }
 
+    /// <summary>
+    ///     다른 칸에 따라 달라지는 선택지(고른 저장소가 받는 형식 등) — 그 칸이 바뀔 때마다 다시 채운다.
+    ///     WPF 는 보지 않아 빈 목록이 된다.
+    /// </summary>
+    public ChoiceSource? ChoicesFrom { get; init; }
+
     public bool Required { get; init; }
 
     /// <summary>처음 채워 둘 값. Bool 은 "1"/"0".</summary>
@@ -46,6 +52,12 @@ public sealed class FormField
 
     /// <summary>웹 UI 의 "고급" 항목 — 창 아래 "고급" 체크박스를 켜야 보인다.</summary>
     public bool Advanced { get; init; }
+
+    /// <summary>
+    ///     접을 수 있는 구역 제목 — 다음 구역 제목까지의 칸을 함께 접고, 채워 둔 값이 없으면 접힌 채 연다. 접혀 있어도 값은 넘긴다.
+    ///     WPF 는 늘 펼친다.
+    /// </summary>
+    public bool CanFold { get; init; }
 
     /// <summary>칸 아래 작은 안내(이미 번역된 문구). 예: "비우면 기본값(1000)".</summary>
     public string? Hint { get; init; }
@@ -55,6 +67,9 @@ public sealed class FormField
 
     /// <summary>적거나 고른 값에 맞춰 바뀌는 안내. WPF 는 보이지 않는다.</summary>
     public Func<string, string?>? HintFor { get; init; }
+
+    /// <summary>적은 값들에 따라 바뀌는 안내 — <see cref="Hint" /> 대신 보인다. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string?>? LiveHint { get; init; }
 
     /// <summary>Multiline 칸에 "파일에서 불러오기" 버튼을 붙일지(인증서·키 입력용). 메모 같은 칸은 끈다.</summary>
     public bool CanLoadFile { get; init; } = true;
@@ -92,9 +107,19 @@ public sealed class FormField
     /// </summary>
     public IReadOnlyList<PveResource>? Guests { get; init; }
 
+    /// <summary>MultiChoice 의 순서가 뜻이 있다 — 줄마다 위·아래 단추를 두고 값을 그 순서로 잇는다. WPF 는 선택지 순서로 잇는다.</summary>
+    public bool IsOrdered { get; init; }
+
     /// <summary>대상 이름을 그대로 적어 확인하는 칸 — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
     public bool IsConfirmation { get; init; }
 }
+
+/// <summary>
+///     선택지를 정하는 다른 칸(<paramref name="Key" />)과, 그 칸의 값으로 선택지를 읽는 함수. 첫 항목이 처음 값이다 —
+///     엉뚱한 것이 골라지면 안 되는 칸은 <paramref name="PickFirst" /> 를 끈다.
+/// </summary>
+public sealed record ChoiceSource(
+    string Key, Func<string, Task<IReadOnlyList<(string Value, string Label)>>> Load, bool PickFirst = true);
 
 /// <summary>숫자 칸의 범위 — 간격은 PC 에서 위·아래 키로 바꾸는 양.</summary>
 public sealed record NumberRange(double Min, double Max = double.PositiveInfinity, double Step = 1, bool Decimals = false)

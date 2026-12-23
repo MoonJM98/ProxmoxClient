@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Create;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
 
@@ -52,23 +53,24 @@ internal static partial class DeviceEditors
                     Choices = [.. bridges, .. Missing(bridges, net.Get("bridge"))], Required = true,
                     Initial = key is null ? bridges.FirstOrDefault().Value ?? "" : net.Get("bridge") },
                 new FormField { Key = "tag", LabelKey = "GuestSettingsWindow_21", Initial = net.Get("tag"),
-                    Hint = UiText.T("HwEd_NoVlan") },
+                    Hint = UiText.T("HwEd_NoVlan"), Number = new NumberRange(1, 4094) },
                 new FormField { Key = "firewall", LabelKey = "FirewallWindow_01", Kind = FormFieldKind.Bool,
                     Initial = key is null || net.IsOn("firewall") ? "1" : "0" },
                 new FormField { Key = "model", LabelKey = "GuestSettingsWindow_18", Kind = FormFieldKind.Choice,
                     Choices = [.. NicModels, .. Missing(NicModels, model)], Initial = model },
                 new FormField { Key = "mac", LabelKey = "GuestSettingsWindow_19", Initial = net.Get(model),
-                    Hint = UiText.T("HwEd_MacAuto") },
+                    Hint = UiText.T("HwEd_MacAuto"), Check = WizardChecks.Mac },
                 new FormField { Key = "link_down", LabelKey = "HwEd_Disconnect", Kind = FormFieldKind.Bool,
                     Advanced = true, Initial = net.IsOn("link_down") ? "1" : "0" },
                 new FormField { Key = "mtu", LabelKey = "HwEd_Mtu", Advanced = true, Initial = net.Get("mtu"),
-                    Hint = UiText.T("HwEd_MtuHint") },
+                    Hint = UiText.T("HwEd_MtuHint"), VisibleWhen = values => V(values, "model") == "virtio",
+                    Check = mtu => int.TryParse(mtu, out var size) && size is 1 or >= 576 and <= 65520 ? null : UiText.T("HwEd_MtuRange") },
                 new FormField { Key = "rate", LabelKey = "HwEd_RateLimit", Advanced = true, Initial = net.Get("rate"),
-                    Hint = UiText.T("HwEd_UnlimitedHint") },
+                    Hint = UiText.T("HwEd_UnlimitedHint"), Number = new NumberRange(0, 10240, Decimals: true) },
                 new FormField { Key = "queues", LabelKey = "HwEd_Multiqueue", Advanced = true,
-                    Initial = net.Get("queues") }
+                    Initial = net.Get("queues"), Number = new NumberRange(1, 64) }
             ],
-            Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "net") : ValidateNetwork(values),
+            Validate = _ => target is null ? UiText.T("HwEd_NoFreeSlot", "net") : null,
             Build = values => One(target!, FormatNetwork(values, net.Get("trunks")))
         };
     }
@@ -81,24 +83,6 @@ internal static partial class DeviceEditors
     private static string DefaultModel(string ostype)
     {
         return ostype switch { "l26" => "virtio", "w2k" or "wxp" => "rtl8139", _ => "e1000" };
-    }
-
-    private static string? ValidateNetwork(IReadOnlyDictionary<string, string> values)
-    {
-        if (!Tabs.GuestInputChecks.IsMacOrEmpty(V(values, "mac"))) return UiText.T("HwEd_MacInvalid");
-        if (V(values, "tag") is { Length: > 0 } tag && !(int.TryParse(tag, out var t) && t is >= 1 and <= 4094))
-            return UiText.T("GuestSettings_VlanRange");
-        if (V(values, "mtu") is { Length: > 0 } mtu
-            && !(int.TryParse(mtu, out var m) && (m == 1 || m is >= 576 and <= 65520)))
-            return UiText.T("HwEd_MtuRange");
-        if (V(values, "mtu").Length > 0 && V(values, "model") != "virtio") return UiText.T("HwEd_MtuVirtioOnly");
-        if (V(values, "queues") is { Length: > 0 } q && !(int.TryParse(q, out var n) && n is >= 1 and <= 64))
-            return UiText.T("HwEd_QueuesRange");
-        return V(values, "rate") is { Length: > 0 } rate
-               && !(double.TryParse(rate, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
-                    && r is >= 0 and <= 10240)
-            ? UiText.T("HwEd_RateRange")
-            : null;
     }
 
     /// <summary>웹 UI printQemuNetwork 순서. trunks 는 화면에 없어도 원래 값을 남긴다.</summary>

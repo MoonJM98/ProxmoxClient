@@ -12,6 +12,20 @@ internal static class PlaceChoices
         return storages.Select(s => (s.Id, WithFree($"{s.Id} ({s.Type})", s.FreeBytes))).ToList();
     }
 
+    /// <summary>새 볼륨을 담을 수 있는 저장소만 — 있는 볼륨만 붙이는 저장소(iSCSI)는 뺀다.</summary>
+    public static IReadOnlyList<(string Value, string Label)> ForNewVolume(IEnumerable<StorageInfo> storages)
+    {
+        return Of(storages.Where(s => !s.IsExistingOnly));
+    }
+
+    /// <summary>칸의 안내에, 뺀 저장소와 까닭을 덧붙인다.</summary>
+    public static string? NewVolumeHint(IEnumerable<StorageInfo> storages, string? hint = null)
+    {
+        var skipped = storages.Where(s => s.IsExistingOnly).Select(s => s.Id).ToList();
+        return skipped.Count == 0 ? hint
+            : string.Join('\n', new[] { hint, UiText.T("Gs_StorageSkipped", string.Join(", ", skipped)) }.OfType<string>());
+    }
+
     /// <summary>남은 공간을 모르면 이름만.</summary>
     public static string WithFree(string name, long freeBytes)
     {

@@ -5,6 +5,7 @@
 #   guest_task_fail=유형       그 유형(qmrestore 등)의 작업을 실패로 끝낸다
 #   guest_storage_down=이름    그 저장소의 파일 목록을 읽을 수 없다
 #   fw_datacenter=0           데이터센터 방화벽이 꺼진 상태로 답한다
+#   tag_ordering=alphabetical  태그를 가나다순으로 두는 데이터센터(이 가짜 서버의 기본은 적은 순서대로)
 #   guest_no_files=1          ISO·CT 템플릿이 아직 없는 노드(여기서 받은 파일만 보인다)
 #   /__fake/config?vmid=100&키=값   게스트 설정을 서버 쪽에서 바꾼다(다른 사람이 고친 것처럼)
 #   /__fake/node?node=pve2&키=값    노드 목록(GET /nodes)의 값을 바꾼다. 없는 이름이면 노드를 더한다
@@ -123,6 +124,9 @@ def destroy_guest(m, query, body):
 
 # ---- 백업 목록: storage.py 의 목록에 지워진 게스트(150 old-mail)의 백업을 더하고, vmid 로 거른다 ----
 _content = original('GET', '/nodes/pve1/storage/local/content')
+_content.__globals__['CONTENT'][('iscsi', 'images')] = [
+    dict(volid=f'iscsi:0.0.{lun}.scsi-36001405a7b3c4d5e6f7081920a1b2c3d', content='images', format='raw', size=lun * 200 * 2**30)
+    for lun in (1, 2)]
 DELETED_BACKUP = dict(volid='local:backup/vzdump-qemu-150-2026_10_12-02_00_00.vma.zst', content='backup', vmid=150,
                       format='vma.zst', size=5_120_000_000, ctime=NOW - 40 * 86400, protected=0, notes='old-mail 지우기 전')
 
@@ -305,7 +309,11 @@ def set_config(m, query, body):
 def apply_pending(vmid, action):
     if action == 'reboot' and vmid in CONFIGS:
         config, pending = CONFIGS[vmid]
-        config.update(pending)
+        for key, value in pending.items():
+            if value is None:
+                config.pop(key, None)
+            else:
+                config[key] = value
         pending.clear()
 
 
@@ -327,8 +335,10 @@ def cluster_options(m, query, body):
     options = _cluster_options(m, query, body)
     used = {tag for g in STATE.GUESTS for tag in g.get('tags', '').split(';') if tag}
     allowed = used | set(options['registered-tags']) | set(options['user-tag-access']['user-allow-list'].split(';'))
-    return {**options, 'allowed-tags': sorted(allowed),
-            'tag-style': {**options['tag-style'], 'color-map': 'prod:6A1B9A:FFFFFF;dev:FFEB3B'}}
+    style = {**options['tag-style'], 'color-map': 'prod:6A1B9A:FFFFFF;dev:FFEB3B'}
+    if 'tag_ordering' in STATE.STATE_FLAGS:
+        style['ordering'] = STATE.STATE_FLAGS['tag_ordering']
+    return {**options, 'allowed-tags': sorted(allowed), 'tag-style': style}
 
 
 _cluster_firewall = original('GET', '/cluster/firewall/options')

@@ -197,7 +197,7 @@ You must type its name on the next screen to delete it.</value>
     <value>Enter the address in the form {0}.</value>
   </data>
   <data name="Guest2_NoIpHint" xml:space="preserve">
-    <value>Example: {0}. Leave empty for no address.</value>
+    <value>Example: {0} - no address if empty</value>
   </data>
   <data name="Guest2_BadDomain" xml:space="preserve">
     <value>Not a valid DNS domain: {0}</value>

@@ -115,7 +115,7 @@ internal static class DatacenterOptions
         var target = api.Cluster.Feature(nameof(ClusterApi.UpdateOptionsAsync));
         var options = All.Where(o => target.Accepts(o.Key)).ToList();
         return new TableTab(() => RowsAsync(api, options), Columns, "DcOptions_Hint",
-            [EditAction(api, options)], filterable: true);
+            [EditAction(api, options)], filterable: true, refreshEvery: TimeSpan.FromSeconds(10));
     }
 
     private static DcOption Row(string key, string labelKey, OptionEditor? editor,

@@ -39,9 +39,8 @@ internal static class ImportGuestAction
     {
         var meta = await api.GetImportMetadataAsync(node, storage, volume);
         var nextId = await api.GetNextVmIdAsync() ?? 100;
-        var storages = PlaceChoices.Of((await api.Storage.NodeStoragesAsync(node, "images")).Select(StorageInfo.From)
-            .Where(s => s.Id.Length > 0));
-        var bridges = (await api.GetNodeBridgesAsync(node)).Select(b => (b, b)).ToList();
+        var storages = PlaceChoices.ForNewVolume(await StorageInfo.LoadAsync(api, node, "images"));
+        var bridges = await BridgeChoices.LoadAsync(api, node);
         if (storages.Count == 0) return UiText.T("Import_NoStorage", node);
         if (bridges.Count == 0) return UiText.T("Import_NoBridge", node);
 
@@ -57,7 +56,7 @@ internal static class ImportGuestAction
                     ? "-"
                     : string.Join("\n", meta.Disks.Select(d => $"{d.Key}: {d.Value}"))) },
             new() { Key = "bridge", LabelKey = "Import_Bridge", Kind = FormFieldKind.Choice, Choices = bridges,
-                Initial = bridges[0].Item1, Required = true,
+                Initial = bridges[0].Value, Required = true,
                 Hint = UiText.T("Import_Nics", meta.Nets.Count) }
         };
         if (meta.Warnings.Count > 0)

@@ -31,7 +31,7 @@ internal sealed class StorageGraphTab : UserControl
         Classes = { "SubTabs" }, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
         ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel())
     };
-    private readonly GraphLine _graph = new() { Height = 260, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly GraphLine _graph = new() { Height = 260, Max = 100, Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock _status = new() { Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
     private int _loadVersion;
 
@@ -88,8 +88,7 @@ internal sealed class StorageGraphTab : UserControl
         var usage = rows.Select(r => Number(r, "used") is { } used && Number(r, "total") is { } total && total > 0
             ? 100.0 * used / total
             : (double?)null).ToList();
-        _graph.Series = [new GraphSeries(Loc.T("StorageGraph_Usage"), usage, UsageColor, GraphAxis.Left,
-            GraphValueUnit.Percent)];
+        _graph.Series = [new GraphSeries(Loc.T("StorageGraph_Usage"), usage, UsageColor, GraphValueUnit.Percent)];
         _graph.Timestamps = times.Select(t => t > 0 ? DateTimeOffset.FromUnixTimeSeconds(t).LocalDateTime
             : (DateTime?)null).ToList();
         var valid = times.Where(t => t > 0).ToList();

@@ -133,6 +133,7 @@ internal static partial class SystemEditors
         var models = await CpuModelsAsync(ctx);
         var cpu = PropertyString.Parse(ctx.Get("cpu"), "cputype");
         var isArm = ctx.Get("arch") == "aarch64";
+        var limit = host is null ? null : UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1));
         // cpu 가 없으면 서버 기본은 kvm64(ARM 은 host), x86-64-v2-AES 는 "기본값" 항목으로 보인다
         var type = !ctx.Effective.ContainsKey("cpu") ? isArm ? "host" : "kvm64"
             : cpu.Get("cputype") == DefaultCpuType && !isArm ? "" : cpu.Get("cputype");
@@ -144,8 +145,8 @@ internal static partial class SystemEditors
                 new FormField { Key = "sockets", LabelKey = "HwEd_Sockets", Initial = Or(ctx.Get("sockets"), "1") },
                 new FormField
                 {
-                    Key = "cores", LabelKey = "HwEd_Cores", Initial = Or(ctx.Get("cores"), "1"),
-                    Hint = host is null ? null : UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1))
+                    Key = "cores", LabelKey = "HwEd_Cores", Initial = Or(ctx.Get("cores"), "1"), Hint = limit,
+                    LiveHint = values => string.Join('\n', new[] { TotalCores(values), limit }.OfType<string>())
                 },
                 new FormField
                 {
@@ -169,6 +170,15 @@ internal static partial class SystemEditors
             Validate = ValidateProcessor,
             Build = values => BuildProcessor(values, cpu, isArm)
         };
+    }
+
+    /// <summary>소켓 × 코어 — 적는 중이라 셈할 수 없으면 null.</summary>
+    private static string? TotalCores(IReadOnlyDictionary<string, string> values)
+    {
+        return int.TryParse(V(values, "sockets"), out var sockets) && int.TryParse(V(values, "cores"), out var cores)
+               && sockets > 0 && cores > 0
+            ? UiText.T("Gs_TotalCores", (long)sockets * cores)
+            : null;
     }
 
     private static string Or(string value, string fallback)

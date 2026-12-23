@@ -38,7 +38,6 @@ public static class AccessibleNames
         });
         OnLoaded<TextBox>(NameInput);
         OnLoaded<ComboBox>(NameInput);
-        OnLoaded<AutoCompleteBox>(NameInput);
         OnLoaded<NumericUpDown>(NameInput);
         OnLoaded<Slider>(NameInput);
         OnLoaded<ToggleButton>(NameToggle);

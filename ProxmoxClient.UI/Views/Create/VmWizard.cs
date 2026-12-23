@@ -55,7 +55,7 @@ internal sealed class VmWizard(ServerSession session)
         if (_d.VmId.Length == 0) _d.VmId = _data.NextId;
         _d.Bridge = _data.Bridges.FirstOrDefault().Value ?? string.Empty;
         var storage = _data.ImageStorages.FirstOrDefault()?.Id ?? string.Empty;
-        foreach (var disk in _d.Disks) disk.Storage = storage;
+        foreach (var disk in _d.Disks) (disk.Storage, disk.Format) = (storage, string.Empty);
         _d.EfiStorage = storage;
         _d.TpmStorage = storage;
         _d.Iso = string.Empty;
@@ -109,7 +109,7 @@ internal sealed class VmWizard(ServerSession session)
         page.Number("Startup_Order", () => _d.StartupOrder, v => _d.StartupOrder = v, Loc.T("Startup_OrderHint"), true);
         page.Number("Startup_Up", () => _d.StartupUp, v => _d.StartupUp = v, Loc.T("Startup_DefaultHint"), true);
         page.Number("Startup_Down", () => _d.StartupDown, v => _d.StartupDown = v, Loc.T("Startup_DefaultHint"), true);
-        page.Text("Wz_Tags", () => _d.Tags, v => _d.Tags = v, Loc.T("Wz_TagsHint"), true, () => WizardChecks.Tags(_d.Tags));
+        page.Tags(() => _d.Tags, v => _d.Tags = v);
     }
 
     private string? ValidateGeneral()
@@ -170,7 +170,7 @@ internal sealed class VmWizard(ServerSession session)
             page.Check("Wz_AddEfi", () => _d.AddEfi, v => _d.AddEfi = v, rebuild: true);
             if (_d.AddEfi)
             {
-                page.Choice("HwEd_EfiStorage", storages, () => _d.EfiStorage, v => _d.EfiStorage = v);
+                page.Choice("HwEd_EfiStorage", storages, () => _d.EfiStorage, v => _d.EfiStorage = v, _data.ImageStorageHint);
                 page.Check("HwEd_PreEnroll", () => _d.PreEnrollKeys, v => _d.PreEnrollKeys = v,
                     Loc.T("HwEd_PreEnrollHint"));
             }
@@ -182,7 +182,7 @@ internal sealed class VmWizard(ServerSession session)
         page.Check("Agent_Enabled", () => _d.Agent, v => _d.Agent = v);
         page.Check("Wz_AddTpm", () => _d.AddTpm, v => _d.AddTpm = v, rebuild: true);
         if (!_d.AddTpm) return;
-        page.Choice("HwEd_TpmStorage", storages, () => _d.TpmStorage, v => _d.TpmStorage = v);
+        page.Choice("HwEd_TpmStorage", storages, () => _d.TpmStorage, v => _d.TpmStorage = v, _data.ImageStorageHint);
         page.Choice("HwEd_TpmVersion", [("v2.0", "v2.0"), ("v1.2", "v1.2")], () => _d.TpmVersion,
             v => _d.TpmVersion = v);
     }
@@ -209,11 +209,11 @@ internal sealed class VmWizard(ServerSession session)
             page.Section(Loc.T("Wz_DiskTitle", disk.Slot));
             page.Choice("DeviceTable_Bus", Buses, () => DiskOptions.BusOf(disk.Slot),
                 bus => _d.SetDiskBus(disk, bus), Loc.T("Wz_SlotIs", disk.Slot), rebuild: true);
-            page.Choice("Table_Storage", storages, () => disk.Storage, v => disk.Storage = v);
+            page.Choice("Table_Storage", storages, () => disk.Storage,
+                v => (disk.Storage, disk.Format) = (v, string.Empty), _data.ImageStorageHint, rebuild: true);
             page.Number("HwEd_DiskSizeGib", () => disk.SizeGib, v => disk.SizeGib = v,
                 check: () => WizardChecks.Size(disk.SizeGib), decimals: true);
-            page.Choice("HwEd_Format", [("", "HwEd_FormatAuto"), ("raw", "raw"), ("qcow2", "qcow2"), ("vmdk", "vmdk")],
-                () => disk.Format, v => disk.Format = v, advanced: true);
+            page.Choice("HwEd_Format", _data.FormatChoices(disk.Storage), () => disk.Format, v => disk.Format = v, advanced: true);
             page.Choice("HwEd_Cache", [("", "HwEd_CacheDefault"), ("directsync", "Direct sync"),
                 ("writethrough", "Write through"), ("writeback", "Write back"), ("unsafe", "Write back (unsafe)"),
                 ("none", "No cache")], () => disk.Cache, v => disk.Cache = v);

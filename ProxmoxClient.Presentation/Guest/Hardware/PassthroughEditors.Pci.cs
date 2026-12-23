@@ -28,7 +28,7 @@ internal static partial class PassthroughEditors
 
             return (await ctx.Api.Nodes.MdevTypesAsync(ctx.Guest.Node, device))
                 .Select(r => (FormHelpers.Value(r, "type"),
-                    $"{FormHelpers.Value(r, "available")} · {FormHelpers.Value(r, "description")}".Trim(' ', '·')))
+                    $"{UiText.T("Gs_MdevFree", FormHelpers.Value(r, "available"))} · {FormHelpers.Value(r, "description")}".Trim(' ', '·')))
                 .Where(r => r.Item1.Length > 0)
                 .ToList();
         };
@@ -52,21 +52,22 @@ internal static partial class PassthroughEditors
             .Where(d => d.Item1.Length > 0).ToList();
         var hostChoice = multifunction ? host + ".0" : host;
         var isQ35 = ctx.Get("machine").Contains("q35", StringComparison.Ordinal);
+        var mappings = await MappingsAsync(ctx, "pci");
         return new HardwareEdit
         {
             Title = key is null ? UiText.T("HwAdd_Pci") : UiText.T("Hw_Pci", key),
             Fields =
             [
                 new FormField { Key = "mode", LabelKey = "HwEd_PciMode", Kind = FormFieldKind.Choice,
-                    Initial = key is null || pci.Has("mapping") ? "mapped" : "raw",
+                    Initial = pci.Has("mapping") || key is null && mappings.Count > 0 ? "mapped" : "raw",
                     Choices = [("mapped", "HwEd_PciMapped"), ("raw", "HwEd_PciRaw")] },
-                new FormField { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice,
-                    Choices = await MappingsAsync(ctx, "pci"), Initial = pci.Get("mapping") },
-                new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice,
+                new FormField { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice, Required = true,
+                    Choices = mappings, Initial = pci.Get("mapping"), VisibleWhen = Mode("mapped") },
+                new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("raw"),
                     Choices = [.. devices, .. hostChoice.Length > 0 && devices.All(d => d.Item1 != hostChoice)
                         ? [(hostChoice, hostChoice)] : Array.Empty<(string, string)>()],
                     Initial = hostChoice },
-                Check("multifunction", "HwEd_AllFunctions", multifunction, UiText.T("HwEd_AllFunctionsHint")),
+                Check("multifunction", "HwEd_AllFunctions", multifunction, UiText.T("HwEd_AllFunctionsHint"), visible: Mode("raw")),
                 new FormField { Key = "mdev", LabelKey = "HwEd_Mdev", Initial = pci.Get("mdev"),
                     Hint = UiText.T("HwEd_MdevHint"), Suggest = MdevTypes(ctx) },
                 Check("x-vga", "HwEd_PrimaryGpu", pci.IsOn("x-vga")),
@@ -86,19 +87,18 @@ internal static partial class PassthroughEditors
         };
     }
 
-    private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false)
+    private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false,
+        Func<IReadOnlyDictionary<string, string>, bool>? visible = null)
     {
         return new FormField
         {
             Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = on ? "1" : "0", Hint = hint,
-            Advanced = advanced
+            Advanced = advanced, VisibleWhen = visible
         };
     }
 
     private static string? ValidatePci(IReadOnlyDictionary<string, string> values, bool isQ35)
     {
-        var mapped = V(values, "mode") == "mapped";
-        if (mapped ? V(values, "mapping").Length == 0 : V(values, "host").Length == 0) return UiText.T("HwEd_PickDevice");
         if (V(values, "pcie") == "1" && !isQ35) return UiText.T("HwEd_PcieQ35Only");
         var ids = new[] { "vendor-id", "device-id", "sub-vendor-id", "sub-device-id" };
         return ids.All(k => V(values, k).Length == 0 || PciId().IsMatch(V(values, k)))

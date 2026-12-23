@@ -33,7 +33,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>다시 보일 때 이보다 오래된 목록은 새로 읽는다.</summary>
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
-    private readonly List<(Button Button, TableAction? Action)> _actions = [];
+    /// <summary>위의 단추와 그 작업 — 펼침 단추면 메뉴에 든 것 모두.</summary>
+    private readonly List<(Button Button, IReadOnlyList<TableAction> Actions)> _actions = [];
     private readonly IReadOnlyList<TableColumn> _columns;
     private readonly Func<Task<IReadOnlyList<IReadOnlyDictionary<string, string>>>> _load;
     private readonly Action<IReadOnlyDictionary<string, string>, Control?>? _open;
@@ -69,6 +70,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
     private long? _readAt; // 없으면 다시 보일 때 새로 읽는다
     private string? _error;
+    private TableBanner? _shownBanner;
     private (string Text, StatusLevel Level)? _result; // 마지막 작업의 결과
     private PveTask? _task; // 마지막 작업이 시작한 서버 작업
 
@@ -193,8 +195,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private string? WhyBlocked(TableAction action) =>
         action.BlockedKey is { } key && Selected is { } row && !Applies(action, row) ? L.T(key) : null;
 
-    /// <summary>고른 행으로 이 작업을 할 수 있는지(고르지 않아도 되는 작업은 늘).</summary>
-    private bool CanRun(TableAction action) => !action.NeedsSelection || Selected is { } row && Applies(action, row);
+    /// <summary>지금, 고른 행으로 이 작업을 할 수 있는지.</summary>
+    private bool CanRun(TableAction action) =>
+        action.Enabled?.Invoke() != false && (!action.NeedsSelection || Selected is { } row && Applies(action, row));
 
     /// <summary>다른 화면 안에 넣을 때 바깥 여백을 없앤다.</summary>
     public TableTab Embedded()
@@ -343,7 +346,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             if (action.IsDanger) ActionBar.MarkDanger(button, apart: _actionPanel.Children.Count > 0);
             button.Click += async (_, _) => await RunActionAsync(action, Selected);
             _actionPanel.Children.Add(button);
-            _actions.Add((button, action));
+            _actions.Add((button, [action]));
         }
     }
 
@@ -363,11 +366,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             .ToList();
     }
 
-    /// <summary>같은 MenuKey 작업을 드롭다운 버튼 하나에(아이콘 ⋯ + 이름 + ▾).</summary>
+    /// <summary>같은 MenuKey 작업을 드롭다운 버튼 하나에(아이콘 + 이름 + ▾).</summary>
     private void AddMenuButton(string menuKey, IReadOnlyList<TableAction> items)
     {
         var label = L.T(menuKey);
-        var button = IconButton(label, "IconMore");
+        var button = IconButton(label, items.FirstOrDefault(item => item.MenuIconKey is not null)?.MenuIconKey ?? "IconMore");
         IconAssist.SetDropdown(button, true);
         ToolTip.SetTip(button, $"{label}: {string.Join(", ", items.Select(item => L.T(item.LabelKey)))}");
         var menu = new MenuFlyout();
@@ -383,7 +386,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         };
         button.Flyout = menu;
         _actionPanel.Children.Add(button);
-        _actions.Add((button, null));
+        _actions.Add((button, items));
     }
 
     /// <summary>작업들을 메뉴에 — 되돌리기 어려운 것은 구분선 아래 빨간 글자로.</summary>
@@ -413,10 +416,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private void UpdateActionState()
     {
         _banner.IsEnabled = !_running;
-        foreach (var (button, action) in _actions)
+        foreach (var (button, actions) in _actions)
         {
-            button.IsEnabled = !_running && (action is null || CanRun(action));
-            if (action is not null) ToolTip.SetTip(button, WhyBlocked(action) ?? L.T(action.LabelKey));
+            button.IsEnabled = !_running && actions.Any(CanRun);
+            if (actions is [var action]) ToolTip.SetTip(button, WhyBlocked(action) ?? L.T(action.LabelKey));
         }
     }
 
@@ -429,6 +432,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _result = null;
         await _refresher.RefreshNowAsync();
         return _error is null;
+    }
+
+    /// <summary>저절로 하는 새로 고침을 지금 — 마지막 작업의 결과는 남고, 작업 중이거나 창이 떠 있으면 쉰다.</summary>
+    public Task RefreshAsync() => _refresher.RefreshNowAsync();
+
+    /// <summary>상태 줄에 잠깐 보일 말(창에 필요한 목록을 불러오는 중 등). null 이면 지운다.</summary>
+    public void Say(string? text)
+    {
+        _result = text is null ? null : (text, StatusLevel.Neutral);
+        ShowStatus();
     }
 
     private async Task LoadAsync()
@@ -454,6 +467,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         _reading = false;
         ShowStatus();
+        UpdateActionState();
         if (Banner is not null) await ShowBannerAsync(Banner);
     }
 
@@ -469,6 +483,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             PresentationLog.Warn($"[표] 안내를 읽지 못함: {ex.Message}"); // 목록은 그대로 쓸 수 있다
         }
 
+        if (banner == _shownBanner) return; // 단추를 다시 만들면 누르던 것이 끊긴다
+
+        _shownBanner = banner;
         _banner.IsError = banner?.IsError == true;
         _banner.Buttons = Supported(banner?.Actions ?? []).Select(BannerButton).ToList();
         _banner.Text = banner?.Text;
@@ -553,7 +570,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         return Query.Length == 0 || Enumerable.Range(0, _columns.Count).Any(i =>
             i == _statusColumn ? Has(StatusOf(row)?.Text) || Has(RawOf(row, _columns[i]))
-            : !TableFormats.IsCheck(_columns[i].Format) && Has(row[_columns[i].Key]));
+            : !TableFormats.IsCheck(_columns[i].Format) && (Has(row[_columns[i].Key]) || Has(NoteOf(row, _columns[i]))));
 
         bool Has(string? text) => text?.Contains(Query, StringComparison.OrdinalIgnoreCase) == true;
     }

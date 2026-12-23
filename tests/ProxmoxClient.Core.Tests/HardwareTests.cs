@@ -1,0 +1,185 @@
+using System.Text.Json;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Create;
+using ProxmoxClient.Presentation.Guest.Hardware;
+using ProxmoxClient.Presentation.Guest.Tabs;
+using ProxmoxClient.Presentation.Shared;
+
+namespace ProxmoxClient.Core.Tests;
+
+/// <summary>게스트 설정 창이 서버에 보낼 값, 사용량 그래프.</summary>
+public sealed class HardwareTests
+{
+    private static Dictionary<string, string> AgentForm(string raw, params (string Key, string Value)[] changed)
+    {
+        var values = OptionEditors.Agent("agent").Fields(raw, new Dictionary<string, string>())
+            .ToDictionary(f => f.Key, f => f.Initial);
+        foreach (var (key, value) in changed) values[key] = value;
+        return values;
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("1,sync-time-on-resume=1,foo=bar")]
+    [InlineData("enabled=1,freeze-fs-on-backup=0,type=isa")]
+    [InlineData("1,guest-fsfreeze=1,fstrim_cloned_disks=on")]
+    public void AgentUntouchedStaysAsIs(string raw)
+    {
+        Assert.Equal(raw, OptionEditors.FormatAgent(raw, AgentForm(raw)));
+    }
+
+    [Theory]
+    [InlineData("1,sync-time-on-resume=1,foo=bar", "fstrim_cloned_disks", "1", "1,sync-time-on-resume=1,foo=bar,fstrim_cloned_disks=1")]
+    [InlineData("1,foo=bar", "enabled", "0", "0,foo=bar")]
+    [InlineData("", "enabled", "1", "1")]
+    [InlineData("", "fstrim_cloned_disks", "1", "0,fstrim_cloned_disks=1")]
+    [InlineData("1,sync-time-on-resume=1", "sync-time-on-resume", "0", "1")]
+    [InlineData("1,freeze-fs-on-backup=0", "freeze-fs", "1", "1")]
+    [InlineData("1,guest-fsfreeze=0", "fstrim_cloned_disks", "1", "1,freeze-fs=0,fstrim_cloned_disks=1")]
+    [InlineData("1,type=isa", "type", "", "1")]
+    public void AgentChangesOnlyTheTouchedField(string raw, string key, string value, string expected)
+    {
+        Assert.Equal(expected, OptionEditors.FormatAgent(raw, AgentForm(raw, (key, value))));
+    }
+
+    [Fact]
+    public void AgentKeepsWhatTheServerDoesNotOffer()
+    {
+        // 옛 서버에서는 시각 맞추기 칸이 없다
+        var values = AgentForm("1,sync-time-on-resume=1", ("fstrim_cloned_disks", "1"));
+        values.Remove("sync-time-on-resume");
+        Assert.Equal("1,sync-time-on-resume=1,fstrim_cloned_disks=1", OptionEditors.FormatAgent("1,sync-time-on-resume=1", values));
+    }
+
+    [Theory]
+    [InlineData("", null, true)]
+    [InlineData("64", "64", true)]
+    [InlineData("0", "0", false)]
+    [InlineData("9000", "9000", false)]
+    public void CtCoresMayBeEmpty(string cores, string? sent, bool ok)
+    {
+        Assert.Equal(sent, new CtDraft { Cores = cores }.BuildParams().GetValueOrDefault("cores"));
+        Assert.Equal(ok, GuestInputChecks.IsCtCores(cores));
+    }
+
+    [Fact]
+    public void UsageIsSplitByUnitAndDirection()
+    {
+        var history = new UsageHistory("hour", [new RrdSample { Cpu = 0.5, Mem = 1, MaxMem = 4, NetIn = 10, NetOut = 20, DiskRead = 30, DiskWrite = 40 }]);
+
+        Assert.Equal(["CPU", "MainWindow_19", "Graph_Network", "Graph_DiskIo"], history.Graphs.Select(g => g.Title));
+        Assert.Equal([50.0, 1, 4, 10, 20, 30, 40], history.Graphs.SelectMany(g => g.Lines).Select(line => line.Values.Single()!.Value));
+    }
+
+    [Fact]
+    public void OneDirectionAloneIsStillDrawn()
+    {
+        var graph = Assert.Single(new UsageHistory("hour", [new RrdSample { NetIn = 10 }, new RrdSample { NetIn = 12 }]).Graphs);
+
+        Assert.Equal([10, 12], graph.Lines[0].Values);
+        Assert.Equal([null, null], graph.Lines[1].Values);
+    }
+
+    [Fact]
+    public void StoppedGuestHasNothingToDraw()
+    {
+        Assert.Empty(new UsageHistory("hour", [new RrdSample { MaxMem = 4 }]).Graphs);
+    }
+
+    [Theory]
+    [InlineData(true, "", "vmbr1")]
+    [InlineData(true, "사무실망\n2층\n", "vmbr1 · 사무실망")]
+    [InlineData(false, "", "vmbr1 · Tables_State_inactive")]
+    [InlineData(false, "0123456789012345678901234567890123456789끝", "vmbr1 · Tables_State_inactive · 0123456789012345678901234567890123456789…")]
+    public void BridgeLabelShowsStateAndFirstLineOfNote(bool active, string comments, string expected)
+    {
+        Assert.Equal(expected, BridgeChoices.Label(new NodeBridge("vmbr1", active, comments)));
+    }
+
+    [Theory]
+    [InlineData("ip", "192.168.0.10", false)]
+    [InlineData("ip", "192.168.0.10/24", true)]
+    [InlineData("ip", "", true)]
+    [InlineData("ip", "manual", true)]
+    [InlineData("ip", "2001:db8::10/64", false)]
+    [InlineData("ip6", "192.168.0.10/24", false)]
+    [InlineData("ip6", "2001:db8::10/64", true)]
+    [InlineData("gw", "192.168.0", false)]
+    [InlineData("gw", "192.168.0.1", true)]
+    [InlineData("gw6", "192.168.0.1", false)]
+    public void StaticAddressIsCheckedByFamily(string key, string text, bool ok)
+    {
+        var field = OptionEditors.IpFields(PropertyString.Empty, string.Empty).Single(f => f.Key == key);
+        Assert.Equal(ok, field.Check!(text) is null);
+    }
+
+    [Theory]
+    [InlineData("ip=dhcp,ip6=auto", "v4 v6")]
+    [InlineData("ip=10.0.0.5/24,gw=10.0.0.1,ip6=dhcp", "v4 ip gw v6")]
+    [InlineData("", "v4 ip gw v6 ip6 gw6")]
+    public void AddressFieldsShowOnlyForStatic(string raw, string shown)
+    {
+        var fields = OptionEditors.IpFields(PropertyString.Parse(raw), string.Empty);
+        var values = fields.ToDictionary(f => f.Key, f => f.Initial);
+        Assert.Equal(shown, string.Join(' ', fields.Where(f => f.VisibleWhen?.Invoke(values) != false).Select(f => f.Key)));
+        Assert.Equal(raw, OptionEditors.FormatIpConfig(values));
+    }
+
+    [Theory]
+    [InlineData("info status", true)]
+    [InlineData("help info", true)]
+    [InlineData("?", true)]
+    [InlineData("info status\nquit", false)]
+    [InlineData("info\tstatus", false)]
+    [InlineData("i /b 0x60", false)] // I/O 포트를 읽는 다른 명령
+    [InlineData("information", false)]
+    [InlineData("INFO status", false)]
+    [InlineData("stop", false)]
+    public void OnlyPlainQueriesSkipConfirmation(string command, bool query)
+    {
+        Assert.Equal(query, MonitorCommands.IsQuery(command));
+    }
+
+    [Theory]
+    [InlineData("lvm", "formats", """{"default":"qcow2","supported":["raw","qcow2"]}""", "qcow2 raw", "qcow2", "raw")] // 스냅숏 체인을 켠 LVM
+    [InlineData("zfspool", "formats", """{"default":"raw","supported":["subvol","raw"]}""", "raw", "", "")]
+    [InlineData("dir", "format", """{"raw":1,"vmdk":1,"subvol":1,"qcow2":1}, raw""", "qcow2 raw vmdk", "qcow2", "raw")] // 옛 서버
+    [InlineData("nfs", "", "", "qcow2 raw vmdk", "qcow2", "raw")]
+    [InlineData("rbd", "", "", "raw", "", "")]
+    public void DiskFormatsComeFromTheStorage(string type, string key, string told, string formats, string sent, string sentRaw)
+    {
+        var storage = StorageInfo.From(new Dictionary<string, string> { ["storage"] = "s", ["type"] = type, [key] = told });
+
+        Assert.Equal(formats, string.Join(' ', storage.Formats));
+        Assert.Equal((sent, sentRaw), (storage.FormatToSend(""), storage.FormatToSend("raw")));
+        Assert.Equal("raw", storage.FormatChoices("raw")[0].Value); // 옮길 디스크의 지금 형식부터
+    }
+
+    [Fact]
+    public void ExistingOnlyStorageIsLeftOutForNewVolumes()
+    {
+        var iscsi = StorageInfo.From(new Dictionary<string, string> { ["storage"] = "lun", ["type"] = "iscsi", ["select_existing"] = "1" });
+        var lvm = StorageInfo.From(new Dictionary<string, string> { ["storage"] = "vm", ["type"] = "lvmthin", ["avail"] = "0" });
+
+        Assert.Equal("vm", PlaceChoices.ForNewVolume([iscsi, lvm]).Single().Value);
+        Assert.Equal("이동\nGs_StorageSkipped", PlaceChoices.NewVolumeHint([iscsi, lvm], "이동"));
+        Assert.Null(PlaceChoices.NewVolumeHint([lvm]));
+    }
+
+    [Theory]
+    [InlineData("""{"result":[{"name":"lo","ip-addresses":[{"ip-address":"127.0.0.1","prefix":8}]},{"name":"eth0","hardware-address":"bc:24:11:00:00:01","ip-addresses":[{"ip-address":"fe80::1","prefix":64},{"ip-address":"2001:db8::1","prefix":64},{"ip-address":"10.0.0.5","prefix":24}]}]}""",
+        "10.0.0.5 2001:db8::1", "fe80::1/64 2001:db8::1/64 10.0.0.5/24")]
+    [InlineData("""[{"name":"lo","hwaddr":"00:00:00:00:00:00","inet":"127.0.0.1/8"},{"name":"eth0","hwaddr":"bc:24:11:00:00:01","inet":"10.0.0.5/24","inet6":"fe80::1/64"}]""",
+        "10.0.0.5", "10.0.0.5/24 fe80::1/64")]
+    [InlineData("""[{"name":"lo"},{"name":"eth0","hardware-address":"bc:24:11:00:00:01"}]""", "", "")]
+    public void AddressesComeFromVmAndCtAnswers(string answer, string reachable, string onCard)
+    {
+        var network = new GuestNetwork(GuestInterface.Parse(JsonDocument.Parse(answer).RootElement));
+
+        Assert.Equal(reachable, string.Join(' ', network.Addresses));
+        Assert.Equal(("eth0", "BC:24:11:00:00:01", onCard),
+            (network.Interfaces[1].Name, network.Interfaces[1].Mac, string.Join(' ', network.Interfaces[1].Addresses)));
+    }
+}

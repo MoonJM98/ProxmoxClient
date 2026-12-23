@@ -116,9 +116,7 @@
                              DisplayMemberBinding="{Binding Label}" SelectedItem="{Binding NodeTimeframeOption, Mode=TwoWay}" />
                     <TextBlock Text="{l:Tr Main2_NodeGraph}" Classes="SectionHeader" VerticalAlignment="Center" Margin="0" />
                 </DockPanel>
-                <c:GraphLine Height="200" Series="{Binding NodeGraphSeries}" XLabels="{Binding NodeGraphXLabels}"
-                             Timestamps="{Binding NodeGraphTimes}"
-                             IsVisible="{Binding NodeGraphSeries, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <c:UsageGraphs History="{Binding NodeUsage}" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -37,10 +37,7 @@ public sealed class HardwareTab : UserControl
     private readonly TextBox _cpuLimit = HardwareInput.Numeric(true, 140);
     private readonly TextBox _memory = HardwareInput.Numeric(false, 140);
     private readonly TextBox _balloon = HardwareInput.Numeric(false, 140);
-    private readonly AutoCompleteBox _bridge = new()
-    {
-        Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign, FilterMode = AutoCompleteFilterMode.None
-    };
+    private readonly SuggestBox _bridge = new() { Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign };
     private readonly ComboBox _nicModel = new() { Width = HardwareInput.PcWidth(260), HorizontalAlignment = HardwareInput.PcAlign };
     private readonly TextBox _mac = new() { Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign };
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
@@ -81,6 +78,7 @@ public sealed class HardwareTab : UserControl
         _guest = guest;
 
         ComboChoices.Fill(_nicModel, ChoiceLists.NicModels);
+        if (!IsVm) _cores.PlaceholderText = Loc.T("Ct_Unlimited");
 
         _rowSockets = HardwareInput.Form(Loc.T("GuestSettingsWindow_11"), _sockets);
         _rowCores = HardwareInput.Form(Loc.T("CreateGuestWindow_08"), _cores);
@@ -107,18 +105,25 @@ public sealed class HardwareTab : UserControl
         Content = BuildLayout();
         ApplyKindVisibility();
 
+        var refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, RefreshAsync);
         AttachedToVisualTree += async (_, _) =>
         {
-            if (_loaded) return;
+            refresher.Start();
+            if (_loaded)
+            {
+                await RefreshAsync();
+                return;
+            }
 
             _loaded = true;
             await LoadAsync();
             await LoadHostLimitsAsync();
         };
-        // 재부팅이 끝나면 대기 중이던 값이 적용됐다 — 고치던 칸이 없을 때만 다시 읽는다
-        GuestTasks.Watch(this, session.Tasks, guest, async task =>
+        DetachedFromVisualTree += (_, _) => refresher.Stop();
+        // 재부팅이 끝나면 대기 중이던 값이 적용됐다
+        GuestTasks.Watch(this, session.Tasks, guest, task =>
         {
-            if (!task.IsRunning && !_busy && Changes().Count == 0) await LoadAsync();
+            if (!task.IsRunning) _ = RefreshAsync();
         });
     }
 
@@ -190,15 +195,17 @@ public sealed class HardwareTab : UserControl
     }
 
     /// <summary>
-    ///     노드가 가진 CPU·메모리를 칸 아래에 보여 준다. 소켓 × 코어가 노드의 논리 CPU 수를 넘으면
-    ///     Proxmox 가 게스트를 시작하지 못하고, 메모리는 넘겨도 되지만 여유를 넘기면 스왑·OOM 위험이 있다.
+    ///     노드가 가진 CPU·메모리를 칸 아래에 보여 준다. VM 은 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 시작하지 못하고,
+    ///     CT 는 노드의 수만큼만 쓴다. 메모리는 넘겨도 되지만 여유를 넘기면 스왑·OOM 위험이 있다.
     /// </summary>
     private async Task LoadHostLimitsAsync()
     {
         try
         {
             _host = await _api.GetNodeStatusAsync(_guest.Node);
-            HardwareInput.SetHint(_rowCores, Loc.T("HostLimit_Cores", _host.CpuCores, Math.Max(_host.CpuSockets, 1)));
+            HardwareInput.SetHint(_rowCores, IsVm
+                ? Loc.T("HostLimit_Cores", _host.CpuCores, Math.Max(_host.CpuSockets, 1))
+                : Loc.T("Gs_CtCoresHint", _host.CpuCores));
             var total = _host.MemTotalBytes;
             HardwareInput.SetHint(_rowMemory,
                 Loc.T("HostLimit_Memory", total / MiB, Math.Max(total - _host.MemUsedBytes, 0) / MiB));
@@ -228,17 +235,7 @@ public sealed class HardwareTab : UserControl
         {
             _pending = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId);
             await LoadBridgesAsync();
-
-            _cores.Text = Get("cores");
-            _sockets.Text = Get("sockets");
-            _memory.Text = Get("memory");
-            _balloon.Text = Get("balloon");
-            _cpuLimit.Text = Get("cpulimit");
-
-            ParseNet0(Get("net0"));
-            _loadedNet0 = BuildNet0();
-            ShowWaiting();
-            SetStatus(Loc.T("GuestSettingsWindow_M02"));
+            Fill();
             return true;
         }
         catch (Exception ex)
@@ -248,11 +245,48 @@ public sealed class HardwareTab : UserControl
         }
     }
 
+    /// <summary>다른 곳에서 바뀐 것을 저절로 맞춘다 — 고치는 중이거나 창이 떠 있으면 쉬고, 이 화면의 값이 그대로면 칸을 건드리지 않는다.</summary>
+    private async Task RefreshAsync()
+    {
+        bool IsEditing() => _busy || AppServices.Dialogs.IsDialogOpen || AppServices.Dialogs.IsSheetOpen || Changes().Count > 0;
+        static string Shown(GuestPendingConfig config) => string.Join('\n',
+            Keys.Select(k => $"{config.Effective.GetValueOrDefault(k.Key)} {config.PendingKeys.Contains(k.Key)}"));
+
+        if (IsEditing()) return;
+
+        try
+        {
+            var fresh = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId);
+            if (IsEditing()) return; // 읽는 사이 고치기 시작했다
+
+            var changed = Shown(fresh) != Shown(_pending);
+            _pending = fresh;
+            if (changed) Fill();
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[설정] {_guest.VmId} 새로 고침 실패: {ex.Message}"); // 다음 차례에 다시 읽는다
+        }
+    }
+
+    private void Fill()
+    {
+        _cores.Text = Get("cores");
+        _sockets.Text = Get("sockets");
+        _memory.Text = Get("memory");
+        _balloon.Text = Get("balloon");
+        _cpuLimit.Text = Get("cpulimit");
+        ParseNet0(Get("net0"));
+        _loadedNet0 = BuildNet0();
+        ShowWaiting();
+        SetStatus(Loc.T("GuestSettingsWindow_M02"));
+    }
+
     private async Task LoadBridgesAsync()
     {
         try
         {
-            _bridge.ItemsSource = await _api.GetNodeBridgesAsync(_guest.Node);
+            _bridge.Fill(await BridgeChoices.LoadAsync(_api, _guest.Node));
         }
         catch (Exception ex)
         {
@@ -326,6 +360,8 @@ public sealed class HardwareTab : UserControl
     /// <summary>입력 필터로 걸러지지 않는 범위(최소값 등) 검증. 오류 메시지 또는 null.</summary>
     private string? Validate()
     {
+        if (!IsVm && !GuestInputChecks.IsCtCores(_cores.Text ?? string.Empty)) return Loc.T("Ct_CoresRange");
+
         if (!IsPositiveOrEmpty(_cores.Text ?? string.Empty) || (IsVm && !IsPositiveOrEmpty(_sockets.Text ?? string.Empty)))
             return Loc.T("GuestSettings_CoresMin");
 
@@ -350,7 +386,7 @@ public sealed class HardwareTab : UserControl
             return Loc.T("GuestSettings_CtIpInvalid");
 
         // 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 Proxmox 가 시작을 거부한다
-        if (_host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores)
+        if (IsVm && _host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores)
             return Loc.T("HostLimit_TooManyCores", TotalVcpus(), host.CpuCores);
 
         return null;
@@ -359,9 +395,8 @@ public sealed class HardwareTab : UserControl
     /// <summary>입력한 소켓 × 코어(빈 칸은 서버 기본값 1).</summary>
     private int TotalVcpus()
     {
-        static int OrOne(string text) => int.TryParse(text, out var v) && v > 0 ? v : 1;
-        var sockets = IsVm ? OrOne(_sockets.Text ?? string.Empty) : 1;
-        return sockets * OrOne(_cores.Text ?? string.Empty);
+        static int OrOne(string? text) => int.TryParse(text, out var v) && v > 0 ? v : 1;
+        return OrOne(_sockets.Text) * OrOne(_cores.Text);
     }
 
     private static bool IsPositiveOrEmpty(string text)

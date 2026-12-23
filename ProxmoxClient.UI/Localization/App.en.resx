@@ -154,7 +154,7 @@
     <value>Year</value>
   </data>
     <data name="MainWindow_29" xml:space="preserve">
-    <value>CPU · Memory · Network · Disk IO</value>
+    <value>Usage graphs</value>
   </data>
     <data name="MainWindow_30" xml:space="preserve">
     <value>New guest</value>
@@ -3189,7 +3189,7 @@ The secret is shown only once. Copy it somewhere safe.</value>
     <value>Monitor</value>
   </data>
   <data name="MonitorTab_Hint" xml:space="preserve">
-    <value>Run QEMU monitor commands (e.g. info status, info block). Use the up/down arrows for history.</value>
+    <value>Runs QEMU monitor commands. Commands that only show information (info status, help) run right away; others ask first.</value>
   </data>
   <data name="MonitorTab_Run" xml:space="preserve">
     <value>Run</value>
@@ -4961,7 +4961,8 @@ Continue?</value>
     <value>Bulk actions</value>
   </data>
   <data name="CloudInit_NoDrive" xml:space="preserve">
-    <value>No CloudInit drive found. Add one first under Hardware → Add → CloudInit Drive.</value>
+    <value>This VM has no Cloud-Init drive.
+Add one to set the user, password and network.</value>
   </data>
   <data name="CephGate_NotInstalledRoot" xml:space="preserve">
     <value>Ceph is not installed. Install it now?</value>
@@ -5571,7 +5572,7 @@ Overwrite them?</value>
     <value>Other</value>
   </data>
   <data name="BootOrder_Hint" xml:space="preserve">
-    <value>Checked devices are tried from top to bottom. Select a device and use Up/Down to change the order.</value>
+    <value>Checked devices are tried from top to bottom.</value>
   </data>
   <data name="BootOrder_Up" xml:space="preserve">
     <value>Up</value>
@@ -5708,9 +5709,6 @@ Overwrite them?</value>
   <data name="IpConfig_Static" xml:space="preserve">
     <value>Static</value>
   </data>
-  <data name="IpConfig_StaticOnly" xml:space="preserve">
-    <value>Used only with Static.</value>
-  </data>
   <data name="IpConfig_V4Cidr" xml:space="preserve">
     <value>IPv4/CIDR</value>
   </data>
@@ -5725,9 +5723,6 @@ Overwrite them?</value>
   </data>
   <data name="LocalTime_Default" xml:space="preserve">
     <value>Default (Enabled for Windows)</value>
-  </data>
-  <data name="OptionsTab_Pending" xml:space="preserve">
-    <value>Pending (applied after reboot)</value>
   </data>
   <data name="OptionsTab_PendingDelete" xml:space="preserve">
     <value>To be removed → {0}</value>
@@ -5892,7 +5887,7 @@ Overwrite them?</value>
     <value>CD/DVD Drive ({0})</value>
   </data>
   <data name="Hw_CloudInit" xml:space="preserve">
-    <value>CloudInit Drive ({0})</value>
+    <value>Cloud-Init drive ({0})</value>
   </data>
   <data name="Hw_Net" xml:space="preserve">
     <value>Network Device ({0})</value>
@@ -5952,7 +5947,7 @@ Overwrite them?</value>
     <value>Serial Port</value>
   </data>
   <data name="HwAdd_CloudInit" xml:space="preserve">
-    <value>CloudInit Drive</value>
+    <value>Cloud-Init drive</value>
   </data>
   <data name="HwAdd_Audio" xml:space="preserve">
     <value>Audio Device</value>
@@ -6140,14 +6135,8 @@ Overwrite them?</value>
   <data name="HwEd_Format" xml:space="preserve">
     <value>Format</value>
   </data>
-  <data name="HwEd_FormatAuto" xml:space="preserve">
-    <value>Automatic (qcow2 on file storages)</value>
-  </data>
   <data name="HwEd_FormatKeep" xml:space="preserve">
-    <value>Keep</value>
-  </data>
-  <data name="HwEd_FormatHint" xml:space="preserve">
-    <value>Only selectable on file-based storages (dir, NFS, CIFS).</value>
+    <value>{0} (unchanged)</value>
   </data>
   <data name="HwEd_EditDisk" xml:space="preserve">
     <value>Hard Disk ({0}) - {1}</value>
@@ -6182,14 +6171,8 @@ Overwrite them?</value>
   <data name="HwEd_Ssd" xml:space="preserve">
     <value>SSD emulation</value>
   </data>
-  <data name="HwEd_SsdHint" xml:space="preserve">
-    <value>Not available on the VirtIO bus.</value>
-  </data>
   <data name="HwEd_ReadOnly" xml:space="preserve">
     <value>Read-only</value>
-  </data>
-  <data name="HwEd_ReadOnlyHint" xml:space="preserve">
-    <value>VirtIO and SCSI buses only.</value>
   </data>
   <data name="HwEd_Backup" xml:space="preserve">
     <value>Backup</value>
@@ -6235,9 +6218,6 @@ Overwrite them?</value>
   </data>
   <data name="HwEd_BurstHint" xml:space="preserve">
     <value>Empty: default</value>
-  </data>
-  <data name="HwEd_BandwidthInvalid" xml:space="preserve">
-    <value>Invalid "{0}" (MB ≥ 1, ops an integer ≥ 10).</value>
   </data>
   <data name="HwEd_CdMedia" xml:space="preserve">
     <value>Media</value>
@@ -6288,25 +6268,16 @@ Overwrite them?</value>
     <value>MTU</value>
   </data>
   <data name="HwEd_MtuHint" xml:space="preserve">
-    <value>Empty: same as bridge; 1 inherits the bridge MTU. VirtIO only.</value>
+    <value>Empty or 1 uses the bridge MTU</value>
   </data>
   <data name="HwEd_MtuRange" xml:space="preserve">
     <value>MTU must be 1 or between 576 and 65520.</value>
   </data>
-  <data name="HwEd_MtuVirtioOnly" xml:space="preserve">
-    <value>MTU is only available for the VirtIO model.</value>
-  </data>
   <data name="HwEd_RateLimit" xml:space="preserve">
     <value>Rate limit (MB/s)</value>
   </data>
-  <data name="HwEd_RateRange" xml:space="preserve">
-    <value>Rate limit must be between 0 and 10240.</value>
-  </data>
   <data name="HwEd_Multiqueue" xml:space="preserve">
     <value>Multiqueue</value>
-  </data>
-  <data name="HwEd_QueuesRange" xml:space="preserve">
-    <value>Multiqueue must be between 1 and 64.</value>
   </data>
   <data name="HwEd_NoFreeSlot" xml:space="preserve">
     <value>No free {0} slot left.</value>
@@ -6371,12 +6342,6 @@ Overwrite them?</value>
   <data name="HwEd_Usb3" xml:space="preserve">
     <value>Use USB3</value>
   </data>
-  <data name="HwEd_PickDevice" xml:space="preserve">
-    <value>Select a device.</value>
-  </data>
-  <data name="HwEd_UsbIdInvalid" xml:space="preserve">
-    <value>Must be vendor:device ID (e.g. 046d:c52b).</value>
-  </data>
   <data name="HwEd_UsbPortInvalid" xml:space="preserve">
     <value>Invalid port (e.g. 1-2.3).</value>
   </data>
@@ -6396,7 +6361,7 @@ Overwrite them?</value>
     <value>All Functions</value>
   </data>
   <data name="HwEd_AllFunctionsHint" xml:space="preserve">
-    <value>Pass through all functions of the device (raw device).</value>
+    <value>Pass all functions of the device together.</value>
   </data>
   <data name="HwEd_Mdev" xml:space="preserve">
     <value>MDev Type</value>
@@ -6560,9 +6525,6 @@ Overwrite them?</value>
   <data name="Ct_DefaultZero" xml:space="preserve">
     <value>Empty: 0</value>
   </data>
-  <data name="CtNet_Hint" xml:space="preserve">
-    <value>Network devices of the container. Double-click or Edit to change.</value>
-  </data>
   <data name="CtNet_Gateway" xml:space="preserve">
     <value>Gateway</value>
   </data>
@@ -6577,9 +6539,6 @@ Overwrite them?</value>
   </data>
   <data name="CtNet_MtuHint" xml:space="preserve">
     <value>Empty: same as bridge (576–65535)</value>
-  </data>
-  <data name="CtNet_MtuRange" xml:space="preserve">
-    <value>MTU must be between 576 and 65535.</value>
   </data>
   <data name="Ct_PasswordMismatch" xml:space="preserve">
     <value>Passwords do not match.</value>
@@ -6670,9 +6629,6 @@ Overwrite them?</value>
   </data>
   <data name="Wz_SshKeysHint" xml:space="preserve">
     <value>One key per line</value>
-  </data>
-  <data name="Wz_Tags" xml:space="preserve">
-    <value>Tags</value>
   </data>
   <data name="Wz_TagsHint" xml:space="preserve">
     <value>Separate with commas or spaces</value>
@@ -8331,9 +8287,6 @@ Previous SHA-256: {6}</value>
   </data>
   <data name="Remote_GuestInfo" xml:space="preserve">
     <value>Guest network</value>
-  </data>
-  <data name="FormDialog_Refresh" xml:space="preserve">
-    <value>Search again with the values entered</value>
   </data>
   <data name="NodeSubscription_Status_new" xml:space="preserve">
     <value>New</value>

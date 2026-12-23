@@ -197,7 +197,7 @@
     <value>주소를 {0} 형식으로 넣으세요.</value>
   </data>
   <data name="Guest2_NoIpHint" xml:space="preserve">
-    <value>예: {0}. 비우면 주소 없이 만듭니다.</value>
+    <value>예: {0} - 비우면 주소 없음</value>
   </data>
   <data name="Guest2_BadDomain" xml:space="preserve">
     <value>DNS 도메인 형식이 아닙니다: {0}</value>

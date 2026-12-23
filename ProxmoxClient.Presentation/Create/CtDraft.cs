@@ -38,7 +38,7 @@ internal sealed class CtDraft
     public string RootSizeGib { get; set; } = "8";
     public List<MountDraft> Mounts { get; } = [];
 
-    // CPU·메모리
+    // CPU·메모리 — 코어를 비우면 노드의 모든 코어를 쓴다
     public string Cores { get; set; } = "1";
     public string CpuLimit { get; set; } = string.Empty;
     public string CpuUnits { get; set; } = string.Empty;
@@ -70,7 +70,7 @@ internal sealed class CtDraft
             ["vmid"] = VmId.Trim(), ["ostemplate"] = Template,
             ["unprivileged"] = Unprivileged ? "1" : "0",
             ["rootfs"] = $"{RootStorage}:{RootSizeGib.Trim()}",
-            ["cores"] = Cores.Trim(), ["memory"] = Memory.Trim(), ["swap"] = Swap.Trim(),
+            ["memory"] = Memory.Trim(), ["swap"] = Swap.Trim(),
             ["net0"] = NetValue()
         };
         void Put(string key, string value)
@@ -79,6 +79,7 @@ internal sealed class CtDraft
         }
 
         Put("hostname", Hostname);
+        Put("cores", Cores);
         if (Unprivileged && Nesting) p["features"] = "nesting=1"; // 특권 CT 는 nesting 칸이 꺼진다
         Put("pool", Pool);
         if (Password.Length > 0) p["password"] = Password; // 입력 그대로(앞뒤 공백도 비밀번호의 일부)

@@ -212,18 +212,25 @@ internal sealed class WizardView : UserControl
         UpdateChrome();
     }
 
-    private void Render(bool showProblems = false)
+    private WizardPage Render(bool showProblems = false)
     {
         _page.Children.Clear();
-        _steps[_current].Build(new WizardPage(_page, _advanced.IsChecked == true, showProblems, this));
+        var page = new WizardPage(_page, _advanced.IsChecked == true, showProblems, this);
+        _steps[_current].Build(page);
+        return page;
     }
 
-    /// <summary>칸마다 문제를 보이고 첫 칸으로 옮긴다. 아래 상태 줄에도 남긴다(누른 단추 옆이라 먼저 보인다).</summary>
+    /// <summary>칸마다 문제를 보이고 첫 칸으로 옮긴다(고급에 숨어 있으면 고급을 켠다). 아래 상태 줄에도 남긴다(누른 단추 옆이라 먼저 보인다).</summary>
     private void ShowProblem(string problem)
     {
-        Render(showProblems: true);
+        if (Render(showProblems: true).HidesProblem)
+        {
+            _advanced.IsChecked = true;
+            Render(showProblems: true);
+        }
+
         SetStatus(problem, isProblem: true);
-        if (_page.Children.OfType<HardwareInput.Row>().FirstOrDefault(row => row.Problem is not null) is { } first)
+        if (_page.Children.FirstOrDefault(child => child is HardwareInput.Row { Problem: not null } or FormInput { Problem: not null }) is { } first)
             Dispatcher.UIThread.Post(() => first.BringIntoView(), DispatcherPriority.Loaded);
     }
 

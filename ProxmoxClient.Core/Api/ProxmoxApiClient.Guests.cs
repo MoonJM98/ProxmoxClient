@@ -210,19 +210,20 @@ public sealed partial class ProxmoxApiClient
         }
     }
 
-    /// <summary>노드의 브리지 인터페이스 이름 목록 (GET nodes/{node}/network?type=any_bridge).</summary>
+    /// <summary>노드의 브리지 목록 (GET nodes/{node}/network?type=any_bridge).</summary>
     [Versioning.PveApi("GET", "/nodes/{node}/network")]
-    public async Task<IReadOnlyList<string>> GetNodeBridgesAsync(string node, CancellationToken ct = default)
+    public async Task<IReadOnlyList<NodeBridge>> GetNodeBridgesAsync(string node, CancellationToken ct = default)
     {
         var data = await GetJsonAsync($"nodes/{Escape(node)}/network?type=any_bridge", ct).ConfigureAwait(false);
         if (data.ValueKind != JsonValueKind.Array) return [];
 
         return data.EnumerateArray()
-            .Select(item => GetString(item, "iface"))
-            .Where(name => name.Length > 0)
-            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(item => new NodeBridge(GetString(item, "iface"), GetInt(item, "active") == 1, GetString(item, "comments")))
+            .Where(bridge => bridge.Name.Length > 0)
+            .OrderBy(bridge => bridge.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
     /// <summary>
     ///     Lists files in a storage (GET nodes/{node}/storage/{storage}/content).
     ///     contentType: "iso", "vztmpl", "backup", "images", "rootdir" (빈 값=전체).
