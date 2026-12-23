@@ -22,6 +22,9 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
 
     public ProxmoxApiClient Api { get; } = api;
 
+    /// <summary>이 앱에서 시작한 서버 작업 — 끝나면 알린다.</summary>
+    public TaskTracker Tasks { get; } = new(api);
+
     public ConnectionProfile Profile { get; } = profile;
 
     /// <summary>PVE 버전 문자열(예: 9.0.3).</summary>
@@ -66,6 +69,7 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     public void Dispose()
     {
         _disposed = true;
+        Tasks.Dispose();
         Api.Dispose();
     }
 }

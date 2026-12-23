@@ -4,6 +4,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
@@ -18,6 +19,8 @@ public static class MainConv
     private static readonly IBrush Warn = Solid("#DCDCAA");
     private static readonly IBrush Err = Solid("#F48771");
     private static readonly IBrush Dim = Solid("#9E9E9E");
+    private static readonly IBrush Accent = Solid("#007ACC");
+    private static readonly IBrush Busy = Solid("#4FA8E0");
 
     private static readonly IBrush[] TagPalette =
     [
@@ -25,17 +28,29 @@ public static class MainConv
         Solid("#D95A5A"), Solid("#2FA8A0"), Solid("#C99E3F"), Solid("#6E8B45")
     ];
 
-    /// <summary>게스트·노드·스토리지 상태 → 점 색(WPF StatusToBrushConverter).</summary>
-    public static readonly IValueConverter StatusBrush = new FuncValueConverter<string?, IBrush>(status =>
-        status is "running" or "online" ? Ok
-        : status is "paused" or "unknown" ? Warn
-        : Dim);
+    /// <summary>게스트·노드·스토리지 상태 → 점 색.</summary>
+    public static readonly IValueConverter StatusBrush =
+        new FuncValueConverter<string?, IBrush>(status => LevelBrush(StatusNames.ResourceLevel(status)));
 
-    /// <summary>작업 상태 → 색(WPF StatusToBrushConverter ConverterParameter=task).</summary>
-    public static readonly IValueConverter TaskBrush = new FuncValueConverter<string?, IBrush>(status =>
-        string.Equals(status, "running", StringComparison.OrdinalIgnoreCase) ? Warn
-        : string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase) ? Ok
-        : Err);
+    /// <summary>작업 상태 → 색.</summary>
+    public static readonly IValueConverter TaskBrush =
+        new FuncValueConverter<string?, IBrush>(status => LevelBrush(StatusNames.TaskLevel(status)));
+
+    /// <summary>사용률(0~100) → 막대 색(80% 부터 노랑, 90% 부터 빨강).</summary>
+    public static readonly IValueConverter UsageBrush = new FuncValueConverter<double, IBrush>(percent =>
+        StatusNames.UsageLevel(percent) is var level and not StatusLevel.Neutral ? LevelBrush(level) : Accent);
+
+    private static IBrush LevelBrush(StatusLevel level)
+    {
+        return level switch
+        {
+            StatusLevel.Good => Ok,
+            StatusLevel.Busy => Busy,
+            StatusLevel.Warning => Warn,
+            StatusLevel.Error => Err,
+            _ => Dim
+        };
+    }
 
     /// <summary>태그 문자열 → 팔레트 색(같은 태그는 항상 같은 색 — WPF TagToBrushConverter 와 같은 팔레트).</summary>
     public static readonly IValueConverter TagBrush = new FuncValueConverter<string?, IBrush>(tag =>

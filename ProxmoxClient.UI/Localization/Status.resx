@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Status_Online" xml:space="preserve">
+    <value>온라인</value>
+  </data>
+  <data name="Status_Offline" xml:space="preserve">
+    <value>오프라인</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>알 수 없음</value>
+  </data>
+  <data name="Status_Available" xml:space="preserve">
+    <value>사용 가능</value>
+  </data>
+  <data name="Status_Active" xml:space="preserve">
+    <value>사용 중</value>
+  </data>
+  <data name="Status_Inactive" xml:space="preserve">
+    <value>사용 안 함</value>
+  </data>
+  <data name="Status_Prelaunch" xml:space="preserve">
+    <value>시작 준비</value>
+  </data>
+  <data name="Status_Io-error" xml:space="preserve">
+    <value>디스크 오류</value>
+  </data>
+  <data name="TaskStatus_Running" xml:space="preserve">
+    <value>진행 중</value>
+  </data>
+  <data name="TaskStatus_Ok" xml:space="preserve">
+    <value>완료</value>
+  </data>
+  <data name="TaskStatus_Warning" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="TaskStatus_Failed" xml:space="preserve">
+    <value>실패</value>
+  </data>
+  <data name="TaskStatus_Unknown" xml:space="preserve">
+    <value>확인 안 됨</value>
+  </data>
+  <data name="TaskNotice_Failed" xml:space="preserve">
+    <value>{0} 실패</value>
+  </data>
+  <data name="TaskNotice_Warning" xml:space="preserve">
+    <value>{0} — 경고와 함께 끝남</value>
+  </data>
+  <data name="TaskNotice_Unknown" xml:space="preserve">
+    <value>{0} — 결과를 확인하지 못했습니다</value>
+  </data>
+  <data name="TaskNotice_OpenLog" xml:space="preserve">
+    <value>로그 보기</value>
+  </data>
+  <data name="Notice_Close" xml:space="preserve">
+    <value>알림 닫기</value>
+  </data>
+  <data name="Problem_NodeOffline" xml:space="preserve">
+    <value>노드 {0} 오프라인</value>
+  </data>
+  <data name="Problem_NodeMemory" xml:space="preserve">
+    <value>노드 {0} 메모리 {1}% 사용</value>
+  </data>
+  <data name="Problem_StorageInactive" xml:space="preserve">
+    <value>스토리지 {0}({1}) 사용할 수 없음</value>
+  </data>
+  <data name="Problem_StorageFull" xml:space="preserve">
+    <value>스토리지 {0} {1}% 사용</value>
+  </data>
+  <data name="Problem_TasksFailed" xml:space="preserve">
+    <value>지난 24시간에 실패한 작업 {0}개</value>
+  </data>
+</root>

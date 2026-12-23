@@ -1,0 +1,144 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.ViewModels;
+
+namespace ProxmoxClient.UI.Services;
+
+/// <summary>
+///     이 앱에서 시작한 서버 작업을 끝까지 지켜보고 결과를 알린다 — 화면을 떠나도 실패를 놓치지 않는다.
+///     어느 화면이 시작했든 통신 계층(<see cref="ProxmoxApiClient.TaskStarted" />)이 알려 주므로 화면은 결과를 따로 알리지 않는다.
+///     성공은 잠깐 보이는 알림, 실패·경고는 닫을 때까지 남는 알림([로그 보기])이다. UI 스레드에서만 쓴다.
+/// </summary>
+public sealed partial class TaskTracker : ObservableObject, IDisposable
+{
+    private const int Capacity = 50;
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+
+    private readonly ProxmoxApiClient _api;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly Dictionary<string, Task<PveTask>> _watching = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _silent = new(StringComparer.Ordinal);
+    private readonly List<Notice> _notices = [];
+
+    public TaskTracker(ProxmoxApiClient api)
+    {
+        _api = api;
+        api.TaskStarted += OnTaskStarted;
+    }
+
+    /// <summary>이 앱에서 시작한 작업(새 것이 위).</summary>
+    public ObservableCollection<PveTask> Items { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRunning))]
+    public partial int RunningCount { get; private set; }
+
+    public bool HasRunning => RunningCount > 0;
+
+    /// <summary>작업이 시작됐거나 끝났다 — 목록을 바로 고칠 때 쓴다.</summary>
+    public event Action<PveTask>? Changed;
+
+    /// <summary>이 게스트에 걸린 진행 중인 작업(없으면 null).</summary>
+    public PveTask? RunningFor(int vmid)
+    {
+        var id = vmid.ToString();
+        return Items.FirstOrDefault(t => t.IsRunning && t.Id == id);
+    }
+
+    /// <summary>
+    ///     작업이 끝나기를 기다린다. 이미 지켜보는 작업이면 함께 기다린다(서버에 따로 묻지 않는다).
+    ///     결과를 읽지 못하면 상태가 "unknown" 이다. 연결이 닫히면 취소로 끝난다.
+    /// </summary>
+    public Task<PveTask> WaitAsync(string upid)
+    {
+        if (_watching.TryGetValue(upid, out var running)) return running;
+
+        var task = ProxmoxApiClient.ParseUpid(upid);
+        task.Status = "running";
+        Items.Insert(0, task);
+        while (Items.Count > Capacity) Items.RemoveAt(Items.Count - 1);
+        var watch = WatchAsync(task);
+        _watching[upid] = watch;
+        Update(task);
+        return watch;
+    }
+
+    /// <summary>결과를 알리지 않는다 — 사용자가 직접 멈춘 작업처럼 이미 아는 결과.</summary>
+    public void Silence(string upid)
+    {
+        _silent.Add(upid);
+    }
+
+    public void Dispose()
+    {
+        _api.TaskStarted -= OnTaskStarted;
+        _lifetime.Cancel();
+        foreach (var notice in _notices) notice.Close(); // 끊긴 서버의 로그는 열 수 없다
+    }
+
+    private void OnTaskStarted(string upid)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_lifetime.IsCancellationRequested) _ = WaitAsync(upid);
+        });
+    }
+
+    private async Task<PveTask> WatchAsync(PveTask task)
+    {
+        await Task.Yield(); // _watching 에 넣은 뒤에 시작한다
+        try
+        {
+            task.CopyFrom(await _api.WaitTaskAsync(task.Upid, PollInterval, _lifetime.Token));
+        }
+        catch (Exception) when (_lifetime.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(_lifetime.Token);
+        }
+        catch (Exception ex)
+        {
+            task.Status = "unknown";
+            // 세션 만료(401)는 따로 알린다
+            if (ex is not ProxmoxApiException { StatusCode: 401 })
+                Announce(task, L.T("TaskNotice_Unknown", TaskTypes.Describe(task)), ErrorText.Describe(ex));
+            Update(task);
+            return task;
+        }
+
+        if (!_silent.Contains(task.Upid)) Announce(task);
+        Update(task);
+        return task;
+    }
+
+    private void Announce(PveTask task)
+    {
+        var name = TaskTypes.Describe(task);
+        if (task.IsOk) AppServices.Dialogs.Toast(L.T("Task_Done", name));
+        else
+            Announce(task, L.T(StatusNames.TaskLevel(task.Status) == StatusLevel.Warning
+                ? "TaskNotice_Warning"
+                : "TaskNotice_Failed", name), task.Status);
+    }
+
+    private void Announce(PveTask task, string title, string message)
+    {
+        var notice = new Notice(title, message)
+        {
+            IsWarning = StatusNames.TaskLevel(task.Status) != StatusLevel.Error,
+            ActionText = L.T("TaskNotice_OpenLog"),
+            Action = () => AppServices.Navigator.PushAsync(new TaskLogViewModel(_api, task))
+        };
+        _notices.Add(notice);
+        AppServices.Dialogs.Notify(notice);
+    }
+
+    private void Update(PveTask task)
+    {
+        RunningCount = Items.Count(t => t.IsRunning);
+        Changed?.Invoke(task);
+    }
+}

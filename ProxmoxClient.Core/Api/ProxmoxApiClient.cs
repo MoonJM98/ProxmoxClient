@@ -310,7 +310,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Content = NormalizeCsv(dto.Content),
             DiskBytes = dto.Disk ?? 0,
             MaxDiskBytes = dto.MaxDisk ?? 0,
-            Status = dto.Status ?? string.Empty
+            Status = dto.Status ?? string.Empty,
+            IsShared = (dto.Shared ?? 0) != 0
         };
     }
     private static PveNode MapNode(ResourceDto dto)
@@ -555,8 +556,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 ct)
             .ConfigureAwait(false);
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
     /// <summary>
     ///     인증 헤더를 요청마다 붙여 전송한다(공유 DefaultRequestHeaders 를 바꾸지 않아 동시 요청과 경합 없음).
@@ -764,7 +764,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
     ///     Parses "UPID:{node}:{pid}:{pstart}:{starttime}:{type}:{id}:{user}:" — pid·pstart·starttime 은 16진수.
     ///     Unknown shapes yield an empty task instead of throwing.
     /// </summary>
-    internal static PveTask ParseUpid(string upid)
+    public static PveTask ParseUpid(string upid)
     {
         var parts = upid.Split(':');
         if (parts.Length < 8 || parts[0] != "UPID") return new PveTask { Upid = upid, Status = string.Empty };
@@ -883,6 +883,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("pool")] public string? Pool { get; set; }
         [JsonPropertyName("storage")] public string? Storage { get; set; }
         [JsonPropertyName("plugintype")] public string? PluginType { get; set; }
+        [JsonPropertyName("shared")] public int? Shared { get; set; }
         [JsonPropertyName("content")] public string? Content { get; set; }
         [JsonPropertyName("level")] public string? Level { get; set; } // 노드 항목의 구독 수준
     }

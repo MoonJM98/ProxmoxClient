@@ -455,6 +455,26 @@ if (target.StartsWith("preview:", StringComparison.Ordinal))
     }
 }
 
+// --target check:이름 — Checks/이름Checks.cs 의 RunAsync(대소문자 무시)
+if (target.StartsWith("check:", StringComparison.Ordinal))
+{
+    var checkType = Assembly.GetExecutingAssembly().GetTypes().FirstOrDefault(t =>
+        t.Name.Equals(target["check:".Length..] + "Checks", StringComparison.OrdinalIgnoreCase));
+    if (checkType is null)
+    {
+        failures++;
+        Console.WriteLine($"FAIL {target}: Checks 폴더에 없음");
+    }
+    else
+    {
+        await (Task)checkType.GetMethod("RunAsync")!.Invoke(null, [new UiSnapshot.Checks.CheckContext
+        {
+            Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
+            Cluster = cluster, Desktop = desktop, Port = port, Shot = Shot, Check = Check0, Pump = Pump, Wait = Wait
+        }])!;
+    }
+}
+
 if (target == "console") await ConsoleUsabilityCheck();
 if (target is "console" or "seams") TileSeamCheck();
 if (target == "createspeed") await CreateSpeedCheck();

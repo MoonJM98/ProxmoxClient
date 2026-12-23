@@ -17,7 +17,6 @@ public partial class AppShell : UserControl
     public AppShell()
     {
         InitializeComponent();
-        DataContext = AppServices.Dialogs;
         // 안전 영역(상태 표시줄·탐색 막대)은 페이지(PageNavigationHost)와 아래 가림막이 각자 피한다 —
         // 최상위가 셸 전체에 또 여백을 주면 두 번 띄워진다
         TopLevel.SetAutoSafeAreaPadding(this, false);
@@ -66,9 +65,6 @@ public partial class AppShell : UserControl
             ApplySafeArea(insets.SafeAreaPadding);
         }
 
-        AppServices.Dialogs.PropertyChanged += OnDialogsChanged;
-        SheetOverlay.PointerPressed += OnSheetScrimPressed;
-        PlaceSheet();
         ClipboardHelper.TopLevel = _topLevel;
 
         if (_navigation.CurrentPage is null) await AppServices.Navigator.PushAsync(new ProfilesViewModel());
@@ -79,8 +75,6 @@ public partial class AppShell : UserControl
         if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
-        AppServices.Dialogs.PropertyChanged -= OnDialogsChanged;
-        SheetOverlay.PointerPressed -= OnSheetScrimPressed;
         if (ReferenceEquals(ClipboardHelper.TopLevel, _topLevel)) ClipboardHelper.TopLevel = null;
         _topLevel = null;
         ApplyKeyboardInset(0); // 새 화면에 붙을 때 이전 키보드 여백이 남지 않게
@@ -90,72 +84,20 @@ public partial class AppShell : UserControl
         Host.SetCurrentValue(ContentProperty, null);
     }
 
-    /// <summary>입력 대화상자가 열리면 입력란에 바로 포커스(키보드가 올라온다).</summary>
-    private void OnDialogsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(DialogService.Sheet)) PlaceSheet();
-        if (e.PropertyName == nameof(DialogService.Current) && AppServices.Dialogs.Current is { HasInput: true })
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                DialogInput.Focus();
-                DialogInput.SelectAll();
-            }, Avalonia.Threading.DispatcherPriority.Input);
-    }
-
     private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e)
     {
         ApplySafeArea(e.SafeAreaPadding);
     }
 
-    /// <summary>안전 영역 — 가림막 안의 카드·알림을 상태 표시줄·탐색 막대·노치 밖으로.</summary>
+    /// <summary>안전 영역(상태 표시줄·탐색 막대·노치) — 겹침 층과 키보드 여백이 함께 쓴다.</summary>
     private void ApplySafeArea(Thickness safe)
     {
         _safeArea = safe;
-        BusyOverlay.Padding = safe;
-        DialogOverlay.Padding = safe;
-        PlaceSheet();
-        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom);
+        Overlay.ApplySafeArea(safe);
         if (KeyboardInset > 0) ApplyKeyboardInset(KeyboardInset);
     }
 
     private Thickness _safeArea;
-
-    /// <summary>
-    ///     시트 자리 — 바텀 시트(<see cref="IBottomSheet" />)는 화면 아래 끝에 붙여 위 모서리만 둥글게(탐색 막대 몫은 안쪽 여백),
-    ///     나머지는 가운데 카드.
-    /// </summary>
-    private void PlaceSheet()
-    {
-        var safe = _safeArea;
-        if (AppServices.Dialogs.Sheet is IBottomSheet)
-        {
-            SheetOverlay.Padding = new Thickness(safe.Left, safe.Top + 24, safe.Right, 0);
-            SheetCard.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
-            SheetCard.Margin = new Thickness(0);
-            SheetCard.MaxWidth = 640;
-            SheetCard.CornerRadius = new CornerRadius(16, 16, 0, 0);
-            SheetCard.Padding = new Thickness(0, 0, 0, safe.Bottom);
-        }
-        else
-        {
-            SheetOverlay.Padding = safe;
-            SheetCard.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-            SheetCard.Margin = new Thickness(16, 24);
-            SheetCard.MaxWidth = 560;
-            SheetCard.ClearValue(Border.CornerRadiusProperty);
-            SheetCard.Padding = new Thickness(0);
-        }
-    }
-
-    /// <summary>바텀 시트 바깥(어두운 곳)을 누르면 닫는다 — 휴대폰 관례.</summary>
-    private void OnSheetScrimPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-    {
-        if (ReferenceEquals(e.Source, SheetOverlay) && AppServices.Dialogs.Sheet is IBottomSheet sheet)
-        {
-            sheet.Dismiss();
-            e.Handled = true;
-        }
-    }
 
     /// <summary>
     ///     화면 키보드가 올라오거나 내려갔다. 앱은 화면 끝까지 그리므로(edge-to-edge) Android 가 창을 줄여 주지 않는다 —

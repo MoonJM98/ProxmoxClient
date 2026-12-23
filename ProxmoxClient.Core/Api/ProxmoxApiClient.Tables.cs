@@ -231,8 +231,7 @@ public sealed partial class ProxmoxApiClient
                 ct)
             .ConfigureAwait(false);
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>설정을 바꾼다(PUT {relativePath}).</summary>

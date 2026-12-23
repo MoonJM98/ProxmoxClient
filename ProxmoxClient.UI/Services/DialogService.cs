@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +12,7 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public sealed partial class DialogService : ObservableObject
 {
+    private const int MaxNotices = 3;
     private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(3);
     private readonly Queue<DialogRequest> _pending = new();
     private DispatcherTimer? _toastTimer;
@@ -127,6 +129,17 @@ public sealed partial class DialogService : ObservableObject
         });
     }
 
+    /// <summary>닫을 때까지 남는 알림(새 것이 아래) — 놓치면 안 되는 결과.</summary>
+    public ObservableCollection<Notice> Notices { get; } = [];
+
+    /// <summary>알림을 남긴다. 너무 많으면 오래된 것부터 뺀다. UI 스레드에서 부른다.</summary>
+    public void Notify(Notice notice)
+    {
+        notice.Closed += () => Notices.Remove(notice);
+        while (Notices.Count >= MaxNotices) Notices.RemoveAt(0);
+        Notices.Add(notice);
+    }
+
     /// <summary>
     ///     화면 전체를 막는 진행 표시 — 돌려준 값을 Dispose 하면 사라진다(겹쳐 불러도 된다).
     ///     <paramref name="cancel" /> 을 주면 취소 단추를 보이고, 누르거나 뒤로 가기를 하면 부른다(한 번만).
@@ -237,6 +250,40 @@ public sealed partial class DialogService : ObservableObject
 }
 
 public sealed record PromptResult(string Text, bool IsChecked);
+
+/// <summary>닫을 때까지 남는 알림 하나 — 제목·까닭과 단추 하나(예: 로그 보기).</summary>
+public sealed partial class Notice(string title, string message)
+{
+    public string Title { get; } = title;
+
+    public string Message { get; } = message;
+
+    public bool HasMessage => Message.Length > 0;
+
+    /// <summary>실패가 아니라 주의할 일 — 색만 다르다.</summary>
+    public bool IsWarning { get; init; }
+
+    public string? ActionText { get; init; }
+
+    public Func<Task>? Action { get; init; }
+
+    public bool HasAction => Action is not null;
+
+    public event Action? Closed;
+
+    [RelayCommand]
+    public void Close()
+    {
+        Closed?.Invoke();
+    }
+
+    [RelayCommand]
+    private async Task RunAction()
+    {
+        Close();
+        if (Action is { } action) await action();
+    }
+}
 
 /// <summary>뒤로 가기로 닫을 수 있는 시트(취소와 같다).</summary>
 public interface IDismissible

@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:ProxmoxClient.UI.Services"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             x:Class="ProxmoxClient.UI.Views.DialogLayer"
+             x:DataType="s:DialogService">
+    <!--
+        화면 위에 겹쳐 그리는 층 — 남는 알림·진행 표시·시트·대화상자·토스트. 창마다 하나씩 맨 위에 둔다.
+        가림막(Scrim)은 화면 끝까지 덮고, 그 안의 카드·알림은 상태 표시줄·탐색 막대를 피한다(코드에서 안전 영역만큼 띄운다).
+    -->
+    <Grid>
+        <!-- 남는 알림(작업 실패 등) — 닫거나 단추를 누를 때까지. 데스크톱은 오른쪽 아래, 휴대폰은 하단 탭 위 -->
+        <ItemsControl x:Name="NoticeHost" ItemsSource="{Binding Notices}" VerticalAlignment="Bottom" MaxWidth="440">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:Notice">
+                    <Border Classes="notice" Classes.warning="{Binding IsWarning}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Classes="subtle" Text="{Binding Message}" TextWrapping="Wrap" MaxLines="3"
+                                           ToolTip.Tip="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <Button Classes="accent" Content="{Binding ActionText}" Margin="0,4,0,0"
+                                        Command="{Binding RunActionCommand}" IsVisible="{Binding HasAction}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="icon" VerticalAlignment="Top" Margin="8,-4,-6,0"
+                                    Command="{Binding CloseCommand}" ToolTip.Tip="{l:Tr Notice_Close}"
+                                    AutomationProperties.Name="{l:Tr Notice_Close}">
+                                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconX}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- 진행 표시(화면 전체 차단) -->
+        <Border x:Name="BusyOverlay" Background="{StaticResource ScrimBrush}" IsVisible="{Binding IsBusyVisible}">
+            <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32"
+                    Padding="24,20" MaxWidth="360">
+                <StackPanel Spacing="14">
+                    <ProgressBar IsIndeterminate="True" MinWidth="220" />
+                    <TextBlock Text="{Binding BusyText}" TextWrapping="Wrap" HorizontalAlignment="Center"
+                               TextAlignment="Center" />
+                    <!-- 오래 걸리는 작업(연결 등)은 취소할 수 있다 — 뒤로 가기도 같다 -->
+                    <Button Content="{Binding BusyCancelText}" HorizontalAlignment="Center" MinWidth="120"
+                            Command="{Binding CancelBusyCommand}" IsVisible="{Binding CanCancelBusy}" />
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- 직접 만든 내용의 대화상자(입력 폼 등) -->
+        <Border x:Name="SheetOverlay" Background="{StaticResource ScrimBrush}" IsVisible="{Binding IsSheetOpen}">
+            <Border x:Name="SheetCard" Classes="card" VerticalAlignment="Center" Margin="16,24" Padding="0" MaxWidth="560">
+                <ContentControl Content="{Binding Sheet}" />
+            </Border>
+        </Border>
+
+        <!-- 대화상자 -->
+        <Border x:Name="DialogOverlay" Background="{StaticResource ScrimBrush}" IsVisible="{Binding IsDialogOpen}">
+            <Border Classes="card" VerticalAlignment="Center" Margin="24" Padding="20" MaxWidth="480"
+                    DataContext="{Binding Current}" x:DataType="s:DialogRequest">
+                <StackPanel Spacing="14">
+                    <TextBlock Classes="headline" Text="{Binding Title}" />
+                    <ScrollViewer MaxHeight="360" IsVisible="{Binding HasMessage}" HorizontalScrollBarVisibility="Disabled">
+                        <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="21"
+                                             Margin="0,0,10,0" />
+                    </ScrollViewer>
+                    <TextBox x:Name="DialogInput" IsVisible="{Binding HasInput}"
+                             Text="{Binding InputText}" PasswordChar="{Binding PasswordChar}"
+                             PlaceholderText="{Binding InputWatermark}" RevealPassword="False" />
+                    <CheckBox IsVisible="{Binding HasCheck}" IsChecked="{Binding IsChecked}"
+                              Content="{Binding CheckLabel}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button IsVisible="{Binding HasCancel}" Command="{Binding CancelCommand}"
+                                Content="{Binding CancelText}" MinWidth="88" MinHeight="44"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <Button x:Name="ConfirmButton" Classes="accent" Command="{Binding ConfirmCommand}"
+                                Content="{Binding ConfirmText}" MinWidth="88" MinHeight="44"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                Classes.destructive="{Binding IsDestructive}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- 알림(잠깐 보였다 사라짐) -->
+        <Border x:Name="ToastBubble" IsVisible="{Binding IsToastVisible}" IsHitTestVisible="False"
+                VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,48"
+                CornerRadius="20" Padding="18,10" Background="#E6303030">
+            <TextBlock Text="{Binding ToastText}" Foreground="White" TextWrapping="Wrap" TextAlignment="Center" />
+        </Border>
+    </Grid>
+
+    <UserControl.Styles>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+            <Setter Property="BorderThickness" Value="4,1,1,1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="BoxShadow" Value="0 4 16 0 #80000000" />
+        </Style>
+        <Style Selector="Border.notice.warning">
+            <Setter Property="BorderBrush" Value="#E0A100" />
+        </Style>
+        <Style Selector="Button.destructive">
+            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

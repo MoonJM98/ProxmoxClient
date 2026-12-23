@@ -1,0 +1,56 @@
+using Avalonia.Controls;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Main;
+
+namespace UiSnapshot.Checks;
+
+/// <summary>
+///     화면 검사 하나가 쓰는 것들. 검사는 이 폴더에 <c>이름Checks</c> 클래스(정적 RunAsync(CheckContext))로 두고
+///     <c>--target check:이름</c> 으로 부른다 — Program.cs 를 고칠 필요가 없다.
+/// </summary>
+public sealed class CheckContext
+{
+    public required Window Window { get; init; }
+
+    public required NavigationPage Nav { get; init; }
+
+    public required ServerSession Session { get; init; }
+
+    /// <summary>PC·태블릿 메인 화면(휴대폰이면 null).</summary>
+    public MainViewModel? Main { get; init; }
+
+    /// <summary>휴대폰 메인 화면(PC 는 목록 데이터만 같은 세션으로 읽은 것).</summary>
+    public required ClusterViewModel Cluster { get; init; }
+
+    public required bool Desktop { get; init; }
+
+    public required int Port { get; init; }
+
+    /// <summary>지금 화면을 저장한다.</summary>
+    public required Action<string> Shot { get; init; }
+
+    /// <summary>이름 · 기대 · 결과 · 통과 여부 — 실패하면 검사 전체가 실패다.</summary>
+    public required Action<string, string, string, bool> Check { get; init; }
+
+    /// <summary>화면을 돌리며 기다린다(ms).</summary>
+    public required Action<int> Pump { get; init; }
+
+    public required Func<Task, Task> Wait { get; init; }
+
+    public void WaitFor(Func<bool> condition, int ms = 8000)
+    {
+        var end = DateTime.UtcNow.AddMilliseconds(ms);
+        while (!condition() && DateTime.UtcNow < end) Pump(50);
+    }
+
+    /// <summary>가짜 서버 동작 바꾸기 — 예: "power_fail=100".</summary>
+    public void Fake(string query)
+    {
+        using var http = new HttpClient(new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
+        });
+        http.GetAsync($"https://127.0.0.1:{Port}/__fake/set?{query}").GetAwaiter().GetResult().EnsureSuccessStatusCode();
+    }
+}

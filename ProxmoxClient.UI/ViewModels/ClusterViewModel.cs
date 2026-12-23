@@ -7,13 +7,6 @@ using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.ViewModels;
 
-public enum GuestFilter
-{
-    All,
-    Running,
-    Stopped
-}
-
 /// <summary>로그인 후 메인 화면 — 게스트·노드·스토리지·작업 탭. 보이는 동안 5초마다 새로 고친다.</summary>
 public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
 {
@@ -286,6 +279,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
                 _allGuests.Add(incoming);
             }
 
+        GuestNames.Update(_allGuests);
         ApplyFilter();
 
         CollectionSync.Sync(Nodes, overview.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase).ToList(),
@@ -305,18 +299,8 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
 
     private void ApplyFilter()
     {
-        var query = SearchText.Trim();
-        var filtered = _allGuests.Where(g => Filter switch
-            {
-                GuestFilter.Running => g.IsRunning,
-                GuestFilter.Stopped => !g.IsRunning,
-                _ => true
-            })
-            .Where(g => query.Length == 0 ||
-                        g.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                        g.VmId.ToString().Contains(query, StringComparison.Ordinal) ||
-                        g.Node.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                        g.Tags.Any(t => t.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+        var filtered = _allGuests
+            .Where(g => GuestSearch.Matches(g, Filter) && GuestSearch.Matches(g, SearchText))
             .ToList();
         CollectionSync.Arrange(Guests, filtered);
         IsGuestListEmpty = IsLoaded && filtered.Count == 0;

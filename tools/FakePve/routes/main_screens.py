@@ -4,6 +4,8 @@
 #   tasks_forbidden   1 이면 /cluster/tasks 를 403 으로 거부(권한 없음)
 #   ticket_delay_ms   로그인(/access/ticket) 지연 — 연결 취소 검사(fake_pve.py 가 읽는다)
 #   extra_guests      게스트 N 개를 더한다(긴 목록 가상화 검사)
+#   power_fail        이 VMID(쉼표로 여러 개)의 전원 작업을 실패로 끝낸다(fake_pve.py 가 읽는다)
+#   power_ms          전원 작업이 걸리는 시간(ms, 기본 1500 — fake_pve.py 가 읽는다)
 import time
 
 FLAGS = {}

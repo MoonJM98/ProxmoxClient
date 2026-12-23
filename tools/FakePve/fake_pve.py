@@ -110,7 +110,7 @@ class H(BaseHTTPRequestHandler):
             u=urllib.parse.unquote(m.group(2)); t=PENDING.get(u)
             if t and time.time()<t['done']: return self.send(dict(status='running',upid=u,starttime=int(t['start'])))
             if t and not t.get('applied'): t['applied']=True; t['apply']()
-            return self.send(dict(status='stopped',exitstatus='OK',upid=u,starttime=now,endtime=int(time.time())))
+            return self.send(dict(status='stopped',exitstatus=t.get('exit','OK') if t else 'OK',upid=u,starttime=now,endtime=int(time.time())))
         m=re.match(r'/nodes/(\w+)/tasks/([^/]+)/log',path)
         if m: return self.send([dict(n=1,t='starting task'),dict(n=2,t='doing things...'),dict(n=3,t='TASK OK')])
         # 모르는 목록 요청은 빈 목록으로 — 화면은 뜨고, 처리 못 한 경로는 로그에 남긴다
@@ -179,8 +179,13 @@ class H(BaseHTTPRequestHandler):
                 elif act in('stop','shutdown'): g['status']='stopped'; g['qmp']='stopped'; g['uptime']=0; g['cpu']=0; g['mem']=0
                 elif act=='suspend': g['qmp']='paused'
             td=dict(upid=u,node=m.group(1),type=typ,id=str(vid),user='root@pam',starttime=int(time.time()),status=None)
-            def apply2(a=apply,td=td): a(); td['status']='OK'; td['endtime']=int(time.time())
-            PENDING[u]=dict(start=time.time(),done=time.time()+1.5,apply=apply2)
+            # power_fail=VMID 면 그 게스트의 전원 작업이 실패로 끝난다, power_ms 는 걸리는 시간(기본 1500)
+            fail=str(vid) in STATE_FLAGS.get('power_fail','').split(',')
+            result='ERROR: VM quit/powerdown failed - got timeout' if fail else 'OK'
+            def apply2(a=apply,td=td):
+                if not fail: a()
+                td['status']=result; td['endtime']=int(time.time())
+            PENDING[u]=dict(start=time.time(),done=time.time()+int(STATE_FLAGS.get('power_ms','1500'))/1000,apply=apply2,exit=result)
             TASKS.insert(0,td)
             return self.send(u)
         sys.stderr.write("UNHANDLED POST %s %s\n"%(path, flat)); self.send(None)

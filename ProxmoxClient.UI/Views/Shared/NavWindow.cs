@@ -17,6 +17,7 @@ public sealed class NavWindow : UserControl
 {
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
+    private readonly ContentControl _headerContent = new() { IsVisible = false };
     private readonly IReadOnlyList<NavTab> _tabs;
 
     public NavWindow(string title, string header, string headerIconKey, IReadOnlyList<NavTab> tabs,
@@ -42,6 +43,7 @@ public sealed class NavWindow : UserControl
                     Children =
                     {
                         Docked(new TextBlock { Text = header, Classes = { "headline" }, Margin = new Thickness(16, 16, 16, 4) }),
+                        Docked(_headerContent),
                         new ScrollViewer { Content = list }
                     }
                 }
@@ -62,11 +64,22 @@ public sealed class NavWindow : UserControl
                 list.SelectedIndex = -1;
                 await AppServices.Navigator.PushViewAsync(L.T(tab.LabelKey), Get(tab));
             };
-            Content = new ScrollViewer { Content = list };
+            Content = new DockPanel { Children = { Docked(_headerContent), new ScrollViewer { Content = list } } };
         }
     }
 
     public string Title { get; }
+
+    /// <summary>머리글 아래(휴대폰은 목록 위)에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
+    public Control? HeaderContent
+    {
+        get => _headerContent.Content as Control;
+        set
+        {
+            _headerContent.Content = value;
+            _headerContent.IsVisible = value is not null;
+        }
+    }
 
     /// <summary>앱 화면 스택에 띄운다(WPF 의 Show 와 같은 이름).</summary>
     public void Show()

@@ -53,8 +53,7 @@ public sealed partial class ProxmoxApiClient
 
         using var _ = response;
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>
@@ -109,8 +108,7 @@ public sealed partial class ProxmoxApiClient
 
         using var response = sent;
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>

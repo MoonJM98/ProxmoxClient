@@ -9,7 +9,7 @@ public static class TaskTypes
     public static string Describe(PveTask task)
     {
         var name = Name(task.Type);
-        return string.IsNullOrEmpty(task.Id) ? name : $"{name} · {task.Id}";
+        return string.IsNullOrEmpty(task.Id) ? name : $"{name} · {GuestNames.Label(task.Id)}";
     }
 
     public static string Name(string type)

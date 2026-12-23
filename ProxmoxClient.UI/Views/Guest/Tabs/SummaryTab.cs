@@ -260,7 +260,7 @@ public sealed class SummaryTab : UserControl
     private void Apply()
     {
         _dot.Fill = StatusBrush(_guest.Status);
-        _statusName.Text = GuestDetailViewModel.StatusLabel(_guest.Status);
+        _statusName.Text = StatusNames.Resource(_guest.Status);
         _node.Text = _guest.Node;
         _cores.Text = _guest.CpuCount.ToString(CultureInfo.InvariantCulture);
         _uptime.Text = Format.Uptime(_guest.UptimeDisplaySeconds);

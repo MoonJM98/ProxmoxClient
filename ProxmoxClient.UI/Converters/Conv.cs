@@ -43,12 +43,19 @@ public static class Conv
     /// <summary>게스트·노드·스토리지 상태 문자열 → 표시 색.</summary>
     public static readonly IValueConverter StatusBrush = new FuncValueConverter<string?, IBrush>(StatusToBrush);
 
-    /// <summary>작업 상태 → 표시 색(진행 중 파랑, 성공 초록, 그 외 빨강).</summary>
-    public static readonly IValueConverter TaskBrush = new FuncValueConverter<string?, IBrush>(status =>
-        string.Equals(status, "running", StringComparison.OrdinalIgnoreCase) ? RunningBrush
-        : string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase) ? OkBrush
-        : status?.StartsWith("WARNINGS", StringComparison.OrdinalIgnoreCase) == true ? WarnBrush
-        : ErrorBrush);
+    /// <summary>게스트·노드·스토리지 상태 문자열 → 화면 이름.</summary>
+    public static readonly IValueConverter StatusName = new FuncValueConverter<string?, string>(StatusNames.Resource);
+
+    /// <summary>작업 상태 → 표시 색(진행 중 파랑, 성공 초록, 경고 노랑, 그 외 빨강).</summary>
+    public static readonly IValueConverter TaskBrush =
+        new FuncValueConverter<string?, IBrush>(status => LevelBrush(StatusNames.TaskLevel(status)));
+
+    /// <summary>작업 상태 → 화면 이름(진행 중·완료·경고·실패).</summary>
+    public static readonly IValueConverter TaskStatusName = new FuncValueConverter<string?, string>(StatusNames.Task);
+
+    /// <summary>사용률(0~100) → 막대 색(80% 부터 노랑, 90% 부터 빨강).</summary>
+    public static readonly IValueConverter UsageBrush = new FuncValueConverter<double, IBrush>(percent =>
+        StatusNames.UsageLevel(percent) is var level and not StatusLevel.Neutral ? LevelBrush(level) : RunningBrush);
 
     public static readonly IValueConverter TaskTitle =
         new FuncValueConverter<PveTask?, string>(task => task is null ? string.Empty : TaskTypes.Describe(task));
@@ -61,12 +68,18 @@ public static class Conv
 
     public static IBrush StatusToBrush(string? status)
     {
-        return status?.ToLowerInvariant() switch
+        return LevelBrush(StatusNames.ResourceLevel(status));
+    }
+
+    public static IBrush LevelBrush(StatusLevel level)
+    {
+        return level switch
         {
-            "running" or "online" or "available" or "active" or "ok" => OkBrush,
-            "paused" or "suspended" or "prelaunch" => WarnBrush,
-            "stopped" or "offline" or "unknown" or "" or null => NeutralBrush,
-            _ => ErrorBrush
+            StatusLevel.Good => OkBrush,
+            StatusLevel.Busy => RunningBrush,
+            StatusLevel.Warning => WarnBrush,
+            StatusLevel.Error => ErrorBrush,
+            _ => NeutralBrush
         };
     }
 }

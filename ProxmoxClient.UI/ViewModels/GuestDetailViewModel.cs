@@ -47,7 +47,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         nameof(CanOpenConsole))]
     public partial string Status { get; private set; }
 
-    public string StatusText => StatusLabel(Status);
+    public string StatusText => StatusNames.Resource(Status);
 
     public bool IsRunning => Status == "running";
 
@@ -417,21 +417,13 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         try
         {
             var upid = await start();
-            if (upid.StartsWith("UPID:", StringComparison.Ordinal))
-            {
-                // 0.5초 간격 — 짧은 전원 작업은 끝나자마자 화면에 반영된다
-                var result = await Session.Api.WaitTaskAsync(upid, TimeSpan.FromMilliseconds(500), Lifetime);
-                if (result.IsOk)
-                    AppServices.Dialogs.Toast(L.T("Task_Done", doneText ?? progressText));
-                else
-                    await AppServices.Dialogs.AlertAsync(L.T("Task_FailedTitle"), result.Status);
-            }
+            // 결과는 작업 추적(TaskTracker)이 알린다 — 화면을 떠나도 놓치지 않는다
+            if (upid.StartsWith("UPID:", StringComparison.Ordinal)) await Session.Tasks.WaitAsync(upid);
+            else if (doneText is not null) AppServices.Dialogs.Toast(L.T("Task_Done", doneText));
         }
-        catch (Exception) when (Lifetime.IsCancellationRequested)
+        catch (Exception ex) when (ex is OperationCanceledException || Lifetime.IsCancellationRequested)
         {
-        }
-        catch (WriteCancelledException)
-        {
+            // 화면·연결이 닫혔거나 확인을 거절했다
         }
         catch (Exception ex)
         {
@@ -444,19 +436,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         }
 
         return true;
-    }
-
-    public static string StatusLabel(string status)
-    {
-        return status switch
-        {
-            "running" => L.T("Status_Running"),
-            "stopped" => L.T("Status_Stopped"),
-            "paused" => L.T("Status_Paused"),
-            "suspended" => L.T("Status_Suspended"),
-            "" => "-",
-            _ => status
-        };
     }
 
     [RelayCommand]
