@@ -211,6 +211,7 @@ class H(BaseHTTPRequestHandler):
                 chal=json.dumps(dict(totp=True,recovery=[0,2,5,7]),separators=(',',':'))
                 return self.send(dict(ticket='PVE:!tfa!'+urllib.parse.quote(chal,safe="{}[],\"!'()*")+':%08X::sig'%int(time.time()),username='tfa@pam',NeedTFA=1,CSRFPreventionToken='csrf'))
             if pw.startswith('PVE:!tfa!'): return self.send(None,401) # 반쪽 티켓은 비밀번호로 못 쓴다(incomplete ticket)
+            if pw.startswith('PVE:kim@sso:'): return self.send(dict(ticket='PVE:kim@sso:0001::sig',CSRFPreventionToken='csrf',username='kim@sso')) # OpenID(routes/login.py)
             if body.get('password',[''])[0] in ('secret',) or body.get('password',[''])[0].startswith('PVE:'):
                 return self.send(dict(ticket='PVE:root@pam:0000::sig',CSRFPreventionToken='csrf',username='root@pam'))
             return self.send(None,401)

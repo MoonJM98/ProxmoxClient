@@ -21,7 +21,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
         Port = source.Port.ToString();
         IsTokenAuth = source.AuthMode == AuthMode.ApiToken;
         UserName = source.UserName;
-        SplitUser(source.UserName); // 모바일 화면은 사용자·영역을 따로(PC 와 같이)
+        SplitUser(source); // 모바일 화면은 사용자·영역을 따로(PC 와 같이)
         TokenId = source.ApiTokenId ?? string.Empty;
         AcceptSelfSigned = source.AcceptSelfSignedCertificate;
         _hadSecret = profile is not null && AppServices.Profiles.GetSecret(profile) is not null;
@@ -42,7 +42,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
     [ObservableProperty] public partial string Port { get; set; } = "8006";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPasswordAuth))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordAuth), nameof(ShowRememberSecret))]
     public partial bool IsTokenAuth { get; set; }
 
     public bool IsPasswordAuth
@@ -82,7 +82,8 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             return;
         }
 
-        if (IsTokenAuth ? TokenId.Trim().Length == 0 || !TokenId.Contains('!') : UserOnly.Trim().Length == 0)
+        var openIdRealm = IsPasswordAuth && IsOpenIdRealm ? SelectedRealm!.Realm : null;
+        if (IsTokenAuth ? TokenId.Trim().Length == 0 || !TokenId.Contains('!') : openIdRealm is null && UserOnly.Trim().Length == 0)
         {
             await AppServices.Dialogs.AlertAsync(L.T("Profile_InvalidTitle"),
                 IsTokenAuth ? L.T("Profile_TokenIdInvalid") : L.T("Profile_UserRequired"));
@@ -105,7 +106,10 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
         profile.Host = host;
         profile.Port = port;
         profile.AuthMode = IsTokenAuth ? AuthMode.ApiToken : AuthMode.Password;
-        profile.UserName = NormalizeUser(ComposedUser);
+        // OpenID 는 누구인지를 로그인한 뒤에 서버가 정한다
+        profile.UserName = openIdRealm is null ? NormalizeUser(ComposedUser)
+            : openIdRealm == profile.OpenIdRealm ? profile.UserName : string.Empty;
+        profile.OpenIdRealm = openIdRealm;
         profile.ApiTokenId = IsTokenAuth ? TokenId.Trim() : profile.ApiTokenId;
         profile.AcceptSelfSignedCertificate = AcceptSelfSigned;
         ApplyTrustedThumbprint(profile);
@@ -116,7 +120,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             await AppServices.Profiles.SaveAsync(profile);
 
             var secret = IsTokenAuth ? TokenSecret : Password;
-            if (!RememberSecret || !CanRememberSecret)
+            if (!RememberSecret || !ShowRememberSecret)
                 AppServices.Profiles.ForgetSecret(profile);
             else if (secret.Length > 0)
                 AppServices.Profiles.RememberSecret(profile, secret);

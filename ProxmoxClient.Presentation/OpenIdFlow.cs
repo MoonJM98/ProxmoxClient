@@ -21,7 +21,9 @@ internal static class OpenIdFlow
     public static string RedirectUrl => $"http://localhost:{RedirectPort}/";
 
     /// <summary>브라우저로 로그인하고 티켓을 받는다 — 성공하면 client 는 로그인된 상태, 돌려주는 값은 서버가 정한 아이디.</summary>
-    public static async Task<string> RunAsync(ProxmoxApiClient client, string realm, CancellationToken ct)
+    /// <param name="open">주소를 여는 방법 — 비우면 이 PC 의 기본 브라우저.</param>
+    public static async Task<string> RunAsync(ProxmoxApiClient client, string realm, CancellationToken ct,
+        Func<Uri, Task>? open = null)
     {
         using var listener = new HttpListener();
         listener.Prefixes.Add(RedirectUrl);
@@ -40,7 +42,8 @@ internal static class OpenIdFlow
         // 이번 로그인의 state — 다른 프로그램·웹 페이지가 보낸 가짜 응답(다른 계정으로 로그인시키기)을 거른다
         var expectedState = HttpUtility.ParseQueryString(uri.Query)["state"];
         if (string.IsNullOrEmpty(expectedState)) throw new InvalidOperationException(UiText.T("OpenId_BadUrl", authUrl));
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        if (open is not null) await open(uri);
+        else Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
 
         var (code, state) = await WaitForCallbackAsync(listener, expectedState, ct);
         return await client.CompleteOpenIdLoginAsync(code, state, RedirectUrl, ct);

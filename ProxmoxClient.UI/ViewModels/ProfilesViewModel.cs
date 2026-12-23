@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Login;
 
@@ -92,6 +93,12 @@ public sealed partial class ProfilesViewModel : ViewModelBase
     {
         if (IsBusy) return;
 
+        if (item.Profile is { AuthMode: AuthMode.Password, OpenIdRealm: { } realm })
+        {
+            await ConnectOpenIdAsync(item, realm);
+            return;
+        }
+
         var saved = AppServices.Profiles.GetSecret(item.Profile);
         PromptResult? typed = null;
         ServerSession? session = null;
@@ -132,8 +139,47 @@ public sealed partial class ProfilesViewModel : ViewModelBase
 
         if (typed is { IsChecked: true }) await StoreSecretAsync(item.Profile, typed.Text);
         else if (typed is not null && saved is not null) await StoreSecretAsync(item.Profile, null); // 틀린 값을 남기지 않는다
-        await AppServices.Profiles.MarkConnectedAsync(item.Profile);
+        await EnterAsync(item, session);
+    }
 
+    private async Task ConnectOpenIdAsync(ProfileItem item, string realm)
+    {
+        ServerSession? session = null;
+        using var connecting = new CancellationTokenSource();
+        var ok = await TryAsync(async () =>
+        {
+            var runtime = await SignInWithBrowserAsync(item, realm, connecting.Token);
+            session = await LoginAsync(runtime, item, connecting.Token);
+            item.Profile.UserName = runtime.UserName; // 서버가 정한 아이디 — 목록에 보인다
+        }, L.T("OpenId_Waiting"), connecting);
+        if (connecting.IsCancellationRequested) session?.Dispose();
+        if (ok && !connecting.IsCancellationRequested) await EnterAsync(item, session!);
+    }
+
+    /// <summary>브라우저로 로그인하고, 받은 티켓을 "비밀번호"로 넣은 이번 연결용 프로필을 돌려준다.</summary>
+    private static async Task<ConnectionProfile> SignInWithBrowserAsync(ProfileItem item, string realm, CancellationToken ct)
+    {
+        if (!BrowserSignIn.IsSupported) throw new InvalidOperationException(L.T("OpenId_NotOnDevice"));
+
+        var runtime = item.Profile.Clone();
+        runtime.AuthMode = AuthMode.Password;
+        runtime.OpenIdRealm = realm;
+        using var client = new ProxmoxApiClient(runtime);
+        await LoginTrust.RunAsync(
+            () => OpenIdFlow.RunAsync(client, realm, ct, BrowserSignIn.Open),
+            rejection => LoginTrust.ConfirmAsync(rejection, runtime),
+            () =>
+            {
+                item.Profile.CertificateThumbprint = runtime.CertificateThumbprint;
+                return PersistTrustAsync(item.Profile);
+            });
+        runtime.Password = SecureStringHelper.FromString(client.AuthTicket ?? string.Empty);
+        return runtime;
+    }
+
+    private async Task EnterAsync(ProfileItem item, ServerSession session)
+    {
+        await AppServices.Profiles.MarkConnectedAsync(item.Profile);
         await AppServices.Navigator.PushAsync(new ClusterViewModel(session));
         await TerminalRestore.OfferAsync(session); // 앱이 죽어 끊긴 터미널이 이 서버에 있으면 다시 열지 묻는다
         RefreshPendingRestores();
@@ -250,7 +296,9 @@ public sealed class ProfileItem(ConnectionProfile profile)
 
     public string Address => Profile.Port == 8006 ? Profile.Host : $"{Profile.Host}:{Profile.Port}";
 
-    public string Account => Profile.AuthMode == AuthMode.ApiToken ? Profile.ApiTokenId ?? string.Empty : Profile.UserName;
+    public string Account => Profile.AuthMode == AuthMode.ApiToken ? Profile.ApiTokenId ?? string.Empty
+        : Profile is { OpenIdRealm: { } realm, UserName.Length: 0 } ? L.T("OpenId_Account", realm)
+        : Profile.UserName;
 
     public string LastConnected => Profile.LastConnectedUtc is { } at ? L.T("Access_LastConnected", Format.LocalTime(at)) : string.Empty;
 

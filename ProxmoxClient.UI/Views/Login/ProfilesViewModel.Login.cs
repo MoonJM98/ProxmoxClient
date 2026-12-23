@@ -54,12 +54,12 @@ public sealed partial class ProfilesViewModel
     public ObservableCollection<PveAuthDomain> Realms { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpenIdRealm), nameof(IsSecretEntryVisible), nameof(OpenIdHint))]
+    [NotifyPropertyChangedFor(nameof(IsOpenIdRealm), nameof(IsUserEntryVisible), nameof(IsSecretEntryVisible), nameof(OpenIdHint))]
     public partial PveAuthDomain? SelectedRealm { get; set; }
 
     /// <summary>비밀번호 대신 API 토큰으로 로그인 — 처음 값은 이 서버에 마지막으로 쓴 방식.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPasswordLogin), nameof(IsOpenIdRealm), nameof(IsSecretEntryVisible),
+    [NotifyPropertyChangedFor(nameof(IsPasswordLogin), nameof(IsOpenIdRealm), nameof(IsUserEntryVisible), nameof(IsSecretEntryVisible),
         nameof(OpenIdHint), nameof(SecretLabel))]
     public partial bool IsTokenLogin { get; set; }
 
@@ -71,7 +71,9 @@ public sealed partial class ProfilesViewModel
 
     public bool IsOpenIdRealm => !IsTokenLogin && SelectedRealm?.Type == "openid";
 
-    /// <summary>OpenID 영역이면 비밀번호 칸을 숨긴다(WPF UpdateOpenIdUi).</summary>
+    /// <summary>OpenID 영역이면 아이디·비밀번호 칸을 숨긴다 — 누구인지는 브라우저 로그인이 정한다.</summary>
+    public bool IsUserEntryVisible => IsPasswordLogin && !IsOpenIdRealm;
+
     public bool IsSecretEntryVisible => !IsOpenIdRealm;
 
     /// <summary>OpenID 영역일 때 리디렉션 주소 안내.</summary>
@@ -313,6 +315,7 @@ public sealed partial class ProfilesViewModel
         // 전체 아이디(user@realm)를 직접 넣어도 된다. 영역을 받기 전이면 저장된 영역으로
         if (!user.Contains('@')) user += "@" + (SelectedRealm?.Realm ?? PreferredRealm(runtime.UserName) ?? "pam");
         runtime.AuthMode = AuthMode.Password;
+        runtime.OpenIdRealm = null;
         runtime.UserName = user;
         runtime.Password = SecureStringHelper.FromString(LoginPassword);
         return runtime;
@@ -343,7 +346,7 @@ public sealed partial class ProfilesViewModel
         return true;
     }
 
-    /// <summary>OpenID 영역 로그인 — 브라우저에서 IdP 로그인 후 받은 티켓을 "비밀번호"로 넘긴다(WPF ConnectOpenIdAsync).</summary>
+    /// <summary>OpenID 영역 로그인(WPF ConnectOpenIdAsync).</summary>
     private async Task<bool> SignInOpenIdAsync(ProfileItem item, CancellationToken ct)
     {
         if (item.Profile.UseVpn)
@@ -352,23 +355,8 @@ public sealed partial class ProfilesViewModel
             return false;
         }
 
-        var realm = SelectedRealm!.Realm;
-        var runtime = item.Profile.Clone();
-        runtime.AuthMode = AuthMode.Password;
         Status = L.T("OpenId_Waiting");
-        using var client = new ProxmoxApiClient(runtime);
-        await LoginTrust.RunAsync(
-            () => OpenIdFlow.RunAsync(client, realm, ct),
-            rejection => LoginTrust.ConfirmAsync(rejection, runtime),
-            () =>
-            {
-                item.Profile.CertificateThumbprint = runtime.CertificateThumbprint;
-                return PersistTrustAsync(item.Profile);
-            });
-
-        // 서버가 정한 아이디와 받은 티켓으로 다시 로그인한다(WPF 와 같이 저장된 아이디를 기억한다)
-        runtime.Password = SecureStringHelper.FromString(client.AuthTicket ?? string.Empty);
-        return await SignInWithAsync(item, runtime, null, ct);
+        return await SignInWithAsync(item, await SignInWithBrowserAsync(item, SelectedRealm!.Realm, ct), null, ct);
     }
 
     /// <summary>사용자가 신뢰한 지문을 저장된 프로필에 기록(저장 실패해도 이번 로그인은 메모리의 지문으로 계속).</summary>
@@ -455,6 +443,7 @@ public sealed partial class ProfilesViewModel
     {
         if (SelectedServer is { } item && _lastLogin is { } last && last.ProfileId == item.Profile.Id)
             return last.Realm;
+        if (SelectedServer?.Profile.OpenIdRealm is { } openId) return openId;
 
         var at = fullUserName.LastIndexOf('@');
         return at >= 0 && at < fullUserName.Length - 1 ? fullUserName[(at + 1)..] : null;
@@ -466,6 +455,7 @@ public sealed partial class ProfilesViewModel
         var stored = item.Profile;
         stored.AuthMode = runtime.AuthMode;
         stored.UserName = runtime.UserName;
+        stored.OpenIdRealm = runtime.OpenIdRealm;
         stored.ApiTokenId = runtime.ApiTokenId;
         await AppServices.Profiles.MarkConnectedAsync(stored);
 

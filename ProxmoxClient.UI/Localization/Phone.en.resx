@@ -109,4 +109,16 @@
   <data name="Phone_Busy" xml:space="preserve">
     <value>Try again after this task finishes: {0}</value>
   </data>
+  <data name="OpenId_Hint_Mobile" xml:space="preserve">
+    <value>You sign in with your browser when you connect. {0} must be registered as a redirect URL with your identity provider.</value>
+  </data>
+  <data name="OpenId_Account" xml:space="preserve">
+    <value>Browser sign-in · {0}</value>
+  </data>
+  <data name="OpenId_NoBrowser" xml:space="preserve">
+    <value>No browser was found to open the sign-in page.</value>
+  </data>
+  <data name="OpenId_NotOnDevice" xml:space="preserve">
+    <value>Browser sign-in (OpenID) is not available on this device. Edit the server and switch it to an API token.</value>
+  </data>
 </root>

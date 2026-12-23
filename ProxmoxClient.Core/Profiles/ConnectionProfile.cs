@@ -71,6 +71,9 @@ public sealed class ConnectionProfile
     /// <summary>User name including realm, e.g. "root@pam". Password mode only.</summary>
     public string UserName { get; set; } = "root@pam";
 
+    /// <summary>OpenID 영역 이름 — 비밀번호 대신 브라우저로 로그인한다. null 이면 아이디·비밀번호.</summary>
+    public string? OpenIdRealm { get; set; }
+
     /// <summary>
     ///     Password. Password mode only. RUNTIME ONLY — never serialized to disk.
     ///     Held as SecureString to reduce plain-text exposure in managed memory.
@@ -186,6 +189,7 @@ public sealed class ConnectionProfile
             CertificateThumbprint = CertificateThumbprint,
             AuthMode = AuthMode,
             UserName = UserName,
+            OpenIdRealm = OpenIdRealm,
             Password = Password?.Copy(),
             ApiTokenId = ApiTokenId,
             ApiTokenSecret = ApiTokenSecret?.Copy(),

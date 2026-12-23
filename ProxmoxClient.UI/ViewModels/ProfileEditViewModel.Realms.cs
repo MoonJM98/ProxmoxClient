@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
+using ProxmoxClient.Presentation;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Login;
@@ -30,7 +31,16 @@ public sealed partial class ProfileEditViewModel
 
     public ObservableCollection<PveAuthDomain> Realms { get; } = [];
 
-    [ObservableProperty] public partial PveAuthDomain? SelectedRealm { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpenIdRealm), nameof(ShowRememberSecret))]
+    public partial PveAuthDomain? SelectedRealm { get; set; }
+
+    /// <summary>OpenID 영역 — 아이디·비밀번호 대신 연결할 때 브라우저로 로그인한다.</summary>
+    public bool IsOpenIdRealm => SelectedRealm?.Type == "openid";
+
+    public string OpenIdHint => L.T("OpenId_Hint", OpenIdFlow.RedirectUrl);
+
+    public bool ShowRememberSecret => CanRememberSecret && (IsTokenAuth || !IsOpenIdRealm);
 
     [ObservableProperty] public partial bool IsFetchingRealms { get; set; }
 
@@ -53,13 +63,14 @@ public sealed partial class ProfileEditViewModel
     }
 
     /// <summary>저장된 "사용자@영역" 을 두 칸으로 — 영역 목록은 PC 와 같은 기본값(pam·pve)에 저장된 영역을 더해 시작.</summary>
-    private void SplitUser(string stored)
+    private void SplitUser(ConnectionProfile profile)
     {
+        var stored = profile.UserName;
         var at = stored.IndexOf('@');
         UserOnly = at >= 0 ? stored[..at] : stored.Length > 0 ? stored : "root";
-        var realm = at >= 0 ? stored[(at + 1)..] : "pam";
-        ApplyRealms([new PveAuthDomain { Realm = "pam", Type = "pam" }, new PveAuthDomain { Realm = "pve", Type = "pve" }],
-            realm);
+        List<PveAuthDomain> known = [new() { Realm = "pam", Type = "pam" }, new() { Realm = "pve", Type = "pve" }];
+        if (profile.OpenIdRealm is { } openId) known.Add(new PveAuthDomain { Realm = openId, Type = "openid" });
+        ApplyRealms(known, profile.OpenIdRealm ?? (at >= 0 ? stored[(at + 1)..] : "pam"));
     }
 
     private void ApplyRealms(IReadOnlyList<PveAuthDomain> domains, string? keep)

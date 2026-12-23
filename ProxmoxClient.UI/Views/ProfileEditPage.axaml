@@ -47,7 +47,7 @@
                     </StackPanel>
 
                     <StackPanel Spacing="14" IsVisible="{Binding IsPasswordAuth}">
-                        <StackPanel>
+                        <StackPanel IsVisible="{Binding !IsOpenIdRealm}">
                             <TextBlock Classes="label" Text="{l:Tr LoginWindow_05}" />
                             <TextBox Text="{Binding UserOnly}" PlaceholderText="root"
                                      TextInputOptions.AutoCapitalization="False" />
@@ -71,8 +71,10 @@
                             </Grid>
                             <TextBlock Classes="subtle" Text="{Binding RealmStatus}" TextWrapping="Wrap"
                                        IsVisible="{Binding RealmStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="subtle" Text="{Binding OpenIdHint}" TextWrapping="Wrap" TextTrimming="None"
+                                       IsVisible="{Binding IsOpenIdRealm}" />
                         </StackPanel>
-                        <StackPanel>
+                        <StackPanel IsVisible="{Binding !IsOpenIdRealm}">
                             <TextBlock Classes="label" Text="{l:Tr Profile_Password}" />
                             <TextBox Text="{Binding Password}" PasswordChar="•"
                                      PlaceholderText="{Binding SecretWatermark}"
@@ -97,7 +99,7 @@
                     </StackPanel>
 
                     <CheckBox IsChecked="{Binding RememberSecret}" Content="{l:Tr Profile_RememberSecret}"
-                              IsVisible="{Binding CanRememberSecret}" />
+                              IsVisible="{Binding ShowRememberSecret}" />
                 </StackPanel>
             </Border>
 

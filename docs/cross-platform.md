@@ -49,6 +49,8 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   XAML 에서 `{l:Keys Ctrl+1}` 로 적는다(맥은 ⌘).
 - 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·
   굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다.
+- 브라우저 로그인(OpenID): 앱이 `http://localhost:8766/` 에서 기다리고 브라우저가 그 주소로 돌아온다(`Presentation/OpenIdFlow.cs`).
+  주소를 여는 방법만 기기마다 다르다(`Platform/BrowserSignIn.cs`). iPhone·iPad 는 브라우저로 넘어가면 앱이 멈춰 쓸 수 없다.
 - 새 OS 전용 기능은 `Platform/` 에 인터페이스 + OS 별 구현으로 넣고, 화면 코드에서 `OperatingSystem.IsXxx()` 를 직접 쓰지 않는다.
 
 ## 지연 최소화
@@ -131,7 +133,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 60/60 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |
 | 보안 키(USB, Linux) | GitHub 러너의 `/dev/uhid` 가상 FIDO 키(`tools/VirtualFido`) + 실제 `LinuxHidWebAuthnProvider` | CTAP2·PIN v1/v2·U2F·취소·뽑기·로그인 12개 통과. 실제 키·NFC·Windows/macOS 경로는 실물 확인 필요 |
-| 로그인 | `--target tfa`·`--target webauthn`(가짜 키)·`--target restore` | 통과 — 실제 보안 키는 미확인 |
+| 로그인 | `--target tfa`·`--target webauthn`(가짜 키)·`--target restore`·`--target check:login`(OpenID, 인증 기관은 흉내) | 통과 — 실제 보안 키와 실제 인증 기관은 미확인 |
 | CI | `.github/workflows/ci.yml` (Linux 빌드·검사·화면·RDP, Windows WPF, Android APK, macOS Desktop·iOS) | 모두 통과 |
 | 터미널 해석·입력 | `--target terminal` (가짜 셸: + 손잡이 선택·동기화 출력·마우스 보고 중 스크롤) | 모바일 20/20 |
 | 터미널 + 실제 프로그램 | `FAKEPVE_REAL_SHELL=1` + `--target realshell` (진짜 bash PTY: stty·vim·top·Ctrl+C·Tab 완성·Tab 후보 목록·최근 명령 기록·5만 줄 출력·크기·키보드로 줄 때 대체 화면 크기·종료) | 18/18 |

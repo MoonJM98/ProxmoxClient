@@ -106,7 +106,7 @@
                                          IsChecked="{Binding IsTokenLogin}" />
                         </StackPanel>
 
-                        <StackPanel IsVisible="{Binding IsPasswordLogin}">
+                        <StackPanel IsVisible="{Binding IsUserEntryVisible}">
                             <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_05}" />
                             <TextBox x:Name="UserBox" Text="{Binding UserText}" Margin="0,0,0,6">
                                 <TextBox.KeyBindings>
@@ -139,8 +139,6 @@
                             <TextBlock Text="{Binding SecretNote}" Foreground="{StaticResource BrushDim}" FontSize="11"
                                        TextWrapping="Wrap" Margin="0,4,0,8" />
                         </StackPanel>
-                        <TextBlock Text="{Binding OpenIdHint}" IsVisible="{Binding IsOpenIdRealm}" TextWrapping="Wrap"
-                                   FontSize="11" Foreground="{StaticResource BrushDim}" Margin="0,0,0,6" />
 
                         <StackPanel IsVisible="{Binding IsPasswordLogin}">
                             <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_07}" />
@@ -158,6 +156,8 @@
                                 </ComboBox>
                             </DockPanel>
                         </StackPanel>
+                        <TextBlock Text="{Binding OpenIdHint}" IsVisible="{Binding IsOpenIdRealm}" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
                         <TextBlock Text="{l:Tr Access_TokenLimits}" IsVisible="{Binding IsTokenLogin}" TextWrapping="Wrap"
                                    FontSize="11" Foreground="{StaticResource BrushDim}" />
                     </StackPanel>
