@@ -1,12 +1,13 @@
 using Avalonia.Controls;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Console;
 
 namespace ProxmoxClient.UI.Services;
 
 /// <summary>
 ///     화면 이동 — 뷰모델을 넘기면 맞는 화면을 보여 준다. 뷰모델은 화면 형식을 몰라도 된다.
 ///     모바일: 페이지를 스택에 쌓는다. 데스크톱: 현재 페이지가 상세 창(<see cref="IDetailHost" />)을 가지고 있으면
-///     새 페이지 대신 그 창에 띄운다(목록+상세 분할 화면).
+///     새 페이지 대신 그 창에 띄운다(목록+상세 분할 화면). 콘솔·터미널은 PC 에서 새 창으로 연다(<see cref="ConsoleWindows" />).
 /// </summary>
 public sealed class Navigator
 {
@@ -36,8 +37,20 @@ public sealed class Navigator
                 swipe.IsEnabled = enabled;
     }
 
+    /// <summary>이 화면이 놓인 창의 스택 — 콘솔 창은 자기 것을 쓴다(설정을 열고 닫아도 메인 창은 그대로).</summary>
+    public static Navigator For(Control control)
+    {
+        return (TopLevel.GetTopLevel(control) as ConsoleWindow)?.Navigator ?? AppServices.Navigator;
+    }
+
+    /// <summary>이 스택이 있는 창(모바일은 null).</summary>
+    public Window? Window => _navigation is null ? null : TopLevel.GetTopLevel(_navigation) as Window;
+
     public Task PushAsync(ViewModelBase viewModel)
     {
+        if (ConsoleWindows.TryShow(viewModel)) return Task.CompletedTask;
+
+        ConsoleWindows.ShowMain(Window);
         if (Navigation.CurrentPage is IDetailHost host && host.TryShowDetail(viewModel)) return Task.CompletedTask;
 
         return Navigation.PushAsync(Views.PageFactory.Create(viewModel));
@@ -52,9 +65,20 @@ public sealed class Navigator
         return Navigation.PushAsync(new ContentPage { Header = title, Content = content });
     }
 
-    public Task PopAsync()
+    /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
+    public bool IsClosing { get; private set; }
+
+    public async Task PopAsync()
     {
-        return Navigation.PopAsync();
+        IsClosing = true;
+        try
+        {
+            await Navigation.PopAsync();
+        }
+        finally
+        {
+            IsClosing = false;
+        }
     }
 
     public Task PopToRootAsync()

@@ -18,6 +18,9 @@ public static class SpiceLaunchers
         set => _current = value;
     }
 
+    /// <summary>iOS 에는 SPICE 연결 파일을 여는 방법이 없다.</summary>
+    public static bool IsSupported => !OperatingSystem.IsIOS();
+
     public static ISpiceLauncher CreateDefault()
     {
         _ = Task.Run(DesktopSpiceLauncher.CleanupLeftovers); // 지난 실행이 남긴 .vv(비밀번호 포함)

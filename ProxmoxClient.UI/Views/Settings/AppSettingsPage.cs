@@ -106,8 +106,7 @@ public sealed class AppSettingsPage : UserControl
 
         _autoRefresh = new CheckBox { Content = Loc.T("AppSettingsWindow_03") };
         _autoRefresh.IsChecked = _current.AutoRefreshOnStart;
-        // 휴대폰은 화면이 보이는 동안 늘 새로 고친다 — 끄고 켜는 스위치는 데스크톱 메인 화면에만 있다
-        if (PlatformInfo.IsDesktop) panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_02"), _autoRefresh));
+        panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_02"), _autoRefresh));
 
         panel.Children.Add(Section("AppSettingsWindow_04"));
 

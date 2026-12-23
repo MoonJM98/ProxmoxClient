@@ -33,7 +33,8 @@ public sealed class NodeShellTab : UserControl
                 },
                 new TextBlock
                 {
-                    Text = Loc.T("NodeShell_Description"), TextWrapping = TextWrapping.Wrap,
+                    Text = Loc.T(Console.ConsoleWindows.IsEnabled ? "NodeShell_Description" : "Con_NodeShellPage"),
+                    TextWrapping = TextWrapping.Wrap,
                     TextAlignment = TextAlignment.Center, Classes = { "subtle" }, Margin = new Thickness(0, 0, 0, 18)
                 },
                 open

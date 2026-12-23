@@ -204,7 +204,7 @@
                                                 <SplitButton.Flyout>
                                                     <MenuFlyout>
                                                         <MenuItem Header="{l:Tr Console_KindVnc}"
-                                                                  Command="{Binding OpenConsoleCommand}">
+                                                                  Command="{Binding OpenVncConsoleCommand}">
                                                             <MenuItem.Icon>
                                                                 <Path Classes="icon" Data="{StaticResource IconMonitor}" />
                                                             </MenuItem.Icon>

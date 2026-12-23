@@ -174,7 +174,7 @@
                 </StackPanel>
             </Border>
 
-            <Button Classes="wide accent" Content="{l:Tr Console_Open}" Command="{Binding OpenConsoleCommand}"
+            <Button Classes="wide" Classes.accent="{Binding Guest.IsRunning}" Content="{l:Tr Console_Open}" Command="{Binding OpenConsoleCommand}"
                     IsVisible="{Binding CanOpenConsole}" v:IconAssist.Icon="{StaticResource IconMonitor}" />
 
             <!-- 스냅숏 -->

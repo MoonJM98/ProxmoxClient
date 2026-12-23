@@ -558,8 +558,8 @@ public static class AccessChecks
         Shot(c, "settings-language-saved");
         var saved = new AppSettingsStore().LoadAsync();
         await c.Wait(saved);
-        c.Check("앱 설정의 언어", "English 저장, 다시 시작하면 바뀐다고 알림(시작 시 새로고침은 PC·태블릿만)", $"{saved.Result.Language} · {Dialogs.ToastText} · 시작 시 {autoStart}",
-            saved.Result.Language == "en" && Dialogs.ToastText == L.T("AppSettingsWindow_06") && autoStart == c.Desktop);
+        c.Check("앱 설정의 언어", "English 저장, 다시 시작하면 바뀐다고 알림. 자동 새로고침 스위치도 있음", $"{saved.Result.Language} · {Dialogs.ToastText} · 시작 시 {autoStart}",
+            saved.Result.Language == "en" && Dialogs.ToastText == L.T("AppSettingsWindow_06") && autoStart);
     }
 
     /// <summary>시작할 때 설정의 언어를 적용한다 — 문구와 날짜 글자.</summary>
@@ -823,6 +823,7 @@ public static class AccessChecks
         c.WaitFor(() => !servers.ConnectCommand.IsRunning); // 메인 화면이 다 올라온 뒤
         var before = servers.Profiles[0];
         await c.Wait(AppServices.Navigator.PopAsync());
+        Dialogs.Current?.ConfirmCommand.Execute(null); // 메인 화면에서 뒤로 가기는 로그아웃을 묻는다
         c.WaitFor(() => servers.Profiles.FirstOrDefault() is { } now && now != before); // 목록을 다시 읽는다
         c.Pump(200);
         Shot(c, "servers");

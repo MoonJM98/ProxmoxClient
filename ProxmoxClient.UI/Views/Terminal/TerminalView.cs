@@ -20,7 +20,7 @@ namespace ProxmoxClient.UI.Views.Terminal;
 ///         <item>터치: 끌어 스크롤, 길게 눌러 선택, 두 손가락 벌려 글자 크기, 탭하면 키보드.</item>
 ///     </list>
 /// </summary>
-public sealed class TerminalView : Grid
+public sealed partial class TerminalView : Grid
 {
     private const double MinFont = 8;
     private const double MaxFont = 32;
@@ -65,8 +65,11 @@ public sealed class TerminalView : Grid
     // 바탕(OSC 11·화면 반전을 따른다)
     private readonly SolidColorBrush _background = new(Color.FromUInt32(0xFF000000 | TerminalRenderer.DefaultBackground));
 
+    private readonly double _defaultFontSize;
+
     public TerminalView(double fontSize = 14)
     {
+        _defaultFontSize = fontSize;
         Buffer = new TerminalBuffer(80, 24);
         _renderer = new TerminalRenderer(fontSize);
         Background = _background;
@@ -214,7 +217,8 @@ public sealed class TerminalView : Grid
             _seenScrolled = Buffer.ScrolledLines;
         }
 
-        ClearSelection(); // 선택은 절대 줄 번호라 다시 접으면 어긋난다
+        ClearSelection(); // 선택·찾은 곳은 절대 줄 번호라 다시 접으면 어긋난다
+        _found = null;
         SizeChanged2?.Invoke(columns, rows);
         PlaceInput();
         _surface.InvalidateVisual();
@@ -241,6 +245,30 @@ public sealed class TerminalView : Grid
         FitToSize(Bounds.Size);
         PlaceInput();
         _surface.InvalidateVisual();
+    }
+
+    /// <summary>사용자가 글자 크기를 바꿨다(단추·Ctrl+휠·Ctrl+=/-/0·손가락).</summary>
+    public event Action? Zoomed;
+
+    public void Zoom(double size)
+    {
+        SetFontSize(size);
+        Zoomed?.Invoke();
+    }
+
+    /// <summary>Ctrl(⌘)+=/-/0 이 바꿀 글자 크기 — 다른 키면 null. Ctrl+Shift+- 는 셸의 Ctrl+_(되돌리기)라 그대로 보낸다.</summary>
+    private double? SizeForKey(Key key, KeyModifiers mods)
+    {
+        if (key is Key.OemPlus or Key.Add) mods &= ~KeyModifiers.Shift; // Ctrl++ 도
+        if (mods is not (KeyModifiers.Control or KeyModifiers.Meta)) return null;
+
+        return key switch
+        {
+            Key.OemPlus or Key.Add => TerminalFontSize + 1,
+            Key.OemMinus or Key.Subtract => TerminalFontSize - 1,
+            Key.D0 or Key.NumPad0 => _defaultFontSize,
+            _ => null
+        };
     }
 
     // ------------------------------------------------------------ 키 입력
@@ -354,11 +382,18 @@ public sealed class TerminalView : Grid
             !string.IsNullOrEmpty(_preedit) && (mods & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
             return;
 
-        // 복사·붙여넣기 단축키(Ctrl+Shift+C/V, Ctrl+Insert, Shift+Insert)
-        if (mods == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key is Key.C or Key.V ||
-            mods == KeyModifiers.Control && e.Key == Key.Insert || mods == KeyModifiers.Shift && e.Key == Key.Insert)
+        // 복사·붙여넣기 단축키(Ctrl+Shift+C/V, ⌘C/V, Ctrl+Insert, Shift+Insert)
+        if (mods is (KeyModifiers.Control | KeyModifiers.Shift) or KeyModifiers.Meta && e.Key is Key.C or Key.V ||
+            mods is KeyModifiers.Control or KeyModifiers.Shift && e.Key == Key.Insert)
         {
-            _ = e.Key is Key.C or Key.Insert && mods.HasFlag(KeyModifiers.Control) ? CopyAsync() : PasteFromClipboardAsync();
+            _ = e.Key == Key.C || e.Key == Key.Insert && mods == KeyModifiers.Control ? CopyAsync() : PasteFromClipboardAsync();
+            e.Handled = true;
+            return;
+        }
+
+        if (SizeForKey(e.Key, mods) is { } size)
+        {
+            Zoom(size);
             e.Handled = true;
             return;
         }
@@ -483,16 +518,11 @@ public sealed class TerminalView : Grid
         _surface.InvalidateVisual();
     }
 
-    public void SelectAll()
+    /// <summary>지난 출력까지 모두.</summary>
+    public string GetAllText()
     {
         lock (Buffer.Gate)
-        {
-            _anchor = (Buffer.DroppedLines, 0);
-            _caret = (Buffer.AbsoluteRow(Buffer.Rows - 1, 0), Buffer.Columns - 1);
-        }
-
-        SelectionChanged?.Invoke(true);
-        _surface.InvalidateVisual();
+            return Buffer.GetText(Buffer.DroppedLines, 0, Buffer.AbsoluteRow(Buffer.Rows - 1, 0), Buffer.Columns - 1).TrimEnd('\n');
     }
 
     private static ((long Row, int Col) Start, (long Row, int Col) End) Ordered((long Row, int Col) a,
@@ -589,6 +619,15 @@ public sealed class TerminalView : Grid
     {
         base.OnPointerWheelChanged(e);
         e.Handled = true;
+
+        if (e.KeyModifiers == KeyModifiers.Control)
+        {
+            _wheelY += e.Delta.Y;
+            var steps = (int)Math.Truncate(_wheelY);
+            _wheelY -= steps;
+            if (steps != 0) Zoom(TerminalFontSize + steps);
+            return;
+        }
 
         if (Buffer.MouseTracking != MouseTracking.None && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
@@ -734,7 +773,7 @@ public sealed class TerminalView : Grid
             if (_touches.Count >= 2)
             {
                 var pts = _touches.Values.ToArray();
-                if (_pinchDistance > 10) SetFontSize(_pinchFont * Distance(pts[0], pts[1]) / _pinchDistance);
+                if (_pinchDistance > 10) Zoom(_pinchFont * Distance(pts[0], pts[1]) / _pinchDistance);
                 _touchMoved = true;
                 return;
             }
@@ -743,8 +782,7 @@ public sealed class TerminalView : Grid
             {
                 _touchPos = pos;
                 _touchMoved = true;
-                _caret = CellAt(pos);
-                _surface.InvalidateVisual();
+                DragSelection(pos);
                 return;
             }
 
@@ -821,10 +859,41 @@ public sealed class TerminalView : Grid
             return;
         }
 
-        if (!_selecting) return;
+        if (_selecting) DragSelection(pos);
+    }
 
+    // ------------------------------------------------------------ 끌어 고르기 — 화면 밖에서는 저절로 스크롤
+
+    private const int EdgeScrollMs = 50;
+    private Point _dragPos;
+    private bool _edgeScrolling;
+
+    /// <summary>고르는 끝을 옮긴다. 화면 위·아래로 벗어나 있는 동안은 그쪽으로 계속 스크롤한다.</summary>
+    private async void DragSelection(Point pos)
+    {
+        _dragPos = pos;
         _caret = CellAt(pos);
         _surface.InvalidateVisual();
+        if (_edgeScrolling) return;
+
+        _edgeScrolling = true;
+        while ((_selecting || _touchSelecting) && LinesOutside() is var lines and not 0)
+        {
+            ScrollBy(lines);
+            _caret = CellAt(_dragPos);
+            await Task.Delay(EdgeScrollMs);
+        }
+
+        _edgeScrolling = false;
+    }
+
+    /// <summary>한 번에 스크롤할 줄 수(위가 +) — 멀리 벗어날수록 빠르게, 화면 안이면 0.</summary>
+    private int LinesOutside()
+    {
+        var above = -_dragPos.Y;
+        var below = _dragPos.Y - Bounds.Height;
+        var lines = 1 + (int)Math.Min(4, Math.Max(above, below) / _renderer.CellHeight);
+        return above > 0 ? lines : below > 0 ? -lines : 0;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -907,6 +976,12 @@ public sealed class TerminalView : Grid
         base.OnPointerCaptureLost(e);
         _touches.Remove(e.Pointer);
         _longPress.Stop();
+        if (_touches.Count > 0 || !_selecting && !_touchSelecting) return;
+
+        // 놓았다는 신호 없이 끝났다(시스템 제스처·창 닫힘) — 고른 데까지 남기고 저절로 스크롤하던 것도 멈춘다
+        _selecting = _touchSelecting = false;
+        SelectionChanged?.Invoke(HasSelection);
+        _surface.InvalidateVisual();
     }
 
     private void OnLongPress()
@@ -1072,6 +1147,7 @@ public sealed class TerminalView : Grid
                 r.DrawLine(context, line, columns, new Point(Pad.Left, Pad.Top + row * r.CellHeight));
             }
 
+            DrawFound(context, offset);
             DrawSelection(context, offset);
             if (offset == 0) DrawCursor(context);
             DrawHandles(context);
@@ -1132,9 +1208,14 @@ public sealed class TerminalView : Grid
     {
         if (_anchor is not { } a || a == _caret) return;
 
-        var r = _renderer;
         var (start, end) = Snapped(a, _caret);
-        var brush = r.Brush(0x3B78FF, 0x70);
+        FillCells(context, start, end, offset, _renderer.Brush(0x3B78FF, 0x70));
+    }
+
+    /// <summary>두 칸 사이(끝 포함)를 칠한다 — 보이는 줄만.</summary>
+    private void FillCells(DrawingContext context, (long Row, int Col) start, (long Row, int Col) end, int offset, IBrush brush)
+    {
+        var r = _renderer;
         for (var row = 0; row < Buffer.Rows; row++)
         {
             var abs = Buffer.AbsoluteRow(row, offset);

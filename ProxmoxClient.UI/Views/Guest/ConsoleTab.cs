@@ -6,6 +6,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 
@@ -30,7 +31,14 @@ public sealed class ConsoleTab : UserControl
         };
         var description = new TextBlock
         {
-            Text = Loc.T(isCt ? "ConsoleTab_DescCt" : "ConsoleTab_DescVm"), TextWrapping = TextWrapping.Wrap,
+            Text = Loc.T((isCt, ConsoleWindows.IsEnabled) switch
+            {
+                (true, true) => "ConsoleTab_DescCt",
+                (true, false) => "Con_TabCtPage",
+                (false, true) => "Con_TabVm",
+                (false, false) => "Con_TabVmPage"
+            }),
+            TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center, Classes = { "subtle" }, Margin = new Thickness(0, 0, 0, 18)
         };
         var open = HardwareInput.Button(Loc.T("ConsoleTab_Open"), "IconExternal");

@@ -438,9 +438,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable
 
     /// <summary>도구 모음 "서버 전환" · "연결 끊기" — 프로필 목록으로 돌아간다(세션은 화면이 떠날 때 정리된다).</summary>
     [RelayCommand]
-    private Task LeaveServerAsync()
+    private async Task LeaveServerAsync()
     {
-        return AppServices.Navigator.PopToRootAsync();
+        if (await Console.ConsoleWindows.ConfirmCloseAsync(Session.Api)) await AppServices.Navigator.PopToRootAsync();
     }
 
     [RelayCommand]

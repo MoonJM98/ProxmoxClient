@@ -205,10 +205,10 @@ public static class GuestTasks
             task is null ? StatusNames.ResourceLevel(guest.Status) : StatusLevel.Busy);
     }
 
-    /// <summary>콘솔은 켜진 게스트에서만, 비밀번호로 로그인했을 때만 열린다(콘솔 표에 세션 티켓이 든다).</summary>
+    /// <summary>콘솔은 비밀번호로 로그인했을 때만 열린다(콘솔 표에 세션 티켓이 든다). 꺼져 있으면 콘솔 화면에서 켤 수 있다.</summary>
     public static bool CanOpenConsole(ServerSession session, PveResource guest)
     {
-        return guest.IsRunning && session.Api.AuthTicket is not null;
+        return !guest.IsTemplate && session.Api.AuthTicket is not null;
     }
 
     /// <summary>서버가 쓰는 작업 이름 — VM 은 qm…, CT 는 vz….</summary>

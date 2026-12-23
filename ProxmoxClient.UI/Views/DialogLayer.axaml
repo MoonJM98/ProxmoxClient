@@ -124,5 +124,10 @@
             <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <!-- 강조 단추의 파란 배경이 덮지 않게 — 한 번 누른 단추는 다음에 뜰 때도 올린 모양이 남는다 -->
+        <Style Selector="Button.destructive /template/ Border#hover">
+            <Setter Property="Background" Value="#F0655D" />
+            <Setter Property="BorderBrush" Value="#FFA39D" />
+        </Style>
     </UserControl.Styles>
 </UserControl>

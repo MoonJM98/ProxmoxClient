@@ -7,7 +7,7 @@ public static class KeySyms
 {
     public const int BackSpace = 0xFF08, Tab = 0xFF09, Return = 0xFF0D, Escape = 0xFF1B, Delete = 0xFFFF;
     public const int Home = 0xFF50, Left = 0xFF51, Up = 0xFF52, Right = 0xFF53, Down = 0xFF54;
-    public const int PageUp = 0xFF55, PageDown = 0xFF56, End = 0xFF57, Insert = 0xFF63;
+    public const int PageUp = 0xFF55, PageDown = 0xFF56, End = 0xFF57, Print = 0xFF61, Insert = 0xFF63;
     public const int F1 = 0xFFBE;
     public const int ShiftL = 0xFFE1, ControlL = 0xFFE3, AltL = 0xFFE9, AltR = 0xFFEA, SuperL = 0xFFEB;
 

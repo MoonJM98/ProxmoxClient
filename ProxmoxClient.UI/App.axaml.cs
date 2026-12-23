@@ -59,6 +59,7 @@ public partial class App : Application
                     Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://ProxmoxClient.UI/Assets/app.ico"))),
                     Content = new AppShell()
                 };
+                Views.Console.ConsoleWindows.FollowMain(desktop.MainWindow);
                 break;
         }
 

@@ -14,21 +14,23 @@ namespace ProxmoxClient.UI.Views.Console;
 
 /// <summary>
 ///     VM 콘솔 화면 — 원격 화면을 가득 채우고, 페이지 위쪽 막대·특수키 막대는 숨긴 채 떠 있는 버블만 보인다(사용자 요청).
-///     버블을 누르면 위쪽 막대(뒤로 · 제목 · 콘솔 설정)와 아래쪽 특수키 막대(키보드 · Esc · Tab · Ctrl/Alt 고정 · Win ·
-///     방향키 · 더 보기(F1~F12 등) · Ctrl+Alt+Del · 마우스/터치 모드 · 화면 맞춤)가 열리고, 다시 누르면 닫힌다.
-///     버블은 끌어서 옮길 수 있다. 데스크톱은 물리 키보드·마우스를 그대로 쓴다.
+///     버블을 누르면 위쪽 막대(뒤로 · 제목 · 화면 · 더 보기)와 아래쪽 막대(Ctrl+Alt+Del · 메뉴들, 특수키)가 열리고, 다시 누르면
+///     닫힌다. 버블은 끌어서 옮길 수 있다. PC 콘솔 창은 버블 대신 늘 보이는 도구 막대를 두고 물리 키보드·마우스를 그대로 쓴다.
+///     단추와 메뉴는 ConsolePage.Menus.cs, 화면 저장·조작 안내는 ConsolePage.Tools.cs.
 /// </summary>
-public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
+public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 {
+    private readonly bool _inWindow;
     private readonly VncSurface _surface = new();
     private readonly TextBox _input;
     private readonly ToggleButton _ctrl;
     private readonly ToggleButton _alt;
+    private readonly ToggleButton _shift;
     private readonly ToggleButton _super;
     private readonly Button _mode;
-    private readonly Border _more;
-    private readonly Border _bar;
+    private readonly Button _viewMode;
     private readonly Border _top;
+    private readonly Border? _bar;
     private readonly TextBlock _title;
     private readonly Controls.FloatingBubble _bubble;
 
@@ -37,8 +39,10 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
     private ConsoleViewModel? _vm;
 
-    public ConsolePage()
+    /// <param name="inWindow">PC 콘솔 창에 놓인다 — 위에 도구 막대가 늘 보이고 버블은 전체 화면에서만 쓴다.</param>
+    public ConsolePage(bool inWindow = false)
     {
+        _inWindow = inWindow;
         // 원격 화면을 가리지 않게 페이지 위쪽 막대는 숨긴다 — 뒤로 가기는 버블 메뉴의 [뒤로]와 기기의 뒤로 가기 키로
         NavigationPage.SetHasNavigationBar(this, false);
 
@@ -52,86 +56,26 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         _input.TextChanged += OnInputText;
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
-        _ctrl = Toggle("Ctrl");
-        _alt = Toggle("Alt");
-        _super = Toggle("Win");
-        _mode = KeyButton(ModeLabel(), (_, _) => ToggleMode());
-
-        var status = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#CC202020")), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(16, 10), HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
-            Child = new TextBlock { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 }
-        };
-        status.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(ConsoleViewModel.HasStatus)));
-        ((TextBlock)status.Child).Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ConsoleViewModel.Status)));
-
-        _viewMode = KeyButton(L.T("Console_ViewFit"), (_, _) => NextViewMode(), L.T("Console_ViewModeTip"));
+        _ctrl = Toggle("Ctrl", SoftKeys.XtControlL, KeySyms.ControlL);
+        _alt = Toggle("Alt", SoftKeys.XtAltL, KeySyms.AltL);
+        _shift = Toggle("Shift", SoftKeys.XtShiftL, KeySyms.ShiftL);
+        _super = Toggle("Win", SoftKeys.XtSuperL, KeySyms.SuperL);
+        _mode = KeyButton(ModeLabel(), (_, _) => ToggleMode(), L.T("Con_InputModeTip"));
+        _viewMode = inWindow
+            ? ConsoleToolbar.Button(string.Empty, "IconMonitor", tip: L.T("Console_ViewModeTip"))
+            : KeyButton(string.Empty, tip: L.T("Console_ViewModeTip"));
+        _viewMode.Click += (_, _) => NextViewMode();
+        UpdateViewModeLabel();
         _surface.Viewport.Changed += UpdateViewModeLabel; // 손가락으로 확대하면 배율 표시
-        var main = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                KeyboardButton(),
-                Key("Esc", KeySyms.Escape), Key("Tab", KeySyms.Tab), _ctrl, _alt, _super,
-                // 한/영 — 게스트 입력기를 한글로 바꾼 뒤 화면 키보드 한글이 두벌식 키로 들어가 조합된다
-                KeyButton(L.T("Console_HangulKey"), (_, _) => TapKey(SoftKeys.XtHangul, KeySyms.Hangul), L.T("Console_HangulTip")),
-                Key("←", KeySyms.Left), Key("↑", KeySyms.Up), Key("↓", KeySyms.Down), Key("→", KeySyms.Right),
-                KeyButton("⋯", (_, _) => _moreToggle(), L.T("Console_MoreKeys")),
-                _mode,
-                _viewMode
-            }
-        };
-        var extra = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (label, sym) in new[]
-                 {
-                     ("Home", KeySyms.Home), ("End", KeySyms.End), ("PgUp", KeySyms.PageUp), ("PgDn", KeySyms.PageDown),
-                     ("Ins", KeySyms.Insert), ("Del", KeySyms.Delete), ("⌫", KeySyms.BackSpace), ("↵", KeySyms.Return)
-                 })
-            extra.Children.Add(Key(label, sym));
-        for (var i = 0; i < 12; i++) extra.Children.Add(Key($"F{i + 1}", KeySyms.F1 + i));
-        // 오른쪽 Alt — 한국어 Windows 는 이것을 한/영으로 쓰는 경우가 많다
-        extra.Children.Add(KeyButton("R-Alt", (_, _) => TapKey(SoftKeys.XtAltR, KeySyms.AltR), L.T("Console_RightAltTip")));
-        // 클립보드 — 기기 → 게스트(클립보드로 / 키 입력으로), 게스트 → 기기
-        extra.Children.Add(KeyButton(L.T("Console_PasteToGuest"), async (_, _) => await PasteToGuestAsync(), L.T("Console_PasteToGuestTip")));
-        extra.Children.Add(KeyButton(L.T("Console_TypeClipboard"), async (_, _) => await TypeClipboardAsync(), L.T("Console_TypeClipboardTip")));
-        extra.Children.Add(KeyButton(L.T("Console_CopyFromGuest"), async (_, _) => await CopyFromGuestAsync(), L.T("Console_CopyFromGuestTip")));
-        extra.Children.Add(KeyButton("Ctrl+Alt+Del", async (_, _) =>
-        {
-            if (_vm is not null && await AppServicesConfirm()) await _vm.Vnc.SendCtrlAltDelAsync();
-        }));
-        // 콘솔 설정(화질·압축·키보드 등) — 데스크톱의 연결 설정과 같은 화면. 저장하고 돌아오면 다시 연결해 적용
-        extra.Children.Add(KeyButton(L.T("ConsoleSettingsWindow_01"), async (_, _) => await OpenSettingsAsync()));
-        _more = new Border { IsVisible = false, Child = Row(extra) };
-
-        // 특수키 막대 — 화면 위에 반투명하게 겹쳐 한 줄로, 넘치면 옆으로 밀어 본다(원격 화면을 가리지 않게)
-        _bar = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#66000000")), Padding = new Thickness(4, 4, 4, 6),
-            VerticalAlignment = VerticalAlignment.Bottom, IsVisible = false,
-            Child = new StackPanel { Spacing = 2, Children = { _more, Row(main) } }
-        };
-
-        // 위쪽 막대(버블 메뉴) — 뒤로 · 제목 · 콘솔 설정
         _title = new TextBlock
         {
             Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0)
         };
-        var back = KeyButton(L.T("Console_Back"), async (_, _) => await Services.AppServices.Navigator.PopAsync());
-        var settings = KeyButton(L.T("ConsoleSettingsWindow_01"), async (_, _) => await OpenSettingsAsync());
-        Grid.SetColumn(_title, 1);
-        Grid.SetColumn(settings, 2);
-        _top = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#99000000")), Padding = new Thickness(4),
-            VerticalAlignment = VerticalAlignment.Top, IsVisible = false,
-            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Children = { back, _title, settings } }
-        };
+        _top = inWindow ? BuildWindowBar() : BuildTouchTop();
+        _bar = inWindow ? null : BuildTouchKeys();
 
-        _bubble = new Controls.FloatingBubble(L.T("Console_Menu"));
+        _bubble = new Controls.FloatingBubble(L.T("Console_Menu")) { IsVisible = !inWindow };
         _bubble.SetIcon("IconMore");
         _bubble.Clicked += () => SetMenuOpen(!_top.IsVisible);
 
@@ -149,56 +93,47 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         };
         _surface.KeySink = (keysym, down) => _vm?.SendKey(keysym, down);
         _surface.ScanKeySink = (xt, keysym, down) => _vm?.SendScanKey(xt, keysym, down); // 물리 키보드: 키 위치 + keysym
-        // 끊기거나 실패하면 상태 아래에 [다시 연결]
-        var reconnect = new Button
-        {
-            Content = L.T("Console_Reconnect"), Classes = { "AccentButton" }, HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 110, 0, 0), MinWidth = 140
-        };
-        reconnect.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(ConsoleViewModel.CanReconnect)));
-        reconnect.Click += async (_, _) =>
-        {
-            if (_vm is not null) await _vm.ReconnectAsync();
-        };
         _bellFlash = new Border
         {
             BorderBrush = new SolidColorBrush(Color.Parse("#D0FFD24A")), BorderThickness = new Thickness(6),
             IsHitTestVisible = false, IsVisible = false
         };
-        Content = new Grid { Children = { _surface, _bellFlash, status, reconnect, _input, _top, _bar, _bubble } };
+        // 첫 줄은 창의 도구 막대(화면을 밀어 내린다), 나머지는 모두 화면 위에 겹친다
+        var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input } };
+        Grid.SetRow(screen, 1);
+        Grid.SetRow(_top, inWindow ? 0 : 1);
+        Grid.SetRow(_bubble, 1);
+        var layers = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { screen, _top } };
+        if (_bar is not null)
+        {
+            Grid.SetRow(_bar, 1);
+            layers.Children.Add(_bar);
+        }
+
+        layers.Children.Add(_bubble);
+        Content = layers;
         Background = Brushes.Black;
         DataContextChanged += (_, _) => AttachViewModel(DataContext as ConsoleViewModel);
-        // 앱이 배경으로 가면 눌린 키를 모두 뗀다(게스트에 Alt 등이 눌린 채 남지 않게)
-        Action<bool> onForeground = foreground =>
-        {
-            if (foreground) return;
-
-            _surface.ReleaseAllKeys();
-            CancelRdpResize();
-        };
-        Services.AppLifecycle.ForegroundChanged += onForeground;
-        NavigatedFrom += (_, e) =>
-        {
-            if (e.NavigationType is NavigationType.Pop or NavigationType.PopToRoot or NavigationType.Remove)
-                Services.AppLifecycle.ForegroundChanged -= onForeground;
-            _surface.Gestures.Cancel();
-            _surface.ReleaseAllKeys();
-            CancelRdpResize();
-        };
+        // 앱이 배경으로 가거나 화면을 떠나면 눌린 키를 모두 뗀다(게스트에 Alt 등이 눌린 채 남지 않게)
+        AttachedToVisualTree += (_, _) => Services.AppLifecycle.ForegroundChanged += OnForegroundChanged;
+        DetachedFromVisualTree += (_, _) => Services.AppLifecycle.ForegroundChanged -= OnForegroundChanged;
+        NavigatedFrom += (_, _) => ReleaseInput();
+        if (inWindow) Loaded += (_, _) => _surface.Focus(); // 창을 열면 바로 칠 수 있게
         // RDP: 화면 크기가 바뀌면(회전·창 크기) 잠시 뒤 게스트 해상도를 맞춘다
         _surface.SizeChanged += (_, _) => ScheduleRdpResize();
     }
 
-    private readonly Button _viewMode;
-
-    /// <summary>한 줄 가로 스크롤(스크롤 막대는 숨기고 손가락으로 민다).</summary>
-    private static ScrollViewer Row(Control content)
+    private void OnForegroundChanged(bool foreground)
     {
-        return new ScrollViewer
-        {
-            Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
-        };
+        if (!foreground) ReleaseInput();
+    }
+
+    private void ReleaseInput()
+    {
+        _surface.Gestures.Cancel();
+        _surface.ReleaseAllKeys();
+        ReleaseModifiers();
+        CancelRdpResize();
     }
 
     /// <summary>화면 모드 돌리기: 맞춤 → 채우기 → 원본(1:1) → 맞춤. 손으로 확대했으면 맞춤으로 돌아간다.</summary>
@@ -220,22 +155,21 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
     private void UpdateViewModeLabel()
     {
-        _viewMode.Content = _surface.Viewport.Mode switch
+        var mode = _surface.Viewport.Mode switch
         {
             ViewMode.Fill => L.T("Console_ViewFill"),
             ViewMode.Actual => L.T("Console_ViewActual"),
             ViewMode.Custom => $"{_surface.Viewport.Zoom:0.#}×",
             _ => L.T("Console_ViewFit")
         };
+        _viewMode.Content = _inWindow ? L.T("Con_View", mode) : mode;
     }
-
-    private Action _moreToggle => () => _more.IsVisible = !_more.IsVisible;
 
     /// <summary>버블 메뉴(위쪽 막대 + 특수키 막대)를 열거나 닫는다.</summary>
     public void SetMenuOpen(bool open)
     {
         _top.IsVisible = open;
-        _bar.IsVisible = open;
+        if (_bar is not null) _bar.IsVisible = open;
         _bubble.SetIcon(open ? "IconX" : "IconMore");
     }
 
@@ -250,14 +184,8 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         var tab = vm.Protocol == ProxmoxClient.Core.Vnc.ConsoleProtocol.Rdp
             ? Settings.ConsoleSettingsTab.Rdp
             : Settings.ConsoleSettingsTab.Vnc;
-        await Services.AppServices.Navigator.PushViewAsync(L.T("ConsoleSettingsWindow_01"),
+        await Services.Navigator.For(this).PushViewAsync(L.T("ConsoleSettingsWindow_01"),
             new Settings.ConsoleSettingsPage(current, tab, _ => vm.ReconnectWhenBack = true));
-    }
-
-    private static Task<bool> AppServicesConfirm()
-    {
-        return Services.AppServices.Dialogs.ConfirmAsync(L.T("Console_CadTitle"), L.T("Console_CadText"),
-            L.T("Console_CadSend"));
     }
 
     private void AttachViewModel(ConsoleViewModel? vm)
@@ -292,6 +220,7 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
         _guestClipboard = null;
         Interlocked.Exchange(ref _resizePending, 0);
+        ReleaseModifiers(); // 새 연결에는 아무 키도 눌려 있지 않다
         session.Connected += (w, h) => Dispatcher.UIThread.Post(() =>
         {
             if (!Current()) return;
@@ -350,6 +279,7 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     {
         await LoadSettingsAsync(); // 설정 화면에서 바꿨을 수 있다
         ScheduleRdpResize();
+        if (PlatformInfo.IsTouch && !_settings.TouchGuideShown) await ShowGuideAsync();
     }
 
     // ------------------------------------------------------------- 벨
@@ -402,9 +332,10 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     /// <summary>연결 직전 — RDP 는 지금 화면 크기를 처음 해상도로(연결 뒤 바꾸면 게스트가 화면을 다시 그린다).</summary>
     private void PrepareSession(IConsoleSession session)
     {
-        if (session is Core.Rdp.ProxmoxRdpSession rdp && _settings.RdpDynamicResolution
-                                                       && RdpSizeFor(_surface.Bounds.Size, _surface.RenderScaling) is { } size)
-            rdp.InitialSize = size;
+        if (session is not Core.Rdp.ProxmoxRdpSession rdp || !_settings.RdpDynamicResolution) return;
+
+        if (!_surface.IsArrangeValid) UpdateLayout(); // 창은 열리자마자 연결한다 — 아직 배치 전일 수 있다
+        if (RdpSizeFor(_surface.Bounds.Size, _surface.RenderScaling) is { } size) rdp.InitialSize = size;
     }
 
     /// <summary>
@@ -569,7 +500,7 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     }
 
     /// <summary>
-    ///     키 하나를 눌렀다 뗀다(특수키 막대·소프트 키보드) — 고정해 둔 Ctrl·Alt·Win 을 함께 누르고, 보낸 뒤 고정을 푼다
+    ///     키 하나를 눌렀다 뗀다(특수키 막대·소프트 키보드) — 고정해 둔 Ctrl·Alt·Shift·Win 을 함께 누르고, 보낸 뒤 고정을 푼다
     ///     (한 번만 적용, 모바일 원격 앱들과 같은 방식).
     /// </summary>
     public void Tap(int keysym)
@@ -583,19 +514,31 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         SendWithModifiers([(xt, keysym, true), (xt, keysym, false)]);
     }
 
-    /// <summary>고정해 둔 Ctrl·Alt·Win 으로 감싸 보내고 고정을 푼다.</summary>
+    /// <summary>한 번 고정해 둔 Ctrl·Alt·Shift·Win 으로 감싸 보내고 고정을 푼다(계속 누른 키는 이미 게스트에 눌려 있다).</summary>
     private void SendWithModifiers(List<(int Xt, int Keysym, bool Down)> events)
     {
         if (_vm is null) return;
 
-        var modifiers = new List<(int Xt, int Keysym)>();
-        if (_ctrl.IsChecked == true) modifiers.Add((SoftKeys.XtControlL, KeySyms.ControlL));
-        if (_alt.IsChecked == true) modifiers.Add((SoftKeys.XtAltL, KeySyms.AltL));
-        if (_super.IsChecked == true) modifiers.Add((SoftKeys.XtSuperL, KeySyms.SuperL));
-        foreach (var (xt, keysym) in modifiers) _vm.SendScanKey(xt, keysym, true);
+        var once = new[] { _ctrl, _alt, _shift, _super }.Where(t => t.IsChecked == true).ToList();
+        foreach (var toggle in once) SendModifier(toggle, true);
         foreach (var (xt, keysym, down) in events) _vm.SendScanKey(xt, keysym, down);
-        for (var i = modifiers.Count - 1; i >= 0; i--) _vm.SendScanKey(modifiers[i].Xt, modifiers[i].Keysym, false);
-        if (modifiers.Count > 0) _ctrl.IsChecked = _alt.IsChecked = _super.IsChecked = false;
+        for (var i = once.Count - 1; i >= 0; i--)
+        {
+            SendModifier(once[i], false);
+            once[i].IsChecked = false;
+        }
+    }
+
+    private void SendModifier(ToggleButton toggle, bool down)
+    {
+        var (xt, keysym) = ((int, int))toggle.Tag!;
+        _vm?.SendScanKey(xt, keysym, down);
+    }
+
+    /// <summary>고정한 키를 모두 푼다 — 게스트에 눌러 둔 키도 뗀다.</summary>
+    private void ReleaseModifiers()
+    {
+        _ctrl.IsChecked = _alt.IsChecked = _shift.IsChecked = _super.IsChecked = false;
     }
 
     /// <summary>
@@ -644,50 +587,5 @@ public sealed class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
         Tap(keysym);
         e.Handled = true;
-    }
-
-    private Button Key(string label, int keysym)
-    {
-        return KeyButton(label, (_, _) => Tap(keysym));
-    }
-
-    /// <summary>키보드 단추 내용 — 글꼴에 없을 수 있는 ⌨ 기호 대신 앱 아이콘.</summary>
-    private static Avalonia.Controls.Shapes.Path KeyboardIcon()
-    {
-        var icon = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Stroke = Brushes.White };
-        if (Application.Current?.TryGetResource("IconKeyboard", Application.Current.ActualThemeVariant, out var data) == true)
-            icon.Data = data as Geometry;
-        return icon;
-    }
-
-    private Button KeyboardButton()
-    {
-        var button = KeyButton(L.T("Console_Keyboard"), (_, _) => ShowKeyboard(), L.T("Console_Keyboard"));
-        button.Content = KeyboardIcon();
-        return button;
-    }
-
-    private static Button KeyButton(string label, EventHandler<Avalonia.Interactivity.RoutedEventArgs> click,
-        string? tip = null)
-    {
-        var button = new Button
-        {
-            Content = label, MinWidth = 44, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(10, 6),
-            Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#B03A3A3A")),
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
-        };
-        if (tip is not null) ToolTip.SetTip(button, tip);
-        button.Click += click;
-        return button;
-    }
-
-    private static ToggleButton Toggle(string label)
-    {
-        return new ToggleButton
-        {
-            Content = label, MinWidth = 48, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(10, 6),
-            Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#B03A3A3A")),
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
-        };
     }
 }

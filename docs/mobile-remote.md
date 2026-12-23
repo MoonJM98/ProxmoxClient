@@ -19,7 +19,7 @@ Proxmox VM 화면(VNC)을 휴대폰·태블릿에서 다루는 방법. TeamViewe
 | 두 손가락 끌기 | 스크롤 | 스크롤(가로 포함) | 스크롤(가로 포함) |
 | 벌리기·오므리기 | 확대·축소 | 확대·축소 | 확대·축소(+ 이동), 마우스 모드는 커서를 따라 화면 이동 |
 | 확대 중 가장자리 | — | — | 끄는 중(버튼 누름) 손가락이 가장자리 48px 안에 머물면 그쪽으로 조금씩 이동(최대 초당 250px). 마우스 모드 커서는 가장자리에서 짧은 변의 20%(40~160px) 안쪽에 두고, 더 밀면 화면이 먼저 따라감 |
-| 키보드 | 하단 막대 키보드 버튼 | 툴바 + 특수키 줄 | 하단 막대: ⌨ · Esc · Tab · Ctrl/Alt/Win 고정(1회) · 방향키 · ⋯(F1~F12, Home/End, PgUp/PgDn, Ins/Del, Ctrl+Alt+Del) |
+| 키보드 | 하단 막대 키보드 버튼 | 툴바 + 특수키 줄 | 하단 막대 첫 줄: Ctrl+Alt+Del · 키 보내기 ▾ · 클립보드 ▾ · 전원 ▾, 둘째 줄: ⌨ · ⋯(F1~F12, Home/End, PgUp/PgDn, Ins/Del) · Esc · Tab · Ctrl/Alt/Shift/Win 고정(한 번 = 다음 키만, 두 번 = 계속 누름) · 한/영 · 방향키 |
 
 출처: TeamViewer 지식 베이스 *Touch Interactions vs Mouse Interactions on Android*, *Interaction Methods on iOS*,
 RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사용 안내.
@@ -32,7 +32,8 @@ RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사�
 | 화면 배치 | `Viewport.cs` | 화면 맞춤·확대(최대 5배)·이동, 커서 따라가기 |
 | 화면 | `VncSurface.cs` | 프레임버퍼 → GPU 비트맵(바뀐 영역만, 한 프레임에 한 번), 입력 분기(터치 / 마우스 / 키보드) |
 | 물리 키 | `PhysicalKeys.cs` | 키 위치 → XT 스캔코드(WPF 콘솔과 같은 방식, QEMU 확장 키) + keysym |
-| 화면 페이지 | `ConsolePage.cs` | 하단 특수키 막대, 소프트 키보드, 모드 전환 |
+| 화면 페이지 | `ConsolePage.cs` · `ConsolePage.Menus.cs`(막대·메뉴) · `ConsolePage.Tools.cs`(화면 저장·조작 안내) | 특수키 막대, 소프트 키보드, 모드 전환 |
+| PC 창 | `ConsoleWindow.cs` · `ConsoleWindows.cs` | 같은 페이지를 창에 담는다 — 대상·종류마다 하나, 서버를 떠나면 닫힌다 |
 | 통신 | Core `ProxmoxVncSession` | WPF 와 같은 vncproxy + 웹소켓 + RFB(Tight JPEG 는 Skia 로 디코딩) |
 
 ## 3. 입력 장치별 규칙
@@ -45,13 +46,13 @@ RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사�
   같은 키의 글자 입력(TextInput)은 다시 보내지 않는다(중복 입력 방지).
 - **소프트 키보드(IME)**: 물리 키 정보가 없으므로 글자를 US 배열의 키 위치(스캔코드)로 바꿔 보낸다 — 대문자·기호는 왼쪽 Shift 를
   감싸서(게스트 CapsLock 이 켜져 있으면 영문자만 반대로). 한글 완성형·호환 자모는 두벌식 키 순서로 풀어 보낸다(게스트 입력기가
-  한글 상태여야 한다 — 막대의 한/영 키, ⋯ 의 오른쪽 Alt). 키로 보낼 수 없는 글자는 알림을 띄우고 ⋯ 의 붙여넣기·클립보드 입력을
-  쓰게 한다. QEMU 확장 키가 없는 서버에는 keysym 으로 보낸다. 고정해 둔 Ctrl·Alt·Win 은 다음 한 키에만 적용.
-- **클립보드**: ⋯ 의 붙여넣기(게스트로, 확장 클립보드) · 클립보드 입력(키로 쳐 넣기, 4000자까지) · 복사(게스트에서 — 누를 때 새로 받아
+  한글 상태여야 한다 — 막대의 한/영 키, ⋯ 의 오른쪽 Alt). 키로 보낼 수 없는 글자는 알림을 띄우고 클립보드 메뉴를
+  쓰게 한다. QEMU 확장 키가 없는 서버에는 keysym 으로 보낸다. 한 번 누른 Ctrl·Alt·Shift·Win 은 다음 한 키에만, 두 번 누른 것은 다시 누를 때까지 적용.
+- **클립보드**: 클립보드 ▾ 의 붙여넣기(게스트로, 확장 클립보드) · 클립보드 입력(키로 쳐 넣기, 4000자까지) · 복사(게스트에서 — 누를 때 새로 받아
   기기 클립보드에 넣는다).
 - **RDP**: 같은 입력을 RDP 로 보낼 때 특수 키는 스캔코드, 글자는 유니코드 입력으로(한글 포함). 화면 맞춤이면 창 크기에 맞춰 원격
   해상도를 바꾼다(0.4초 모아서, 키보드로 줄어든 것은 빼고).
-- **서버 상태를 바꾸는 동작**(Ctrl+Alt+Del)은 확인 후 보낸다.
+- **서버 상태를 바꾸는 동작**(Ctrl+Alt+Del · 전원)은 확인 후 보낸다.
 
 ## 4. 지연 최소화
 
@@ -74,6 +75,5 @@ dotnet run --project tools/UiSnapshot -- --port 8106 --out /tmp/shots --mode mob
 ## 6. 남은 일
 
 - 실제 기기(휴대폰·태블릿 + 블루투스 키보드/마우스)에서 체감 확인 — 제스처 임계값(탭 12px, 길게 누르기 0.45초, 스크롤 28px) 조정.
-- 터치 조작 도움말 화면(TeamViewer 처럼 첫 연결 때 제스처 안내).
 - CT·노드 셸 터미널(라이선스가 확인된 터미널 엔진 필요).
 - 게스트 클립보드 동기화 버튼, 화면 해상도 맞춤(RequestDesktopSize).

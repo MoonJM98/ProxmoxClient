@@ -7,7 +7,9 @@ namespace ProxmoxClient.UI.Views;
 /// <summary>뷰모델 → 페이지. 리플렉션 없이 직접 만든다(트리밍 안전).</summary>
 public static class PageFactory
 {
-    public static Page Create(ViewModelBase viewModel)
+    /// <param name="viewModel">보여 줄 화면의 뷰모델.</param>
+    /// <param name="inWindow">PC 콘솔 창에 넣을 화면이다(콘솔·터미널).</param>
+    public static Page Create(ViewModelBase viewModel, bool inWindow = false)
     {
         // 데스크톱 로그인 후 화면 — WPF 메인 창과 같은 배치(Views/Main). 같은 세션을 뷰모델이 이어받는다
         if (viewModel is ClusterViewModel cluster && PlatformInfo.IsDesktop)
@@ -26,8 +28,8 @@ public static class PageFactory
             GuestDetailViewModel => new GuestDetailPage(),
             NodeDetailViewModel => new NodeDetailPage(),
             TaskLogViewModel => new TaskLogPage(),
-            ConsoleViewModel => new Console.ConsolePage(),
-            TerminalViewModel => new Terminal.TerminalPage(),
+            ConsoleViewModel => new Console.ConsolePage(inWindow),
+            TerminalViewModel => new Terminal.TerminalPage(inWindow),
             _ => throw new ArgumentOutOfRangeException(nameof(viewModel), viewModel.GetType().Name, null)
         };
         return Host(page, viewModel);

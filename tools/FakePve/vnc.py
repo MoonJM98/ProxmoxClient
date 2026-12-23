@@ -80,6 +80,9 @@ class WebSocket:
         if mask:
             for i in range(length):
                 payload[i] ^= mask[i % 4]
+        if opcode == 9:  # 핑 → 퐁. 답하지 않으면 앱이 25초 뒤 '서버 응답 없음'으로 끊는다
+            with self.lock:
+                self.sock.sendall(bytes([0x8A, length]) + payload)
         return opcode, bytes(payload)
 
     def send(self, data):

@@ -87,7 +87,7 @@ public sealed class ConsoleSettingsPage : UserControl
         var close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
         close.Classes.Add("DialogButton");
         close.IsCancel = true;
-        close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
+        close.Click += (_, _) => _ = Navigator.For(this).PopAsync();
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         DockPanel.SetDock(buttons, Dock.Right);
@@ -112,7 +112,7 @@ public sealed class ConsoleSettingsPage : UserControl
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
 
         _encoding = ChoiceBox.Create(EncodingChoices, s.Encoding.ToString(), stretch: !PlatformInfo.IsDesktop);
-        _encoding.Width = PlatformInfo.IsDesktop ? 220 : double.NaN;
+        _encoding.Width = PlatformInfo.IsDesktop ? 280 : double.NaN;
         _encoding.SelectionChanged += (_, _) => UpdateEncodingRows();
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_03"), _encoding,
             Loc.T("ConsoleSettingsWindow_04")));
@@ -167,7 +167,9 @@ public sealed class ConsoleSettingsPage : UserControl
             Loc.T("ConsoleSettingsWindow_16")));
 
         _fontSize = HardwareInput.Numeric(false, PlatformInfo.IsDesktop ? 140 : 0);
-        _fontSize.Text = s.TerminalFontSize.ToString();
+        _fontSize.Text = (PlatformInfo.IsDesktop
+            ? s.TerminalFontSize
+            : s.PhoneTerminalFontSize ?? Terminal.TerminalPage.PhoneFontSize).ToString();
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_17"), _fontSize,
             $"{ConsoleSettings.MinFontSize}–{ConsoleSettings.MaxFontSize}"));
         return panel;
@@ -251,10 +253,11 @@ public sealed class ConsoleSettingsPage : UserControl
                 RdpDynamicResolution = rdpDynamic,
                 RdpClipboard = rdpClipboard,
                 TerminalFontFamily = font,
-                TerminalFontSize = fontSize
+                TerminalFontSize = PlatformInfo.IsDesktop ? fontSize : current.TerminalFontSize,
+                PhoneTerminalFontSize = PlatformInfo.IsDesktop ? current.PhoneTerminalFontSize : fontSize
             });
             _saved?.Invoke(settings);
-            _ = AppServices.Navigator.PopAsync();
+            _ = Navigator.For(this).PopAsync();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

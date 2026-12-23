@@ -73,6 +73,7 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     public void Dispose()
     {
         _disposed = true;
+        Views.Console.ConsoleWindows.CloseAll(Api);
         Tasks.Dispose();
         Api.Dispose();
     }

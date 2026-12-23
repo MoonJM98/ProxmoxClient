@@ -30,6 +30,9 @@ public sealed partial class DialogService : ObservableObject
 
     private TaskCompletionSource? _sheetClosed;
 
+    /// <summary>먼저 열린 대화상자가 닫히기를 기다리게 됐다.</summary>
+    public event Action? Waiting;
+
     partial void OnSheetChanged(Avalonia.Controls.Control? value)
     {
         OnPropertyChanged(nameof(IsSheetOpen));
@@ -41,7 +44,11 @@ public sealed partial class DialogService : ObservableObject
     /// </summary>
     public async Task ShowSheetAsync(Avalonia.Controls.Control content)
     {
-        while (_sheetClosed is { } open) await open.Task;
+        while (_sheetClosed is { } open)
+        {
+            Waiting?.Invoke();
+            await open.Task;
+        }
 
         _sheetClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var closed = _sheetClosed.Task;
@@ -207,9 +214,14 @@ public sealed partial class DialogService : ObservableObject
     {
         request.Closed += OnClosed;
         if (Current is null)
+        {
             Current = request;
+        }
         else
+        {
             _pending.Enqueue(request);
+            Waiting?.Invoke();
+        }
 
         return request.Result;
     }

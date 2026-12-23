@@ -3,16 +3,16 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Settings;
 using ProxmoxClient.UI.Views.SpiceSetup;
-using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Main;
 
 /// <summary>
 ///     콘솔 단추 ▾ 메뉴(WPF MainWindow.ConsoleMenu 와 같은 규칙) — 메뉴를 열 때 VM 설정을 읽어 RDP·SPICE 항목을 보이고 끈다.
-///     VNC 는 기본 항목(<see cref="OpenConsoleCommand" />), 직렬 터미널은 직렬 포트가 있을 때 켜진다.
+///     VNC 는 늘 보이고(디스플레이가 RDP 여도 VNC 로 연다), 직렬 터미널은 직렬 포트가 있을 때 켜진다.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -26,7 +26,7 @@ public sealed partial class MainViewModel
     public bool ShowRdpConsoleItem => ConsoleKinds is { } kinds && (kinds.Rdp || !kinds.Known);
 
     /// <summary>SPICE 항목 — 디스플레이가 qxl 일 때만 보인다.</summary>
-    public bool ShowSpiceConsoleItem => ConsoleKinds?.Spice == true;
+    public bool ShowSpiceConsoleItem => ConsoleKinds?.Spice == true && SpiceLaunchers.IsSupported;
 
     /// <summary>SPICE 항목은 실행 중일 때만 누를 수 있다(WPF 와 같다).</summary>
     public bool SpiceConsoleEnabled => ShowSpiceConsoleItem && SelectedGuest is { IsRunning: true };
@@ -52,12 +52,13 @@ public sealed partial class MainViewModel
         if (ReferenceEquals(SelectedGuest, guest)) ConsoleKinds = detected; // 그 사이 다른 게스트를 골랐으면 버린다
     }
 
-    [RelayCommand]
-    private async Task OpenRdpConsoleAsync()
-    {
-        if (SelectedGuest is not { } guest) return;
+    [RelayCommand] private Task OpenVncConsoleAsync() => OpenConsoleAsync(ConsoleProtocol.Vnc);
 
-        await AppServices.Navigator.PushAsync(new ConsoleViewModel(Session, guest, ConsoleProtocol.Rdp));
+    [RelayCommand] private Task OpenRdpConsoleAsync() => OpenConsoleAsync(ConsoleProtocol.Rdp);
+
+    private Task OpenConsoleAsync(ConsoleProtocol protocol)
+    {
+        return SelectedGuest is { } guest ? ConsoleLauncher.OpenAsync(Session, guest, protocol) : Task.CompletedTask;
     }
 
     [RelayCommand]

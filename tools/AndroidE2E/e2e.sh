@@ -51,6 +51,22 @@ navmode() {
   info "nav mode $1: $(adb shell cmd overlay list | grep -E 'navbar\.(gestural|threebutton)\b' | tr -d '\r' | tr '\n' ' ')"
 }
 launch() { adb shell am start -n "$ACT" > /dev/null; }
+# 연결된 터미널에서 뒤로 가기는 먼저 묻고(키보드가 떠 있으면 첫 번째는 키보드만 닫힌다), 답하면 화면을 닫는다
+leave_terminal() { # leave_terminal <이름> <뒤로 가기 명령...>
+  local name=$1
+  shift
+  for _ in 1 2 3; do
+    "$@"
+    sleep 2
+    hook state > /dev/null
+    state_has "dialog=True" && break
+  done
+  state_has "page=TerminalPage" && state_has "dialog=True" && pass "$name asks before leaving a connected terminal" || fail "$name did not ask ($STATE)"
+  hook confirm
+  sleep 1
+  hook state
+  state_has "page=TerminalPage" && fail "$name did not navigate back ($STATE)" || pass "$name navigates back (now $(echo "$STATE" | grep -o 'page=[A-Za-z]*'))"
+}
 
 section "준비"
 adb root > /dev/null 2>&1 && sleep 3
@@ -400,31 +416,15 @@ if [ -n "${UINPUT_MOUSE:-}" ] && [ -f "$UINPUT_MOUSE" ]; then
 else
   info "uinput mouse helper not built — skipped real right-click"
 fi
-# 키보드의 뒤로 가기는 그대로 화면을 닫는다(키보드가 떠 있으면 먼저 키보드만 닫힌다)
-for _ in 1 2 3; do
-  adb shell input keyboard keyevent KEYCODE_BACK
-  sleep 2
-  hook state > /dev/null
-  state_has "page=TerminalPage" || break
-done
-hook state
-state_has "page=TerminalPage" && fail "keyboard BACK did not navigate back ($STATE)" || pass "keyboard BACK navigates back (now $(echo "$STATE" | grep -o 'page=[A-Za-z]*'))"
-if state_has "dialog=True"; then info "a confirm dialog is open after back — dismissing"; hook dismiss; fi
+state_has "terminal=connected" || hook reconnect
+leave_terminal "keyboard BACK" adb shell input keyboard keyevent KEYCODE_BACK
 # 제스처 뒤로 가기(왼쪽 끝에서 밀기)
 hook shell --es node pve1
 sleep 2
 adb shell input keyboard keyevent KEYCODE_ESCAPE > /dev/null 2>&1 || true
 W=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | tail -1)
 H=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | tail -1)
-for _ in 1 2 3; do
-  adb shell input swipe 2 $((H / 2)) $((W / 2)) $((H / 2)) 300
-  sleep 2
-  hook state > /dev/null
-  state_has "page=TerminalPage" || break
-done
-hook state
-state_has "page=TerminalPage" && fail "gesture back did not navigate back ($STATE)" || pass "gesture back navigates back (now $(echo "$STATE" | grep -o 'page=[A-Za-z]*'))"
-if state_has "dialog=True"; then hook dismiss; fi
+leave_terminal "gesture back" adb shell input swipe 2 $((H / 2)) $((W / 2)) $((H / 2)) 300
 
 section "1. 안전 영역(3버튼 탐색)"
 navmode threebutton

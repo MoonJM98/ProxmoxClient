@@ -89,6 +89,12 @@ public sealed record ConsoleSettings
     /// <summary>CT 터미널 글자 크기(pt).</summary>
     public int TerminalFontSize { get; init; } = 13;
 
+    /// <summary>휴대폰 터미널 글자 크기(px) — 바꾼 적이 없으면 null(화면에 맞춘 기본값).</summary>
+    public int? PhoneTerminalFontSize { get; init; }
+
+    /// <summary>콘솔의 손가락 조작 안내를 보였다 — 처음 한 번만 저절로 보인다.</summary>
+    public bool TouchGuideShown { get; init; }
+
     public static int ClampLevel(int level)
     {
         return Math.Clamp(level, MinLevel, MaxLevel);
@@ -128,7 +134,8 @@ public sealed record ConsoleSettings
             TerminalFontFamily = string.IsNullOrWhiteSpace(TerminalFontFamily)
                 ? DefaultFontFamily
                 : TerminalFontFamily.Trim(),
-            TerminalFontSize = Math.Clamp(TerminalFontSize, MinFontSize, MaxFontSize)
+            TerminalFontSize = Math.Clamp(TerminalFontSize, MinFontSize, MaxFontSize),
+            PhoneTerminalFontSize = PhoneTerminalFontSize is { } phone ? Math.Clamp(phone, MinFontSize, MaxFontSize) : null
         };
     }
 }

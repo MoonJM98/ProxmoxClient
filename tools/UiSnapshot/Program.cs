@@ -565,7 +565,7 @@ async Task RdpCheck()
         // NLA: 틀린 비밀번호 → CredSSP 단계에서 서버가 STATUS_LOGON_FAILURE 로 거부 → 시간 초과가 아니라 바로 알아볼 수 있는 글
         Configure("wrong-" + rdpPassword);
         var started = DateTime.UtcNow;
-        await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest));
+        await OpenConsole(cluster.Session, guest);
         var failVm = (nav.CurrentPage as ConsolePage)?.DataContext as ConsoleViewModel;
         if (failVm is not null)
         {
@@ -586,7 +586,7 @@ async Task RdpCheck()
     {
         Configure("wrong-" + rdpPassword);
         var logFrom = LogSize();
-        await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest));
+        await OpenConsole(cluster.Session, guest);
         var loginPage = nav.CurrentPage as ConsolePage;
         var loginVm = loginPage?.DataContext as ConsoleViewModel;
         if (loginVm is not null)
@@ -594,6 +594,7 @@ async Task RdpCheck()
             WaitFor(() => loginVm.IsConnected || loginVm.CanReconnect, 30000);
             WaitFor(() => ColorsOf(loginVm.Vnc.Framebuffer) > 8, 15000);
             Pump(3000);
+            CloseConsoleGuide();
             Shot("rdp-login-screen");
             var fb = loginVm.Vnc.Framebuffer;
             int w = loginVm.Vnc.Width, h = loginVm.Vnc.Height;
@@ -634,7 +635,7 @@ async Task RdpCheck()
     }
 
     var connectFrom = LogSize();
-    await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest)); // 디스플레이 rdp → RDP 콘솔
+    await OpenConsole(cluster.Session, guest); // 디스플레이 rdp → RDP 콘솔
     var page = nav.CurrentPage as ConsolePage;
     var vm = page?.DataContext as ConsoleViewModel;
     Check0("RDP 콘솔 고르기", "vga type=rdp → RDP 콘솔", vm?.Protocol.ToString() ?? "(콘솔 없음)",
@@ -654,6 +655,7 @@ async Task RdpCheck()
     WaitFor(() => vm.IsConnected || vm.CanReconnect, 30000);
     WaitFor(() => Colors() > 20, 30000); // 세션(Xorg·창 관리자·xterm 글자)이 뜨기까지 — 처음 로그인은 몇 초 걸린다
     Pump(2500);
+    CloseConsoleGuide();
     Check0("RDP 연결", "연결됨 · 화면 크기 = 보기 크기 · 화면 내용 있음",
         $"{(vm.IsConnected ? "연결됨" : vm.Status)} · {vm.Vnc.Width}×{vm.Vnc.Height} · 색 {Colors()}가지",
         vm.IsConnected && vm.Vnc.Width > 0 && Colors() > 3);
@@ -1214,7 +1216,7 @@ async Task RealPveCheck()
     {
         await Wait(cluster.RefreshAsync(false));
         var guest = cluster.Guests.First(g => g.VmId == 100);
-        await Wait(ConsoleLauncher.OpenGuestAsync(session, guest));
+        await OpenConsole(session, guest);
         var page = nav.CurrentPage as ConsolePage;
         var vm = page?.DataContext as ConsoleViewModel;
         if (page is null || vm is null)
@@ -1234,6 +1236,7 @@ async Task RealPveCheck()
 
         WaitFor(() => vm.IsConnected || vm.CanReconnect, 30000);
         WaitFor(() => Colors() > 1, 20000);
+        CloseConsoleGuide();
         Shot("real-vnc-connected");
         Result("vnc-connect", vm.IsConnected && vm.Vnc.Width > 0 && Colors() > 1,
             $"{(vm.IsConnected ? "연결됨" : vm.Status)} · {vm.Protocol} · {vm.Vnc.Width}×{vm.Vnc.Height} · 색 {Colors()}가지");
@@ -2419,6 +2422,7 @@ async Task ConsoleUsabilityCheck()
     var vm = (ConsoleViewModel)page.DataContext!;
     WaitFor(() => vm.IsConnected, 10000);
     Pump(1500);
+    CloseConsoleGuide();
     Shot("console-connected");
     var surface = page.GetVisualDescendants().OfType<ProxmoxClient.UI.Views.Console.VncSurface>().First();
     var g = surface.Gestures;
@@ -2513,11 +2517,11 @@ async Task ConsoleUsabilityCheck()
         Pump(300);
         var bubbleTapEvents = Events().Count(e => e.StartsWith("pointer"));
         var keysShown = page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Esc" && b.IsEffectivelyVisible);
-        var settingsShown = page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == L.T("ConsoleSettingsWindow_01") && b.IsEffectivelyVisible);
+        var moreShown = page.GetVisualDescendants().OfType<Button>().Any(b => ToolTip.GetTip(b) as string == L.T("Common_More") && b.IsEffectivelyVisible);
         Shot("console-menu");
-        Check0("버블 누르기", "메뉴 열림(특수키·콘솔 설정 보임), 원격에 클릭 안 보냄",
-            $"메뉴 {(page.IsMenuOpen ? "열림" : "닫힘")}, 특수키 {(keysShown ? "보임" : "없음")}, 설정 {(settingsShown ? "보임" : "없음")}, 포인터 {bubbleTapEvents}개",
-            page.IsMenuOpen && keysShown && settingsShown && bubbleTapEvents == 0);
+        Check0("버블 누르기", "메뉴 열림(특수키·더 보기 보임), 원격에 클릭 안 보냄",
+            $"메뉴 {(page.IsMenuOpen ? "열림" : "닫힘")}, 특수키 {(keysShown ? "보임" : "없음")}, 더 보기 {(moreShown ? "보임" : "없음")}, 포인터 {bubbleTapEvents}개",
+            page.IsMenuOpen && keysShown && moreShown && bubbleTapEvents == 0);
 
         // 화면 키보드를 연 동안 화면을 만져 커서를 움직여도 키보드(입력 칸 포커스)가 유지된다(사용자 요청)
         var keyboardButton = page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("Console_Keyboard"));
@@ -2802,6 +2806,12 @@ async Task ConsoleUsabilityCheck()
         }
         Button Tip(string key) => page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T(key));
         void Click(Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        void ClickClipboard(string itemKey)
+        {
+            var button = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == L.T("Con_Clipboard"));
+            ((MenuFlyout)button.Flyout!).Items.OfType<MenuItem>().First(i => i.Header as string == L.T(itemKey))
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        }
 
         input.Text = "Hi!";
         var soft = Events();
@@ -2812,14 +2822,14 @@ async Task ConsoleUsabilityCheck()
         soft = Events();
         Check("특수키 한/영", "스캔코드 ↓f2 ↑f2", SoftCodes(soft), SoftCodes(soft) == "↓0xf2 ↑0xf2");
 
-        // ⋯ 줄을 펼쳐 클립보드 단추를 쓴다
+        // ⋯ 줄을 펼친다
         var moreKeys = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "⋯");
         if (!page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "F1" && b.IsEffectivelyVisible)) Click(moreKeys);
         Pump(200);
         var deviceClipboard = TopLevel.GetTopLevel(page)!.Clipboard!;
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "ping-42");
         var bellsBefore = page.BellCount;
-        Click(Tip("Console_PasteToGuestTip"));
+        ClickClipboard("Console_PasteToGuest");
         Pump(300);
         soft = Events();
         Pump(300); // 가짜 게스트가 같은 글을 클립보드로 돌려주고 벨을 울린다
@@ -2828,14 +2838,14 @@ async Task ConsoleUsabilityCheck()
             soft.Any(e => e.Contains("cut b'ping-42'")) && page.BellCount > bellsBefore);
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "other");
-        Click(Tip("Console_CopyFromGuestTip"));
+        ClickClipboard("Console_CopyFromGuest");
         Pump(1200);
         var copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(deviceClipboard);
         Check("복사(게스트에서)", "게스트 클립보드 'ping-42' → 기기 클립보드", copied ?? "(없음)", copied == "ping-42");
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "aB\r\n");
         Events();
-        Click(Tip("Console_TypeClipboardTip"));
+        ClickClipboard("Console_TypeClipboard");
         soft = Events();
         Check("클립보드 입력(키로)", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
             SoftCodes(soft) == "↓0x1e ↑0x1e ↓0x2a ↓0x30 ↑0x30 ↑0x2a ↓0x1c ↑0x1c");
@@ -3255,14 +3265,9 @@ async Task ConsoleUsabilityCheck()
     }
 
     // 콘솔 화면에서 콘솔 설정 열기 → 저장 → 돌아오면 새 설정으로 다시 연결
-    // 숨은 줄은 아직 그려지지 않아 단추가 없다 — [⋯]로 펼친다
-    var more = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "⋯");
-    if (!page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "F1"))
-        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-    Pump(300);
-    var settingsButton = page.GetVisualDescendants().OfType<Button>()
-        .FirstOrDefault(b => b.Content as string == L.T("ConsoleSettingsWindow_01"));
-    settingsButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    var settingsItem = page.GetVisualDescendants().OfType<Button>().Select(b => b.Flyout).OfType<MenuFlyout>()
+        .SelectMany(m => m.Items.OfType<MenuItem>()).FirstOrDefault(i => i.Header as string == L.T("ConsoleSettingsWindow_01"));
+    settingsItem?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
     WaitFor(() => nav.CurrentPage != page && nav.CurrentPage?.GetVisualDescendants().OfType<ProxmoxClient.UI.Views.Settings.ConsoleSettingsPage>().Any() == true, 5000);
     var opened = nav.CurrentPage != page;
     Shot("console-settings");
@@ -3272,8 +3277,8 @@ async Task ConsoleUsabilityCheck()
     save?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     WaitFor(() => nav.CurrentPage == page && vm.Vnc != settingsSession && vm.IsConnected, 10000);
     var again = nav.CurrentPage == page && vm.Vnc != settingsSession && vm.IsConnected;
-    Check0("콘솔 설정(콘솔 화면에서)", "⋯ 줄의 [콘솔 설정] → 저장 → 다시 연결", $"{(settingsButton is null ? "단추 없음" : "단추 있음")}, {(opened ? "설정 열림" : "안 열림")}, {(again ? "다시 연결됨" : "연결 안 됨")}",
-        settingsButton is not null && opened && again);
+    Check0("콘솔 설정(콘솔 화면에서)", "[더 보기] 메뉴의 [콘솔 설정] → 저장 → 다시 연결", $"{(settingsItem is null ? "항목 없음" : "항목 있음")}, {(opened ? "설정 열림" : "안 열림")}, {(again ? "다시 연결됨" : "연결 안 됨")}",
+        settingsItem is not null && opened && again);
 
     // 앱이 배경으로 가면 끊고, 돌아오면 다시 연결(휴대폰·태블릿만)
     if (!desktop || tablet)
@@ -3295,6 +3300,26 @@ async Task ConsoleUsabilityCheck()
 // 항목 작업 단추가 있는 곳 — 휴대폰은 카드를 눌러 뜬 상세 시트, 데스크톱은 표 위 단추 줄
 Control RowActions(Control table) =>
     AppServices.Dialogs.Sheet is ProxmoxClient.UI.Views.Shared.RowDetailSheet sheet ? sheet : table;
+
+// 게스트 기본 콘솔 — 휴대폰은 여는 방식이 여럿이면 시트가 뜬다. 맨 위(기본)를 고른다
+async Task OpenConsole(ServerSession session, ProxmoxClient.Core.Models.PveResource guest)
+{
+    var opening = ConsoleLauncher.OpenGuestAsync(session, guest);
+    WaitFor(() => opening.IsCompleted || AppServices.Dialogs.IsSheetOpen, 30000);
+    (AppServices.Dialogs.Sheet as ProxmoxClient.UI.Views.Shared.RowDetailSheet)?.GetVisualDescendants().OfType<Button>().First()
+        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    await Wait(opening);
+}
+
+// 터치 기기에서 콘솔에 처음 연결하면 조작 안내가 화면을 덮는다
+void CloseConsoleGuide()
+{
+    if (!AppServices.Dialogs.IsSheetOpen) return;
+
+    Shot("console-guide");
+    AppServices.Dialogs.CloseSheet();
+    Pump(300);
+}
 
 void SetForeground(bool foreground) =>
     typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Services.AppLifecycle")!

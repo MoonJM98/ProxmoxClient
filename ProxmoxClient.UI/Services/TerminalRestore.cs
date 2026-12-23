@@ -40,7 +40,7 @@ public static class TerminalRestore
         {
             AppLog.Info($"reopen terminal: {entry.Title}");
             await AppServices.Navigator.PushAsync(new TerminalViewModel(session.Api, entry.ToTarget(), entry.Title,
-                entry.ToGuest()));
+                entry.ToGuest(), session));
         }
     }
 }

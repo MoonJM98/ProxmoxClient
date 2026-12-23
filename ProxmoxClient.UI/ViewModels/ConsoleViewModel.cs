@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
@@ -12,13 +11,16 @@ namespace ProxmoxClient.UI.ViewModels;
 ///     둘 다 Core 의 <see cref="IConsoleSession" /> 이라 그리기·입력은 같은 화면(<see cref="VncSurface" />)이 맡는다.
 ///     연결 수명과 상태 문구만 여기서 맡는다.
 /// </summary>
-public sealed partial class ConsoleViewModel : ViewModelBase
+public sealed class ConsoleViewModel : ConsoleViewModelBase
 {
     private bool _started;
 
+    /// <summary>지금 세션으로 이미 연결해 봤다 — 다시 연결하려면 새로 만든다(세션은 1회용).</summary>
+    private bool _used;
+
     public ConsoleViewModel(ServerSession session, PveResource guest, ConsoleProtocol protocol = ConsoleProtocol.Vnc)
+        : base(session)
     {
-        SessionInfo = session;
         Guest = guest;
         Protocol = protocol;
         // 다시 연결할 때도 같은 방법으로 새 세션을 만든다(세션은 1회용)
@@ -32,6 +34,7 @@ public sealed partial class ConsoleViewModel : ViewModelBase
             };
         Vnc = _createSession();
         HookSession(Vnc);
+        Status = L.T("Console_Connecting");
     }
 
     private readonly Func<IConsoleSession> _createSession;
@@ -41,23 +44,19 @@ public sealed partial class ConsoleViewModel : ViewModelBase
     {
         session.StatusChanged += text => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (session == Vnc && !_paused) Status = text;
+            if (session == Vnc && IsConnecting && !IsRetrying) Status = text;
         });
         session.Closed += ex => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (session != Vnc) return;
 
-            IsConnected = false;
-            if (_paused) return; // 배경으로 가며 일부러 끊었다 — 돌아오면 다시 연결
-            CanReconnect = true;
-            Status = ex is null ? L.T("Console_Closed") : L.T("Console_ClosedError", ErrorText.Describe(ex));
+            // RDP 를 서버가 정상으로 끝냈으면(로그오프·다른 곳에서 접속) 저절로 다시 붙지 않는다 — 서로 밀어내기를 되풀이한다
+            OnClosed(Describe(ex, "Console_Closed", "Console_ClosedError"),
+                Protocol == ConsoleProtocol.Vnc || ex is not null);
         });
         session.Connected += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (session != Vnc) return;
-
-            IsConnected = true;
-            Status = null;
+            if (session == Vnc && !IsRemoved) OnConnected();
         });
         session.LedState += leds => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
@@ -74,9 +73,7 @@ public sealed partial class ConsoleViewModel : ViewModelBase
     /// <summary>연결 직전(UI 스레드) — 화면이 RDP 처음 해상도 등을 정한다.</summary>
     public Action<IConsoleSession>? BeforeConnect { get; set; }
 
-    public ServerSession SessionInfo { get; }
-
-    public PveResource Guest { get; }
+    public override PveResource Guest { get; }
 
     public ConsoleProtocol Protocol { get; }
 
@@ -91,35 +88,18 @@ public sealed partial class ConsoleViewModel : ViewModelBase
 
     public override string Title => $"{Guest.VmId} · {Guest.Name}";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStatus))]
-    public partial string? Status { get; private set; } = L.T("Console_Connecting");
-
-    public bool HasStatus => Status is not null;
-
-    [ObservableProperty] public partial bool IsConnected { get; private set; }
-
-    /// <summary>연결이 끊겼거나 실패했다 — [다시 연결] 을 보인다.</summary>
-    [ObservableProperty] public partial bool CanReconnect { get; private set; }
-
     /// <summary>
-    ///     다시 연결 — 원격 화면 세션은 1회용이라 새 세션을 만들어(티켓도 새로 받는다) 이 화면에서 그대로 잇는다.
-    ///     화면을 새로 만들지 않으므로 확대·이동·화면 모드·메뉴가 그대로 남는다.
+    ///     다시 연결할 새 세션(티켓도 새로 받는다)을 이 화면에서 그대로 잇는다 — 화면을 새로 만들지 않으므로
+    ///     확대·이동·화면 모드·메뉴가 그대로 남는다.
     /// </summary>
-    public async Task ReconnectAsync()
+    private void RenewSession()
     {
-        if (IsRemoved) return;
-
-        CanReconnect = false;
-        IsConnected = false;
         GuestCapsLock = false;
         var old = Vnc;
         Vnc = _createSession();
         HookSession(Vnc);
         old.Dispose();
-        Status = L.T("Console_Connecting");
         SessionChanged?.Invoke(Vnc);
-        await ConnectSessionAsync();
     }
 
     /// <summary>콘솔 설정을 저장하고 돌아왔다 — 화질·압축 등은 새 연결에서 적용되므로 돌아오면 다시 연결한다.</summary>
@@ -127,9 +107,6 @@ public sealed partial class ConsoleViewModel : ViewModelBase
 
     private bool _visible;
     private bool _paused;
-
-    /// <summary>연결하는 중(웹소켓·핸드셰이크) — 이때 배경으로 가도 끊는다.</summary>
-    private bool _connecting;
 
     /// <summary>
     ///     휴대폰·태블릿에서 앱이 배경으로 가면 원격 화면 연결을 끊고(배경에서는 OS 가 어차피 소켓을 끊고 배터리·데이터만 쓴다),
@@ -141,10 +118,10 @@ public sealed partial class ConsoleViewModel : ViewModelBase
 
         if (!foreground)
         {
-            if (!IsConnected && !_connecting) return;
+            if (!IsConnected && !IsWorking) return;
 
             _paused = true;
-            IsConnected = false;
+            StopConnecting();
             Status = L.T("Console_PausedBackground");
             Vnc.Dispose();
             return;
@@ -157,7 +134,7 @@ public sealed partial class ConsoleViewModel : ViewModelBase
         else ReconnectWhenBack = true; // 다른 화면(설정 등)을 보고 있다 — 콘솔로 돌아오면
     }
 
-    public override async void OnAppearing()
+    public override void OnAppearing()
     {
         _visible = true;
         if (_started)
@@ -175,34 +152,41 @@ public sealed partial class ConsoleViewModel : ViewModelBase
 
         _started = true;
         AppLifecycle.ForegroundChanged += OnForegroundChanged;
-        await ConnectSessionAsync();
+        _ = ReconnectAsync();
     }
 
-    private async Task ConnectSessionAsync()
+    protected override async Task<string?> ConnectOnceAsync()
     {
+        if (_used) RenewSession();
+        _used = true;
+        if (!IsRetrying) Status = L.T("Console_Connecting");
         var session = Vnc;
         BeforeConnect?.Invoke(session);
-        _connecting = true;
         try
         {
             // 설정 화면에서 저장한 콘솔 설정(화질·압축·키보드 등)을 연결 전에 읽는다 — 읽기 실패는 기본값
             Settings = await new ConsoleSettingsStore().LoadAsync();
-            if (Vnc is ProxmoxVncSession vnc) vnc.Settings = Settings;
+            if (session is ProxmoxVncSession vnc)
+            {
+                vnc.Settings = Settings;
+                vnc.SetUpdatesPaused(!_visible); // 가려진 동안 저절로 다시 연결할 수도 있다
+            }
+
             // RDP 클립보드 공유는 Windows 에서만 된다(IronRDP 백엔드) — 다른 OS 는 클립보드 없이 연결
-            if (Vnc is Core.Rdp.ProxmoxRdpSession rdp)
+            if (session is Core.Rdp.ProxmoxRdpSession rdp)
                 rdp.ShareClipboard = Settings.RdpClipboard && Core.Rdp.ProxmoxRdpSession.ClipboardSupported;
-            await Vnc.ConnectAsync(Guest.Node, Guest.VmId);
+            await session.ConnectAsync(Guest.Node, Guest.VmId);
+            return null;
         }
         catch (Exception ex)
         {
-            if (session != Vnc || _paused || IsRemoved) return; // 배경·다시 연결·화면 닫기로 일부러 끊었다
-            Status = L.T("Console_ConnectFailed", ErrorText.Describe(ex));
-            CanReconnect = true;
+            return L.T("Console_ConnectFailed", ErrorText.Describe(ex));
         }
-        finally
-        {
-            if (session == Vnc) _connecting = false;
-        }
+    }
+
+    protected override void AbandonSession()
+    {
+        Vnc.Dispose();
     }
 
     public override void OnDisappearing(bool removed)
@@ -216,6 +200,7 @@ public sealed partial class ConsoleViewModel : ViewModelBase
         }
 
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;
+        StopConnecting();
         Vnc.Dispose();
     }
 

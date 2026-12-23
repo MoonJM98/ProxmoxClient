@@ -1,4 +1,4 @@
-import json, ssl, time, sys, re, os, glob, importlib.util, urllib.parse, subprocess
+import json, ssl, time, sys, re, os, glob, importlib.util, urllib.parse, subprocess, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # 보안 키(webauthn@pam) 질문의 challenge(base64url)
 WEBAUTHN_CHALLENGE='q83vEjRWeJA-_w'
@@ -69,6 +69,21 @@ class H(BaseHTTPRequestHandler):
         if STATE_FLAGS.get('expired'):
             sys.stderr.write("EXPIRED %s\n"%path); self.send(None,401); return True
         return False
+    # 열린 콘솔·터미널을 서버가 끊는 경우 — 게스트가 꺼져 있으면 정상으로 닫고, /__fake/set?console_drop=값 이 바뀌면 그냥 끊는다.
+    # console_fail=1 이면 VNC 를 새로 열 수 없다(vncproxy 500)
+    def watch_console(self, path):
+        m=re.match(r'/nodes/[^/]+/(?:qemu|lxc)/(\d+)/',path); sock=self.connection; drop=STATE_FLAGS.get('console_drop')
+        guest=next((g for g in GUESTS if m and g['vmid']==int(m.group(1))),{})
+        def watch():
+            while sock.fileno()>=0:
+                time.sleep(0.1); off=guest.get('status')=='stopped'
+                if not off and STATE_FLAGS.get('console_drop')==drop: continue
+                try:
+                    if off: sock.sendall(bytes([0x88,0x02,0x03,0xE8]))
+                    sock.shutdown(2)
+                except OSError: pass
+                return
+        threading.Thread(target=watch,daemon=True).start()
     def do_GET(self):
         p=urllib.parse.urlparse(self.path); path=urllib.parse.unquote(p.path.replace('/api2/json',''))
         if self.expired(path): return
@@ -77,6 +92,7 @@ class H(BaseHTTPRequestHandler):
         if '/content' in path: delay+=int(os.environ.get('FAKEPVE_SLOW_CONTENT_MS','0'))
         if delay: time.sleep(delay/1000)
         if path.endswith('/vncwebsocket') and self.headers.get('Upgrade','').lower()=='websocket':
+            self.watch_console(path)
             # termproxy 가 준 포트(5901)면 가짜 셸, 아니면 VNC 화면
             if urllib.parse.parse_qs(p.query).get('port',[''])[0]=='5901':
                 import term; term.serve(self, drop=STATE_FLAGS.get('termdrop', False)); self.close_connection=True; return
@@ -124,6 +140,7 @@ class H(BaseHTTPRequestHandler):
             sys.stderr.write("TERM termproxy %s %s\n"%(path, flat))
             return self.send(dict(port=5901, ticket='PVEVNC:TERM', user='root@pam', upid=upid('pve1','vncshell','')))
         if path.endswith('/vncproxy'):
+            if STATE_FLAGS.get('console_fail')=='1': return self.send(None,500)
             return self.send(dict(port=5900, ticket='PVEVNC:FAKE', user='root@pam', cert='', upid=upid('pve1','vncproxy','100')))
         if path!='/access/ticket' and self.ext('POST', urllib.parse.unquote(path), flat): return
         if path=='/access/ticket':
