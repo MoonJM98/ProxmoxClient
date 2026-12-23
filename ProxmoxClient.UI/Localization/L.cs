@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using System.Resources;
 using ProxmoxClient.Core.Settings;
@@ -47,6 +48,13 @@ public static class L
     public static bool Has(string key)
     {
         return Managers.Any(m => m.GetString(key, CultureInfo.InvariantCulture) is not null);
+    }
+
+    /// <summary>이 말로 시작하는 키들(예: 이름을 아는 작업 유형).</summary>
+    public static IEnumerable<string> Keys(string prefix)
+    {
+        return Managers.SelectMany(m => m.GetResourceSet(CultureInfo.InvariantCulture, true, true)!.Cast<DictionaryEntry>())
+            .Select(entry => (string)entry.Key).Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).Distinct();
     }
 
     public static string T(string key)

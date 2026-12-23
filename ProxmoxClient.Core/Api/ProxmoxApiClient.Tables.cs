@@ -140,6 +140,18 @@ public sealed partial class ProxmoxApiClient
             : string.Empty;
     }
 
+    /// <summary>
+    ///     로그 파일의 마지막 <paramref name="lines" /> 줄(n·t) — 서버는 앞에서부터만 주므로 전체 줄 수(total)를 먼저 묻는다.
+    ///     그 사이 늘어난 줄도 들어오게 조금 넉넉히 요청한다.
+    /// </summary>
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetLogTailAsync(
+        string relativePath, int lines, CancellationToken ct = default)
+    {
+        var total = await GetEnvelopeTextAsync($"{relativePath}?limit=1", "total", ct).ConfigureAwait(false);
+        var start = int.TryParse(total, out var count) ? Math.Max(0, count - lines) : 0;
+        return await GetTableAsync($"{relativePath}?start={start}&limit={lines + 100}", ct).ConfigureAwait(false);
+    }
+
     /// <summary>문자열 응답(GET {relativePath}) — 패키지 변경 기록처럼 긴 글.</summary>
     public async Task<string> GetTextAsync(string relativePath, CancellationToken ct = default)
     {

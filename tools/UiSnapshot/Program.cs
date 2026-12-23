@@ -799,13 +799,14 @@ async Task MainScreensCheck()
     var distinct = logVm.Lines.Distinct().Count();
     Check0("작업 로그 줄 중복(느린 서버)", "1200줄, 겹침 없음", $"{logVm.Lines.Count}줄, 서로 다른 줄 {distinct}",
         logVm.Lines.Count == 1200 && distinct == 1200);
-    var realized = nav.CurrentPage!.GetVisualDescendants().OfType<SelectableTextBlock>().Count();
-    var logScroll = nav.CurrentPage!.GetVisualDescendants().OfType<ScrollViewer>().First(v => v.Name == "LogScroll");
+    var realized = nav.CurrentPage!.GetVisualDescendants().OfType<LogLine>().Count();
+    var log = nav.CurrentPage!.GetVisualDescendants().OfType<LogView>().First();
+    var logScroll = log.GetVisualDescendants().OfType<ScrollViewer>().First(v => v.Extent.Height > 5000);
     var atBottom = logScroll.Offset.Y + logScroll.Viewport.Height >= logScroll.Extent.Height - 30;
     Shot("tasklog-long");
     Check0("긴 작업 로그", "보이는 줄만 그림(가상화)·맨 아래로 따라감", $"그린 줄 {realized}, {(atBottom ? "맨 아래" : $"위치 {logScroll.Offset.Y:F0}/{logScroll.Extent.Height:F0}")}",
-        realized < 300 && atBottom);
-    Check0("작업 로그 전체 복사", "모든 줄", $"{logVm.LogText.Split('\n').Length}줄", logVm.LogText.Split('\n').Length == 1200);
+        realized is > 0 and < 300 && atBottom);
+    Check0("작업 로그 전체 복사", "모든 줄", $"{log.Text.Split('\n').Length}줄", log.Text.Split('\n').Length == 1200);
     FakeSet("tasklog_delay_ms=0&tasklog_lines=3");
     await Wait(AppServices.Navigator.PopAsync());
 
@@ -3417,6 +3418,8 @@ void WalkNav(string name)
     var list = navWindow.GetVisualDescendants().OfType<ListBox>().First();
     for (var i = 0; i < list.ItemCount; i++)
     {
+        if (list.Items[i] is ListBoxItem { IsEnabled: false }) continue; // 묶음 제목
+
         if (desktop)
         {
             list.SelectedIndex = i;
@@ -3428,6 +3431,8 @@ void WalkNav(string name)
         }
         else
         {
+            list.ScrollIntoView(i); // 화면 밖 항목은 아직 만들어지지 않아 이름을 못 읽는다
+            Pump(100);
             var label = TabLabel(list, i);
             list.SelectedIndex = i; // 모바일: 탭 내용을 새 페이지로 연다
             Pump(1200);

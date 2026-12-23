@@ -15,7 +15,7 @@ internal static class MonitoringTabs
         new() { Key = "type", HeaderKey = "Table_Type", Width = 100 },
         new() { Key = "server", HeaderKey = "DcStorage_Server", Width = 0 },
         new() { Key = "port", HeaderKey = "DcRealms_Port", Width = 80 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag }
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status }
     ];
 
     private static readonly IReadOnlyList<TableColumn> TargetColumns =
@@ -23,7 +23,7 @@ internal static class MonitoringTabs
         new() { Key = "name", HeaderKey = "Table_Name", Width = 180 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 100 },
         new() { Key = "origin", HeaderKey = "DcNotify_Origin", Width = 110 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
@@ -33,7 +33,7 @@ internal static class MonitoringTabs
         new() { Key = "target", HeaderKey = "DcNotify_Targets", Width = 160 },
         new() { Key = "match-severity", HeaderKey = "DcNotify_Severity", Width = 160 },
         new() { Key = "mode", HeaderKey = "Table_Mode", Width = 60 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 

@@ -24,32 +24,32 @@ internal static partial class DatacenterTables
         new() { Key = "content", HeaderKey = "Table_Content", Width = 0 },
         new() { Key = "_target", HeaderKey = "DcStorage_PathTarget", Width = 180 },
         new() { Key = "shared", HeaderKey = "Table_Shared", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 140 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> BackupJobColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 150 },
-        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 130 },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
-        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110 },
+        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 130, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
+        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110, Mobile = MobileColumn.Summary },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 90 },
-        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 150 },
+        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 150, Mobile = MobileColumn.Title },
         new() { Key = "mode", HeaderKey = "Table_Mode", Width = 80 },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> ReplicationColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 110 },
         new() { Key = "guest", HeaderKey = "Table_Guest", Width = 80 },
-        new() { Key = "source", HeaderKey = "Table_Source", Width = 100 },
-        new() { Key = "target", HeaderKey = "Table_Target", Width = 100 },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 110 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "source", HeaderKey = "Table_Source", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     public static TableSpec Summary(ProxmoxApiClient api)

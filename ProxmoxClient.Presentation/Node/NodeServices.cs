@@ -16,7 +16,7 @@ internal static class NodeServices
         new() { Key = "name", HeaderKey = "Table_Name", Width = 150 },
         new() { Key = "active-state", HeaderKey = "Table_State", Width = 90 },
         new() { Key = "unit-state", HeaderKey = "NodeServices_UnitState", Width = 90 },
-        new() { Key = "desc", HeaderKey = "Table_Description", Width = 0 }
+        new() { Key = "desc", HeaderKey = "Table_Description", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     public static TableSpec Create(ProxmoxApiClient api, string node, bool canEdit)
@@ -30,7 +30,7 @@ internal static class NodeServices
                     Command(api, node, "restart", "NodeServices_Restart", "IconRotate", confirm: true),
                     Command(api, node, "reload", "NodeServices_Reload", "IconRefresh", confirm: false)
                 ]
-                : null);
+                : null) { IsLive = true };
     }
 
     private static TableAction Command(ProxmoxApiClient api, string node, string verb, string labelKey,
@@ -39,7 +39,9 @@ internal static class NodeServices
         return new TableAction
         {
             LabelKey = labelKey, IconKey = iconKey, NeedsSelection = true,
-            Confirm = confirm ? row => UiText.T("NodeServices_Confirm", UiText.T(labelKey), Name(row!)) : null,
+            AppliesTo = row => Value(row, "active-state") is var state &&
+                               (state.Length == 0 || state == "active" != (verb == "start")), // 꺼진 것만 시작, 켜진 것만 멈춤
+            Confirm = confirm ? row => UiText.T("NodeServices_Confirm", UiText.T(labelKey), Name(row!), node) : null,
             Run = async (row, _) => await RunTaskAsync(api,
                 api.Nodes.ServiceCommandAsync(node, Name(row!), verb), "NodeServices_Done")
         };

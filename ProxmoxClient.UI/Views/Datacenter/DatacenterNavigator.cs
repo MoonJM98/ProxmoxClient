@@ -1,11 +1,9 @@
-using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
-using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Datacenter;
 
@@ -14,88 +12,112 @@ namespace ProxmoxClient.UI.Views.Datacenter;
 /// </summary>
 public static class DatacenterNavigator
 {
-    /// <param name="openResource">검색 탭에서 행을 두 번 눌렀을 때 노드·게스트·저장소 창을 여는 동작.</param>
-    public static NavWindow Create(ProxmoxApiClient api, PermissionsInfo permissions, string? initialTabId = null,
-        Action<IReadOnlyDictionary<string, string>, object?>? openResource = null)
+    public static NavWindow Create(ServerSession session)
     {
         var tabs = new NavTabList();
-        // 웹 UI 데이터센터 메뉴 순서 — 저장소·풀·작업 목록은 서버가 권한에 맞게 걸러 주므로 늘 보인다
-        AddGeneral(tabs, api, permissions, openResource);
-        AddAccess(tabs, api, permissions);
-        AddServices(tabs, api, permissions);
+        NavWindow? window = null;
+        // 저장소·풀·작업 목록은 서버가 권한에 맞게 걸러 주므로 늘 보인다
+        AddStatus(tabs, session, OpenTab);
+        AddResources(tabs, session.Api, session.Permissions);
+        AddStorage(tabs, session.Api, session.Permissions);
+        AddNetwork(tabs, session.Api, session.Permissions);
+        AddAccess(tabs, session.Api, session.Permissions);
+        AddSystem(tabs, session.Api, session.Permissions);
 
-        return new NavWindow(
-            Loc.T("DcWindow_Title"),
-            Loc.T("DcWindow_Title"),
-            "IconServer",
-            tabs,
-            initialTabId);
+        var title = Loc.T("DcWindow_Title");
+        window = new NavWindow(title, title, "IconServer", tabs, kind: "datacenter") { Target = title };
+        return window;
+
+        // 요약에서 작업 기록으로 가는 것은 실패한 작업을 누른 때뿐이다
+        void OpenTab(string id)
+        {
+            if (window?.OpenTab(id) is TaskHistoryTab tasks) tasks.ShowFailed();
+        }
     }
 
-    /// <summary>검색·요약·클러스터·Ceph·옵션·저장소·백업·복제.</summary>
-    private static void AddGeneral(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions,
-        Action<IReadOnlyDictionary<string, string>, object?>? openResource)
+    private static void AddStatus(NavTabList tabs, ServerSession session, Action<string> openTab)
+    {
+        var api = session.Api;
+        var permissions = session.Permissions;
+        var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupStatus";
+        tabs.Add("summary", "GuestTab_Summary", "IconList", audit,
+            () => new ClusterSummaryView(new ClusterSummaryViewModel(session, openTab)));
+        tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api,
+            (row, _) => ResourceOpener.Open(session, row),
+            ClusterBulkActions.Create(api, permissions.CanPowerMgmt, permissions.CanMigrate)));
+        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session));
+        tabs.Add("clusterlog", "ClusterLog_Tab", "IconFile", audit, () => ClusterLogTab.Create(api));
+    }
+
+    private static void AddResources(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var audit = permissions.CanSysAudit;
-        tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api, openResource,
-            ClusterBulkActions.Create(api, permissions.CanPowerMgmt, permissions.CanMigrate)));
-        tabs.Add("summary", "GuestTab_Summary", "IconList", audit, () => DatacenterTables.Summary(api));
+        tabs.GroupKey = "Tables_GroupResources";
         tabs.Add("cluster", "DcTab_Cluster", "IconServer", audit,
             () => ClusterTabs.Cluster(api, permissions.CanSysModify));
-        tabs.Add("ceph", "DcTab_Ceph", "IconDatabase", audit, () => ClusterTabs.CephStatus(api));
-        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api));
+        tabs.Add("ha", "DcTab_Ha", "IconRotate", audit, () => DatacenterTables.Ha(api, permissions.CanSysConsole));
+        tabs.Add("pools", "DcTab_Pools", "IconBox", true,
+            () => DatacenterTables.Pools(api, permissions.Has("Pool.Allocate")));
+        tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.HasAny("Mapping.Audit", "Mapping.Modify"),
+            () => ClusterTabs.Mappings(api, permissions.Has("Mapping.Modify")),
+            api.Mappings.Feature(nameof(MappingsApi.ListAsync)));
+        tabs.Add("cpumodels", "CpuModel_Tab", "IconMonitor", audit,
+            () => CpuModelsTab.Create(api, permissions.CanSysModify),
+            api.Cluster.Feature(nameof(ClusterApi.CpuModelsAsync)));
+    }
+
+    private static void AddStorage(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
+    {
+        var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupStorage";
         tabs.Add("storage", "DcTab_Storage", "IconDatabase", true,
             () => DatacenterTables.Storage(api, permissions.Has("Datastore.Allocate")));
-        tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit,
+        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api));
+        tabs.Add("backup", "GuestTab_Backup", "IconSave", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
         tabs.Add("replication", "DcTab_Replication", "IconCopy", audit,
             () => DatacenterTables.Replication(api, permissions.CanSysModify));
     }
 
-    /// <summary>사용자·TFA·그룹·풀·역할·인증 영역·권한.</summary>
+    private static void AddNetwork(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
+    {
+        var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupNetwork";
+        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions.Has("SDN.Allocate")));
+        tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
+            () => FirewallTabs.Create(api, permissions.CanSysModify));
+    }
+
     private static void AddAccess(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var access = permissions.CanAuditPermissions;
+        tabs.GroupKey = "Tables_GroupAccess";
         tabs.Add("users", "DcTab_Users", "IconLogIn", true,
             () => DatacenterTables.Users(api, permissions.Has("User.Modify")));
-        tabs.Add("tfa", "DcTab_Tfa", "IconShield", true,
-            () => DatacenterTables.Tfa(api, permissions.Has("User.Modify")), api.Tfa.Feature(nameof(TfaApi.ListAsync)));
         tabs.Add("groups", "DcTab_Groups", "IconFolder", access,
             () => DatacenterTables.Groups(api, permissions.Has("Group.Allocate")));
-        tabs.Add("pools", "DcTab_Pools", "IconBox", true,
-            () => DatacenterTables.Pools(api, permissions.Has("Pool.Allocate")));
-        tabs.Add("roles", "DcTab_Roles", "IconIdCard", access,
+        tabs.Add("roles", "DcTab_Roles", "IconClipboard", access,
             () => DatacenterTables.Roles(api, permissions.Has("Sys.Modify")));
-        tabs.Add("realms", "DcTab_Realms", "IconServer", access,
-            () => RealmSyncJobs.View(api, permissions.Has("Realm.Allocate"),
-                () => DatacenterTables.Realms(api, permissions.Has("Realm.Allocate"))));
         tabs.Add("acl", "DcTab_Permissions", "IconCheck", access,
             () => DatacenterTables.Acl(api, permissions.Has("Permissions.Modify")));
+        tabs.Add("realms", "DcTab_Realms", "IconLink", access,
+            () => RealmSyncJobs.View(api, permissions.Has("Realm.Allocate"),
+                () => DatacenterTables.Realms(api, permissions.Has("Realm.Allocate"))));
+        tabs.Add("tfa", "DcTab_Tfa", "IconKey", true,
+            () => DatacenterTables.Tfa(api, permissions.Has("User.Modify")), api.Tfa.Feature(nameof(TfaApi.ListAsync)));
     }
 
-    /// <summary>HA·SDN·ACME·방화벽·지표·매핑·CPU 모델·알림·작업·클러스터 로그.</summary>
-    private static void AddServices(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
+    private static void AddSystem(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var audit = permissions.CanSysAudit;
-        tabs.Add("ha", "DcTab_Ha", "IconRotate", audit, () => DatacenterTables.Ha(api, permissions.CanSysConsole));
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions.Has("SDN.Allocate")));
-        tabs.Add("acme", "DcTab_Acme", "IconShield", audit, () => AcmeTabs.Create(api, permissions.CanSysModify));
-        tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
-            () => FirewallTabs.Create(api, permissions.CanSysModify));
-        tabs.Add("metrics", "DcTab_Metrics", "IconList", audit,
-            () => MonitoringTabs.Metrics(api, permissions.CanSysModify));
-        tabs.Add("mappings", "DcTab_Mappings", "IconLink", permissions.HasAny("Mapping.Audit", "Mapping.Modify"),
-            () => ClusterTabs.Mappings(api, permissions.Has("Mapping.Modify")),
-            api.Mappings.Feature(nameof(MappingsApi.ListAsync)));
-        tabs.Add("cpumodels", "CpuModel_Tab", "IconSettings", audit,
-            () => CpuModelsTab.Create(api, permissions.CanSysModify),
-            api.Cluster.Feature(nameof(ClusterApi.CpuModelsAsync)));
-        tabs.Add("notifications", "DcTab_Notifications", "IconExternal", audit,
+        tabs.GroupKey = "Tables_GroupSystem";
+        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api));
+        tabs.Add("notifications", "DcTab_Notifications", "IconInfo", audit,
             () => MonitoringTabs.Notifications(api, permissions.CanSysModify),
             api.Notifications.Feature(nameof(NotificationsApi.ListTargetsAsync)));
-        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TasksTab(
-            async () => await api.GetClusterTasksAsync(),
-            "DcTasks_Hint", "NodeTasks_Empty", api));
-        tabs.Add("clusterlog", "ClusterLog_Tab", "IconList", audit, () => ClusterLogTab.Create(api));
+        tabs.Add("metrics", "DcTab_Metrics", "IconUpload", audit,
+            () => MonitoringTabs.Metrics(api, permissions.CanSysModify));
+        tabs.Add("acme", "DcTab_Acme", "IconIdCard", audit, () => AcmeTabs.Create(api, permissions.CanSysModify));
     }
 }

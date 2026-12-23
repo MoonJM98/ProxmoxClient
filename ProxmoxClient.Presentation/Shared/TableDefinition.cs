@@ -5,7 +5,7 @@ using ProxmoxClient.Core.Formatting;
 namespace ProxmoxClient.Presentation.Shared;
 
 /// <summary>표의 한 열 — 서버 필드 이름, 머리글 리소스 키, 표시 형식.</summary>
-public sealed class TableColumn
+public sealed record TableColumn
 {
     public required string Key { get; init; }
 
@@ -51,6 +51,12 @@ public sealed record TableAction
     public required Func<IReadOnlyDictionary<string, string>?, object?, Task<string?>> Run { get; init; }
 
     public bool NeedsSelection { get; init; }
+
+    /// <summary>고른 행에 할 수 있는 작업인지(없으면 늘) — 안 되면 단추를 끈다. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? AppliesTo { get; init; }
+
+    /// <summary>행을 두 번 누르면 할 작업. 정한 것이 없으면 [편집]이다. WPF 는 보지 않는다.</summary>
+    public bool IsDefault { get; init; }
 
     /// <summary>실행 전에 물어볼 문구를 선택한 행으로 만든다. 없으면 바로 실행한다.</summary>
     public Func<IReadOnlyDictionary<string, string>?, string>? Confirm { get; init; }
@@ -105,12 +111,13 @@ public static class TableFormats
             : raw;
     }
 
-    /// <summary>유닉스 시각(초) → 현지 날짜·시간.</summary>
+    /// <summary>유닉스 시각(초) → 현지 날짜·시간. 0 은 '없음'(만료 없음·아직 안 함)이라 빈칸.</summary>
     public static string EpochDate(string raw)
     {
-        return long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
-            ? DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime.ToString("g", CultureInfo.CurrentCulture)
-            : raw;
+        return raw == "0" ? string.Empty
+            : long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime.ToString("g", CultureInfo.CurrentCulture)
+                : raw;
     }
 
     /// <summary>0~1 비율 → "12.3 %" (값이 없으면 빈칸).</summary>

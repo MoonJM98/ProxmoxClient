@@ -11,18 +11,29 @@ internal static class ClusterLogTab
 
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "time", HeaderKey = "ClusterLog_Time", Width = 150, Format = TableFormats.EpochDate },
-        new() { Key = "node", HeaderKey = "Table_Node", Width = 90 },
-        new() { Key = "tag", HeaderKey = "ClusterLog_Service", Width = 100 },
-        new() { Key = "user", HeaderKey = "ClusterLog_User", Width = 120 },
-        new() { Key = "msg", HeaderKey = "ClusterLog_Message", Width = 0 }
+        new() { Key = "time", HeaderKey = "ClusterLog_Time", Width = 150, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
+        new() { Key = "node", HeaderKey = "Table_Node", Width = 90, Mobile = MobileColumn.Summary },
+        new() { Key = "tag", HeaderKey = "ClusterLog_Service", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "user", HeaderKey = "ClusterLog_User", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
+        new() { Key = "msg", HeaderKey = "ClusterLog_Message", Width = 0, Mobile = MobileColumn.Title }
     ];
 
     public static TableSpec Create(ProxmoxApiClient api)
     {
         return new TableSpec(async () => (await api.Cluster.LogAsync(MaxLines))
                 .OrderByDescending(r => r.TryGetValue("time", out var t) && long.TryParse(t, out var n) ? n : 0)
+                .Select(WithSeverity)
                 .ToList(),
-            Columns, "ClusterLog_Hint");
+            Columns, "ClusterLog_Hint") { IsLive = true };
+    }
+
+    /// <summary>경고·오류인 줄만 표시한다 — pri 는 syslog 등급(0 가장 심함 … 3 오류, 4 경고, 7 디버그).</summary>
+    private static IReadOnlyDictionary<string, string> WithSeverity(IReadOnlyDictionary<string, string> row)
+    {
+        var severity = row.TryGetValue("pri", out var pri) && int.TryParse(pri, out var level)
+            ? level <= 3 ? "error" : level == 4 ? "warning" : string.Empty
+            : string.Empty;
+        return new Dictionary<string, string>(row) { ["_state"] = severity };
     }
 }

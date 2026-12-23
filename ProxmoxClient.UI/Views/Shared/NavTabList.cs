@@ -9,11 +9,18 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// </summary>
 public sealed class NavTabList : List<NavTab>
 {
+    /// <summary>이제부터 넣는 탭의 묶음(<see cref="NavTab.GroupKey" />).</summary>
+    public string? GroupKey { get; set; }
+
     public void Add(string id, string labelKey, string iconKey, bool visible, Func<Control> create,
         ApiFeature? requires = null)
     {
         if (visible)
-            Add(new NavTab { Id = id, LabelKey = labelKey, IconKey = iconKey, Create = create, Requires = requires });
+            Add(new NavTab
+            {
+                Id = id, LabelKey = labelKey, IconKey = iconKey, GroupKey = GroupKey, Create = create,
+                Requires = requires
+            });
     }
 
     /// <summary>공용 화면 설계도(<see cref="ViewSpec" />)로 만드는 탭.</summary>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -128,16 +129,9 @@ public static class TextViewWindow
 {
     public static string? ShowModal(object? owner, string title, string text)
     {
-        var view = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = new SelectableTextBlock
-            {
-                Text = text, Margin = new Thickness(16), FontFamily = ProxmoxClient.UI.AppFonts.MonoText,
-                FontSize = 13
-            }
-        };
-        _ = AppServices.Navigator.PushViewAsync(title, view);
+        var lines = new ObservableCollection<string>(text.ReplaceLineEndings("\n").Split('\n'));
+        _ = AppServices.Navigator.PushViewAsync(title,
+            new LogView(lines, title, startAtEnd: false) { Margin = new Thickness(16) });
         return null;
     }
 }

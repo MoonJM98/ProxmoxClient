@@ -13,16 +13,24 @@ internal static class PoolMembers
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80 },
-        new() { Key = "node", HeaderKey = "Table_Node", Width = 100 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 0 }
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Mobile = MobileColumn.Summary },
+        new() { Key = "node", HeaderKey = "Table_Node", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 0, Mobile = MobileColumn.Title }
     ];
 
     /// <param name="canEdit">false 면 구성원 목록만 보인다(Pool.Allocate 가 없는 사용자).</param>
     public static TableSpec Create(ProxmoxApiClient api, string pool, bool canEdit = true)
     {
-        return new TableSpec(() => api.Pools.MembersAsync(pool), Columns, "DcPools_MembersHint",
-            canEdit ? Actions(api, pool) : null);
+        return new TableSpec(async () => (await api.Pools.MembersAsync(pool)).Select(WithName).ToList(), Columns,
+            "DcPools_MembersHint", canEdit ? Actions(api, pool) : null);
+    }
+
+    /// <summary>저장소 구성원은 name 이 없다 — 저장소 이름을 보인다.</summary>
+    private static IReadOnlyDictionary<string, string> WithName(IReadOnlyDictionary<string, string> row)
+    {
+        return Value(row, "name").Length > 0
+            ? row
+            : new Dictionary<string, string>(row) { ["name"] = Value(row, "storage") };
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string pool)

@@ -72,7 +72,8 @@ public static class ViewSpecs
     public static TableTab Build(TableSpec spec)
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
-            spec.Open is { } open ? (row, owner) => open(row, owner) : null);
+            spec.Open is { } open ? (row, owner) => open(row, owner) : null,
+            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen };
     }
 
     public static Control Build(ViewSpec spec)
@@ -80,6 +81,8 @@ public static class ViewSpecs
         return spec switch
         {
             TableSpec t => Build(t),
+            CephStatusSpec c => new Datacenter.CephStatusTab(c.LoadJson, c.HintKey),
+            TextSpec { LogName: { } name } t => new LogTab(async () => (await t.Load()).Text.Split('\n'), t.HintKey, name),
             TextSpec { TopAligned: true } t => NodeUi.TopAligned(new TextEditTab(t.Load, t.Save, t.HintKey)),
             TextSpec t => new TextEditTab(t.Load, t.Save, t.HintKey),
             SubTabsSpec s => new SubTabsView(s.Tabs.Select(t => new SubTab(t.LabelKey, () => Build(t.Create()),

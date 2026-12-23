@@ -18,7 +18,7 @@ internal static class NodeModule
     [SuppressMessage("Usage", "CA2255", Justification = "진입점·검증 등록은 모듈 초기화에서 하도록 정해진 방식(porting-guide 5항)")]
     internal static void Register()
     {
-        FeatureRegistry.Node = (session, node) => NodeNavigator.Create(session.Api, node.Node, session.Permissions);
+        FeatureRegistry.Node = (session, node) => NodeNavigator.Create(session, node.Node);
 
         const string area = "node";
         Add(area, "summary", "GuestTab_Summary", "IconList");
@@ -50,6 +50,6 @@ internal static class NodeModule
     /// <summary>미리보기 대상 노드(pve1)의 탭 하나 — 탐색 창과 같은 목록에서 고른다.</summary>
     private static Control Tab(PreviewContext ctx, string id)
     {
-        return NodeNavigator.Tabs(ctx.Api, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create();
+        return NodeNavigator.Tabs(ctx.Session, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create();
     }
 }

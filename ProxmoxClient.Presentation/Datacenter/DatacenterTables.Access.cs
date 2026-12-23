@@ -9,13 +9,13 @@ internal static partial class DatacenterTables
     private static readonly IReadOnlyList<TableColumn> UserColumns =
     [
         new() { Key = "userid", HeaderKey = "Table_UserId", Width = 160 },
-        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 130, Format = FormatExpire },
+        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 130, Format = TableFormats.EpochDate },
         new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 100 },
         new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 100 },
-        new() { Key = "email", HeaderKey = "Table_Email", Width = 160 },
-        new() { Key = "groups", HeaderKey = "DcTab_Groups", Width = 120 },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "email", HeaderKey = "Table_Email", Width = 160, Mobile = MobileColumn.Summary },
+        new() { Key = "groups", HeaderKey = "DcTab_Groups", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> GroupColumns =
@@ -37,8 +37,8 @@ internal static partial class DatacenterTables
     [
         new() { Key = "path", HeaderKey = "Table_Path", Width = 200 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 80 },
-        new() { Key = "ugid", HeaderKey = "Table_UserOrGroup", Width = 180 },
-        new() { Key = "roleid", HeaderKey = "Table_Role", Width = 0 },
+        new() { Key = "ugid", HeaderKey = "Table_UserOrGroup", Width = 180, Mobile = MobileColumn.Summary },
+        new() { Key = "roleid", HeaderKey = "Table_Role", Width = 0, Mobile = MobileColumn.Summary },
         new() { Key = "propagate", HeaderKey = "Table_Propagate", Width = 70, Format = TableFormats.Flag }
     ];
 
@@ -98,11 +98,5 @@ internal static partial class DatacenterTables
     {
         return new TableSpec(() => api.Pools.ListAsync(), PoolColumns, "DcPools_Hint",
             canEdit ? AccessActions.Pools(api) : null);
-    }
-
-    /// <summary>사용자 만료일 — 0 은 '만료 없음'이라 빈칸으로 둔다.</summary>
-    private static string FormatExpire(string raw)
-    {
-        return raw is "" or "0" ? string.Empty : TableFormats.EpochDate(raw);
     }
 }

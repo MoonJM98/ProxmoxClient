@@ -53,7 +53,23 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/nodes/pve2/lxc/200/status/current"] = """{"data":{"status":"stopped"}}""",
         ["/api2/json/nodes/pve1/rrddata?timeframe=hour&cf=AVERAGE"] = $$"""
             {"data":[{"time":{{Now}},"cpu":0.25,"memused":16000000000,"memtotal":64000000000,"netin":1000.5,"netout":2000}]}
-            """
+            """,
+        ["/api2/json/nodes/pve1/tasks?source=archive&limit=2&errors=1&typefilter=vzdump&userfilter=ro@pam&since=1760000000&until=1760003600"] = $$"""
+            {"data":[
+             {"upid":"UPID:pve1:1:3:68E5A6C0:vzdump:101:root@pam:","type":"vzdump","id":"101","user":"root@pam","node":"pve1","starttime":{{Now}},"endtime":{{Now + 60}},"status":"job errors"},
+             {"upid":"UPID:pve1:1:4:68E5A6C0:vzdump::root@pam:","type":"vzdump","id":"","user":"root@pam","node":"pve1","starttime":{{Now - 60}},"endtime":{{Now}},"status":"WARNINGS: 1"}
+            ],"total":17}
+            """,
+        ["/api2/json/nodes/pve1/journal?lastentries=2"] = """
+            {"data":["s=c1;i=10;b=0","Nov 05 01:00:00 pve1 a: one","Nov 05 01:00:01 pve1 a: two","s=c1;i=12;b=0"]}
+            """,
+        ["/api2/json/nodes/pve1/journal?lastentries=200"] = """{"data":[]}""",
+        ["/api2/json/nodes/pve1/firewall/log?limit=1"] = """{"data":[{"n":1,"t":"oldest"}],"total":1200}""",
+        ["/api2/json/nodes/pve1/firewall/log?start=700&limit=600"] = """
+            {"data":[{"n":701,"t":"line 701"},{"n":1200,"t":"newest"}],"total":1200}
+            """,
+        ["/api2/json/nodes/pve1/ceph/log?limit=1"] = """{"data":[{"n":1,"t":"only"}]}""",
+        ["/api2/json/nodes/pve1/ceph/log?start=0&limit=600"] = """{"data":[{"n":1,"t":"only"}]}"""
     };
 
     private TinyHttpsServer _server = null!;
@@ -103,6 +119,40 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetAuthDomainsAsync());
         Assert.Equal(0, error.StatusCode);
         Assert.DoesNotContain("refused (", error.Message); // .NET 의 영어 문구가 아니라 앱의 문구
+    }
+
+    [Fact]
+    public async Task NodeTasksAreFilteredByTheServer()
+    {
+        var (tasks, total) = await _client.FindNodeTasksAsync("pve1", new TaskQuery
+        {
+            Source = "archive", ErrorsOnly = true, Type = "vzdump", User = "ro@pam", Limit = 2,
+            Since = DateTimeOffset.FromUnixTimeSeconds(Now).LocalDateTime,
+            Until = DateTimeOffset.FromUnixTimeSeconds(Now + 3600).LocalDateTime
+        });
+
+        Assert.Equal(17, total);
+        Assert.Equal(["job errors", "WARNINGS: 1"], tasks.Select(t => t.Status));
+        Assert.Equal("101", tasks[0].Id);
+    }
+
+    [Fact]
+    public async Task SyslogDropsCursorLines()
+    {
+        Assert.Equal(["Nov 05 01:00:00 pve1 a: one", "Nov 05 01:00:01 pve1 a: two"],
+            await _client.GetNodeSyslogAsync("pve1", 2));
+        Assert.Empty(await _client.GetNodeSyslogAsync("pve1")); // 빈 저널
+    }
+
+    [Fact]
+    public async Task FileLogsReadTheLastLines()
+    {
+        // 서버는 앞에서부터만 준다 — total 로 끝 500줄의 시작을 정한다
+        var firewall = await _client.Firewall.LogAsync(FirewallScope.ForNode("pve1"));
+        Assert.Equal(["line 701", "newest"], firewall.Select(line => line["t"]));
+
+        var ceph = await _client.Ceph.LogAsync("pve1"); // total 이 없으면 처음부터
+        Assert.Equal("only", Assert.Single(ceph)["t"]);
     }
 
     [Fact]

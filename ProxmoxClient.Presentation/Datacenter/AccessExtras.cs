@@ -13,7 +13,7 @@ internal static class AccessExtras
     [
         new() { Key = "tokenid", HeaderKey = "Table_Name", Width = 160 },
         new() { Key = "privsep", HeaderKey = "DcTokens_PrivSep", Width = 90, Format = TableFormats.Flag },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = FormatExpire },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochDate },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
@@ -23,7 +23,7 @@ internal static class AccessExtras
         new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
         new() { Key = "description", HeaderKey = "Table_Description", Width = 0 },
         // enable 이 없으면 켜진 상태(서버 기본값)
-        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag },
+        new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
         new() { Key = "created", HeaderKey = "DcTfa_Created", Width = 140, Format = TableFormats.EpochDate }
     ];
 
@@ -231,10 +231,5 @@ internal static class AccessExtras
                     new Dictionary<string, string> { ["privs"] = values["privs"] }),
             row is null ? "DcRoles_Added" : "DcRoles_Updated", titleIsKey: false,
             validate: values => values["privs"].Length == 0 ? UiText.T("DcRoles_NeedPrivs") : null);
-    }
-
-    private static string FormatExpire(string raw)
-    {
-        return raw is "" or "0" ? string.Empty : TableFormats.EpochDate(raw);
     }
 }

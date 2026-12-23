@@ -22,7 +22,7 @@ public static class StorageNavigator
     {
         var title = Loc.T("StorageWindow_Title", storage, node);
         return new NavWindow(title, title, "IconDatabase",
-            Tabs(api, node, storage, content, permissions, pluginType), null);
+            Tabs(api, node, storage, content, permissions, pluginType), kind: "storage") { Target = $"{storage} ({node})" };
     }
 
     /// <summary>탭 목록 — 저장소 창과 검증용 미리보기가 같이 쓴다.</summary>

@@ -1,0 +1,220 @@
+using System.Collections;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Avalonia;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
+
+namespace ProxmoxClient.UI.Views.Shared;
+
+/// <summary>PC·태블릿의 표 — 정렬, 열 폭, 상태 색, 잘린 값 툴팁, 오른쪽 클릭 메뉴.</summary>
+public sealed partial class TableTab
+{
+    private const double MaxAutoColumnWidth = 400;
+    private const double MaxStatusWidth = 210; // 실패 까닭은 길다 — 전체는 툴팁으로
+    private const double MinFillColumnWidth = 200;
+    private const double CellPadding = 44; // 칸 여백
+    private const double DotWidth = 15; // 상태 열의 점 + 사이
+    private const double HeaderPadding = 64; // 머리글 여백(8+8) + 정렬 화살표 + 나눔 손잡이
+
+    private readonly DataGrid? _grid;
+    private readonly DataGridCollectionView? _view;
+
+    /// <summary>내용에 맞춘 열 폭 — 이것과 다르면 사용자가 끌어 바꾼 열이다.</summary>
+    private double[] _fitted = [];
+
+    private DataGrid CreateGrid()
+    {
+        var grid = new DataGrid
+        {
+            CanUserSortColumns = true, CanUserResizeColumns = true, FontSize = 13, ItemsSource = _view,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, HorizontalGridLinesBrush = Brush("BrushBorder")
+        };
+        grid.Styles.Add(new Style(x => x.OfType<DataGridCell>().Descendant().OfType<TextBlock>())
+        {
+            Setters = { new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis) }
+        });
+        for (var i = 0; i < _columns.Count; i++) grid.Columns.Add(CreateColumn(_columns[i], i == _statusColumn));
+        grid.SelectionChanged += (_, _) => UpdateActionState();
+        grid.DoubleTapped += (_, e) =>
+        {
+            if (RowAt(e.Source) is { } row) Activate(row);
+        };
+        grid.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || Selected is not { } row || !CanActivate(row)) return;
+
+            e.Handled = true; // 표는 Enter 로 다음 줄로 간다
+            Activate(row);
+        }, RoutingStrategies.Tunnel);
+        grid.PointerMoved += ShowCutText;
+        grid.ContextRequested += ShowCellMenu;
+        return grid;
+    }
+
+    private static TableRow? RowAt(object? source)
+    {
+        return (source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext as TableRow;
+    }
+
+    private DataGridColumn CreateColumn(TableColumn column, bool isStatus)
+    {
+        var fill = column.Width <= 0;
+        var text = new Binding($"[{column.Key}]") { Mode = BindingMode.OneWay };
+        var check = TableFormats.IsCheck(column.Format);
+        DataGridColumn created = check || isStatus
+            ? new DataGridTemplateColumn
+            {
+                ClipboardContentBinding = text,
+                CellTemplate = new FuncDataTemplate<TableRow>((row, _) => check ? CheckCell(row, column) : StatusCell(row))
+            }
+            : new DataGridTextColumn { Binding = text };
+        created.Header = L.T(column.HeaderKey);
+        created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
+        created.MinWidth = fill ? MinFillColumnWidth : 0;
+        created.CustomSortComparer = new RowComparer(column);
+        return created;
+    }
+
+    private static TextBlock CheckCell(TableRow? row, TableColumn column)
+    {
+        return new TextBlock
+        {
+            Text = row?[column.Key] == TableFormats.CheckValue ? "✓" : string.Empty, Foreground = Brush("BrushOk"),
+            FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0)
+        };
+    }
+
+    /// <summary>색 점과 이름 — 문제(경고·오류)는 글자도 그 색으로.</summary>
+    private Control StatusCell(TableRow? row)
+    {
+        if (row is null || StatusOf(row) is not { } status) return new TextBlock();
+
+        var brush = StatusChip.BrushOf(status.Level);
+        var dot = new Avalonia.Controls.Shapes.Ellipse
+        {
+            Width = 8, Height = 8, Fill = brush, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, DotWidth - 8, 0)
+        };
+        DockPanel.SetDock(dot, Dock.Left);
+        var name = new TextBlock { Text = status.Text, VerticalAlignment = VerticalAlignment.Center };
+        if (status.Level is StatusLevel.Warning or StatusLevel.Error) name.Foreground = brush;
+        return new DockPanel { Margin = new Thickness(12, 0), Children = { dot, name } };
+    }
+
+    /// <summary>열 폭을 내용에 맞춘다(지정 폭 이상 · 400 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.</summary>
+    private void FitColumns()
+    {
+        if (_grid is null) return;
+
+        if (_fitted.Length == 0) _fitted = _columns.Select(c => c.Width).ToArray();
+        // 표가 실제로 쓰는 글꼴(앱 글꼴 Pretendard)로 잰다 — 기본 글꼴로 재면 한글 머리글이 몇 px 모자라 잘렸다
+        var face = new Typeface(_grid.FontFamily);
+        var headerFace = new Typeface(_grid.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
+        for (var i = 0; i < _columns.Count; i++)
+        {
+            var column = _columns[i];
+            if (column.Width <= 0 || Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
+
+            // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
+            var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
+            var isStatus = i == _statusColumn;
+            var padding = CellPadding + (isStatus ? DotWidth : 0);
+            foreach (var row in _rows)
+                widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : row[column.Key], face) + padding);
+            _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : MaxAutoColumnWidth));
+            _grid.Columns[i].MinWidth = _fitted[i]; // 없으면 좁은 창에서 옆으로 밀리지 않고 열이 눌려 글자가 안 보인다
+            _grid.Columns[i].Width = new DataGridLength(_fitted[i]);
+        }
+    }
+
+    private static double TextWidth(string text, Typeface face)
+    {
+        return text.Length == 0
+            ? 0
+            : new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, 13, Brushes.Black)
+                .WidthIncludingTrailingWhitespace;
+    }
+
+    /// <summary>말줄임된 칸에 마우스가 닿으면 전체 값을 툴팁으로 보인다.</summary>
+    private static void ShowCutText(object? sender, PointerEventArgs e)
+    {
+        if (e.Source is TextBlock cell)
+            ToolTip.SetTip(cell, cell.TextLayout.TextLines.Any(line => line.HasCollapsed) ? cell.Text : null);
+    }
+
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사].</summary>
+    private void ShowCellMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        if (RowAt(e.Source) is not { } row) return;
+
+        e.Handled = true;
+        _grid!.SelectedItem = row;
+        var menu = new MenuFlyout();
+        if (CanOpen(row))
+        {
+            var open = new MenuItem { Header = L.T("TableTab_Open"), Icon = MenuIcon("IconExternal") };
+            open.Click += (_, _) => Open(row);
+            menu.Items.Add(open);
+        }
+
+        foreach (var action in _rowActions.Where(a => Applies(a, row))) menu.Items.Add(ActionItem(action));
+        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+
+        if (e.Source is Control source && DataGridColumn.GetColumnContainingElement(source) is { } column)
+            menu.Items.Add(CopyItem("Tables_CopyValue", CellText(row, _columns[_grid.Columns.IndexOf(column)])));
+        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Select(c => CellText(row, c)))));
+        menu.ShowAt(_grid, showAtPointer: true);
+    }
+
+    private static MenuItem CopyItem(string labelKey, string text)
+    {
+        var item = new MenuItem { Header = L.T(labelKey), Icon = MenuIcon("IconCopy"), IsEnabled = text.Length > 0 };
+        item.Click += async (_, _) => await ClipboardHelper.SetTextAsync(text);
+        return item;
+    }
+
+    /// <summary>
+    ///     보이는 글이 아니라 서버 값으로 견준다 — "488 MiB"·"3.2 GiB", 날짜, 비율이 크기 순이 되게.
+    ///     숫자가 아닌 값(빈칸)은 숫자 앞에, 글 속 숫자는 자릿수를 맞춰(pve2 → pve10) 견준다.
+    /// </summary>
+    private sealed partial class RowComparer(TableColumn column) : IComparer
+    {
+        public int Compare(object? x, object? y)
+        {
+            var (a, b) = ((TableRow)x!, (TableRow)y!);
+            if (!TableFormats.IsCheck(column.Format))
+            {
+                var (first, second) = (Number(a), Number(b));
+                if (first is not null || second is not null) return Nullable.Compare(first, second);
+            }
+
+            return string.Compare(Padded(a[column.Key]), Padded(b[column.Key]), StringComparison.CurrentCultureIgnoreCase);
+        }
+
+        private double? Number(TableRow row)
+        {
+            return double.TryParse(RawOf(row, column), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : null;
+        }
+
+        private static string Padded(string text)
+        {
+            return Digits().Replace(text, digits => digits.Value.PadLeft(12, '0'));
+        }
+
+        [GeneratedRegex(@"\d+")]
+        private static partial Regex Digits();
+    }
+}

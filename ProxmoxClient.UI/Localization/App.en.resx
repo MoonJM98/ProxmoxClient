@@ -1612,12 +1612,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeTime_Timezone" xml:space="preserve">
     <value>Time zone</value>
   </data>
-  <data name="NodeTasks_Hint" xml:space="preserve">
-    <value>Recent tasks run on this node.</value>
-  </data>
-  <data name="NodeTasks_Empty" xml:space="preserve">
-    <value>No tasks recorded.</value>
-  </data>
   <data name="SyslogTab_Hint" xml:space="preserve">
     <value>Recent system log of the node.</value>
   </data>
@@ -2231,7 +2225,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Applying the network configuration failed: {0}</value>
   </data>
   <data name="NodeNetwork_ApplyDiff" xml:space="preserve">
-    <value>Apply these changes? A mistake can cut off your connection.
+    <value>Apply these changes to node {1}? A mistake can cut off your connection.
 
 {0}</value>
   </data>
@@ -2287,7 +2281,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Interface updated. Press 'Apply' to activate.</value>
   </data>
   <data name="NodeNetwork_DeleteConfirm" xml:space="preserve">
-    <value>Delete interface {0}? You can revert until you apply.</value>
+    <value>Delete interface {0} on node {1}? You can revert until you apply.</value>
   </data>
   <data name="NodeNetwork_Deleted" xml:space="preserve">
     <value>Interface deleted. Press 'Apply' to activate.</value>
@@ -2305,7 +2299,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Network configuration applied: {0}</value>
   </data>
   <data name="NodeNetwork_RevertConfirm" xml:space="preserve">
-    <value>Discard all pending network changes?</value>
+    <value>Discard all pending network changes on node {0}?</value>
   </data>
   <data name="NodeNetwork_Reverted" xml:space="preserve">
     <value>Pending changes discarded.</value>
@@ -2377,7 +2371,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Delete custom certificate</value>
   </data>
   <data name="NodeCert_DeleteCustomConfirm" xml:space="preserve">
-    <value>Delete the uploaded custom certificate and fall back to the self-signed one? The web service will restart.</value>
+    <value>Delete the custom certificate uploaded to node {0} and fall back to the self-signed one? The web service will restart.</value>
   </data>
   <data name="NodeCert_CustomDeleted" xml:space="preserve">
     <value>Custom certificate deleted.</value>
@@ -2404,7 +2398,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Order certificate</value>
   </data>
   <data name="NodeCert_AcmeOrderConfirm" xml:space="preserve">
-    <value>Order a new certificate via ACME? An existing custom certificate will be overwritten.</value>
+    <value>Order a new certificate for node {0} via ACME? An existing custom certificate will be overwritten.</value>
   </data>
   <data name="NodeCert_AcmeOrdered" xml:space="preserve">
     <value>Certificate order: {0}</value>
@@ -2503,7 +2497,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Initialize GPT</value>
   </data>
   <data name="NodeDisks_InitGptConfirm" xml:space="preserve">
-    <value>Create a new GPT partition table on {0}? Only works on empty disks.</value>
+    <value>Create a new GPT partition table on {0} of node {1}? Only works on empty disks.</value>
   </data>
   <data name="NodeDisks_InitGptDone" xml:space="preserve">
     <value>Initialize GPT: {0}</value>
@@ -2512,7 +2506,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Wipe disk</value>
   </data>
   <data name="NodeDisks_WipeTitle" xml:space="preserve">
-    <value>Wipe disk: {0} (all data will be lost)</value>
+    <value>Wipe disk: {0} on node {1} (all data will be lost)</value>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
     <value>Wipe disk: {0}</value>
@@ -2521,13 +2515,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Create</value>
   </data>
   <data name="NodeDisks_CreateTitle" xml:space="preserve">
-    <value>Create {0}</value>
+    <value>Create {0} on node {1}</value>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
     <value>Create: {0}</value>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
-    <value>Destroy {0}</value>
+    <value>Destroy {0} on node {1}</value>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
     <value>Destroy: {0}</value>
@@ -2827,7 +2821,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Remove subscription</value>
   </data>
   <data name="NodeSubscription_RemoveConfirm" xml:space="preserve">
-    <value>Remove the subscription key from this node?</value>
+    <value>Remove the subscription key from node {0}?</value>
   </data>
   <data name="NodeSubscription_Removed" xml:space="preserve">
     <value>Subscription key removed.</value>
@@ -2879,6 +2873,9 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcFirewall_IpSetsHint" xml:space="preserve">
     <value>Address lists usable in rules. Double-click a list to view and edit its addresses (IP/CIDR).</value>
+  </data>
+  <data name="DcFirewall_IpSetsHint_Mobile" xml:space="preserve">
+    <value>Address lists usable in rules. Tap a list to view and edit its addresses (IP/CIDR).</value>
   </data>
   <data name="DcFirewall_Cidr" xml:space="preserve">
     <value>IP/CIDR</value>
@@ -3318,7 +3315,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>The join information is not valid. Paste the whole 'Join information' from the existing cluster.</value>
   </data>
   <data name="DcCeph_Hint" xml:space="preserve">
-    <value>Ceph status (read-only). Use pveceph in the node shell for installation, OSDs and pools.</value>
+    <value>Overall Ceph status. Manage installation, monitors, OSDs and pools in a node's Ceph view.</value>
   </data>
   <data name="DcCeph_NotInstalled" xml:space="preserve">
     <value>Ceph is not installed in this cluster. Install it from a node's Ceph screen (requires root).</value>
@@ -3943,7 +3940,7 @@ Continue?</value>
     <value>Reload</value>
   </data>
   <data name="NodeServices_Confirm" xml:space="preserve">
-    <value>{0} service '{1}'?</value>
+    <value>{0} service '{1}' on node {2}?</value>
   </data>
   <data name="NodeServices_Done" xml:space="preserve">
     <value>Service action finished: {0}</value>
@@ -5603,7 +5600,10 @@ Overwrite them?</value>
     <value>Search</value>
   </data>
   <data name="DcSearch_Hint" xml:space="preserve">
-    <value>All nodes, guests, storages, pools and SDN zones of the cluster in one list. Type in the filter box to keep only rows where any column contains the text.</value>
+    <value>All nodes, guests, storages, pools and SDN zones of the cluster. Double-click a row to open it.</value>
+  </data>
+  <data name="DcSearch_Hint_Mobile" xml:space="preserve">
+    <value>All nodes, guests, storages, pools and SDN zones of the cluster. Tap to open, press and hold for all details.</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>Filter</value>

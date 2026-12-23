@@ -1,3 +1,4 @@
+using System.Globalization;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Presentation.Shared;
@@ -15,12 +16,12 @@ internal static class CephTabs
     private static readonly IReadOnlyList<TableColumn> OsdColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 90 },
-        new() { Key = "host", HeaderKey = "Table_Node", Width = 110 },
-        new() { Key = "status", HeaderKey = "Table_State", Width = 70 },
+        new() { Key = "host", HeaderKey = "Table_Node", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 70, Mobile = MobileColumn.Status },
         new() { Key = "in", HeaderKey = "CephTab_In", Width = 50, Format = TableFormats.Flag },
-        new() { Key = "device_class", HeaderKey = "CephTab_Class", Width = 70 },
-        new() { Key = "total_space", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
-        new() { Key = "percent_used", HeaderKey = "CephTab_UsedPercent", Width = 80 },
+        new() { Key = "device_class", HeaderKey = "CephTab_Class", Width = 70, Mobile = MobileColumn.Summary },
+        new() { Key = "total_space", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
+        new() { Key = "percent_used", HeaderKey = "CephTab_UsedPercent", Width = 80, Format = UsedPercent, Mobile = MobileColumn.Summary },
         new() { Key = "ceph_version_short", HeaderKey = "CephTab_Version", Width = 0 }
     ];
 
@@ -31,8 +32,8 @@ internal static class CephTabs
         new() { Key = "min_size", HeaderKey = "CephTab_MinSize", Width = 70 },
         new() { Key = "pg_num", HeaderKey = "CephTab_PgNum", Width = 60 },
         new() { Key = "pg_autoscale_mode", HeaderKey = "CephTab_Autoscale", Width = 90 },
-        new() { Key = "crush_rule_name", HeaderKey = "CephTab_CrushRule", Width = 130 },
-        new() { Key = "bytes_used", HeaderKey = "NodeDisks_Used", Width = 100, Format = TableFormats.Bytes }
+        new() { Key = "crush_rule_name", HeaderKey = "CephTab_CrushRule", Width = 130, Mobile = MobileColumn.Summary },
+        new() { Key = "bytes_used", HeaderKey = "NodeDisks_Used", Width = 100, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary }
     ];
 
     public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canEdit, bool canConsole)
@@ -42,15 +43,16 @@ internal static class CephTabs
         if (canEdit) install.Add(CephManage.Init(api, node));
         return new SubTabsSpec(new List<SubTabSpec>
         {
-            new("DcHa_Status", () => new TextSpec(async () => (await Guard(() => api.Ceph.StatusJsonAsync(node)),
-                string.Empty), null, "CephTab_StatusHint") { TopAligned = true }),
+            new("DcHa_Status", () => new CephStatusSpec(() => Guard(() => api.Ceph.StatusJsonAsync(node)),
+                "CephTab_StatusHint")),
             new("CephTab_Config", () => new TextSpec(async () => (await Guard(() => api.Ceph.ConfigTextAsync(node)),
                 string.Empty), null, "CephTab_ConfigHint") { TopAligned = true }),
             new("CephTab_Monitors", () => CephManage.Service(api, node, "mon", "CephTab_MonitorsHint",
                 canEdit, install)),
             new("CephTab_Managers", () => CephManage.Service(api, node, "mgr", "CephTab_ManagersHint",
                 canEdit)),
-            new("CephTab_Osd", () => new TableSpec(() => Guard(() => api.GetCephOsdsAsync(node)), OsdColumns,
+            new("CephTab_Osd", () => new TableSpec(
+                async () => (await Guard(() => api.GetCephOsdsAsync(node))).Select(WithOsdState).ToList(), OsdColumns,
                 "CephTab_OsdHint",
                 canEdit
                     ?
@@ -60,7 +62,7 @@ internal static class CephTabs
                         CephExtras.OsdDetails(api, node), CephExtras.OsdLvInfo(api, node),
                         CephMaintenance.NodeOsdRestart(api, node)
                     ]
-                    : [CephExtras.OsdDetails(api, node), CephExtras.OsdLvInfo(api, node)])),
+                    : [CephExtras.OsdDetails(api, node), CephExtras.OsdLvInfo(api, node)]) { IsLive = true }),
             new("CephTab_CephFs", () => CephManage.FileSystems(api, node, canEdit)),
             new("CephFlags_Tab", () => CephExtras.Flags(api, node, canEdit)),
             CephMaintenance.MutesTab(api, canEdit),
@@ -75,8 +77,25 @@ internal static class CephTabs
             {
                 var lines = await Guard(() => api.Ceph.LogAsync(node));
                 return (string.Join('\n', lines.Select(l => Value(l, "t"))), string.Empty);
-            }, null, "CephTab_LogHint") { TopAligned = true })
+            }, null, "CephTab_LogHint") { LogName = $"ceph-{node}" })
         });
+    }
+
+    /// <summary>OSD 상태 — 떠 있어도 빠져 있으면(in=0) 데이터를 담지 않으므로 'out' 으로 보인다.</summary>
+    private static IReadOnlyDictionary<string, string> WithOsdState(IReadOnlyDictionary<string, string> osd)
+    {
+        var status = Value(osd, "status");
+        return new Dictionary<string, string>(osd)
+        {
+            ["_state"] = status == "up" && Value(osd, "in") == "0" ? "out" : status
+        };
+    }
+
+    private static string UsedPercent(string raw)
+    {
+        return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var percent)
+            ? percent.ToString("0.0", CultureInfo.CurrentCulture) + " %"
+            : raw;
     }
 
     /// <summary>
@@ -106,6 +125,7 @@ internal static class CephTabs
         TableAction OsdAction(string labelKey, string iconKey, string verb, string? confirmKey) => new()
         {
             LabelKey = labelKey, IconKey = iconKey, NeedsSelection = true,
+            AppliesTo = verb == "scrub" ? null : row => Value(row, "in") == "0" == (verb == "in"),
             Confirm = confirmKey is null ? null : row => UiText.T(confirmKey, Value(row!, "name")),
             Run = async (row, _) =>
             {

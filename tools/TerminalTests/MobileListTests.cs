@@ -1,3 +1,4 @@
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 /// <summary>휴대폰 목록 카드 — 상태 칩 색 가르기, 볼륨 ID 제목 줄이기.</summary>
@@ -5,14 +6,17 @@ public static class MobileListTests
 {
     public static void StatusTones(Checker c)
     {
-        c.Equal(StatusChip.Tone.Ok, StatusChip.Classify("OK"), "작업 OK");
-        c.Equal(StatusChip.Tone.Ok, StatusChip.Classify("active"), "서비스 active");
-        c.Equal(StatusChip.Tone.Error, StatusChip.Classify("ERROR: VM quit/powerdown failed"), "작업 오류");
-        c.Equal(StatusChip.Tone.Error, StatusChip.Classify("failed"), "서비스 failed");
-        c.Equal(StatusChip.Tone.Warn, StatusChip.Classify("HEALTH_WARN"), "Ceph 경고");
-        c.Equal(StatusChip.Tone.Busy, StatusChip.Classify("running"), "실행 중 작업");
-        c.Equal(StatusChip.Tone.Neutral, StatusChip.Classify("stopped"), "멈춤은 중립");
-        c.Equal(StatusChip.Tone.Neutral, StatusChip.Classify(""), "빈 값");
+        c.Equal(StatusLevel.Good, StatusChip.LevelOf("OK"), "쿼럼 OK");
+        c.Equal(StatusLevel.Good, StatusChip.LevelOf("active"), "서비스 active");
+        c.Equal(StatusLevel.Good, StatusChip.LevelOf("PASSED"), "디스크 PASSED");
+        c.Equal(StatusLevel.Good, StatusChip.LevelOf("up:active"), "MDS up:active");
+        c.Equal(StatusLevel.Error, StatusChip.LevelOf("ERROR: VM quit/powerdown failed"), "오류 문구");
+        c.Equal(StatusLevel.Error, StatusChip.LevelOf("failed"), "서비스 failed");
+        c.Equal(StatusLevel.Error, StatusChip.LevelOf("old timestamp - dead?"), "HA 응답 없음");
+        c.Equal(StatusLevel.Warning, StatusChip.LevelOf("HEALTH_WARN"), "Ceph 경고");
+        c.Equal(StatusLevel.Busy, StatusChip.LevelOf("migrate"), "HA 이동 중");
+        c.Equal(StatusLevel.Neutral, StatusChip.LevelOf("stopped"), "멈춤은 중립");
+        c.Equal(StatusLevel.Neutral, StatusChip.LevelOf(""), "빈 값");
     }
 
     public static void VolumeTitles(Checker c)

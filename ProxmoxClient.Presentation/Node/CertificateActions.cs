@@ -37,7 +37,7 @@ internal static class CertificateActions
             new TableAction
             {
                 LabelKey = "NodeCert_DeleteCustom", IconKey = "IconTrash",
-                Confirm = _ => UiText.T("NodeCert_DeleteCustomConfirm"),
+                Confirm = _ => UiText.T("NodeCert_DeleteCustomConfirm", node),
                 Run = async (_, _) =>
                 {
                     await api.Nodes.DeleteCustomCertificateAsync(node);
@@ -52,7 +52,7 @@ internal static class CertificateActions
             new TableAction
             {
                 LabelKey = "NodeCert_AcmeOrder", IconKey = "IconShield",
-                Confirm = _ => UiText.T("NodeCert_AcmeOrderConfirm"),
+                Confirm = _ => UiText.T("NodeCert_AcmeOrderConfirm", node),
                 Run = async (_, _) => await RunTaskAsync(api,
                     api.Nodes.OrderAcmeCertificateAsync(node), "NodeCert_AcmeOrdered")
             },

@@ -29,10 +29,11 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.GetTextAsync($"{C(node)}/{path}", ct).ConfigureAwait(false);
     }
 
+    /// <summary>클러스터 로그의 마지막 줄들(n·t).</summary>
     [PveApi("GET", "/nodes/{node}/ceph/log")]
-    public Task<IReadOnlyList<Row>> LogAsync(string node, int limit = 500, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> LogAsync(string node, int lines = 500, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{C(node)}/log?limit={limit}", ct);
+        return Api.GetLogTailAsync($"{C(node)}/log", lines, ct);
     }
 
     // ------------------------------------------------------------ 모니터·매니저·MDS

@@ -29,9 +29,10 @@ public static class CollectionSync
         Arrange(target, ordered);
     }
 
-    /// <summary>같은 객체들로 순서만 맞춘다(필터 결과 반영 등).</summary>
+    /// <summary>같은 객체들로 순서만 맞춘다(필터 결과 반영 등). 바뀐 항목은 빠질 항목의 자리에 넣어 보던 자리가 밀리지 않는다.</summary>
     public static void Arrange<T>(ObservableCollection<T> target, IReadOnlyList<T> ordered) where T : class
     {
+        var kept = ordered.ToHashSet<object>(ReferenceEqualityComparer.Instance);
         for (var i = 0; i < ordered.Count; i++)
         {
             var item = ordered[i];
@@ -40,6 +41,8 @@ public static class CollectionSync
             var at = IndexOf(target, item, i + 1);
             if (at >= 0)
                 target.Move(at, i);
+            else if (i < target.Count && !kept.Contains(target[i]))
+                target[i] = item;
             else
                 target.Insert(i, item);
         }

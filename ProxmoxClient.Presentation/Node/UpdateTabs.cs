@@ -18,12 +18,12 @@ internal static class UpdateTabs
 
     private static readonly IReadOnlyList<TableColumn> RepositoryColumns =
     [
-        new() { Key = "Enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
+        new() { Key = "Enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
         new() { Key = "Types", HeaderKey = "Table_Type", Width = 70 },
-        new() { Key = "URIs", HeaderKey = "NodeApt_Uri", Width = 0 },
-        new() { Key = "Suites", HeaderKey = "NodeApt_Suites", Width = 110 },
-        new() { Key = "Components", HeaderKey = "NodeApt_Components", Width = 160 },
-        new() { Key = "Comment", HeaderKey = "Table_Comment", Width = 140 },
+        new() { Key = "URIs", HeaderKey = "NodeApt_Uri", Width = 0, Mobile = MobileColumn.Title },
+        new() { Key = "Suites", HeaderKey = "NodeApt_Suites", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "Components", HeaderKey = "NodeApt_Components", Width = 160, Mobile = MobileColumn.Summary },
+        new() { Key = "Comment", HeaderKey = "Table_Comment", Width = 140, Mobile = MobileColumn.Summary },
         new() { Key = "path", HeaderKey = "Table_File", Width = 200 }
     ];
 

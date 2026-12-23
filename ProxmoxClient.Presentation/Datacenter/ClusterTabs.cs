@@ -14,8 +14,8 @@ internal static class ClusterTabs
         new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
         new() { Key = "nodeid", HeaderKey = "Table_NodeId", Width = 80 },
         new() { Key = "quorum_votes", HeaderKey = "DcCluster_Votes", Width = 80 },
-        new() { Key = "ring0_addr", HeaderKey = "DcCluster_Link0", Width = 160 },
-        new() { Key = "ring1_addr", HeaderKey = "DcCluster_Link1", Width = 0 }
+        new() { Key = "ring0_addr", HeaderKey = "DcCluster_Link0", Width = 160, Mobile = MobileColumn.Summary },
+        new() { Key = "ring1_addr", HeaderKey = "DcCluster_Link1", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> ZoneColumns =
@@ -206,7 +206,8 @@ internal static class ClusterTabs
         return new SubTabsSpec(new List<SubTabSpec>
         {
             // 노드마다 영역이 제대로 적용됐는지(웹 UI 의 SDN 상태) — 적용 뒤 확인용
-            new("DcSdn_Status", () => new TableSpec(() => SdnStatusAsync(api), SdnStatusColumns, "DcSdn_StatusHint")),
+            new("DcSdn_Status", () => new TableSpec(() => SdnStatusAsync(api), SdnStatusColumns, "DcSdn_StatusHint")
+                { IsLive = true }),
             new("DcSdn_Zones", () => new TableSpec(() => api.Sdn.ListAsync("zones", pending: true), ZoneColumns,
                 "DcSdn_ZonesHint", canEdit ? [..SdnActions.Zones(api), ..pending] : null)),
             new("DcSdn_Vnets", () => new TableSpec(() => api.Sdn.ListAsync("vnets", pending: true), VnetColumns,
@@ -305,21 +306,21 @@ internal static class ClusterTabs
 
     // ------------------------------------------------------------ Ceph
 
-    /// <summary>Ceph 상태(읽기 전용) — 설치·OSD·풀 관리는 노드 셸의 pveceph 나 웹 UI 에서 한다.</summary>
-    public static TextSpec CephStatus(ProxmoxApiClient api)
+    /// <summary>Ceph 상태(읽기 전용) — 설치·OSD·풀 관리는 노드의 Ceph 화면에서 한다.</summary>
+    public static CephStatusSpec CephStatus(ProxmoxApiClient api)
     {
         // Ceph 가 없는 클러스터(대부분)는 서버가 HTTP 500 "binary not installed: /usr/bin/ceph-mon" 을 준다(실제 PVE 9 로 확인) —
         // 오류 대신 설치 안내를 본문으로
-        return new TextSpec(async () =>
+        return new CephStatusSpec(async () =>
         {
             try
             {
-                return (await api.Cluster.CephStatusJsonAsync(), string.Empty);
+                return await api.Cluster.CephStatusJsonAsync();
             }
             catch (ProxmoxApiException ex) when (Node.CephTabs.IsNotInstalled(ex))
             {
-                return (UiText.T("DcCeph_NotInstalled"), string.Empty);
+                return UiText.T("DcCeph_NotInstalled");
             }
-        }, null, "DcCeph_Hint");
+        }, "DcCeph_Hint");
     }
 }

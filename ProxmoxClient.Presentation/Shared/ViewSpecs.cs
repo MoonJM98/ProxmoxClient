@@ -30,10 +30,16 @@ public sealed class TableSpec(
 
     /// <summary>행을 두 번 누르면 부를 동작 — 둘째 값은 대화상자의 주인(<see cref="TableAction.Run" /> 과 같다).</summary>
     public Action<IReadOnlyDictionary<string, string>, object?>? Open { get; } = open;
+
+    /// <summary>열 수 있는 행인지(없으면 모두) — 못 여는 행은 휴대폰에서 상세 시트가 뜬다. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? CanOpen { get; init; }
+
+    /// <summary>상태를 지켜보는 표 — 보이는 동안 저절로 새로 읽는다. WPF 는 보지 않는다.</summary>
+    public bool IsLive { get; init; }
 }
 
 /// <summary>글 보기·편집 — 앱의 TextEditTab 생성자와 같다(save 가 없으면 읽기 전용).</summary>
-public sealed class TextSpec(
+public class TextSpec(
     Func<Task<(string Text, string Digest)>> load,
     Func<string, string, Task>? save,
     string hintKey) : ViewSpec
@@ -48,6 +54,19 @@ public sealed class TextSpec(
     ///     글 칸을 위쪽에 맞춘다 — Avalonia 노드 화면이 쓴다(TextBox 기본이 가운데). WPF 는 원래 위쪽이라 보지 않는다.
     /// </summary>
     public bool TopAligned { get; init; }
+
+    /// <summary>
+    ///     로그면 저장할 파일 이름 — Avalonia 는 찾기·저장이 있고 최신 줄(맨 아래)부터 보이는 로그 화면으로 만든다.
+    ///     WPF 는 보지 않는다.
+    /// </summary>
+    public string? LogName { get; init; }
+}
+
+/// <summary>Ceph 상태(ceph status JSON) — Avalonia 는 상태·경고·용량으로 풀어 보이고, WPF 는 글 그대로 보인다.</summary>
+public sealed class CephStatusSpec(Func<Task<string>> loadJson, string hintKey)
+    : TextSpec(async () => (await loadJson(), string.Empty), null, hintKey)
+{
+    public Func<Task<string>> LoadJson { get; } = loadJson;
 }
 
 /// <summary>탐색 창 왼쪽 목록의 한 항목(앱의 NavTab) — 이름·아이콘, 처음 고를 때 만드는 내용, 쓰는 API 기능.</summary>

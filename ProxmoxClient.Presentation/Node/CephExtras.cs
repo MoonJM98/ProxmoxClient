@@ -12,7 +12,7 @@ internal static class CephExtras
     private static readonly IReadOnlyList<TableColumn> FlagColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 130 },
-        new() { Key = "value", HeaderKey = "CephFlags_Set", Width = 70, Format = TableFormats.Flag },
+        new() { Key = "value", HeaderKey = "CephFlags_Set", Width = 70, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
         new() { Key = "description", HeaderKey = "Table_Description", Width = 0 }
     ];
 
@@ -96,9 +96,9 @@ internal static class CephExtras
 
     internal static readonly IReadOnlyList<TableColumn> ConfigDbColumns =
     [
-        new() { Key = "section", HeaderKey = "CephCfg_Section", Width = 90 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 220 },
-        new() { Key = "value", HeaderKey = "NodeSubscription_Value", Width = 200 },
+        new() { Key = "section", HeaderKey = "CephCfg_Section", Width = 90, Mobile = MobileColumn.Summary },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 220, Mobile = MobileColumn.Title },
+        new() { Key = "value", HeaderKey = "NodeSubscription_Value", Width = 200, Mobile = MobileColumn.Summary },
         new() { Key = "level", HeaderKey = "CephCfg_Level", Width = 90 },
         new() { Key = "can_update_at_runtime", HeaderKey = "CephCfg_Runtime", Width = 0, Format = TableFormats.Flag }
     ];

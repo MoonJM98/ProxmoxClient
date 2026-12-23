@@ -12,15 +12,15 @@ namespace ProxmoxClient.UI.Converters;
 public static class PhoneConv
 {
     /// <summary>"종료 중…" 칩 색.</summary>
-    public static readonly IBrush BusyBrush = ChipBrush(StatusLevel.Busy);
+    public static readonly IBrush BusyBrush = StatusChip.BrushOf(StatusLevel.Busy);
 
     /// <summary>게스트·노드·스토리지 상태 → 상태 칩 색(휴대폰 표의 칩과 같은 색).</summary>
     public static readonly IValueConverter StatusChipBrush =
-        new FuncValueConverter<string?, IBrush>(status => ChipBrush(StatusNames.ResourceLevel(status)));
+        new FuncValueConverter<string?, IBrush>(status => StatusChip.BrushOf(StatusNames.ResourceLevel(status)));
 
     /// <summary>작업 상태 → 상태 칩 색.</summary>
     public static readonly IValueConverter TaskChipBrush =
-        new FuncValueConverter<string?, IBrush>(status => ChipBrush(StatusNames.TaskLevel(status)));
+        new FuncValueConverter<string?, IBrush>(status => StatusChip.BrushOf(StatusNames.TaskLevel(status)));
 
     /// <summary>진행 중인 작업 → "종료 중…".</summary>
     public static readonly IValueConverter Doing =
@@ -36,9 +36,4 @@ public static class PhoneConv
         var times = values.ToList();
         return times is [{ } start, var end, var now] ? Format.Duration((end ?? now ?? DateTime.UtcNow) - start) : string.Empty;
     });
-
-    private static ImmutableSolidColorBrush ChipBrush(StatusLevel level)
-    {
-        return new ImmutableSolidColorBrush(StatusChip.ColorOf(StatusChip.ToneOf(level)));
-    }
 }

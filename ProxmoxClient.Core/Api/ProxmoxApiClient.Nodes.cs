@@ -76,25 +76,16 @@ public sealed partial class ProxmoxApiClient
         return SendWriteAsync(HttpMethod.Put, $"nodes/{Escape(node)}/{section}", changes, ct);
     }
     /// <summary>
-    ///     노드 시스템 로그 (GET nodes/{node}/syslog). 최신 줄이 뒤에 오며, 줄마다 번호가 붙어 온다.
+    ///     노드 시스템 로그의 마지막 <paramref name="lines" /> 줄 (GET nodes/{node}/journal) — 최신 줄이 뒤에 온다.
+    ///     syslog 는 가장 오래된 줄부터 주므로 쓰지 않는다. 응답의 첫 줄과 끝 줄은 이어 읽기용 커서다.
     /// </summary>
-    /// <param name="lines">가져올 줄 수(서버 기본값보다 많이 요청하면 잘릴 수 있다).</param>
-    [Versioning.PveApi("GET", "/nodes/{node}/syslog")]
+    [Versioning.PveApi("GET", "/nodes/{node}/journal")]
     public async Task<IReadOnlyList<string>> GetNodeSyslogAsync(
         string node, int lines = 200, CancellationToken ct = default)
     {
-        var data = await GetJsonAsync($"nodes/{Escape(node)}/syslog?limit={lines}", ct).ConfigureAwait(false);
-        if (data.ValueKind != JsonValueKind.Array) return [];
-
-        var result = new List<string>(data.GetArrayLength());
-        foreach (var item in data.EnumerateArray())
-        {
-            var text = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("t", out var line)
-                ? line.GetString()
-                : item.ToString();
-            if (!string.IsNullOrEmpty(text)) result.Add(text);
-        }
-
-        return result;
+        var data = await GetJsonAsync($"nodes/{Escape(node)}/journal?lastentries={lines}", ct).ConfigureAwait(false);
+        return data.ValueKind == JsonValueKind.Array
+            ? data.EnumerateArray().Skip(1).SkipLast(1).Select(line => line.ToString()).ToList()
+            : [];
     }
 }

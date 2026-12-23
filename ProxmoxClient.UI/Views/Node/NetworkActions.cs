@@ -48,7 +48,7 @@ internal static class NetworkActions
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
                 Run = (row, owner) => EditAsync(api, node, Value(row!, "type"), row, owner)
             },
-            DeleteAction(row => Loc.T("NodeNetwork_DeleteConfirm", row["iface"]),
+            DeleteAction(row => Loc.T("NodeNetwork_DeleteConfirm", row["iface"], node),
                 row => api.Nodes.DeleteInterfaceAsync(node, row["iface"]), "NodeNetwork_Deleted"),
             new TableAction
             {
@@ -58,7 +58,7 @@ internal static class NetworkActions
             new TableAction
             {
                 LabelKey = "NodeNetwork_Revert", IconKey = "IconUndo",
-                Confirm = _ => Loc.T("NodeNetwork_RevertConfirm"),
+                Confirm = _ => Loc.T("NodeNetwork_RevertConfirm", node),
                 Run = async (_, _) =>
                 {
                     await api.Nodes.RevertNetworkAsync(node);
@@ -77,7 +77,7 @@ internal static class NetworkActions
         var changes = await api.Nodes.PendingNetworkChangesAsync(node);
         if (changes.Trim().Length == 0) return Loc.T("NodeNetwork_NoChanges");
 
-        if (!await Ask.ConfirmAsync(Loc.T("NodeNetwork_ApplyDiff", ShortDiff(changes)),
+        if (!await Ask.ConfirmAsync(Loc.T("NodeNetwork_ApplyDiff", ShortDiff(changes), node),
                 Loc.T("NodeNetwork_Apply")))
             return null;
 

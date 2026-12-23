@@ -21,7 +21,7 @@ internal static class AcmeTabs
         new() { Key = "api", HeaderKey = "DcAcme_Api", Width = 120 },
         new() { Key = "validation-delay", HeaderKey = "DcAcme_Delay", Width = 100 },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag }
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status }
     ];
 
     public static SubTabsSpec Create(ProxmoxApiClient api, bool canEdit)

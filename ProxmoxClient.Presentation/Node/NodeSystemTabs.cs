@@ -40,7 +40,8 @@ internal static class NodeSystemTabs
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 90 },
         new() { Key = "guest", HeaderKey = "Table_Guest", Width = 70 },
-        new() { Key = "target", HeaderKey = "Table_Target", Width = 100 },
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
+        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Summary },
         new()
         {
             Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate
@@ -48,7 +49,7 @@ internal static class NodeSystemTabs
         new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
         new() { Key = "duration", HeaderKey = "NodeReplication_Duration", Width = 80 },
         new() { Key = "fail_count", HeaderKey = "NodeReplication_Failures", Width = 60 },
-        new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 0 }
+        new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     /// <summary>표시 순서와 이름 — 구독 정보의 나머지 필드(서명 등)는 보여 주지 않는다.</summary>
@@ -115,7 +116,7 @@ internal static class NodeSystemTabs
                 new TableAction
                 {
                     LabelKey = "NodeSubscription_Remove", IconKey = "IconTrash",
-                    Confirm = _ => UiText.T("NodeSubscription_RemoveConfirm"),
+                    Confirm = _ => UiText.T("NodeSubscription_RemoveConfirm", node),
                     Run = async (_, _) =>
                     {
                         await api.Nodes.DeleteSubscriptionAsync(node);
@@ -177,8 +178,18 @@ internal static class NodeSystemTabs
                 row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted"));
         }
 
-        return new TableSpec(() => api.Nodes.ReplicationAsync(node, guest), ReplicationColumns, "NodeReplication_Hint",
-            actions);
+        return new TableSpec(
+            async () => (await api.Nodes.ReplicationAsync(node, guest)).Select(WithReplicationState).ToList(),
+            ReplicationColumns, "NodeReplication_Hint", actions) { IsLive = true };
+    }
+
+    /// <summary>복제 작업 상태 — 웹 UI 처럼 도는 중(pid)이 먼저, 그다음 마지막 실행의 오류.</summary>
+    private static IReadOnlyDictionary<string, string> WithReplicationState(IReadOnlyDictionary<string, string> job)
+    {
+        return new Dictionary<string, string>(job)
+        {
+            ["_state"] = Value(job, "pid").Length > 0 ? "syncing" : Value(job, "error").Length > 0 ? "failed" : "ok"
+        };
     }
 
     private static async Task<string?> AddGuestReplicationAsync(ProxmoxApiClient api, string node, int guest,

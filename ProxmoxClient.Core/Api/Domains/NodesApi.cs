@@ -160,10 +160,10 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     [PveApi("GET", "/nodes/{node}/replication/{id}/log")]
-    public Task<IReadOnlyList<Row>> ReplicationLogAsync(string node, string id, int limit = 500,
+    public Task<IReadOnlyList<Row>> ReplicationLogAsync(string node, string id, int lines = 500,
         CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{N(node)}/replication/{Seg(id)}/log?limit={limit}", ct);
+        return Api.GetLogTailAsync($"{N(node)}/replication/{Seg(id)}/log", lines, ct);
     }
 
     // ------------------------------------------------------------ 네트워크

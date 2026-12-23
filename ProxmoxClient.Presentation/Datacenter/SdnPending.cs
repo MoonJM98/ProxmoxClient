@@ -14,12 +14,12 @@ internal static class SdnPending
 {
     private static readonly IReadOnlyList<TableColumn> IpamColumns =
     [
-        new() { Key = "vnet", HeaderKey = "DcSdn_Vnet", Width = 100 },
+        new() { Key = "vnet", HeaderKey = "DcSdn_Vnet", Width = 100, Mobile = MobileColumn.Summary },
         new() { Key = "subnet", HeaderKey = "DcSdn_Subnet", Width = 140 },
-        new() { Key = "ip", HeaderKey = "Table_Address", Width = 140 },
+        new() { Key = "ip", HeaderKey = "Table_Address", Width = 140, Mobile = MobileColumn.Title },
         new() { Key = "mac", HeaderKey = "GuestAgent_Mac", Width = 140 },
-        new() { Key = "hostname", HeaderKey = "DcSdn_Hostname", Width = 120 },
-        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 0 }
+        new() { Key = "hostname", HeaderKey = "DcSdn_Hostname", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)

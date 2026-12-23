@@ -2118,14 +2118,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>시간대</value>
     <comment>NodeNavigator</comment>
   </data>
-  <data name="NodeTasks_Hint" xml:space="preserve">
-    <value>이 노드에서 실행된 최근 작업입니다.</value>
-    <comment>NodeNavigator</comment>
-  </data>
-  <data name="NodeTasks_Empty" xml:space="preserve">
-    <value>작업 기록이 없습니다.</value>
-    <comment>NodeNavigator</comment>
-  </data>
   <data name="SyslogTab_Hint" xml:space="preserve">
     <value>노드의 최근 시스템 로그입니다.</value>
     <comment>SyslogTab</comment>
@@ -2147,7 +2139,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterNavigator</comment>
   </data>
   <data name="DcTab_Replication" xml:space="preserve">
-    <value>복제</value>
+    <value>복제 작업</value>
     <comment>DatacenterNavigator</comment>
   </data>
   <data name="DcTab_Ha" xml:space="preserve">
@@ -2651,7 +2643,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="BackupMode_Suspend" xml:space="preserve">
-    <value>일시 중지</value>
+    <value>일시정지</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="BackupMode_Stop" xml:space="preserve">
@@ -2943,7 +2935,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Node/NetworkActions</comment>
   </data>
   <data name="NodeNetwork_ApplyDiff" xml:space="preserve">
-    <value>다음 변경을 적용할까요? 잘못되면 접속이 끊길 수 있습니다.
+    <value>노드 {1}에 다음 변경을 적용할까요? 잘못되면 접속이 끊길 수 있습니다.
 
 {0}</value>
     <comment>Views/Node/NetworkActions</comment>
@@ -3017,7 +3009,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_DeleteConfirm" xml:space="preserve">
-    <value>인터페이스 {0}을(를) 삭제할까요? '적용' 전까지는 되돌릴 수 있습니다.</value>
+    <value>노드 {1}의 인터페이스 {0}을(를) 삭제할까요? '적용' 전까지는 되돌릴 수 있습니다.</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_Deleted" xml:space="preserve">
@@ -3041,7 +3033,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_RevertConfirm" xml:space="preserve">
-    <value>적용하지 않은 네트워크 변경을 모두 버릴까요?</value>
+    <value>노드 {0}에서 적용하지 않은 네트워크 변경을 모두 버릴까요?</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_Reverted" xml:space="preserve">
@@ -3137,7 +3129,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_DeleteCustomConfirm" xml:space="preserve">
-    <value>올려 둔 사용자 인증서를 삭제하고 자체 서명 인증서로 되돌릴까요? 웹 서비스가 다시 시작됩니다.</value>
+    <value>노드 {0}에 올려 둔 사용자 인증서를 삭제하고 자체 서명 인증서로 되돌릴까요? 웹 서비스가 다시 시작됩니다.</value>
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_CustomDeleted" xml:space="preserve">
@@ -3173,7 +3165,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeOrderConfirm" xml:space="preserve">
-    <value>ACME 로 인증서를 새로 발급받을까요? 기존 사용자 인증서는 덮어씁니다.</value>
+    <value>노드 {0}의 인증서를 ACME 로 새로 발급받을까요? 기존 사용자 인증서는 덮어씁니다.</value>
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeOrdered" xml:space="preserve">
@@ -3305,7 +3297,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_InitGptConfirm" xml:space="preserve">
-    <value>{0}에 새 GPT 파티션 표를 만들까요? 비어 있는 디스크에만 쓸 수 있습니다.</value>
+    <value>노드 {1}의 {0}에 새 GPT 파티션 표를 만들까요? 비어 있는 디스크에만 쓸 수 있습니다.</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_InitGptDone" xml:space="preserve">
@@ -3317,7 +3309,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_WipeTitle" xml:space="preserve">
-    <value>디스크 지우기: {0} (모든 데이터가 사라집니다)</value>
+    <value>디스크 지우기: 노드 {1}의 {0} (모든 데이터가 사라집니다)</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
@@ -3329,7 +3321,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_CreateTitle" xml:space="preserve">
-    <value>{0} 만들기</value>
+    <value>노드 {1}에 {0} 만들기</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
@@ -3337,7 +3329,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
-    <value>{0} 없애기</value>
+    <value>노드 {1}의 {0} 없애기</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
@@ -3737,7 +3729,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeSystem</comment>
   </data>
   <data name="NodeSubscription_RemoveConfirm" xml:space="preserve">
-    <value>이 노드의 구독 키를 제거할까요?</value>
+    <value>노드 {0}의 구독 키를 제거할까요?</value>
     <comment>NodeSystem</comment>
   </data>
   <data name="NodeSubscription_Removed" xml:space="preserve">
@@ -3807,6 +3799,9 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="DcFirewall_IpSetsHint" xml:space="preserve">
     <value>규칙에서 한 번에 쓸 주소 목록입니다. 목록을 두 번 누르면 주소(IP/CIDR)를 보고 고칠 수 있습니다.</value>
     <comment>DatacenterExtras</comment>
+  </data>
+  <data name="DcFirewall_IpSetsHint_Mobile" xml:space="preserve">
+    <value>규칙에서 한 번에 쓸 주소 목록입니다. 누르면 주소(IP/CIDR)를 보고 고칠 수 있습니다.</value>
   </data>
   <data name="DcFirewall_Cidr" xml:space="preserve">
     <value>IP/CIDR</value>
@@ -4389,7 +4384,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCeph_Hint" xml:space="preserve">
-    <value>Ceph 상태(읽기 전용)입니다. 설치·OSD·풀 관리는 노드 셸의 pveceph 로 합니다.</value>
+    <value>Ceph 전체 상태입니다. 설치·모니터·OSD·풀은 노드의 Ceph 화면에서 관리합니다.</value>
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcCeph_NotInstalled" xml:space="preserve">
@@ -5196,13 +5191,13 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>다시 읽기</value>
   </data>
   <data name="NodeServices_Confirm" xml:space="preserve">
-    <value>'{1}' 서비스 - {0}할까요?</value>
+    <value>노드 {2}의 '{1}' 서비스를 {0}할까요?</value>
   </data>
   <data name="NodeServices_Done" xml:space="preserve">
     <value>서비스 작업을 마쳤습니다: {0}</value>
   </data>
   <data name="NodePower_SuspendAll" xml:space="preserve">
-    <value>모두 일시 중지</value>
+    <value>모두 일시정지</value>
   </data>
   <data name="ClusterLog_Tab" xml:space="preserve">
     <value>클러스터 로그</value>
@@ -5457,7 +5452,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>일괄 종료</value>
   </data>
   <data name="DcBulk_Suspend" xml:space="preserve">
-    <value>일괄 일시 중지</value>
+    <value>일괄 일시정지</value>
   </data>
   <data name="DcBulk_Migrate" xml:space="preserve">
     <value>일괄 이전</value>
@@ -6956,8 +6951,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SearchTab.cs</comment>
   </data>
   <data name="DcSearch_Hint" xml:space="preserve">
-    <value>클러스터의 노드·게스트·저장소·풀·SDN 을 한 목록으로 봅니다. 필터 칸에 입력하면 어느 열이든 그 글자를 포함하는 행만 남깁니다.</value>
+    <value>클러스터의 노드·게스트·저장소·풀·SDN 을 한 목록으로 봅니다. 두 번 누르면 그 화면이 열립니다.</value>
     <comment>Views/Datacenter/SearchTab.cs</comment>
+  </data>
+  <data name="DcSearch_Hint_Mobile" xml:space="preserve">
+    <value>클러스터의 노드·게스트·저장소·풀·SDN 을 한 목록으로 봅니다. 누르면 그 화면이 열리고, 길게 누르면 모든 값이 나옵니다.</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>필터</value>

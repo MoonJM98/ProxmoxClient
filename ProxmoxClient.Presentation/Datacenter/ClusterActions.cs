@@ -96,23 +96,23 @@ internal static class ClusterActions
 
     private static readonly IReadOnlyList<TableColumn> IncludedColumns =
     [
-        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 150 },
+        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70, Mobile = MobileColumn.Summary },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 150, Mobile = MobileColumn.Title },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 60 },
         new() { Key = "volume-id", HeaderKey = "DcBackup_VolumeKey", Width = 80 },
-        new() { Key = "volume-name", HeaderKey = "DcBackup_Volume", Width = 0 },
+        new() { Key = "volume-name", HeaderKey = "DcBackup_Volume", Width = 0, Mobile = MobileColumn.Summary },
         new()
         {
             Key = "volume-included", HeaderKey = "DcBackup_VolumeIncluded", Width = 60, Format = TableFormats.Flag
         },
-        new() { Key = "volume-reason", HeaderKey = "DcBackup_VolumeReason", Width = 120 }
+        new() { Key = "volume-reason", HeaderKey = "DcBackup_VolumeReason", Width = 120, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> NotBackedUpColumns =
     [
-        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 80 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80 }
+        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 80, Mobile = MobileColumn.Summary },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 0, Mobile = MobileColumn.Title },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Mobile = MobileColumn.Summary }
     ];
 
     /// <summary>

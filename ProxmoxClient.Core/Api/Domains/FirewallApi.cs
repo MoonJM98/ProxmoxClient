@@ -98,12 +98,13 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.PutActionAsync($"{scope.BasePath}/options", Supported(form), ct);
     }
 
+    /// <summary>방화벽이 남긴 기록의 마지막 줄들(n·t).</summary>
     [PveApi("GET", "/nodes/{node}/firewall/log")]
     [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/log")]
     [PveApi("GET", "/nodes/{node}/lxc/{vmid}/firewall/log")]
-    public Task<IReadOnlyList<Row>> LogAsync(FirewallScope scope, int limit = 500, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> LogAsync(FirewallScope scope, int lines = 500, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{scope.BasePath}/log?limit={limit}", ct);
+        return Api.GetLogTailAsync($"{scope.BasePath}/log", lines, ct);
     }
 
     /// <summary>

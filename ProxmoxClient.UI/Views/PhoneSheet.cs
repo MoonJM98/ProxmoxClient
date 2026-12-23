@@ -53,7 +53,7 @@ public class PhoneSheet : UserControl, IBottomSheet
     public static async Task ChooseAsync(string title, IReadOnlyList<SheetAction> actions, string? status = null,
         StatusLevel level = StatusLevel.Neutral)
     {
-        var sheet = new RowDetailSheet(title, status, StatusChip.ToneOf(level), [], [], actions);
+        var sheet = new RowDetailSheet(title, status, level, [], [], actions);
         await AppServices.Dialogs.ShowSheetAsync(sheet);
         if (sheet.Chosen?.Tag is Func<Task> run) await run();
     }

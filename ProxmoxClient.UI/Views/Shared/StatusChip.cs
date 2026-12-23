@@ -2,71 +2,61 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>
-///     상태 칩 — 목록 카드·상세 시트 오른쪽 위의 작은 색 딱지. 글자로 좋음(초록)·나쁨(빨강)·주의(노랑)·진행(파랑)을 가른다.
+///     공용 표의 상태 — 서버가 준 말(running·PASSED·HEALTH_WARN …)의 뜻과 화면 이름, 그것을 보이는 작은 색 딱지.
 ///     긴 문구(작업 오류 등)는 칩에서는 자르고, 전문은 상세 시트에 나온다.
 /// </summary>
 public static class StatusChip
 {
-    public enum Tone
-    {
-        Neutral,
-        Ok,
-        Warn,
-        Error,
-        Busy
-    }
-
     private const int MaxChipChars = 18;
 
-    public static Tone Classify(string text)
+    private static readonly IBrush[] Brushes =
+    [
+        .. new[] { "#A0A0A0", "#4EC9B0", "#3794FF", "#DCDCAA", "#F48771" } // StatusLevel 순서
+            .Select(color => new ImmutableSolidColorBrush(Color.Parse(color)))
+    ];
+
+    public static StatusLevel LevelOf(string text)
     {
         var value = text.Trim().ToLowerInvariant();
-        if (value.Length == 0) return Tone.Neutral;
         if (value.StartsWith("error", StringComparison.Ordinal) || value.Contains("fail", StringComparison.Ordinal) ||
-            value is "down" or "dead" or "offline" or "health_err" or "error" or "disconnected" or "unknown" or "fence")
-            return Tone.Error;
+            value.Contains("dead", StringComparison.Ordinal) || value.StartsWith("no quorum", StringComparison.Ordinal) ||
+            value is "down" or "offline" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error")
+            return StatusLevel.Error;
         if (value.StartsWith("warning", StringComparison.Ordinal) ||
-            value is "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused" or "expired" or "notfound" or "invalid")
-            return Tone.Warn;
-        if (value is "running" or "starting" or "migrating" or "syncing" or "recovery" or "relocate" or "queued")
-            return Tone.Busy;
-        if (value is "ok" or "active" or "online" or "available" or "up" or "started" or "health_ok" or "enabled" or "in" or "true" or "yes" or "1" or "✓" or "connected" or "healthy" or "new")
-            return Tone.Ok;
-        return Tone.Neutral;
+            value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused" or "expired"
+                or "notfound" or "invalid" or "unknown" or "out" or "new" or "changed" or "deleted" or "maintenance mode")
+            return StatusLevel.Warning;
+        if (value is "starting" or "stopping" or "deleting" or "migrate" or "migrating" or "relocate" or "recovery"
+            or "queued" or "syncing" or "activating" or "deactivating" or "reloading")
+            return StatusLevel.Busy;
+        if (value.StartsWith("up:", StringComparison.Ordinal) || value is "ok" or "running" or "active" or "online" or "available" or "up" or "started" or "health_ok"
+            or "enabled" or "in" or "true" or "yes" or "1" or "connected" or "established" or "healthy" or "passed")
+            return StatusLevel.Good;
+        return StatusLevel.Neutral;
     }
 
-    public static Color ColorOf(Tone tone)
+    /// <summary>화면 이름 — 모르는 말은 그대로 보인다.</summary>
+    public static string NameOf(string text)
     {
-        return tone switch
-        {
-            Tone.Ok => Color.Parse("#4EC9B0"),
-            Tone.Warn => Color.Parse("#DCDCAA"),
-            Tone.Error => Color.Parse("#F48771"),
-            Tone.Busy => Color.Parse("#3794FF"),
-            _ => Color.Parse("#A0A0A0")
-        };
+        var key = "Tables_State_" + text.Trim().TrimEnd('!').ToLowerInvariant().Replace(' ', '_');
+        return L.Has(key) ? L.T(key) : text.Length == 0 ? text : StatusNames.Resource(text);
     }
 
-    public static Tone ToneOf(StatusLevel level)
+    public static IBrush BrushOf(StatusLevel level)
     {
-        return level switch
-        {
-            StatusLevel.Good => Tone.Ok,
-            StatusLevel.Busy => Tone.Busy,
-            StatusLevel.Warning => Tone.Warn,
-            StatusLevel.Error => Tone.Error,
-            _ => Tone.Neutral
-        };
+        return Brushes[(int)level];
     }
 
-    public static Border Create(string text, bool full = false, Tone? tone = null)
+    public static Border Create(string text, StatusLevel level, bool full = false)
     {
-        var color = ColorOf(tone ?? Classify(text));
+        var brush = (ISolidColorBrush)BrushOf(level);
         // "ERROR: 긴 설명" 은 칩에 앞말만(전문은 상세 시트)
         var colon = text.IndexOf(':');
         var shown = full ? text
@@ -75,8 +65,8 @@ public static class StatusChip
             : text;
         return new Border
         {
-            Background = new SolidColorBrush(color, 0.16),
-            BorderBrush = new SolidColorBrush(color, 0.45),
+            Background = new SolidColorBrush(brush.Color, 0.16),
+            BorderBrush = new SolidColorBrush(brush.Color, 0.45),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 2),
@@ -84,7 +74,7 @@ public static class StatusChip
             HorizontalAlignment = HorizontalAlignment.Right,
             Child = new TextBlock
             {
-                Text = shown, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(color),
+                Text = shown, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = brush,
                 TextWrapping = full ? TextWrapping.Wrap : TextWrapping.NoWrap
             }
         };

@@ -2,6 +2,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Datacenter;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Node.Tabs;
@@ -10,8 +11,7 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Node;
 
 /// <summary>
-///     노드 탐색 화면을 만든다. Proxmox 웹 UI 의 노드 화면 순서를 따르며,
-///     설정 탭(노트·DNS·시간)은 게스트 옵션과 같은 '한 줄씩 보고 고치기' 화면을 쓴다.
+///     노드 탐색 화면을 만든다. 설정 탭(노트·DNS·시간)은 게스트 옵션과 같은 '한 줄씩 보고 고치기' 화면을 쓴다.
 /// </summary>
 public static class NodeNavigator
 {
@@ -52,74 +52,86 @@ public static class NodeNavigator
         new GuestOption { Key = "timezone", LabelKey = "NodeTime_Timezone", Kind = OptionKind.Text }
     ]);
 
-    public static NavWindow Create(ProxmoxApiClient api, string node, PermissionsInfo permissions,
-        string? initialTabId = null)
+    public static NavWindow Create(ServerSession session, string node, string? initialTabId = null)
     {
         return new NavWindow(
             Loc.T("NodeWindow_Title", node),
             Loc.T("NodeWindow_Title", node),
             "IconServer",
-            Tabs(api, node, permissions),
-            initialTabId);
+            Tabs(session, node, session.Permissions),
+            initialTabId, "node") { Target = node };
     }
 
     /// <summary>
     ///     노드 탭 목록(권한에 맞는 것만). 탐색 창과 검증 등록(<see cref="NodeModule" />)이 같이 쓴다.
     /// </summary>
-    public static NavTabList Tabs(ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    public static NavTabList Tabs(ServerSession session, string node, PermissionsInfo permissions)
     {
-        // 웹 UI 노드 메뉴 순서: 요약·메모·셸 → 시스템(네트워크…시스템 로그) → 업데이트·방화벽·디스크 → 복제·작업·구독
+        // 조회는 Sys.Audit, 바꾸기는 서버가 Sys.Modify 로 다시 확인한다(업데이트 목록은 조회부터 Sys.Modify)
         var tabs = new NavTabList();
-        AddSystem(tabs, api, node, permissions);
-        AddServices(tabs, api, node, permissions);
+        AddStatus(tabs, session, node, permissions);
+        AddSystem(tabs, session.Api, node, permissions);
+        AddNetwork(tabs, session.Api, node, permissions);
+        AddStorage(tabs, session.Api, node, permissions);
         return tabs;
     }
 
-    /// <summary>요약·메모·셸·네트워크·인증서·DNS·hosts·옵션·시간·서비스·시스템 로그.</summary>
-    private static void AddSystem(NavTabList tabs, ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    private static void AddStatus(NavTabList tabs, ServerSession session, string node, PermissionsInfo permissions)
     {
-        // 조회는 Sys.Audit, 바꾸기는 서버가 Sys.Modify 로 다시 확인한다(업데이트 목록은 조회부터 Sys.Modify)
+        var api = session.Api;
         var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupStatus";
         tabs.Add("summary", "GuestTab_Summary", "IconList", audit,
             () => new NodeSummaryTab(api, node,
                 [..NodePowerActions.Create(api, node, permissions), ..ReportAction(api, node, audit)]));
         tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => CreateSectionTab(api, node, Notes));
-        tabs.Add("shell", "NodeTab_Shell", "IconTerminal", permissions.CanSysConsole, () => new NodeShellTab(api, node));
-        tabs.Add("network", "NodeTab_Network", "IconSwitch", audit,
-            () => NodeTables.Network(api, node, permissions.CanSysModify));
-        tabs.Add("certificates", "NodeTab_Certificates", "IconShield", audit,
-            () => NodeTables.Certificates(api, node, permissions.CanSysModify));
-        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => CreateSectionTab(api, node, Dns));
-        tabs.Add("hosts", "NodeTab_Hosts", "IconList", audit,
-            () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
-        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
-        tabs.Add("time", "NodeTab_Time", "IconRotate", audit, () => CreateSectionTab(api, node, Time));
-        tabs.Add("services", "NodeTab_Services", "IconSettings", audit,
-            () => NodeServices.Create(api, node, permissions.CanSysModify));
-        tabs.Add("syslog", "NodeTab_Syslog", "IconList", audit, () => new SyslogTab(api, node));
+        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session, node));
+        tabs.Add("syslog", "NodeTab_Syslog", "IconFile", audit, () => new LogTab(
+            () => api.GetNodeSyslogAsync(node, 500), "SyslogTab_Hint", $"syslog-{node}", TimeSpan.FromSeconds(5)));
     }
 
-    /// <summary>업데이트·방화벽·디스크·Ceph·SDN·복제·작업·구독.</summary>
-    private static void AddServices(NavTabList tabs, ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    private static void AddSystem(NavTabList tabs, ProxmoxApiClient api, string node, PermissionsInfo permissions)
     {
         var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupSystem";
+        tabs.Add("shell", "NodeTab_Shell", "IconTerminal", permissions.CanSysConsole, () => new NodeShellTab(api, node));
+        tabs.Add("services", "NodeTab_Services", "IconPlay", audit,
+            () => NodeServices.Create(api, node, permissions.CanSysModify));
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", permissions.CanSysModify,
             () => UpdateTabs.Create(api, node, permissions.CanSysConsole));
-        tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
-            () => FirewallTabs.ForNode(api, node, permissions.CanSysModify));
-        tabs.Add("disks", "NodeTab_Disks", "IconDatabase", audit,
-            () => DiskTabs.Create(api, node, permissions.CanSysModify));
-        tabs.Add("ceph", "DcTab_Ceph", "IconDatabase", audit,
-            () => CephGate.Wrap(api, node, () => api.Ceph.StatusJsonAsync(node),
-                () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify, permissions.CanSysConsole))));
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => NodeSdnTab.Create(api, node),
-            api.Sdn.Feature(nameof(SdnApi.ZoneBridgesAsync)));
-        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, node));
-        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TasksTab(
-            async () => await api.GetNodeTasksAsync(node),
-            "NodeTasks_Hint", "NodeTasks_Empty", api));
+        tabs.Add("time", "NodeTab_Time", "IconRotate", audit, () => CreateSectionTab(api, node, Time));
+        tabs.Add("certificates", "NodeTab_Certificates", "IconIdCard", audit,
+            () => NodeTables.Certificates(api, node, permissions.CanSysModify));
+        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
         tabs.Add("subscription", "NodeTab_Subscription", "IconCheck", audit,
             () => NodeSystemTabs.Subscription(api, node, permissions.CanSysModify));
+    }
+
+    private static void AddNetwork(NavTabList tabs, ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    {
+        var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupNetwork";
+        tabs.Add("network", "NodeTab_Network", "IconSwitch", audit,
+            () => NodeTables.Network(api, node, permissions.CanSysModify));
+        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => CreateSectionTab(api, node, Dns));
+        tabs.Add("hosts", "NodeTab_Hosts", "IconLink", audit,
+            () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
+        tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
+            () => FirewallTabs.ForNode(api, node, permissions.CanSysModify));
+        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => NodeSdnTab.Create(api, node),
+            api.Sdn.Feature(nameof(SdnApi.ZoneBridgesAsync)));
+    }
+
+    private static void AddStorage(NavTabList tabs, ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    {
+        var audit = permissions.CanSysAudit;
+        tabs.GroupKey = "Tables_GroupNodeStorage";
+        tabs.Add("disks", "NodeTab_Disks", "IconDatabase", audit,
+            () => DiskTabs.Create(api, node, permissions.CanSysModify));
+        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit,
+            () => CephGate.Wrap(api, node, () => api.Ceph.StatusJsonAsync(node),
+                () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify, permissions.CanSysConsole))));
+        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, node));
     }
 
     /// <summary>시스템 보고서(pvereport) — 지원 문의용 긴 글. 모으는 데 수십 초 걸릴 수 있다.</summary>

@@ -40,6 +40,21 @@ public sealed partial class ProxmoxApiClient
             MapTask,
             ct);
     }
+    /// <summary>조건에 맞는 노드 작업(최근 것부터)과, 서버에 있는 그런 작업의 전체 개수.</summary>
+    [Versioning.PveApi("GET", "/nodes/{node}/tasks")]
+    public async Task<(IReadOnlyList<PveTask> Tasks, int Total)> FindNodeTasksAsync(string node, TaskQuery query,
+        CancellationToken ct = default)
+    {
+        using var doc = await GetDocumentAsync($"nodes/{Escape(node)}/tasks?{query.ToQueryString()}", ct)
+            .ConfigureAwait(false);
+        var data = DataElement(doc);
+        IReadOnlyList<PveTask> tasks = data.ValueKind == JsonValueKind.Array
+            ? data.Deserialize<List<TaskDto>>(JsonOptions)!.Select(MapTask).ToList()
+            : [];
+        return (tasks, doc.RootElement.TryGetProperty("total", out var total) && int.TryParse(ToText(total), out var count)
+            ? count
+            : tasks.Count);
+    }
     /// <summary>
     ///     Gets the current status of one task by UPID
     ///     (GET /nodes/{node}/tasks/{upid}/status). The node is parsed from the UPID.

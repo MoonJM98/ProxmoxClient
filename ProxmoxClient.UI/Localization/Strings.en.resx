@@ -528,9 +528,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="TaskType_qmsuspend" xml:space="preserve">
     <value>VM hibernate</value>
   </data>
-  <data name="TaskType_qmtemplate" xml:space="preserve">
-    <value>VM convert to template</value>
-  </data>
   <data name="TaskType_resize" xml:space="preserve">
     <value>Resize disk</value>
   </data>

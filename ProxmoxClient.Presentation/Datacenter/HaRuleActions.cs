@@ -17,12 +17,12 @@ internal static class HaRuleActions
     [
         new() { Key = "rule", HeaderKey = "Table_Name", Width = 130 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 130 },
-        new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 0 },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 150 },
+        new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 0, Mobile = MobileColumn.Summary },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 150, Mobile = MobileColumn.Summary },
         new() { Key = "affinity", HeaderKey = "DcHaRules_Affinity", Width = 80 },
         new() { Key = "strict", HeaderKey = "DcHaRules_Strict", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 150 }
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 150, Mobile = MobileColumn.Summary }
     ];
 
     public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)

@@ -16,12 +16,12 @@ internal static partial class RealmSyncJobs
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 130 },
-        new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110 },
-        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120 },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
+        new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110, Mobile = MobileColumn.Title },
+        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
         new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 80 },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly (string, string)[] Scopes =

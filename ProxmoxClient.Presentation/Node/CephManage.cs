@@ -139,7 +139,7 @@ internal static class CephManage
                     }
                 }
             ]
-            : extra);
+            : extra) { IsLive = true };
     }
 
     /// <summary>

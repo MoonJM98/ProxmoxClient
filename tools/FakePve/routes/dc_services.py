@@ -1,5 +1,6 @@
 # 데이터센터 "서비스" 화면(HA·SDN·ACME·방화벽·지표·매핑·알림·클러스터 설정, 게스트 방화벽)의 예시 응답.
 # route, STATE 는 fake_pve.py 가 넣어 준다. 값은 PVE 9 의 응답 모양을 따른다(숫자는 정수, 불리언은 1/0).
+import time
 
 # PVE 9 는 SDN 영역을 type=network · network-type=zone 으로 준다(이름은 network) — 실제 PVE 9.2 로 확인.
 # ?type=sdn 은 빈 목록이다(PVE 8 까지의 type=sdn·이름 sdn 모양은 더 이상 오지 않는다)
@@ -48,14 +49,21 @@ def ha_resources(m, query, body):
 
 @route('GET', r'/cluster/ha/status/current')
 def ha_status(m, query, body):
+    # 실서버 모양(pve-ha-manager Status.pm) — status 는 "노드 (상태, 시각)" 글, 서비스의 상태는 state 에도 있다.
+    # /__fake/set?ha_error=101 이면 그 게스트가 오류 상태다.
+    broken = STATE.STATE_FLAGS.get('ha_error', '')
+
+    def service(sid, node, state):
+        state = 'error' if sid.split(':')[1] == broken else state
+        return dict(id='service:' + sid, sid=sid, type='service', node=node, state=state, crm_state=state,
+                    request_state='started' if state != 'stopped' else 'stopped', status=f'{sid} ({node}, {state})')
+    now = time.strftime('%a %b %d %T %Y')
     return [
-        dict(id='quorum', type='quorum', node='', status='OK', quorate=1, request_state=''),
-        dict(id='master', type='master', node='pve1', status='active', request_state=''),
-        dict(id='lrm:pve1', type='lrm', node='pve1', status='active', request_state=''),
-        dict(id='lrm:pve2', type='lrm', node='pve2', status='active', request_state=''),
-        dict(id='service:vm:100', type='service', node='pve1', status='started', request_state='started'),
-        dict(id='service:ct:200', type='service', node='pve2', status='started', request_state='started'),
-        dict(id='service:vm:101', type='service', node='pve1', status='stopped', request_state='stopped'),
+        dict(id='quorum', type='quorum', node='pve1', status='OK', quorate=1),
+        dict(id='master', type='master', node='pve1', status=f'pve1 (active, {now})', timestamp=int(time.time())),
+        dict(id='lrm:pve1', type='lrm', node='pve1', status=f'pve1 (active, {now})', timestamp=int(time.time())),
+        dict(id='lrm:pve2', type='lrm', node='pve2', status=f'pve2 (idle, {now})', timestamp=int(time.time())),
+        service('vm:100', 'pve1', 'started'), service('ct:200', 'pve2', 'started'), service('vm:101', 'pve1', 'stopped'),
     ]
 
 

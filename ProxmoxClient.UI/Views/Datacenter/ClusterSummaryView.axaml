@@ -1,0 +1,171 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dc="using:ProxmoxClient.UI.Views.Datacenter"
+             xmlns:shared="using:ProxmoxClient.UI.Views.Shared"
+             xmlns:s="using:ProxmoxClient.UI.Services"
+             xmlns:m="using:ProxmoxClient.Core.Models"
+             xmlns:c="using:ProxmoxClient.UI.Converters"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             x:Class="ProxmoxClient.UI.Views.Datacenter.ClusterSummaryView"
+             x:DataType="dc:ClusterSummaryViewModel">
+    <Panel>
+        <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" />
+        <ScrollViewer>
+            <StackPanel x:Name="Body" Spacing="12">
+                <Border Classes="banner" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                </Border>
+
+                <StackPanel Spacing="12" IsVisible="{Binding IsLoaded}">
+                    <!-- 클러스터 이름 · 쿼럼 -->
+                    <WrapPanel ItemSpacing="14" LineSpacing="4">
+                        <TextBlock Classes="headline" Text="{Binding Name}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Ellipse Classes="dot" Fill="{Binding Quorum.Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
+                            <TextBlock Classes="subtle" Text="{Binding Quorum.Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <!-- 지금 볼 문제 -->
+                    <Border Classes="card" Padding="0" IsVisible="{Binding HasProblems}">
+                        <StackPanel Margin="0,12,0,4">
+                            <TextBlock Classes="FormSection" Margin="14,0,14,2" Text="{l:Tr Tables_Attention}" />
+                            <ItemsControl ItemsSource="{Binding Problems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="s:ClusterProblem">
+                                        <Button Classes="row" Padding="14,8"
+                                                Command="{Binding $parent[ItemsControl].((dc:ClusterSummaryViewModel)DataContext).OpenProblemCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Ellipse Classes="dot" Fill="{Binding Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
+                                                <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding Text}"
+                                                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                                      Data="{StaticResource IconChevronRight}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card" IsVisible="{Binding !HasProblems}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Ellipse Classes="dot" Fill="{x:Static c:Conv.OkBrush}" />
+                            <TextBlock Text="{l:Tr Tables_NoProblems}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 합계 -->
+                    <ItemsControl ItemsSource="{Binding Tiles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <shared:TilePanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="dc:SummaryTile">
+                                <Border Classes="card">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="subtle" Text="{Binding Label}" />
+                                        <TextBlock Classes="headline" Text="{Binding Value}" />
+                                        <ProgressBar Classes="usage" Margin="0,2" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
+                                                     Foreground="{Binding Percent, Converter={x:Static c:Conv.UsageBrush}}" />
+                                        <TextBlock Classes="subtle" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 노드 -->
+                    <Border Classes="card" Padding="0">
+                        <StackPanel Margin="0,12,0,4">
+                            <TextBlock Classes="FormSection" Margin="14,0,14,2" Text="{l:Tr Table_Node}" />
+                            <ItemsControl ItemsSource="{Binding Nodes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="m:PveNode">
+                                        <Button Classes="row" Padding="14,10"
+                                                Command="{Binding $parent[ItemsControl].((dc:ClusterSummaryViewModel)DataContext).OpenNodeCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+                                                <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
+                                                <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding Node}" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
+                                                           Text="{Binding UptimeSeconds, Converter={x:Static c:Conv.Uptime}}"
+                                                           IsVisible="{Binding IsOnline}" />
+                                                <TextBlock Grid.Column="2" Foreground="{x:Static c:Conv.ErrorBrush}" VerticalAlignment="Center"
+                                                           Text="{Binding Status, Converter={x:Static c:Conv.StatusName}}"
+                                                           IsVisible="{Binding !IsOnline}" />
+                                                <Path Grid.Column="3" Classes="icon" Width="14" Height="14" Opacity="0.5" Margin="10,0,0,0"
+                                                      Data="{StaticResource IconChevronRight}" />
+                                                <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,6,0,0"
+                                                      ColumnDefinitions="*,*" ColumnSpacing="20" IsVisible="{Binding IsOnline}">
+                                                    <StackPanel Spacing="4">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Classes="subtle" Text="CPU" />
+                                                            <TextBlock Grid.Column="1" Classes="subtle"
+                                                                       Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                                                        </Grid>
+                                                        <ProgressBar Classes="usage" Value="{Binding CpuUsagePercent}"
+                                                                     Foreground="{Binding CpuUsagePercent, Converter={x:Static c:Conv.UsageBrush}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Spacing="4">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Classes="subtle" Text="{l:Tr Common_Memory}" />
+                                                            <TextBlock Grid.Column="1" Classes="subtle"
+                                                                       Text="{Binding MemPercent, Converter={x:Static c:Conv.Percent}}" />
+                                                        </Grid>
+                                                        <ProgressBar Classes="usage" Value="{Binding MemPercent}"
+                                                                     Foreground="{Binding MemPercent, Converter={x:Static c:Conv.UsageBrush}}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- HA · Ceph(쓰는 클러스터만) -->
+                    <shared:TilePanel MinTileWidth="280">
+                        <Border Classes="card" Padding="0" IsVisible="{Binding Ha, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Button Classes="row" Command="{Binding OpenTabCommand}" CommandParameter="ha">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="FormSection" Margin="0,0,0,2" Text="HA" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Classes="dot" Fill="{Binding Ha.Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
+                                            <TextBlock Text="{Binding Ha.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Classes="subtle" Text="{Binding Ha.Detail}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Path Grid.Column="1" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                          Data="{StaticResource IconChevronRight}" />
+                                </Grid>
+                            </Button>
+                        </Border>
+                        <Border Classes="card" Padding="0" IsVisible="{Binding Ceph, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Button Classes="row" Command="{Binding OpenTabCommand}" CommandParameter="ceph">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="FormSection" Margin="0,0,0,2" Text="Ceph" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Classes="dot" Fill="{Binding Ceph.Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
+                                            <TextBlock Text="{Binding Ceph.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Classes="subtle" Text="{Binding Ceph.Detail}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Path Grid.Column="1" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                          Data="{StaticResource IconChevronRight}" />
+                                </Grid>
+                            </Button>
+                        </Border>
+                    </shared:TilePanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

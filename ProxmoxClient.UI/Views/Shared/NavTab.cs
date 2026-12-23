@@ -14,6 +14,9 @@ public sealed class NavTab
     /// <summary>Icons.xaml 의 Geometry 키.</summary>
     public required string IconKey { get; init; }
 
+    /// <summary>묶음 이름 리소스 키 — 앞 탭과 다르면 목록에 묶음 제목이 붙는다. 없으면 제목 없이 이어진다.</summary>
+    public string? GroupKey { get; init; }
+
     /// <summary>처음 고를 때 한 번만 부른다. 이후에는 만든 내용을 다시 쓴다.</summary>
     public required Func<Control> Create { get; init; }
 

@@ -528,9 +528,6 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   <data name="TaskType_qmsuspend" xml:space="preserve">
     <value>VM 최대 절전</value>
   </data>
-  <data name="TaskType_qmtemplate" xml:space="preserve">
-    <value>VM 템플릿 변환</value>
-  </data>
   <data name="TaskType_resize" xml:space="preserve">
     <value>디스크 크기 변경</value>
   </data>

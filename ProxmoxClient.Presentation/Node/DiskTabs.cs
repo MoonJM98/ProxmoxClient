@@ -16,10 +16,10 @@ internal static class DiskTabs
     [
         new() { Key = "devpath", HeaderKey = "Table_Device", Width = 110 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 60 },
-        new() { Key = "used", HeaderKey = "Table_Usage", Width = 110 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes },
+        new() { Key = "used", HeaderKey = "Table_Usage", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "gpt", HeaderKey = "Table_Gpt", Width = 50, Format = TableFormats.Flag },
-        new() { Key = "model", HeaderKey = "Table_Model", Width = 0 },
+        new() { Key = "model", HeaderKey = "Table_Model", Width = 0, Mobile = MobileColumn.Summary },
         new() { Key = "serial", HeaderKey = "Table_Serial", Width = 150 },
         new() { Key = "health", HeaderKey = "Table_Health", Width = 80 },
         new() { Key = "wearout", HeaderKey = "Table_Wearout", Width = 70 }
@@ -63,12 +63,12 @@ internal static class DiskTabs
     private static readonly IReadOnlyList<TableColumn> SmartColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 50 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "value", HeaderKey = "NodeDisks_SmartValue", Width = 70 },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 0, Mobile = MobileColumn.Title },
+        new() { Key = "value", HeaderKey = "NodeDisks_SmartValue", Width = 70, Mobile = MobileColumn.Summary },
         new() { Key = "worst", HeaderKey = "NodeDisks_SmartWorst", Width = 70 },
         new() { Key = "threshold", HeaderKey = "NodeDisks_SmartThreshold", Width = 70 },
-        new() { Key = "raw", HeaderKey = "NodeDisks_SmartRaw", Width = 140 },
-        new() { Key = "fail", HeaderKey = "NodeDisks_SmartFail", Width = 80 }
+        new() { Key = "raw", HeaderKey = "NodeDisks_SmartRaw", Width = 140, Mobile = MobileColumn.Summary },
+        new() { Key = "fail", HeaderKey = "NodeDisks_SmartFail", Width = 80, Mobile = MobileColumn.Status }
     ];
 
     private static readonly IReadOnlyList<(string, string)> RaidLevels =
@@ -115,7 +115,7 @@ internal static class DiskTabs
             new TableAction
             {
                 LabelKey = "NodeDisks_InitGpt", IconKey = "IconPlus", NeedsSelection = true,
-                Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"]),
+                Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Disks.InitGptAsync(node, row!["devpath"]), "NodeDisks_InitGptDone")
             },
@@ -125,7 +125,7 @@ internal static class DiskTabs
                 Run = (row, owner) =>
                 {
                     var device = row!["devpath"];
-                    return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_WipeTitle", device),
+                    return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_WipeTitle", device, node),
                         [TypeToConfirmField()],
                         _ => api.Disks.WipeAsync(node, device),
                         "NodeDisks_WipeDone", TypedMatches(device));
@@ -169,7 +169,7 @@ internal static class DiskTabs
                     var name = Value(row!, nameKey);
                     if (kind == "directory") name = name.TrimEnd('/').Split('/')[^1];
 
-                    return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_DeleteTitle", name),
+                    return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_DeleteTitle", name, node),
                     [
                         new FormField
                         {
@@ -236,7 +236,8 @@ internal static class DiskTabs
             Key = "add_storage", LabelKey = "NodeDisks_AddStorage", Kind = FormFieldKind.Bool, Initial = "1"
         });
 
-        return await SubmitTaskAsync(api, owner, UiText.T("NodeDisks_CreateTitle", UiText.T(KindLabelKey(kind))), fields,
+        return await SubmitTaskAsync(api, owner,
+            UiText.T("NodeDisks_CreateTitle", UiText.T(KindLabelKey(kind)), node), fields,
             values => api.Disks.CreateStorageAsync(node, kind, NonEmpty(values)), "NodeDisks_Created");
     }
 

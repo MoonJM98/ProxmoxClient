@@ -288,13 +288,10 @@ internal static class FirewallTabs
     }
 
     /// <summary>방화벽이 남긴 최근 기록(읽기 전용).</summary>
-    private static TextEditTab Log(ProxmoxApiClient api, FirewallScope scope)
+    private static LogTab Log(ProxmoxApiClient api, FirewallScope scope)
     {
-        return new TextEditTab(async () =>
-        {
-            var lines = await api.Firewall.LogAsync(scope);
-            return (string.Join('\n', lines.Select(l => Value(l, "t"))), string.Empty);
-        }, null, "DcFirewall_LogHint");
+        return new LogTab(async () => (await api.Firewall.LogAsync(scope)).Select(line => Value(line, "t")).ToList(),
+            "DcFirewall_LogHint", scope.BasePath.Replace('/', '-'));
     }
 
     private static IReadOnlyList<TableAction> GroupActions(ProxmoxApiClient api, bool canEdit)

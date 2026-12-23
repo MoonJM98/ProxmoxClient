@@ -49,7 +49,7 @@ public static class ConsoleLauncher
         var chosen = ways[0];
         if (ways.Count > 1)
         {
-            var sheet = new RowDetailSheet(L.T("Con_ChooseTitle"), null, null, [], [], ways);
+            var sheet = new RowDetailSheet(L.T("Con_ChooseTitle"), null, StatusLevel.Neutral, [], [], ways);
             await AppServices.Dialogs.ShowSheetAsync(sheet);
             chosen = sheet.Chosen;
         }

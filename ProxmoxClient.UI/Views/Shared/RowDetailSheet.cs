@@ -20,7 +20,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 
     private readonly Grid _layout;
 
-    public RowDetailSheet(string title, string? status, StatusChip.Tone? tone, IReadOnlyList<(string Label, string Value)> fields,
+    public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
         IReadOnlyList<(string Key, string Value)> extra, IReadOnlyList<SheetAction> actions)
     {
         var handle = new Border
@@ -32,7 +32,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         if (!string.IsNullOrEmpty(status))
         {
-            var chip = StatusChip.Create(status, full: status.Length <= 40, tone: tone);
+            var chip = StatusChip.Create(status, level, full: status.Length <= 40);
             chip.Margin = new Thickness(10, 0, 0, 0);
             chip.MaxWidth = 200;
             DockPanel.SetDock(chip, Dock.Right);

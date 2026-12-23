@@ -31,18 +31,18 @@ public static class StorageTabs
     [
         new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0 },
         new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
-        new() { Key = "ctime", HeaderKey = "BackupList_Created", Width = 140, Format = TableFormats.EpochDate },
+        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
+        new() { Key = "ctime", HeaderKey = "BackupList_Created", Width = 140, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
         new() { Key = "protected", HeaderKey = "BackupList_Protected", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160 }
+        new() { Key = "notes", HeaderKey = "Table_Comment", Width = 160, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> DiskColumns =
     [
         new() { Key = "volid", HeaderKey = "BackupList_File", Width = 0 },
-        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70 },
-        new() { Key = "format", HeaderKey = "StorageContent_Format", Width = 80 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes }
+        new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70, Mobile = MobileColumn.Summary },
+        new() { Key = "format", HeaderKey = "StorageContent_Format", Width = 80, Mobile = MobileColumn.Summary },
+        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly (string Key, string LabelKey, Func<string, string>? Format)[] StatusFields =

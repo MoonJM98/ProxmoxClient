@@ -56,7 +56,7 @@ public sealed partial class ConsolePage
     {
         if (!_settings.TouchGuideShown) await ConsoleMemory.SaveAsync(s => s with { TouchGuideShown = true });
 
-        await AppServices.Dialogs.ShowSheetAsync(new RowDetailSheet(L.T("Con_Guide"), null, null,
+        await AppServices.Dialogs.ShowSheetAsync(new RowDetailSheet(L.T("Con_Guide"), null, StatusLevel.Neutral,
         [
             (L.T("Con_GuideMenu"), L.T("Con_GuideMenuDo")),
             (L.T("Con_GuideTap"), L.T("Con_GuideTapDo")),

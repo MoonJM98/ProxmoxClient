@@ -26,7 +26,7 @@ internal static class ClusterModule
             SearchTab.Create(ctx.Api, null,
                 ClusterBulkActions.Create(ctx.Api, ctx.Permissions.CanPowerMgmt, ctx.Permissions.CanMigrate))));
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList",
-            ctx => DatacenterTables.Summary(ctx.Api)));
+            ctx => new ClusterSummaryView(new ClusterSummaryViewModel(ctx.Session, _ => { }))));
         PreviewRegistry.Add(area, new PreviewTab("options", "GuestTab_Options", "IconSettings",
             ctx => DatacenterOptions.Create(ctx.Api)));
         PreviewRegistry.Add(area, new PreviewTab("storage", "DcTab_Storage", "IconDatabase",

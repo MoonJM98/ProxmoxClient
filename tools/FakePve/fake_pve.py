@@ -37,6 +37,9 @@ STATE_FLAGS={}
 class Status(tuple):
     """경로 처리기가 오류 상태로 답할 때: return STATE.Status(403, None)"""
     def __new__(cls, code, data=None): return tuple.__new__(cls, (code, data))
+class Page(list):
+    """목록 일부 — 실서버처럼 응답에 전체 개수(total)를 함께 준다"""
+    def __init__(self, items, total): super().__init__(items); self.total=total
 # 경로 처리기가 raise STATE.PveError(500, '...') 하면 실서버처럼 {"data":null,"message":...} 로 거절한다(digest 불일치 등)
 class PveError(Exception):
     def __init__(self, code, message): super().__init__(message); self.code=code; self.message=message
@@ -55,7 +58,8 @@ class H(BaseHTTPRequestHandler):
         return False
     def log_message(self, fmt, *a): sys.stderr.write("REQ %.3f %s\n"%(time.time()%1000, fmt%a))
     def send(self, data, code=200):
-        b=json.dumps({'data':data}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
+        total={'total':data.total} if isinstance(data, Page) else {}
+        b=json.dumps({'data':data, **total}).encode(); self.send_response(code); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
     def send_error_json(self, code, message):
         b=json.dumps({'data':None,'message':message}).encode(); self.send_response(code, message.strip()); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)
     def expired(self, path):

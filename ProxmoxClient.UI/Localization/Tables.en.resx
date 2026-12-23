@@ -1,0 +1,475 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Tables_LogFind" xml:space="preserve">
+    <value>Find in log</value>
+  </data>
+  <data name="Tables_FindNone" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="Tables_FindPrevious" xml:space="preserve">
+    <value>Previous match</value>
+  </data>
+  <data name="Tables_FindNext" xml:space="preserve">
+    <value>Next match</value>
+  </data>
+  <data name="Tables_LogToEnd" xml:space="preserve">
+    <value>Go to end</value>
+  </data>
+  <data name="Tables_CopyLine" xml:space="preserve">
+    <value>Copy line</value>
+  </data>
+  <data name="Tables_SaveFile" xml:space="preserve">
+    <value>Save to file</value>
+  </data>
+  <data name="Tables_FileSaved" xml:space="preserve">
+    <value>Saved to file</value>
+  </data>
+  <data name="Tables_FileSaveFailed" xml:space="preserve">
+    <value>Could not save the file: {0}</value>
+  </data>
+  <data name="Tables_StopTask" xml:space="preserve">
+    <value>Stop task</value>
+  </data>
+  <data name="Tables_StopTaskConfirm" xml:space="preserve">
+    <value>Stop the task '{0}' now? Work in progress is interrupted.</value>
+  </data>
+  <data name="Tables_Standalone" xml:space="preserve">
+    <value>Standalone server</value>
+  </data>
+  <data name="Tables_Quorate" xml:space="preserve">
+    <value>Quorum OK</value>
+  </data>
+  <data name="Tables_NoQuorum" xml:space="preserve">
+    <value>No quorum</value>
+  </data>
+  <data name="Tables_Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Tables_NoProblems" xml:space="preserve">
+    <value>Nothing needs attention</value>
+  </data>
+  <data name="Tables_ProblemNoQuorum" xml:space="preserve">
+    <value>No quorum: settings are read-only and guests cannot start</value>
+  </data>
+  <data name="Tables_ProblemHa" xml:space="preserve">
+    <value>HA {0}: {1}</value>
+  </data>
+  <data name="Tables_ProblemNotBackedUp" xml:space="preserve">
+    <value>Guests not in any backup job: {0}</value>
+  </data>
+  <data name="Tables_TileRunning" xml:space="preserve">
+    <value>{0} running</value>
+  </data>
+  <data name="Tables_TileStopped" xml:space="preserve">
+    <value>Stopped {0} · Templates {1}</value>
+  </data>
+  <data name="Tables_TileCores" xml:space="preserve">
+    <value>{0} cores</value>
+  </data>
+  <data name="Tables_StateOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Tables_StateProblem" xml:space="preserve">
+    <value>Problem</value>
+  </data>
+  <data name="Tables_HaDetail" xml:space="preserve">
+    <value>Guests managed: {0} · Master {1}</value>
+  </data>
+  <data name="Tables_CephDetail" xml:space="preserve">
+    <value>OSD {0}/{1} up · {2} used</value>
+  </data>
+  <data name="Tables_CephOut" xml:space="preserve">
+    <value>OSDs out: {0}</value>
+  </data>
+  <data name="Tables_CephRaw" xml:space="preserve">
+    <value>View raw data</value>
+  </data>
+  <data name="Tables_CephNoWarnings" xml:space="preserve">
+    <value>No warnings.</value>
+  </data>
+  <data name="Tables_State_ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Tables_State_passed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="Tables_State_health_ok" xml:space="preserve">
+    <value>Healthy</value>
+  </data>
+  <data name="Tables_State_health_warn" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Tables_State_health_err" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Tables_State_error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Tables_State_failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Tables_State_active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Tables_State_inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="Tables_State_idle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="Tables_State_started" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Tables_State_up" xml:space="preserve">
+    <value>Up</value>
+  </data>
+  <data name="Tables_State_down" xml:space="preserve">
+    <value>Down</value>
+  </data>
+  <data name="Tables_State_out" xml:space="preserve">
+    <value>Out</value>
+  </data>
+  <data name="Tables_State_enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Tables_State_disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="Tables_State_ignored" xml:space="preserve">
+    <value>Ignored</value>
+  </data>
+  <data name="Tables_State_starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="Tables_State_stopping" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="Tables_State_deleting" xml:space="preserve">
+    <value>Deleting</value>
+  </data>
+  <data name="Tables_State_activating" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="Tables_State_deactivating" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="Tables_State_reloading" xml:space="preserve">
+    <value>Reloading</value>
+  </data>
+  <data name="Tables_State_queued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="Tables_State_migrate" xml:space="preserve">
+    <value>Migrating</value>
+  </data>
+  <data name="Tables_State_relocate" xml:space="preserve">
+    <value>Relocating</value>
+  </data>
+  <data name="Tables_State_fence" xml:space="preserve">
+    <value>Fencing</value>
+  </data>
+  <data name="Tables_State_freeze" xml:space="preserve">
+    <value>Frozen</value>
+  </data>
+  <data name="Tables_State_recovery" xml:space="preserve">
+    <value>Recovering</value>
+  </data>
+  <data name="Tables_State_maintenance_mode" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="Tables_State_syncing" xml:space="preserve">
+    <value>Syncing</value>
+  </data>
+  <data name="Tables_State_degraded" xml:space="preserve">
+    <value>Degraded</value>
+  </data>
+  <data name="Tables_State_faulted" xml:space="preserve">
+    <value>Faulted</value>
+  </data>
+  <data name="Tables_State_unavail" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Tables_State_pending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Tables_State_new" xml:space="preserve">
+    <value>New (not applied)</value>
+  </data>
+  <data name="Tables_State_changed" xml:space="preserve">
+    <value>Changed (not applied)</value>
+  </data>
+  <data name="Tables_State_deleted" xml:space="preserve">
+    <value>Deleted (not applied)</value>
+  </data>
+  <data name="Tables_State_established" xml:space="preserve">
+    <value>Established</value>
+  </data>
+  <data name="Tables_NoMatch" xml:space="preserve">
+    <value>No matching entries.</value>
+  </data>
+  <data name="Tables_CountOfTotal" xml:space="preserve">
+    <value>Latest {0} of {1}</value>
+  </data>
+  <data name="Tables_CopyValue" xml:space="preserve">
+    <value>Copy value</value>
+  </data>
+  <data name="Tables_CopyRow" xml:space="preserve">
+    <value>Copy row</value>
+  </data>
+  <data name="Tables_TasksHint" xml:space="preserve">
+    <value>Double-click a task to open its log.</value>
+  </data>
+  <data name="Tables_TasksHint_Mobile" xml:space="preserve">
+    <value>Tap to open the log, press and hold for all details.</value>
+  </data>
+  <data name="Tables_TasksFailed" xml:space="preserve">
+    <value>Failed/warning</value>
+  </data>
+  <data name="Tables_TasksMissing" xml:space="preserve">
+    <value>Could not read the tasks of {0} (offline or not responding).</value>
+  </data>
+  <data name="Tables_TypeAll" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="Tables_PeriodAll" xml:space="preserve">
+    <value>Any time</value>
+  </data>
+  <data name="Tables_PeriodDay" xml:space="preserve">
+    <value>Last 24 hours</value>
+  </data>
+  <data name="Tables_PeriodWeek" xml:space="preserve">
+    <value>Last 7 days</value>
+  </data>
+  <data name="Tables_PeriodMonth" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="Tables_PeriodPick" xml:space="preserve">
+    <value>Pick dates</value>
+  </data>
+  <data name="Tables_PeriodFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Tables_PeriodTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="Tables_Conditions" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Tables_ClearConditions" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="Tables_Elapsed" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="TaskType_acmedeactivate" xml:space="preserve">
+    <value>ACME account deactivate</value>
+  </data>
+  <data name="TaskType_acmenewcert" xml:space="preserve">
+    <value>Order certificate</value>
+  </data>
+  <data name="TaskType_acmerefresh" xml:space="preserve">
+    <value>ACME account refresh</value>
+  </data>
+  <data name="TaskType_acmeregister" xml:space="preserve">
+    <value>ACME account register</value>
+  </data>
+  <data name="TaskType_acmerenew" xml:space="preserve">
+    <value>Renew certificate</value>
+  </data>
+  <data name="TaskType_acmerevoke" xml:space="preserve">
+    <value>Revoke certificate</value>
+  </data>
+  <data name="TaskType_acmeupdate" xml:space="preserve">
+    <value>ACME account update</value>
+  </data>
+  <data name="TaskType_auth-realm-sync" xml:space="preserve">
+    <value>Realm sync</value>
+  </data>
+  <data name="TaskType_auth-realm-sync-test" xml:space="preserve">
+    <value>Realm sync preview</value>
+  </data>
+  <data name="TaskType_bulk-migrate" xml:space="preserve">
+    <value>Bulk migrate</value>
+  </data>
+  <data name="TaskType_bulk-shutdown" xml:space="preserve">
+    <value>Bulk shutdown</value>
+  </data>
+  <data name="TaskType_bulk-start" xml:space="preserve">
+    <value>Bulk start</value>
+  </data>
+  <data name="TaskType_bulk-suspend" xml:space="preserve">
+    <value>Bulk suspend</value>
+  </data>
+  <data name="TaskType_cephcreatemds" xml:space="preserve">
+    <value>Ceph MDS create</value>
+  </data>
+  <data name="TaskType_cephcreatemgr" xml:space="preserve">
+    <value>Ceph manager create</value>
+  </data>
+  <data name="TaskType_cephcreatemon" xml:space="preserve">
+    <value>Ceph monitor create</value>
+  </data>
+  <data name="TaskType_cephcreateosd" xml:space="preserve">
+    <value>Ceph OSD create</value>
+  </data>
+  <data name="TaskType_cephcreatepool" xml:space="preserve">
+    <value>Ceph pool create</value>
+  </data>
+  <data name="TaskType_cephdestroyfs" xml:space="preserve">
+    <value>CephFS destroy</value>
+  </data>
+  <data name="TaskType_cephdestroymds" xml:space="preserve">
+    <value>Ceph MDS destroy</value>
+  </data>
+  <data name="TaskType_cephdestroymgr" xml:space="preserve">
+    <value>Ceph manager destroy</value>
+  </data>
+  <data name="TaskType_cephdestroymon" xml:space="preserve">
+    <value>Ceph monitor destroy</value>
+  </data>
+  <data name="TaskType_cephdestroyosd" xml:space="preserve">
+    <value>Ceph OSD destroy</value>
+  </data>
+  <data name="TaskType_cephdestroypool" xml:space="preserve">
+    <value>Ceph pool destroy</value>
+  </data>
+  <data name="TaskType_cephfscreate" xml:space="preserve">
+    <value>CephFS create</value>
+  </data>
+  <data name="TaskType_cephsetflags" xml:space="preserve">
+    <value>Ceph flags change</value>
+  </data>
+  <data name="TaskType_cephsetpool" xml:space="preserve">
+    <value>Ceph pool edit</value>
+  </data>
+  <data name="TaskType_clustercreate" xml:space="preserve">
+    <value>Create cluster</value>
+  </data>
+  <data name="TaskType_clusterjoin" xml:space="preserve">
+    <value>Join cluster</value>
+  </data>
+  <data name="TaskType_dircreate" xml:space="preserve">
+    <value>Create directory storage</value>
+  </data>
+  <data name="TaskType_dirremove" xml:space="preserve">
+    <value>Remove directory</value>
+  </data>
+  <data name="TaskType_diskinit" xml:space="preserve">
+    <value>Initialize disk (GPT)</value>
+  </data>
+  <data name="TaskType_hamigrate" xml:space="preserve">
+    <value>HA migrate</value>
+  </data>
+  <data name="TaskType_hashutdown" xml:space="preserve">
+    <value>HA shutdown</value>
+  </data>
+  <data name="TaskType_hastart" xml:space="preserve">
+    <value>HA start</value>
+  </data>
+  <data name="TaskType_hastop" xml:space="preserve">
+    <value>HA stop</value>
+  </data>
+  <data name="TaskType_imgdel" xml:space="preserve">
+    <value>Delete disk image</value>
+  </data>
+  <data name="TaskType_lvmcreate" xml:space="preserve">
+    <value>Create LVM storage</value>
+  </data>
+  <data name="TaskType_lvmremove" xml:space="preserve">
+    <value>Remove LVM volume group</value>
+  </data>
+  <data name="TaskType_lvmthincreate" xml:space="preserve">
+    <value>Create LVM-Thin storage</value>
+  </data>
+  <data name="TaskType_lvmthinremove" xml:space="preserve">
+    <value>Remove LVM-Thin pool</value>
+  </data>
+  <data name="TaskType_migrateall" xml:space="preserve">
+    <value>Migrate all</value>
+  </data>
+  <data name="TaskType_nvmedisconnect" xml:space="preserve">
+    <value>NVMe-oF disconnect</value>
+  </data>
+  <data name="TaskType_pbs-download" xml:space="preserve">
+    <value>File restore download</value>
+  </data>
+  <data name="TaskType_pull_file" xml:space="preserve">
+    <value>CT pull file</value>
+  </data>
+  <data name="TaskType_push_file" xml:space="preserve">
+    <value>CT push file</value>
+  </data>
+  <data name="TaskType_qmpause" xml:space="preserve">
+    <value>VM pause</value>
+  </data>
+  <data name="TaskType_qmtemplate" xml:space="preserve">
+    <value>VM convert to template</value>
+  </data>
+  <data name="TaskType_reloadnetworkall" xml:space="preserve">
+    <value>Reload network on all nodes</value>
+  </data>
+  <data name="TaskType_spiceshell" xml:space="preserve">
+    <value>SPICE shell</value>
+  </data>
+  <data name="TaskType_suspendall" xml:space="preserve">
+    <value>Suspend all</value>
+  </data>
+  <data name="TaskType_unknownimgdel" xml:space="preserve">
+    <value>Delete image of unknown guest</value>
+  </data>
+  <data name="TaskType_vzclone" xml:space="preserve">
+    <value>CT clone</value>
+  </data>
+  <data name="TaskType_vzmount" xml:space="preserve">
+    <value>CT mount</value>
+  </data>
+  <data name="TaskType_vztemplate" xml:space="preserve">
+    <value>CT convert to template</value>
+  </data>
+  <data name="TaskType_vzumount" xml:space="preserve">
+    <value>CT unmount</value>
+  </data>
+  <data name="TaskType_wipedisk" xml:space="preserve">
+    <value>Wipe disk</value>
+  </data>
+  <data name="TaskType_zfscreate" xml:space="preserve">
+    <value>Create ZFS storage</value>
+  </data>
+  <data name="TaskType_zfsremove" xml:space="preserve">
+    <value>Remove ZFS pool</value>
+  </data>
+  <data name="Tables_GroupStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Tables_GroupResources" xml:space="preserve">
+    <value>Resources</value>
+  </data>
+  <data name="Tables_GroupStorage" xml:space="preserve">
+    <value>Storage and backup</value>
+  </data>
+  <data name="Tables_GroupNodeStorage" xml:space="preserve">
+    <value>Storage and replication</value>
+  </data>
+  <data name="Tables_GroupNetwork" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="Tables_GroupAccess" xml:space="preserve">
+    <value>Users and access</value>
+  </data>
+  <data name="Tables_GroupSystem" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Tables_ClearText" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="Tables_PreviousMonth" xml:space="preserve">
+    <value>Previous month</value>
+  </data>
+  <data name="Tables_NextMonth" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+</root>
