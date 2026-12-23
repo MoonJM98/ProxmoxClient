@@ -732,7 +732,7 @@ public static class TablesChecks
             c.Check("휴대폰 제목", "탭 이름과 노드 이름", $"{(c.Nav.CurrentPage as ContentPage)?.Header}",
                 (c.Nav.CurrentPage as ContentPage)?.Header as string == $"{L.T("NodeTab_Services")} · pve1");
 
-        Click(c, RowOf(c, r => r["name"] == "pveproxy")!);
+        Click(c, RowOf(c, r => r["name"] == "corosync")!);
         c.Pump(300);
         c.Shot("menu-service-actions");
         var canStart = WindowButton(c, "NodeServices_Start") is not null;
@@ -743,7 +743,7 @@ public static class TablesChecks
         AppServices.Dialogs.Current?.CancelCommand.Execute(null);
         c.Pump(300);
         c.Check("서비스 중지 확인", "켜진 서비스는 시작할 수 없고, 어느 노드의 서비스인지 묻는다", $"시작 {canStart} · '{question}'",
-            !canStart && question?.Contains("pve1") == true && question.Contains("pveproxy"));
+            !canStart && question?.Contains("pve1") == true && question.Contains("corosync"));
         await CloseTabAsync(c);
 
         if (c.Desktop)

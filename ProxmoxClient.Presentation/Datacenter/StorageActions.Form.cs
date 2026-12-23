@@ -26,7 +26,7 @@ internal static partial class StorageActions
         IReadOnlyList<FormField> fields, IReadOnlyDictionary<string, string> values)
     {
         var options = Value(config, "options");
-        var before = Settings(type, fields.Where(f => f.Kind != FormFieldKind.Section)
+        var before = Settings(type, fields.Where(f => f.IsInput)
             .ToDictionary(f => f.Key, f => f.Initial, StringComparer.Ordinal), options);
         return UpdateForm(Settings(type, values, options).Where(kv => Value(before, kv.Key) != kv.Value)
             .ToDictionary(StringComparer.Ordinal));

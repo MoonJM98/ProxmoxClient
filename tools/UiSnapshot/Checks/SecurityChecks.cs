@@ -121,7 +121,7 @@ public static class SecurityChecks
             },
             ("netbox", "Action_Edit", null), ("pve", "Action_Edit", "Sec_IpamBuiltIn"));
         await Rows("disks", () => OpenNodeAsync(c, "pve1", "NodeTab_Disks"),
-            ("/dev/sda", "NodeDisks_InitGpt", "Sec_DiskInUse"), ("/dev/sdb", "NodeDisks_InitGpt", null));
+            ("/dev/sda", "NodeDisks_InitGpt", "Nh_DiskInUse"), ("/dev/sdb", "NodeDisks_InitGpt", null));
     }
 
     /// <summary>고른 줄에 그 작업을 할 수 없는 까닭(할 수 있으면 null, 단추가 없으면 빈 글).</summary>

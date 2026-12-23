@@ -25,7 +25,11 @@ public sealed partial class ProxmoxApiClient
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetTableAsync(
         string relativePath, TimeSpan? timeout, CancellationToken ct = default)
     {
-        var data = await GetJsonAsync(relativePath, ct, timeout).ConfigureAwait(false);
+        return Rows(await GetJsonAsync(relativePath, ct, timeout).ConfigureAwait(false));
+    }
+
+    private static List<IReadOnlyDictionary<string, string>> Rows(in JsonElement data)
+    {
         if (data.ValueKind != JsonValueKind.Array) return [];
 
         var rows = new List<IReadOnlyDictionary<string, string>>(data.GetArrayLength());
@@ -127,17 +131,17 @@ public sealed partial class ProxmoxApiClient
     }
 
     /// <summary>
-    ///     응답 봉투에서 data 옆에 붙은 문자열 속성(GET {relativePath}) — 예: 노드 네트워크 목록의 "changes"
+    ///     목록과, 응답 봉투에서 data 옆에 붙은 속성 하나(GET {relativePath}) — 예: 노드 네트워크 목록의 "changes"
     ///     (적용 전 바뀐 내용의 diff). 없으면 빈 문자열.
     /// </summary>
-    public async Task<string> GetEnvelopeTextAsync(string relativePath, string attribute,
-        CancellationToken ct = default)
+    public async Task<(IReadOnlyList<IReadOnlyDictionary<string, string>> Rows, string Attribute)> GetTableWithAsync(
+        string relativePath, string attribute, CancellationToken ct = default)
     {
         using var doc = await GetDocumentAsync(relativePath, ct).ConfigureAwait(false);
         var root = doc.RootElement;
-        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(attribute, out var value)
+        return (Rows(DataElement(doc)), root.ValueKind == JsonValueKind.Object && root.TryGetProperty(attribute, out var value)
             ? ToText(value)
-            : string.Empty;
+            : string.Empty);
     }
 
     /// <summary>
@@ -147,9 +151,21 @@ public sealed partial class ProxmoxApiClient
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetLogTailAsync(
         string relativePath, int lines, CancellationToken ct = default)
     {
-        var total = await GetEnvelopeTextAsync($"{relativePath}?limit=1", "total", ct).ConfigureAwait(false);
+        var (_, total) = await GetTableWithAsync($"{relativePath}?limit=1", "total", ct).ConfigureAwait(false);
         var start = int.TryParse(total, out var count) ? Math.Max(0, count - lines) : 0;
         return await GetTableAsync($"{relativePath}?start={start}&limit={lines + 100}", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>로그의 일부(<paramref name="start" />(0부터)번째 줄에서 <paramref name="limit" /> 줄)와 전체 줄 수.</summary>
+    /// <param name="relativePath">조건(기간·서비스 등)이 있으면 ?부터 붙여 준다.</param>
+    public async Task<(IReadOnlyList<string> Lines, int Total)> GetLogPageAsync(
+        string relativePath, int start, int limit, CancellationToken ct = default)
+    {
+        var separator = relativePath.Contains('?') ? '&' : '?';
+        var (rows, total) = await GetTableWithAsync($"{relativePath}{separator}start={start}&limit={limit}", "total", ct).ConfigureAwait(false);
+        var lines = rows.Select(row => row.GetValueOrDefault("t", string.Empty)).ToList();
+        // 기록이 하나도 없으면 서버가 이 글을 한 줄로 준다
+        return lines is ["no content"] ? ([], 0) : (lines, int.TryParse(total, out var count) ? count : start + lines.Count);
     }
 
     /// <summary>문자열 응답(GET {relativePath}) — 패키지 변경 기록처럼 긴 글.</summary>

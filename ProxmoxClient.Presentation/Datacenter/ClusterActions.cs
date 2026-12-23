@@ -109,11 +109,11 @@ internal static class ClusterActions
             {
                 LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddReplicationAsync(api, owner)
             },
-            new TableAction
+            DigestGuard.Wrap(new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditReplicationAsync(api, row!["id"], owner))
-            },
+                Run = (row, owner) => EditReplicationAsync(api, row!["id"], owner)
+            }),
             DeleteAction(row => UiText.T("DcReplication_DeleteConfirm", row["id"]),
                 row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted")
         ];

@@ -11,10 +11,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.UI.Views.Node;
 
-/// <summary>
-///     노드 네트워크 편집. 서버는 바뀐 내용을 대기 설정에만 적어 두므로, '적용'을 눌러야 실제로 반영되고
-///     그 전에는 '변경 취소'로 되돌릴 수 있다 — 잘못 고쳐도 바로 접속이 끊기지 않는다.
-/// </summary>
+/// <summary>노드 네트워크 편집 — 고친 것은 대기 설정에만 적히고, 표 위의 안내에서 적용하거나 취소한다(<see cref="NetworkChanges" />).</summary>
 internal static class NetworkActions
 {
     private static readonly IReadOnlyList<(string, string)> BondModes =
@@ -40,7 +37,7 @@ internal static class NetworkActions
             },
             new TableAction
             {
-                LabelKey = "NodeNetwork_AddVlan", IconKey = "IconPlus", MenuKey = "GuestLife_MoreMenu",
+                LabelKey = "NodeNetwork_AddVlan", IconKey = "IconPlus",
                 Run = (_, owner) => EditAsync(api, node, "vlan", null, owner)
             },
             new TableAction
@@ -49,57 +46,8 @@ internal static class NetworkActions
                 Run = (row, owner) => EditAsync(api, node, Value(row!, "type"), row, owner)
             },
             DeleteAction(row => Loc.T("NodeNetwork_DeleteConfirm", row["iface"], node),
-                row => api.Nodes.DeleteInterfaceAsync(node, row["iface"]), "NodeNetwork_Deleted"),
-            new TableAction
-            {
-                LabelKey = "NodeNetwork_Apply", IconKey = "IconCheck",
-                Run = (_, _) => ApplyAsync(api, node)
-            },
-            new TableAction
-            {
-                LabelKey = "NodeNetwork_Revert", IconKey = "IconUndo", IsDanger = true,
-                Confirm = _ => Loc.T("NodeNetwork_RevertConfirm", node),
-                Run = async (_, _) =>
-                {
-                    await api.Nodes.RevertNetworkAsync(node);
-                    return Loc.T("NodeNetwork_Reverted");
-                }
-            }
+                row => api.Nodes.DeleteInterfaceAsync(node, row["iface"]), "NodeNetwork_Deleted")
         ];
-    }
-
-    /// <summary>
-    ///     바뀐 내용(서버가 주는 interfaces 와 interfaces.new 의 diff)을 보여 주고 확인을 받은 뒤 적용한다.
-    ///     적용 작업이 실패하면(예: ifreload 오류) 실패로 알린다 — 그때는 설정이 반쯤 적용됐을 수 있다.
-    /// </summary>
-    private static async Task<string?> ApplyAsync(ProxmoxApiClient api, string node)
-    {
-        var changes = await api.Nodes.PendingNetworkChangesAsync(node);
-        if (changes.Trim().Length == 0) return Loc.T("NodeNetwork_NoChanges");
-
-        if (!await Ask.ConfirmAsync(Loc.T("NodeNetwork_ApplyDiff", ShortDiff(changes), node),
-                Loc.T("NodeNetwork_Apply")))
-            return null;
-
-        // 위에서 이미 확인을 받았다 — 쓰기 확인 창이 한 번 더 뜨지 않게 같은 흐름으로 표시
-        using var flow = WriteConfirmation.Begin(Loc.T("NodeNetwork_Apply"), true);
-        var upid = await api.Nodes.ApplyNetworkAsync(node);
-        if (upid.Length == 0) return Loc.T("NodeNetwork_Applied", "OK");
-
-        var task = await api.WaitTaskAsync(upid);
-        return task.IsOk ? Loc.T("NodeNetwork_Applied", task.Status) : Loc.T("NodeNetwork_ApplyFailed", task.Status);
-    }
-
-    /// <summary>diff 를 확인 창에 맞게 줄인다(머리 줄 빼고 앞 60줄).</summary>
-    internal static string ShortDiff(string diff)
-    {
-        var lines = diff.Replace("\r", "").Split('\n')
-            .Where(l => !l.StartsWith("--- ", StringComparison.Ordinal) && !l.StartsWith("+++ ", StringComparison.Ordinal))
-            .ToList();
-        const int Max = 60;
-        return lines.Count <= Max
-            ? string.Join('\n', lines).Trim()
-            : string.Join('\n', lines.Take(Max)) + $"\n… (+{lines.Count - Max})";
     }
 
     /// <summary>row 가 null 이면 새 인터페이스. 유형마다 필요한 칸만 보인다.</summary>
@@ -165,18 +113,15 @@ internal static class NetworkActions
             ? Loc.T(type switch { "bond" => "NodeNetwork_AddBond", "vlan" => "NodeNetwork_AddVlan", _ => "NodeNetwork_AddBridge" })
             : Loc.T("NodeNetwork_EditTitle", row["iface"]);
 
-        return SubmitAsync(owner, title, fields, values =>
+        return SubmitAsync(owner, title, fields, input =>
         {
-            if (row is null)
-            {
-                var form = NonEmpty(values);
-                form["type"] = type;
-                return api.Nodes.CreateInterfaceAsync(node, form);
-            }
-
-            var update = UpdateForm(values);
-            update["type"] = type;
-            return api.Nodes.UpdateInterfaceAsync(node, row["iface"], update);
+            // 서버는 이 값이 오기만 하면(0 이어도) VLAN 인식을 켠다 — 끈 것은 빈 값으로 두어 빼거나 지운다
+            var values = input.ToDictionary(kv => kv.Key, kv => kv is { Key: "bridge_vlan_aware", Value: "0" } ? "" : kv.Value);
+            var form = row is null ? NonEmpty(values) : UpdateForm(values);
+            form["type"] = type;
+            return row is null
+                ? api.Nodes.CreateInterfaceAsync(node, form)
+                : api.Nodes.UpdateInterfaceAsync(node, row["iface"], form);
         }, row is null ? "NodeNetwork_Added" : "NodeNetwork_Updated", titleIsKey: false, validate: Validate);
     }
 

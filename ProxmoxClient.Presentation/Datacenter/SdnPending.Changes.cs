@@ -14,7 +14,7 @@ internal static partial class SdnPending
     public static readonly IReadOnlyList<TableColumn> StateColumns =
     [
         new() { Key = "state", HeaderKey = "Table_State", Width = 90 },
-        new() { Key = "changes", HeaderKey = "Sec_SdnChanged", Width = 100, HideIfEmpty = true, Mobile = MobileColumn.Detail }
+        new() { Key = "changes", HeaderKey = "Sec_SdnChanged", Width = 100, HideWhenEmpty = true, Mobile = MobileColumn.Detail }
     ];
 
     private static readonly Dictionary<string, string> Names = new()

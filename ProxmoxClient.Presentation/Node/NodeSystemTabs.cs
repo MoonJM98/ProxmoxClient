@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Presentation.Datacenter;
@@ -8,7 +9,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Node;
 
-/// <summary>노드의 시스템 화면들 — 옵션, hosts 파일, 구독, 복제 상태.</summary>
+/// <summary>노드의 시스템 화면들 — 옵션, DNS, hosts 파일, 구독, 복제 상태.</summary>
 internal static class NodeSystemTabs
 {
     private static readonly GuestOption[] Options =
@@ -38,18 +39,28 @@ internal static class NodeSystemTabs
 
     private static readonly IReadOnlyList<TableColumn> ReplicationColumns =
     [
-        new() { Key = "id", HeaderKey = "Table_Id", Width = 90 },
-        new() { Key = "guest", HeaderKey = "Table_Guest", Width = 70 },
+        new() { Key = "id", HeaderKey = "Table_Id", Width = 70 },
+        new() { Key = "guest", HeaderKey = "Table_Guest", Width = 60 },
         new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
-        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Summary },
+        new()
+        {
+            Key = "target", HeaderKey = "Table_Target", Width = 70, Mobile = MobileColumn.Summary,
+            MobileText = job => "→ " + Value(job, "target")
+        },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 70, Mobile = MobileColumn.Summary },
         new()
         {
             Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate
         },
-        new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun },
+        new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 120, Format = TableFormats.NextRun },
         new() { Key = "duration", HeaderKey = "NodeReplication_Duration", Width = 80 },
         new() { Key = "fail_count", HeaderKey = "NodeReplication_Failures", Width = 60 },
         new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 0, Mobile = MobileColumn.Summary }
+    ];
+
+    private static readonly (string Key, string LabelKey)[] DnsFields =
+    [
+        ("search", "GuestSettingsWindow_25"), ("dns1", "NodeDns_Server1"), ("dns2", "NodeDns_Server2"), ("dns3", "NodeDns_Server3")
     ];
 
     /// <summary>표시 순서와 이름 — 구독 정보의 나머지 필드(서명 등)는 보여 주지 않는다.</summary>
@@ -79,6 +90,40 @@ internal static class NodeSystemTabs
             api.Nodes.Feature(nameof(NodesApi.UpdateConfigAsync)));
     }
 
+    public static TableSpec Dns(ProxmoxApiClient api, string node, bool canEdit)
+    {
+        var edit = new TableAction
+        {
+            LabelKey = "Action_Edit", IconKey = "IconPencil", IsDefault = true,
+            Run = (_, owner) => EditDnsAsync(api, node, owner)
+        };
+        return new TableSpec(async () =>
+        {
+            var dns = await api.Nodes.GetDnsAsync(node);
+            return DnsFields.Select(f => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
+            {
+                ["name"] = UiText.T(f.LabelKey),
+                ["value"] = Value(dns, f.Key) is { Length: > 0 } value ? value : UiText.T("GuestOptions_NotSet")
+            }).ToList();
+        }, KeyValueColumns, "Nh_DnsHint", canEdit ? [DigestGuard.Wrap(edit)] : null);
+    }
+
+    /// <summary>네 값을 한 창에서 고친다 — 서버가 통째로 바꾸므로 한 칸씩 보내면 나머지가 지워진다.</summary>
+    private static async Task<string?> EditDnsAsync(ProxmoxApiClient api, string node, object? owner)
+    {
+        var dns = await api.Nodes.GetDnsAsync(node);
+        var fields = DnsFields.Select(f => new FormField
+        {
+            Key = f.Key, LabelKey = f.LabelKey, Initial = Value(dns, f.Key), Required = f.Key == "search",
+            Hint = f.Key == "search" && !api.Nodes.ReadsAllSearchDomains ? UiText.T("Nh_DnsFirstDomainOnly") : null,
+            Check = f.Key == "search" ? null : address => IsAddress(address) ? null : UiText.T("Nh_BadAddress", address)
+        }).ToList();
+        return await SubmitAsync(owner, "Nh_DnsEdit", fields, values => api.Nodes.SetDnsAsync(node, dns, values), "Nh_DnsSaved");
+
+        static bool IsAddress(string text) => GuestInputChecks.IsAddress(text, AddressFamily.InterNetwork)
+                                              || GuestInputChecks.IsAddress(text, AddressFamily.InterNetworkV6);
+    }
+
     public static TextSpec Hosts(ProxmoxApiClient api, string node, bool canEdit)
     {
         return new TextSpec(async () =>
@@ -89,7 +134,7 @@ internal static class NodeSystemTabs
             canEdit
                 ? async (text, digest) => await api.Nodes.SetHostsAsync(node, text, digest)
                 : null,
-            "NodeHosts_Hint") { TopAligned = true };
+            "NodeHosts_Hint") { TitleKey = "NodeTab_Hosts", TopAligned = true };
     }
 
     public static TableSpec Subscription(ProxmoxApiClient api, string node, bool canEdit)
@@ -149,6 +194,7 @@ internal static class NodeSystemTabs
             new()
             {
                 LabelKey = "NodeReplication_RunNow", IconKey = "IconPlay", NeedsSelection = true,
+                AppliesTo = row => Value(row, "disable") != "1", BlockedKey = "Nh_ReplicationOff",
                 Run = async (row, _) =>
                 {
                     await api.Nodes.RunReplicationNowAsync(node, row!["id"]);
@@ -183,12 +229,20 @@ internal static class NodeSystemTabs
             ReplicationColumns, "NodeReplication_Hint", actions) { IsLive = true };
     }
 
-    /// <summary>복제 작업 상태 — 웹 UI 처럼 도는 중(pid)이 먼저, 그다음 마지막 실행의 오류.</summary>
-    private static IReadOnlyDictionary<string, string> WithReplicationState(IReadOnlyDictionary<string, string> job)
+    /// <summary>
+    ///     복제 작업의 상태와 일정. 서버는 꺼 둔 작업에도 다음 실행 시각과 옛 오류를 주므로 그것부터 가린다.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> WithReplicationState(IReadOnlyDictionary<string, string> job)
     {
+        var off = Value(job, "disable") == "1";
         return new Dictionary<string, string>(job)
         {
-            ["_state"] = Value(job, "pid").Length > 0 ? "syncing" : Value(job, "error").Length > 0 ? "failed" : "ok"
+            ["_state"] = Value(job, "pid").Length > 0 ? "syncing"
+                : Value(job, "remove_job").Length > 0 ? "deleting"
+                : off ? "disabled"
+                : Value(job, "error").Length > 0 ? "failed" : "ok",
+            ["schedule"] = Value(job, "schedule") is { Length: > 0 } schedule ? schedule : "*/15", // 정하지 않으면 서버가 쓰는 일정
+            ["next_sync"] = off ? string.Empty : Value(job, "next_sync")
         };
     }
 

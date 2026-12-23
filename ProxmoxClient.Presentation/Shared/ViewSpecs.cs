@@ -48,6 +48,9 @@ public sealed class TableSpec(
 
     /// <summary>표 위의 칩으로 골라 보기 — 첫째가 처음 값이다. WPF 는 보지 않는다.</summary>
     public IReadOnlyList<RowFilter> RowFilters { get; init; } = [];
+
+    /// <summary>평소에는 감추는 행(설치되지 않은 서비스 등)과, 그것도 보이는 확인란의 이름. WPF 는 보지 않는다.</summary>
+    public (string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Hides)? Hidden { get; init; }
 }
 
 /// <summary>목록을 골라 보는 칩 하나 — 남길 행을 정한다.</summary>
@@ -67,6 +70,9 @@ public class TextSpec(
     public Func<string, string, Task>? Save { get; } = save;
 
     public string HintKey { get; } = hintKey;
+
+    /// <summary>고치는 글의 이름 — 저장하거나 버릴지 물을 때 보인다.</summary>
+    public string? TitleKey { get; init; }
 
     /// <summary>
     ///     글 칸을 위쪽에 맞춘다 — Avalonia 노드 화면이 쓴다(TextBox 기본이 가운데). WPF 는 원래 위쪽이라 보지 않는다.

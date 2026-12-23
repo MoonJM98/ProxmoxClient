@@ -178,12 +178,13 @@ public sealed class TaskHistoryTab : UserControl
     }
 
     /// <summary>날짜 칸 — 옆의 고르는 칸(ComboBox)과 같은 모양으로.</summary>
-    private static CalendarDatePicker DateBox(string labelKey)
+    internal static CalendarDatePicker DateBox(string labelKey)
     {
         var box = new CalendarDatePicker
         {
             PlaceholderText = L.T(labelKey), MinHeight = PlatformInfo.IsTouch ? 44 : 28, Padding = new Thickness(6, 2),
-            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center,
+            [AutomationProperties.NameProperty] = L.T(labelKey)
         };
         box.Bind(BackgroundProperty, box.GetResourceObservable("BrushControl"));
         box.Bind(BorderBrushProperty, box.GetResourceObservable("BrushBorder"));

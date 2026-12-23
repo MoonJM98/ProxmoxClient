@@ -1,23 +1,17 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>노드 탭: 선택 노드의 상태 값·깨우기·노드 관리 화면, 그리고 스토리지 화면 열기.</summary>
+/// <summary>노드 탭: 선택 노드의 상태 값과 할 일·노드 관리 화면, 그리고 스토리지 화면 열기.</summary>
 public sealed partial class MainViewModel
 {
-    private static readonly string[] NodeStatusProperties =
-    [
-        nameof(NodeKernelText), nameof(NodeCoresText), nameof(NodeLoad1Text), nameof(NodeLoad5Text),
-        nameof(NodeLoad15Text), nameof(NodeUptimeText), nameof(NodeMemBar), nameof(NodeSwapBar), nameof(NodeRootBar)
-    ];
-
     [ObservableProperty] public partial PveNode? SelectedNode { get; set; }
 
     [ObservableProperty] public partial PveNodeStatus? NodeStatus { get; private set; }
@@ -26,35 +20,58 @@ public sealed partial class MainViewModel
 
     public bool HasNoStorages => IsLoaded && Storages.Count == 0;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanWakeNode))]
-    public partial bool IsWaking { get; private set; }
+    /// <summary>고른 노드에 할 일 — 셸·일괄 작업·전원, 꺼진 노드면 깨우기.</summary>
+    public IReadOnlyList<TableAction> SelectedNodeActions =>
+        SelectedNode is { } node ? NodeActions.For(Session, node, Nodes.Count == 1) : [];
 
-    /// <summary>노드 옆에 깨우기 버튼은 노드가 꺼져 있을 때만 — 켜진 노드가 Wake-on-LAN 패킷을 보낸다.</summary>
-    public bool ShowWakeButton => SelectedNode is { IsOnline: false };
+    /// <summary>노드 목록의 오른쪽 클릭 메뉴 — 관리 창과 만들기까지.</summary>
+    public IEnumerable<TableAction> NodeMenuActions
+    {
+        get
+        {
+            if (SelectedNode is not { } node) return [];
 
-    /// <summary>깨우기 버튼 — 연타로 요청이 여러 번 가지 않게 보내는 동안 잠근다(WPF 와 같다).</summary>
-    public bool CanWakeNode => ShowWakeButton && !IsWaking;
+            var manage = new TableAction
+            {
+                LabelKey = "MainWindow_NodeManage", IconKey = "IconSettings",
+                Run = async (_, _) =>
+                {
+                    await OpenSelectedNodeAsync();
+                    return null;
+                }
+            };
+            return [manage, .. NodeActions.Create(Session, node), .. SelectedNodeActions];
+        }
+    }
 
-    public string NodeKernelText => NodeStatus?.KernelVersion is { Length: > 0 } kernel ? kernel : "-";
+    /// <summary>고른 노드의 게스트.</summary>
+    public ObservableCollection<PveResource> NodeGuests { get; } = [];
 
-    public string NodeCoresText => NodeStatus is { } status
-        ? status.CpuCores.ToString(CultureInfo.CurrentCulture)
-        : "-";
+    public string NodeGuestCount => L.T("Nh_GuestCount", NodeGuests.Count, NodeGuests.Count(guest => guest.IsRunning));
 
-    public string NodeLoad1Text => NodeStatus is { } s ? s.LoadAverage1.ToString("F2", CultureInfo.CurrentCulture) : "-";
+    private void ArrangeNodeGuests()
+    {
+        CollectionSync.Arrange(NodeGuests, Guests.Where(guest => guest.Node == SelectedNode?.Node).ToList());
+        OnPropertyChanged(nameof(NodeGuestCount));
+    }
 
-    public string NodeLoad5Text => NodeStatus is { } s ? s.LoadAverage5.ToString("F2", CultureInfo.CurrentCulture) : "-";
+    /// <summary>게스트 탭에서 그 게스트를 고른다.</summary>
+    [RelayCommand]
+    private void ShowGuest(PveResource guest)
+    {
+        if (!VisibleGuests.Contains(guest)) ClearGuestSearch(); // 찾는 말에 걸려 숨어 있다
+        SelectedGuest = guest;
+        NavIndex = 0;
+    }
 
-    public string NodeLoad15Text => NodeStatus is { } s ? s.LoadAverage15.ToString("F2", CultureInfo.CurrentCulture) : "-";
-
-    public string NodeUptimeText => NodeStatus is { UptimeSeconds: > 0 } s ? TableFormats.FormatUptime(s.UptimeSeconds) : "-";
-
-    public UsageBar NodeMemBar => NodeStatus is { } s ? UsageBar.Of(s.MemUsedBytes, s.MemTotalBytes) : UsageBar.Empty;
-
-    public UsageBar NodeSwapBar => NodeStatus is { } s ? UsageBar.Of(s.SwapUsedBytes, s.SwapTotalBytes) : UsageBar.Empty;
-
-    public UsageBar NodeRootBar => NodeStatus is { } s ? UsageBar.Of(s.RootFsUsedBytes, s.RootFsTotalBytes) : UsageBar.Empty;
+    /// <summary>게스트 탭에서 이 노드로 찾는다 — 정렬하거나 여러 대를 고르게.</summary>
+    [RelayCommand]
+    private void ShowNodeGuests()
+    {
+        GuestFilter = GuestFilter.All;
+        GuestQuery = SelectedNode?.Node ?? string.Empty;
+        NavIndex = 0;
+    }
 
     partial void OnSelectedNodeChanged(PveNode? value)
     {
@@ -62,30 +79,20 @@ public sealed partial class MainViewModel
         NodeStatus = null;
         _nodeGraphSignature = null;
         NodeUsage = null;
-        RaiseWakeState();
+        OnPropertyChanged(nameof(SelectedNodeActions));
         _ = LoadNodeStatusAsync();
         _ = LoadNodeGraphAsync();
     }
 
-    partial void OnNodeStatusChanged(PveNodeStatus? value)
-    {
-        foreach (var name in NodeStatusProperties) OnPropertyChanged(name);
-    }
-
     private void OnWatchedNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PveNode.IsOnline)) RaiseWakeState();
-    }
-
-    private void RaiseWakeState()
-    {
-        OnPropertyChanged(nameof(ShowWakeButton));
-        OnPropertyChanged(nameof(CanWakeNode));
+        if (e.PropertyName == nameof(PveNode.IsOnline)) OnPropertyChanged(nameof(SelectedNodeActions));
     }
 
     /// <summary>온라인 노드의 상태를 읽는다 — 다른 노드를 고르는 사이 이전 노드 값으로 덮지 않는다.</summary>
     private async Task LoadNodeStatusAsync()
     {
+        ArrangeNodeGuests(); // 노드를 고르거나 목록을 새로 읽을 때마다 불린다
         if (_disposed || SelectedNode is not { IsOnline: true } node) return;
 
         try
@@ -96,32 +103,6 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (IsTransientError(ex))
         {
             // 일시 오류 — 다음 주기에 다시 읽는다
-        }
-    }
-
-    /// <summary>꺼진 노드를 Wake-on-LAN 으로 깨운다 — 요청은 연결된(켜진) 노드가 받아 패킷을 보낸다.</summary>
-    [RelayCommand]
-    private async Task WakeNodeAsync()
-    {
-        if (SelectedNode is not { IsOnline: false } node || IsWaking) return;
-
-        IsWaking = true;
-        try
-        {
-            await Session.Api.Nodes.WakeOnLanAsync(node.Node).ConfigureAwait(true);
-            AppServices.Dialogs.Toast(L.T("NodeWake_Sent", node.Node));
-        }
-        catch (WriteCancelledException)
-        {
-            // 사용자가 변경 확인을 거절함
-        }
-        catch (Exception ex)
-        {
-            await AppServices.Dialogs.AlertAsync(L.T("Error_Title"), L.T("NodeWake_Failed", node.Node, ErrorText.Describe(ex)));
-        }
-        finally
-        {
-            IsWaking = false;
         }
     }
 

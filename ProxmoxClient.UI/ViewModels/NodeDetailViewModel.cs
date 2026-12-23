@@ -8,11 +8,12 @@ using ProxmoxClient.UI.Views;
 
 namespace ProxmoxClient.UI.ViewModels;
 
-/// <summary>노드 상세 — CPU·메모리·스왑·루트 디스크·부하, 노드의 게스트 목록.</summary>
+/// <summary>노드 상세 — 사용량과 정보, 노드의 게스트 목록.</summary>
 public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
 {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
+    private bool _isOnly;
 
     public NodeDetailViewModel(ServerSession session, PveNode node, IReadOnlyList<PveResource> guests)
     {
@@ -30,11 +31,30 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
 
     public ObservableCollection<PveResource> Guests { get; } = [];
 
-    public IReadOnlyList<MenuEntry> MenuEntries =>
-    [
-        new(L.T("Phone_UsageGraph"), "IconChart", OpenGraphCommand),
-        new(L.T("Node_Manage"), "IconSettings", OpenNodeManagementCommand)
-    ];
+    /// <summary>할 일 · 그래프 · 관리 — 묶은 것(일괄 작업·전원)은 시트에서 고른다. 꺼진 노드는 그래프를 읽을 수 없다.</summary>
+    public IReadOnlyList<MenuEntry> MenuEntries
+    {
+        get
+        {
+            var actions = NodeActions.For(Session, Node, _isOnly).GroupBy(action => action.MenuKey)
+                .SelectMany(group => group.Key is null ? group.Select(Entry) : [Group(group.Key, [.. group])]);
+            IEnumerable<MenuEntry> graph = Node.IsOnline ? [new(L.T("Phone_UsageGraph"), "IconChart", OpenGraphCommand)] : [];
+            return [.. graph, new(L.T("Node_Manage"), "IconSettings", OpenNodeManagementCommand), .. actions];
+        }
+    }
+
+    private static MenuEntry Entry(TableAction action)
+    {
+        return new MenuEntry(L.T(action.LabelKey), action.IconKey, new AsyncRelayCommand(() => NodeActions.RunAsync(action)));
+    }
+
+    private MenuEntry Group(string menuKey, IReadOnlyList<TableAction> actions)
+    {
+        return new MenuEntry(L.T(menuKey), NodeActions.MenuIcon(menuKey), new AsyncRelayCommand(() =>
+            PhoneSheet.ChooseAsync($"{Node.Node} · {L.T(menuKey)}", actions.OrderBy(action => action.IsDanger)
+                .Select(action => PhoneSheet.Action(L.T(action.LabelKey), action.IconKey, () => NodeActions.RunAsync(action), danger: action.IsDanger))
+                .ToList())));
+    }
 
     [RelayCommand]
     private Task OpenNodeManagement()
@@ -63,45 +83,6 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
         OnPropertyChanged(nameof(HasError));
     }
 
-    public string CpuText => Status is { } s
-        ? L.T("Node_CpuText", Format.Percent(s.CpuUsagePercent), s.CpuCores, s.CpuSockets)
-        : "-";
-
-    public double CpuRatio => Status?.CpuUsagePercent ?? 0;
-
-    public string MemText => Status is { } s ? Format.UsedOf(s.MemUsedBytes, s.MemTotalBytes) : "-";
-
-    public double MemRatio => Status is { } s ? Format.Ratio(s.MemUsedBytes, s.MemTotalBytes) : 0;
-
-    public string SwapText => Status is { } s ? Format.UsedOf(s.SwapUsedBytes, s.SwapTotalBytes) : "-";
-
-    public double SwapRatio => Status is { } s ? Format.Ratio(s.SwapUsedBytes, s.SwapTotalBytes) : 0;
-
-    public string RootFsText => Status is { } s ? Format.UsedOf(s.RootFsUsedBytes, s.RootFsTotalBytes) : "-";
-
-    public double RootFsRatio => Status is { } s ? Format.Ratio(s.RootFsUsedBytes, s.RootFsTotalBytes) : 0;
-
-    public string LoadText => Status is { } s
-        ? $"{s.LoadAverage1:0.00} · {s.LoadAverage5:0.00} · {s.LoadAverage15:0.00}"
-        : "-";
-
-    public string UptimeText => Status is { } s ? Format.Uptime(s.UptimeSeconds) : "-";
-
-    public string CpuModel => Status?.CpuModel ?? "-";
-
-    public string Kernel => Status?.KernelVersion ?? "-";
-
-    partial void OnStatusChanged(PveNodeStatus? value)
-    {
-        foreach (var name in new[]
-                 {
-                     nameof(CpuText), nameof(CpuRatio), nameof(MemText), nameof(MemRatio), nameof(SwapText),
-                     nameof(SwapRatio), nameof(RootFsText), nameof(RootFsRatio), nameof(LoadText),
-                     nameof(UptimeText), nameof(CpuModel), nameof(Kernel)
-                 })
-            OnPropertyChanged(name);
-    }
-
     public override void OnAppearing()
     {
         if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
@@ -127,9 +108,9 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
     {
         try
         {
-            var statusTask = Session.Api.GetNodeStatusAsync(Node.Node, _lifetime.Token);
             var resourcesTask = Session.Api.GetClusterResourcesAsync(_lifetime.Token);
-            Status = await statusTask;
+            await RefreshNodeAsync();
+            Status = Node.IsOnline ? await Session.Api.GetNodeStatusAsync(Node.Node, _lifetime.Token) : null; // 꺼진 노드에는 물을 수 없다
             ErrorMessage = null;
 
             var guests = (await resourcesTask).Where(g => g.Node == Node.Node).OrderBy(g => g.VmId).ToList();
@@ -142,6 +123,18 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
         {
             ErrorMessage = ErrorText.Describe(ex);
         }
+    }
+
+    /// <summary>켜지거나 꺼졌으면 할 수 있는 일도 달라진다.</summary>
+    private async Task RefreshNodeAsync()
+    {
+        var nodes = await Session.Api.GetNodesAsync(_lifetime.Token);
+        if (nodes.FirstOrDefault(n => n.Node == Node.Node) is not { } fresh) return;
+
+        var before = (Node.IsOnline, _isOnly);
+        Node.CopyFrom(fresh);
+        _isOnly = nodes.Count == 1;
+        if (before != (Node.IsOnline, _isOnly)) OnPropertyChanged(nameof(MenuEntries));
     }
 
     [RelayCommand]

@@ -65,9 +65,7 @@ internal static class CephManage
 
     private static async Task<string?> CreateOsdAsync(ProxmoxApiClient api, string node, object? owner)
     {
-        var disks = (await api.Disks.ListAsync(node, unusedOnly: true))
-            .Select(d => (Value(d, "devpath"), $"{Value(d, "devpath")}  {Value(d, "model")}".Trim()))
-            .ToList();
+        var disks = DiskChoices.From(await api.Disks.ListAsync(node, unusedOnly: true));
 
         return await SubmitTaskAsync(api, owner, UiText.T("CephTab_CreateOsd"),
         [

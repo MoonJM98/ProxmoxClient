@@ -97,7 +97,7 @@ public static class NodeNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", permissions.CanSysModify,
-            () => UpdateTabs.Create(api, node, permissions.CanSysConsole));
+            () => UpdateTabs.Create(api, node, permissions));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => Datacenter.FirewallTabs.ForNode(api, node, permissions.CanSysModify));
         tabs.Add("disks", "NodeTab_Disks", "IconDatabase", audit,

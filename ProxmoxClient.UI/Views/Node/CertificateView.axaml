@@ -1,0 +1,57 @@
+<!-- 인증서 하나의 자세한 내용 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:n="using:ProxmoxClient.UI.Views.Node"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             x:Class="ProxmoxClient.UI.Views.Node.CertificateView">
+    <ScrollViewer>
+        <StackPanel Margin="16" Spacing="12" MaxWidth="900">
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="110,*">
+                        <TextBlock Classes="subtle" Text="{l:Tr Table_State}" VerticalAlignment="Center" />
+                        <ContentControl x:Name="State" Grid.Column="1" HorizontalAlignment="Left" />
+                    </Grid>
+                    <ItemsControl x:Name="Details">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="n:NodeInfoLine">
+                                <Grid ColumnDefinitions="110,*">
+                                    <TextBlock Classes="subtle" Text="{Binding Label}" TextWrapping="Wrap" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border x:Name="FingerprintCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <DockPanel>
+                        <Button x:Name="CopyFingerprint" DockPanel.Dock="Right" Content="{l:Tr Common_Copy}"
+                                c:IconAssist.Icon="{StaticResource IconCopy}" />
+                        <TextBlock Classes="FormSection" Text="{l:Tr Table_Fingerprint}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <SelectableTextBlock x:Name="Fingerprint" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border x:Name="PemCard" Classes="card">
+                <StackPanel Spacing="8">
+                    <DockPanel>
+                        <Button x:Name="CopyPem" DockPanel.Dock="Right" Content="{l:Tr Common_Copy}"
+                                c:IconAssist.Icon="{StaticResource IconCopy}" />
+                        <TextBlock Classes="FormSection" Text="{l:Tr Nh_CertPem}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <SelectableTextBlock x:Name="Pem" Margin="0,0,0,10" />
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

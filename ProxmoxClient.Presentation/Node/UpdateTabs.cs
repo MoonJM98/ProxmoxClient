@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -8,22 +9,32 @@ namespace ProxmoxClient.Presentation.Node;
 /// <summary>노드 업데이트 화면 — 웹 UI 처럼 '업데이트'와 'APT 저장소' 하위 탭.</summary>
 internal static class UpdateTabs
 {
+    /// <summary>저장소 하위 탭의 이름 — 안내의 [저장소 보기]가 연다.</summary>
+    public const string RepositoriesKey = "NodeApt_Repositories";
+
     private static readonly IReadOnlyList<TableColumn> UpdateColumns =
     [
         new() { Key = "Package", HeaderKey = "Table_Package", Width = 180 },
-        new() { Key = "OldVersion", HeaderKey = "Table_CurrentVersion", Width = 140 },
+        new()
+        {
+            Key = "OldVersion", HeaderKey = "Table_CurrentVersion", Width = 140, Mobile = MobileColumn.Summary,
+            // 새로 딸려 오는 패키지(새 커널 등)는 지금 버전이 없다
+            MobileText = row => Value(row, "OldVersion") is { Length: > 0 } old
+                ? $"{old} → {Value(row, "Version")}"
+                : UiText.T("Nh_NewPackage", Value(row, "Version"))
+        },
         new() { Key = "Version", HeaderKey = "Table_NewVersion", Width = 140 },
         new() { Key = "Title", HeaderKey = "Table_Description", Width = 0 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> RepositoryColumns =
     [
-        new() { Key = "Enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
+        new() { Key = "state", HeaderKey = "Table_State", Width = 80, Format = StateName, Mobile = MobileColumn.Status },
         new() { Key = "Types", HeaderKey = "Table_Type", Width = 70 },
         new() { Key = "URIs", HeaderKey = "NodeApt_Uri", Width = 0, Mobile = MobileColumn.Title },
         new() { Key = "Suites", HeaderKey = "NodeApt_Suites", Width = 110, Mobile = MobileColumn.Summary },
         new() { Key = "Components", HeaderKey = "NodeApt_Components", Width = 160, Mobile = MobileColumn.Summary },
-        new() { Key = "Comment", HeaderKey = "Table_Comment", Width = 140, Mobile = MobileColumn.Summary },
+        new() { Key = "Comment", HeaderKey = "Table_Comment", Width = 140, Mobile = MobileColumn.Summary, HideWhenEmpty = true },
         new() { Key = "path", HeaderKey = "Table_File", Width = 200 }
     ];
 
@@ -35,39 +46,93 @@ internal static class UpdateTabs
         new() { Key = "Title", HeaderKey = "Table_Description", Width = 0 }
     ];
 
-    public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canConsole)
+    /// <summary>
+    ///     보기는 Sys.Audit, 목록을 새로 받거나 저장소를 바꾸는 것과 변경 기록은 Sys.Modify 다. 볼 수 없는 하위 탭은 뺀다.
+    /// </summary>
+    /// <param name="openRepositories">저장소 하위 탭으로 옮긴다.</param>
+    public static SubTabsSpec Create(ProxmoxApiClient api, string node, PermissionsInfo permissions, Action? openRepositories = null)
     {
-        return new SubTabsSpec(
-        [
-            ("NodeTab_Updates", () => new TableSpec(() => api.Nodes.ListUpdatesAsync(node), UpdateColumns,
-                "NodeUpdates_Hint", UpdateActions(api, node, canConsole))),
-            ("NodeApt_Repositories", () => new TableSpec(async () =>
-                {
-                    // 켜고 끌 때 쓸 수 있게 목록을 읽은 시점의 digest 를 행마다 붙여 둔다
-                    var repos = await api.GetAptRepositoriesAsync(node);
-                    return repos.Repositories
-                        .Select(r => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(r)
-                        {
-                            ["digest"] = repos.Digest
-                        })
-                        .ToList();
-                }, RepositoryColumns,
-                "NodeApt_Hint", RepositoryActions(api, node)))
-        ]);
+        var tabs = new List<(string, Func<ViewSpec>)>();
+        if (permissions.CanSysModify || !api.Nodes.UpdatesNeedModify)
+            tabs.Add(("NodeTab_Updates", () => Updates(api, node, permissions, openRepositories)));
+        if (permissions.CanSysAudit)
+            tabs.Add((RepositoriesKey, () => Repositories(api, node, permissions.CanSysModify)));
+        return new SubTabsSpec(tabs);
     }
 
-    private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node,
-        bool canConsole)
+    private static TableSpec Updates(ProxmoxApiClient api, string node, PermissionsInfo permissions, Action? openRepositories)
     {
-        var actions = new List<TableAction>
+        var show = new TableAction
         {
-            new()
+            LabelKey = "Nh_AptShowRepositories", IconKey = "IconChevronRight",
+            Run = (_, _) =>
+            {
+                openRepositories?.Invoke();
+                return Task.FromResult<string?>(null);
+            }
+        };
+        return new TableSpec(() => api.Nodes.ListUpdatesAsync(node), UpdateColumns,
+            permissions.CanSysModify ? "NodeUpdates_Hint" : "Nh_UpdatesReadOnly", UpdateActions(api, node, permissions))
+        {
+            Banner = async () => (await AptStatus.ReadAsync(api, node)).Banner(withAdvice: false, show)
+        };
+    }
+
+    private static TableSpec Repositories(ProxmoxApiClient api, string node, bool canEdit)
+    {
+        AptStatus? status = null;
+        return new TableSpec(async () =>
+        {
+            status = await AptStatus.ReadAsync(api, node);
+            return status.Repositories.Repositories
+                .Select(repo => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(repo)
+                {
+                    ["digest"] = status.Repositories.Digest, // 켜고 끌 때 함께 보낸다
+                    ["state"] = StateOf(repo, status)
+                })
+                .ToList();
+        }, RepositoryColumns, canEdit ? "NodeApt_Hint" : "Nh_AptReadOnly", canEdit ? RepositoryActions(api, node) : [])
+        {
+            Banner = () => Task.FromResult(status?.Banner(withAdvice: true))
+        };
+    }
+
+    /// <summary>상태 열의 값 — warning 으로 시작하면 표가 노랗게 그린다.</summary>
+    private static string StateOf(IReadOnlyDictionary<string, string> repo, AptStatus status)
+    {
+        return AptRepositoryStatus.Of(repo, status.Repositories, status.HasSubscription) switch
+        {
+            AptProblemKind.EnterpriseWithoutSubscription => "warning-subscription",
+            AptProblemKind.Free or AptProblemKind.Test => "warning-production",
+            { } => "warning",
+            null => AptRepositoryStatus.IsOn(repo, "Enabled") ? "enabled" : "disabled"
+        };
+    }
+
+    private static string StateName(string state)
+    {
+        return UiText.T(state switch
+        {
+            "enabled" => "Common_Enabled",
+            "disabled" => "Common_Disabled",
+            "warning-subscription" => "Nh_RepoNeedsSubscription",
+            "warning-production" => "Nh_RepoNotForProduction",
+            _ => "Nh_RepoCheck"
+        });
+    }
+
+    private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    {
+        var actions = new List<TableAction>();
+        if (permissions.CanSysModify)
+        {
+            actions.Add(new TableAction
             {
                 LabelKey = "NodeUpdates_RefreshRepo", IconKey = "IconDownload",
                 Run = async (_, _) => await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node),
                     "NodeUpdates_Refreshed")
-            },
-            new()
+            });
+            actions.Add(new TableAction
             {
                 LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true,
                 Run = async (row, owner) =>
@@ -76,8 +141,8 @@ internal static class UpdateTabs
                     var text = await api.Nodes.ChangelogAsync(node, package, Value(row, "Version"));
                     return AppUi.ShowText(owner, UiText.T("NodeApt_ChangelogTitle", package), text);
                 }
-            }
-        };
+            });
+        }
 
         actions.Add(new TableAction
         {
@@ -88,7 +153,7 @@ internal static class UpdateTabs
         });
 
         // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
-        if (canConsole) actions.Add(AppParts.Current.AptUpgrade(api, node));
+        if (permissions.CanSysConsole) actions.Add(AppParts.Current.AptUpgrade(api, node));
 
         return actions;
     }
@@ -104,7 +169,7 @@ internal static class UpdateTabs
                 {
                     // 목록을 읽은 뒤 파일이 바뀌었으면 서버가 digest 로 거절한다(순번이 다른 저장소를 가리키지 않게)
                     var digest = Value(row!, "digest");
-                    var enable = Value(row!, "Enabled") is "1" or "true" ? "0" : "1";
+                    var enable = AptRepositoryStatus.IsOn(row!, "Enabled") ? "0" : "1";
                     await api.Nodes.ChangeRepositoryAsync(node, new Dictionary<string, string>
                     {
                         ["path"] = row!["path"], ["index"] = row["index"], ["enabled"] = enable, ["digest"] = digest
@@ -118,18 +183,16 @@ internal static class UpdateTabs
                 Run = async (_, owner) =>
                 {
                     var repos = await api.GetAptRepositoriesAsync(node);
-                    var choices = repos.Standard
-                        .Where(r => Value(r, "status") is not ("1" or "true"))
-                        .Select(r => (Value(r, "handle"), Value(r, "name")))
-                        .ToList();
+                    var choices = repos.Standard.Where(repo => !AptRepositoryStatus.IsOn(repo, "status")).ToList();
 
                     return await SubmitAsync(owner, "NodeApt_AddStandard",
                     [
                         new FormField
                         {
                             Key = "handle", LabelKey = "NodeApt_Repository", Kind = FormFieldKind.Choice,
-                            Choices = choices, Required = true
-                        }
+                            Choices = choices.Select(repo => (Value(repo, "handle"), Value(repo, "name"))).ToList(), Required = true
+                        },
+                        .. choices.Select(AboutRepository)
                     ], values => api.Nodes.AddRepositoryAsync(node, new Dictionary<string, string>
                     {
                         ["handle"] = values["handle"], ["digest"] = repos.Digest
@@ -137,5 +200,19 @@ internal static class UpdateTabs
                 }
             }
         ];
+    }
+
+    /// <summary>고른 표준 저장소의 지금 상태와 쓰임새.</summary>
+    private static FormField AboutRepository(IReadOnlyDictionary<string, string> repo)
+    {
+        var handle = Value(repo, "handle");
+        return new FormField
+        {
+            Key = "about-" + handle, Kind = FormFieldKind.Section,
+            LabelKey = repo.ContainsKey("status") ? "Nh_RepoNowOff" : "Nh_RepoNowMissing",
+            Hint = UiText.T(handle.EndsWith("no-subscription", StringComparison.Ordinal) ? "Nh_RepoAboutFree"
+                : handle.EndsWith("test", StringComparison.Ordinal) ? "Nh_RepoAboutTest" : "Nh_RepoAboutEnterprise"),
+            VisibleWhen = values => values["handle"] == handle
+        };
     }
 }

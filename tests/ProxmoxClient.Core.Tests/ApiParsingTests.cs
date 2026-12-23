@@ -61,6 +61,12 @@ public sealed class ApiParsingTests : IAsyncLifetime
              {"upid":"UPID:pve1:1:4:68E5A6C0:vzdump::root@pam:","type":"vzdump","id":"","user":"root@pam","node":"pve1","starttime":{{Now - 60}},"endtime":{{Now}},"status":"WARNINGS: 1"}
             ],"total":17}
             """,
+        ["/api2/json/nodes/pve1/status"] = """
+            {"data":{"cpu":0.18,"wait":0.034,"cpuinfo":{"cpus":16,"sockets":2,"model":"EPYC"},"kversion":"Linux 6.14.8-2-pve #1 SMP",
+             "current-kernel":{"sysname":"Linux","release":"6.14.8-2-pve","version":"#1 SMP","machine":"x86_64"},
+             "boot-info":{"mode":"efi","secureboot":1},"pveversion":"pve-manager/9.0.10/abcdef","ksm":{"shared":1073741824},"uptime":60}}
+            """,
+        ["/api2/json/nodes/old/status"] = """{"data":{"cpu":0.18,"kversion":"Linux 5.15.30-2-pve #1 SMP","uptime":60}}""",
         ["/api2/json/nodes/pve1/journal?lastentries=2"] = """
             {"data":["s=c1;i=10;b=0","Nov 05 01:00:00 pve1 a: one","Nov 05 01:00:01 pve1 a: two","s=c1;i=12;b=0"]}
             """,
@@ -135,6 +141,22 @@ public sealed class ApiParsingTests : IAsyncLifetime
         Assert.Equal(17, total);
         Assert.Equal(["job errors", "WARNINGS: 1"], tasks.Select(t => t.Status));
         Assert.Equal("101", tasks[0].Id);
+    }
+
+    [Fact]
+    public async Task NodeStatusLeavesOutWhatOldServersDoNotSend()
+    {
+        var status = await _client.GetNodeStatusAsync("pve1");
+        Assert.Equal(3.4, status.IoWaitPercent!.Value, 3);
+        Assert.Equal("6.14.8-2-pve", status.KernelVersion);
+        Assert.Equal("9.0.10", status.PveVersion);
+        Assert.Equal(("efi", true), (status.BootMode, status.SecureBoot));
+        Assert.Equal(1L << 30, status.KsmSharedBytes);
+
+        var old = await _client.GetNodeStatusAsync("old");
+        Assert.Null(old.IoWaitPercent);
+        Assert.Equal("Linux 5.15.30-2-pve #1 SMP", old.KernelVersion);
+        Assert.Equal(("", "", false, 0L), (old.PveVersion, old.BootMode, old.SecureBoot, old.KsmSharedBytes));
     }
 
     [Fact]

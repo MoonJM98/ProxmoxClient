@@ -18,19 +18,19 @@ internal static partial class FirewallRules
     [
         new() { Key = "pos", HeaderKey = "FirewallWindow_06", Width = 44, Mobile = MobileColumn.Detail },
         new() { Key = "enable", HeaderKey = "FirewallWindow_05", Width = 50, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
-        new() { Key = "errors", HeaderKey = "Tables_State_error", MaxWidth = 220, IsProblem = true, HideIfEmpty = true, Format = Reason,
+        new() { Key = "errors", HeaderKey = "Tables_State_error", MaxWidth = 220, IsProblem = true, HideWhenEmpty = true, Format = Reason,
             Mobile = MobileColumn.Detail },
         new() { Key = "type", HeaderKey = "FirewallWindow_07", Width = 50, Format = Direction, Mobile = MobileColumn.Summary },
         new() { Key = "action", HeaderKey = "FirewallWindow_08", Width = 60, Colored = true, Mobile = MobileColumn.Title },
-        new() { Key = "macro", HeaderKey = "FirewallWindow_09", Width = 60, HideIfEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "macro", HeaderKey = "FirewallWindow_09", Width = 60, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
         new() { Key = "proto", HeaderKey = "FirewallWindow_10", Width = 60, Blank = ByMacroOrAny, Mobile = MobileColumn.Summary },
         new() { Key = "dport", HeaderKey = "Sec_DestPort", Width = 60, MaxWidth = 130, Blank = ByMacroOrAny, Mobile = MobileColumn.Summary },
         new() { Key = "source", HeaderKey = "FirewallWindow_12", Width = 60, MaxWidth = 160, Blank = Any, Mobile = MobileColumn.Summary },
         new() { Key = "dest", HeaderKey = "FwRule_Dest", Width = 60, MaxWidth = 160, Blank = Any, Mobile = MobileColumn.Summary },
         new() { Key = "comment", HeaderKey = "FirewallWindow_13", Width = 0, Mobile = MobileColumn.Summary },
-        new() { Key = "sport", HeaderKey = "FwRule_SourcePort", Width = 60, MaxWidth = 150, HideIfEmpty = true },
-        new() { Key = "iface", HeaderKey = "FwRule_Iface", Width = 60, HideIfEmpty = true },
-        new() { Key = "log", HeaderKey = "FwRule_Log", Width = 60, HideIfEmpty = true, Format = level => level == "nolog" ? string.Empty : level }
+        new() { Key = "sport", HeaderKey = "FwRule_SourcePort", Width = 60, MaxWidth = 150, HideWhenEmpty = true },
+        new() { Key = "iface", HeaderKey = "FwRule_Iface", Width = 60, HideWhenEmpty = true },
+        new() { Key = "log", HeaderKey = "FwRule_Log", Width = 60, HideWhenEmpty = true, Format = level => level == "nolog" ? string.Empty : level }
     ];
 
     public static TableSpec Create(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true)

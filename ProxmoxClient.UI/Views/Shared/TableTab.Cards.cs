@@ -161,7 +161,8 @@ public sealed partial class TableTab
 
             // 정한 요약 열은 모두, 자동이면 비어 있지 않은 앞의 둘만
             var explicitSummary = _columns.Any(c => c.Mobile == MobileColumn.Summary);
-            var summary = string.Join(" · ", _summaryColumns.Select(i => CellText(row, _columns[i]))
+            var summary = string.Join(" · ", _summaryColumns
+                .Select(i => _columns[i].MobileText is { } text ? text(row.Source) : CellText(row, _columns[i]))
                 .Where(text => text.Length > 0).Take(explicitSummary ? int.MaxValue : 2));
             if (summary.Length > 0)
             {
@@ -212,7 +213,7 @@ public sealed partial class TableTab
     {
         if (_running) return;
 
-        var fields = _columns.Where(c => !c.IsProblem || row[c.Key].Length > 0)
+        var fields = _columns.Where(c => !c.HideWhenEmpty || row[c.Key].Length > 0)
             .Select(c => (L.T(c.HeaderKey), $"{FullText(row, c)}\n{NoteOf(row, c)}".TrimEnd())).ToList();
         var shownKeys = _columns.SelectMany(c => new[] { c.Key, c.NoteKey }).ToHashSet(StringComparer.Ordinal);
         // '_' 로 시작하는 것은 화면이 줄을 찾으려고 넣은 값이다

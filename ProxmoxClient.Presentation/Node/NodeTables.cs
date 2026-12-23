@@ -1,41 +1,55 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Presentation.Shared;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Node;
 
 /// <summary>노드 창의 표 화면들 — 서버 경로와 보여 줄 열만 정의한다.</summary>
 internal static class NodeTables
 {
-    private static readonly IReadOnlyList<TableColumn> NetworkColumns =
-    [
-        new() { Key = "iface", HeaderKey = "Table_Name", Width = 110 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Mobile = MobileColumn.Summary },
-        new() { Key = "active", HeaderKey = "Table_Active", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
-        new() { Key = "autostart", HeaderKey = "Table_Autostart", Width = 70, Format = TableFormats.Flag },
-        new() { Key = "bridge_ports", HeaderKey = "Table_Ports", Width = 110, Mobile = MobileColumn.Summary },
-        new() { Key = "cidr", HeaderKey = "Table_Cidr", Width = 140, Mobile = MobileColumn.Summary },
-        new() { Key = "gateway", HeaderKey = "Table_Gateway", Width = 120 },
-        new() { Key = "comments", HeaderKey = "Table_Comment", Width = 0 }
-    ];
-
     private static readonly IReadOnlyList<TableColumn> CertificateColumns =
     [
         new() { Key = "filename", HeaderKey = "Table_File", Width = 140 },
-        new() { Key = "issuer", HeaderKey = "Table_Issuer", Width = 200 },
-        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes },
-        new() { Key = "san", HeaderKey = "Table_San", Width = 0 },
-        new() { Key = "fingerprint", HeaderKey = "Table_Fingerprint", Width = 200 }
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Format = CertificateInfo.StateName, Mobile = MobileColumn.Status },
+        new() { Key = "notafter", HeaderKey = "Table_Expires", Width = 180, Format = CertificateInfo.Expires, Mobile = MobileColumn.Summary },
+        new() { Key = "issuer", HeaderKey = "Table_Issuer", Width = 160, Format = CertificateInfo.CommonName },
+        new() { Key = "san", HeaderKey = "Table_San", Width = 0 }
     ];
 
     public static TableSpec Network(ProxmoxApiClient api, string node, bool canEdit)
     {
-        return new TableSpec(() => api.Nodes.ListNetworkAsync(node), NetworkColumns, "NodeNetwork_Hint",
-            canEdit ? AppParts.Current.NetworkActions(api, node) : null);
+        var changes = string.Empty;
+        return new TableSpec(async () =>
+        {
+            (var interfaces, changes) = await api.Nodes.NetworkAsync(node);
+            return interfaces.Select(NetworkInterfaces.ToRow).ToList();
+        }, NetworkInterfaces.Columns, "NodeNetwork_Hint", canEdit ? AppParts.Current.NetworkActions(api, node) : null)
+        {
+            Banner = () => Task.FromResult(NetworkChanges.Banner(api, node, changes, canEdit))
+        };
     }
 
-    public static TableSpec Certificates(ProxmoxApiClient api, string node, bool canEdit)
+    /// <param name="show">고른 인증서의 자세한 내용을 보인다.</param>
+    public static TableSpec Certificates(ProxmoxApiClient api, string node, bool canEdit, Action<Row>? show = null)
     {
-        return new TableSpec(() => api.Nodes.CertificatesAsync(node), CertificateColumns,
-            "NodeCertificates_Hint", canEdit ? CertificateActions.Actions(api, node) : null);
+        var actions = new List<TableAction>();
+        if (show is not null)
+            actions.Add(new TableAction
+            {
+                LabelKey = "Nh_Details", IconKey = "IconInfo", NeedsSelection = true, IsDefault = true,
+                Run = (row, _) =>
+                {
+                    show(row!);
+                    return Task.FromResult<string?>(null);
+                }
+            });
+        if (canEdit) actions.AddRange(CertificateActions.Actions(api, node));
+        return new TableSpec(async () => (await api.Nodes.CertificatesAsync(node)).Select(ToRow).ToList(), CertificateColumns,
+            "NodeCertificates_Hint", actions);
+
+        static Row ToRow(Row certificate) => new Dictionary<string, string>(certificate)
+        {
+            ["_state"] = CertificateInfo.State(certificate, DateTimeOffset.UtcNow)
+        };
     }
 }

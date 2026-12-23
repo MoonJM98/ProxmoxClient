@@ -600,8 +600,8 @@ public static class MainChecks
         _c.Pump(300);
         _c.Shot("main-node-offline");
         _c.Check("꺼진 노드 문제", "노드 탭의 pve3 · [깨우기] · 앞 노드의 그래프는 없음",
-            $"탭 {_main.NavIndex} · {_main.SelectedNode?.Node} · 깨우기 {_main.ShowWakeButton} · 그래프 {_main.NodeUsage is not null}",
-            _main is { NavIndex: 1, SelectedNode.Node: "pve3", ShowWakeButton: true, NodeUsage: null });
+            $"탭 {_main.NavIndex} · {_main.SelectedNode?.Node} · {string.Join(",", _main.SelectedNodeActions.Select(a => a.LabelKey))} · 그래프 {_main.NodeUsage is not null}",
+            _main is { NavIndex: 1, SelectedNode.Node: "pve3", SelectedNodeActions: [{ LabelKey: "NodeWake_Button" }], NodeUsage: null });
 
         _c.Fake("wake_fail=1");
         Click(TextButton("NodeWake_Button"));

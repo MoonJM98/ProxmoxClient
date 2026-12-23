@@ -3,6 +3,7 @@
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:c="using:ProxmoxClient.UI.Converters"
              xmlns:v="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:n="using:ProxmoxClient.UI.Views.Node"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.NodeDetailView"
              x:DataType="vm:NodeDetailViewModel">
@@ -21,57 +22,17 @@
                                         Content="{Binding Node.Status, Converter={x:Static c:Conv.StatusName}}"
                                         Foreground="{Binding Node.Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}" />
                     </Grid>
-                    <TextBlock Classes="subtle" Text="{Binding CpuModel}" TextWrapping="Wrap" TextTrimming="None" />
-                    <TextBlock Classes="subtle" Text="{Binding Kernel}" TextWrapping="Wrap" TextTrimming="None" />
-                    <TextBlock Classes="subtle">
-                        <Run Text="{l:Tr Node_Uptime}" />
-                        <Run Text="{Binding UptimeText}" />
-                    </TextBlock>
                 </StackPanel>
             </Border>
 
-            <Border Classes="card">
-                <StackPanel Spacing="14">
-                    <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="CPU" />
-                            <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding CpuText}" />
-                        </Grid>
-                        <ProgressBar Classes="usage level" Value="{Binding CpuRatio}" />
-                    </StackPanel>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{l:Tr Node_Load}" />
-                        <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding LoadText}" />
-                    </Grid>
-                    <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{l:Tr Common_Memory}" />
-                            <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding MemText}" />
-                        </Grid>
-                        <ProgressBar Classes="usage level" Value="{Binding MemRatio}" />
-                    </StackPanel>
-                    <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{l:Tr Node_Swap}" />
-                            <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding SwapText}" />
-                        </Grid>
-                        <ProgressBar Classes="usage level" Value="{Binding SwapRatio}" />
-                    </StackPanel>
-                    <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{l:Tr Node_RootFs}" />
-                            <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding RootFsText}" />
-                        </Grid>
-                        <ProgressBar Classes="usage level" Value="{Binding RootFsRatio}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+            <n:NodeStatusView Status="{Binding Status}" IsVisible="{Binding Node.IsOnline}" />
+            <TextBlock Classes="subtle" Text="{l:Tr Nh_NodeOffline}" TextWrapping="Wrap" IsVisible="{Binding !Node.IsOnline}" />
 
             <Border Classes="card" Padding="0">
                 <ItemsControl ItemsSource="{Binding MenuEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
             </Border>
 
-            <TextBlock Classes="section" Text="{l:Tr Node_Guests}" />
+            <TextBlock Classes="section" Text="{l:Tr Node_Guests}" IsVisible="{Binding !!Guests.Count}" />
             <ItemsControl ItemsSource="{Binding Guests}" Tag="{Binding OpenGuestCommand}"
                           v:RowMenu.Command="{Binding ShowGuestMenuCommand}"
                           ItemTemplate="{StaticResource GuestRowTemplate}"

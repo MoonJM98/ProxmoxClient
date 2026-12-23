@@ -259,22 +259,6 @@
     <value>CPU 코어</value>
         <comment>MainWindow.xaml · Text</comment>
   </data>
-    <data name="MainWindow_48" xml:space="preserve">
-    <value>평균 부하</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_49" xml:space="preserve">
-    <value>   (1분 · 5분 · 15분)</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_50" xml:space="preserve">
-    <value>스왑</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
-    <data name="MainWindow_51" xml:space="preserve">
-    <value>루트 파일시스템</value>
-        <comment>MainWindow.xaml · Text</comment>
-  </data>
     <data name="MainWindow_52" xml:space="preserve">
     <value>노드 그래프 (rrd)</value>
         <comment>MainWindow.xaml · Text</comment>
@@ -2046,7 +2030,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeNavigator</comment>
   </data>
   <data name="SyslogTab_Hint" xml:space="preserve">
-    <value>노드의 최근 시스템 로그입니다.</value>
+    <value>노드의 시스템 로그입니다. 위로 올리면 더 옛 줄을 읽습니다.</value>
     <comment>SyslogTab</comment>
   </data>
   <data name="SyslogTab_Loaded" xml:space="preserve">
@@ -2290,10 +2274,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="Table_Serial" xml:space="preserve">
     <value>일련번호</value>
-    <comment>Table</comment>
-  </data>
-  <data name="Table_Health" xml:space="preserve">
-    <value>상태(S.M.A.R.T.)</value>
     <comment>Table</comment>
   </data>
   <data name="Table_Wearout" xml:space="preserve">
@@ -2847,10 +2827,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>본드 추가</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
-  <data name="NodeNetwork_ApplyFailed" xml:space="preserve">
-    <value>네트워크 적용이 실패했습니다: {0}</value>
-    <comment>Views/Node/NetworkActions</comment>
-  </data>
   <data name="NodeNetwork_ApplyDiff" xml:space="preserve">
     <value>노드 {1}에 다음 변경을 적용할까요? 잘못되면 접속이 끊길 수 있습니다.
 
@@ -2939,14 +2915,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="NodeNetwork_Revert" xml:space="preserve">
     <value>변경 취소</value>
-    <comment>NodeDatacenterEdit</comment>
-  </data>
-  <data name="NodeNetwork_ApplyConfirm" xml:space="preserve">
-    <value>대기 중인 네트워크 변경을 지금 적용할까요? 설정이 잘못되면 이 노드와의 연결이 끊길 수 있습니다.</value>
-    <comment>NodeDatacenterEdit</comment>
-  </data>
-  <data name="NodeNetwork_Applied" xml:space="preserve">
-    <value>네트워크 설정 적용: {0}</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_RevertConfirm" xml:space="preserve">
@@ -3053,16 +3021,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>ACME 계정</value>
     <comment>CertificateActions</comment>
   </data>
-  <data name="NodeCert_AcmePlugin" xml:space="preserve">
-    <value>검증 방식</value>
-    <comment>CertificateActions</comment>
-  </data>
   <data name="NodeCert_Standalone" xml:space="preserve">
     <value>HTTP(독립 실행, 포트 80)</value>
-    <comment>CertificateActions</comment>
-  </data>
-  <data name="NodeCert_AcmeDomain" xml:space="preserve">
-    <value>도메인</value>
     <comment>CertificateActions</comment>
   </data>
   <data name="NodeCert_AcmeSaved" xml:space="preserve">
@@ -4779,7 +4739,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>FirewallTabs</comment>
   </data>
   <data name="DcFirewall_LogHint" xml:space="preserve">
-    <value>방화벽이 남긴 최근 기록입니다(읽기 전용).</value>
+    <value>방화벽이 남긴 기록입니다. 위로 올리면 더 옛 줄을 읽습니다.</value>
     <comment>FirewallTabs</comment>
   </data>
   <data name="DcFirewall_LogIn" xml:space="preserve">
@@ -4988,10 +4948,10 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>서비스</value>
   </data>
   <data name="NodeServices_Hint" xml:space="preserve">
-    <value>노드의 시스템 서비스입니다. pveproxy·pvedaemon 을 멈추거나 다시 시작하면 이 앱의 연결도 잠시 끊깁니다.</value>
+    <value>노드의 시스템 서비스입니다. pveproxy·pvedaemon 을 다시 시작하면 이 앱의 연결도 잠시 끊깁니다.</value>
   </data>
   <data name="NodeServices_UnitState" xml:space="preserve">
-    <value>유닛 상태</value>
+    <value>시작 방식</value>
   </data>
   <data name="NodeServices_Start" xml:space="preserve">
     <value>시작</value>
@@ -5049,9 +5009,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="NodeWake_Sent" xml:space="preserve">
     <value>{0} 노드에 Wake-on-LAN 신호를 보냈습니다.</value>
-  </data>
-  <data name="NodeWake_Failed" xml:space="preserve">
-    <value>{0} 노드 깨우기 실패: {1}</value>
   </data>
   <data name="Migrate_NoTarget" xml:space="preserve">
     <value>옮길 수 있는 노드가 없습니다.

@@ -57,6 +57,20 @@ internal static class SearchTab
     /// <summary>SDN 은 따로 볼 화면이 없다.</summary>
     internal static bool CanOpen(IReadOnlyDictionary<string, string> row) => row["type"] is not ("sdn" or "network");
 
+    /// <summary>노드 하나의 게스트만.</summary>
+    public static TableSpec GuestsOf(ProxmoxApiClient api, string node, Action<IReadOnlyDictionary<string, string>, object?> open)
+    {
+        return new TableSpec(
+            async () => (await api.Cluster.ResourcesAsync("vm")).Where(row => row.GetValueOrDefault("node") == node)
+                .Select(ToSearchRow).ToList(),
+            Columns.Where(column => column.Key != "node")
+                .Select(column => column with { HideWhenEmpty = column.Key is "tags" or "pool" }).ToList(),
+            "Nh_GuestsHint", filterable: true, open: open)
+        {
+            IsLive = true
+        };
+    }
+
     /// <summary>서버 행에 설명·메모리/디스크 사용률(0~1)을 덧붙인 새 행을 만든다.</summary>
     internal static IReadOnlyDictionary<string, string> ToSearchRow(IReadOnlyDictionary<string, string> row)
     {

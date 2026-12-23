@@ -114,6 +114,25 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <summary>
+    ///     방화벽 기록의 일부(<paramref name="start" />(0부터)번째 줄에서 <paramref name="limit" /> 줄)와 전체 줄 수.
+    ///     기간을 주면 돌려 쓴 옛 파일에서도 찾고, 줄은 그 기간 안에서 센다.
+    /// </summary>
+    [PveApi("GET", "/nodes/{node}/firewall/log")]
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/log")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/firewall/log")]
+    [PveParam("since", "8.1")]
+    [PveParam("until", "8.1")]
+    public Task<(IReadOnlyList<string> Lines, int Total)> LogPageAsync(FirewallScope scope, int start, int limit,
+        DateTime? since = null, DateTime? until = null, CancellationToken ct = default)
+    {
+        var period = new List<string>();
+        if (since is { } from) period.Add($"since={new DateTimeOffset(from).ToUnixTimeSeconds()}");
+        if (until is { } to) period.Add($"until={new DateTimeOffset(to).ToUnixTimeSeconds()}");
+        var path = $"{scope.BasePath}/log";
+        return Api.GetLogPageAsync(period.Count > 0 ? $"{path}?{string.Join('&', period)}" : path, start, limit, ct);
+    }
+
+    /// <summary>
     ///     규칙의 출발지·목적지에 쓸 수 있는 별칭·IP 집합 — type(alias·ipset)·name·ref·scope·comment.
     ///     게스트 범위는 데이터센터 것까지 함께 준다. 노드 범위에는 이 요청이 없어 데이터센터 것을 쓴다.
     /// </summary>

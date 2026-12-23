@@ -58,6 +58,12 @@ public interface IAppUi
         return Task.CompletedTask;
     }
 
+    /// <summary>바뀐 내용(diff)을 보기 창으로 — Avalonia 는 더한 줄과 뺀 줄을 색으로 나눈다.</summary>
+    string? ShowDiff(object? owner, string title, string diff)
+    {
+        return ShowText(owner, title, diff);
+    }
+
     /// <summary>경고 예/아니오 확인 — 예면 true. destructive 면 Avalonia 는 확인 단추를 위험 표시(빨강)로 한다.</summary>
     /// <param name="confirmText">확인 단추의 글(예: 게스트 열기) — WPF 는 보지 않는다.</param>
     Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText);
@@ -138,6 +144,11 @@ public static class AppUi
     public static string? ShowText(object? owner, string title, string text)
     {
         return Current.ShowText(owner, title, text);
+    }
+
+    public static string? ShowDiff(object? owner, string title, string diff)
+    {
+        return Current.ShowDiff(owner, title, diff);
     }
 
     public static Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)

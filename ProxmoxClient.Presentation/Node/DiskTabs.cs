@@ -1,8 +1,11 @@
+using System.Globalization;
+using System.Text.Json;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Node;
 
@@ -15,30 +18,43 @@ internal static class DiskTabs
     private static readonly IReadOnlyList<TableColumn> DiskColumns =
     [
         new() { Key = "devpath", HeaderKey = "Table_Device", Width = 110 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 60 },
-        new() { Key = "used", HeaderKey = "Table_Usage", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 60, Format = DiskChoices.TypeName },
+        new() { Key = "_usage", HeaderKey = "Table_Usage", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "gpt", HeaderKey = "Table_Gpt", Width = 50, Format = TableFormats.Flag },
         new() { Key = "model", HeaderKey = "Table_Model", Width = 0, Mobile = MobileColumn.Summary },
         new() { Key = "serial", HeaderKey = "Table_Serial", Width = 150 },
-        new() { Key = "health", HeaderKey = "Table_Health", Width = 80 },
-        new() { Key = "wearout", HeaderKey = "Table_Wearout", Width = 70 }
+        new() { Key = "health", HeaderKey = "Table_State", Width = 80 },
+        new()
+        {
+            Key = "_wear", HeaderKey = "Table_Wearout", Width = 70, Format = TableFormats.Percent, Mobile = MobileColumn.Summary,
+            MobileText = disk => IsWornOut(disk) ? UiText.T("Nh_DiskWorn", TableFormats.Percent(disk["_wear"])) : ""
+        }
     ];
 
     private static readonly IReadOnlyList<TableColumn> VolumeGroupColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "size", HeaderKey = "Table_Size", Width = 110, Format = TableFormats.Bytes },
-        new() { Key = "free", HeaderKey = "NodeDisks_Free", Width = 110, Format = TableFormats.Bytes }
+        new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
+        new() { Key = "free", HeaderKey = "NodeDisks_Free", Width = 100, Format = TableFormats.Bytes },
+        UsedShare("Nh_Allocated", "size") with { Width = 80, Format = share => TableFormats.Percent(share) }, // 다 나눠 준 것이 보통이라 막대·색은 두지 않는다
+        new() { Key = "lvcount", HeaderKey = "Nh_VolumeCount", Width = 80, HideWhenEmpty = true },
+        new() { Key = "_disks", HeaderKey = "Nh_PhysicalVolumes", Width = 200 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> ThinPoolColumns =
     [
         new() { Key = "lv", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "vg", HeaderKey = "NodeDisks_VolumeGroup", Width = 140 },
-        new() { Key = "lv_size", HeaderKey = "Table_Size", Width = 110, Format = TableFormats.Bytes },
-        new() { Key = "used", HeaderKey = "NodeDisks_Used", Width = 110, Format = TableFormats.Bytes },
-        new() { Key = "metadata_size", HeaderKey = "NodeDisks_Metadata", Width = 110, Format = TableFormats.Bytes }
+        new() { Key = "vg", HeaderKey = "NodeDisks_VolumeGroup", Width = 110 },
+        new() { Key = "lv_size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
+        new() { Key = "used", HeaderKey = "NodeDisks_Used", Width = 100, Format = TableFormats.Bytes },
+        UsedShare("Nh_Usage", "lv_size"),
+        new() { Key = "metadata_size", HeaderKey = "NodeDisks_Metadata", Width = 100, Format = TableFormats.Bytes },
+        new()
+        {
+            Key = "_metadata", HeaderKey = "Nh_MetadataUsage", Width = 130, Format = TableFormats.Percent, Mobile = MobileColumn.Summary,
+            MobileText = pool => Value(pool, "_metadata") is { Length: > 0 } share ? UiText.T("Nh_MetadataOf", TableFormats.Percent(share)) : ""
+        }
     ];
 
     private static readonly IReadOnlyList<TableColumn> DirectoryColumns =
@@ -55,9 +71,10 @@ internal static class DiskTabs
         new() { Key = "size", HeaderKey = "Table_Size", Width = 100, Format = TableFormats.Bytes },
         new() { Key = "free", HeaderKey = "NodeDisks_Free", Width = 100, Format = TableFormats.Bytes },
         new() { Key = "alloc", HeaderKey = "NodeDisks_Used", Width = 100, Format = TableFormats.Bytes },
+        UsedShare("Nh_Usage", "size"),
         new() { Key = "frag", HeaderKey = "NodeDisks_Fragmentation", Width = 70 },
         new() { Key = "dedup", HeaderKey = "NodeDisks_Dedup", Width = 70 },
-        new() { Key = "health", HeaderKey = "Table_Health", Width = 90 }
+        new() { Key = "health", HeaderKey = "Table_State", Width = 90 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> SmartColumns =
@@ -84,20 +101,89 @@ internal static class DiskTabs
     {
         return new SubTabsSpec(
         [
-            ("NodeDisks_TabDisks", () => new TableSpec(() => api.Disks.ListAsync(node), DiskColumns,
-                "NodeDisks_Hint", DiskActions(api, node, canEdit))),
-            ("NodeDisks_TabLvm", () => new TableSpec(() => api.Disks.VolumeGroupsAsync(node),
+            ("NodeDisks_TabDisks", () => new TableSpec(async () => (await api.Disks.ListAsync(node)).Select(ToDiskRow).ToList(),
+                DiskColumns, "NodeDisks_Hint", DiskActions(api, node, canEdit))),
+            ("NodeDisks_TabLvm", () => new TableSpec(async () => (await api.Disks.VolumeGroupsAsync(node)).Select(ToGroupRow).ToList(),
                 VolumeGroupColumns, "NodeDisks_LvmHint",
                 canEdit ? StorageActions(api, node, "lvm", "name") : null)),
-            ("NodeDisks_TabLvmThin", () => new TableSpec(() => api.Disks.ListStorageAsync(node, "lvmthin"),
+            ("NodeDisks_TabLvmThin", () => new TableSpec(async () => (await api.Disks.ListStorageAsync(node, "lvmthin")).Select(ToThinRow).ToList(),
                 ThinPoolColumns, "NodeDisks_LvmThinHint",
                 canEdit ? StorageActions(api, node, "lvmthin", "lv") : null)),
             ("NodeDisks_TabDirectory", () => new TableSpec(() => api.Disks.ListStorageAsync(node, "directory"),
                 DirectoryColumns, "NodeDisks_DirectoryHint",
                 canEdit ? StorageActions(api, node, "directory", "path") : null)),
-            ("NodeDisks_TabZfs", () => new TableSpec(() => api.Disks.ListStorageAsync(node, "zfs"), ZfsColumns,
+            ("NodeDisks_TabZfs", () => new TableSpec(
+                async () => (await api.Disks.ListStorageAsync(node, "zfs")).Select(pool => WithUsed(pool, Number(pool, "alloc"), "size")).ToList(), ZfsColumns,
                 "NodeDisks_ZfsHint", canEdit ? StorageActions(api, node, "zfs", "name") : null))
         ]);
+    }
+
+    /// <summary>모르는 값은 비우고, 쓰는 곳의 이름과 닳은 비율(0~1)을 더한다 — 서버의 wearout 은 남은 수명(%)이고 모르면 N/A 다.</summary>
+    internal static Row ToDiskRow(Row disk)
+    {
+        return new Dictionary<string, string>(disk)
+        {
+            ["model"] = DiskChoices.Known(disk, "model"), ["serial"] = DiskChoices.Known(disk, "serial"), ["_usage"] = DiskChoices.Usage(disk),
+            ["_wear"] = Number(disk, "wearout") is { } left ? ((100 - Math.Clamp(left, 0, 100)) / 100).ToString(CultureInfo.InvariantCulture) : string.Empty
+        };
+    }
+
+    /// <summary>쓴 비율 — 휴대폰 카드에는 "사용 310 GiB / 800 GiB (39 %)" 로.</summary>
+    /// <param name="sizeKey">전체 크기가 든 필드.</param>
+    private static TableColumn UsedShare(string headerKey, string sizeKey)
+    {
+        return new TableColumn
+        {
+            Key = "_share", HeaderKey = headerKey, Width = 130, Format = TableFormats.Percent, Mobile = MobileColumn.Summary,
+            MobileText = row => Value(row, "_share") is { Length: > 0 } share
+                ? UiText.T("Nh_UsedOf", TableFormats.Bytes(row["_used"]), TableFormats.Bytes(row[sizeKey]), TableFormats.Percent(share))
+                : TableFormats.Bytes(Value(row, sizeKey))
+        };
+    }
+
+    internal static Row ToGroupRow(Row group)
+    {
+        using var volumes = JsonDocument.Parse($"[{Value(group, "children")}]"); // 표의 행은 안쪽 목록을 쉼표로 이은 글로 갖는다
+        var disks = volumes.RootElement.EnumerateArray()
+            .Select(volume => $"{volume.GetProperty("name")} ({TableFormats.Bytes($"{volume.GetProperty("size")}")})");
+        return new Dictionary<string, string>(WithUsed(group, Number(group, "size") - Number(group, "free"), "size"))
+        {
+            ["_disks"] = string.Join(", ", disks)
+        };
+    }
+
+    /// <summary>메타데이터가 가득 차도 풀이 멈춘다 — 데이터와 따로 보인다.</summary>
+    internal static Row ToThinRow(Row pool)
+    {
+        return new Dictionary<string, string>(WithUsed(pool, Number(pool, "used"), "lv_size"))
+        {
+            ["_metadata"] = Share(Number(pool, "metadata_used"), Number(pool, "metadata_size"))
+        };
+    }
+
+    private static Row WithUsed(Row row, double? used, string sizeKey)
+    {
+        return new Dictionary<string, string>(row)
+        {
+            ["_used"] = used?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, ["_share"] = Share(used, Number(row, sizeKey))
+        };
+    }
+
+    /// <summary>쓴 비율(0~1) — 크기를 모르거나 0 이면 빈칸.</summary>
+    private static string Share(double? used, double? size)
+    {
+        return size > 0 && used is not null ? (used / size).Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    }
+
+    private static double? Number(Row row, string key)
+    {
+        return double.TryParse(Value(row, key), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : null;
+    }
+
+    /// <summary>수명이 10% 도 남지 않았다.</summary>
+    private static bool IsWornOut(Row disk)
+    {
+        return Number(disk, "_wear") >= 0.9;
     }
 
     private static IReadOnlyList<TableAction> DiskActions(ProxmoxApiClient api, string node, bool canEdit)
@@ -115,8 +201,8 @@ internal static class DiskTabs
             new TableAction
             {
                 LabelKey = "NodeDisks_InitGpt", IconKey = "IconPlus", NeedsSelection = true,
-                AppliesTo = row => Value(row, "used") is "" or "unused", BlockedKey = "Sec_DiskInUse",
-                Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node),
+                AppliesTo = disk => Value(disk, "used").Length == 0, BlockedKey = "Nh_DiskInUse",
+                Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node) + "\n\n" + DiskChoices.Describe(row),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Disks.InitGptAsync(node, row!["devpath"]), "NodeDisks_InitGptDone")
             },
@@ -127,7 +213,10 @@ internal static class DiskTabs
                 {
                     var device = row!["devpath"];
                     return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_WipeTitle", device, node),
-                        [TypeToConfirmField()],
+                        [
+                            new FormField { Key = "_disk", LabelKey = device, Kind = FormFieldKind.Section, Hint = DiskChoices.Describe(row) },
+                            TypeToConfirmField()
+                        ],
                         _ => api.Disks.WipeAsync(node, device),
                         "NodeDisks_WipeDone", TypedMatches(device));
                 }
@@ -193,9 +282,8 @@ internal static class DiskTabs
     private static async Task<string?> CreateAsync(ProxmoxApiClient api, string node, string kind,
         object? owner)
     {
-        var unused = (await api.Disks.ListAsync(node, unusedOnly: true))
-            .Select(d => (Value(d, "devpath"), $"{Value(d, "devpath")}  {Value(d, "model")}".Trim()))
-            .ToList();
+        var disks = await api.Disks.ListAsync(node, unusedOnly: true);
+        var unused = DiskChoices.From(disks);
 
         var fields = new List<FormField> { new() { Key = "name", LabelKey = "Table_Name", Required = true } };
         if (kind == "zfs")
@@ -209,6 +297,11 @@ internal static class DiskTabs
             {
                 Key = "raidlevel", LabelKey = "NodeDisks_RaidLevel", Kind = FormFieldKind.Choice, Choices = RaidLevels,
                 Initial = "single"
+            });
+            fields.Add(new FormField
+            {
+                Key = "_sizes", LabelKey = "Nh_DiskSizesDiffer", Kind = FormFieldKind.Notice, Hint = UiText.T("Nh_DiskSizesDifferHint"),
+                VisibleWhen = form => form["raidlevel"] != "single" && DiskChoices.HaveDifferentSizes(disks, form["devices"])
             });
             fields.Add(new FormField
             {

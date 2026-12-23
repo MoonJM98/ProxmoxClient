@@ -53,6 +53,11 @@ internal sealed class AvaloniaAppUi : IAppUi
         return TextViewWindow.ShowModal(owner as Control, title, text);
     }
 
+    public string? ShowDiff(object? owner, string title, string diff)
+    {
+        return TextViewWindow.ShowDiff(title, diff);
+    }
+
     public Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
     {
         return Datacenter.TokenSecretView.ShowAsync(tokenId, secret);
@@ -116,7 +121,7 @@ public static class ViewSpecs
             spec.Open is { } open ? (row, owner) => open(row, owner) : null,
             spec.IsLive ? TimeSpan.FromSeconds(10) : null)
         {
-            OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder, RowFilters = spec.RowFilters
+            OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder, RowFilters = spec.RowFilters, Hidden = spec.Hidden
         };
     }
 
@@ -128,8 +133,8 @@ public static class ViewSpecs
             CephStatusSpec c => new Datacenter.CephStatusTab(c),
             CardsSpec c => new CardsView(c),
             TextSpec { LogName: { } name } t => new LogTab(async () => (await t.Load()).Text.Split('\n'), t.HintKey, name),
-            TextSpec { TopAligned: true } t => NodeUi.TopAligned(new TextEditTab(t.Load, t.Save, t.HintKey)),
-            TextSpec t => new TextEditTab(t.Load, t.Save, t.HintKey),
+            TextSpec { TopAligned: true } t => NodeUi.TopAligned(new TextEditTab(t.Load, t.Save, t.HintKey, t.TitleKey)),
+            TextSpec t => new TextEditTab(t.Load, t.Save, t.HintKey, t.TitleKey),
             SubTabsSpec s => new SubTabsView(s.Tabs.Select(t => new SubTab(t.LabelKey, () => Build(t.Create()),
                 t.Requires)).ToList()),
             OptionsSpec o => new Guest.Tabs.OptionsTab(o.Options, o.Load, o.Save, o.Target),

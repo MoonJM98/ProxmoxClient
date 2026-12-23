@@ -64,7 +64,7 @@ internal static partial class SdnPending
         {
             try
             {
-                return (await api.Nodes.PendingNetworkChangesAsync(n.Node, limit.Token)).Trim().Length > 0 ? n.Node : null;
+                return (await api.Nodes.NetworkAsync(n.Node, limit.Token)).Changes.Trim().Length > 0 ? n.Node : null;
             }
             catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or OperationCanceledException)
             {

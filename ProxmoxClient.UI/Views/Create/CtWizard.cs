@@ -31,16 +31,17 @@ internal sealed class CtWizard(ServerSession session)
     /// <summary>
     ///     마법사 화면을 만든다(앱 화면 스택에 넣어 연다). 노드 목록은 화면이 뜬 뒤에 읽는다 — 먼저 읽고 열면 그동안 아무 반응이 없다.
     /// </summary>
-    public static Control Create(ServerSession session)
+    /// <param name="node">처음 골라 둘 노드. 없거나 꺼져 있으면 여유가 가장 큰 노드다.</param>
+    public static Control Create(ServerSession session, string? node = null)
     {
         var wizard = new CtWizard(session);
-        return wizard._view = new WizardView(session, Loc.T("Wz_CreateCt"), wizard.Steps(), wizard.StartAsync, wizard.CreateAsync);
+        return wizard._view = new WizardView(session, Loc.T("Wz_CreateCt"), wizard.Steps(), () => wizard.StartAsync(node), wizard.CreateAsync);
     }
 
-    private async Task StartAsync()
+    private async Task StartAsync(string? node)
     {
         _nodes = await WizardData.NodesAsync(session.Api);
-        await LoadNodeAsync(_nodes[0].Value);
+        await LoadNodeAsync(_nodes.FirstOrDefault(n => n.Value == node, _nodes[0]).Value);
     }
 
     private async Task LoadNodeAsync(string node)

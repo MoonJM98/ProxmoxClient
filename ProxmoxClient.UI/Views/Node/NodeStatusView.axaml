@@ -1,0 +1,53 @@
+<!-- 노드의 사용량과 정보 — 넓으면 나란히, 좁으면 위아래로 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:n="using:ProxmoxClient.UI.Views.Node"
+             xmlns:shared="using:ProxmoxClient.UI.Views.Shared"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             x:Class="ProxmoxClient.UI.Views.Node.NodeStatusView">
+    <shared:TilePanel MinTileWidth="320">
+        <Border Classes="card">
+            <StackPanel>
+                <TextBlock Classes="FormSection" Margin="0,0,0,8" Text="{l:Tr MainWindow_56}" />
+                <ItemsControl x:Name="Usage">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="10" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="n:NodeUsageLine">
+                            <StackPanel Spacing="5">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding Text}" />
+                                </Grid>
+                                <ProgressBar Classes="usage level" Value="{Binding Percent}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel>
+                <TextBlock Classes="FormSection" Margin="0,0,0,8" Text="{l:Tr Nh_NodeInfo}" />
+                <ItemsControl x:Name="Info">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="n:NodeInfoLine">
+                            <Grid ColumnDefinitions="96,*">
+                                <TextBlock Classes="subtle" Text="{Binding Label}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" TextTrimming="None" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </shared:TilePanel>
+</UserControl>

@@ -13,10 +13,10 @@ internal static partial class DatacenterTables
         new() { Key = "enable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag, Mobile = MobileColumn.Status },
         new() { Key = "keys", HeaderKey = "Table_Tfa", Width = 80, Format = TfaState.InUse, Blank = _ => UiText.T("Sec_NotUsed") },
         TfaState.LockColumn,
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 120, Format = TableFormats.EpochMinutes, HideIfEmpty = true },
-        new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 70, HideIfEmpty = true },
-        new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 60, HideIfEmpty = true },
-        new() { Key = "email", HeaderKey = "Table_Email", Width = 100, HideIfEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 120, Format = TableFormats.EpochMinutes, HideWhenEmpty = true },
+        new() { Key = "firstname", HeaderKey = "Table_FirstName", Width = 70, HideWhenEmpty = true },
+        new() { Key = "lastname", HeaderKey = "Table_LastName", Width = 60, HideWhenEmpty = true },
+        new() { Key = "email", HeaderKey = "Table_Email", Width = 100, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
         new() { Key = "groups", HeaderKey = "DcTab_Groups", Width = 80, Format = SpacedList, Mobile = MobileColumn.Summary },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];

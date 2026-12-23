@@ -11,7 +11,7 @@ namespace ProxmoxClient.Presentation.Node;
 /// </summary>
 internal static class CephTabs
 {
-    public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canEdit, bool canConsole)
+    public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canEdit, bool canConsole, bool canReadLog = true)
     {
         var install = new List<TableAction>();
         if (canConsole) install.Add(AppParts.Current.CephInstall(api, node));
@@ -41,7 +41,7 @@ internal static class CephTabs
                 var lines = await Guard(() => api.Ceph.LogAsync(node));
                 return (string.Join('\n', lines.Select(l => Value(l, "t"))), string.Empty);
             }, null, "CephTab_LogHint") { LogName = $"ceph-{node}" })
-        });
+        }.Where(tab => canReadLog || tab.LabelKey != "DcFirewall_Log").ToList());
     }
 
     /// <summary>

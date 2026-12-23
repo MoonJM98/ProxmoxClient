@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>노드 탭 — 목록 너비 저장과 더블클릭·Enter 로 노드 관리 열기.</summary>
+/// <summary>노드 탭 — 목록 너비 저장, 더블클릭·Enter 로 노드 관리 열기, 오른쪽 클릭 메뉴.</summary>
 public partial class NodePanel : UserControl
 {
     public NodePanel()
@@ -14,6 +16,7 @@ public partial class NodePanel : UserControl
         InitializeComponent();
         NodeList.DoubleTapped += (_, e) => Open(e, (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is not null);
         NodeList.KeyDown += (_, e) => Open(e, e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None });
+        NodeList.ContextRequested += ShowMenu;
         DataContextChanged += async (_, _) =>
         {
             if (Vm is { } vm) Layout.ColumnDefinitions[0].Width = new GridLength((await vm.LoadSettingsAsync()).NodeListWidth);
@@ -34,6 +37,15 @@ public partial class NodePanel : UserControl
 
         Vm?.OpenSelectedNodeCommand.Execute(null);
         e.Handled = true;
+    }
+
+    private void ShowMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        if ((e.Source as Control)?.DataContext is not PveNode node || Vm is not { } vm) return;
+
+        e.Handled = true;
+        vm.SelectedNode = node;
+        NodeActions.Menu(vm.NodeMenuActions).ShowAt(NodeList, showAtPointer: true);
     }
 
     private void OnSplitterDragCompleted(object? sender, VectorEventArgs e)

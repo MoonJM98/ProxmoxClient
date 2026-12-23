@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
@@ -27,7 +26,7 @@ public sealed class LogView : UserControl
     private static readonly IBrush CurrentMatchBrush = new ImmutableSolidColorBrush(Color.Parse("#C4560A"));
     private static readonly IBrush SelectionBrush = new ImmutableSolidColorBrush(Color.Parse("#007ACC"));
 
-    private readonly ObservableCollection<string> _lines;
+    private readonly IReadOnlyList<object> _lines;
     private readonly string _fileName;
     private readonly bool _startAtEnd;
     private readonly LineList _list;
@@ -39,6 +38,11 @@ public sealed class LogView : UserControl
     private readonly Button _previous;
     private readonly Button _next;
     private readonly Button _toEnd;
+    private readonly TextBlock _notice = new()
+    {
+        Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, IsVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+    };
 
     /// <summary>찾은 줄 번호들과 그중 지금 보는 것(없으면 -1).</summary>
     private readonly List<int> _matches = [];
@@ -49,12 +53,12 @@ public sealed class LogView : UserControl
     private bool _selecting;
     private bool _followTail;
 
-    /// <param name="lines">로그 줄 — 뒤에 붙이면 화면이 따라간다.</param>
+    /// <param name="lines">로그 줄 — 글자이거나 색이 있는 <see cref="LogText" />. 바뀌면 알리는 목록이면 뒤에 붙인 줄을 화면이 따라간다.</param>
     /// <param name="fileName">저장할 때 권하는 파일 이름(확장자 없이).</param>
     /// <param name="hintKey">단추 옆(휴대폰은 아래)에 보일 설명.</param>
     /// <param name="startAtEnd">맨 아래(최신)부터 보인다 — 보고서처럼 위에서부터 읽는 글은 false.</param>
     /// <param name="buttons">복사·저장 앞에 둘 단추(새로 고침 등).</param>
-    public LogView(ObservableCollection<string> lines, string fileName, string? hintKey = null,
+    public LogView(IReadOnlyList<object> lines, string fileName, string? hintKey = null,
         bool startAtEnd = true, params Button[] buttons)
     {
         _lines = lines;
@@ -115,13 +119,17 @@ public sealed class LogView : UserControl
                 new Border
                 {
                     Classes = { "FormPanel" }, Padding = new Thickness(10, 8),
-                    Child = new Panel { Children = { _scroll, _toEnd } }
+                    Child = new Panel { Children = { _scroll, _notice, _toEnd } }
                 }
             }
         };
 
-        AttachedToVisualTree += (_, _) => _lines.CollectionChanged += OnLinesChanged;
-        DetachedFromVisualTree += (_, _) => _lines.CollectionChanged -= OnLinesChanged;
+        if (lines is INotifyCollectionChanged growing)
+        {
+            AttachedToVisualTree += (_, _) => growing.CollectionChanged += OnLinesChanged;
+            DetachedFromVisualTree += (_, _) => growing.CollectionChanged -= OnLinesChanged;
+        }
+
         Search();
     }
 
@@ -135,6 +143,43 @@ public sealed class LogView : UserControl
 
     /// <summary>지금 맨 아래를 따라가는지 — 위를 읽는 중이면 false.</summary>
     public bool IsFollowingTail => _followTail;
+
+    /// <summary>위로 올려 맨 위에 가까워졌다 — 더 옛 줄을 읽을 때.</summary>
+    public event Action? NearTop;
+
+    /// <summary>맨 위 가까이를 보고 있는지 — 줄이 화면을 다 채우지 못했을 때도.</summary>
+    public bool IsNearTop => _scroll.Offset.Y < _scroll.Viewport.Height / 2;
+
+    /// <summary>한 줄도 없을 때 보일 글.</summary>
+    public string? Notice
+    {
+        set
+        {
+            _notice.Text = value;
+            _notice.IsVisible = !string.IsNullOrEmpty(value);
+        }
+    }
+
+    /// <summary>앞에 옛 줄을 붙이는 동안 읽던 줄을 그 자리에 둔다.</summary>
+    public void KeepPlace(Action prepend)
+    {
+        var top = VisibleLines().MinBy(line => line.Index);
+        var (index, count, offset) = (top?.Index ?? 0, _lines.Count, _scroll.Offset);
+        var y = top?.TranslatePoint(default, _scroll)?.Y ?? 0;
+        var lineHeight = _scroll.Extent.Height / Math.Max(1, count);
+        prepend();
+        if (top is null) return;
+
+        // 가상화 목록은 보이지 않는 줄의 높이를 모른다 — 어림한 곳으로 옮겨 다시 그리게 한 뒤 그 줄에 맞춘다
+        var added = _lines.Count - count;
+        _scroll.UpdateLayout();
+        _scroll.Offset = offset + new Vector(0, added * lineHeight);
+        _scroll.UpdateLayout();
+        _list.ScrollIntoView(index + added);
+        _scroll.UpdateLayout();
+        if (_list.ContainerFromIndex(index + added)?.TranslatePoint(default, _scroll) is { } at)
+            _scroll.Offset += new Vector(0, at.Y - y);
+    }
 
     private string Query => _find.Text ?? string.Empty;
 
@@ -180,7 +225,7 @@ public sealed class LogView : UserControl
         _matches.Clear();
         if (Query.Length > 0)
             for (var i = 0; i < _lines.Count; i++)
-                if (IsMatch(_lines[i]))
+                if (IsMatch(Line(i)))
                     _matches.Add(i);
 
         // 지금 보는 곳에서 가까운 것부터 — 로그는 아래(최신)에서 위로, 보고서는 위에서 아래로
@@ -191,6 +236,8 @@ public sealed class LogView : UserControl
         if (_match < 0 && _matches.Count > 0) _match = 0;
         ShowMatch();
     }
+
+    private string Line(int index) => _lines[index].ToString()!;
 
     private bool IsMatch(string line)
     {
@@ -231,7 +278,7 @@ public sealed class LogView : UserControl
         var margin = Math.Min(80, view.Height / 4);
         if (at.Y < margin) y -= margin - at.Y;
         else if (at.Y + line.Bounds.Height > view.Height - margin) y += at.Y + line.Bounds.Height - view.Height + margin;
-        var found = line.TextLayout.HitTestTextPosition(_lines[index].IndexOf(Query, StringComparison.OrdinalIgnoreCase)).X;
+        var found = line.TextLayout.HitTestTextPosition(Line(index).IndexOf(Query, StringComparison.OrdinalIgnoreCase)).X;
         if (found < x || found > x + view.Width - 60) x = Math.Max(0, found - 60);
         _scroll.Offset = new Vector(x, Math.Max(0, y));
     }
@@ -263,6 +310,7 @@ public sealed class LogView : UserControl
 
         _followTail = _scroll.Offset.Y + _scroll.Viewport.Height >= _scroll.Extent.Height - BottomSlack;
         _toEnd.IsVisible = _startAtEnd && !_followTail;
+        if (e.OffsetDelta.Y < 0 && IsNearTop) NearTop?.Invoke();
     }
 
     private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -270,19 +318,31 @@ public sealed class LogView : UserControl
         if (e.Action != NotifyCollectionChangedAction.Add)
         {
             _anchor = _caret = default; // 고른 자리가 이제 없다
+            _followTail = _startAtEnd;
+            _toEnd.IsVisible = false;
             Search();
             return;
         }
 
+        var (at, added) = (e.NewStartingIndex, e.NewItems!.Count);
+        var older = at == 0 && _lines.Count > added;
+        if (older) // 앞에 붙은 옛 줄 — 찾은 줄과 고른 자리를 그만큼 민다
+        {
+            for (var i = 0; i < _matches.Count; i++) _matches[i] += added;
+            _anchor.Line += added;
+            _caret.Line += added;
+        }
+
         if (Query.Length > 0)
         {
-            for (var i = 0; i < e.NewItems!.Count; i++)
-                if (IsMatch((string)e.NewItems[i]!))
-                    _matches.Add(e.NewStartingIndex + i);
+            var found = Enumerable.Range(at, added).Where(i => IsMatch(Line(i))).ToList();
+            _matches.InsertRange(older ? 0 : _matches.Count, found);
+            if (_match < 0) _match = older ? found.Count - 1 : Math.Min(0, found.Count - 1);
+            else if (older) _match += found.Count;
             ShowCount();
         }
 
-        if (!_startAtEnd || !_followTail) return;
+        if (older || !_startAtEnd || !_followTail) return;
 
         // 배치가 끝난 뒤 — 가상화 목록은 줄 높이를 어림하므로 한 번 더 맞춘다
         Dispatcher.UIThread.Post(() =>
@@ -333,12 +393,12 @@ public sealed class LogView : UserControl
     {
         var (from, to) = Selection;
         if (from == to || to.Line >= _lines.Count) return string.Empty;
-        if (from.Line == to.Line) return _lines[from.Line][from.Char..to.Char];
+        if (from.Line == to.Line) return Line(from.Line)[from.Char..to.Char];
 
         return string.Join(Environment.NewLine,
         [
-            _lines[from.Line][from.Char..], .. _lines.Skip(from.Line + 1).Take(to.Line - from.Line - 1),
-            _lines[to.Line][..to.Char]
+            Line(from.Line)[from.Char..], .. _lines.Skip(from.Line + 1).Take(to.Line - from.Line - 1),
+            Line(to.Line)[..to.Char]
         ]);
     }
 
@@ -351,7 +411,7 @@ public sealed class LogView : UserControl
         else if (keys.Copy.Any(key => key.Matches(e)) && SelectedText() is { Length: > 0 } text)
             _ = ClipboardHelper.SetTextAsync(text);
         else if (keys.SelectAll.Any(key => key.Matches(e)) && _lines.Count > 0)
-            (_anchor, _caret) = (default, (_lines.Count - 1, _lines[^1].Length));
+            (_anchor, _caret) = (default, (_lines.Count - 1, Line(_lines.Count - 1).Length));
         else return;
 
         e.Handled = true;
@@ -422,7 +482,9 @@ public sealed class LogView : UserControl
         {
             var line = (LogLine)container;
             line.Index = index;
-            line.Text = (string?)item;
+            line.Text = item?.ToString();
+            if ((item as LogText)?.Color is { } color) line.Foreground = color;
+            else line.ClearValue(TextBlock.ForegroundProperty);
         }
 
         protected override void ContainerIndexChangedOverride(Control container, int oldIndex, int newIndex)
@@ -431,6 +493,12 @@ public sealed class LogView : UserControl
             ((LogLine)container).Index = newIndex;
         }
     }
+}
+
+/// <summary>색이 있을 수 있는 한 줄 — 색은 보기만 하고, 찾기·복사·저장은 글자로 한다.</summary>
+public sealed record LogText(string Text, IBrush? Color = null)
+{
+    public override string ToString() => Text;
 }
 
 /// <summary>로그 한 줄 — 찾은 글자와 선택한 부분을 글자 뒤에 칠한다.</summary>

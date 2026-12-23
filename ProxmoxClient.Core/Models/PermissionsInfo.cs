@@ -36,6 +36,9 @@ public sealed class PermissionsInfo
     public bool CanSysConsole => Has("Sys.Console");
     public bool CanSysPowerMgmt => Has("Sys.PowerMgmt");
 
+    /// <summary>노드의 시스템·방화벽·Ceph 로그를 볼 수 있는지.</summary>
+    public bool CanSyslog => Has("Sys.Syslog");
+
     /// <summary>사용자·그룹·역할 등 접근 제어를 볼 수 있는지.</summary>
     public bool CanAuditPermissions => HasAny("Permissions.Modify", "Sys.Audit", "User.Modify");
 

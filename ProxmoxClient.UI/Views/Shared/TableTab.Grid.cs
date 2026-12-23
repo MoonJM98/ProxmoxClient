@@ -27,6 +27,7 @@ public sealed partial class TableTab
     private const double CellPadding = 20; // 칸 여백 + 구분선
     private const double DotWidth = 15; // 상태 열의 점 + 사이
     private const double BarWidth = 64; // 사용률 열의 막대 + 사이
+    private const double LineHeight = 16;
     private const double HeaderPadding = 38; // 머리글 여백(8+8) + 정렬 화살표 + 구분선
 
     private readonly DataGrid? _grid;
@@ -52,7 +53,14 @@ public sealed partial class TableTab
         });
         if (_columns.Any(c => c.NoteKey is not null)) FitRowHeights(grid);
         for (var i = 0; i < _columns.Count; i++) grid.Columns.Add(CreateColumn(_columns[i], i == _statusColumn));
-        grid.LoadingRow += (_, e) => e.Row.Classes.Set("off", e.Row.DataContext is TableRow row && IsOff(row));
+        grid.LoadingRow += (_, e) =>
+        {
+            var row = e.Row.DataContext as TableRow;
+            e.Row.Classes.Set("off", row is not null && IsOff(row));
+            // 두 줄로 나눈 값(IPv4·IPv6 주소)이 있으면 한 줄만큼 높게
+            var isTall = row is not null && _columns.Any(column => row[column.Key].TrimEnd().Contains('\n'));
+            e.Row.Height = isTall ? grid.RowHeight + LineHeight : double.NaN;
+        };
         grid.SelectionChanged += (_, _) => UpdateActionState();
         grid.DoubleTapped += (_, e) =>
         {
@@ -96,7 +104,7 @@ public sealed partial class TableTab
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
         created.MinWidth = fill ? MinFillColumnWidth : 0;
         created.CustomSortComparer = new RowComparer(column);
-        created.CanUserSort = true; // 직접 그리는 칸은 정렬할 수 없는 열로 본다
+        created.CanUserSort = true; // 정하지 않으면 그려서 보이는 열(상태·체크·막대)은 눌러도 정렬되지 않는다
         return created;
     }
 
@@ -179,7 +187,7 @@ public sealed partial class TableTab
         if (_statusColumn < 0) return false;
 
         var status = _columns[_statusColumn];
-        return TableFormats.IsCheck(status.Format) ? row[status.Key] != TableFormats.CheckValue : RawOf(row, status) == "deleted";
+        return TableFormats.IsCheck(status.Format) ? row[status.Key] != TableFormats.CheckValue : RawOf(row, status) is "deleted" or "disabled";
     }
 
     /// <summary>색 점과 이름 — 문제(경고·오류)는 글자도 그 색으로.</summary>
@@ -212,7 +220,7 @@ public sealed partial class TableTab
         for (var i = 0; i < _columns.Count; i++)
         {
             var column = _columns[i];
-            if (column.HideIfEmpty) _grid.Columns[i].IsVisible = _rows.Exists(row => row[column.Key].Length > 0);
+            if (column.HideWhenEmpty) _grid.Columns[i].IsVisible = _rows.Exists(row => row[column.Key].Length > 0);
             if (column.Width <= 0 || _fitted[i] > 0 && Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
 
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다

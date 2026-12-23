@@ -61,7 +61,6 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
   <data name="Sec_SdnChanges" xml:space="preserve"><value>{0} change(s) not applied yet.</value></data>
   <data name="Sec_RecoveryReadOnly" xml:space="preserve"><value>Recovery keys cannot be edited. To replace them, delete them and create new ones.</value></data>
   <data name="Sec_TfaNotLocked" xml:space="preserve"><value>This user's two-factor authentication is not locked.</value></data>
-  <data name="Sec_DiskInUse" xml:space="preserve"><value>This disk is in use. Only empty disks can be initialized.</value></data>
   <data name="Sec_ForwardHint" xml:space="preserve"><value>Forward rules only take effect when nftables is turned on in the node's firewall options.</value></data>
   <data name="Sec_ForwardNoReject" xml:space="preserve"><value>Forward rules cannot use REJECT. Choose DROP instead.</value></data>
   <data name="Sec_ProtoHint" xml:space="preserve"><value>Leave empty for all. If it is not in the list, type its name or number (0-255).</value></data>

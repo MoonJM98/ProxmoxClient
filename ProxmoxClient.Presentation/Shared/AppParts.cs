@@ -38,7 +38,9 @@ public interface IAppParts
             "DcUsers_PermissionsHint");
     }
 
-    /// <summary>노드 네트워크 표의 작업 버튼 — Avalonia 는 VLAN·IPv6 칸과 적용 전 바뀐 내용 확인이 더 있다.</summary>
+    /// <summary>
+    ///     노드 네트워크 표의 작업 버튼 — Avalonia 는 VLAN·IPv6 칸이 더 있고, 적용·변경 취소는 남은 변경을 알리는 안내에 있다.
+    /// </summary>
     IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node);
 
     /// <summary>

@@ -210,18 +210,6 @@
     <data name="MainWindow_47" xml:space="preserve">
     <value>CPU cores</value>
   </data>
-    <data name="MainWindow_48" xml:space="preserve">
-    <value>Load average</value>
-  </data>
-    <data name="MainWindow_49" xml:space="preserve">
-    <value>   (1 min · 5 min · 15 min)</value>
-  </data>
-    <data name="MainWindow_50" xml:space="preserve">
-    <value>Swap</value>
-  </data>
-    <data name="MainWindow_51" xml:space="preserve">
-    <value>Root filesystem</value>
-  </data>
     <data name="MainWindow_52" xml:space="preserve">
     <value>Node graphs (RRD)</value>
   </data>
@@ -1558,7 +1546,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Time zone</value>
   </data>
   <data name="SyslogTab_Hint" xml:space="preserve">
-    <value>Recent system log of the node.</value>
+    <value>System log of the node. Scroll up to load older lines.</value>
   </data>
   <data name="SyslogTab_Loaded" xml:space="preserve">
     <value>{0} lines</value>
@@ -1742,9 +1730,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="Table_Serial" xml:space="preserve">
     <value>Serial</value>
-  </data>
-  <data name="Table_Health" xml:space="preserve">
-    <value>Health (S.M.A.R.T.)</value>
   </data>
   <data name="Table_Wearout" xml:space="preserve">
     <value>Wearout</value>
@@ -2163,9 +2148,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeNetwork_AddBond" xml:space="preserve">
     <value>Add bond</value>
   </data>
-  <data name="NodeNetwork_ApplyFailed" xml:space="preserve">
-    <value>Applying the network configuration failed: {0}</value>
-  </data>
   <data name="NodeNetwork_ApplyDiff" xml:space="preserve">
     <value>Apply these changes to node {1}? A mistake can cut off your connection.
 
@@ -2233,12 +2215,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="NodeNetwork_Revert" xml:space="preserve">
     <value>Revert</value>
-  </data>
-  <data name="NodeNetwork_ApplyConfirm" xml:space="preserve">
-    <value>Apply pending network changes now? A wrong configuration can cut the connection to this node.</value>
-  </data>
-  <data name="NodeNetwork_Applied" xml:space="preserve">
-    <value>Network configuration applied: {0}</value>
   </data>
   <data name="NodeNetwork_RevertConfirm" xml:space="preserve">
     <value>Discard all pending network changes on node {0}?</value>
@@ -2318,14 +2294,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeCert_AcmeAccount" xml:space="preserve">
     <value>ACME account</value>
   </data>
-  <data name="NodeCert_AcmePlugin" xml:space="preserve">
-    <value>Challenge type</value>
-  </data>
   <data name="NodeCert_Standalone" xml:space="preserve">
     <value>HTTP (standalone, port 80)</value>
-  </data>
-  <data name="NodeCert_AcmeDomain" xml:space="preserve">
-    <value>Domain</value>
   </data>
   <data name="NodeCert_AcmeSaved" xml:space="preserve">
     <value>ACME settings saved. Use 'Order certificate' to obtain it.</value>
@@ -3619,7 +3589,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Log</value>
   </data>
   <data name="DcFirewall_LogHint" xml:space="preserve">
-    <value>Recent firewall log entries (read-only).</value>
+    <value>Messages logged by the firewall. Scroll up to load older lines.</value>
   </data>
   <data name="DcFirewall_LogIn" xml:space="preserve">
     <value>Log level in</value>
@@ -3791,10 +3761,10 @@ Continue?</value>
     <value>Services</value>
   </data>
   <data name="NodeServices_Hint" xml:space="preserve">
-    <value>System services of this node. Stopping or restarting pveproxy/pvedaemon briefly disconnects this app.</value>
+    <value>System services of this node. Restarting pveproxy or pvedaemon briefly disconnects this app.</value>
   </data>
   <data name="NodeServices_UnitState" xml:space="preserve">
-    <value>Unit state</value>
+    <value>Startup</value>
   </data>
   <data name="NodeServices_Start" xml:space="preserve">
     <value>Start</value>
@@ -3852,9 +3822,6 @@ Continue?</value>
   </data>
   <data name="NodeWake_Sent" xml:space="preserve">
     <value>Sent a Wake-on-LAN packet to node {0}.</value>
-  </data>
-  <data name="NodeWake_Failed" xml:space="preserve">
-    <value>Waking node {0} failed: {1}</value>
   </data>
   <data name="Migrate_NoTarget" xml:space="preserve">
     <value>No node can take this guest.

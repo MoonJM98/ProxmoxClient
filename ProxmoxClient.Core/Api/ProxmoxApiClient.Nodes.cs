@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ProxmoxClient.Core.Models;
 
@@ -37,10 +38,18 @@ public sealed partial class ProxmoxApiClient
         {
             Node = node,
             CpuUsagePercent = GetDouble(data, "cpu") * 100.0,
+            IoWaitPercent = GetDoubleOrNull(data, "wait") * 100.0,
             CpuCores = TryObject(data, "cpuinfo", out var cpuInfo) ? GetInt(cpuInfo, "cpus") : 0,
             CpuSockets = TryObject(data, "cpuinfo", out cpuInfo) ? GetInt(cpuInfo, "sockets") : 0,
             CpuModel = TryObject(data, "cpuinfo", out cpuInfo) ? GetString(cpuInfo, "model") : string.Empty,
-            KernelVersion = GetString(data, "kversion"),
+            KernelVersion = TryObject(data, "current-kernel", out var kernel)
+                ? GetString(kernel, "release")
+                : GetString(data, "kversion"),
+            // "pve-manager/9.0.10/3b4e1f5d8c9a"
+            PveVersion = GetString(data, "pveversion").Split('/').ElementAtOrDefault(1) ?? string.Empty,
+            BootMode = TryObject(data, "boot-info", out var boot) ? GetString(boot, "mode") : string.Empty,
+            SecureBoot = TryObject(data, "boot-info", out boot) && GetInt(boot, "secureboot") == 1,
+            KsmSharedBytes = TryObject(data, "ksm", out var ksm) ? GetLong(ksm, "shared") : 0,
             UptimeSeconds = GetLong(data, "uptime"),
             // loadavg: ["0.12","0.34","0.56"] = 1·5·15분 평균
             LoadAverage1 = ParseLoadAverage(data, 0),
@@ -87,5 +96,66 @@ public sealed partial class ProxmoxApiClient
         return data.ValueKind == JsonValueKind.Array
             ? data.EnumerateArray().Skip(1).SkipLast(1).Select(line => line.ToString()).ToList()
             : [];
+    }
+
+    /// <summary>저널을 심각도·유닛으로 거르고 줄마다 심각도를 주는 서버인지. 버전을 모르면 아니라고 본다 — 옛 서버는 요청을 거절한다.</summary>
+    public bool FiltersJournal => _serverVersion is { } v && v >= Versioning.PveApiVersion.Parse("9.3");
+
+    /// <summary>노드 시스템 저널의 일부 — 최신 줄이 뒤에 온다.</summary>
+    [Versioning.PveApi("GET", "/nodes/{node}/journal")]
+    public async Task<JournalPage> GetNodeJournalAsync(string node, JournalQuery query, CancellationToken ct = default)
+    {
+        var structured = FiltersJournal;
+        var data = await GetJsonAsync($"nodes/{Escape(node)}/journal?{query.ToQueryString(structured)}", ct).ConfigureAwait(false);
+        return data.ValueKind != JsonValueKind.Array ? new JournalPage([], null, null, [])
+            : structured ? StructuredJournal(data)
+            : PlainJournal(data);
+    }
+
+    /// <summary>글자 줄 — 첫 줄과 끝 줄은 커서("s=…;i=…")다.</summary>
+    private static JournalPage PlainJournal(JsonElement data)
+    {
+        var lines = data.EnumerateArray().SelectMany(line => line.ToString().ReplaceLineEndings("\n").Split('\n')).ToList();
+        var cursors = lines.Where(IsCursor).ToList();
+        return new JournalPage(lines.Where(line => !IsCursor(line)).Select(line => new JournalEntry(line)).ToList(),
+            cursors.FirstOrDefault(), cursors.LastOrDefault(), []);
+
+        static bool IsCursor(string line) => line.StartsWith("s=", StringComparison.Ordinal);
+    }
+
+    /// <summary>나눈 값 — 기록은 t(마이크로초)·id·pid·msg·p, 나머지(커서·유닛 목록·재부팅)는 ty 로 가른다.</summary>
+    private static JournalPage StructuredJournal(JsonElement data)
+    {
+        string? first = null, last = null;
+        IReadOnlyList<string> units = [];
+        var entries = new List<JournalEntry>();
+        foreach (var line in data.EnumerateArray())
+            switch (Text(line, "ty"))
+            {
+                case "cursor":
+                    last = Text(line, "c");
+                    first ??= last;
+                    break;
+                case "units" when line.TryGetProperty("names", out var names):
+                    units = names.EnumerateArray().Select(name => name.ToString()).ToList();
+                    break;
+                case "reboot":
+                    entries.Add(new JournalEntry($"{Time(line)}-- Reboot --".TrimStart()));
+                    break;
+                case "":
+                    var pid = Text(line, "pid") is { Length: > 0 } number ? $"[{number}]" : string.Empty;
+                    int? priority = int.TryParse(Text(line, "p"), out var level) ? level : null;
+                    var text = Text(line, "msg").ReplaceLineEndings("\n").Split('\n');
+                    entries.Add(new JournalEntry($"{Time(line)}{Text(line, "id")}{pid}: {text[0]}", priority));
+                    entries.AddRange(text.Skip(1).Select(more => new JournalEntry("    " + more, priority)));
+                    break;
+            }
+
+        return new JournalPage(entries, first, last, units);
+
+        static string Text(JsonElement line, string key) => line.TryGetProperty(key, out var value) ? value.ToString() : string.Empty;
+        static string Time(JsonElement line) => long.TryParse(Text(line, "t"), out var micros)
+            ? DateTimeOffset.FromUnixTimeMilliseconds(micros / 1000).LocalDateTime.ToString("MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
+            : string.Empty;
     }
 }

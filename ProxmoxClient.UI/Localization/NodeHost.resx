@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Nh_DnsHint" xml:space="preserve">
+    <value>이 노드가 이름을 찾을 때 쓰는 서버와 검색 도메인입니다.</value>
+  </data>
+  <data name="Nh_DnsEdit" xml:space="preserve">
+    <value>DNS 편집</value>
+  </data>
+  <data name="Nh_DnsSaved" xml:space="preserve">
+    <value>DNS 설정을 저장했습니다.</value>
+  </data>
+  <data name="Nh_DnsFirstDomainOnly" xml:space="preserve">
+    <value>이 서버는 첫 검색 도메인만 알려 줍니다. 여러 개를 쓰면 띄어쓰기로 모두 적으세요. 적지 않은 것은 지워집니다.</value>
+  </data>
+  <data name="Nh_BadAddress" xml:space="preserve">
+    <value>IP 주소가 아닙니다: {0}</value>
+  </data>
+  <data name="Nh_AcmeNoAccount" xml:space="preserve">
+    <value>데이터센터의 ACME 화면에서 계정을 먼저 등록하세요.</value>
+  </data>
+  <data name="Nh_AcmeHttpDomains" xml:space="preserve">
+    <value>HTTP 로 확인하는 도메인</value>
+  </data>
+  <data name="Nh_AcmeHttpHint" xml:space="preserve">
+    <value>{0}
+웹 화면에서 정한 도메인입니다. 여기서 저장해도 그대로 남습니다.</value>
+  </data>
+  <data name="Nh_AcmeDomain" xml:space="preserve">
+    <value>도메인 {0}</value>
+  </data>
+  <data name="Nh_AcmePlugin" xml:space="preserve">
+    <value>도메인 {0}의 검증 방식</value>
+  </data>
+  <data name="Nh_AcmeAlias" xml:space="preserve">
+    <value>확인에 쓰는 별칭: {0}</value>
+  </data>
+  <data name="Nh_BadDomain" xml:space="preserve">
+    <value>도메인 이름이 아닙니다: {0}</value>
+  </data>
+  <data name="Nh_DiskWorn" xml:space="preserve">
+    <value>마모 {0}</value>
+  </data>
+  <data name="Nh_ReplicationOff" xml:space="preserve">
+    <value>꺼 둔 작업은 실행되지 않습니다. 데이터센터의 복제 화면에서 먼저 켜세요.</value>
+  </data>
+  <data name="Nh_NetworkPending" xml:space="preserve">
+    <value>적용하지 않은 변경이 있습니다. 노드를 다시 시작하면 그대로 적용됩니다.</value>
+  </data>
+  <data name="Nh_NetworkShowChanges" xml:space="preserve">
+    <value>내용 보기</value>
+  </data>
+  <data name="Nh_NetworkChangesTitle" xml:space="preserve">
+    <value>{0} 네트워크 — 적용 전 변경</value>
+  </data>
+  <data name="Nh_NetworkApplied" xml:space="preserve">
+    <value>네트워크 설정을 적용했습니다.</value>
+  </data>
+  <data name="Nh_NodeInfo" xml:space="preserve">
+    <value>노드 정보</value>
+  </data>
+  <data name="Nh_IoWait" xml:space="preserve">
+    <value>IO 지연</value>
+  </data>
+  <data name="Nh_CpuModel" xml:space="preserve">
+    <value>CPU 모델</value>
+  </data>
+  <data name="Nh_PveVersion" xml:space="preserve">
+    <value>PVE 버전</value>
+  </data>
+  <data name="Nh_BootMode" xml:space="preserve">
+    <value>부팅 방식</value>
+  </data>
+  <data name="Nh_SecureBoot" xml:space="preserve">
+    <value>보안 부팅</value>
+  </data>
+  <data name="Nh_LegacyBios" xml:space="preserve">
+    <value>레거시 BIOS</value>
+  </data>
+  <data name="Nh_KsmShared" xml:space="preserve">
+    <value>KSM 공유</value>
+  </data>
+  <data name="Nh_LogLatest" xml:space="preserve">
+    <value>최근 줄</value>
+  </data>
+  <data name="Nh_LogHour" xml:space="preserve">
+    <value>최근 1시간</value>
+  </data>
+  <data name="Nh_LogToday" xml:space="preserve">
+    <value>오늘</value>
+  </data>
+  <data name="Nh_LogWarnings" xml:space="preserve">
+    <value>경고 이상</value>
+  </data>
+  <data name="Nh_LogErrors" xml:space="preserve">
+    <value>오류만</value>
+  </data>
+  <data name="Nh_LogBlocked" xml:space="preserve">
+    <value>DROP·REJECT만</value>
+  </data>
+  <data name="Nh_LogAllServices" xml:space="preserve">
+    <value>모든 서비스</value>
+  </data>
+  <data name="Nh_LogProgram" xml:space="preserve">
+    <value>프로그램 이름(예: pve*)</value>
+  </data>
+  <data name="Nh_LogKernelOnly" xml:space="preserve">
+    <value>커널 기록만</value>
+  </data>
+  <data name="Nh_LogEmpty" xml:space="preserve">
+    <value>조건에 맞는 기록이 없습니다.</value>
+  </data>
+  <data name="Nh_LogEmptyPeriod" xml:space="preserve">
+    <value>이 기간에는 기록이 없습니다.</value>
+  </data>
+  <data name="Nh_AptUnreadable" xml:space="preserve">
+    <value>읽지 못한 저장소 파일이 있어 업데이트를 받지 못할 수 있습니다 — {0}</value>
+  </data>
+  <data name="Nh_AptNoRepository" xml:space="preserve">
+    <value>켜진 Proxmox VE 저장소가 없어 업데이트를 받지 못합니다.</value>
+  </data>
+  <data name="Nh_AptReported" xml:space="preserve">
+    <value>저장소 설정을 확인하세요 — {0}</value>
+  </data>
+  <data name="Nh_AptNeedsSubscription" xml:space="preserve">
+    <value>구독이 없어 {0}기업용(enterprise) 저장소에서 패키지를 받지 못합니다. 구독 없이 쓰려면 이 저장소를 끄고 무구독 저장소를 추가하세요.</value>
+  </data>
+  <data name="Nh_AptFree" xml:space="preserve">
+    <value>{0}무구독(no-subscription) 저장소는 운영 환경에 권하지 않습니다.</value>
+  </data>
+  <data name="Nh_AptTest" xml:space="preserve">
+    <value>{0}시험용(test) 저장소는 불안정한 패키지가 섞일 수 있어 운영 환경에 권하지 않습니다.</value>
+  </data>
+  <data name="Nh_AptShowRepositories" xml:space="preserve">
+    <value>저장소 보기</value>
+  </data>
+  <data name="Nh_UpdatesReadOnly" xml:space="preserve">
+    <value>설치할 수 있는 패키지 업데이트입니다.</value>
+  </data>
+  <data name="Nh_AptReadOnly" xml:space="preserve">
+    <value>노드가 패키지를 받는 저장소입니다.</value>
+  </data>
+  <data name="Nh_RepoNeedsSubscription" xml:space="preserve">
+    <value>구독 없음</value>
+  </data>
+  <data name="Nh_RepoNotForProduction" xml:space="preserve">
+    <value>운영용 아님</value>
+  </data>
+  <data name="Nh_RepoCheck" xml:space="preserve">
+    <value>확인 필요</value>
+  </data>
+  <data name="Nh_RepoNowMissing" xml:space="preserve">
+    <value>지금은 없음</value>
+  </data>
+  <data name="Nh_RepoNowOff" xml:space="preserve">
+    <value>꺼져 있음 — 추가하면 켜집니다</value>
+  </data>
+  <data name="Nh_RepoAboutEnterprise" xml:space="preserve">
+    <value>구독이 있는 서버가 쓰는 저장소입니다. 충분히 검증한 패키지를 받습니다.</value>
+  </data>
+  <data name="Nh_RepoAboutFree" xml:space="preserve">
+    <value>구독 없이 쓸 수 있는 저장소입니다. 시험용·개인 서버에 알맞고 운영 환경에는 권하지 않습니다.</value>
+  </data>
+  <data name="Nh_RepoAboutTest" xml:space="preserve">
+    <value>아직 시험 중인 패키지를 먼저 받아 보는 저장소입니다. 운영 환경에는 쓰지 마세요.</value>
+  </data>
+  <data name="Nh_NodeOffline" xml:space="preserve">
+    <value>노드가 꺼져 있거나 클러스터와 연결이 끊겼습니다.</value>
+  </data>
+  <data name="Nh_GuestCount" xml:space="preserve">
+    <value>게스트 {0}대(실행 {1})</value>
+  </data>
+  <data name="Nh_GuestsHint" xml:space="preserve">
+    <value>이 노드에 있는 VM 과 CT 입니다. 두 번 누르면 그 게스트의 화면이 열립니다.</value>
+  </data>
+  <data name="Nh_ShowInGuests" xml:space="preserve">
+    <value>게스트 탭에서 보기</value>
+  </data>
+  <data name="Nh_DiskUnused" xml:space="preserve">
+    <value>사용 안 함</value>
+  </data>
+  <data name="Nh_DiskPartitions" xml:space="preserve">
+    <value>파티션</value>
+  </data>
+  <data name="Nh_DiskMounted" xml:space="preserve">
+    <value>마운트됨</value>
+  </data>
+  <data name="Nh_DiskInUse" xml:space="preserve">
+    <value>쓰고 있는 디스크입니다. 비어 있는 디스크만 초기화할 수 있습니다.</value>
+  </data>
+  <data name="Nh_DiskSizesDiffer" xml:space="preserve">
+    <value>크기가 다른 디스크를 골랐습니다</value>
+  </data>
+  <data name="Nh_DiskSizesDifferHint" xml:space="preserve">
+    <value>가장 작은 디스크만큼만 쓰거나, 서버가 만들기를 거절할 수 있습니다.</value>
+  </data>
+  <data name="Nh_Usage" xml:space="preserve">
+    <value>사용률</value>
+  </data>
+  <data name="Nh_Allocated" xml:space="preserve">
+    <value>할당률</value>
+  </data>
+  <data name="Nh_VolumeCount" xml:space="preserve">
+    <value>볼륨 수</value>
+  </data>
+  <data name="Nh_PhysicalVolumes" xml:space="preserve">
+    <value>물리 볼륨</value>
+  </data>
+  <data name="Nh_MetadataUsage" xml:space="preserve">
+    <value>메타데이터 사용률</value>
+  </data>
+  <data name="Nh_MetadataOf" xml:space="preserve">
+    <value>메타데이터 {0}</value>
+  </data>
+  <data name="Nh_UsedOf" xml:space="preserve">
+    <value>사용 {0} / {1} ({2})</value>
+  </data>
+  <data name="Nh_ServiceLog" xml:space="preserve">
+    <value>로그</value>
+  </data>
+  <data name="Nh_ServiceLogTitle" xml:space="preserve">
+    <value>{0} 로그 · {1}</value>
+  </data>
+  <data name="Nh_ServiceLogHint" xml:space="preserve">
+    <value>이 서비스가 남긴 줄만 모았습니다. 위로 올리면 더 옛 줄을 읽습니다.</value>
+  </data>
+  <data name="Nh_ShowMissingServices" xml:space="preserve">
+    <value>설치 안 된 것도 보기</value>
+  </data>
+  <data name="Nh_ServiceNoStart" xml:space="preserve">
+    <value>이미 켜져 있거나, 설치되지 않았거나, 쓰지 않게 막아 둔 서비스입니다.</value>
+  </data>
+  <data name="Nh_ServiceOff" xml:space="preserve">
+    <value>꺼져 있는 서비스입니다.</value>
+  </data>
+  <data name="Nh_ServiceNoStop" xml:space="preserve">
+    <value>꺼져 있거나, 서버가 멈추지 못하게 하는 서비스입니다(pveproxy · pvedaemon · pve-cluster).</value>
+  </data>
+  <data name="Nh_UnitEnabled" xml:space="preserve">
+    <value>자동 시작</value>
+  </data>
+  <data name="Nh_UnitDisabled" xml:space="preserve">
+    <value>수동</value>
+  </data>
+  <data name="Nh_UnitStatic" xml:space="preserve">
+    <value>필요할 때</value>
+  </data>
+  <data name="Nh_UnitMasked" xml:space="preserve">
+    <value>사용 안 함</value>
+  </data>
+  <data name="Nh_UnitMissing" xml:space="preserve">
+    <value>설치 안 됨</value>
+  </data>
+  <data name="Nh_UnitUnknown" xml:space="preserve">
+    <value>알 수 없음</value>
+  </data>
+  <data name="Nh_ServiceReloadConfirm" xml:space="preserve">
+    <value>노드 {1}의 '{0}' 서비스가 설정을 다시 읽게 할까요?</value>
+  </data>
+  <data name="Nh_Details" xml:space="preserve">
+    <value>상세</value>
+  </data>
+  <data name="Nh_CertTitle" xml:space="preserve">
+    <value>인증서 · {0}</value>
+  </data>
+  <data name="Nh_CertValid" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="Nh_CertExpiresSoon" xml:space="preserve">
+    <value>곧 만료</value>
+  </data>
+  <data name="Nh_CertExpired" xml:space="preserve">
+    <value>만료됨</value>
+  </data>
+  <data name="Nh_DaysLeft" xml:space="preserve">
+    <value>{0}일 남음</value>
+  </data>
+  <data name="Nh_HoursLeft" xml:space="preserve">
+    <value>{0}시간 남음</value>
+  </data>
+  <data name="Nh_DaysAgo" xml:space="preserve">
+    <value>{0}일 지남</value>
+  </data>
+  <data name="Nh_CertStarts" xml:space="preserve">
+    <value>시작</value>
+  </data>
+  <data name="Nh_CertSubject" xml:space="preserve">
+    <value>주체</value>
+  </data>
+  <data name="Nh_CertKey" xml:space="preserve">
+    <value>공개 키</value>
+  </data>
+  <data name="Nh_CertKeyBits" xml:space="preserve">
+    <value>{0}비트</value>
+  </data>
+  <data name="Nh_CertPem" xml:space="preserve">
+    <value>원문(PEM)</value>
+  </data>
+  <data name="Nh_Address" xml:space="preserve">
+    <value>주소</value>
+  </data>
+  <data name="Nh_Vlan" xml:space="preserve">
+    <value>VLAN</value>
+  </data>
+  <data name="Nh_VlanAware" xml:space="preserve">
+    <value>인식</value>
+  </data>
+  <data name="Nh_IfaceEth" xml:space="preserve">
+    <value>네트워크 장치</value>
+  </data>
+  <data name="Nh_IfaceBridge" xml:space="preserve">
+    <value>브리지</value>
+  </data>
+  <data name="Nh_IfaceBond" xml:space="preserve">
+    <value>본드</value>
+  </data>
+  <data name="Nh_IfacePort" xml:space="preserve">
+    <value>포트</value>
+  </data>
+  <data name="Nh_IfaceOvs" xml:space="preserve">
+    <value>OVS {0}</value>
+  </data>
+  <data name="Nh_DiscardText" xml:space="preserve">
+    <value>저장하지 않은 글이 있습니다. 버릴까요?</value>
+  </data>
+  <data name="Nh_SaveNamed" xml:space="preserve">
+    <value>{0} 저장</value>
+  </data>
+  <data name="Nh_TextOutdated" xml:space="preserve">
+    <value>그사이 다른 곳에서 바뀌어 저장하지 않았습니다. 새로 고치면 지금 글을 읽습니다 — 쓰던 글은 먼저 복사해 두세요.</value>
+  </data>
+  <data name="Nh_NewPackage" xml:space="preserve">
+    <value>새 패키지 · {0}</value>
+  </data>
+  <data name="Nh_IfaceIntPort" xml:space="preserve">
+    <value>내부 포트</value>
+  </data>
+</root>

@@ -18,8 +18,8 @@ public sealed record TableColumn
     /// <summary>내용에 맞춰 넓히는 끝 — 더 길면 말줄임하고 툴팁으로 보인다. 아래 다섯과 함께 WPF 는 보지 않는다.</summary>
     public double MaxWidth { get; init; } = 400;
 
-    /// <summary>모든 행이 비었으면 PC 표에서 숨긴다.</summary>
-    public bool HideIfEmpty { get; init; }
+    /// <summary>값이 든 행이 하나도 없으면 PC 표에서 열을 숨긴다(휴대폰 상세 시트에서는 그 항목에 값이 없으면).</summary>
+    public bool HideWhenEmpty { get; init; }
 
     /// <summary>값의 뜻을 글자 색으로도 보인다(허용은 초록, 차단은 빨강).</summary>
     public bool Colored { get; init; }
@@ -47,6 +47,9 @@ public sealed record TableColumn
 
     /// <summary>곧 사라질 값이라 취소선을 그을 행인지. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? IsStruck { get; init; }
+
+    /// <summary>휴대폰 카드의 요약에만 쓰는 글 — 머리글이 없어 값만으로는 뜻을 모를 때. 빈 글이면 나오지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string>? MobileText { get; init; }
 }
 
 /// <summary>

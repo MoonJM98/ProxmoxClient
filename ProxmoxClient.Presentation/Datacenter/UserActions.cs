@@ -156,7 +156,7 @@ internal static class UserActions
         {
             // 고친 것만 보낸다 — 이 API 에는 digest 가 없어, 그사이 다른 사람이 바꾼 칸을 되돌리지 않게.
             // delete 도 없다 — 비운 칸은 빈 문자열로 보내 지운다(웹 UI 와 같다)
-            var form = fields.Where(f => f.Kind != FormFieldKind.Section && values[f.Key] != f.Initial)
+            var form = fields.Where(f => f.IsInput && values[f.Key] != f.Initial)
                 .ToDictionary(f => f.Key, f => values[f.Key], StringComparer.Ordinal);
             form.Remove("expire");
             if (ExpireDate.Changed(values["expire"], Value("expire")) is { } expire) form["expire"] = expire;

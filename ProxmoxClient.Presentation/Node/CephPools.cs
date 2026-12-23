@@ -153,7 +153,7 @@ internal static class CephPools
     /// <summary>바꾼 칸만. 비운 칸은 0(정하지 않음)이다.</summary>
     internal static Dictionary<string, string> Changed(IReadOnlyList<FormField> fields, Row values)
     {
-        return fields.Where(field => field.Kind != FormFieldKind.Section && values[field.Key] != field.Initial)
+        return fields.Where(field => field.IsInput && values[field.Key] != field.Initial)
             .ToDictionary(field => field.Key, field => Sent(field.Key, values[field.Key] is { Length: > 0 } value ? value : "0"));
     }
 

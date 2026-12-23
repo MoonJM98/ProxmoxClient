@@ -83,7 +83,7 @@ internal static partial class CephSetup
         {
             Key = key, LabelKey = labelKey, Hint = UiText.T(hintKey), Required = isRequired, Advanced = !isRequired,
             Initial = Setting(config, key == "network" ? "public_network" : "cluster_network"),
-            Suggest = async _ => Networks(await api.Nodes.ListNetworkAsync(node)),
+            Suggest = async _ => Networks((await api.Nodes.NetworkAsync(node)).Interfaces),
             Check = text => IsNetwork(text) ? null : UiText.T("St_BadNetwork")
         };
     }

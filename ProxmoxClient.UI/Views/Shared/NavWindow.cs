@@ -192,6 +192,7 @@ public sealed class SubTabsView : UserControl
     private readonly Dictionary<int, Control> _built = [];
     private readonly IReadOnlyList<(string LabelKey, Func<Control> Create)> _tabs;
     private readonly ContentControl _body = new();
+    private readonly StackPanel _bar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 10, 12, 0) };
 
     public SubTabsView(IReadOnlyList<SubTab> tabs)
         : this(tabs.Where(t => t.Requires is not { IsAvailable: false }).Select(t => (t.LabelKey, t.Create)).ToList())
@@ -201,7 +202,6 @@ public sealed class SubTabsView : UserControl
     public SubTabsView(IReadOnlyList<(string LabelKey, Func<Control> Create)> tabs)
     {
         _tabs = tabs;
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 10, 12, 0) };
         var group = "sub" + Guid.NewGuid().ToString("N");
         for (var i = 0; i < tabs.Count; i++)
         {
@@ -214,7 +214,7 @@ public sealed class SubTabsView : UserControl
                 chip.BringIntoView(); // 좁은 화면은 칩 줄이 옆으로 밀린다
                 _body.Content = Get(index);
             };
-            bar.Children.Add(chip);
+            _bar.Children.Add(chip);
         }
 
         Content = new DockPanel
@@ -225,12 +225,18 @@ public sealed class SubTabsView : UserControl
                 {
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                    Content = bar
+                    Content = _bar
                 }),
                 _body
             }
         };
-        if (bar.Children.FirstOrDefault() is RadioButton first) first.IsChecked = true;
+        if (tabs.Count > 0) Open(tabs[0].LabelKey);
+    }
+
+    /// <summary>하위 탭을 연다 — 칩을 누른 것과 같다.</summary>
+    public void Open(string labelKey)
+    {
+        ((RadioButton)_bar.Children[_tabs.TakeWhile(tab => tab.LabelKey != labelKey).Count()]).IsChecked = true;
     }
 
     public IReadOnlyList<Control> BuildAll()

@@ -104,7 +104,7 @@ public static class GuestNavigator
             "backup" => Backups(session, guest),
             "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, guest.Node, guest.VmId, canEdit: true)),
             "snapshots" => Snapshots(session, guest),
-            "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure),
+            "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure, permissions.CanConsole),
             "permissions" => PermissionsTab(api, guest, permissions),
             _ => throw new ArgumentOutOfRangeException(nameof(tabId), tabId, "알 수 없는 게스트 탭")
         };

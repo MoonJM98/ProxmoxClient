@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Nh_DnsHint" xml:space="preserve">
+    <value>The servers and search domain this node uses to look up names.</value>
+  </data>
+  <data name="Nh_DnsEdit" xml:space="preserve">
+    <value>Edit DNS</value>
+  </data>
+  <data name="Nh_DnsSaved" xml:space="preserve">
+    <value>DNS settings saved.</value>
+  </data>
+  <data name="Nh_DnsFirstDomainOnly" xml:space="preserve">
+    <value>This server only reports the first search domain. If you use several, enter all of them separated by spaces. Any you leave out are removed.</value>
+  </data>
+  <data name="Nh_BadAddress" xml:space="preserve">
+    <value>Not an IP address: {0}</value>
+  </data>
+  <data name="Nh_AcmeNoAccount" xml:space="preserve">
+    <value>Register an account in the datacenter's ACME view first.</value>
+  </data>
+  <data name="Nh_AcmeHttpDomains" xml:space="preserve">
+    <value>Domains verified over HTTP</value>
+  </data>
+  <data name="Nh_AcmeHttpHint" xml:space="preserve">
+    <value>{0}
+Set in the web interface. Saving here leaves them unchanged.</value>
+  </data>
+  <data name="Nh_AcmeDomain" xml:space="preserve">
+    <value>Domain {0}</value>
+  </data>
+  <data name="Nh_AcmePlugin" xml:space="preserve">
+    <value>Verification for domain {0}</value>
+  </data>
+  <data name="Nh_AcmeAlias" xml:space="preserve">
+    <value>Alias used for verification: {0}</value>
+  </data>
+  <data name="Nh_BadDomain" xml:space="preserve">
+    <value>Not a domain name: {0}</value>
+  </data>
+  <data name="Nh_DiskWorn" xml:space="preserve">
+    <value>{0} worn</value>
+  </data>
+  <data name="Nh_ReplicationOff" xml:space="preserve">
+    <value>A disabled job does not run. Enable it in the datacenter's replication view first.</value>
+  </data>
+  <data name="Nh_NetworkPending" xml:space="preserve">
+    <value>There are changes that have not been applied. Restarting the node applies them.</value>
+  </data>
+  <data name="Nh_NetworkShowChanges" xml:space="preserve">
+    <value>View changes</value>
+  </data>
+  <data name="Nh_NetworkChangesTitle" xml:space="preserve">
+    <value>{0} network — pending changes</value>
+  </data>
+  <data name="Nh_NetworkApplied" xml:space="preserve">
+    <value>Network configuration applied.</value>
+  </data>
+  <data name="Nh_NodeInfo" xml:space="preserve">
+    <value>Node information</value>
+  </data>
+  <data name="Nh_IoWait" xml:space="preserve">
+    <value>IO delay</value>
+  </data>
+  <data name="Nh_CpuModel" xml:space="preserve">
+    <value>CPU model</value>
+  </data>
+  <data name="Nh_PveVersion" xml:space="preserve">
+    <value>PVE version</value>
+  </data>
+  <data name="Nh_BootMode" xml:space="preserve">
+    <value>Boot mode</value>
+  </data>
+  <data name="Nh_SecureBoot" xml:space="preserve">
+    <value>Secure Boot</value>
+  </data>
+  <data name="Nh_LegacyBios" xml:space="preserve">
+    <value>Legacy BIOS</value>
+  </data>
+  <data name="Nh_KsmShared" xml:space="preserve">
+    <value>KSM shared</value>
+  </data>
+  <data name="Nh_LogLatest" xml:space="preserve">
+    <value>Latest lines</value>
+  </data>
+  <data name="Nh_LogHour" xml:space="preserve">
+    <value>Last hour</value>
+  </data>
+  <data name="Nh_LogToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Nh_LogWarnings" xml:space="preserve">
+    <value>Warnings+</value>
+  </data>
+  <data name="Nh_LogErrors" xml:space="preserve">
+    <value>Errors only</value>
+  </data>
+  <data name="Nh_LogBlocked" xml:space="preserve">
+    <value>DROP and REJECT only</value>
+  </data>
+  <data name="Nh_LogAllServices" xml:space="preserve">
+    <value>All services</value>
+  </data>
+  <data name="Nh_LogProgram" xml:space="preserve">
+    <value>Program name (e.g. pve*)</value>
+  </data>
+  <data name="Nh_LogKernelOnly" xml:space="preserve">
+    <value>Kernel messages only</value>
+  </data>
+  <data name="Nh_LogEmpty" xml:space="preserve">
+    <value>No matching log lines.</value>
+  </data>
+  <data name="Nh_LogEmptyPeriod" xml:space="preserve">
+    <value>Nothing was logged in this period.</value>
+  </data>
+  <data name="Nh_AptUnreadable" xml:space="preserve">
+    <value>A repository file could not be read, so updates may fail — {0}</value>
+  </data>
+  <data name="Nh_AptNoRepository" xml:space="preserve">
+    <value>No Proxmox VE repository is enabled, so this node gets no updates.</value>
+  </data>
+  <data name="Nh_AptReported" xml:space="preserve">
+    <value>Check the repository settings — {0}</value>
+  </data>
+  <data name="Nh_AptNeedsSubscription" xml:space="preserve">
+    <value>The {0}enterprise repository does not work without a subscription. To go without one, disable it and add the no-subscription repository.</value>
+  </data>
+  <data name="Nh_AptFree" xml:space="preserve">
+    <value>The {0}no-subscription repository is not recommended for production.</value>
+  </data>
+  <data name="Nh_AptTest" xml:space="preserve">
+    <value>The {0}test repository may bring unstable packages and is not recommended for production.</value>
+  </data>
+  <data name="Nh_AptShowRepositories" xml:space="preserve">
+    <value>Show repositories</value>
+  </data>
+  <data name="Nh_UpdatesReadOnly" xml:space="preserve">
+    <value>Package updates that can be installed.</value>
+  </data>
+  <data name="Nh_AptReadOnly" xml:space="preserve">
+    <value>Repositories this node gets packages from.</value>
+  </data>
+  <data name="Nh_RepoNeedsSubscription" xml:space="preserve">
+    <value>No subscription</value>
+  </data>
+  <data name="Nh_RepoNotForProduction" xml:space="preserve">
+    <value>Not for production</value>
+  </data>
+  <data name="Nh_RepoCheck" xml:space="preserve">
+    <value>Needs a check</value>
+  </data>
+  <data name="Nh_RepoNowMissing" xml:space="preserve">
+    <value>Not configured yet</value>
+  </data>
+  <data name="Nh_RepoNowOff" xml:space="preserve">
+    <value>Disabled — adding it enables it</value>
+  </data>
+  <data name="Nh_RepoAboutEnterprise" xml:space="preserve">
+    <value>For servers with a subscription. Its packages are the most tested ones.</value>
+  </data>
+  <data name="Nh_RepoAboutFree" xml:space="preserve">
+    <value>Works without a subscription. Good for testing and home servers, not recommended for production.</value>
+  </data>
+  <data name="Nh_RepoAboutTest" xml:space="preserve">
+    <value>Early packages that are still being tested. Do not use it in production.</value>
+  </data>
+  <data name="Nh_NodeOffline" xml:space="preserve">
+    <value>This node is powered off or has lost its connection to the cluster.</value>
+  </data>
+  <data name="Nh_GuestCount" xml:space="preserve">
+    <value>Guests: {0} ({1} running)</value>
+  </data>
+  <data name="Nh_GuestsHint" xml:space="preserve">
+    <value>The VMs and containers on this node. Double-click one to open it.</value>
+  </data>
+  <data name="Nh_ShowInGuests" xml:space="preserve">
+    <value>Show in Guests</value>
+  </data>
+  <data name="Nh_DiskUnused" xml:space="preserve">
+    <value>Unused</value>
+  </data>
+  <data name="Nh_DiskPartitions" xml:space="preserve">
+    <value>Partitions</value>
+  </data>
+  <data name="Nh_DiskMounted" xml:space="preserve">
+    <value>Mounted</value>
+  </data>
+  <data name="Nh_DiskInUse" xml:space="preserve">
+    <value>This disk is in use. Only empty disks can be initialized.</value>
+  </data>
+  <data name="Nh_DiskSizesDiffer" xml:space="preserve">
+    <value>The selected disks differ in size</value>
+  </data>
+  <data name="Nh_DiskSizesDifferHint" xml:space="preserve">
+    <value>Only the size of the smallest disk may be used, or the server may refuse to create the pool.</value>
+  </data>
+  <data name="Nh_Usage" xml:space="preserve">
+    <value>Usage</value>
+  </data>
+  <data name="Nh_Allocated" xml:space="preserve">
+    <value>Allocated</value>
+  </data>
+  <data name="Nh_VolumeCount" xml:space="preserve">
+    <value>Volumes</value>
+  </data>
+  <data name="Nh_PhysicalVolumes" xml:space="preserve">
+    <value>Physical volumes</value>
+  </data>
+  <data name="Nh_MetadataUsage" xml:space="preserve">
+    <value>Metadata usage</value>
+  </data>
+  <data name="Nh_MetadataOf" xml:space="preserve">
+    <value>metadata {0}</value>
+  </data>
+  <data name="Nh_UsedOf" xml:space="preserve">
+    <value>{0} of {1} used ({2})</value>
+  </data>
+  <data name="Nh_ServiceLog" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="Nh_ServiceLogTitle" xml:space="preserve">
+    <value>{0} log · {1}</value>
+  </data>
+  <data name="Nh_ServiceLogHint" xml:space="preserve">
+    <value>Only lines from this service. Scroll up to load older lines.</value>
+  </data>
+  <data name="Nh_ShowMissingServices" xml:space="preserve">
+    <value>Show services that are not installed</value>
+  </data>
+  <data name="Nh_ServiceNoStart" xml:space="preserve">
+    <value>Already running, not installed or masked.</value>
+  </data>
+  <data name="Nh_ServiceOff" xml:space="preserve">
+    <value>This service is not running.</value>
+  </data>
+  <data name="Nh_ServiceNoStop" xml:space="preserve">
+    <value>Not running, or a service the server refuses to stop (pveproxy, pvedaemon, pve-cluster).</value>
+  </data>
+  <data name="Nh_UnitEnabled" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Nh_UnitDisabled" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Nh_UnitStatic" xml:space="preserve">
+    <value>On demand</value>
+  </data>
+  <data name="Nh_UnitMasked" xml:space="preserve">
+    <value>Masked</value>
+  </data>
+  <data name="Nh_UnitMissing" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Nh_UnitUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Nh_ServiceReloadConfirm" xml:space="preserve">
+    <value>Make service '{0}' on node {1} reload its configuration?</value>
+  </data>
+  <data name="Nh_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Nh_CertTitle" xml:space="preserve">
+    <value>Certificate · {0}</value>
+  </data>
+  <data name="Nh_CertValid" xml:space="preserve">
+    <value>Valid</value>
+  </data>
+  <data name="Nh_CertExpiresSoon" xml:space="preserve">
+    <value>Expires soon</value>
+  </data>
+  <data name="Nh_CertExpired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="Nh_DaysLeft" xml:space="preserve">
+    <value>{0} d left</value>
+  </data>
+  <data name="Nh_HoursLeft" xml:space="preserve">
+    <value>{0} h left</value>
+  </data>
+  <data name="Nh_DaysAgo" xml:space="preserve">
+    <value>{0} d ago</value>
+  </data>
+  <data name="Nh_CertStarts" xml:space="preserve">
+    <value>Valid from</value>
+  </data>
+  <data name="Nh_CertSubject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="Nh_CertKey" xml:space="preserve">
+    <value>Public key</value>
+  </data>
+  <data name="Nh_CertKeyBits" xml:space="preserve">
+    <value>{0} bits</value>
+  </data>
+  <data name="Nh_CertPem" xml:space="preserve">
+    <value>PEM</value>
+  </data>
+  <data name="Nh_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Nh_Vlan" xml:space="preserve">
+    <value>VLAN</value>
+  </data>
+  <data name="Nh_VlanAware" xml:space="preserve">
+    <value>Aware</value>
+  </data>
+  <data name="Nh_IfaceEth" xml:space="preserve">
+    <value>Network device</value>
+  </data>
+  <data name="Nh_IfaceBridge" xml:space="preserve">
+    <value>Bridge</value>
+  </data>
+  <data name="Nh_IfaceBond" xml:space="preserve">
+    <value>Bond</value>
+  </data>
+  <data name="Nh_IfacePort" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Nh_IfaceOvs" xml:space="preserve">
+    <value>OVS {0}</value>
+  </data>
+  <data name="Nh_DiscardText" xml:space="preserve">
+    <value>You have unsaved text. Discard it?</value>
+  </data>
+  <data name="Nh_SaveNamed" xml:space="preserve">
+    <value>Save {0}</value>
+  </data>
+  <data name="Nh_TextOutdated" xml:space="preserve">
+    <value>The file was changed elsewhere in the meantime, so nothing was saved. Refresh to read the current text — copy your edits first.</value>
+  </data>
+  <data name="Nh_NewPackage" xml:space="preserve">
+    <value>New package · {0}</value>
+  </data>
+  <data name="Nh_IfaceIntPort" xml:space="preserve">
+    <value>Internal port</value>
+  </data>
+</root>

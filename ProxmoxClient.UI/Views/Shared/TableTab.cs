@@ -41,6 +41,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly bool _filterable;
     private readonly PeriodicRefresher _refresher;
     private readonly TextBox _filter;
+    private readonly CheckBox _showHidden = new() { IsVisible = false };
     private readonly WrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
@@ -97,13 +98,14 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var available = Supported(actions ?? []);
         _rowActions = available.Where(a => a.NeedsSelection).ToList();
         if (open is null)
-            _default = _rowActions.Find(a => a.IsDefault) ?? _rowActions.Find(a => a.LabelKey == "Action_Edit");
+            _default = available.Find(a => a.IsDefault) ?? _rowActions.Find(a => a.LabelKey == "Action_Edit");
         // 휴대폰은 항목에 하는 작업이 상세 시트에 있으므로 위에는 고르지 않고 하는 작업만 둔다
         AddActions(PlatformInfo.IsDesktop ? available : available.Where(a => !a.NeedsSelection).ToList());
         // 여는 것 말고 할 작업이 없으면(검색 결과 등) 누르면 바로 연다
-        TapOpens = open is not null && _rowActions.Count == 0;
+        TapOpens = (open is not null || _default is not null) && _rowActions.Count == 0;
 
         _filter = FilterBox();
+        _showHidden.IsCheckedChanged += (_, _) => ApplyFilter(Selected);
         Control list;
         if (PlatformInfo.IsDesktop)
         {
@@ -127,9 +129,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock.Stop();
 
         var body = new Panel { Children = { list, _dropLine, _notice, _loading } };
-        var status = new WrapPanel { Children = { _status, _retry, _log } };
+        var status = new WrapPanel { Children = { _status, _retry, _log }, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(_footer, Dock.Right);
-        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, status } };
+        DockPanel.SetDock(_showHidden, Dock.Right);
+        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _showHidden, status } };
         Grid.SetRow(body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
@@ -182,6 +185,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             _rowFilters.IsVisible = value.Count > 0;
         }
     }
+
+    /// <summary>평소에는 감추는 행과, 그것도 보이는 확인란의 이름 — 감춘 행이 있을 때만 확인란이 나온다.</summary>
+    public (string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Hides)? Hidden { get; init; }
 
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
@@ -543,6 +549,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _rows.AddRange(fresh);
         FitColumns();
         _filter.IsVisible = _filterable || _rows.Count > FilterOverRows || Query.Length > 0;
+        if (Hidden is { } hidden)
+        {
+            _showHidden.Content = L.T(hidden.LabelKey);
+            _showHidden.IsVisible = _rows.Any(row => hidden.Hides(row.Source));
+        }
+
         ApplyFilter(selected);
     }
 
@@ -589,7 +601,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private bool Matches(TableRow row)
     {
-        if (Narrow?.Invoke(row.Source) == false) return false;
+        if (Narrow?.Invoke(row.Source) == false || (_showHidden.IsChecked != true && Hidden?.Hides(row.Source) == true)) return false;
 
         return Query.Length == 0 || Enumerable.Range(0, _columns.Count).Any(i =>
             i == _statusColumn ? Has(StatusOf(row)?.Text) || Has(RawOf(row, _columns[i]))

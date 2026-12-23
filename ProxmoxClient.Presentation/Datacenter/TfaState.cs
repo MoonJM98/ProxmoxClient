@@ -12,7 +12,7 @@ internal static class TfaState
     /// <summary>잠긴 사용자가 있을 때만 보이는 열(<see cref="WithLockAsync" /> 가 채운다).</summary>
     public static TableColumn LockColumn { get; } = new()
     {
-        Key = "locked", HeaderKey = "Sec_Locked", Width = 80, IsProblem = true, HideIfEmpty = true, Mobile = MobileColumn.Detail
+        Key = "locked", HeaderKey = "Sec_Locked", Width = 80, IsProblem = true, HideWhenEmpty = true, Mobile = MobileColumn.Detail
     };
 
     /// <summary>실패가 잦아 막혔는지(8.0 전 서버는 알려 주지 않는다).</summary>

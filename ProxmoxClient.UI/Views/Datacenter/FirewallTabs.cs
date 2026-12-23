@@ -170,19 +170,24 @@ internal static class FirewallTabs
     }
 
     /// <summary>노드 방화벽 — 규칙·옵션(로그 수준·보호 기능)·로그. 별칭·IP 집합은 데이터센터 것을 쓴다.</summary>
-    public static SubTabsView ForNode(ProxmoxApiClient api, string node, bool canEdit = true)
+    public static SubTabsView ForNode(ProxmoxApiClient api, string node, bool canEdit, bool canReadLog)
     {
         var scope = FirewallScope.ForNode(node);
         return new SubTabsView(
         [
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
             ("GuestTab_Options", () => Options(api, scope, NodeOptions, canEdit)),
-            ("DcFirewall_Log", () => Log(api, scope))
+            .. Log(api, scope, canReadLog)
         ]);
     }
 
+    private static IEnumerable<(string, Func<Control>)> Log(ProxmoxApiClient api, FirewallScope scope, bool canRead)
+    {
+        return canRead ? [("DcFirewall_Log", () => FirewallLog.Create(api, scope))] : [];
+    }
+
     /// <summary>게스트 방화벽 — 규칙·별칭·IP 집합·옵션(정책·MAC/IP 필터)·로그.</summary>
-    public static SubTabsView ForGuest(ProxmoxApiClient api, PveResource guest, bool canEdit)
+    public static SubTabsView ForGuest(ProxmoxApiClient api, PveResource guest, bool canEdit, bool canReadLog)
     {
         var scope = FirewallScope.ForGuest(guest.Node, guest.Kind, guest.VmId);
         return new SubTabsView(
@@ -191,7 +196,7 @@ internal static class FirewallTabs
             ("DcFirewall_Aliases", () => Aliases(api, scope, canEdit)),
             ("DcFirewall_IpSets", () => IpSets(api, scope, canEdit)),
             ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions, canEdit)),
-            ("DcFirewall_Log", () => Log(api, scope))
+            .. Log(api, scope, canReadLog)
         ]);
     }
 
@@ -286,13 +291,6 @@ internal static class FirewallTabs
                 return api.Firewall.UpdateOptionsAsync(scope, form);
             }, "DcFirewall_Updated",
             titleIsKey: false, target: target);
-    }
-
-    /// <summary>방화벽이 남긴 최근 기록(읽기 전용).</summary>
-    private static LogTab Log(ProxmoxApiClient api, FirewallScope scope)
-    {
-        return new LogTab(async () => (await api.Firewall.LogAsync(scope)).Select(line => Value(line, "t")).ToList(),
-            "DcFirewall_LogHint", scope.BasePath.Replace('/', '-'));
     }
 
     private static IReadOnlyList<TableAction> GroupActions(ProxmoxApiClient api, bool canEdit)
