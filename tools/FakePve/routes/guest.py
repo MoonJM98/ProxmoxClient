@@ -119,7 +119,7 @@ def cloudinit_dump(m, query, body):
 # 클론 화면이 고를 대상 노드 목록
 @route('GET', r'/nodes')
 def nodes(m, query, body):
-    return [{'node': 'pve1', 'status': 'online'}, {'node': 'pve2', 'status': 'online'}]
+    return [{'node': n['node'], 'status': n['status']} for n in STATE.NODES]
 
 # 게스트 방화벽의 별칭·IP 집합·로그(방화벽 탭 하위 화면)
 @route('GET', r'/nodes/(\w+)/(qemu|lxc)/(\d+)/firewall/aliases')

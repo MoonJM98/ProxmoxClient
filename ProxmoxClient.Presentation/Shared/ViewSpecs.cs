@@ -37,7 +37,7 @@ public sealed class TableSpec(
     /// <summary>상태를 지켜보는 표 — 보이는 동안 저절로 새로 읽는다. WPF 는 보지 않는다.</summary>
     public bool IsLive { get; init; }
 
-    /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null. WPF 는 보지 않는다.</summary>
+    /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null.</summary>
     public Func<Task<TableBanner?>>? Banner { get; init; }
 
     /// <summary>

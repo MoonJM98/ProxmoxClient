@@ -22,6 +22,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
 
     private readonly string _title;
     private ProxmoxTerminalSession? _session;
+    private readonly ConsoleTarget _target;
     private bool _started;
     private int _columns = 80;
     private int _rows = 24;
@@ -31,7 +32,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
         ServerSession? session = null) : base(session)
     {
         Api = api;
-        Target = target;
+        _target = target;
         Guest = guest;
         _title = title;
         Status = L.T("ConsoleWindow_06");
@@ -39,7 +40,8 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
 
     public ProxmoxApiClient Api { get; }
 
-    public ConsoleTarget Target { get; }
+    /// <summary>여는 곳 — 게스트는 그사이 옮겨졌을 수 있어 지금 있는 노드로.</summary>
+    public ConsoleTarget Target => Guest is null ? _target : ConsoleTarget.ForGuest(Guest.Node, Guest.Kind, Guest.VmId);
 
     public override PveResource? Guest { get; }
 
@@ -160,6 +162,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
         var session = new ProxmoxTerminalSession(Api);
         _session = session;
         bool IsCurrent() => ReferenceEquals(_session, session);
+        var opened = new TaskCompletionSource<string?>(); // 인증되면 null, 그 전에 끊기면 까닭
 
         session.Output += text =>
         {
@@ -172,18 +175,19 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
         session.Connected += () => Post(() =>
         {
             if (IsCurrent()) OnConnected();
+            opened.TrySetResult(null);
         });
         session.Closed += ex => Post(() =>
         {
-            if (IsCurrent())
-                OnClosed(Describe(ex, "ConsoleWindow_M05", "ConsoleWindow_M06"), false);
+            var problem = Describe(ex, "ConsoleWindow_M05", "ConsoleWindow_M06");
+            if (!opened.TrySetResult(problem) && IsCurrent()) OnClosed(problem, false);
         });
         session.Resize(_columns, _rows);
 
         try
         {
             await session.ConnectAsync(Target);
-            return null;
+            return await opened.Task;
         }
         catch (Exception ex)
         {

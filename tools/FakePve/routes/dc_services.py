@@ -38,45 +38,6 @@ def cluster_resources(m, query, body):
 
 
 # ---------------------------------------------------------------- HA
-@route('GET', r'/cluster/ha/resources')
-def ha_resources(m, query, body):
-    return [
-        dict(sid='vm:100', type='vm', state='started', max_restart=1, max_relocate=1, comment='웹 서버'),
-        dict(sid='ct:200', type='ct', state='started', max_restart=2, max_relocate=1, comment='DNS'),
-        dict(sid='vm:101', type='vm', state='stopped', max_restart=1, max_relocate=1, comment='DB (점검 중)'),
-    ]
-
-
-@route('GET', r'/cluster/ha/status/current')
-def ha_status(m, query, body):
-    # 실서버 모양(pve-ha-manager Status.pm) — status 는 "노드 (상태, 시각)" 글, 서비스의 상태는 state 에도 있다.
-    # /__fake/set?ha_error=101 이면 그 게스트가 오류 상태다.
-    broken = STATE.STATE_FLAGS.get('ha_error', '')
-
-    def service(sid, node, state):
-        state = 'error' if sid.split(':')[1] == broken else state
-        return dict(id='service:' + sid, sid=sid, type='service', node=node, state=state, crm_state=state,
-                    request_state='started' if state != 'stopped' else 'stopped', status=f'{sid} ({node}, {state})')
-    now = time.strftime('%a %b %d %T %Y')
-    return [
-        dict(id='quorum', type='quorum', node='pve1', status='OK', quorate=1),
-        dict(id='master', type='master', node='pve1', status=f'pve1 (active, {now})', timestamp=int(time.time())),
-        dict(id='lrm:pve1', type='lrm', node='pve1', status=f'pve1 (active, {now})', timestamp=int(time.time())),
-        dict(id='lrm:pve2', type='lrm', node='pve2', status=f'pve2 (idle, {now})', timestamp=int(time.time())),
-        service('vm:100', 'pve1', 'started'), service('ct:200', 'pve2', 'started'), service('vm:101', 'pve1', 'stopped'),
-    ]
-
-
-@route('GET', r'/cluster/ha/rules')
-def ha_rules(m, query, body):
-    return [
-        dict(rule='pin-web', type='node-affinity', resources='vm:100', nodes='pve1:2,pve2:1', strict=1,
-             disable=0, comment='웹 서버는 pve1 선호'),
-        dict(rule='apart-db', type='resource-affinity', resources='vm:100,vm:101', affinity='negative',
-             disable=0, comment='웹과 DB 분리'),
-    ]
-
-
 # ---------------------------------------------------------------- SDN(영역·VNet·서브넷·컨트롤러·패브릭은 access2.py)
 @route('GET', r'/cluster/sdn/ipams')
 def sdn_ipams(m, query, body):
@@ -170,11 +131,6 @@ def fw_guest_options(m, query, body):
 
 
 # ---------------------------------------------------------------- ACME
-@route('GET', r'/cluster/acme/account')
-def acme_accounts(m, query, body):
-    return [dict(name='default')]
-
-
 @route('GET', r'/cluster/acme/account/([^/]+)')
 def acme_account(m, query, body):
     return dict(name=m.group(1), directory='https://acme-v02.api.letsencrypt.org/directory',
@@ -189,28 +145,12 @@ def acme_directories(m, query, body):
     ]
 
 
-@route('GET', r'/cluster/acme/plugins')
-def acme_plugins(m, query, body):
-    return [
-        dict(plugin='cf-dns', type='dns', api='cf', **{'validation-delay': 30}, nodes='pve1', disable=0),
-        dict(plugin='standalone', type='standalone', api='', **{'validation-delay': ''}, nodes='', disable=1),
-    ]
-
-
 @route('GET', r'/cluster/acme/tos')
 def acme_tos(m, query, body):
     return 'https://letsencrypt.org/documents/LE-SA-v1.5.pdf'
 
 
 # ---------------------------------------------------------------- 지표 서버·매핑·알림
-@route('GET', r'/cluster/metrics/server')
-def metric_servers(m, query, body):
-    return [
-        dict(id='influx1', type='influxdb', server='10.0.0.5', port=8086, disable=0),
-        dict(id='graphite1', type='graphite', server='10.0.0.6', port=2003, disable=1),
-    ]
-
-
 @route('GET', r'/cluster/mapping/pci')
 def mapping_pci(m, query, body):
     return [dict(id='gpu-rtx', map='node=pve1,path=0000:01:00.0,id=10de:2684,iommugroup=1',
@@ -225,19 +165,3 @@ def mapping_usb(m, query, body):
 @route('GET', r'/cluster/mapping/dir')
 def mapping_dir(m, query, body):
     return [dict(id='share-nas', map='node=pve1,path=/mnt/nas', description='NAS 공유 폴더')]
-
-
-@route('GET', r'/cluster/notifications/targets')
-def notify_targets(m, query, body):
-    return [
-        dict(name='mail-admin', type='sendmail', origin='user-created', disable=0, comment='관리자 메일'),
-        dict(name='gotify', type='gotify', origin='user-created', disable=1, comment='푸시 알림(꺼짐)'),
-    ]
-
-
-@route('GET', r'/cluster/notifications/matchers')
-def notify_matchers(m, query, body):
-    return [
-        dict(name='default-matcher', mode='all', target='mail-admin', **{'match-severity': 'warning'},
-             disable=0, comment='경고 이상'),
-    ]

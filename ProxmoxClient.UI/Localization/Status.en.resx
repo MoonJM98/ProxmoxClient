@@ -71,7 +71,7 @@
     <value>Storage {0} is {1}% full</value>
   </data>
   <data name="Problem_TasksFailed" xml:space="preserve">
-    <value>{0} failed tasks in the last 24 hours</value>
+    <value>Failed tasks in the last 24 hours: {0}</value>
   </data>
   <data name="Status_Internal-error" xml:space="preserve">
     <value>Halted by internal error</value>

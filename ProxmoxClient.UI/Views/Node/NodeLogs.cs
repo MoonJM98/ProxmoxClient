@@ -17,22 +17,15 @@ internal static class NodeLogs
     public static LogTab Syslog(ProxmoxApiClient api, string node)
     {
         var filters = api.FiltersJournal;
-        var named = false; // 서비스 이름은 처음 읽을 때만 받는다
         return new LogTab(new LogSource
         {
             HasPeriod = true,
             HasServices = filters,
             Levels = filters ? Levels : [],
-            Read = async query =>
+            Read = query => ReadAsync(api, node, new JournalQuery
             {
-                var page = await ReadAsync(api, node, new JournalQuery
-                {
-                    Priority = query.Level, Unit = query.Unit, Program = query.Program, Kernel = query.Kernel,
-                    WithUnits = !named
-                }, query);
-                named |= page.Units.Count > 0;
-                return page;
-            }
+                Priority = query.Level, Unit = query.Unit, Program = query.Program, Kernel = query.Kernel, WithUnits = query.WithUnits
+            }, query)
         }, "SyslogTab_Hint", $"syslog-{node}", FollowEvery);
     }
 

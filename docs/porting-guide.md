@@ -62,6 +62,8 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
 ```
 
 - 출력의 `FAIL` · `EXCEPTION` 줄이 없어야 한다. 캡처 몇 장은 직접 열어 보고(표가 비었거나 잘리지 않았는지) 확인한다.
+- 기능을 바꾸면 그 영역의 검사(`tools/UiSnapshot/Checks/<영역>Checks.cs`)도 고친다 — 단추를 누르고 폼을 채운 뒤 서버로 간 요청까지 본다.
+  `tools/UiSnapshot/run-checks.sh desktop [영역…]` 처럼 돌리고, CI 는 데스크톱·태블릿·휴대폰 배치로 전부 돌린다.
 - 서버 로그의 `UNHANDLED GET ...` 은 그 화면이 부르는 API 의 예시 응답이 없다는 뜻 — `tools/FakePve/routes/<영역>.py` 에
   예시 데이터를 추가해 표에 내용이 보이게 한다(README 참고).
 

@@ -114,7 +114,12 @@ internal static partial class DatacenterTables
 
     public static TableSpec Replication(ProxmoxApiClient api, bool canEdit)
     {
-        return Create(() => api.Jobs.ListReplicationAsync(), ReplicationColumns, "DcReplication_Hint",
-            canEdit ? ClusterActions.Replication(api) : null);
+        return new TableSpec(async () => (await api.Jobs.ListReplicationAsync()).Select(WithSchedule).ToList(),
+            ReplicationColumns, "DcReplication_Hint", canEdit ? ClusterActions.Replication(api) : null);
+
+        static IReadOnlyDictionary<string, string> WithSchedule(IReadOnlyDictionary<string, string> job)
+        {
+            return new Dictionary<string, string>(job) { ["schedule"] = ScheduleField.OfReplication(job) };
+        }
     }
 }

@@ -196,10 +196,11 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     /// <param name="bus">pci·usb.</param>
     [PveApi("GET", "/nodes/{node}/hardware/pci")]
     [PveApi("GET", "/nodes/{node}/hardware/usb")]
-    public Task<IReadOnlyList<Row>> HostDevicesAsync(string node, string bus, CancellationToken ct = default)
+    /// <param name="allClasses">pci — 서버가 보통 빼는 종류(메모리 컨트롤러·브리지·보조 프로세서)까지.</param>
+    public Task<IReadOnlyList<Row>> HostDevicesAsync(string node, string bus, bool allClasses = false, CancellationToken ct = default)
     {
         var kind = bus is "pci" or "usb" ? bus : throw new ArgumentException($"Unknown bus '{bus}'", nameof(bus));
-        return Api.GetTableAsync($"nodes/{Seg(node)}/hardware/{kind}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/hardware/{kind}{(allClasses ? "?pci-class-blacklist=" : "")}", ct);
     }
 
     private string ArchQuery(string? arch)

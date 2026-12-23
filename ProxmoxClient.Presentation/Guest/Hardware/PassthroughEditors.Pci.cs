@@ -6,13 +6,6 @@ namespace ProxmoxClient.Presentation.Guest.Hardware;
 /// <summary>장치 연결 편집기 — PCI 통과와 Virtiofs.</summary>
 internal static partial class PassthroughEditors
 {
-    /// <summary>PCI 의 이름순 키(웹 UI printPropertyString) — host 는 키 없이 맨 앞.</summary>
-    private static readonly string[] PciSortedKeys =
-    [
-        "device-id", "mapping", "mdev", "pcie", "rombar", "romfile", "sub-device-id", "sub-vendor-id",
-        "vendor-id", "x-vga"
-    ];
-
     /// <summary>고른 PCI 장치(또는 매핑)가 제공하는 mdev 유형 — 남은 개수와 설명을 함께 보인다.</summary>
     private static Func<IReadOnlyDictionary<string, string>, Task<IReadOnlyList<(string, string)>>> MdevTypes(
         HardwareContext ctx)
@@ -36,7 +29,7 @@ internal static partial class PassthroughEditors
 
     /// <summary>
     ///     PCI 장치 — 매핑된 장치 또는 원시 장치(모든 기능), MDev·주 GPU, 고급: ROM-Bar(기본 켬)·ID 들·PCI-Express(q35 만).
-    ///     예: hostpci0=0000:01:00,pcie=1,x-vga=1 / hostpci1=mapping=gpu1,mdev=nvidia-63,rombar=0
+    ///     화면에 없는 설정(romfile·driver·legacy-igd)은 그대로 둔다. 예: hostpci0=0000:01:00,pcie=1,x-vga=1 / hostpci1=mapping=gpu1,mdev=nvidia-63,rombar=0
     /// </summary>
     public static async Task<HardwareEdit> PciAsync(HardwareContext ctx, string? key)
     {
@@ -83,7 +76,7 @@ internal static partial class PassthroughEditors
                     Initial = pci.Get("sub-device-id"), Hint = UiText.T("HwEd_FromDevice") }
             ],
             Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "hostpci") : ValidatePci(values, isQ35),
-            Build = values => One(target!, FormatPci(values, pci.Get("romfile")))
+            Build = values => One(target!, FormatPci(values, pci))
         };
     }
 
@@ -106,28 +99,24 @@ internal static partial class PassthroughEditors
             : UiText.T("HwEd_PciIdInvalid");
     }
 
-    /// <summary>host(또는 없음) 다음 나머지 키 이름순. 모든 기능이면 host 의 ".기능번호" 를 뗀다. ROM-Bar 는 끌 때만 0.</summary>
-    internal static string FormatPci(IReadOnlyDictionary<string, string> values, string romfile)
+    /// <summary>host 는 키 없이 맨 앞, 나머지는 원래 설정에 바꾼 것만 얹는다. 모든 기능이면 host 의 ".기능번호" 를 뗀다. ROM-Bar 는 끌 때만 0.</summary>
+    internal static string FormatPci(IReadOnlyDictionary<string, string> values, PropertyString original)
     {
         var mapped = V(values, "mode") == "mapped";
         var host = V(values, "host");
         if (!mapped && V(values, "multifunction") == "1" && V(values, "mdev").Length == 0 && host.Contains('.'))
             host = host[..host.LastIndexOf('.')];
-        var map = new Dictionary<string, string>(StringComparer.Ordinal)
+        return original.With(new Dictionary<string, string?>
         {
-            ["mapping"] = mapped ? V(values, "mapping") : "",
+            ["host"] = mapped ? null : host,
+            ["mapping"] = mapped ? V(values, "mapping") : null,
             ["mdev"] = V(values, "mdev"),
-            ["pcie"] = V(values, "pcie") == "1" ? "1" : "",
-            ["rombar"] = V(values, "rombar") == "1" ? "" : "0",
-            ["romfile"] = romfile,
-            ["x-vga"] = V(values, "x-vga") == "1" ? "1" : "",
+            ["pcie"] = V(values, "pcie") == "1" ? "1" : null,
+            ["rombar"] = V(values, "rombar") == "1" ? null : "0",
+            ["x-vga"] = V(values, "x-vga") == "1" ? "1" : null,
             ["vendor-id"] = V(values, "vendor-id"), ["device-id"] = V(values, "device-id"),
             ["sub-vendor-id"] = V(values, "sub-vendor-id"), ["sub-device-id"] = V(values, "sub-device-id")
-        };
-        var parts = new List<string>();
-        if (!mapped) parts.Add(host);
-        parts.AddRange(PciSortedKeys.Where(k => map[k].Length > 0).Select(k => $"{k}={map[k]}"));
-        return string.Join(',', parts);
+        }).Format("host");
     }
 
     // ------------------------------------------------------------ Virtiofs

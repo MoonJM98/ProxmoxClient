@@ -46,7 +46,7 @@ internal static class SdnExtras
                         LabelKey = "Action_Add", IconKey = "IconPlus",
                         Run = (_, owner) => AddControllerAsync(api, owner)
                     },
-                    Edit(api, "controllers", "controller", ControllerFields),
+                    Edit(api, "controllers", "controller", (type, c) => ControllerFieldsAsync(api, type, c)),
                     Delete(api, "controllers", "controller")
                 ])
                 : null) { Banner = SdnPending.Banner(api, canEdit) };
@@ -61,7 +61,7 @@ internal static class SdnExtras
                 {
                     LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddIpamAsync(api, owner)
                 },
-                Edit(api, "ipams", "ipam", IpamFields) with
+                Edit(api, "ipams", "ipam", (type, c) => Task.FromResult(IpamFields(type, c))) with
                 {
                     AppliesTo = row => Value(row, "type") != "pve", BlockedKey = "Sec_IpamBuiltIn"
                 },
@@ -95,7 +95,7 @@ internal static class SdnExtras
                         return api.Sdn.CreateAsync("dns", form);
                     }, "DcSdn_Added")
                 },
-                Edit(api, "dns", "dns", DnsFields),
+                Edit(api, "dns", "dns", (type, c) => Task.FromResult(DnsFields(type, c))),
                 Delete(api, "dns", "dns")
             ]
             : null);
@@ -122,7 +122,7 @@ internal static class SdnExtras
             case "evpn":
                 fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = "65000",
                     Number = Asn });
-                fields.Add(new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true });
+                fields.AddRange(await SdnActions.UnderlayFieldsAsync(api, "", ""));
                 break;
             case "bgp":
                 fields.Add(new FormField
@@ -197,7 +197,7 @@ internal static class SdnExtras
     ///     수정 — 서버 설정을 읽어 유형별 칸을 채운다(이름·유형은 바꿀 수 없다). 비밀(토큰·키)은 비우면 그대로 둔다.
     /// </summary>
     private static TableAction Edit(ProxmoxApiClient api, string collection, string idKey,
-        Func<string, IReadOnlyDictionary<string, string>, List<FormField>> fields)
+        Func<string, IReadOnlyDictionary<string, string>, Task<List<FormField>>> fields)
     {
         return new TableAction
         {
@@ -206,7 +206,7 @@ internal static class SdnExtras
             {
                 var id = row![idKey];
                 var config = await api.Sdn.GetAsync(collection, id);
-                var shown = fields(config.TryGetValue("type", out var t) ? t : string.Empty, config);
+                var shown = await fields(config.TryGetValue("type", out var t) ? t : string.Empty, config);
                 return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", row[idKey]), shown,
                     values => api.Sdn.UpdateAsync(collection, id, SdnActions.Edited(shown, values, config), DigestGuard.Of(config)),
                     "DcSdn_Updated", titleIsKey: false);
@@ -219,7 +219,7 @@ internal static class SdnExtras
         return config.TryGetValue(key, out var v) ? v : string.Empty;
     }
 
-    private static List<FormField> ControllerFields(string type, IReadOnlyDictionary<string, string> c)
+    private static async Task<List<FormField>> ControllerFieldsAsync(ProxmoxApiClient api, string type, IReadOnlyDictionary<string, string> c)
     {
         return type switch
         {
@@ -227,7 +227,7 @@ internal static class SdnExtras
             [
                 new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn"),
                     Number = Asn },
-                new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true, Initial = C(c, "peers") }
+                ..await SdnActions.UnderlayFieldsAsync(api, C(c, "peers"), C(c, "fabric"))
             ],
             "bgp" =>
             [

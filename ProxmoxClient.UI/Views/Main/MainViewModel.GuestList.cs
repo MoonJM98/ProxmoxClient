@@ -119,7 +119,7 @@ public sealed partial class MainViewModel
     private void FilterByTag(string tag)
     {
         GuestFilter = GuestFilter.All;
-        GuestQuery = tag;
+        GuestQuery = $"tag:{tag}";
     }
 
     [RelayCommand]

@@ -1,10 +1,10 @@
 using Avalonia.Controls;
-using Avalonia.LogicalTree;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
@@ -21,7 +21,7 @@ public sealed class GuestFilesWindow : UserControl
     private readonly PveResource _guest;
     private readonly Button _method = new() { Content = Loc.T("Guest2_FilesMethod") };
     private readonly GuestFilesPanel _panel;
-    private Page? _page;
+    private bool _shown;
     private bool _readsApproved;
 
     private GuestFilesWindow(ProxmoxApiClient api, PveResource guest, bool defaultSftp, bool skipAgentApproval)
@@ -34,15 +34,12 @@ public sealed class GuestFilesWindow : UserControl
         _panel = new GuestFilesPanel(_method);
         _panel.Attach(OpenAsync);
         Content = _panel;
+        Navigator.OnClosed(this, _panel.Close);
         AttachedToVisualTree += async (_, _) =>
         {
-            if (_page is not null) return; // 다른 탭이나 위에 떴던 화면에서 돌아왔다 — 연결은 그대로다
+            if (_shown) return; // 다른 탭이나 위에 떴던 화면에서 돌아왔다 — 연결은 그대로다
 
-            _page = this.FindLogicalAncestorOfType<Page>()!;
-            _page.NavigatedFrom += (_, e) =>
-            {
-                if (e.NavigationType != NavigationType.Push) _panel.Close();
-            };
+            _shown = true;
             await _panel.ShowAsync();
         };
     }

@@ -7,21 +7,6 @@ def next_vmid(m, query, body):
     return 101
 
 
-_ALL_NETWORK = [
-    {'iface': 'vmbr0', 'type': 'bridge', 'active': 1, 'address': '192.168.10.10/24'},
-    {'iface': 'vmbr1', 'type': 'bridge', 'comments': '사무실망\n2층\n', 'bridge_ports': 'eno2'},
-    {'iface': 'eno1', 'type': 'eth', 'active': 1},
-]
-
-
-@route('GET', r'/nodes/([^/]+)/network')
-def node_network(m, query, body):
-    # 마법사는 type=any_bridge 로 브리지만 묻는다 — 그 밖의 요청(하드웨어 화면)은 전체 목록을 준다
-    if query.get('type') == 'any_bridge':
-        return [row for row in _ALL_NETWORK if row['type'] == 'bridge']
-    return list(_ALL_NETWORK)
-
-
 _CT_TEMPLATES = {
     'local': [
         {'volid': 'local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst', 'content': 'vztmpl',

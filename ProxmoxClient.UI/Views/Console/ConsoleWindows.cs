@@ -54,7 +54,8 @@ public static class ConsoleWindows
             ConsoleViewModel c => new ConsoleTargetKey(c.Session!.Api, $"{c.Protocol}/{c.Guest.VmId}"),
             TerminalViewModel { Target: { Kind: { } kind } target } t =>
                 new ConsoleTargetKey(t.Api, $"{kind.ApiSegment()}/{target.VmId}"),
-            TerminalViewModel t => new ConsoleTargetKey(t.Api, $"node/{t.Target.Node}/{t.Target.Command}"),
+            // 인자(Ceph 설치의 버전·저장소)가 다르면 다른 창 — 옛 창으로 가면 옛 인자로 다시 실행된다
+            TerminalViewModel t => new ConsoleTargetKey(t.Api, $"node/{t.Target.Node}/{t.Target.Command}/{t.Target.CommandOptions}"),
             _ => null
         };
     }

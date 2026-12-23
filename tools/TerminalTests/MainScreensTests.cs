@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Services;
 
@@ -64,6 +65,22 @@ public static class MainScreensTests
         c.Equal(1, cancelled, "두 번째 취소는 무시");
         outer.Dispose();
         c.Is(!dialogs.IsBusyVisible && !dialogs.HandleBack(), "진행 표시가 닫히면 뒤로 가기는 화면으로 넘어간다");
+    }
+
+    /// <summary>멈춘 작업은 실패가 아니지만, 결과를 못 남기고 죽은 작업은 실패다. 꺼진 노드의 저장소는 문제로 세지 않는다.</summary>
+    public static void Problems(Checker c)
+    {
+        c.Equal(StatusLevel.Neutral, StatusNames.TaskLevel("received interrupt"), "누군가 멈춤");
+        c.Equal(StatusLevel.Error, StatusNames.TaskLevel("unexpected status"), "결과 없이 끝남");
+
+        PveNode[] nodes = [new() { Node = "pve1", Status = "online" }, new() { Node = "pve2", Status = "offline" }];
+        PveStorage[] storages =
+        [
+            new() { Id = "a", Storage = "a", Node = "pve1", Status = "unknown" }, new() { Id = "b", Storage = "b", Node = "pve2", Status = "unknown" }
+        ];
+        var problems = ClusterTotals.From([], nodes, storages, []).Problems;
+        c.Is(problems.Count == 2 && problems.Any(p => p.Target == storages[0]) && problems.All(p => p.Target != storages[1]),
+            "꺼진 노드 하나와 켜진 노드의 저장소 하나", string.Join(" / ", problems.Select(p => p.Text)));
     }
 
     /// <summary>API 토큰 세션이 거부되면 비밀번호 세션과 다른 안내(토큰 확인)를 보인다.</summary>

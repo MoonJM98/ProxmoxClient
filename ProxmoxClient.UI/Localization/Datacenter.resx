@@ -605,4 +605,7 @@
   <data name="Dc2_OnlineHint" xml:space="preserve">
     <value>끄면 켜진 게스트는 옮기지 못합니다.</value>
   </data>
+  <data name="Dc2_NodePriority" xml:space="preserve">
+    <value>{0} (우선순위 {1})</value>
+  </data>
 </root>

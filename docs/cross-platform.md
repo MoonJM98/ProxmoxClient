@@ -9,6 +9,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 프로젝트 | 대상 | 역할 |
 |---|---|---|
 | `ProxmoxClient.Core` | 공용 | 서버 API·로그인·인증서 고정·콘솔 프로토콜 (WPF 와 공유, 수정 없음) |
+| `ProxmoxClient.Presentation` | 공용 | 표·입력 폼·작업의 설계(화면 없는 코드) — Avalonia 와 WPF 가 함께 쓰고, 문구도 `ProxmoxClient.UI/Localization` 의 같은 파일을 읽는다 |
 | `ProxmoxClient.UI` | 공용 | Avalonia 화면·뷰모델·서비스. OS 분기는 `Platform/` 에만 둔다 |
 | `ProxmoxClient.Desktop` | Windows · Linux · macOS | 데스크톱 시작 코드(실행 파일 `ProxmoxClient`) |
 | `ProxmoxClient.Android` | Android | 액티비티·키스토어 비밀값 저장소·리소스 |
@@ -123,6 +124,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 대상 | 방법 | 결과 |
 |---|---|---|
 | 화면 전체(데스크톱·태블릿·모바일 배치) | UiSnapshot + 가짜 PVE(`tools/FakePve`) | 모든 대상 통과 |
+| 기능별 조작(단추·폼 → 서버로 간 요청) | `tools/UiSnapshot/run-checks.sh desktop·tablet·mobile` (`tools/UiSnapshot/Checks`) | 모두 통과 |
 | VNC 콘솔 조작(제스처·물리 키·화면 키보드 Shift/두벌식·클립보드) | `--target console` | 모바일·데스크톱 통과 |
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
 | 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 708/708 |

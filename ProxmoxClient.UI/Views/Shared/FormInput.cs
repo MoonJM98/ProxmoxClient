@@ -201,7 +201,10 @@ internal sealed class FormInput : StackPanel
         // 꼭 골라야 하는데 하나뿐이면 고른 것과 같다. 여럿이면 첫 항목을 고르지 않는다 — 엉뚱한 대상에 적용된다
         if (combo.SelectedIndex < 0 && Field.Required && _choices.Count == 1) combo.SelectedIndex = 0;
         combo.SelectionChanged += (_, _) => OnChanged();
-        _write = value => combo.SelectedIndex = _choices.FindIndex(c => c.Value == value);
+        _write = value =>
+        {
+            if (_choices.FindIndex(c => c.Value == value) is >= 0 and var index) combo.SelectedIndex = index; // 목록에 없으면 고른 것을 둔다
+        };
         AddLabeled(combo);
         return () => combo.SelectedIndex >= 0 ? _choices[combo.SelectedIndex].Value : string.Empty;
     }

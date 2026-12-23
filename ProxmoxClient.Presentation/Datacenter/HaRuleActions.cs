@@ -22,11 +22,17 @@ internal static class HaRuleActions
         new() { Key = "_affinity", HeaderKey = "DcHaRules_Affinity", Width = 120, Mobile = MobileColumn.Summary },
         new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 160, Mobile = MobileColumn.Summary,
             MobileText = CardText.Listed("resources") },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary,
-            MobileText = CardText.Listed("nodes") },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary, Format = Nodes },
         new() { Key = "strict", HeaderKey = "DcHaRules_Strict", Width = 60, Format = TableFormats.Flag },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
+
+    /// <summary>노드와 우선순위 — 서버는 pve1:2,pve2:1 로 준다.</summary>
+    public static string Nodes(string nodes)
+    {
+        return string.Join(", ", nodes.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(node => node.Split(':') is [var name, var priority] ? UiText.T("Dc2_NodePriority", name, priority) : node));
+    }
 
     public static TableSpec Table(ProxmoxApiClient api, bool canEdit)
     {
@@ -89,7 +95,7 @@ internal static class HaRuleActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, Value(row!, "type"), row, owner))
+                Run = (row, owner) => EditAsync(api, Value(row!, "type"), row, owner)
             },
             DeleteAction(row => UiText.T("DcHaRules_DeleteConfirm", row["rule"]),
                 row => api.Ha.DeleteRuleAsync(row["rule"]), "DcHaRules_Deleted")
@@ -100,7 +106,8 @@ internal static class HaRuleActions
     private static async Task<string?> EditAsync(ProxmoxApiClient api, string type,
         IReadOnlyDictionary<string, string>? row, object? owner)
     {
-        string Initial(string key, string fallback = "") => row is null ? fallback : Value(row, key);
+        // 서버는 기본값인 칸을 보내지 않는다 — 빈칸이면 기본값이다
+        string Initial(string key, string fallback = "") => row is not null && Value(row, key) is { Length: > 0 } value ? value : fallback;
 
         var fields = new List<FormField>();
         if (row is null) fields.Add(new FormField { Key = "rule", LabelKey = "Table_Name", Required = true });

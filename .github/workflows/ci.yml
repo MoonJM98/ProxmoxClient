@@ -177,6 +177,43 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ------------------------------------------------------------------ 기능별 화면 검사 — 기기 배치마다 따로
+  screens:
+    name: 화면 검사 (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [desktop, tablet, mobile]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-linux-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'nuget.config') }}
+          restore-keys: nuget-linux-
+
+      - name: 빌드(tools/UiSnapshot)
+        run: dotnet build tools/UiSnapshot -c Release
+
+      - name: 화면 검사(tools/UiSnapshot/Checks)
+        run: CONFIG=Release tools/UiSnapshot/run-checks.sh ${{ matrix.mode }}
+
+      - name: 검사 결과 올리기(실패 시)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.mode }}-${{ github.run_id }}
+          path: shots/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ------------------------------------------------------------------ Windows: WPF 앱
   windows:
     name: Windows (WPF)

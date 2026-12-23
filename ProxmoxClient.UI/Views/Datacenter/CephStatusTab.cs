@@ -207,7 +207,7 @@ public sealed class CephStatusTab : UserControl
         var arrow = new Avalonia.Controls.Shapes.Path
         {
             Classes = { "icon" }, Width = 14, Height = 14, Opacity = 0.5,
-            Data = (Geometry)Application.Current!.FindResource("IconChevronRight")!
+            Data = RowDetailSheet.Icon("IconChevronRight")
         };
         Grid.SetColumn(arrow, 1);
         var row = new Button

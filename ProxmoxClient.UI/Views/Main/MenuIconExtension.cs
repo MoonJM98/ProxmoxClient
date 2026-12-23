@@ -1,7 +1,5 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -12,10 +10,8 @@ public sealed class MenuIconExtension(string icon) : MarkupExtension
 
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
-        var path = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = Find<Geometry>(icon) };
-        if (Brush is not null) path.Stroke = Find<IBrush>(Brush);
+        var path = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon(icon) };
+        if (Brush is not null) path.Stroke = RowDetailSheet.Brush(Brush);
         return path;
     }
-
-    private static T? Find<T>(string key) where T : class => Application.Current?.FindResource(key) as T;
 }

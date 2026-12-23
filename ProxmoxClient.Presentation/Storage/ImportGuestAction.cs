@@ -82,7 +82,8 @@ internal static class ImportGuestAction
             {
                 var vmid = int.Parse(values["vmid"], CultureInfo.InvariantCulture);
                 await NewGuestId.EnsureFreeAsync(api, vmid);
-                var form = ImportPlan.BuildCreateForm(meta, vmid, values["name"], values["storage"], values["bridge"]);
+                var target = storages.First(s => s.Id == values["storage"]);
+                var form = ImportPlan.BuildCreateForm(meta, vmid, values["name"], target.Id, values["bridge"], target.FormatToSend(""));
                 if (values.TryGetValue("import-working-storage", out var place)) form["import-working-storage"] = place;
                 return await api.Guests.CreateAsync(node, ResourceKind.Qemu, form);
             },

@@ -340,6 +340,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         ArrangeVisibleGuests();
         SelectRemembered();
         UpdatePowerActivity();
+        BulkPowerCommand.NotifyCanExecuteChanged(); // 고른 게스트가 밖에서 꺼지거나 켜졌을 수 있다
         UpdateOverview();
 
         if (selectedNodeName is not null && SelectedNode?.Node != selectedNodeName)
@@ -412,8 +413,9 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     [RelayCommand]
     private async Task LeaveServerAsync()
     {
-        if (Session.Tasks.HasRunning && !await AppServices.Dialogs.ConfirmAsync(L.T("MainWindow_01"),
-                L.T("Main2_LeaveRunning", Session.Tasks.RunningCount), L.T("MainWindow_01")))
+        var running = Session.Tasks.RunningCount + _powerPending.Count; // 답을 기다리는 전원 요청은 아직 작업이 아니다
+        if (running > 0 && !await AppServices.Dialogs.ConfirmAsync(L.T("MainWindow_01"),
+                L.T("Main2_LeaveRunning", running), L.T("MainWindow_01")))
             return;
 
         if (await Console.ConsoleWindows.ConfirmCloseAsync(Session.Api)) await AppServices.Navigator.PopToRootAsync();

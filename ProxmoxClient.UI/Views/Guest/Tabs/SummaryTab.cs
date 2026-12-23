@@ -18,7 +18,7 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
-///     게스트 요약 탭 — 상태·자원 사용량·그래프. 화면이 보이는 동안만 주기적으로 새로 읽는다.
+///     게스트 요약 탭(PC — 휴대폰은 상세 화면이 요약이다) — 상태·자원 사용량·그래프. 화면이 보이는 동안만 주기적으로 새로 읽는다.
 /// </summary>
 public sealed class SummaryTab : UserControl
 {
@@ -159,8 +159,7 @@ public sealed class SummaryTab : UserControl
                 Children =
                 {
                     Editable("description", "Guest2_NotesEdit", Section("NodeTab_Notes")),
-                    // 휴대폰은 화면 전체가 스크롤된다 — 그 안에 또 스크롤을 두지 않는다
-                    PlatformInfo.IsDesktop ? new ScrollViewer { MaxHeight = 170, Content = _notes } : _notes
+                    new ScrollViewer { MaxHeight = 170, Content = _notes }
                 }
             }
         };

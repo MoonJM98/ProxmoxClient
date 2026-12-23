@@ -102,7 +102,9 @@ def _with_edits(row):
 
 def _volume(m):
     node, storage, volid = m.groups()
-    rows = others('GET', f'/nodes/{node}/storage/{storage}/content', {'content': volid.split(':')[1].split('/')[0]}) + VOLUMES
+    name = volid.split(':')[1]
+    kinds = [name.split('/')[0]] if '/' in name else ['images', 'rootdir']
+    rows = [r for kind in kinds for r in others('GET', f'/nodes/{node}/storage/{storage}/content', {'content': kind})] + VOLUMES
     row = next((r for r in rows if r['volid'] == volid and volid not in DELETED), None)
     if row is None:
         raise STATE.PveError(500, f"volume_size_info on '{volid}' failed - no format")
@@ -236,8 +238,9 @@ def create(m, query, body):
     return others('POST', m.string, query, body)
 
 
-VZDUMP = {'vmid', 'storage', 'mode', 'compress', 'remove', 'protected', 'notes-template', 'notification-mode', 'mailto',
-          'pbs-change-detection-mode'}
+VZDUMP = set('all bwlimit compress dumpdir exclude exclude-path fleecing ionice job-id lockwait mailnotification mailto mode node '
+             'notes-template notification-mode pbs-change-detection-mode performance pigz pool protected prune-backups quiet remove script '
+             'stdexcludes stdout stop stopwait storage tmpdir vmid zstd'.split())
 
 
 @front('POST', r'/nodes/([^/]+)/vzdump')

@@ -15,12 +15,15 @@ public enum FirewallLevel
 /// </summary>
 public sealed class FirewallScope
 {
-    private FirewallScope(FirewallLevel level, string name, string basePath, string? rulesPath = null)
+    private readonly Func<string> _basePath;
+    private readonly string? _rulesPath;
+
+    private FirewallScope(FirewallLevel level, string name, Func<string> basePath, string? rulesPath = null)
     {
         Level = level;
         Name = name;
-        BasePath = basePath;
-        RulesPath = rulesPath ?? $"{basePath}/rules";
+        _basePath = basePath;
+        _rulesPath = rulesPath;
     }
 
     public FirewallLevel Level { get; }
@@ -29,10 +32,10 @@ public sealed class FirewallScope
     public string Name { get; }
 
     /// <summary>".../firewall" 까지의 API 상대 경로(이미 이스케이프됨).</summary>
-    public string BasePath { get; }
+    public string BasePath => _basePath();
 
     /// <summary>규칙 목록 경로 — 보통 {BasePath}/rules, 보안 그룹은 그룹 경로 자체.</summary>
-    public string RulesPath { get; }
+    public string RulesPath => _rulesPath ?? $"{BasePath}/rules";
 
     /// <summary>사용 여부 등 옵션이 있는지 — 보안 그룹에는 없다.</summary>
     public bool HasOptions => Level != FirewallLevel.SecurityGroup;
@@ -50,29 +53,30 @@ public sealed class FirewallScope
         return options.TryGetValue("enable", out var value) ? value != "0" : EnabledByDefault;
     }
 
-    public static FirewallScope Cluster { get; } = new(FirewallLevel.Datacenter, string.Empty, "cluster/firewall");
+    public static FirewallScope Cluster { get; } = new(FirewallLevel.Datacenter, string.Empty, () => "cluster/firewall");
 
     /// <summary>데이터센터 보안 그룹 — 여러 게스트가 함께 쓰는 규칙 묶음.</summary>
     public static FirewallScope ForSecurityGroup(string group)
     {
-        return new FirewallScope(FirewallLevel.SecurityGroup, group, "cluster/firewall",
+        return new FirewallScope(FirewallLevel.SecurityGroup, group, () => "cluster/firewall",
             $"cluster/firewall/groups/{Uri.EscapeDataString(group)}");
     }
 
     /// <summary>SDN VNet 방화벽(8.3+) — 규칙과 옵션(전달 정책·로그)만 있다. 별칭·IP 집합은 데이터센터 것을 쓴다.</summary>
     public static FirewallScope ForVnet(string vnet)
     {
-        return new FirewallScope(FirewallLevel.Vnet, vnet, $"cluster/sdn/vnets/{Uri.EscapeDataString(vnet)}/firewall");
+        return new FirewallScope(FirewallLevel.Vnet, vnet, () => $"cluster/sdn/vnets/{Uri.EscapeDataString(vnet)}/firewall");
     }
 
     public static FirewallScope ForNode(string node)
     {
-        return new FirewallScope(FirewallLevel.Node, node, $"nodes/{Uri.EscapeDataString(node)}/firewall");
+        return new FirewallScope(FirewallLevel.Node, node, () => $"nodes/{Uri.EscapeDataString(node)}/firewall");
     }
 
-    public static FirewallScope ForGuest(string node, ResourceKind kind, int vmid)
+    /// <summary>게스트 — 화면을 연 채 다른 노드로 옮겨도 맞도록 노드를 그때그때 읽는다.</summary>
+    public static FirewallScope ForGuest(PveResource guest)
     {
-        return new FirewallScope(FirewallLevel.Guest, $"{vmid}",
-            $"nodes/{Uri.EscapeDataString(node)}/{kind.ApiSegment()}/{vmid}/firewall");
+        return new FirewallScope(FirewallLevel.Guest, $"{guest.VmId}",
+            () => $"nodes/{Uri.EscapeDataString(guest.Node)}/{guest.Kind.ApiSegment()}/{guest.VmId}/firewall");
     }
 }

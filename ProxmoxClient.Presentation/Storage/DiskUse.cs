@@ -13,12 +13,14 @@ namespace ProxmoxClient.Presentation.Storage;
 /// <param name="User">이 디스크가 설정이나 스냅숏에 있는 게스트.</param>
 /// <param name="Place">그 자리 — 설정 칸(scsi0)이나 스냅숏 이름.</param>
 /// <param name="Problem">설정을 다 읽지 못한 까닭 — 이때는 쓰는 게스트가 없다고 말할 수 없다.</param>
+/// <param name="IsReplica">다른 노드의 게스트를 이 노드로 복제해 둔 사본이다.</param>
 internal sealed record DiskUse(
     PveResource? Owner,
     PveResource? User = null,
     string Place = "",
     bool InSnapshot = false,
-    string? Problem = null)
+    string? Problem = null,
+    bool IsReplica = false)
 {
     private const int ReadsAtOnce = 8;
     private const int MaxProblems = 3;
@@ -54,7 +56,19 @@ internal sealed record DiskUse(
             problems.AddRange(found.Select(use => use.Problem).OfType<string>());
         }
 
-        return new DiskUse(owner, Problem: problems.Count == 0 ? null : string.Join('\n', problems.Distinct().Take(MaxProblems)));
+        var isReplica = false;
+        if (!shared && owner is not null && owner.Node != node)
+            try
+            {
+                isReplica = (await api.Jobs.ListReplicationAsync()).Any(job => Value(job, "guest") == Value(disk, "vmid") && Value(job, "target") == node);
+            }
+            catch (ProxmoxApiException ex)
+            {
+                problems.Add(ex.Message);
+            }
+
+        return new DiskUse(owner, IsReplica: isReplica,
+            Problem: problems.Count == 0 ? null : string.Join('\n', problems.Distinct().Take(MaxProblems)));
     }
 
     private static async Task<DiskUse> LookAsync(ProxmoxApiClient api, PveResource guest, PveResource? owner, string volid)

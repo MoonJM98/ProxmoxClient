@@ -38,5 +38,7 @@ public sealed class HardwareSubTabs : DockPanel, IUnsavedChanges
         _bar.SelectedIndex = _last;
     }
 
-    public bool HasUnsavedChanges => _views.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges);
+    public bool HasUnsavedChanges => UnsavedChanges.Any(_views);
+
+    public void DiscardChanges() => UnsavedChanges.Discard(_views);
 }

@@ -34,6 +34,6 @@ internal static class ServicesModule
         PreviewRegistry.Add("dc-services", new PreviewTab("notifications", "DcTab_Notifications", "IconExternal",
             ctx => MonitoringTabs.Notifications(ctx.Api, true)));
         PreviewRegistry.Add("dc-services", new PreviewTab("guestfw", "GuestTab_Firewall", "IconShield",
-            ctx => new FirewallTab(ctx.Api, FirewallScope.ForGuest(ctx.Vm.Node, ctx.Vm.Kind, ctx.Vm.VmId), true)));
+            ctx => new FirewallTab(ctx.Api, FirewallScope.ForGuest(ctx.Vm), true)));
     }
 }

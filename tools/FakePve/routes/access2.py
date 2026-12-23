@@ -9,7 +9,6 @@
 #   token_policy=1     토큰 정책 — 최대 90일·권한 분리·만료 늦추기 금지(short 면 최대 1시간)
 #   tokens_denied=1    사용자 한 명의 토큰 목록을 볼 수 없다
 #   sdn_denied=1       SDN 적용 미리 보기를 볼 권한이 없다
-#   net_pending=pve2   그 노드에 고쳐 두고 적용하지 않은 네트워크 설정이 있다
 #   stale=1            읽은 뒤에 다른 사람이 설정을 바꾼 것처럼 거절한다
 import copy
 import hashlib
@@ -429,14 +428,3 @@ def sdn_dry_run(m, query, body):
     if flag('sdn_denied') == '1':
         raise STATE.PveError(403, f'Permission check failed (/nodes/{node}, Sys.Audit)')
     return {'frr-diff': _FRR_DIFF, 'interfaces-diff': _IF_DIFF} if node == 'pve1' else {}
-
-
-class Changed(list):
-    """목록과 함께 적용 전 변경(changes)이 오는 응답."""
-    changes = '--- /etc/network/interfaces\n+++ /etc/network/interfaces.new\n@@ -1 +1 @@\n-iface eno1 inet dhcp\n+iface eno1 inet manual\n'
-
-
-@route('GET', r'/nodes/(\w+)/network')
-def node_network(m, query, body):
-    rows = answer('GET', m.string, query, body)
-    return Changed(rows) if flag('net_pending') == m[1] else rows

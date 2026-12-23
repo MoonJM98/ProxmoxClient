@@ -138,11 +138,19 @@ public static class TablesChecks
             reboot = c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
         await c.Wait(reboot);
         c.WaitFor(() => c.Session.Tasks.HasRunning);
+        c.Fake("tasklog_lines=0");
         var model = new TaskLogViewModel(c.Session.Api, c.Session.Tasks.Items[0]);
         await c.Wait(AppServices.Navigator.PushAsync(model));
         c.WaitFor(() => model.IsLoaded);
         c.Pump(300);
+        var empty = $"{model.Message} · {model.Lines.Count}줄";
+        c.Fake("tasklog_lines=3");
+        model.OnAppearing(); // 다시 읽는다
+        c.WaitFor(() => model.Lines.Count > 0);
+        c.Pump(300);
         c.Shot("tasklog-running");
+        c.Check("아직 비어 있는 로그", "서버의 'no content' 대신 안내를 보이고, 적히면 첫 줄부터", $"{empty} → {string.Join(" / ", model.Lines)}",
+            empty == $"{L.T("Task_LogEmpty")} · 0줄" && model.Lines.FirstOrDefault() == "starting task" && model.Lines.Count == 3);
 
         Click(c, ButtonOf(c, "Tables_StopTask")!);
         c.WaitFor(() => dialogs.Current is not null);

@@ -111,6 +111,12 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
   <data name="Sec_PermReach" xml:space="preserve"><value>Applies to</value></data>
   <data name="Sec_AllPaths" xml:space="preserve"><value>All paths</value></data>
   <data name="Sec_PrivCount" xml:space="preserve"><value>Count</value></data>
-  <data name="Sec_PrivCountOf" xml:space="preserve"><value>{0} privileges</value></data>
+  <data name="Sec_PrivCountOf" xml:space="preserve"><value>Privileges: {0}</value></data>
   <data name="Sec_IpamBuiltIn" xml:space="preserve"><value>The built-in IPAM has no settings to edit.</value></data>
+  <data name="Sec_AcmeDelayHint" xml:space="preserve">
+    <value>Leave empty for 30 seconds</value>
+  </data>
+  <data name="Sec_SdnFabric" xml:space="preserve">
+    <value>Fabric</value>
+  </data>
 </root>

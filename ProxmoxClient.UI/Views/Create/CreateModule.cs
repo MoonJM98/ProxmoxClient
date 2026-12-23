@@ -43,12 +43,4 @@ internal static class CreateModule
     {
         return AppServices.Navigator.PushViewAsync(L.T("Wz_CreateCt"), CtWizard.Create(session, node));
     }
-
-    /// <summary>만든 게스트의 화면 — 이어서 켜고 콘솔에서 설치한다.</summary>
-    public static Task OpenGuestAsync(ServerSession session, PveResource guest)
-    {
-        return PlatformInfo.IsDesktop
-            ? AppServices.Navigator.PushViewAsync($"{guest.VmId} · {guest.Name}", GuestNavigator.Create(session, guest, "summary"))
-            : AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
-    }
 }

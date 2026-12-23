@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.LogicalTree;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -24,7 +23,6 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
     private readonly TextBlock _status = new()
         { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
-    private Page? _page;
     private string? _saved; // 서버에 있는 글 — 아직 못 읽었으면 null
     private string _digest = string.Empty;
     private string _loaded = string.Empty;
@@ -74,7 +72,6 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         Update();
         AttachedToVisualTree += async (_, _) =>
         {
-            Watch(this.FindLogicalAncestorOfType<Page>());
             if (string.IsNullOrEmpty(_editor.Text) && !IsChanged) await ReloadAsync();
         };
     }
@@ -84,6 +81,8 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
     private bool IsChanged => _saved is not null && Text != _saved;
 
     public bool HasUnsavedChanges => IsChanged;
+
+    public void DiscardChanges() => _editor.Text = _saved;
 
     private void Update()
     {
@@ -97,32 +96,9 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         Update();
     }
 
-    /// <summary>휴대폰은 탭을 열 때마다 다른 페이지에 놓인다. PC 는 다른 탭을 보던 중에 창을 떠나도 고친 글이 있으면 묻는다.</summary>
-    private void Watch(Page? page)
-    {
-        if (_page is not null) _page.Navigating -= AskBeforeLeavingAsync;
-        _page = page;
-        if (_page is not null) _page.Navigating += AskBeforeLeavingAsync;
-    }
-
-    private async Task AskBeforeLeavingAsync(NavigatingFromEventArgs e)
-    {
-        if (e.NavigationType == NavigationType.Pop && !AppServices.Navigator.IsClosing) e.Cancel = !await MayDiscardAsync();
-    }
-
-    /// <summary>고친 글이 있으면 버릴지 묻는다 — 버리면 서버의 글로 되돌린다.</summary>
-    private async Task<bool> MayDiscardAsync()
-    {
-        if (!IsChanged) return true;
-        if (!await Ask.DiscardAsync(_title)) return false;
-
-        _editor.Text = _saved;
-        return true;
-    }
-
     private async Task ReloadAsync()
     {
-        if (_busy || !await MayDiscardAsync()) return;
+        if (_busy || !await UnsavedChanges.MayLeaveAsync(this, _title)) return;
 
         SetBusy(true);
         try

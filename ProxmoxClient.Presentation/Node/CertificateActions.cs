@@ -43,11 +43,11 @@ internal static class CertificateActions
                     return UiText.T("NodeCert_CustomDeleted");
                 }
             },
-            DigestGuard.Wrap(new TableAction
+            new TableAction
             {
                 LabelKey = "NodeCert_AcmeSettings", IconKey = "IconSettings",
                 Run = (_, owner) => EditAcmeAsync(api, node, owner)
-            }),
+            },
             new TableAction
             {
                 LabelKey = "NodeCert_AcmeOrder", IconKey = "IconShield",

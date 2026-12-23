@@ -43,15 +43,3 @@ def node_tasks(m, query, body):
             rows = [r for r in rows if passes(r, query[name])]
     start = int(query.get('start', '0'))
     return STATE.Page(rows[start:start + int(query.get('limit', '50'))], len(rows))
-
-
-# 작업 멈추기 — 실서버처럼 신호로 끊긴 작업은 "interrupted by signal" 로 끝난다.
-@route('DELETE', r'/nodes/([^/]+)/tasks/([^/]+)')
-def task_stop(m, query, body):
-    task = STATE.PENDING.get(m.group(2))
-    if task and time.time() < task['done']:
-        task.update(done=0, exit='interrupted by signal', applied=True)
-        for row in STATE.TASKS:
-            if row['upid'] == m.group(2):
-                row.update(status='interrupted by signal', endtime=int(time.time()))
-    return None

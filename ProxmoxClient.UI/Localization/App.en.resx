@@ -1366,7 +1366,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>{0} {1}</value>
   </data>
   <data name="SummaryTab_CpuUsage" xml:space="preserve">
-    <value>{0:F1}% · {1} cores</value>
+    <value>{0:F1}% · {1} core(s)</value>
   </data>
   <data name="SummaryTab_Usage" xml:space="preserve">
     <value>{0} / {1} ({2:F1}%)</value>
@@ -1450,7 +1450,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>System log of the node. Scroll up to load older lines.</value>
   </data>
   <data name="SyslogTab_Loaded" xml:space="preserve">
-    <value>{0} lines</value>
+    <value>Lines: {0}</value>
   </data>
   <data name="MainWindow_Datacenter" xml:space="preserve">
     <value>Datacenter</value>
@@ -1552,7 +1552,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>No entries.</value>
   </data>
   <data name="TableTab_Count" xml:space="preserve">
-    <value>{0} entries</value>
+    <value>Entries: {0}</value>
   </data>
   <data name="TableTab_ActionFailed" xml:space="preserve">
     <value>Action failed: {0}</value>
@@ -2418,19 +2418,19 @@ Try again, or install it yourself with [Open download page].</value>
     <value>MAC address prefix</value>
   </data>
   <data name="DcOptions_Migration" xml:space="preserve">
-    <value>Migration settings (type=,network=)</value>
+    <value>Migration settings</value>
   </data>
   <data name="DcOptions_Bwlimit" xml:space="preserve">
-    <value>Bandwidth limits (clone=,migration=,…)</value>
+    <value>Bandwidth limits</value>
   </data>
   <data name="DcOptions_MaxWorkers" xml:space="preserve">
     <value>Maximal workers</value>
   </data>
   <data name="DcOptions_NextId" xml:space="preserve">
-    <value>Next free VMID range (lower=,upper=)</value>
+    <value>Next free VMID range</value>
   </data>
   <data name="DcOptions_Ha" xml:space="preserve">
-    <value>HA settings (shutdown_policy=)</value>
+    <value>HA settings</value>
   </data>
   <data name="DcOptions_TagStyle" xml:space="preserve">
     <value>Tag style</value>
@@ -4792,7 +4792,7 @@ Add one to set the user, password and network.</value>
     <value>Copy path</value>
   </data>
   <data name="GuestFiles_CountHidden" xml:space="preserve">
-    <value>{0} items ({1} hidden) - drop files to upload them here.</value>
+    <value>Items: {0} ({1} hidden) - drop files to upload them here.</value>
   </data>
   <data name="GuestFiles_DragFailed" xml:space="preserve">
     <value>Some files could not be dragged out. See the log for details.</value>
@@ -4822,7 +4822,7 @@ Add one to set the user, password and network.</value>
     <value>Commands copied.</value>
   </data>
   <data name="GuestFiles_LoadingCount" xml:space="preserve">
-    <value>Reading folder... ({0} items)</value>
+    <value>Reading folder... (items: {0})</value>
   </data>
   <data name="GuestFiles_UnblockScript" xml:space="preserve">
     <value>The agent allows file writes, so an unblock script was written into the guest - run the line above inside the guest as root (administrator on Windows). It runs the commands below and then deletes itself.
@@ -4884,7 +4884,7 @@ Add one to set the user, password and network.</value>
     <value>Reading folder...</value>
   </data>
   <data name="GuestFiles_Count" xml:space="preserve">
-    <value>{0} items - drop files to upload them here.</value>
+    <value>Items: {0} - drop files to upload them here.</value>
   </data>
   <data name="GuestFiles_LinkIsFile" xml:space="preserve">
     <value>{0} is not a folder, downloading it.</value>
@@ -5343,9 +5343,6 @@ Overwrite them?</value>
   </data>
   <data name="CloudInit_KeyWithOptions" xml:space="preserve">
     <value>(with options)</value>
-  </data>
-  <data name="CloudInit_PasswordHint" xml:space="preserve">
-    <value>The server only returns a masked value; enter a new password. Leave empty to remove it.</value>
   </data>
   <data name="CloudInit_Regenerate" xml:space="preserve">
     <value>Regenerate Image</value>
@@ -7464,9 +7461,6 @@ Overwrite them?</value>
   </data>
   <data name="DcPools_Updated" xml:space="preserve">
     <value>Pool updated.</value>
-  </data>
-  <data name="DcAcme_BadDelay" xml:space="preserve">
-    <value>Validation delay must be 0–172800 seconds.</value>
   </data>
   <data name="DcTfa_AddYubico" xml:space="preserve">
     <value>Add Yubico</value>

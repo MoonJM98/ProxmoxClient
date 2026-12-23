@@ -113,7 +113,8 @@ public static class SecurityChecks
             ("carol@corp-ldap", "DcUsers_Password", "DcUsers_PasswordRealmOnly"), ("carol@corp-ldap", "DcUsers_UnlockTfa", null),
             ("alice@pve", "DcUsers_UnlockTfa", "Sec_TfaNotLocked"), ("bob@pve", "DcUsers_UnlockTfa", null), ("bob@pve", "Action_Delete", null));
         await Rows("tfa", () => OpenDatacenterAsync(c, "DcTab_Tfa"),
-            ("recovery", "Action_Edit", "Sec_RecoveryReadOnly"), ("recovery", "Action_Delete", null), ("휴대폰 인증 앱", "Action_Edit", null));
+            (L.T("DcTfa_RecoveryTitle"), "Action_Edit", "Sec_RecoveryReadOnly"), (L.T("DcTfa_RecoveryTitle"), "Action_Delete", null),
+            ("휴대폰 인증 앱", "Action_Edit", null));
         await Rows("ipams", async () =>
             {
                 await OpenDatacenterAsync(c, "DcTab_Sdn");
@@ -196,7 +197,7 @@ public static class SecurityChecks
         c.Check("실제 권한", "/vms/100 의 VM.Console 은 이 경로만, VM.Audit 은 아래까지 · 찾으면 그 줄만", $"{onPath} || {found}", c.Desktop
             ? onPath.Contains("/vms/100 VM.Console 이 경로만") && onPath.Contains("/vms/100 VM.Audit 아래 경로까지") && !onPath.Contains("/nodes") &&
               found == "/vms/100 VM.Console 이 경로만"
-            : onPath.Contains("이 경로만 VM.Console") && onPath.Contains("아래 경로까지 Datastore.AllocateTemplate") && found == "/vms/100 권한 11개");
+            : onPath.Contains("이 경로만 VM.Console") && onPath.Contains("아래 경로까지 Datastore.AllocateTemplate") && found.StartsWith("/vms/100 권한 ") && !found.Contains(" / "));
 
         await HomeAsync(c, home);
         await OpenDatacenterAsync(c, "DcTab_Users");

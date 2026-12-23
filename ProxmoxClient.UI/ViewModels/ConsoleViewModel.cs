@@ -71,17 +71,11 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
     public event Action<IConsoleSession>? SessionChanged;
 
     /// <summary>연결 직전(UI 스레드) — 화면이 RDP 처음 해상도 등을 정한다.</summary>
-    public Action<IConsoleSession>? BeforeConnect { get; set; }
+    public Action<IConsoleSession, ConsoleSettings>? BeforeConnect { get; set; }
 
     public override PveResource Guest { get; }
 
     public ConsoleProtocol Protocol { get; }
-
-    /// <summary>
-    ///     연결에 쓴 콘솔 설정 — 연결 직전에 저장된 설정을 읽는다(그 전에는 기본값). RDP 화면 쪽 설정
-    ///     (커서·부드러운 확대·해상도 맞춤)은 화면이 <see cref="IConsoleSession.Connected" /> 뒤에 여기서 읽는다.
-    /// </summary>
-    public ConsoleSettings Settings { get; private set; } = new();
 
     /// <summary>원격 화면 세션(VNC 또는 RDP) — 다시 연결하면 새 세션으로 바뀐다(<see cref="SessionChanged" />).</summary>
     public IConsoleSession Vnc { get; private set; }
@@ -161,20 +155,20 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         _used = true;
         if (!IsRetrying) Status = L.T("Console_Connecting");
         var session = Vnc;
-        BeforeConnect?.Invoke(session);
         try
         {
             // 설정 화면에서 저장한 콘솔 설정(화질·압축·키보드 등)을 연결 전에 읽는다 — 읽기 실패는 기본값
-            Settings = await new ConsoleSettingsStore().LoadAsync();
+            var settings = await new ConsoleSettingsStore().LoadAsync();
+            BeforeConnect?.Invoke(session, settings);
             if (session is ProxmoxVncSession vnc)
             {
-                vnc.Settings = Settings;
+                vnc.Settings = settings;
                 vnc.SetUpdatesPaused(!_visible); // 가려진 동안 저절로 다시 연결할 수도 있다
             }
 
             // RDP 클립보드 공유는 Windows 에서만 된다(IronRDP 백엔드) — 다른 OS 는 클립보드 없이 연결
             if (session is Core.Rdp.ProxmoxRdpSession rdp)
-                rdp.ShareClipboard = Settings.RdpClipboard && Core.Rdp.ProxmoxRdpSession.ClipboardSupported;
+                rdp.ShareClipboard = settings.RdpClipboard && Core.Rdp.ProxmoxRdpSession.ClipboardSupported;
             await session.ConnectAsync(Guest.Node, Guest.VmId);
             return null;
         }

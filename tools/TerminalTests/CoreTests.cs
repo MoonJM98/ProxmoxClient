@@ -93,6 +93,18 @@ public static class CoreTests
         }
     }
 
+    /// <summary>예전 휴대폰 앱은 쓰지도 않는 1초를 저장해 두었다 — 휴대폰에서는 5초로 읽는다.</summary>
+    public static void PhoneRefreshInterval(Checker c)
+    {
+        var saved = new AppSettings { RefreshIntervalSeconds = 1 };
+        c.Equal(1, saved.Normalize().RefreshIntervalSeconds, "PC 는 1초 그대로");
+        AppSettings.MinRefreshIntervalSeconds = 2;
+        AppSettings.DefaultRefreshIntervalSeconds = 5;
+        c.Equal(5, saved.Normalize().RefreshIntervalSeconds, "휴대폰은 5초로");
+        c.Equal(2, (saved with { RefreshIntervalSeconds = 2 }).Normalize().RefreshIntervalSeconds, "고른 2초는 그대로");
+        AppSettings.MinRefreshIntervalSeconds = AppSettings.DefaultRefreshIntervalSeconds = 1;
+    }
+
     public static void ProxyPasswordNotSerializedOffWindows(Checker c)
     {
         if (OperatingSystem.IsWindows())

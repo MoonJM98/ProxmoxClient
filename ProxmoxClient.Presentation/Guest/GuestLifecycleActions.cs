@@ -81,8 +81,7 @@ internal static class GuestLifecycleActions
                 // 실행 중인 게스트는 템플릿으로 바꿀 수 없다 — 서버 오류 대신 먼저 알려 준다
                 if (guest.IsPoweredOn) return UiText.T("GuestLife_StopFirst");
 
-                await api.Guests.ConvertToTemplateAsync(guest);
-                return UiText.T("GuestLife_Templated");
+                return await RunTaskAsync(api, api.Guests.ConvertToTemplateAsync(guest), "GuestLife_Templated");
             }
         };
     }

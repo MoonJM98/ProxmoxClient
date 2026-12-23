@@ -217,7 +217,7 @@ public sealed class AppSettingsPage : UserControl
     private async Task SaveAsync()
     {
         if (!int.TryParse(_interval.Text, out var seconds)
-            || seconds is < AppSettings.MinRefreshIntervalSeconds or > AppSettings.MaxRefreshIntervalSeconds)
+            || seconds < AppSettings.MinRefreshIntervalSeconds || seconds > AppSettings.MaxRefreshIntervalSeconds)
         {
             _tabs.SelectedIndex = 0; // 잘못된 값이 있는 탭을 보여 준다
             SetStatus(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,

@@ -161,8 +161,10 @@ public partial class GuestFilesPanel : UserControl
         _files?.Dispose();
         _files = null;
         _rows.Clear();
+        _lastEntries = null;
         _crumbs.Children.Clear();
         _addressPath = null;
+        _guidance.IsVisible = false;
         SetButtons(false);
         _status.Text = string.Empty;
         ShowPlaceholder(Loc.T("Guest2_FilesNotConnected"));
@@ -209,9 +211,10 @@ public partial class GuestFilesPanel : UserControl
         }
 
         var ready = _busy is null;
+        var inList = _grid.IsKeyboardFocusWithin || _cards.IsKeyboardFocusWithin;
         switch (key)
         {
-            case Key.Enter or Key.Space when modifiers == KeyModifiers.None && ready && SelectedRow is { } row:
+            case Key.Enter or Key.Space when modifiers == KeyModifiers.None && ready && inList && SelectedRow is { } row:
                 e.Handled = true;
                 await OpenRowAsync(row);
                 break;

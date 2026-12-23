@@ -15,6 +15,9 @@ public sealed record TaskQuery
     /// <summary>사용자 이름의 일부.</summary>
     public string? User { get; init; }
 
+    /// <summary>이 게스트의 작업만.</summary>
+    public int? VmId { get; init; }
+
     /// <summary>시작 시각(현지)이 이때부터.</summary>
     public DateTime? Since { get; init; }
 
@@ -30,6 +33,7 @@ public sealed record TaskQuery
         if (ErrorsOnly) query += "&errors=1";
         if (Type is not null) query += "&typefilter=" + Uri.EscapeDataString(Type);
         if (User is not null) query += "&userfilter=" + Uri.EscapeDataString(User);
+        if (VmId is { } vmid) query += "&vmid=" + vmid;
         if (Since is { } since) query += "&since=" + Epoch(since);
         if (Until is { } until) query += "&until=" + Epoch(until);
         return query;

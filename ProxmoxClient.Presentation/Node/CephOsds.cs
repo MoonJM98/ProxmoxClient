@@ -134,7 +134,12 @@ internal static class CephOsds
             [
                 ("CephTab_Version", Text(osd, "version")), ("Table_Node", Text(osd, "hostname")),
                 ("St_OsdStore", Text(osd, "osd_objectstore")),
-                ("CephTab_Encrypted", UiText.T(Text(osd, "encrypted") is "1" or "true" ? "GuestOptions_Yes" : "GuestOptions_No")),
+                ("CephTab_Encrypted", Text(osd, "encrypted") switch
+                {
+                    "" => string.Empty, // 9.1.18 보다 낮은 서버는 알려 주지 않는다
+                    "1" or "true" => UiText.T("GuestOptions_Yes"),
+                    _ => UiText.T("GuestOptions_No")
+                }),
                 ("St_OsdMemory", TableFormats.Bytes(Text(osd, "mem_usage"))), ("PID", Text(osd, "pid")),
                 ("Table_Path", Text(osd, "osd_data"))
             ]),

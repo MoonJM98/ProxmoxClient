@@ -5,6 +5,7 @@
 #   ticket_delay_ms   로그인(/access/ticket) 지연 — 연결 취소 검사(fake_pve.py 가 읽는다)
 #   extra_guests      게스트 N 개를 더한다(긴 목록 가상화 검사)
 #   power_fail        이 VMID(쉼표로 여러 개)의 전원 작업을 실패로 끝낸다(fake_pve.py 가 읽는다)
+#   stop_answer_ms    강제 정지 요청의 답이 늦는 시간(ms) — 작업 번호를 받기 전에 떠나는 검사
 #   power_ms          전원 작업이 걸리는 시간(ms, 기본 1500 — fake_pve.py 가 읽는다)
 import time
 
@@ -51,7 +52,7 @@ def task_log(m, query, body):
     if delay:
         time.sleep(delay / 1000)
     count = int(FLAGS.get('tasklog_lines', '3'))
-    lines = _FIXED if count == 3 else [f'line {n:05d}' for n in range(1, count + 1)]
+    lines = _FIXED if count == 3 else [f'line {n:05d}' for n in range(1, count + 1)] or ['no content']  # 실서버도 한 줄도 없으면 이렇게 준다
     start = int(query.get('start', '0'))
     limit = int(query.get('limit', '50'))
     return [dict(n=start + i + 1, t=t) for i, t in enumerate(lines[start:start + limit])]

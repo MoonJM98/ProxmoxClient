@@ -124,7 +124,17 @@ internal sealed class GuestAddressView : UserControl
         {
             Content = text, Classes = { "link" }, Padding = new Thickness(0, 2), Margin = new Thickness(0, PlatformInfo.IsTouch ? -12 : 0)
         };
-        link.Click += async (_, _) => await run();
+        link.Click += async (_, _) =>
+        {
+            try
+            {
+                await run();
+            }
+            catch (Exception ex)
+            {
+                await Ask.ErrorAsync(ErrorText.Describe(ex));
+            }
+        };
         return link;
     }
 }

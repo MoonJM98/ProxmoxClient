@@ -144,7 +144,7 @@ public static class GuestTasks
         GuestListStore.Update(session.Profile.Id, memory => memory with
         {
             Favorites = guest.IsFavorite
-                ? [.. memory.Favorites, guest.VmId]
+                ? [.. memory.Favorites.Union([guest.VmId])]
                 : [.. memory.Favorites.Where(id => id != guest.VmId)]
         });
     }

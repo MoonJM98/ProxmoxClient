@@ -153,8 +153,17 @@ public sealed partial class ProxmoxApiClient
     {
         var (_, total) = await GetTableWithAsync($"{relativePath}?limit=1", "total", ct).ConfigureAwait(false);
         var start = int.TryParse(total, out var count) ? Math.Max(0, count - lines) : 0;
-        return await GetTableAsync($"{relativePath}?start={start}&limit={lines + 100}", ct).ConfigureAwait(false);
+        return await GetLogAsync($"{relativePath}?start={start}&limit={lines + 100}", ct).ConfigureAwait(false);
     }
+
+    /// <summary>로그의 줄(n·t). 기록이 하나도 없으면 서버는 "no content" 한 줄을 준다 — 그것은 뺀다.</summary>
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetLogAsync(string relativePath, CancellationToken ct = default)
+    {
+        var rows = await GetTableAsync(relativePath, ct).ConfigureAwait(false);
+        return rows is [var only] && only.GetValueOrDefault("t") == NoLog ? [] : rows;
+    }
+
+    private const string NoLog = "no content";
 
     /// <summary>로그의 일부(<paramref name="start" />(0부터)번째 줄에서 <paramref name="limit" /> 줄)와 전체 줄 수.</summary>
     /// <param name="relativePath">조건(기간·서비스 등)이 있으면 ?부터 붙여 준다.</param>
@@ -164,8 +173,7 @@ public sealed partial class ProxmoxApiClient
         var separator = relativePath.Contains('?') ? '&' : '?';
         var (rows, total) = await GetTableWithAsync($"{relativePath}{separator}start={start}&limit={limit}", "total", ct).ConfigureAwait(false);
         var lines = rows.Select(row => row.GetValueOrDefault("t", string.Empty)).ToList();
-        // 기록이 하나도 없으면 서버가 이 글을 한 줄로 준다
-        return lines is ["no content"] ? ([], 0) : (lines, int.TryParse(total, out var count) ? count : start + lines.Count);
+        return lines is [NoLog] ? ([], 0) : (lines, int.TryParse(total, out var count) ? count : start + lines.Count);
     }
 
     /// <summary>문자열 응답(GET {relativePath}) — 패키지 변경 기록처럼 긴 글.</summary>

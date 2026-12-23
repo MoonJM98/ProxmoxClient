@@ -63,15 +63,15 @@ internal static partial class FirewallRules
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => IsGroup(row!)
+                Run = (row, owner) => IsGroup(row!)
                     ? EditGroupAsync(api, scope, row!, owner)
-                    : EditAsync(api, scope, row, owner, copy: false))
+                    : EditAsync(api, scope, row, owner, copy: false)
             },
             // 규칙은 자리 번호로 가리킨다 — 목록을 읽을 때 받은 digest 를 보내, 그 사이 목록이 바뀌었으면 서버가 거절하게 한다
-            DigestGuard.Wrap(DeleteAction(row => UiText.T("FirewallWindow_M07", Value(row, "pos"), Value(row, "action"),
+            DeleteAction(row => UiText.T("FirewallWindow_M07", Value(row, "pos"), Value(row, "action"),
                     Value(row, "type"), Value(row, "dport")),
                 row => api.Firewall.DeleteRuleAsync(scope, Value(row, "pos"), DigestGuard.Of(row)),
-                "FirewallWindow_M09")),
+                "FirewallWindow_M09"),
             new TableAction
             {
                 LabelKey = "FwRule_Copy", IconKey = "IconCopy", NeedsSelection = true, MenuKey = More,

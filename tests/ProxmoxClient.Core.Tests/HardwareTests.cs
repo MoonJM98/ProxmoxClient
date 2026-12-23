@@ -36,8 +36,9 @@ public sealed class HardwareTests
     [InlineData("", "enabled", "1", "1")]
     [InlineData("", "fstrim_cloned_disks", "1", "0,fstrim_cloned_disks=1")]
     [InlineData("1,sync-time-on-resume=1", "sync-time-on-resume", "0", "1")]
-    [InlineData("1,freeze-fs-on-backup=0", "freeze-fs", "1", "1")]
-    [InlineData("1,guest-fsfreeze=0", "fstrim_cloned_disks", "1", "1,freeze-fs=0,fstrim_cloned_disks=1")]
+    [InlineData("1,freeze-fs-on-backup=0", "freeze-fs-on-backup", "1", "1")]
+    [InlineData("1,freeze-fs=0", "freeze-fs-on-backup", "1", "1")]
+    [InlineData("1,guest-fsfreeze=0", "fstrim_cloned_disks", "1", "1,freeze-fs-on-backup=0,fstrim_cloned_disks=1")]
     [InlineData("1,type=isa", "type", "", "1")]
     public void AgentChangesOnlyTheTouchedField(string raw, string key, string value, string expected)
     {
@@ -51,6 +52,48 @@ public sealed class HardwareTests
         var values = AgentForm("1,sync-time-on-resume=1", ("fstrim_cloned_disks", "1"));
         values.Remove("sync-time-on-resume");
         Assert.Equal("1,sync-time-on-resume=1,fstrim_cloned_disks=1", OptionEditors.FormatAgent("1,sync-time-on-resume=1", values));
+    }
+
+    [Theory]
+    [InlineData("nesting=1,force_rw_sys=1", "nesting", "1", "nesting=1,force_rw_sys=1")]
+    [InlineData("nesting=1,force_rw_sys=1", "nesting", "0", "force_rw_sys=1")]
+    [InlineData("mount=nfs;ext4", "cifs", "1", "mount=ext4;nfs;cifs")]
+    [InlineData("mount=nfs;ext4", "nfs", "0", "mount=ext4")]
+    [InlineData("mount=ext4;nfs", "keyctl", "1", "mount=ext4;nfs,keyctl=1")]
+    public void CtFeaturesKeepWhatTheFormDoesNotShow(string raw, string key, string value, string expected)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["nesting"] = raw.Contains("nesting=1") ? "1" : "0", ["keyctl"] = "0", ["fuse"] = "0", ["mknod"] = "0",
+            ["nfs"] = raw.Contains("nfs") ? "1" : "0", ["cifs"] = "0", [key] = value
+        };
+        Assert.Equal(expected, OptionEditors.FormatFeatures(raw, values));
+    }
+
+    [Theory]
+    [InlineData("", "disk,network,usb", "")]
+    [InlineData("1", "usb,disk,network", "1")]
+    [InlineData("disk,cloudinit", "disk,cloudinit", "disk,cloudinit")]
+    [InlineData("disk,cloudinit", "disk,cloudinit,cpu", "disk,cpu,cloudinit")]
+    [InlineData("disk,network", "", "0")]
+    [InlineData("0", "", "0")]
+    public void HotplugKeepsWhatTheAppDoesNotKnow(string raw, string chosen, string expected)
+    {
+        Assert.Equal(expected, OptionEditors.FormatHotplug(raw, chosen));
+    }
+
+    [Theory]
+    [InlineData("**********", "", "0", "**********")]
+    [InlineData("**********", "new", "0", "new")]
+    [InlineData("**********", "", "1", "")]
+    [InlineData("", "", null, "")]
+    public void CloudInitPasswordIsClearedOnlyOnPurpose(string raw, string typed, string? clear, string sent)
+    {
+        var values = new Dictionary<string, string> { ["password"] = typed };
+        if (clear is not null) values["clear"] = clear;
+        var editor = OptionEditors.Password("cipassword", "CloudInit_Password");
+        Assert.Equal(raw.Length > 0, editor.Fields(raw, new Dictionary<string, string>()).Any(field => field.Key == "clear"));
+        Assert.Equal(sent, editor.Build(values, raw)["cipassword"]);
     }
 
     [Theory]

@@ -62,12 +62,14 @@ internal static partial class BackupJobEditor
             new() { Key = key, LabelKey = labelKey, Initial = V(key), Advanced = true, Number = new NumberRange(min, max),
                 Hint = UiText.T(hintKey) };
 
-        var storages = (await api.Storage.ListAsync()).Where(s => Value(s, "disable") is not "1").ToList();
+        var known = await api.Storage.ListAsync();
+        var storages = known.Where(s => Value(s, "disable") is not "1").ToList();
         List<(string, string)> Holding(string content) =>
             [.. storages.Where(s => Value(s, "content").Split(',').Contains(content))
                 .Select(s => (s["storage"], $"{s["storage"]} ({Value(s, "type")})"))];
-        bool IsPbs(IReadOnlyDictionary<string, string> values) =>
-            storages.Exists(s => s["storage"] == values["storage"] && Value(s, "type") == "pbs");
+        // 꺼진 저장소도 종류는 안다. 볼 수 없는 저장소면 null — 두 종류의 칸을 모두 보여 적힌 값을 지우지 않는다
+        bool? IsPbs(IReadOnlyDictionary<string, string> values) =>
+            known.FirstOrDefault(s => s["storage"] == values["storage"]) is { } storage ? Value(storage, "type") == "pbs" : null;
 
         var guests = (await api.GetClusterResourcesAsync()).Where(r => r.Kind is ResourceKind.Qemu or ResourceKind.Lxc)
             .OrderBy(r => r.VmId).ToList();
@@ -118,7 +120,7 @@ internal static partial class BackupJobEditor
                 Initial = V("mode", "snapshot") },
             new FormField { Key = "compress", LabelKey = "DcBackup_Compress", Kind = FormFieldKind.Choice,
                 Choices = ClusterActions.CompressTypes, Initial = V("compress", "zstd") is { Length: > 0 } compress ? compress : "0",
-                VisibleWhen = values => !IsPbs(values) },
+                VisibleWhen = values => IsPbs(values) != true },
             new FormField { Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
                 Initial = V("enabled", "1") is "0" ? "0" : "1" },
             new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = V("comment") },
@@ -163,7 +165,8 @@ internal static partial class BackupJobEditor
             new FormField { Key = "repeat-missed", LabelKey = "DcBackup_RepeatMissed", Kind = FormFieldKind.Bool,
                 Initial = V("repeat-missed") is "1" ? "1" : "0", Advanced = true },
             new FormField { Key = "pbs-change-detection-mode", LabelKey = "DcBackup_PbsDetection",
-                Kind = FormFieldKind.Choice, Initial = V("pbs-change-detection-mode"), Advanced = true, VisibleWhen = IsPbs,
+                Kind = FormFieldKind.Choice, Initial = V("pbs-change-detection-mode"), Advanced = true,
+                VisibleWhen = values => IsPbs(values) != false,
                 Choices = [("", "StorageField_Default"), ("legacy", "legacy"), ("data", "data"),
                     ("metadata", "metadata")] },
             new FormField { Key = "protected", LabelKey = "DcBackup_Protected", Kind = FormFieldKind.Bool,
@@ -172,10 +175,12 @@ internal static partial class BackupJobEditor
             Number("lockwait", "DcBackup_Lockwait", "DcBackup_LockwaitHint")
         ]);
         return fields;
+    }
 
-        // 알림 시스템만 쓰면 메일 설정은 보지 않는다
-        static bool SendsMail(IReadOnlyDictionary<string, string> values) =>
-            values.GetValueOrDefault("notification-mode") != "notification-system";
+    /// <summary>알림 시스템만 쓰면 서버는 메일 설정을 보지 않는다.</summary>
+    private static bool SendsMail(IReadOnlyDictionary<string, string> values)
+    {
+        return values.GetValueOrDefault("notification-mode") != "notification-system";
     }
 
     /// <summary>대상 방식 — 서버에는 방식이 따로 없고 어느 칸이 있는지로 안다.</summary>
@@ -213,6 +218,12 @@ internal static partial class BackupJobEditor
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         form["all"] = values["selection"] is "all" or "exclude" ? "1" : "0";
         if (form["compress"].Length == 0) form["compress"] = "zstd"; // PBS 는 늘 zstd 라 칸이 없다
+        if (!SendsMail(values)) // 숨긴 칸 — 적혀 있던 값을 지우지 않는다
+        {
+            form.Remove("mailto");
+            form.Remove("mailnotification");
+        }
+
         if (form.TryGetValue("notes-template", out var notes)) form["notes-template"] = EscapeNotes(notes);
         form["prune-backups"] = values["keep-all"] == "1"
             ? "keep-all=1"

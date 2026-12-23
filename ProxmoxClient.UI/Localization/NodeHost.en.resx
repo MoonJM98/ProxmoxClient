@@ -338,4 +338,19 @@ Set in the web interface. Saving here leaves them unchanged.</value>
   <data name="Nh_IfaceIntPort" xml:space="preserve">
     <value>Internal port</value>
   </data>
+  <data name="Nh_PackageInstalledVersion" xml:space="preserve">
+    <value>Installed version</value>
+  </data>
+  <data name="Nh_PackageRunning" xml:space="preserve">
+    <value>Running version</value>
+  </data>
+  <data name="Nh_PackageInstalled" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Nh_PackageMissing" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Nh_PackageBroken" xml:space="preserve">
+    <value>Not fully installed</value>
+  </data>
 </root>

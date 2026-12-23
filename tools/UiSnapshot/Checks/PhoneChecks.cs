@@ -16,6 +16,8 @@ public static class PhoneChecks
 {
     public static async Task RunAsync(CheckContext c)
     {
+        if (c.Desktop) return;
+
         // 정렬·즐겨찾기·앱 설정을 저장한다 — 이 컴퓨터의 진짜 파일을 건드리지 않게 빈 폴더에
         const string configHome = "XDG_CONFIG_HOME";
         var original = Environment.GetEnvironmentVariable(configHome);

@@ -125,24 +125,14 @@ public sealed partial class TaskLogViewModel : ViewModelBase
         _refreshing = true;
         try
         {
-            // 한 번에 PageSize 줄씩 — 모자라게 오면 끝까지 읽은 것
-            while (true)
+            await ReadNewLinesAsync();
+            if (TaskItem.IsRunning)
             {
-                var rows = await Api.Tasks.LogAsync(TaskItem.Node, TaskItem.Upid, PageSize, _lineCount,
-                    _lifetime.Token);
-                foreach (var row in rows) Lines.Add(row.GetValueOrDefault("t") ?? string.Empty);
-                _lineCount += rows.Count;
-                if (rows.Count < PageSize) break;
+                TaskItem.CopyFrom(await Api.GetTaskStatusAsync(TaskItem.Upid, _lifetime.Token));
+                if (!TaskItem.IsRunning) await ReadNewLinesAsync(); // 그사이 적힌 마지막 줄
             }
 
             Message = Lines.Count > 0 ? null : L.T("Task_LogEmpty");
-
-            if (TaskItem.IsRunning)
-            {
-                var status = await Api.GetTaskStatusAsync(TaskItem.Upid, _lifetime.Token);
-                TaskItem.CopyFrom(status);
-            }
-
             OnPropertyChanged(nameof(Elapsed));
             OnPropertyChanged(nameof(Times));
 
@@ -159,6 +149,18 @@ public sealed partial class TaskLogViewModel : ViewModelBase
         {
             _refreshing = false;
             IsLoaded = true;
+        }
+    }
+
+    /// <summary>한 번에 PageSize 줄씩 — 모자라게 오면 끝까지 읽은 것.</summary>
+    private async Task ReadNewLinesAsync()
+    {
+        while (true)
+        {
+            var rows = await Api.Tasks.LogAsync(TaskItem.Node, TaskItem.Upid, PageSize, _lineCount, _lifetime.Token);
+            foreach (var row in rows) Lines.Add(row.GetValueOrDefault("t") ?? string.Empty);
+            _lineCount += rows.Count;
+            if (rows.Count < PageSize) return;
         }
     }
 }

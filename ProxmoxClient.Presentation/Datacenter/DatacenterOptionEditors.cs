@@ -177,23 +177,26 @@ internal static partial class DatacenterOptionEditors
                 return BwlimitKeys.Select(k => new FormField
                 {
                     Key = k, LabelKey = BwlimitLabel(k), Trim = true, Hint = "MiB/s", Number = new NumberRange(0, Decimals: true),
-                    Initial = long.TryParse(p.Get(k), out var kib)
-                        ? (kib / (double)KibPerMib).ToString("0.##", CultureInfo.InvariantCulture)
-                        : string.Empty
+                    Initial = Mib(p.Get(k))
                 }).ToList();
             },
             Validate = values => BwlimitKeys.All(k => V(values, k).Length == 0 || ParseMib(V(values, k)) is > 0)
                 ? null
                 : UiText.T("DcOpt_BadBwlimit"),
-            Build = (values, raw) => One("bwlimit", Merge(raw, BwlimitKeys
-                .Select(k => (k, ParseMib(V(values, k)) is { } mib
-                    ? ((long)Math.Round(mib * KibPerMib)).ToString(CultureInfo.InvariantCulture)
-                    : string.Empty)).ToArray())),
+            Build = (values, raw) => One("bwlimit", Merge(raw, BwlimitKeys.Select(k => (k, Kib(V(values, k), PropertyString.Parse(raw).Get(k)))).ToArray())),
             Display = raw => string.Join(", ", PropertyString.Parse(raw).Items
                 .Select(kv => long.TryParse(kv.Value, out var kib)
                     ? $"{kv.Key}={(kib / (double)KibPerMib).ToString("0.##", CultureInfo.InvariantCulture)} MiB/s"
                     : $"{kv.Key}={kv.Value}"))
         };
+
+        static string Mib(string kib) => long.TryParse(kib, out var value)
+            ? (value / (double)KibPerMib).ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+        // 보이는 값은 반올림한 것이라, 고치지 않은 칸은 서버의 값을 그대로 보낸다
+        static string Kib(string text, string before) => text == Mib(before) ? before
+            : ParseMib(text) is { } mib ? ((long)Math.Round(mib * KibPerMib)).ToString(CultureInfo.InvariantCulture) : string.Empty;
     }
 
     private static double? ParseMib(string text)

@@ -40,6 +40,8 @@ internal static partial class RealmActions
         var before = Collect(type, Fields(type, config).ToDictionary(f => f.Key, f => f.Initial), config);
         var form = Collect(type, values, config).Where(kv => kv.Value != before.GetValueOrDefault(kv.Key)).ToDictionary();
         if (form.ContainsKey("mode") && config.ContainsKey("secure")) form["secure"] = string.Empty; // 같은 뜻의 옛 값
+        // 연결 확인만 하려는 것이면 — 서버는 바꿀 설정이 하나도 없는 요청을 거절한다
+        if (form.Keys.SequenceEqual(["check-connection"])) form["server1"] = V(values, "server1");
         return UpdateForm(form);
     }
 
@@ -56,7 +58,8 @@ internal static partial class RealmActions
         {
             form["sync-defaults-options"] = PropertyString.Parse(config?.GetValueOrDefault("sync-defaults-options"))
                 .With("scope", V(values, "sync-scope")).With("enable-new", V(values, "sync-enable-new"))
-                .With("remove-vanished", V(values, "sync-remove-vanished").Replace(',', ';')).ToString();
+                .With("remove-vanished", V(values, "sync-remove-vanished").Replace(',', ';'))
+                .With("full", null).With("purge", null).ToString(); // 옛 값이 남으면 서버가 지울 것을 거기서 다시 정한다
             // 연결 확인은 저장할 때만 쓰는 요청 값이다 — 끄면 보내지 않는다
             if (V(values, "check-connection") != "1") form.Remove("check-connection");
         }

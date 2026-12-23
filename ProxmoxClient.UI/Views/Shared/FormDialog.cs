@@ -20,6 +20,7 @@ public sealed class FormDialog : FormSheet
     private readonly Func<IReadOnlyDictionary<string, string>, Task>? _send;
     private readonly AdvancedToggle _advanced = new();
     private readonly List<string> _submits;
+    private readonly HashSet<FormInput> _shownFirst;
     private string? _pressed;
 
     private FormDialog(string title, IReadOnlyList<FormField> fields,
@@ -42,6 +43,7 @@ public sealed class FormDialog : FormSheet
         _advanced.IsCheckedChanged += (_, _) => UpdateShown();
         Options.Add(_advanced);
         UpdateShown();
+        _shownFirst = _inputs.Where(i => i.IsNeeded).ToHashSet();
     }
 
     /// <summary>칸을 차례로 놓는다 — 접을 수 있는 구역은 다음 구역 제목까지를 한 묶음으로 넣는다.</summary>
@@ -111,7 +113,10 @@ public sealed class FormDialog : FormSheet
         }
 
         Error.Text = _validate?.Invoke(Values());
-        return string.IsNullOrEmpty(Error.Text);
+        if (string.IsNullOrEmpty(Error.Text)) return true;
+
+        _advanced.IsChecked = true; // 접어 둔 고급 칸 때문일 수 있다
+        return false;
     }
 
     protected override async Task SendAsync()
@@ -119,10 +124,14 @@ public sealed class FormDialog : FormSheet
         if (_send is null) return;
 
         var values = Values();
-        var fields = _inputs.Where(i => i.IsNeeded).Select(i => i.Field).ToList();
         // 확인 흐름은 AsyncLocal 이라 보내기와 같은 메서드에서 시작한다. 이름을 적어 확인한 창은 다시 묻지 않는다
-        using var flow = WriteConfirmation.Begin(Title, fields.Exists(f => f.IsConfirmation),
-            method => FormChanges.Lines(fields, values, changedOnly: method == "PUT"));
+        using var flow = WriteConfirmation.Begin(Title, _inputs.Exists(i => i.IsNeeded && i.Field.IsConfirmation), method =>
+        {
+            var editing = method == "PUT";
+            // 고칠 때 다른 것을 골라 사라진 칸은 값이 지워진다 — 그것도 보인다
+            var fields = _inputs.Where(i => i.IsNeeded || editing && _shownFirst.Contains(i)).Select(i => i.Field).ToList();
+            return FormChanges.Lines(fields, values, changedOnly: editing);
+        });
         await _send(values);
     }
 

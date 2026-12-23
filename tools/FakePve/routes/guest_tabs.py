@@ -168,16 +168,6 @@ def create_snapshot(m, query, body):
     return _upid(m.group(1), 'qmsnapshot' if m.group(2) == 'qemu' else 'vzsnapshot', m.group(3))
 
 
-@route('POST', r'/nodes/([^/]+)/qemu/(\d+)/snapshot/([^/]+)/rollback')
-def rollback_snapshot(m, query, body):
-    return _upid(m.group(1), 'qmrollback', m.group(2))
-
-
-@route('DELETE', r'/nodes/([^/]+)/qemu/(\d+)/snapshot/([^/]+)')
-def delete_snapshot(m, query, body):
-    return _upid(m.group(1), 'qmdelsnapshot', m.group(2))
-
-
 @route('PUT', r'/nodes/([^/]+)/qemu/(\d+)/snapshot/([^/]+)/config')
 def snapshot_note(m, query, body):
     return None
@@ -204,16 +194,6 @@ def storage_content(m, query, body):
     return [dict(b) for b in rows]
 
 
-@route('PUT', r'/nodes/([^/]+)/storage/([^/]+)/content/(.+)')
-def update_volume(m, query, body):
-    return None
-
-
-@route('DELETE', r'/nodes/([^/]+)/storage/([^/]+)/content/(.+)')
-def delete_volume(m, query, body):
-    return _upid(m.group(1), 'imgdel', m.group(2))
-
-
 @route('GET', r'/nodes/([^/]+)/vzdump/defaults')
 def vzdump_defaults(m, query, body):
     return {'storage': 'local', 'mode': 'snapshot', 'compress': 'zstd', 'notification-mode': 'auto',
@@ -224,13 +204,6 @@ def vzdump_defaults(m, query, body):
 def extract_config(m, query, body):
     return ('arch: amd64\ncores: 4\nmemory: 4096\nname: web-01\nnet0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0\n'
             'scsi0: local-lvm:vm-100-disk-0,iothread=1,size=32G\nostype: l26\n')
-
-
-@route('POST', r'/nodes/([^/]+)/vzdump')
-def backup_now(m, query, body):
-    import sys
-    sys.stderr.write("MANAGE vzdump compress=%s\n" % body.get('compress', '(none)'))
-    return _upid(m.group(1), 'vzdump', body.get('vmid', ''))
 
 
 # ---- 작업 기록: 노드의 작업 중 이 게스트 것만(vmid 필터). 실행 중인 작업 하나를 섞어 중지 버튼도 볼 수 있게 한다.

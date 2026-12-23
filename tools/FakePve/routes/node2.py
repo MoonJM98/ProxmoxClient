@@ -1,6 +1,8 @@
 # 노드 관리 — 쓰기까지 실서버처럼 받아 두는 네트워크 설정(node.py 의 예시 응답보다 먼저 답한다).
 #   net_apply_fail=1   네트워크 [적용] 작업을 실패로 끝낸다
 #   net_simple=1       본드·VLAN 이 없는 노드
+#   net_pending=pve2   그 노드에 고쳐 두고 적용하지 않은 네트워크 설정이 있다
+#   digest=stale       다른 사람이 그사이 바꾼 것처럼, digest 를 함께 보낸 쓰기를 거절한다
 #   hosts_error=1      hosts 파일을 읽지 못한다
 #   acme_staging=1     ACME 계정이 둘이다
 #   no_subscription=1  구독이 없다
@@ -56,7 +58,7 @@ _INTERFACES = {
     'vmbr0': dict(type='bridge', active=1, autostart=1, priority=8, bridge_ports='eno1', bridge_stp='off',
                   bridge_fd='0', comments='관리망\n', cidr6='fd00:10::11/64', address6='fd00:10::11', netmask6='64',
                   gateway6='fd00:10::1', **(_static('192.168.10.11/24', '192.168.10.1') | dict(method6='static', families=['inet', 'inet6']))),
-    'vmbr1': dict(type='bridge', active=1, autostart=1, priority=9, bridge_ports='bond0', bridge_stp='off',
+    'vmbr1': dict(type='bridge', autostart=1, priority=9, bridge_ports='bond0', bridge_stp='off',
                   bridge_fd='0', bridge_vlan_aware=1, bridge_vids='2-4094', mtu='9000', **_MANUAL),
     'vmbr2': dict(type='bridge', active=1, autostart=1, priority=11, bridge_ports='', bridge_stp='off', bridge_fd='0',
                   bridge_vlan_aware=1, bridge_vids='10 20 30', method='manual', method6='static', families=['inet6'],
@@ -120,7 +122,9 @@ def network(m, query, body):
     if query.get('type') == 'any_bridge':
         rows = [row for row in rows if row['type'] == 'bridge']
     page = STATE.Page(rows, None)
-    if node in EDITED:
+    if STATE.STATE_FLAGS.get('net_pending') == node:
+        page.changes = '--- /etc/network/interfaces\n+++ /etc/network/interfaces.new\n@@ -1 +1 @@\n-iface eno1 inet dhcp\n+iface eno1 inet manual\n'
+    elif node in EDITED:
         page.changes = ''.join(difflib.unified_diff(_file(CURRENT[node]), _file(EDITED[node]),
                                                     '/etc/network/interfaces', '/etc/network/interfaces.new'))
     return page
@@ -213,7 +217,8 @@ def digest_of(value):
 
 
 def check_digest(body, value):
-    if body.pop('digest', None) not in (None, digest_of(value)):
+    sent = body.pop('digest', None)
+    if sent and (sent != digest_of(value) or STATE.STATE_FLAGS.get('digest') == 'stale'):
         raise STATE.PveError(500, 'detected modified configuration - file changed by other user? Try again.')
 
 

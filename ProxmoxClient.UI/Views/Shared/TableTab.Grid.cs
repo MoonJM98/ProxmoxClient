@@ -23,6 +23,7 @@ public sealed partial class TableTab
 {
     private const double MaxStatusWidth = 210; // 실패 까닭은 길다 — 전체는 툴팁으로
     private const double MinFillColumnWidth = 200;
+    private const double MinColumnWidth = 40; // 손으로 줄일 수 있는 데까지
     private static readonly Thickness CellMargin = new(2, 0); // 칸 여백 6 과 더해 머리글 글자와 왼쪽을 맞춘다
     private const double CellPadding = 20; // 칸 여백 + 구분선
     private const double TagPadding = 14; // 태그 알약의 좌우 여백
@@ -74,10 +75,38 @@ public sealed partial class TableTab
             e.Handled = true; // 표는 Enter 로 다음 줄로 간다
             Activate(row);
         }, RoutingStrategies.Tunnel);
+        LetColumnsShrink(grid);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;
         AddDragging(grid);
         return grid;
+    }
+
+    /// <summary>
+    ///     머리글 경계를 왼쪽으로 끌면 최소 폭도 따라 줄인다 — 맞춘 폭이 곧 최소 폭이라(<see cref="FitColumns" />) 그대로 두면 넓히기만 된다.
+    ///     한꺼번에 풀면 옆으로 넘치는 표에서 열이 바로 눌린다.
+    /// </summary>
+    private void LetColumnsShrink(DataGrid grid)
+    {
+        (int Column, double Width, double From)? drag = null;
+        grid.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            drag = null;
+            if ((e.Source as Visual)?.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not { } header) return;
+
+            var shown = grid.Columns.Where(c => c.IsVisible).ToList();
+            var at = shown.FindIndex(c => Equals(c.Header, header.Content));
+            if (e.GetPosition(header).X < header.Bounds.Width / 2) at--; // 머리글의 왼쪽 끝은 앞 열의 경계다
+            if (at >= 0 && shown[at].Width.IsAbsolute)
+                drag = (grid.Columns.IndexOf(shown[at]), shown[at].ActualWidth, e.GetPosition(grid).X);
+        }, RoutingStrategies.Tunnel);
+        grid.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (drag is not { } from || !e.GetCurrentPoint(grid).Properties.IsLeftButtonPressed) return;
+
+            var width = from.Width + e.GetPosition(grid).X - from.From;
+            grid.Columns[from.Column].MinWidth = Math.Clamp(width, MinColumnWidth, Math.Max(MinColumnWidth, _fitted[from.Column]));
+        }, RoutingStrategies.Tunnel);
     }
 
     private static TableRow? RowAt(object? source)

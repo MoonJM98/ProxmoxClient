@@ -198,13 +198,3 @@ def pci_mdev(m, query, body):
         {'type': 'nvidia-63', 'available': 2, 'description': 'GRID GP107-1Q', 'name': 'GRID GP107-1Q'},
         {'type': 'nvidia-64', 'available': 1, 'description': 'GRID GP107-2Q', 'name': 'GRID GP107-2Q'},
     ]
-
-
-@route('GET', r'/cluster/mapping/(pci|usb|dir)')
-def cluster_mappings(m, query, body):
-    kind = m.group(1)
-    if kind == 'pci':
-        return [{'id': 'gpu1', 'map': 'node=pve1,path=0000:01:00.0,id=10de:1c82'}]
-    if kind == 'usb':
-        return [{'id': 'yubikey', 'map': 'node=pve1,id=1050:0407'}]
-    return [{'id': 'share', 'map': 'node=pve1,path=/srv/share'}]

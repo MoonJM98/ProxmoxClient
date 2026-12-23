@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Node;
 
@@ -41,8 +42,10 @@ internal static class UpdateTabs
     private static readonly IReadOnlyList<TableColumn> PackageVersionColumns =
     [
         new() { Key = "Package", HeaderKey = "NodeApt_Package", Width = 200 },
-        new() { Key = "Version", HeaderKey = "NodeApt_Version", Width = 180 },
-        new() { Key = "CurrentState", HeaderKey = "Table_State", Width = 110 },
+        // Version 은 설치된 버전이 아니라 받을 수 있는 버전이다
+        new() { Key = "OldVersion", HeaderKey = "Nh_PackageInstalledVersion", Width = 180, Mobile = MobileColumn.Summary },
+        new() { Key = "running", HeaderKey = "Nh_PackageRunning", Width = 200, HideWhenEmpty = true, Mobile = MobileColumn.Detail },
+        new() { Key = "CurrentState", HeaderKey = "Table_State", Width = 110, Format = InstallState, Mobile = MobileColumn.Status },
         new() { Key = "Title", HeaderKey = "Table_Description", Width = 0 }
     ];
 
@@ -121,6 +124,25 @@ internal static class UpdateTabs
         });
     }
 
+    private static string InstallState(string state)
+    {
+        return UiText.T(state switch
+        {
+            "Installed" => "Nh_PackageInstalled",
+            "NotInstalled" or "ConfigFiles" => "Nh_PackageMissing",
+            _ => "Nh_PackageBroken"
+        });
+    }
+
+    /// <summary>커널과 pve-manager 는 새로 설치해도 다시 시작하기 전에는 옛 버전이 돈다.</summary>
+    private static async Task<IReadOnlyList<Row>> PackagesAsync(ProxmoxApiClient api, string node)
+    {
+        return (await api.Nodes.PackageVersionsAsync(node)).Select(package => new Dictionary<string, string>(package, StringComparer.Ordinal)
+        {
+            ["running"] = Value(package, "RunningKernel") + Value(package, "ManagerVersion")
+        }).ToList();
+    }
+
     private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions)
     {
         var actions = new List<TableAction>();
@@ -148,8 +170,7 @@ internal static class UpdateTabs
         {
             LabelKey = "NodeApt_Versions", IconKey = "IconBox",
             Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("NodeApt_VersionsTitle", node),
-                new TableSpec(() => api.Nodes.PackageVersionsAsync(node), PackageVersionColumns,
-                    "NodeApt_VersionsHint")))
+                new TableSpec(() => PackagesAsync(api, node), PackageVersionColumns, "NodeApt_VersionsHint")))
         });
 
         // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)

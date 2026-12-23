@@ -72,7 +72,7 @@ public partial class AppSettingsWindow : Window
         if (_saving) return;
 
         if (!int.TryParse(IntervalBox.Text, out var seconds)
-            || seconds is < AppSettings.MinRefreshIntervalSeconds or > AppSettings.MaxRefreshIntervalSeconds)
+            || seconds < AppSettings.MinRefreshIntervalSeconds || seconds > AppSettings.MaxRefreshIntervalSeconds)
         {
             StatusText.Text =
                 Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,

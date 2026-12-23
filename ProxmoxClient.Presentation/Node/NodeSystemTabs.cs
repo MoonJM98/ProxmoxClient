@@ -113,7 +113,7 @@ internal static class NodeSystemTabs
                 ["name"] = UiText.T(f.LabelKey),
                 ["value"] = Value(dns, f.Key) is { Length: > 0 } value ? value : UiText.T("GuestOptions_NotSet")
             }).ToList();
-        }, KeyValueColumns, "Nh_DnsHint", canEdit ? [DigestGuard.Wrap(edit)] : null);
+        }, KeyValueColumns, "Nh_DnsHint", canEdit ? [edit] : null);
     }
 
     /// <summary>네 값을 한 창에서 고친다 — 서버가 통째로 바꾸므로 한 칸씩 보내면 나머지가 지워진다.</summary>
@@ -195,7 +195,8 @@ internal static class NodeSystemTabs
     /// <summary>
     ///     복제 상태 표. guest 를 주면 그 게스트의 작업만 보이고, 작업 추가·삭제 버튼도 붙는다(게스트 창의 복제 탭).
     /// </summary>
-    public static TableSpec Replication(ProxmoxApiClient api, string node, int? guest = null, bool canEdit = false)
+    /// <param name="node">물을 때마다 읽는다 — 화면을 연 채 게스트를 다른 노드로 옮길 수 있다.</param>
+    public static TableSpec Replication(ProxmoxApiClient api, Func<string> node, int? guest = null, bool canEdit = false)
     {
         var actions = new List<TableAction>
         {
@@ -205,7 +206,7 @@ internal static class NodeSystemTabs
                 AppliesTo = row => Value(row, "disable") != "1", BlockedKey = "Nh_ReplicationOff",
                 Run = async (row, _) =>
                 {
-                    await api.Nodes.RunReplicationNowAsync(node, row!["id"]);
+                    await api.Nodes.RunReplicationNowAsync(node(), row!["id"]);
                     return UiText.T("NodeReplication_Scheduled");
                 }
             },
@@ -214,7 +215,7 @@ internal static class NodeSystemTabs
                 LabelKey = "NodeReplication_Log", IconKey = "IconList", NeedsSelection = true,
                 Run = async (row, owner) =>
                 {
-                    var lines = await api.Nodes.ReplicationLogAsync(node, row!["id"]);
+                    var lines = await api.Nodes.ReplicationLogAsync(node(), row!["id"]);
                     return AppUi.ShowText(owner, UiText.T("NodeReplication_LogTitle", row["id"]),
                         string.Join(Environment.NewLine, lines.Select(l => Value(l, "t"))));
                 }
@@ -226,14 +227,14 @@ internal static class NodeSystemTabs
             actions.Insert(0, new TableAction
             {
                 LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, owner) => AddGuestReplicationAsync(api, node, id, owner)
+                Run = (_, owner) => AddGuestReplicationAsync(api, node(), id, owner)
             });
             actions.Add(DeleteAction(row => UiText.T("DcReplication_DeleteConfirm", row["id"]),
                 row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted"));
         }
 
         return new TableSpec(
-            async () => (await api.Nodes.ReplicationAsync(node, guest)).Select(WithReplicationState).ToList(),
+            async () => (await api.Nodes.ReplicationAsync(node(), guest)).Select(WithReplicationState).ToList(),
             ReplicationColumns, "NodeReplication_Hint", actions) { IsLive = true };
     }
 
@@ -249,7 +250,7 @@ internal static class NodeSystemTabs
                 : Value(job, "remove_job").Length > 0 ? "deleting"
                 : off ? "disabled"
                 : Value(job, "error").Length > 0 ? "failed" : "ok",
-            ["schedule"] = Value(job, "schedule") is { Length: > 0 } schedule ? schedule : "*/15", // 정하지 않으면 서버가 쓰는 일정
+            ["schedule"] = ScheduleField.OfReplication(job),
             ["next_sync"] = off ? UiText.T("Mb_NextRunOff") : Value(job, "next_sync")
         };
     }
@@ -271,7 +272,7 @@ internal static class NodeSystemTabs
                 Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = targets,
                 Required = true
             },
-            ScheduleField.Create(api, "*/15", required: false),
+            ScheduleField.Create(api, ScheduleField.ReplicationDefault, required: false),
             new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment" }
         ], values =>

@@ -31,9 +31,15 @@ internal static class AcmeTabs
         [
             ("DcAcme_Accounts", () => new TableSpec(() => api.Acme.ListAccountsAsync(), AccountColumns,
                 "DcAcme_AccountsHint", canEdit ? AccountActions(api) : null)),
-            ("DcAcme_Plugins", () => new TableSpec(() => api.Acme.ListPluginsAsync(), PluginColumns,
+            ("DcAcme_Plugins", () => new TableSpec(() => DnsPluginsAsync(api), PluginColumns,
                 "DcAcme_PluginsHint", canEdit ? PluginActions(api) : null))
         ]);
+    }
+
+    /// <summary>고칠 수 있는 DNS 플러그인만 — 서버는 내장된 HTTP 검증(standalone)도 함께 준다.</summary>
+    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> DnsPluginsAsync(ProxmoxApiClient api)
+    {
+        return (await api.Acme.ListPluginsAsync()).Where(plugin => Value(plugin, "type") != "standalone").ToList();
     }
 
     private static IReadOnlyList<TableAction> AccountActions(ProxmoxApiClient api)
@@ -144,7 +150,7 @@ internal static class AcmeTabs
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditPluginAsync(api, row, owner))
+                Run = (row, owner) => EditPluginAsync(api, row, owner)
             },
             DeleteAction(row => UiText.T("DcAcme_DeletePluginConfirm", row["plugin"]),
                 row => api.Acme.DeletePluginAsync(row["plugin"]), "DcAcme_PluginDeleted")
@@ -189,7 +195,7 @@ internal static class AcmeTabs
         fields.Add(new FormField
         {
             Key = "validation-delay", LabelKey = "DcAcme_Delay", Initial = Initial("validation-delay", "30"),
-            Number = new NumberRange(0, 172_800)
+            Number = new NumberRange(0, 172_800), Hint = UiText.T("Sec_AcmeDelayHint")
         });
         fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Initial = Initial("nodes") });
 
@@ -213,10 +219,7 @@ internal static class AcmeTabs
             }
 
             return api.Acme.UpdatePluginAsync(row["plugin"], UpdateForm(edited), DigestGuard.Of(row));
-        }, row is null ? "DcAcme_PluginAdded" : "DcAcme_PluginUpdated", titleIsKey: false,
-            validate: values => int.TryParse(values["validation-delay"], out var d) && d is >= 0 and <= 172800
-                ? null
-                : UiText.T("DcAcme_BadDelay"));
+        }, row is null ? "DcAcme_PluginAdded" : "DcAcme_PluginUpdated", titleIsKey: false);
     }
 
     private static async Task<IReadOnlyList<(string, string)>> DnsApiChoicesAsync(ProxmoxApiClient api)

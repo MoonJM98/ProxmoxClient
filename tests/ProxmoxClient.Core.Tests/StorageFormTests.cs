@@ -202,7 +202,15 @@ public sealed class StorageFormTests
     [InlineData(null, "")]
     public void Ceph_repository_defaults_to_what_the_node_can_download(bool? subscribed, string repository)
     {
-        Assert.Equal(repository, CephInstall.RepositoryFields(subscribed).First().Initial);
+        Assert.Equal(repository, CephInstall.RepositoryFields(subscribed, hasManual: true).First().Initial);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Ceph_manual_repository_needs_a_server_that_knows_it(bool hasManual)
+    {
+        Assert.Equal(hasManual, CephInstall.RepositoryFields(false, hasManual).First().Choices!.Any(choice => choice.Value == "manual"));
     }
 
     [Theory]

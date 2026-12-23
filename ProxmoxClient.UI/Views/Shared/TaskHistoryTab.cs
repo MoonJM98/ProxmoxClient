@@ -16,7 +16,7 @@ using ProxmoxClient.UI.Views.Controls;
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>
-///     작업 기록(노드 하나 또는 클러스터 전체) — 상태·유형·사용자·기간은 서버가 거르고, 최근 것부터 100개씩 더 본다.
+///     작업 기록(클러스터 전체·노드 하나·게스트 하나) — 상태·유형·사용자·기간은 서버가 거르고, 최근 것부터 100개씩 더 본다.
 ///     클러스터는 켜진 노드마다 물어 합친다(cluster/tasks 는 최근 몇 개만 주고 거르지도 못한다).
 /// </summary>
 public sealed class TaskHistoryTab : UserControl
@@ -40,6 +40,7 @@ public sealed class TaskHistoryTab : UserControl
 
     private readonly ServerSession _session;
     private readonly string? _node;
+    private readonly PveResource? _guest;
     private readonly List<string> _types;
     private readonly StackPanel _states = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _type;
@@ -61,11 +62,13 @@ public sealed class TaskHistoryTab : UserControl
     private int _count = PageSize;
     private IDisposable? _typing;
 
-    /// <param name="node">없으면 클러스터의 모든 노드.</param>
-    public TaskHistoryTab(ServerSession session, string? node = null)
+    /// <param name="node">이 노드의 작업만.</param>
+    /// <param name="guest">이 게스트의 작업만 — 지금 있는 노드에서 찾는다.</param>
+    public TaskHistoryTab(ServerSession session, string? node = null, PveResource? guest = null)
     {
         _session = session;
         _node = node;
+        _guest = guest;
         _types = L.Keys(TypeKey).Select(key => key[TypeKey.Length..])
             .OrderBy(TaskTypes.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         _type = Choice([L.T("Tables_TypeAll"), .. _types.Select(TaskTypes.Name)], 190);
@@ -86,14 +89,14 @@ public sealed class TaskHistoryTab : UserControl
 
         TableColumn[] columns =
         [
-            new() { Key = "status", HeaderKey = "MainWindow_42", Width = 110 },
+            new() { Key = "status", HeaderKey = "MainWindow_42", Width = 110, Format = StatusText },
             new() { Key = "type", HeaderKey = "MainWindow_54", Width = 200, Mobile = MobileColumn.Title },
             new() { Key = "node", HeaderKey = "Table_Node", Width = 90, Mobile = MobileColumn.Summary },
             new() { Key = "start", HeaderKey = "MainWindow_TaskStart", Width = 150, Format = TableFormats.EpochDate, Mobile = MobileColumn.Summary },
             new() { Key = "elapsed", HeaderKey = "Tables_Elapsed", Width = 100, Format = raw => TableFormats.FormatUptime(long.Parse(raw)), Mobile = MobileColumn.Detail },
             new() { Key = "user", HeaderKey = "MainWindow_60", Width = 0, Mobile = MobileColumn.Summary }
         ];
-        _table = new TableTab(LoadAsync, columns.Where(c => node is null || c.Key != "node").ToList(), "Tables_TasksHint",
+        _table = new TableTab(LoadAsync, columns.Where(c => node is null && guest is null || c.Key != "node").ToList(), "Tables_TasksHint",
             [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true, Footer = _more }.Embedded();
 
         var top = new StackPanel { Children = { Conditions(), _missing } };
@@ -127,6 +130,9 @@ public sealed class TaskHistoryTab : UserControl
         ((RadioButton)_states.Children[1]).IsChecked = true;
         _period.SelectedIndex = 1;
     }
+
+    /// <summary>지금 다시 읽는다 — 하던 작업이 있거나 창이 떠 있으면 쉰다.</summary>
+    public Task RefreshAsync() => _table.RefreshAsync();
 
     // ------------------------------------------------------------ 조건
 
@@ -241,7 +247,7 @@ public sealed class TaskHistoryTab : UserControl
         DateTime? ago = Periods[_period.SelectedIndex].Days is { } days ? DateTime.Now.AddDays(-days) : null;
         return new TaskQuery
         {
-            Source = source, ErrorsOnly = errorsOnly, Limit = _count,
+            Source = source, ErrorsOnly = errorsOnly, Limit = _count, VmId = _guest?.VmId,
             Type = _type.SelectedIndex > 0 ? _types[_type.SelectedIndex - 1] : null,
             User = _user.Text?.Trim() is { Length: > 0 } user ? user : null,
             Since = picked ? _from.SelectedDate : ago,
@@ -254,7 +260,9 @@ public sealed class TaskHistoryTab : UserControl
     private async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync()
     {
         var query = Query();
-        var nodes = _node is null ? await _session.Api.GetNodesAsync() : [new PveNode { Node = _node, Status = "online" }];
+        var nodes = (_guest?.Node ?? _node) is { } node
+            ? [new PveNode { Node = node, Status = "online" }]
+            : await _session.Api.GetNodesAsync();
         var reads = nodes.Where(n => n.IsOnline)
             .ToDictionary(n => n.Node, n => _session.Api.FindNodeTasksAsync(n.Node, query));
         try
@@ -291,6 +299,12 @@ public sealed class TaskHistoryTab : UserControl
             ["elapsed"] = Math.Max(0, (long)elapsed.TotalSeconds).ToString(),
             ["user"] = task.User
         };
+    }
+
+    /// <summary>실패·경고는 서버가 준 까닭을 그대로 보인다.</summary>
+    private static string StatusText(string status)
+    {
+        return StatusNames.TaskLevel(status) is StatusLevel.Error or StatusLevel.Warning ? status : StatusNames.Task(status);
     }
 
     // ------------------------------------------------------------ 작업

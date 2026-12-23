@@ -600,7 +600,7 @@ public static class HardwareChecks
         var labels = Unfold(c, bridgeKey);
         c.Shot("bridge-list");
         c.Check("브리지 목록", "꺼져 있는지와 메모 첫 줄", string.Join(" / ", labels),
-            labels.SequenceEqual(["vmbr0", $"vmbr1 · {L.T("Tables_State_inactive")} · 사무실망"]));
+            labels.SequenceEqual(["vmbr0 · 관리망", $"vmbr1 · {L.T("Tables_State_inactive")}", "vmbr2 · 저장소망 — IPv6 만"]));
         ClickAt(c, Offered(c)[1]);
         c.Check("고르면", "이름만 적힘", bridge.Text ?? "", bridge.Text == "vmbr1" && Offered(c).Count == 0);
         Type(c, bridge, "vmbr77");
@@ -698,7 +698,6 @@ public static class HardwareChecks
             c.Shot("snapshot-detail-form");
             ClearRequests(c);
             Click(c, "Common_Ok");
-            Confirm(c);
             c.WaitFor(() => Requests(c).Count > 0);
             c.Check("휴대폰 상세에서 만들기", "메모리를 담아 보냄", Text(Requests(c).Single()), Requests(c).Single()["vmstate"] == "1");
             c.Pump(1500);

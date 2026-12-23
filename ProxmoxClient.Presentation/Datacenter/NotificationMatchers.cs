@@ -43,7 +43,7 @@ internal static class NotificationMatchers
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row!["name"], owner))
+                Run = (row, owner) => EditAsync(api, row!["name"], owner)
             },
             .. NotificationActions.RemoveActions(row => api.Notifications.DeleteMatcherAsync(row["name"]))
         ];

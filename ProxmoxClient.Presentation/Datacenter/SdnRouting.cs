@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
@@ -15,7 +16,7 @@ internal static class SdnRouting
     private static readonly IReadOnlyList<TableColumn> ListColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Name", Width = 0 },
-        new() { Key = "state", HeaderKey = "Table_State", Width = 100 }
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> EntryColumns =
@@ -33,19 +34,27 @@ internal static class SdnRouting
         new() { Key = "order", HeaderKey = "SdnRoute_Seq", Width = 70 },
         new() { Key = "action", HeaderKey = "FirewallWindow_08", Width = 80 },
         new() { Key = "match", HeaderKey = "SdnRoute_Match", Width = 0 },
-        new() { Key = "set", HeaderKey = "SdnRoute_Set", Width = 200 }
+        new() { Key = "set", HeaderKey = "SdnRoute_Set", Width = 200 },
+        ..SdnPending.StateColumns
     ];
 
     private static readonly (string, string)[] Actions = [("permit", "permit"), ("deny", "deny")];
 
     public static SubTabSpec Tab(ProxmoxApiClient api, bool canEdit)
     {
+        TableSpec Table(Func<Task<IReadOnlyList<Row>>> load, IReadOnlyList<TableColumn> columns, string hintKey,
+            IReadOnlyList<TableAction> actions) =>
+            new(() => SdnPending.RowsAsync(load()), columns, hintKey, SdnPending.Editable(actions))
+            {
+                Banner = SdnPending.Banner(api, canEdit)
+            };
+
         return new SubTabSpec("SdnRoute_Tab", () => new SubTabsSpec(
             [
-                ("SdnRoute_PrefixLists", () => new TableSpec(() => api.SdnRouting.ListPrefixListsAsync(), ListColumns,
+                ("SdnRoute_PrefixLists", () => Table(() => api.SdnRouting.ListPrefixListsAsync(), ListColumns,
                     "SdnRoute_PrefixListsHint", PrefixListActions(api, canEdit))),
-                ("SdnRoute_RouteMaps", () => new TableSpec(() => api.SdnRouting.ListRouteMapEntriesAsync(), MapColumns,
-                    "SdnRoute_RouteMapsHint", canEdit ? RouteMapActions(api) : null))
+                ("SdnRoute_RouteMaps", () => Table(() => api.SdnRouting.ListRouteMapEntriesAsync(), MapColumns,
+                    "SdnRoute_RouteMapsHint", canEdit ? RouteMapActions(api) : []))
             ]),
             api.SdnRouting.Feature(nameof(SdnRoutingApi.ListPrefixListsAsync)));
     }
@@ -62,7 +71,7 @@ internal static class SdnRouting
                 var id = row!["id"];
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("SdnRoute_EntriesTitle", id),
                     new TableSpec(() => api.SdnRouting.ListPrefixEntriesAsync(id), EntryColumns,
-                        "SdnRoute_EntriesHint", canEdit ? EntryActions(api, id) : null)));
+                        "SdnRoute_EntriesHint", canEdit ? EntryActions(api, id) : null) { Banner = SdnPending.Banner(api, canEdit) }));
             }
         };
         if (!canEdit) return [entries];
@@ -105,7 +114,7 @@ internal static class SdnRouting
     }
 
     private static Task<string?> EditEntryAsync(ProxmoxApiClient api, string id,
-        IReadOnlyDictionary<string, string>? row, object? owner)
+        Row? row, object? owner)
     {
         string V(string key) => row is null ? string.Empty : Value(row, key);
         var fields = new List<FormField>();
@@ -152,7 +161,7 @@ internal static class SdnRouting
         ];
     }
 
-    private static Task<string?> EditMapAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
+    private static Task<string?> EditMapAsync(ProxmoxApiClient api, Row? row,
         object? owner)
     {
         string V(string key) => row is null ? string.Empty : Value(row, key);

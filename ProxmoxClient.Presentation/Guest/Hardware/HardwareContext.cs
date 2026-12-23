@@ -52,14 +52,25 @@ internal sealed class HardwareContext(ProxmoxApiClient api, PveResource guest, G
         return StorageInfo.LoadAsync(Api, Guest.Node, content);
     }
 
-    /// <summary>ISO 이미지 전체(저장소:iso/이름) — 웹 UI 의 저장소·ISO 두 칸을 한 목록으로 합친다.</summary>
-    public async Task<IReadOnlyList<(string Value, string Label)>> IsoChoicesAsync()
+    /// <summary>
+    ///     저장소마다의 파일 전체(ISO·가져올 이미지) — 웹 UI 의 저장소·파일 두 칸을 한 목록으로 합친다.
+    ///     읽지 못한 저장소(꺼진 NAS 등)는 빼고 까닭을 함께 준다.
+    /// </summary>
+    public async Task<(IReadOnlyList<PveContentFile> Files, string? Unread)> FilesAsync(string content)
     {
-        var result = new List<(string, string)>();
-        foreach (var storage in await StoragesAsync("iso"))
-            result.AddRange((await Api.GetStorageContentAsync(Guest.Node, storage.Id, "iso"))
-                .Select(f => (f.Volid, f.Volid)));
-        return result;
+        var files = new List<PveContentFile>();
+        var unread = new List<string>();
+        foreach (var storage in await StoragesAsync(content))
+            try
+            {
+                files.AddRange(await Api.GetStorageContentAsync(Guest.Node, storage.Id, content));
+            }
+            catch (ProxmoxApiException ex)
+            {
+                unread.Add(UiText.T("HwEd_StorageUnread", storage.Id, ex.Message));
+            }
+
+        return (files, unread.Count == 0 ? null : string.Join('\n', unread));
     }
 
     public Task<IReadOnlyList<(string Value, string Label)>> BridgeChoicesAsync()

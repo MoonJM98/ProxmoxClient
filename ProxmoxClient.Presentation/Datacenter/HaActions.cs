@@ -187,7 +187,7 @@ internal static class HaActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row, rules, owner))
+                Run = (row, owner) => EditAsync(api, row, rules, owner)
             },
             MoveAction(api, "DcHa_Migrate", "IconSwitch", api.Ha.MigrateResourceAsync),
             MoveAction(api, "DcHa_Relocate", "IconRotate", api.Ha.RelocateResourceAsync),
@@ -281,7 +281,8 @@ internal static class HaActions
     private static async Task<string?> EditAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
         bool rules, object? owner)
     {
-        string Initial(string key, string fallback = "") => row is null ? fallback : Value(row, key);
+        // 서버는 기본값인 칸을 보내지 않는다 — 빈칸이면 기본값이다
+        string Initial(string key, string fallback = "") => row is not null && Value(row, key) is { Length: > 0 } value ? value : fallback;
         var fields = new List<FormField>();
         if (row is null)
         {

@@ -51,7 +51,8 @@ internal static partial class DatacenterTables
     private static readonly IReadOnlyList<TableColumn> RealmColumns =
     [
         new() { Key = "realm", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Mobile = MobileColumn.Summary, MobileText = CardText.RealmKind },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 120, Format = RealmActions.TypeName, Mobile = MobileColumn.Summary,
+            MobileText = CardText.RealmKind },
         new() { Key = "tfa", HeaderKey = "Table_Tfa", Width = 90, Format = TfaState.TypeName, Mobile = MobileColumn.Summary,
             MobileText = CardText.RealmTfa },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }

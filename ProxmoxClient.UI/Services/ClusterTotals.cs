@@ -41,7 +41,7 @@ public sealed record ClusterTotals(
             FindProblems(guests, nodes, storages, distinct, tasks, withHa));
     }
 
-    private static List<ClusterProblem> FindProblems(IReadOnlyCollection<PveResource> guests, IEnumerable<PveNode> nodes,
+    private static List<ClusterProblem> FindProblems(IReadOnlyCollection<PveResource> guests, IReadOnlyCollection<PveNode> nodes,
         IEnumerable<PveStorage> storages, IEnumerable<PveStorage> distinct, IEnumerable<PveTask> tasks, bool withHa)
     {
         var problems = new List<ClusterProblem>();
@@ -58,7 +58,8 @@ public sealed record ClusterTotals(
             problems.Add(new ClusterProblem(StatusLevel.Error,
                 L.T("Problem_Guest", $"{guest.VmId} {guest.Name}", StatusNames.Ha(guest.HaState)), guest));
 
-        foreach (var storage in storages.Where(s => !s.IsActive))
+        var offline = nodes.Where(n => !n.IsOnline).Select(n => n.Node).ToHashSet(); // 그 저장소들은 노드 한 줄로 충분하다
+        foreach (var storage in storages.Where(s => !s.IsActive && !offline.Contains(s.Node)))
             problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Problem_StorageInactive", storage.Storage, storage.Node), storage));
 
         foreach (var storage in distinct)

@@ -16,6 +16,9 @@ internal static class CephInstall
     /// <summary>pveceph install --repository 가 생긴 버전.</summary>
     private static readonly PveApiVersion RepositorySince = PveApiVersion.Parse("8.0");
 
+    /// <summary>--repository manual 은 9.0.11 에 생겼다 — 버전은 주·부 번호까지만 견준다.</summary>
+    private static readonly PveApiVersion ManualSince = PveApiVersion.Parse("9.1");
+
     /// <returns>pveceph install 에 넘길 인자(<see cref="Options" />). 취소했으면 null.</returns>
     public static async Task<string?> AskAsync(ProxmoxApiClient api, string node, object? owner)
     {
@@ -40,7 +43,7 @@ internal static class CephInstall
                 Choices = releases.Select(r => (Value(r, "release"), ReleaseName(r))).ToList(),
                 Initial = releases.Where(r => IsOn(r, "is-default")).Select(r => Value(r, "release")).FirstOrDefault("")
             });
-        if (api.Supports(RepositorySince)) fields.AddRange(RepositoryFields(await IsSubscribedAsync(api, node)));
+        if (api.Supports(RepositorySince)) fields.AddRange(RepositoryFields(await IsSubscribedAsync(api, node), api.Supports(ManualSince)));
 
         return await AppUi.FormAsync(owner, UiText.T("St_CephInstallTitle", node), fields) is { } values
             ? Options(values)
@@ -55,7 +58,7 @@ internal static class CephInstall
     }
 
     /// <param name="subscribed">유효한 구독이 있는가. 읽지 못했으면 null — 기본값 없이 고르게 한다.</param>
-    internal static IEnumerable<FormField> RepositoryFields(bool? subscribed)
+    internal static IEnumerable<FormField> RepositoryFields(bool? subscribed, bool hasManual)
     {
         yield return new FormField
         {
@@ -64,7 +67,7 @@ internal static class CephInstall
             Choices =
             [
                 ("enterprise", "St_CephRepoEnterprise"), ("no-subscription", "St_CephRepoFree"), ("test", "St_CephRepoTest"),
-                ("manual", "St_CephRepoManual")
+                .. hasManual ? new[] { ("manual", "St_CephRepoManual") } : []
             ]
         };
         if (subscribed != true)

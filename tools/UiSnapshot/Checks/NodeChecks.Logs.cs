@@ -266,7 +266,7 @@ public static partial class NodeChecks
     }
 
     private static string LogStatus(CheckContext c) =>
-        Visible<LogTab>(c).First().GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("DialogStatus")).Text ?? "";
+        ((DockPanel)Visible<LogTab>(c).First().Content!).Children.OfType<TextBlock>().First(t => DockPanel.GetDock(t) == Dock.Bottom).Text ?? "";
 
     private static long Epoch(DateTime local) => new DateTimeOffset(local).ToUnixTimeSeconds();
 

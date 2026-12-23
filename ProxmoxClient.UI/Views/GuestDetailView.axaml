@@ -11,6 +11,12 @@
              x:Class="ProxmoxClient.UI.Views.GuestDetailView"
              x:DataType="vm:GuestDetailViewModel">
 
+    <UserControl.Styles>
+        <Style Selector="TextBlock.warn">
+            <Setter Property="Foreground" Value="{StaticResource BrushWarn}" />
+        </Style>
+    </UserControl.Styles>
+
     <ScrollViewer>
         <StackPanel Margin="16,12,16,32" Spacing="12">
 
@@ -34,6 +40,10 @@
                                 <Run Text="{Binding Guest.VmId}" />
                                 <Run Text="·" />
                                 <Run Text="{Binding Guest.Node}" />
+                            </TextBlock>
+                            <TextBlock Classes="subtle" IsVisible="{Binding Guest.Pool, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <Run Text="{l:Tr MainWindow_22}" />
+                                <Run Text="{Binding Guest.Pool}" />
                             </TextBlock>
                             <TextBlock Classes="subtle" IsVisible="{Binding Guest.IsRunning}">
                                 <Run Text="{l:Tr Node_Uptime}" />
@@ -75,10 +85,12 @@
                     <Button Classes="copy" HorizontalAlignment="Left" Content="{Binding MoreAddressesText}"
                             Command="{Binding ShowAllAddressesCommand}" IsVisible="{Binding HasMoreAddresses}" />
                     <!-- 주소 단추와 같은 높이 — 주소가 늦게 와도 아래 전원 단추가 밀려 잘못 눌리지 않게 -->
-                    <Panel MinHeight="44" IsVisible="{Binding AddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="44" IsVisible="{Binding AddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <TextBlock Classes="subtle" Text="{Binding AddressHint}" TextWrapping="Wrap" TextTrimming="None"
                                    VerticalAlignment="Center" />
-                    </Panel>
+                        <Button Grid.Column="1" Classes="link" Margin="8,0,-8,0" MinHeight="44" VerticalAlignment="Center" Content="{l:Tr Gs_TurnAgentOn}"
+                                Command="{Binding TurnAgentOnCommand}" IsVisible="{Binding CanTurnAgentOn}" />
+                    </Grid>
 
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
@@ -137,6 +149,12 @@
                                 <Run Text="  ↑" />
                                 <Run Text="{Binding Guest.NetOutBytes, Converter={x:Static c:Conv.Bytes}}" />
                             </TextBlock>
+                        </Grid>
+                        <!-- 한 줄로 두어, 늦게 와도 아래 전원 단추가 밀리지 않는다 -->
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Text="{l:Tr Guest2_LastBackupLabel}" />
+                            <TextBlock Grid.Column="1" Classes="subtle" Classes.warn="{Binding IsBackupStale}" Margin="12,0,0,0" HorizontalAlignment="Right"
+                                       TextWrapping="NoWrap" Text="{Binding LastBackup}" />
                         </Grid>
                     </StackPanel>
                 </StackPanel>

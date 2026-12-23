@@ -3186,11 +3186,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_Migration" xml:space="preserve">
-    <value>게스트 이전 설정(type=,network=)</value>
+    <value>게스트 이전 설정</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_Bwlimit" xml:space="preserve">
-    <value>대역폭 제한(clone=,migration=,…)</value>
+    <value>대역폭 제한</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_MaxWorkers" xml:space="preserve">
@@ -3198,11 +3198,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_NextId" xml:space="preserve">
-    <value>다음 게스트 ID 범위(lower=,upper=)</value>
+    <value>다음 게스트 ID 범위</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_Ha" xml:space="preserve">
-    <value>HA 설정(shutdown_policy=)</value>
+    <value>HA 설정</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
   <data name="DcOptions_TagStyle" xml:space="preserve">
@@ -6619,10 +6619,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>(옵션 포함)</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
-  <data name="CloudInit_PasswordHint" xml:space="preserve">
-    <value>서버는 가린 값만 돌려주므로 새 비밀번호를 입력하세요. 비워 두면 비밀번호를 지웁니다.</value>
-    <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
-  </data>
   <data name="CloudInit_Regenerate" xml:space="preserve">
     <value>이미지 다시 만들기</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
@@ -9439,10 +9435,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcPools_Updated" xml:space="preserve">
     <value>풀을 수정했습니다.</value>
-    <comment>Views/Datacenter</comment>
-  </data>
-  <data name="DcAcme_BadDelay" xml:space="preserve">
-    <value>검증 지연은 0~172800 초입니다.</value>
     <comment>Views/Datacenter</comment>
   </data>
   <data name="DcTfa_AddYubico" xml:space="preserve">

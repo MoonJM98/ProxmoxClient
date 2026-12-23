@@ -25,7 +25,7 @@ internal sealed record PciMapCheck(string Map, IReadOnlyList<string> Wrong, IRea
             {
                 // 노드나 경로를 빠뜨린 줄은 서버가 형식 오류로 알린다
                 if (node.Length > 0 && path.Length > 0)
-                    item = Complete(item, await api.Guests.HostDevicesAsync(node, "pci"), mdev, wrong);
+                    item = Complete(item, await api.Guests.HostDevicesAsync(node, "pci", allClasses: true), mdev, wrong);
             }
             catch (ProxmoxApiException ex)
             {

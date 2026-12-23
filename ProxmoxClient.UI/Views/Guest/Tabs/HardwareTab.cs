@@ -58,15 +58,14 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly Button _save;
     private readonly NoticeBar _waiting;
     private bool _busy;
-    private bool _loaded;
     /// <summary>
     ///     대기 중 변경까지 반영한 설정(…/pending 의 Effective) — 하드웨어 화면과 같다. 현재 값(config)으로 채우면
     ///     재시작 후 적용될 변경을 모른 채 저장해 그 변경을 지워 버린다.
     /// </summary>
     private GuestPendingConfig _pending = GuestPendingConfig.Empty;
 
-    /// <summary>불러온 직후 네트워크 칸으로 만든 net0 — 저장 때 이와 같으면 사용자가 칸을 건드리지 않은 것이다.</summary>
-    private string _loadedNet0 = string.Empty;
+    /// <summary>불러온 직후 네트워크 칸으로 만든 net0 — 저장 때 이와 같으면 사용자가 칸을 건드리지 않은 것이다. 못 읽었으면 null.</summary>
+    private string? _loadedNet0;
 
     /// <summary>게스트가 있는 노드의 CPU·메모리 — 최대치 안내와 저장 전 검사에 쓴다(못 읽으면 null).</summary>
     private PveNodeStatus? _host;
@@ -93,6 +92,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         _save = HardwareInput.Button(Loc.T("AppSettingsWindow_12"), "IconSave");
         _save.Classes.Add("AccentButton");
         _save.MinWidth = 120;
+        _save.IsEnabled = false; // 읽기 전에 저장하면 빈 칸으로 덮어쓴다
         _save.Click += async (_, _) => await OnSaveAsync();
 
         var reboot = ActionBar.IconButton(Loc.T("Guest2_RebootNow"), "IconRotate", this);
@@ -109,15 +109,8 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         AttachedToVisualTree += async (_, _) =>
         {
             refresher.Start();
-            if (_loaded)
-            {
-                await RefreshAsync();
-                return;
-            }
-
-            _loaded = true;
-            await LoadAsync();
-            await LoadHostLimitsAsync();
+            await RefreshAsync();
+            if (_host is null) await LoadHostLimitsAsync();
         };
         DetachedFromVisualTree += (_, _) => refresher.Stop();
         // 재부팅이 끝나면 대기 중이던 값이 적용됐다
@@ -129,8 +122,9 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
     private bool IsVm => _guest.Kind == ResourceKind.Qemu;
 
-    /// <summary>읽기 전에는 net0 이 비어 있다 — 그때는 고친 것이 없다.</summary>
-    public bool HasUnsavedChanges => _loadedNet0.Length > 0 && Changes().Count > 0;
+    public bool HasUnsavedChanges => Changes().Count > 0;
+
+    public void DiscardChanges() => Fill();
 
     private Control BuildLayout()
     {
@@ -257,6 +251,12 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
         if (IsEditing()) return;
 
+        if (_loadedNet0 is null)
+        {
+            await LoadAsync();
+            return;
+        }
+
         try
         {
             var fresh = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId);
@@ -281,6 +281,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         _cpuLimit.Text = Get("cpulimit");
         ParseNet0(Get("net0"));
         _loadedNet0 = BuildNet0();
+        _save.IsEnabled = true;
         ShowWaiting();
         SetStatus(Loc.T("GuestSettingsWindow_M02"));
     }
@@ -450,6 +451,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private Dictionary<string, string> Changes()
     {
         var changes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (_loadedNet0 is null) return changes;
 
         void Change(string key, string value)
         {

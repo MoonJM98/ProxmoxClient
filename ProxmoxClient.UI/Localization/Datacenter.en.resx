@@ -605,4 +605,7 @@ The HA guests that were moved away come back once HA is armed again.</value>
   <data name="Dc2_OnlineHint" xml:space="preserve">
     <value>If off, running guests can't be moved.</value>
   </data>
+  <data name="Dc2_NodePriority" xml:space="preserve">
+    <value>{0} (priority {1})</value>
+  </data>
 </root>

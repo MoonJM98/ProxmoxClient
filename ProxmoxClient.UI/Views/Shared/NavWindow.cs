@@ -17,7 +17,7 @@ namespace ProxmoxClient.UI.Views.Shared;
 ///     <see cref="Show" /> 로 앱 화면 스택에 띄운다(별도 창이 아니라 대화상자·확인 창이 같은 화면 위에 뜬다).
 ///     단축키: Alt+↑↓ 다른 대상(<see cref="Targets" />), F5·Ctrl+F 는 보이는 탭에 넘긴다.
 /// </summary>
-public sealed class NavWindow : UserControl
+public sealed class NavWindow : UserControl, IUnsavedChanges
 {
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
@@ -30,6 +30,7 @@ public sealed class NavWindow : UserControl
     private readonly ServerSession? _session;
     private TopLevel? _top;
     private bool _running;
+    private bool _switching;
     /// <summary>처음 보일 탭을 골랐다 — 그 뒤로 고르는 것만 사용자가 고른 것이다.</summary>
     private bool _opened;
 
@@ -233,20 +234,37 @@ public sealed class NavWindow : UserControl
     /// <summary>다른 대상의 창으로 바꿔 끼운다 — 화면은 쌓이지 않는다.</summary>
     private async Task SwitchToAsync(NavTargets targets, FindItem target, string? tab)
     {
-        if (target.Key == targets.Current || !await ConfirmLeaveAsync()) return;
+        if (_switching || target.Key == targets.Current || !await UnsavedChanges.MayLeaveAsync(this, Title)) return;
+
+        _switching = true;
+        var fresh = await FreshAsync(targets, target);
+        _switching = false;
+        if (_top is null) return; // 읽는 사이 이 창을 떠났다
 
         _session!.LastViewed = target.Key;
-        var window = targets.Create(target.Target, tab);
+        var window = targets.Create(fresh, tab);
         await AppServices.Navigator.ReplaceViewAsync(window.Title, window);
         window._list.ContainerFromItem(window._list.SelectedItem!)?.Focus(); // 이어서 키보드로 옮겨 다닐 수 있게
     }
 
-    /// <summary>저장하지 않은 값이 있으면 버릴지 묻는다. 떠나도 되면 true.</summary>
-    private async Task<bool> ConfirmLeaveAsync()
+    /// <summary>창을 띄운 뒤 다른 노드로 옮겨졌을 수 있어 다시 읽는다 — 못 읽거나 늦으면 가진 것.</summary>
+    private async Task<object> FreshAsync(NavTargets targets, FindItem target)
     {
-        return !_content.Values.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges)
-               || await AppServices.Dialogs.ConfirmAsync(Title, L.T("Guest2_DiscardText"), L.T("Guest2_Discard"), destructive: true);
+        try
+        {
+            var overview = await _session!.RecentOverviewAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            return targets.List(overview).FirstOrDefault(item => item.Key == target.Key)?.Target ?? target.Target;
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[관리 창] 대상 새로 읽기 실패: {ex.Message}");
+            return target.Target;
+        }
     }
+
+    public bool HasUnsavedChanges => UnsavedChanges.Any(_content.Values);
+
+    public void DiscardChanges() => UnsavedChanges.Discard(_content.Values);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -421,7 +439,9 @@ public sealed class SubTabsView : UserControl, IUnsavedChanges
         ((RadioButton)_bar.Children[_tabs.TakeWhile(tab => tab.LabelKey != labelKey).Count()]).IsChecked = true;
     }
 
-    public bool HasUnsavedChanges => _built.Values.OfType<IUnsavedChanges>().Any(view => view.HasUnsavedChanges);
+    public bool HasUnsavedChanges => UnsavedChanges.Any(_built.Values);
+
+    public void DiscardChanges() => UnsavedChanges.Discard(_built.Values);
 
     public IReadOnlyList<Control> BuildAll()
     {

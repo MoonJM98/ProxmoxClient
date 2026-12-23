@@ -44,11 +44,8 @@ internal static partial class CardText
     /// <summary>리소스 매핑 — 첫 노드의 장치와 나머지 개수.</summary>
     public static string Mapping(Row row)
     {
-        var entries = Value(row, "map").Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(e => PropertyString.Parse(e)).ToList();
-        if (entries.Count == 0) return string.Empty;
-
-        var first = $"{entries[0].Get("node")} {entries[0].Get("path", entries[0].Get("id"))}";
-        return entries.Count == 1 ? first : UiText.T("Mb_AndMore", first, entries.Count - 1);
+        var devices = MappingActions.Devices(Value(row, "map"));
+        return devices.Count > 1 ? UiText.T("Mb_AndMore", devices[0], devices.Count - 1) : devices.FirstOrDefault(string.Empty);
     }
 
     public static string Replication(Row row)
@@ -110,15 +107,8 @@ internal static partial class CardText
     /// <summary>인증 영역의 종류 — 내장 영역(pam·pve)은 서버의 설명이 같은 말이라 설명이 없을 때만.</summary>
     public static string RealmKind(Row row)
     {
-        return Value(row, "type") switch
-        {
-            "pam" => Value(row, "comment").Length > 0 ? string.Empty : "Linux PAM",
-            "pve" => Value(row, "comment").Length > 0 ? string.Empty : "Proxmox VE",
-            "ldap" => "LDAP",
-            "ad" => "Active Directory",
-            "openid" => "OpenID Connect",
-            var other => other
-        };
+        var type = Value(row, "type");
+        return type is "pam" or "pve" && Value(row, "comment").Length > 0 ? string.Empty : RealmActions.TypeName(type);
     }
 
     public static string RealmTfa(Row row)
@@ -140,7 +130,7 @@ internal static partial class CardText
 
     // ------------------------------------------------------------ 방화벽
 
-    /// <summary>규칙의 차례·동작·방향 — "#2 ACCEPT · 들어옴", "#3 보안 그룹 web".</summary>
+    /// <summary>규칙의 차례·동작·방향 — "#2 ACCEPT · 수신", "#3 보안 그룹 web".</summary>
     public static string FirewallTitle(Row row)
     {
         var place = $"#{Value(row, "pos")}";
@@ -148,9 +138,9 @@ internal static partial class CardText
         return Value(row, "type") switch
         {
             "group" => $"{place} {UiText.T("FwRule_SecurityGroup")} {action}",
-            "in" => Joined($"{place} {action}", UiText.T("Mb_FwIn")),
-            "out" => Joined($"{place} {action}", UiText.T("Mb_FwOut")),
-            "forward" => Joined($"{place} {action}", UiText.T("Mb_FwForward")),
+            "in" => Joined($"{place} {action}", UiText.T("Sec_FwIn")),
+            "out" => Joined($"{place} {action}", UiText.T("Sec_FwOut")),
+            "forward" => Joined($"{place} {action}", UiText.T("Sec_FwForward")),
             _ => $"{place} {action}"
         };
     }
@@ -160,7 +150,7 @@ internal static partial class CardText
     {
         var addresses = string.Join(" → ", new[] { ("source", "Mb_FwFrom"), ("dest", "Mb_FwTo") }
             .Where(end => Value(row, end.Item1).Length > 0).Select(end => UiText.T(end.Item2, Value(row, end.Item1))));
-        var port = Value(row, "dport");
+        var port = Value(row, "dport") + Value(row, "icmp-type"); // ICMP 는 포트 대신 유형이 있다
         var protocol = Value(row, "proto") + (port.Length > 0 ? "/" + port : string.Empty);
         return Joined(addresses, Value(row, "macro"), protocol, Named("sport", "FwRule_SourcePort")(row),
             Named("iface", "FwRule_Iface")(row), Value(row, "comment"));

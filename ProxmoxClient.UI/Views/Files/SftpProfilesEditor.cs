@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -104,7 +105,19 @@ internal sealed class SftpProfilesEditor : UserControl
         grid.Children.Add(border);
         Content = grid;
 
-        Loaded += async (_, _) => await RunAsync(async () =>
+        Loaded += OnFirstLoaded;
+        Navigator.OnClosed(this, () =>
+        {
+            _passwordBox.Text = string.Empty;
+            _sessionSecrets.Clear();
+        });
+    }
+
+    /// <summary>키 설정 화면을 다녀와도 불린다 — 적던 값을 덮지 않게 처음 한 번만 채운다.</summary>
+    private async void OnFirstLoaded(object? sender, RoutedEventArgs e)
+    {
+        Loaded -= OnFirstLoaded;
+        await RunAsync(async () =>
         {
             await RefreshAsync();
             if (!_settings.SftpConnections.ContainsKey(_connectionId) && _settings.SftpConnections.Count > 0)
@@ -112,11 +125,6 @@ internal sealed class SftpProfilesEditor : UserControl
             FillConnection();
             FillAccount();
         });
-        Unloaded += (_, _) =>
-        {
-            _passwordBox.Text = string.Empty;
-            _sessionSecrets.Clear();
-        };
     }
 
     /// <summary>접속 선택 — 페이지가 결과를 받아 닫는다.</summary>

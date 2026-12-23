@@ -34,7 +34,8 @@ internal static partial class SdnPending
         ["isis-net"] = "DcSdn_IsisNet", ["isis-ifaces"] = "DcSdn_IsisIfaces", ["ip_prefix"] = "DcFabric_Ip4Prefix",
         ["ip6_prefix"] = "DcFabric_Ip6Prefix", ["area"] = "DcFabric_Area", ["hello_interval"] = "DcFabric_Hello",
         ["csnp_interval"] = "DcFabric_Csnp", ["ip"] = "DcFabric_NodeIp", ["ip6"] = "DcFabric_NodeIp6",
-        ["interfaces"] = "DcFabric_Interfaces"
+        ["interfaces"] = "DcFabric_Interfaces", ["fabric"] = "Sec_SdnFabric", ["action"] = "FirewallWindow_08", ["match"] = "SdnRoute_Match",
+        ["set"] = "SdnRoute_Set", ["call"] = "SdnRoute_Call", ["exit-action"] = "SdnRoute_ExitAction"
     };
 
     private static readonly HashSet<string> Switches =
@@ -82,6 +83,8 @@ internal static partial class SdnPending
             var lists = new List<Task<IReadOnlyList<Row>>>(
                 new[] { "zones", "vnets", "controllers" }.Select(collection => api.Sdn.ListAsync(collection, pending: true)));
             if (api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync)).IsAvailable) lists.Add(api.Sdn.ListFabricsAsync(pending: true));
+            if (api.SdnRouting.Feature(nameof(SdnRoutingApi.ListPrefixListsAsync)).IsAvailable)
+                lists.AddRange([api.SdnRouting.ListPrefixListsAsync(), api.SdnRouting.ListRouteMapEntriesAsync()]);
             if (shown is not null) lists.Add(shown());
             var count = (await Task.WhenAll(lists)).Sum(rows => rows.Count(row => Value(row, "state").Length > 0));
             return count == 0 ? null : new TableBanner(UiText.T("Sec_SdnChanges", count), Actions: canEdit ? Actions(api) : []);

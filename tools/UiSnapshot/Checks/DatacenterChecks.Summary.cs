@@ -49,6 +49,23 @@ public static partial class DatacenterChecks
         c.Session.UncountedStorages = [];
         c.Fake("node_level=-");
         await HomeAsync(c, home);
+
+        c.Fake("cluster_status_fail=1");
+        await OpenDatacenterAsync(c, "GuestTab_Summary");
+        var hidden = (ClusterSummaryViewModel)Visible<ClusterSummaryView>(c).First().DataContext!;
+        c.WaitFor(() => hidden.IsLoaded);
+        c.Pump(300);
+        c.Shot("summary-no-status");
+        var unknown = $"{hidden.Name} · {hidden.Quorum?.Name}";
+        c.Fake("cluster_status_fail=0");
+        await c.Wait(hidden.RefreshAsync());
+        var known = $"{hidden.Name} · {hidden.Quorum?.Name}";
+        c.Fake("cluster_status_fail=1");
+        await c.Wait(hidden.RefreshAsync());
+        c.Fake("cluster_status_fail=0");
+        c.Check("요약 — 클러스터 상태를 못 읽음", "'묶이지 않은 서버'라고 하지 않고, 읽은 적이 있으면 그것을 그대로", $"{unknown} → {known} → {hidden.Name} · {hidden.Quorum?.Name}",
+            unknown == $"{c.Session.DisplayName} · " && known.EndsWith(L.T("Tables_Quorate"), StringComparison.Ordinal) && known == $"{hidden.Name} · {hidden.Quorum?.Name}");
+        await HomeAsync(c, home);
         await UseVersionAsync(c, "9.0.10");
         await OpenDatacenterAsync(c, "GuestTab_Summary");
         var older = (ClusterSummaryViewModel)Visible<ClusterSummaryView>(c).First().DataContext!;

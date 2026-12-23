@@ -64,8 +64,10 @@ public partial class OptionsTab : UserControl
             new() { Key = "label", HeaderKey = "MainWindow_40", Width = 200 },
             new() { Key = "display", HeaderKey = "DeviceTable_Value", Width = 0, NoteKey = "after", IsStruck = row => row.ContainsKey("_gone") }
         ];
-        _table = new TableTab(LoadRowsAsync, columns, "OptionsTab_Hint", actions, open: (row, owner) => _ = RunAsync(() => EditAsync(_rows[row["_key"]])),
-            refreshEvery: refreshEvery ?? TimeSpan.FromSeconds(10)) { TapOpens = true };
+        _table = new TableTab(LoadRowsAsync, columns, "OptionsTab_Hint", actions, refreshEvery: refreshEvery ?? TimeSpan.FromSeconds(10))
+        {
+            TapOpens = true
+        };
 
         _lockPanel = new StackPanel
         {
@@ -150,7 +152,7 @@ public partial class OptionsTab : UserControl
     {
         return new TableAction
         {
-            LabelKey = "ServerManagerWindow_03", IconKey = "IconPencil", NeedsSelection = true,
+            LabelKey = "ServerManagerWindow_03", IconKey = "IconPencil", NeedsSelection = true, IsDefault = true,
             Run = (row, _) => EditAsync(_rows[row!["_key"]])
         };
     }
@@ -164,7 +166,7 @@ public partial class OptionsTab : UserControl
         };
     }
 
-    /// <summary>표의 단추를 거치지 않는 작업(줄을 바로 열기 등) — 결과를 잠깐 띄우고 다시 읽는다.</summary>
+    /// <summary>표의 단추를 거치지 않는 작업(잠긴 까닭을 없애는 단추) — 결과를 잠깐 띄우고 다시 읽는다.</summary>
     private async Task RunAsync(Func<Task<string?>> run)
     {
         string? message;

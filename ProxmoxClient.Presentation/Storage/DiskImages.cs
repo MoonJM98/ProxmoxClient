@@ -99,7 +99,8 @@ internal static class DiskImages
         [
             new FormField
             {
-                Key = "use", Kind = FormFieldKind.Section, LabelKey = use.Problem is null ? "St_DiskUnused" : "St_DiskUseUnknown",
+                Key = "use", Kind = FormFieldKind.Section,
+                LabelKey = use.IsReplica ? "St_DiskReplica" : use.Problem is null ? "St_DiskUnused" : "St_DiskUseUnknown",
                 Hint = $"{NotUsed(use, node, vmid)}\n{UiText.T("St_CannotUndo")}"
             },
             new FormField
@@ -121,6 +122,7 @@ internal static class DiskImages
     {
         return use switch
         {
+            { IsReplica: true, Owner: { } guest } => UiText.T("St_ReplicaHint", guest.VmId, guest.Name, guest.Node),
             { Problem: { } problem } => $"{problem}\n{UiText.T("St_DiskMaybeUsed")}",
             { Owner: { } guest } when guest.Node != node => UiText.T("St_OwnerElsewhere", guest.VmId, guest.Name, guest.Node),
             { Owner: { } guest } => UiText.T("St_OwnerUnused", guest.VmId, guest.Name),

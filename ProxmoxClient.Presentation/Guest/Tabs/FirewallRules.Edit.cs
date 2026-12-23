@@ -38,6 +38,7 @@ internal static partial class FirewallRules
         var directions = Directions(scope.Level, canForward);
         string V(string key) => row is null ? string.Empty : Value(row, key);
         var isNew = row is null || copy;
+        var isIcmp = IsIcmp(V("proto"));
 
         var fields = new List<FormField>
         {
@@ -55,7 +56,8 @@ internal static partial class FirewallRules
                 Hint = UiText.T("FwRule_IfaceHint") },
             new() { Key = "proto", LabelKey = "FirewallWindow_10", Choices = ChoiceLists.FirewallProtocols, Initial = V("proto"),
                 Hint = UiText.T("Sec_ProtoHint"), Check = ProtocolProblem, VisibleWhen = NoMacro },
-            new() { Key = "icmp-type", LabelKey = "FwRule_IcmpType", Choices = ChoiceLists.FirewallIcmpTypes, Initial = V("icmp-type"),
+            new() { Key = "icmp-type", LabelKey = "FwRule_IcmpType", Choices = ChoiceLists.FirewallIcmpTypes,
+                Initial = V("icmp-type") is { Length: > 0 } type ? type : isIcmp ? V("dport") : string.Empty, // 옛 규칙은 유형이 포트 칸에 있다
                 Hint = UiText.T("FwRule_IcmpHint"), VisibleWhen = v => NoMacro(v) && IsIcmp(v["proto"]) },
             new() { Key = "source", LabelKey = "FirewallWindow_12", Choices = refs, Initial = V("source"), Trim = true,
                 Hint = UiText.T("FwRule_AddressHint") },
@@ -63,7 +65,7 @@ internal static partial class FirewallRules
                 Hint = UiText.T("FirewallWindow_15"), VisibleWhen = v => NoMacro(v) && !IsIcmp(v["proto"]) },
             new() { Key = "dest", LabelKey = "FwRule_Dest", Choices = refs, Initial = V("dest"), Trim = true,
                 Hint = UiText.T("FwRule_AddressHint") },
-            new() { Key = "dport", LabelKey = "Sec_DestPort", Initial = V("dport"), Trim = true,
+            new() { Key = "dport", LabelKey = "Sec_DestPort", Initial = isIcmp ? string.Empty : V("dport"), Trim = true,
                 Hint = UiText.T("FirewallWindow_15"), VisibleWhen = v => NoMacro(v) && !IsIcmp(v["proto"]) },
             new() { Key = "log", LabelKey = "FwRule_Log", Kind = FormFieldKind.Choice, Choices = LogLevels,
                 Initial = V("log") },
@@ -83,12 +85,12 @@ internal static partial class FirewallRules
 
     /// <summary>
     ///     매크로를 고르면 프로토콜·포트는 매크로가 정한다 — 웹 UI 처럼 그 칸들은 보내지 않는다.
-    ///     ICMP 유형은 ICMP 프로토콜일 때만.
+    ///     ICMP 유형은 ICMP 프로토콜일 때만. 서버는 그 프로토콜을 이름으로만 알아보고, 번호로 적은 유형은 포트 칸으로 받는다.
     /// </summary>
     internal static Dictionary<string, string> RuleForm(IReadOnlyDictionary<string, string> values)
     {
         var form = values.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        form["proto"] = form["proto"].ToLowerInvariant();
+        form["proto"] = form["proto"].ToLowerInvariant() switch { "1" => "icmp", "58" => "ipv6-icmp", var name => name };
         if (!NoMacro(form))
         {
             form["proto"] = string.Empty;
@@ -97,6 +99,7 @@ internal static partial class FirewallRules
         }
 
         if (!IsIcmp(form["proto"])) form["icmp-type"] = string.Empty;
+        if (byte.TryParse(form["icmp-type"], out _)) (form["dport"], form["icmp-type"]) = (form["icmp-type"], string.Empty);
         return form;
     }
 

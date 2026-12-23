@@ -91,6 +91,9 @@ public static class Screen
 
     public static IEnumerable<TextBlock> TextBlocks(CheckContext c) => Visible<TextBlock>(c);
 
+    /// <summary>그 글이 어딘가에 들어 있는지 — 안내 상자는 제목과 본문이 한 글이다.</summary>
+    public static bool Shows(CheckContext c, string text) => TextBlocks(c).Any(t => t.Text?.Contains(text) == true);
+
     public static string LabelOf(Control control) => control switch
     {
         ContentControl { Content: string text } => text,
@@ -126,6 +129,27 @@ public static class Screen
             && (LabelOf(b) == L.T(menuKey) || ToolTip.GetTip(b) as string == L.T(menuKey))), L.T(itemKey));
     }
 
+    /// <summary>묶음 단추에서 하나를 고른다 — PC 는 펼침 메뉴, 휴대폰은 시트.</summary>
+    public static void ChooseIn(CheckContext c, string menuKey, string itemKey, string? shot = null)
+    {
+        if (c.Desktop)
+        {
+            var button = Visible<Button>(c).First(b => b.Flyout is MenuFlyout && LabelOf(b) == L.T(menuKey));
+            ClickAt(c, button);
+            if (shot is not null) c.Shot(shot);
+            button.Flyout!.Hide();
+            ClickMenu(c, menuKey, itemKey);
+            return;
+        }
+
+        Click(c, menuKey);
+        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
+        c.Pump(300);
+        if (shot is not null) c.Shot(shot);
+        Click(c, itemKey);
+        c.Pump(300);
+    }
+
     public static void ClickMenuItem(CheckContext c, Button button, string label)
     {
         ClickAt(c, button);
@@ -136,10 +160,14 @@ public static class Screen
         c.Pump(300);
     }
 
-    /// <summary>표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다).</summary>
+    /// <summary>
+    ///     표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다). 위 단추에도 같은 글이 있을 수 있어
+    ///     줄부터 찾는다.
+    /// </summary>
     public static void SelectRow(CheckContext c, string text)
     {
-        ClickAt(c, TextBlocks(c).First(t => t.Text?.Contains(text) == true));
+        ClickAt(c, TextBlocks(c).Where(t => t.Text?.Contains(text) == true)
+            .OrderByDescending(t => t.FindAncestorOfType<DataGridRow>() is not null || t.FindAncestorOfType<ListBoxItem>() is not null).First());
         c.Pump(300);
     }
 

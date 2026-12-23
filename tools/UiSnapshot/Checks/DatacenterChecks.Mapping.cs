@@ -32,6 +32,14 @@ public static partial class DatacenterChecks
             wrong.Contains("0000:99:00.0") && wrong.Contains("10de:1c82") && wrong.Contains("0000:41:00:") && Sent(c).Length == 0 &&
             FieldOrNull(c, "DcMapping_Map") is not null);
         AppServices.Dialogs.CloseSheet();
+        c.Pump(300);
+
+        var rare = AskAfterEdit(c, "node=pve1,path=0000:3d:00.0");
+        Refuse(c);
+        c.Check("PCI 매핑 — 보조 프로세서", "서버가 보통 목록에서 빼는 종류도 '없는 장치'라고 하지 않음", rare.Replace("\n", " / "),
+            !rare.Contains(L.T("Dc2_PciMissing", "pve1 0000:3d:00.0")));
+        AppServices.Dialogs.CloseSheet();
+        c.Pump(300);
 
         c.Fake("node_off=pve2");
         var unknown = AskAfterEdit(c, "node=pve2,path=0000:01:00.0");

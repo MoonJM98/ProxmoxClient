@@ -6,6 +6,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Datacenter;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
@@ -67,13 +68,13 @@ public static class StorageChecks
         await ReloadAsync();
         c.Shot("storage-summary-off");
         c.Check("연결이 끊긴 저장소", "막대는 없고 지난 그래프는 보임", string.Join(" / ", TextBlocks(c).Select(t => t.Text)),
-            HasTextPart(c, L.T("St_StorageOffline")) && !HasText(c, "St_Used") && HasText(c, "St_CapacityHistory"));
+            HasTextPart(c, L.T("St_StorageOffline")) && !HasText(c, "St_Used") && Visible<UsageGraphBox>(c).Any());
 
         c.Fake("storage_status=esxi");
         await ReloadAsync();
         c.Shot("storage-summary-esxi");
         c.Check("용량을 모르는 저장소", "막대·그래프 없음", string.Join(" / ", TextBlocks(c).Select(t => t.Text)),
-            HasText(c, "StorageType_Esxi") && !HasText(c, "St_Used") && !HasText(c, "St_CapacityHistory"));
+            HasText(c, "StorageType_Esxi") && !HasText(c, "St_Used") && !Visible<UsageGraphBox>(c).Any());
         c.Fake("storage_status=ok");
 
         await BackAsync(c);
@@ -338,7 +339,9 @@ public static class StorageChecks
         c.Shot("storage-edit-pbs");
         c.Check("PBS 수정 창", "서버는 글로만", $"입력 칸 {(FieldOrNull(c, "DcStorage_Server") is null ? "없음" : "있음")}",
             FieldOrNull(c, "DcStorage_Server") is null && HasTextPart(c, "pbs.lab.example"));
+        c.Check("모두 보관", "켜져 있으면 보내지 않을 개수 칸은 숨김", "", FieldOrNull(c, "StorageField_keep_last") is null);
         CheckBoxOf(c, "StorageField_KeepAll").IsChecked = false;
+        c.Pump(200);
         Type(c, Field(c, "StorageField_keep_last"), "7");
         CheckSent(c, "PBS 보존 규칙만 바꿈", "prune-backups=keep-last=7");
 
@@ -420,7 +423,7 @@ public static class StorageChecks
 
         var groups = Suggest(c, "DcStorage_VolumeGroup");
         c.Shot("storage-scan-lvm");
-        var texts = c.Window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Where(t => t.Contains("GiB")).ToList();
+        var texts = c.Window.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Inlines?.Text ?? "").Where(t => t.Contains("GiB")).ToList();
         groups.SelectedItem = groups.ItemsSource!.Cast<object>().Last();
         c.Pump(200);
         c.Check("볼륨 그룹 목록", "크기와 남은 공간이 보이고, 고르면 이름만", $"{string.Join(" / ", texts)} → {groups.Text}",

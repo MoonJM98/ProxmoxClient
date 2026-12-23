@@ -110,7 +110,7 @@ internal static partial class BackupRestore
     };
 
     /// <summary>백업한 게스트의 종류 — 웹 UI 와 같은 규칙(PBS 는 형식, 그 밖은 vzdump 파일 이름). 모르면 null.</summary>
-    private static ResourceKind? KindOf(Row backup)
+    internal static ResourceKind? KindOf(Row backup)
     {
         var volume = Value(backup, "volid");
         return Value(backup, "format") switch

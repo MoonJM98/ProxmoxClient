@@ -113,4 +113,10 @@
   <data name="Sec_PrivCount" xml:space="preserve"><value>개수</value></data>
   <data name="Sec_PrivCountOf" xml:space="preserve"><value>권한 {0}개</value></data>
   <data name="Sec_IpamBuiltIn" xml:space="preserve"><value>내장 IPAM 이라 고칠 설정이 없습니다.</value></data>
+  <data name="Sec_AcmeDelayHint" xml:space="preserve">
+    <value>비우면 30초</value>
+  </data>
+  <data name="Sec_SdnFabric" xml:space="preserve">
+    <value>패브릭</value>
+  </data>
 </root>

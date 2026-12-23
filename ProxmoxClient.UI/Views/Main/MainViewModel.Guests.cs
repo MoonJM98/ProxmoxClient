@@ -268,24 +268,22 @@ public sealed partial class MainViewModel
                 .FirstOrDefault(a => a.LabelKey == labelKey) is not { } action)
             return;
 
-        if (guest.IsRunning && labelKey is "GuestLife_Template" or "GuestLife_Delete")
+        if (guest.IsPoweredOn && labelKey == "GuestLife_Template")
         {
             await AppServices.Dialogs.AlertAsync(L.T(labelKey), L.T("GuestLife_StopFirst")); // 확인을 받은 뒤 거절하지 않게
             return;
         }
 
         var started = false;
-        void OnStarted(string upid) => started = true;
-        Session.Api.TaskStarted += OnStarted;
         await TryAsync(async () =>
         {
+            TaskTracker.Following = _ => started = true;
             if (await ActionRunner.RunAsync(action, null, null) is not { Length: > 0 } result) return;
 
             // 시작한 작업의 결과는 작업 추적이 알린다 — 시작하지 못한 까닭(옮길 노드 없음 등)만 창으로 보인다
             if (started) StatusMessage = result;
             else await AppServices.Dialogs.AlertAsync(L.T(labelKey), result);
         });
-        Session.Api.TaskStarted -= OnStarted;
         await RefreshDataAsync();
     }
 }

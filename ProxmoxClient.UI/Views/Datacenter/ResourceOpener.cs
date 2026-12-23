@@ -42,7 +42,13 @@ internal static class ResourceOpener
     public static void Open(ServerSession session, PveResource guest, string? tab = null)
     {
         if (PlatformInfo.IsDesktop) GuestNavigator.Create(session, guest, tab).Show();
-        else _ = AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, guest));
+        else _ = AppServices.Navigator.PushAsync(new GuestDetailViewModel(session, Listed(guest)));
+    }
+
+    /// <summary>휴대폰 첫 화면의 목록에 있는 같은 게스트 — 진행 중 작업과 즐겨찾기가 그 객체에 붙는다.</summary>
+    private static PveResource Listed(PveResource guest)
+    {
+        return (AppServices.Navigator.Home as ClusterViewModel)?.Listed(guest) ?? guest;
     }
 
     public static void OpenPool(ServerSession session, string pool)
@@ -66,7 +72,7 @@ internal static class ResourceOpener
                 break;
             case PveNode node:
                 _ = AppServices.Navigator.PushAsync(new NodeDetailViewModel(session, node,
-                    overview.Guests.Where(g => g.Node == node.Node).ToList()));
+                    overview.Guests.Where(g => g.Node == node.Node).Select(Listed).ToList()));
                 break;
             case PveStorage storage:
                 StorageNavigator.Create(session, storage, tab).Show();

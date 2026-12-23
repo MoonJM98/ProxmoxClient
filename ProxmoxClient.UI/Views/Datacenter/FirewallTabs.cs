@@ -191,7 +191,7 @@ internal static class FirewallTabs
     /// <summary>게스트 방화벽 — 규칙·별칭·IP 집합·옵션(정책·MAC/IP 필터)·로그.</summary>
     public static SubTabsView ForGuest(ProxmoxApiClient api, PveResource guest, bool canEdit, bool canReadLog)
     {
-        var scope = FirewallScope.ForGuest(guest.Node, guest.Kind, guest.VmId);
+        var scope = FirewallScope.ForGuest(guest);
         return new SubTabsView(
         [
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit, guest)),
@@ -230,8 +230,8 @@ internal static class FirewallTabs
                 new TableAction
                 {
                     LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                    Run = (row, owner) => DigestGuard.RunAsync(() => EditOptionAsync(api, scope,
-                        shown.First(o => o.Key == row!["key"]), target, owner))
+                    Run = (row, owner) => EditOptionAsync(api, scope,
+                        shown.First(o => o.Key == row!["key"]), target, owner)
                 }
             ]);
     }

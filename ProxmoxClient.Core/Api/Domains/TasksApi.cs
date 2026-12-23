@@ -14,7 +14,7 @@ public sealed class TasksApi(ProxmoxApiClient api) : PveDomainApi(api)
         CancellationToken ct = default)
     {
         var from = start > 0 ? $"&start={start}" : string.Empty;
-        return Api.GetTableAsync($"{T(node, upid)}/log?limit={limit}{from}", ct);
+        return Api.GetLogAsync($"{T(node, upid)}/log?limit={limit}{from}", ct);
     }
 
     /// <summary>작업 상태 — status(running·stopped), 끝났으면 exitstatus(OK 또는 오류 문구).</summary>

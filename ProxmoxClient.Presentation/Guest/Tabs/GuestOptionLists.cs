@@ -143,7 +143,7 @@ public static class CloudInitOptions
         {
             Key = $"ipconfig{index}", LabelKey = "CloudInit_IpConfigN", LabelArg = $"net{index}", VmOnly = true,
             EmptyLabelKey = "GuestOptions_NotSet", Editor = OptionEditors.IpConfig($"ipconfig{index}"),
-            VisibleIf = GuestOption.WhenSet($"net{index}"), PendingKeys = [$"ipconfig{index}", $"net{index}"]
+            VisibleIf = GuestOption.WhenSet($"net{index}")
         };
     }
 }

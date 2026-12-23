@@ -21,6 +21,12 @@ public sealed record TokenPolicy(
         return MaxLifetime > 0 ? now.AddSeconds(MaxLifetime) : null;
     }
 
+    /// <summary>지금부터 <paramref name="seconds" />초 뒤. 이 기기의 시계가 조금 빨라도 거절되지 않게, 최대 시간에서는 1분을 남긴다.</summary>
+    public long End(long seconds, DateTimeOffset now)
+    {
+        return now.ToUnixTimeSeconds() + Math.Max(1, Math.Min(seconds, MaxLifetime - 60));
+    }
+
     /// <summary>만료는 그날 0시라서, 최대 시간이 짧으면 고를 수 있는 날짜가 없다.</summary>
     public bool HasNoDate(DateTime now)
     {

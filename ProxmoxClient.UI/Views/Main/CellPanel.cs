@@ -19,6 +19,15 @@ public sealed class CellPanel : StackPanel
     protected override Size MeasureOverride(Size availableSize)
     {
         InvalidateArrange();
+        if (Children is [TextBlock name, Border chip, ..]) FitName(name, chip, availableSize.Width);
         return base.MeasureOverride(availableSize);
+    }
+
+    /// <summary>긴 이름은 줄여 적는다 — 뒤의 표시가 반쯤 잘리지 않게.</summary>
+    private void FitName(TextBlock name, Border chip, double width)
+    {
+        chip.Measure(Size.Infinity);
+        var rest = chip.IsVisible ? chip.DesiredSize.Width + Spacing : 0;
+        name.MaxWidth = Math.Max(0, width - rest);
     }
 }

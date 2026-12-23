@@ -376,6 +376,15 @@ public static class ConsoleWindowChecks
         Click(window.GetVisualDescendants().OfType<StatusCard>().Single().GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible));
         _c.WaitFor(() => terminal.IsConnected);
         _c.Check("터미널 [다시 연결]", "연결", $"{terminal.IsConnected}", terminal.IsConnected);
+
+        _c.Fake("term_reject=1");
+        _ = terminal.ReconnectAsync();
+        _c.WaitFor(() => terminal.CanReconnect);
+        _c.Pump(300);
+        Shot(window, "terminal-rejected");
+        _c.Check("터미널 인증 거절", "'인증 중' 에서 멈추지 않고 까닭과 [다시 연결]", $"{terminal.Status?.ReplaceLineEndings(" ")}",
+            terminal is { IsConnected: false, IsConnecting: false, CanReconnect: true } && terminal.Status!.Contains(L.T("ConsoleWindow_M06", "").Trim()));
+        _c.Fake("term_reject=0");
         window.Close();
     }
 
@@ -395,7 +404,22 @@ public static class ConsoleWindowChecks
         Answer(window, GuestPowerRules.Label(GuestPowerAction.Start));
         _c.WaitFor(() => terminal.IsConnected, 10000);
         _c.Check("컨테이너 [시작]", "켜지면 저절로 연결", $"{terminal.IsConnected}", terminal.IsConnected);
+
+        var from = terminal.Guest!.Node;
+        await MoveAsync("pve1");
+        ServerLog("TERM");
+        await _c.Wait(terminal.ReconnectAsync());
+        _c.WaitFor(() => terminal.IsConnected);
+        var asked = string.Join(" ", ServerLog("TERM termproxy"));
+        _c.Check("옮겨진 컨테이너", "다시 연결하면 지금 있는 노드에 물음", asked, terminal.IsConnected && asked.Contains("/nodes/pve1/lxc/200/"));
+        await MoveAsync(from);
         window.Close();
+
+        async Task MoveAsync(string node)
+        {
+            _c.Fake("vmid=200&node=" + node, "main2");
+            await _c.Wait(_c.Main!.RefreshCommand.ExecuteAsync(null));
+        }
     }
 
     private static async Task WindowsAsync(MainViewModel main)

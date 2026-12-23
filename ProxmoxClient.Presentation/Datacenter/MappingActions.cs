@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -15,9 +16,16 @@ internal static class MappingActions
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0, MobileText = CardText.Mapping },
+        new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0, Format = map => string.Join(", ", Devices(map)), MobileText = CardText.Mapping },
         new() { Key = "description", HeaderKey = "Table_Description", Width = 200 }
     ];
+
+    /// <summary>노드마다 어떤 장치인지 — "pve1 0000:01:00.0".</summary>
+    public static IReadOnlyList<string> Devices(string map)
+    {
+        return map.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(entry => PropertyString.Parse(entry))
+            .Select(entry => $"{entry.Get("node")} {entry.Get("path", entry.Get("id"))}").ToList();
+    }
 
     public static TableSpec Table(ProxmoxApiClient api, string kind, string hintKey, bool canEdit)
     {
@@ -35,7 +43,7 @@ internal static class MappingActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, kind, row!["id"], owner))
+                Run = (row, owner) => EditAsync(api, kind, row!["id"], owner)
             },
             DeleteAction(row => UiText.T("DcMapping_DeleteConfirm", row["id"]),
                 row => api.Mappings.DeleteAsync(kind, row["id"]), "DcMapping_Deleted")

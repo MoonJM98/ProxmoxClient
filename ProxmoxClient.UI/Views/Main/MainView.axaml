@@ -83,6 +83,13 @@
         <Style Selector="Button.up /template/ Path#chevron">
             <Setter Property="RenderTransform" Value="rotate(180deg)" />
         </Style>
+        <!-- 좁은 창(세로로 든 태블릿)에서는 아이콘만 — 연결 상태가 잘리지 않게 -->
+        <Style Selector="Grid.narrow Button.short /template/ ContentPresenter#content">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid.narrow Button.short /template/ Path#icon">
+            <Setter Property="Margin" Value="0" />
+        </Style>
         <Style Selector="Border.templateChip">
             <Setter Property="BorderBrush" Value="{StaticResource BrushDim}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -122,11 +129,11 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Left">
                     <Button c:IconAssist.Icon="{StaticResource IconSwitch}" Content="{l:Tr MainWindow_01}"
                             ToolTip.Tip="{l:Tr Main2_LeaveHint}" Command="{Binding LeaveServerCommand}" />
-                    <Button c:IconAssist.Icon="{StaticResource IconRefresh}" Content="{l:Tr MainWindow_03}"
+                    <Button Classes="short" c:IconAssist.Icon="{StaticResource IconRefresh}" Content="{l:Tr MainWindow_03}"
                             ToolTip.Tip="{l:Tr Main2_RefreshHint}" Command="{Binding RefreshCommand}" />
                     <Button c:IconAssist.Icon="{StaticResource IconDatabase}" Content="{l:Tr MainWindow_Datacenter}"
                             Command="{Binding OpenDatacenterCommand}" IsEnabled="{Binding HasDatacenter}" />
-                    <Button x:Name="FindButton" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
+                    <Button x:Name="FindButton" Classes="short" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
                             ToolTip.Tip="{Binding FindHint}" Command="{Binding FindCommand}" />
                 </StackPanel>
                 <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconSettings}"

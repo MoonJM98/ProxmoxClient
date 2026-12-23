@@ -96,9 +96,6 @@ You must type its name on the next screen to delete it.</value>
   <data name="Guest2_FirewallNicOff" xml:space="preserve">
     <value>Not applied to network devices with the firewall off: {0}</value>
   </data>
-  <data name="Guest2_SummaryEntry" xml:space="preserve">
-    <value>Summary (notes, migrate, delete)</value>
-  </data>
   <data name="Guest2_Gone" xml:space="preserve">
     <value>Deleted</value>
   </data>
@@ -119,16 +116,16 @@ You must type its name on the next screen to delete it.</value>
 {0}</value>
   </data>
   <data name="Guest2_FilesCount" xml:space="preserve">
-    <value>{0} items</value>
+    <value>Items: {0}</value>
   </data>
   <data name="Guest2_FilesCountHidden" xml:space="preserve">
-    <value>{0} items ({1} hidden)</value>
+    <value>Items: {0} ({1} hidden)</value>
   </data>
   <data name="Guest2_DaysAgo" xml:space="preserve">
-    <value>{0} days ago</value>
+    <value>{0}d ago</value>
   </data>
   <data name="Guest2_HoursAgo" xml:space="preserve">
-    <value>{0} hours ago</value>
+    <value>{0}h ago</value>
   </data>
   <data name="Guest2_JustNow" xml:space="preserve">
     <value>just now</value>
@@ -231,5 +228,8 @@ You must type its name on the next screen to delete it.</value>
   </data>
   <data name="Guest2_RollbackWarning" xml:space="preserve">
     <value>The current state will be lost</value>
+  </data>
+  <data name="CloudInit_PasswordClear" xml:space="preserve">
+    <value>Remove password</value>
   </data>
 </root>

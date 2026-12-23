@@ -88,11 +88,17 @@ public sealed class BackupTests
         Assert.Equal(new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["vmid"] = "120", ["name"] = "web-new", ["memory"] = "4096", ["bios"] = "ovmf", ["ide2"] = "none,media=cdrom",
+            ["cpu"] = "x86-64-v2-AES",
             ["scsi0"] = "local-lvm:0,import-from=esxi:ha-datacenter/ds1/web-01/web-01.vmdk",
             ["scsi1"] = "local-lvm:0,import-from=esxi:ha-datacenter/ds1/web-01/data.vmdk",
             ["efidisk0"] = "local-lvm:1,efitype=4m",
             ["net0"] = "e1000e=00:50:56:aa:bb:cc,bridge=vmbr0", ["net1"] = "vmxnet3,bridge=vmbr0"
         }, new SortedDictionary<string, string>(ImportPlan.BuildCreateForm(meta, 120, " web-new ", "local-lvm", "vmbr0"), StringComparer.Ordinal));
+
+        // 파일로 두는 저장소는 형식을 적는다 — 원본의 vmdk 를 따라가면 스냅숏을 찍을 수 없다
+        var files = ImportPlan.BuildCreateForm(meta, 120, "", "local", "vmbr0", "qcow2");
+        Assert.Equal("local:0,import-from=esxi:ha-datacenter/ds1/web-01/web-01.vmdk,format=qcow2", files["scsi0"]);
+        Assert.Equal("local:1,efitype=4m,format=qcow2", files["efidisk0"]);
     }
 
     [Fact]

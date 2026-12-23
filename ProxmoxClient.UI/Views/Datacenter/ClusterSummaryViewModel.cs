@@ -19,6 +19,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     private readonly Action<string> _openTab;
     private readonly PeriodicRefresher _refresher;
     private ClusterOverview? _overview;
+    private IReadOnlyList<IReadOnlyDictionary<string, string>>? _members;
     private bool _noCeph;
 
     /// <param name="openTab">문제를 누르면 볼 데이터센터 탭(id)을 연다.</param>
@@ -169,9 +170,9 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         }
 
         var problems = new List<ClusterProblem>();
-        var members = await status ?? [];
-        DescribeCluster(members, problems);
-        DescribeNodes(members);
+        _members = await status ?? _members; // 읽지 못하면 앞에서 읽은 것
+        DescribeCluster(problems);
+        DescribeNodes(_members ?? []);
         var ha = await haStatus;
         DescribeHa(ha ?? [], problems);
         DescribeCeph(await ceph, problems);
@@ -218,8 +219,14 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
             + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "") + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "");
     }
 
-    private void DescribeCluster(IReadOnlyList<IReadOnlyDictionary<string, string>> rows, List<ClusterProblem> problems)
+    private void DescribeCluster(List<ClusterProblem> problems)
     {
+        if (_members is not { } rows) // 볼 권한이 없으면 클러스터인지도 모른다
+        {
+            Name = _session.DisplayName;
+            return;
+        }
+
         var cluster = rows.FirstOrDefault(r => r.GetValueOrDefault("type") == "cluster");
         Name = cluster?["name"] ?? _overview!.Nodes.FirstOrDefault()?.Node ?? string.Empty;
         ClusterId = (cluster ?? rows.FirstOrDefault())?.GetValueOrDefault("cluster-id");

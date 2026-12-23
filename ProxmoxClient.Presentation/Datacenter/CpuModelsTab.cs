@@ -36,7 +36,7 @@ internal static class CpuModelsTab
                 new TableAction
                 {
                     LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                    Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row, owner))
+                    Run = (row, owner) => EditAsync(api, row, owner)
                 },
                 DeleteAction(row => UiText.T("CpuModel_DeleteConfirm", ShortName(row["cputype"])),
                     row => api.Cluster.DeleteCpuModelAsync(row["cputype"]), "CpuModel_Deleted"),

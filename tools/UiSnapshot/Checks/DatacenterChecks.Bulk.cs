@@ -19,9 +19,9 @@ public static partial class DatacenterChecks
         await BulkOnNodeAsync(c);
         await HomeAsync(c, home);
         await UseVersionAsync(c, "8.4.1");
-        await OpenNodeAsync(c, "pve2", "GuestTab_Summary");
+        await NodeChecks.ShowNodeAsync(c, "pve2");
         c.WaitFor(() => HasText(c, "NodePower_BulkMenu"));
-        ClickMenu(c, "NodePower_BulkMenu", "NodePower_StartAll");
+        ChooseIn(c, "NodePower_BulkMenu", "NodePower_StartAll");
         c.WaitFor(() => HasText(c, "NodePower_Guests"));
         c.Check("9.1 전의 일괄 시작", "동시 작업 수 칸도 고급도 없음", "", !HasCheck(c, "FormDialog_Advanced") && !HasText(c, "NodePower_MaxWorkers"));
         AppServices.Dialogs.CloseSheet();
@@ -74,9 +74,9 @@ public static partial class DatacenterChecks
 
     private static async Task BulkOnNodeAsync(CheckContext c)
     {
-        await OpenNodeAsync(c, "pve2", "GuestTab_Summary");
+        await NodeChecks.ShowNodeAsync(c, "pve2");
         c.WaitFor(() => HasText(c, "NodePower_BulkMenu"));
-        ClickMenu(c, "NodePower_BulkMenu", "NodePower_MigrateAll");
+        ChooseIn(c, "NodePower_BulkMenu", "NodePower_MigrateAll");
         c.WaitFor(() => HasText(c, "NodePower_Guests"));
         c.Pump(300);
         c.Shot("bulk-node-migrate");
@@ -85,7 +85,7 @@ public static partial class DatacenterChecks
         AppServices.Dialogs.CloseSheet();
         c.Pump(300);
 
-        ClickMenu(c, "NodePower_BulkMenu", "NodePower_StopAll");
+        ChooseIn(c, "NodePower_BulkMenu", "NodePower_StopAll");
         c.WaitFor(() => HasText(c, "NodePower_Guests"));
         Type(c, Field(c, "NodePower_Timeout"), "9000");
         ShowAdvanced(c);
@@ -98,7 +98,7 @@ public static partial class DatacenterChecks
         Type(c, Field(c, "NodePower_Timeout"), "60");
         Click(c, "Common_Ok");
         Confirm(c);
-        c.WaitFor(() => Dialogs(c).Length > 0);
+        c.WaitFor(() => Dialogs(c) == L.T("Task_Done", TaskTypes.Name("stopall")));
         c.Shot("bulk-node-stop-done");
         c.Check("노드 일괄 정지", "동시 작업 수를 보내고, 끝나면 알림", $"{Sent(c)} · {Dialogs(c)}",
             Sent(c) == "POST /nodes/pve2/stopall vms=200 timeout=60 force-stop=1 max-workers=3" && Dialogs(c) == L.T("Task_Done", TaskTypes.Name("stopall")));

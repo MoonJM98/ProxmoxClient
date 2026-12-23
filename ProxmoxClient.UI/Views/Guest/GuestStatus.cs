@@ -47,9 +47,15 @@ internal static class GuestStatus
         var resources = await api.GetClusterResourcesAsync();
         if (resources.FirstOrDefault(r => r.Id == guest.Id) is not { } fresh) return false;
 
-        var status = await api.GetGuestCurrentStatusAsync(fresh.Node, fresh.Kind, fresh.VmId);
-        guest.CopyFrom(fresh);
-        if (status.Length > 0) guest.HoldStatus(status);
+        try
+        {
+            if (await api.GetGuestCurrentStatusAsync(fresh.Node, fresh.Kind, fresh.VmId) is { Length: > 0 } status) guest.HoldStatus(status);
+        }
+        finally
+        {
+            guest.CopyFrom(fresh); // 노드가 꺼져 못 읽어도 목록의 상태(알 수 없음)는 보인다
+        }
+
         return true;
     }
 }

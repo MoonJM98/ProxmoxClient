@@ -229,6 +229,13 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableWithAsync($"{N(node)}/network", "changes", ct);
     }
 
+    /// <summary>인터페이스 하나 — 적용 전에 고친 값이 들어 있고, 이름(iface)은 오지 않는다.</summary>
+    [PveApi("GET", "/nodes/{node}/network/{iface}")]
+    public Task<Row> InterfaceAsync(string node, string iface, CancellationToken ct = default)
+    {
+        return Api.GetObjectAsync($"{N(node)}/network/{Seg(iface)}", ct);
+    }
+
     [PveApi("POST", "/nodes/{node}/network")]
     [PveParam("bridge_vids", "8.2")]
     public Task<string> CreateInterfaceAsync(string node, IReadOnlyDictionary<string, string> form,

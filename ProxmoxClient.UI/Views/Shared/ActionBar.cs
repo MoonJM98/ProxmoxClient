@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -125,7 +126,7 @@ public static class ActionBar
         }
         catch (Exception ex)
         {
-            status.Text = Loc.T("TableTab_ActionFailed", ex.Message);
+            status.Text = Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex));
         }
     }
 }

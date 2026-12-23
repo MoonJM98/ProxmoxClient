@@ -109,11 +109,11 @@ internal static class ClusterActions
             {
                 LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddReplicationAsync(api, owner)
             },
-            DigestGuard.Wrap(new TableAction
+            new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
                 Run = (row, owner) => EditReplicationAsync(api, row!["id"], owner)
-            }),
+            },
             DeleteAction(row => UiText.T("DcReplication_DeleteConfirm", row["id"]),
                 row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted")
         ];
@@ -140,7 +140,7 @@ internal static class ClusterActions
             },
             new FormField { Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = nodes,
                 Required = true },
-            ScheduleField.Create(api, "*/15", required: false),
+            ScheduleField.Create(api, ScheduleField.ReplicationDefault, required: false),
             new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Trim = true,
                 Hint = UiText.T("DcReplication_RateHint"), Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment" },
@@ -191,7 +191,7 @@ internal static class ClusterActions
         var job = await api.Jobs.GetReplicationAsync(id); // 목록에는 digest 가 없다
         return await SubmitAsync(owner, UiText.T("DcReplication_EditTitle", id),
         [
-            ScheduleField.Create(api, Value(job, "schedule"), required: false),
+            ScheduleField.Create(api, ScheduleField.OfReplication(job), required: false),
             new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Initial = Value(job, "rate"),
                 Number = new NumberRange(1, Decimals: true) },
             new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(job, "comment") },

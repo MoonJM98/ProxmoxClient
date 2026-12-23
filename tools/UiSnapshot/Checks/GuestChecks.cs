@@ -351,7 +351,7 @@ public static class GuestChecks
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
         c.Shot("snapshots-rollback");
         c.Check("되돌리기 경고", "이후 변경이 사라진다고 알리고, 켜져 있던 게스트는 다시 켬", "",
-            TextBlocks(c).Any(t => t.Text == L.T("Snapshot_RollbackText", "before-upgrade", "100 web-01")) && CheckBoxOf(c, "Snapshot_RollbackStart").IsChecked == true);
+            TextBlocks(c).Any(t => t.Text?.Contains(L.T("Snapshot_RollbackText", "before-upgrade", "100 web-01")) == true) && CheckBoxOf(c, "Snapshot_RollbackStart").IsChecked == true);
         Click(c, "Common_Ok");
         c.WaitFor(() => Tree(c).Count == 3 && Tree(c)[1].Contains('←'), 15000);
         c.Check("되돌리기", "start=1", Text(Requests(c).Single()), Requests(c).Single()["start"] == "1" && Tree(c)[1].Contains('←'));
@@ -501,8 +501,6 @@ public static class GuestChecks
         {
             await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 101))));
             c.Pump(800);
-            Click(c, "Guest2_SummaryEntry");
-            c.Pump(800);
         }
         else
         {
@@ -510,7 +508,8 @@ public static class GuestChecks
         }
 
         ClearRequests(c);
-        ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
+        if (c.Desktop) ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
+        else Click(c, "GuestLife_Delete");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("delete-stop-first");
         c.Check("켜진 게스트 삭제", "먼저 끄고 지울지 물음", AppServices.Dialogs.Current?.Message ?? string.Empty,

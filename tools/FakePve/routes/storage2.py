@@ -41,7 +41,8 @@ def version(m, query, body):
 
 @front('GET', r'/access/permissions')
 def permissions(m, query, body):
-    return {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in answer('GET', m.string, query, body).items()}  # URL·OCI 이미지 받기
+    now = answer('GET', m.string, query, body)
+    return now if flag('privs') else {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in now.items()}  # URL·OCI 이미지 받기
 
 
 # ---- 디스크 이미지: 지워진 게스트(150)의 것과 스냅숏이 담은 메모리 상태까지. 지우면 목록에서 사라진다 ----
@@ -68,17 +69,16 @@ def storage_status(m, query, body):
         else {**status, **empty, 'type': 'esxi', 'content': 'import'} if flag('storage_status') == 'esxi' else status
 
 
-GUEST_CONFIGS = {
-    101: {'name': 'db-01', 'scsi0': 'local-lvm:vm-101-disk-0,iothread=1,size=100G'},
-    9000: {'name': 'debian-12-template', 'scsi0': 'local-lvm:base-9000-disk-0,size=10G', 'template': '1'},
-}
+TEMPLATE_CONFIG = {'name': 'debian-12-template', 'scsi0': 'local-lvm:base-9000-disk-0,size=10G', 'template': '1'}
 
 
 @front('GET', r'/nodes/([^/]+)/qemu/(101|9000)/pending')
 def pending(m, query, body):
     if flag('storage_config_fail') == m.group(2):
         raise STATE.PveError(500, f"unable to read config of guest {m.group(2)}")
-    return [dict(key=k, value=v) for k, v in GUEST_CONFIGS[int(m.group(2))].items()]
+    if m.group(2) == '9000':
+        return [dict(key=k, value=v) for k, v in TEMPLATE_CONFIG.items()]
+    return answer('GET', m.string, query, body)
 
 
 @front('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/snapshot/([^/]+)/config')
@@ -118,7 +118,9 @@ def storages(m, query, body):
     if flag('more_storages') == '1':
         SETTINGS.update({s['storage']: s for s in MORE if s['storage'] not in SETTINGS})
     shown = answer('GET', m.string, query, body)
-    return shown + [s for name, s in SETTINGS.items() if name not in {one['storage'] for one in shown}]
+    shown += [s for name, s in SETTINGS.items() if name not in {one['storage'] for one in shown}]
+    pbs = flag('pbs_storage')
+    return [dict(s, disable=1) if s['type'] == 'pbs' and pbs == 'off' else s for s in shown if s['type'] != 'pbs' or pbs != 'hidden']
 
 
 @front('POST', r'/storage')

@@ -51,6 +51,19 @@ internal static partial class RealmActions
         ];
     }
 
+    public static string TypeName(string type)
+    {
+        return type switch
+        {
+            "pam" => "Linux PAM",
+            "pve" => "Proxmox VE",
+            "ldap" => "LDAP",
+            "ad" => "Active Directory",
+            "openid" => "OpenID Connect",
+            _ => type
+        };
+    }
+
     private static async Task<string?> AddAsync(ProxmoxApiClient api, object? owner)
     {
         var picked = await AppUi.FormAsync(owner, UiText.T("DcRealms_AddTitle"),
@@ -58,7 +71,7 @@ internal static partial class RealmActions
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "ldap",
-                Choices = [("ldap", "LDAP"), ("ad", "Active Directory"), ("openid", "OpenID Connect")]
+                Choices = [.. new[] { "ldap", "ad", "openid" }.Select(type => (type, TypeName(type)))]
             }
         ]);
         if (picked is null) return null;

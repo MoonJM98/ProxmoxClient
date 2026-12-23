@@ -13,6 +13,7 @@ public sealed class SdnRoutingApi(ProxmoxApiClient api) : PveDomainApi(api)
     private const string Since = "9.1";
     private const string Prefix = "cluster/sdn/prefix-lists";
     private const string RouteMaps = "cluster/sdn/route-maps/entries";
+    private static readonly HashSet<string> Delete = ["delete"];
 
     // ------------------------------------------------------------ 접두사 목록
 
@@ -59,7 +60,8 @@ public sealed class SdnRoutingApi(ProxmoxApiClient api) : PveDomainApi(api)
         CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.PutActionAsync($"{Prefix}/{Seg(id)}/entries/{Seg(seq)}", form, ct).ConfigureAwait(false);
+        return await Api.SendWithArraysAsync(HttpMethod.Put, $"{Prefix}/{Seg(id)}/entries/{Seg(seq)}", form, Delete, ct)
+            .ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/sdn/prefix-lists/{id}/entries/{url_seq}", Since = Since)]

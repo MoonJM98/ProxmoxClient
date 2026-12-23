@@ -28,30 +28,35 @@ internal static class NetworkActions
             new TableAction
             {
                 LabelKey = "NodeNetwork_AddBridge", IconKey = "IconPlus",
-                Run = (_, owner) => EditAsync(api, node, "bridge", null, owner)
+                Run = (_, owner) => EditAsync(api, node, null, "bridge", null, owner)
             },
             new TableAction
             {
                 LabelKey = "NodeNetwork_AddBond", IconKey = "IconPlus",
-                Run = (_, owner) => EditAsync(api, node, "bond", null, owner)
+                Run = (_, owner) => EditAsync(api, node, null, "bond", null, owner)
             },
             new TableAction
             {
                 LabelKey = "NodeNetwork_AddVlan", IconKey = "IconPlus",
-                Run = (_, owner) => EditAsync(api, node, "vlan", null, owner)
+                Run = (_, owner) => EditAsync(api, node, null, "vlan", null, owner)
             },
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => EditAsync(api, node, Value(row!, "type"), row, owner)
+                Run = async (row, owner) =>
+                {
+                    // 모든 칸을 보내는데 서버에 digest 가 없다 — 표를 읽은 뒤 다른 사람이 고친 것을 되돌리지 않게 다시 읽는다
+                    var current = await api.Nodes.InterfaceAsync(node, row!["iface"]);
+                    return await EditAsync(api, node, row["iface"], Value(current, "type"), current, owner);
+                }
             },
             DeleteAction(row => Loc.T("NodeNetwork_DeleteConfirm", row["iface"], node),
                 row => api.Nodes.DeleteInterfaceAsync(node, row["iface"]), "NodeNetwork_Deleted")
         ];
     }
 
-    /// <summary>row 가 null 이면 새 인터페이스. 유형마다 필요한 칸만 보인다.</summary>
-    private static Task<string?> EditAsync(ProxmoxApiClient api, string node, string type,
+    /// <summary>name 과 row 가 null 이면 새 인터페이스. 유형마다 필요한 칸만 보인다.</summary>
+    private static Task<string?> EditAsync(ProxmoxApiClient api, string node, string? name, string type,
         IReadOnlyDictionary<string, string>? row, object? owner)
     {
         string Initial(string key, string fallback = "") => row is null ? fallback : Value(row, key);
@@ -109,20 +114,20 @@ internal static class NetworkActions
             Initial = Initial("autostart", "1")
         });
 
-        var title = row is null
+        var title = name is null
             ? Loc.T(type switch { "bond" => "NodeNetwork_AddBond", "vlan" => "NodeNetwork_AddVlan", _ => "NodeNetwork_AddBridge" })
-            : Loc.T("NodeNetwork_EditTitle", row["iface"]);
+            : Loc.T("NodeNetwork_EditTitle", name);
 
         return SubmitAsync(owner, title, fields, input =>
         {
             // 서버는 이 값이 오기만 하면(0 이어도) VLAN 인식을 켠다 — 끈 것은 빈 값으로 두어 빼거나 지운다
             var values = input.ToDictionary(kv => kv.Key, kv => kv is { Key: "bridge_vlan_aware", Value: "0" } ? "" : kv.Value);
-            var form = row is null ? NonEmpty(values) : UpdateForm(values);
+            var form = name is null ? NonEmpty(values) : UpdateForm(values);
             form["type"] = type;
-            return row is null
+            return name is null
                 ? api.Nodes.CreateInterfaceAsync(node, form)
-                : api.Nodes.UpdateInterfaceAsync(node, row["iface"], form);
-        }, row is null ? "NodeNetwork_Added" : "NodeNetwork_Updated", titleIsKey: false, validate: Validate);
+                : api.Nodes.UpdateInterfaceAsync(node, name, form);
+        }, name is null ? "NodeNetwork_Added" : "NodeNetwork_Updated", titleIsKey: false, validate: Validate);
     }
 
     /// <summary>주소 칸(IPv4·IPv6 CIDR·게이트웨이)과 VLAN 번호를 미리 검사한다.</summary>

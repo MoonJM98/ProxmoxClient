@@ -2,6 +2,9 @@ using ProxmoxClient.Core.Api;
 
 namespace ProxmoxClient.Presentation.Shared;
 
+/// <summary>서버 작업이 실패로 끝났다 — 작업을 지켜보는 앱(Avalonia)은 그 까닭을 이미 알렸다.</summary>
+public sealed class TaskFailedException(string status) : InvalidOperationException(status);
+
 /// <summary>입력 값·서버 작업 도우미 — 두 앱의 ActionHelpers 가운데 대화상자와 무관한 부분.</summary>
 public static class FormHelpers
 {
@@ -15,7 +18,7 @@ public static class FormHelpers
         if (task.Status.StartsWith(Warnings, StringComparison.OrdinalIgnoreCase))
             return UiText.T("Task_DoneWithWarnings", UiText.T(doneKey), task.Status[Warnings.Length..].Trim());
 
-        throw new InvalidOperationException(task.Status);
+        throw new TaskFailedException(task.Status);
     }
 
     /// <summary>확인하려고 한 번 더 적는 칸(대상 이름·비밀번호 다시)의 키.</summary>

@@ -162,4 +162,7 @@
   <data name="Gs_MonitorHistory" xml:space="preserve">
     <value>위·아래 화살표로 이전 명령을 불러옵니다.</value>
   </data>
+  <data name="HwEd_StorageUnread" xml:space="preserve">
+    <value>저장소 '{0}'의 목록을 읽지 못했습니다: {1}</value>
+  </data>
 </root>

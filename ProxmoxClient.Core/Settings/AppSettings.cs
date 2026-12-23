@@ -16,10 +16,13 @@ public enum ByteDisplayUnit
 /// <summary>앱 전역 설정 — 불변 record, 외부 입력은 항상 <see cref="Normalize" /> 를 거친다.</summary>
 public sealed record AppSettings
 {
-    public const int MinRefreshIntervalSeconds = 1;
     public const int MaxRefreshIntervalSeconds = 60;
 
-    /// <summary>저장한 설정이 없을 때의 간격 — 휴대폰은 데이터·배터리를 아끼려고 앱 시작 때 늘린다.</summary>
+    /// <summary>고를 수 있는 가장 짧은 간격 — 휴대폰은 데이터·배터리를 아끼려고 앱 시작 때 늘린다.</summary>
+    public static int MinRefreshIntervalSeconds { get; set; } = 1;
+
+    /// <summary>저장한 설정이 없을 때의 간격.</summary>
+    /// <inheritdoc cref="MinRefreshIntervalSeconds" />
     public static int DefaultRefreshIntervalSeconds { get; set; } = 1;
 
     /// <summary>시스템 언어를 따르는 값.</summary>
@@ -76,8 +79,10 @@ public sealed record AppSettings
     {
         return this with
         {
-            RefreshIntervalSeconds =
-            Math.Clamp(RefreshIntervalSeconds, MinRefreshIntervalSeconds, MaxRefreshIntervalSeconds),
+            // 너무 짧으면 기본값 — 예전 휴대폰 앱은 쓰지도 않는 1초를 저장해 두었다
+            RefreshIntervalSeconds = RefreshIntervalSeconds < MinRefreshIntervalSeconds
+                ? DefaultRefreshIntervalSeconds
+                : Math.Min(RefreshIntervalSeconds, MaxRefreshIntervalSeconds),
             ByteUnit = Enum.IsDefined(ByteUnit) ? ByteUnit : ByteDisplayUnit.Auto,
             Language = string.IsNullOrWhiteSpace(Language) ? AutoLanguage : Language.Trim(),
             GuestSortColumn = GuestSortColumn ?? string.Empty,

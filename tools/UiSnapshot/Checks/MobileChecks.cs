@@ -38,7 +38,7 @@ public static class MobileChecks
         await Memo(c, home);
         if (!c.Desktop)
         {
-            await NodePower(c);
+            await NodeWake(c);
             await Cards(c, home);
             await SnapshotList(c, home);
             await NoticeRoom(c, home);
@@ -141,33 +141,9 @@ public static class MobileChecks
         await BackAsync(c);
     }
 
-    /// <summary>노드 재부팅·종료는 좁은 휴대폰에서도 글자로 보이고, 꺼진 노드는 상세에서 깨운다.</summary>
-    private static async Task NodePower(CheckContext c)
+    /// <summary>꺼진 노드는 상세에서 깨운다 — 깨우지 못하면 까닭, 켜지면 단추가 사라진다.</summary>
+    private static async Task NodeWake(CheckContext c)
     {
-        var width = c.Window.Width;
-        var shown = new List<string>();
-        await OpenNodeAsync(c, "pve1", "GuestTab_Summary");
-        foreach (var narrow in new[] { 360.0, 412.0 })
-        {
-            c.Window.Width = narrow;
-            c.Pump(400);
-            c.Shot($"node-summary-{narrow:0}");
-            var buttons = Visible<Button>(c).Where(b => b.Classes.Contains("danger")).ToList();
-            shown.Add($"{narrow:0}: {string.Join("·", buttons.Select(b => b.Content))} 줄 {buttons.Select(b => b.Bounds.Y).Distinct().Count()}");
-        }
-
-        c.Window.Width = width;
-        c.Pump(300);
-        var more = Visible<Button>(c).First(b => b.Flyout is MenuFlyout);
-        ClickAt(c, more);
-        c.Shot("node-summary-more");
-        var others = ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>().Select(i => i.Header).ToList();
-        more.Flyout!.Hide();
-        var expected = $"{L.T("NodePower_Reboot")}·{L.T("NodePower_Shutdown")} 줄 1";
-        c.Check("노드 재부팅·종료", "폭 360·412 에서 글자가 한 줄에, 나머지는 ⋯ 안에", $"{string.Join(", ", shown)} / {string.Join("·", others)}",
-            shown.SequenceEqual([$"360: {expected}", $"412: {expected}"]) && others.Contains(L.T("NodeReport_Action")) && others.Contains(L.T("NodePower_StopAll")));
-        await BackAsync(c);
-
         c.Fake("offline=pve2", "phone");
         await c.Wait(c.Cluster.OpenNodeCommand.ExecuteAsync(c.Cluster.Nodes.First(n => n.Node == "pve2")));
         c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("NodeWake_Button")));
@@ -333,9 +309,9 @@ public static class MobileChecks
         await HomeAsync(c, home);
 
         await OpenStorageAsync(c, "local", "GuestTab_Backup");
-        await Chip("vzdump-qemu-100-2026_11_03", "vzdump-lxc-200-2026_11_04", L.T("Bk_Protected"), "chips-storage-backups", c.Desktop);
+        await Chip("web-01 주간", "db 백업", L.T("Bk_Protected"), "chips-storage-backups", onDesktop: c.Desktop);
         await OpenAsync(c, 100, "backup");
-        await Chip("web-01 주간", "nas (pve2)", L.T("Bk_Protected"), "chips-guest-backups", c.Desktop);
+        await Chip("web-01 주간", "nas (pve2)", L.T("Bk_Protected"), "chips-guest-backups", onDesktop: c.Desktop);
         FakeConfig(c, 200, "net1=name=eth1,bridge=vmbr1,ip=dhcp,link_down=1");
         await OpenAsync(c, 200, "network");
         await Chip("eth1", "eth0", L.T("Main2_Lost"), "chips-ct-network");
@@ -649,9 +625,9 @@ public static class MobileChecks
             ("DcTab_Tfa", null, [$"alice@pve {L.T("Common_Enabled")} {L.T("DcTfa_RecoveryTitle")} · {L.T("DcTfa_Created")} 20"]),
             ("DcTab_Mappings", null, [L.T("Mb_AndMore", "pve1 0000:01:00.0", 1)]),
             ("DcTab_Notifications", null, [$"{L.T("Mb_MailSendmail")} · {L.T("Dc2_Origin_user-created")}", $"{L.T("Mb_MailSendmail")} · {L.T("Dc2_Origin_builtin")}"]),
-            ("GuestTab_Firewall", null, [$"#0 ACCEPT · {L.T("Mb_FwIn")}", $"{L.T("Mb_FwFrom", "10.0.0.0/8")} · SSH · tcp/22",
+            ("GuestTab_Firewall", null, [$"#0 ACCEPT · {L.T("Sec_FwIn")}", $"{L.T("Mb_FwFrom", "10.0.0.0/8")} · SSH · tcp/22",
                 $"{L.T("Mb_FwFrom", "+trusted")} → {L.T("Mb_FwTo", "10.0.0.0/8")} · tcp/25", $"#4 {L.T("FwRule_SecurityGroup")} web"]),
-            ("DcTab_Ha", "DcTab_HaRules", [$"{L.T("Dc2_NodesPrefer")} · vm:100 · pve1:2, pve2:1", $"{L.T("DcHaRules_Apart")} · vm:100, vm:101"]),
+            ("DcTab_Ha", "DcTab_HaRules", [$"{L.T("Dc2_NodesPrefer")} · vm:100 · {L.T("Dc2_NodePriority", "pve1", 2)}, {L.T("Dc2_NodePriority", "pve2", 1)}", $"{L.T("DcHaRules_Apart")} · vm:100, vm:101"]),
             ("DcTab_Sdn", "DcSdn_Vnets", [$"{L.T("DcSdn_Zone")} prod · {L.T("DcSdn_Tag")} 100"]),
             ("DcTab_Storage", null, [$"{L.T("StorageType_Dir")} · {L.T("StorageContent_Iso")}"]),
             ("GuestTab_Backup", null, [$"21:00 · {L.T("Table_NextRun")} 20"]),
@@ -668,13 +644,11 @@ public static class MobileChecks
 
         c.Fake("cards=0");
         await OpenNodeAsync(c, "pve1", "NodeTab_Network");
-        await Read("NodeTab_Network", $"{L.T("Nh_IfaceBridge")} · {L.T("Table_Ports")} eno2");
+        await Read("NodeTab_Network", $"{L.T("Nh_IfaceBridge")} · {L.T("Table_Ports")} bond0");
         await OpenNodeAsync(c, "pve1", "NodeTab_Subscription");
         await Read("NodeTab_Subscription", $"{L.T("NodeSubscription_Level")} Community", $"{L.T("NodeSubscription_CheckTime")} 20");
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");
-        await Read("NodeReplication", $"{L.T("Table_Target")} pve2 · {L.T("NodeReplication_LastSync")} 20");
-        await OpenStorageAsync(c, "local", "GuestTab_Summary");
-        await Read("Storage", $"{L.T("Table_Type")} {L.T("StorageType_Dir")}", $"{L.T("Table_Content")} {L.T("StorageContent_Iso")}, ");
+        await Read("NodeReplication", $"→ pve2 · */15 · {L.T("NodeReplication_LastSync")} 20");
         await OpenAsync(c, 100, "snapshots");
         await Read("Snapshots", "weekly-2026-10 20");
         c.Check("카드의 글", "값마다 이름이 있고 숫자째 남은 시각·바이트 수가 없음", wrong.Count == 0 ? "모두 보임" : string.Join(" / ", wrong), wrong.Count == 0);

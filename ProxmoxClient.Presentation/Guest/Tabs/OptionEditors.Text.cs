@@ -219,17 +219,20 @@ internal static partial class OptionEditors
         };
     }
 
-    /// <summary>비밀번호 — 서버는 가린 값만 돌려주므로 빈 칸으로 열고, 비워 두면 삭제.</summary>
+    /// <summary>비밀번호 — 서버는 가린 값만 돌려주므로 빈 칸으로 열고, 비우면 그대로 둔다. 지우기는 따로 고른다.</summary>
     public static OptionEditor Password(string key, string labelKey)
     {
         return new OptionEditor
         {
-            Fields = (_, _) =>
-            [
-                new FormField { Key = "password", LabelKey = labelKey, Kind = FormFieldKind.Password,
-                    Hint = UiText.T("CloudInit_PasswordHint") }
-            ],
-            Build = (values, _) => One(key, values.TryGetValue("password", out var p) ? p : string.Empty)
+            Fields = (raw, _) =>
+            {
+                var password = new FormField { Key = "password", LabelKey = labelKey, Kind = FormFieldKind.Password,
+                    Hint = raw.Length > 0 ? UiText.T("StorageHint_KeepSecret") : null, VisibleWhen = values => V(values, "clear") != "1" };
+                return raw.Length == 0 ? [password]
+                    : [password, new FormField { Key = "clear", LabelKey = "CloudInit_PasswordClear", Kind = FormFieldKind.Bool }];
+            },
+            Build = (values, raw) => One(key, V(values, "clear") == "1" ? string.Empty
+                : values.GetValueOrDefault("password") is { Length: > 0 } password ? password : raw)
         };
     }
 

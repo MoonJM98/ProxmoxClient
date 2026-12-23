@@ -20,6 +20,8 @@ public sealed class NodeSummaryTab : UserControl
     private readonly NodeStatusView _view = new();
     private readonly NoticeBar _repositories;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, Margin = new Thickness(0, 12, 0, 0) };
+    /// <summary>작업 결과 — 주기 조회의 <see cref="_status" /> 가 지우지 않게 따로 둔다.</summary>
+    private readonly TextBlock _actionStatus = new() { Classes = { "DialogStatus" }, Margin = new Thickness(0, 12, 0, 0) };
 
     /// <param name="openRepositories">APT 저장소 화면으로 옮긴다.</param>
     public NodeSummaryTab(ProxmoxApiClient api, string node, IReadOnlyList<TableAction> actions, Action openRepositories)
@@ -28,7 +30,7 @@ public sealed class NodeSummaryTab : UserControl
         _node = node;
 
         var actionPanel = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        ActionBar.Populate(actionPanel, actions, this, _status);
+        ActionBar.Populate(actionPanel, actions, this, _actionStatus);
 
         var show = new Button { Content = L.T("Nh_AptShowRepositories") };
         show.Click += (_, _) => openRepositories();
@@ -47,7 +49,7 @@ public sealed class NodeSummaryTab : UserControl
             Content = new StackPanel
             {
                 Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(16),
-                Children = { actionPanel, _repositories, _view, _status }
+                Children = { actionPanel, _repositories, _view, _actionStatus, _status }
             }
         };
     }

@@ -40,7 +40,7 @@ public sealed partial class ProxmoxApiClient
                 : NoAddressReason.Refused; // 막아 둔 명령 등은 서버의 말을 그대로 보인다
             return new GuestNetwork([], reason, ex.Message);
         }
-        catch (ProxmoxApiException ex)
+        catch (ProxmoxApiException ex) when (ex.StatusCode != 0) // 0 은 통신 실패
         {
             return new GuestNetwork([], NoAddressReason.Refused, ex.Message);
         }

@@ -22,6 +22,9 @@ public sealed record LogQuery
     public string? Program { get; init; }
 
     public bool Kernel { get; init; }
+
+    /// <summary>고를 수 있는 서비스 이름도 함께 — 아직 받지 못했을 때만.</summary>
+    public bool WithUnits { get; init; }
 }
 
 /// <summary>읽은 줄과 이어 읽을 자리.</summary>

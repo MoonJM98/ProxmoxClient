@@ -40,7 +40,7 @@ public static partial class NodeChecks
     }
 
     /// <summary>PC 는 메인 화면의 노드 탭, 휴대폰은 노드 화면.</summary>
-    private static async Task ShowNodeAsync(CheckContext c, string node)
+    internal static async Task ShowNodeAsync(CheckContext c, string node)
     {
         if (c.Main is { } main)
         {

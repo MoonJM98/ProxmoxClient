@@ -28,7 +28,7 @@ def _start(node, kind, vmid, apply, ms=1500):
 def stop_task(m, query, body):
     task = STATE.PENDING[m.group(2)]
     row = next(t for t in STATE.TASKS if t['upid'] == m.group(2))
-    row['status'] = task['exit'] = 'unexpected status'
+    row['status'] = task['exit'] = 'received interrupt'
     row['endtime'] = int(time.time())
     task.update(done=0, applied=True)  # 게스트에는 아무 일도 하지 않고 끝난다
     return None
@@ -42,31 +42,10 @@ def suspend(m, query, body):
     return _start(m.group(1), 'qmpause', guest['vmid'], lambda: guest.update(status='paused', qmp='paused'))
 
 
-@route('DELETE', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)')
-def destroy(m, query, body):
-    guest = _guest(m.group(3))
-    return _start(m.group(1), 'qmdestroy' if m.group(2) == 'qemu' else 'vzdestroy', guest['vmid'], lambda: STATE.GUESTS.remove(guest))
-
-
 @route('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/template')
 def template(m, query, body):
     _guest(m.group(3))['template'] = 1
     return None
-
-
-@route('POST', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/migrate')
-def migrate(m, query, body):
-    node, kind, vmid = m.groups()
-
-    def missing(*_):
-        raise STATE.PveError(500, f"Configuration file 'nodes/{node}/{kind}/{vmid}.conf' does not exist")
-
-    def move():
-        _guest(vmid)['node'] = body['target']
-        # 실서버처럼, 옮긴 뒤 옛 노드에 물으면 오류다
-        front('GET', f'/nodes/{node}/{kind}/{vmid}/.+')(missing)
-
-    return _start(node, 'qmigrate' if kind == 'qemu' else 'vzmigrate', vmid, move)
 
 
 @route('GET', r'/__fake/phone')

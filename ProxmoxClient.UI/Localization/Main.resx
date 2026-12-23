@@ -20,7 +20,7 @@
     <value>연결 끊김 · 마지막 갱신 {0}</value>
   </data>
   <data name="Main2_SearchHint" xml:space="preserve">
-    <value>검색 (Ctrl+F) · 지우기 (Esc)</value>
+    <value>검색 (Ctrl+F) · 지우기 (Esc)&#10;node:pve1 · tag:prod · pool:dev 처럼 적으면 그 노드·태그·풀만</value>
   </data>
   <data name="Main2_ClearSearch" xml:space="preserve">
     <value>검색 지우기</value>

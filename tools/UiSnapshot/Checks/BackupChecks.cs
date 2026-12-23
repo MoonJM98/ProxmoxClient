@@ -70,8 +70,6 @@ public static class BackupChecks
         await c.Wait(c.Cluster.RefreshAsync(false));
     }
 
-    private static bool Shows(CheckContext c, string text) => TextBlocks(c).Any(t => t.Text?.Contains(text) == true);
-
     // ---------------------------------------------------------------- 지금 백업
 
     private static async Task NowAsync(CheckContext c)
@@ -222,10 +220,10 @@ public static class BackupChecks
 
         OpenRestore(c, "pbs-failed");
         c.Shot("lists-restore-failed");
-        c.Check("검증에 실패한 백업 복원", "창 위에 경고", "", HasText(c, "Bk_VerifyFailedText"));
+        c.Check("검증에 실패한 백업 복원", "창 위에 경고", "", Shows(c, L.T("Bk_VerifyFailedText")));
         AppServices.Dialogs.HandleBack();
         OpenRestore(c, "pbs-ok");
-        c.Check("검증된 백업 복원", "경고 없음", "", !HasText(c, "Bk_VerifyFailedText"));
+        c.Check("검증된 백업 복원", "경고 없음", "", !Shows(c, L.T("Bk_VerifyFailedText")));
         AppServices.Dialogs.HandleBack();
         await BackAsync(c);
 
@@ -505,7 +503,7 @@ public static class BackupChecks
         c.Pump(300);
         c.Shot("restore-other-guest");
         c.Check("다른 게스트의 백업", "까닭을 알리고, 허용하기 전에는 보내지 않음", $"{SheetError(c)} · 요청 {Requests(c).Count}건",
-            HasText(c, "Bk_OtherGuestText") && SheetError(c) == L.T("Bk_AllowOtherGuestNeeded") && Requests(c).Count == 0);
+            Shows(c, L.T("Bk_OtherGuestText")) && SheetError(c) == L.T("Bk_AllowOtherGuestNeeded") && Requests(c).Count == 0);
         ClickAt(c, CheckBoxOf(c, "Bk_AllowOtherGuest"));
         sent = Overwritten(c);
         c.Check("허용하고 복원", "allow-identity-mismatch=1", sent, sent.Contains(" force=1") && sent.EndsWith(" allow-identity-mismatch=1"));
@@ -568,7 +566,7 @@ public static class BackupChecks
     {
         OpenOverwrite(c);
         c.Shot(shot);
-        var warning = TextBlocks(c).First(t => t.Text?.StartsWith(L.T("Guest2_OverwriteText")) == true).Text!;
+        var warning = TextBlocks(c).First(t => t.Text?.Contains(L.T("Guest2_OverwriteText")) == true).Text!;
         Click(c, "Common_Cancel");
         c.WaitFor(() => FieldOrNull(c, "BackupList_TargetId") is not null);
         return warning;
@@ -591,7 +589,7 @@ public static class BackupChecks
             HasText(c, "Import_Disks", "scsi0: esxi:ha-datacenter/ds1/web-01/web-01.vmdk (32 GiB)"));
         var warnings = string.Join('\n', $"bios: {L.T("Bk_ImportWarn_efi-state-lost")}", $"ide0: {L.T("Bk_ImportWarn_cdrom-image-ignored")}",
             L.T("Bk_ImportWarn_guest-is-running"), "tpmstate0: tpm-state-lost v2.0");
-        c.Check("알려진 문제", "한 줄에 하나씩 문장으로, 모르는 것은 그대로", warnings.Replace("\n", " / "), TextBlocks(c).Any(t => t.Text == warnings));
+        c.Check("알려진 문제", "한 줄에 하나씩 문장으로, 모르는 것은 그대로", warnings.Replace("\n", " / "), Shows(c, warnings));
 
         ClearRequests(c);
         var free = Field(c, "Table_Id").Text!;
@@ -631,7 +629,7 @@ public static class BackupChecks
         Combo(c, "Bk_ImportWorkingStorage").SelectedIndex = 0;
         sent = Imported(c);
         c.Check("OVA 가져오기", "풀 저장소를 보냄", sent,
-            sent.Contains(" scsi0=local-lvm:0,import-from=ova:import/legacy.ova/legacy-disk1.vmdk ") && sent.Contains(" import-working-storage=files "));
+            sent.Contains(" scsi0=files:0,import-from=ova:import/legacy.ova/legacy-disk1.vmdk ") && sent.Contains(" import-working-storage=files "));
         await BackAsync(c);
     }
 

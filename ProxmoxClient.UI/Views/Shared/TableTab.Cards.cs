@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
@@ -24,12 +25,16 @@ public sealed partial class TableTab
     private RefreshContainer CreateCards()
     {
         var list = new ListBox { ItemsSource = _cards, ItemTemplate = CardTemplate(), Classes = { "cards" } };
+        var held = false; // 길게 누른 손가락을 떼도 줄이 골라진다 — 그때는 열지 않는다(RowMenu 와 같다)
+        list.AddHandler(PointerPressedEvent, (_, _) => held = false, RoutingStrategies.Tunnel);
         // 카드를 누르면 바로 상세 시트(고른 상태는 남기지 않는다 — 다시 눌러도 열리게)
         list.SelectionChanged += (_, _) =>
         {
             if (list.SelectedItem is not TableRow row) return;
 
             list.SelectedItem = null;
+            if (held) return;
+
             if (TapOpens && CanActivate(row)) Activate(row);
             else _ = ShowDetailAsync(row);
         };
@@ -38,7 +43,7 @@ public sealed partial class TableTab
         {
             if ((e.Source as Control)?.DataContext is not TableRow row) return;
 
-            e.Handled = true;
+            e.Handled = held = true;
             _ = ShowDetailAsync(row);
         };
         var pull = new RefreshContainer { Content = list };

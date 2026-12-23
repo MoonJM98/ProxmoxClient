@@ -43,8 +43,7 @@ def resources(m, query, body):
 
 @route('GET', r'/nodes/pve1/qemu/101/config')
 def config_with_note(m, query, body):
-    return dict(name='db-01', ostype='l26', cores='8', memory='16384', scsi0='local-lvm:vm-101-disk-0,size=100G',
-                net0='virtio=BC:24:11:AA:BB:DD,bridge=vmbr0', description='운영 DB — 밤 2시에 백업\n담당: 인프라팀', digest='ghi')
+    return dict(answer('GET', m.string, query, body), description='운영 DB — 밤 2시에 백업\n담당: 인프라팀')
 
 
 @route('GET', r'/nodes/pve3/rrddata')
@@ -75,6 +74,7 @@ def stop_task(m, query, body):
 
 @route('POST', r'/nodes/(\w+)/(qemu|lxc)/(\d+)/status/stop')
 def stop_guest(m, query, body):
+    time.sleep(int(STATE.STATE_FLAGS.get('stop_answer_ms', '0')) / 1000)
     guest = next(g for g in STATE.GUESTS if g['vmid'] == int(m[3]))
     kind = 'qmstop' if m[2] == 'qemu' else 'vzstop'
     upid = STATE.upid(m[1], kind, m[3])

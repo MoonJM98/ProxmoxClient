@@ -339,6 +339,7 @@ public sealed partial class ProfilesViewModel
         LoginPassword = string.Empty;
         Status = string.Empty;
         await AppServices.Navigator.PushAsync(new ClusterViewModel(session));
+        await TerminalRestore.OfferAsync(session); // 태블릿에서 앱이 죽어 끊긴 터미널
         return true;
     }
 

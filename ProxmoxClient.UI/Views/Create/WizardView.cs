@@ -10,6 +10,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Datacenter;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
@@ -388,6 +389,6 @@ internal sealed class WizardView : UserControl
         if (AppServices.Navigator.CurrentPage != _host) return;
 
         await AppServices.Navigator.PopAsync();
-        if (AppServices.Navigator.CurrentPage != _host) await CreateModule.OpenGuestAsync(_session, _created!);
+        if (AppServices.Navigator.CurrentPage != _host) ResourceOpener.Open(_session, _created!, "summary"); // 이어서 켜고 콘솔에서 설치한다
     }
 }

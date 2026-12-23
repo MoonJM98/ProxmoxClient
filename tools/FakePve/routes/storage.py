@@ -205,8 +205,3 @@ def file_restore_list(m, query, body):
         rows.append(dict(text=name + ('/' if kind == 'd' else ''), filepath=_b64(path), type=kind,
                          leaf=1 if kind == 'f' else 0, size=size, mtime=NOW - 3600))
     return rows
-
-
-@front('GET', r'/cluster/nextid')
-def next_vmid(m, query, body):
-    return 105

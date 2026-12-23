@@ -35,6 +35,16 @@ public sealed class FormTests
     }
 
     [Fact]
+    public void OrderCountsOnlyWhereItMatters()
+    {
+        FormField[] Lists(bool ordered) =>
+            [new() { Key = "boot", LabelKey = "Boot", Kind = FormFieldKind.MultiChoice, IsOrdered = ordered, Initial = "scsi0,net0" }];
+        var moved = new Dictionary<string, string> { ["boot"] = "net0,scsi0" };
+        Assert.Equal(["Boot: scsi0, net0 → net0, scsi0"], FormChanges.Lines(Lists(ordered: true), moved, changedOnly: true));
+        Assert.Empty(FormChanges.Lines(Lists(ordered: false), moved, changedOnly: true));
+    }
+
+    [Fact]
     public void EveryFilledField()
     {
         var lines = FormChanges.Lines(Fields, Values(("on", "1")), changedOnly: false);

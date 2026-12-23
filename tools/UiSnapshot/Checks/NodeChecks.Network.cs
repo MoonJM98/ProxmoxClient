@@ -59,8 +59,9 @@ public static partial class NodeChecks
         if (!c.Desktop)
         {
             var cards = new[] { "bond0", "vmbr0", "vmbr2" }.Select(name => CardText(c, name)).ToList();
+            var ports = L.T("Table_Ports");
             c.Check("네트워크 카드", "유형·주소·포트", string.Join(" / ", cards),
-                cards[0].EndsWith($"{L.T("Nh_IfaceBond")} · 802.3ad · eno2 eno3") && cards[1].EndsWith($"{L.T("Nh_IfaceBridge")} · 192.168.10.11/24 · fd00:10::11/64 · eno1")
+                cards[0].EndsWith($"{L.T("Nh_IfaceBond")} · 802.3ad · {ports} eno2 eno3") && cards[1].EndsWith($"{L.T("Nh_IfaceBridge")} · 192.168.10.11/24 · fd00:10::11/64 · {ports} eno1")
                 && cards[2].EndsWith($"{L.T("Nh_IfaceBridge")} · fd00:20::11/64"));
             return;
         }
@@ -70,7 +71,7 @@ public static partial class NodeChecks
         [
             $"bond0 | {L.T("Nh_IfaceBond")} · 802.3ad | ✓ | ✓ |  |  | eno2 eno3 |  |  | ",
             $"vmbr0 | {L.T("Nh_IfaceBridge")} | ✓ | ✓ | 192.168.10.11/24 + fd00:10::11/64 | 192.168.10.1 + fd00:10::1 | eno1 |  |  | 관리망",
-            $"vmbr1 | {L.T("Nh_IfaceBridge")} | ✓ | ✓ |  |  | bond0 | {aware} | 9000 | ",
+            $"vmbr1 | {L.T("Nh_IfaceBridge")} | – | ✓ |  |  | bond0 | {aware} | 9000 | ",
             $"vmbr2 | {L.T("Nh_IfaceBridge")} | ✓ | ✓ | fd00:20::11/64 |  |  | {aware} · 10 20 30 |  | 저장소망 — IPv6 만",
             "vmbr0.40 | VLAN | ✓ | ✓ | 10.40.0.11/24 |  |  | 40 · vmbr0 |  | 백업망"
         ]));

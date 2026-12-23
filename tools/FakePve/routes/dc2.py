@@ -13,6 +13,8 @@
 #   node_off=pve2            그 노드에 물을 수 없다(PCI 장치 목록)
 #   pools=1                  클러스터 목록의 게스트에 풀 이름이 붙고, 풀도 한 줄씩 온다
 #   node_level=pve1:b        그 노드의 구독 수준(c·b·s·p)
+#   cluster_status_fail=1    클러스터 상태(이름·쿼럼)를 읽을 수 없다
+#   pbs_storage=off          백업 서버 저장소를 꺼 둔다(hidden 이면 볼 권한이 없다)
 import datetime
 import io
 import re
@@ -30,7 +32,7 @@ def _join_repeated(handle):
     def run(self):
         if 'x-www-form-urlencoded' in self.headers.get('Content-Type', ''):
             raw = self.rfile.read(int(self.headers.get('Content-Length', 0))).decode()
-            joined = urllib.parse.urlencode({k: '\n'.join(v) for k, v in urllib.parse.parse_qs(raw).items()}).encode()
+            joined = urllib.parse.urlencode({k: '\n'.join(v) for k, v in urllib.parse.parse_qs(raw, keep_blank_values=True).items()}).encode()
             self.rfile = io.BytesIO(joined)
             del self.headers['Content-Length']
             self.headers['Content-Length'] = str(len(joined))
@@ -96,7 +98,7 @@ def _change(row, body, separator=','):
 
 # ---------------------------------------------------------------- HA
 _RESOURCES = [
-    dict(sid='vm:100', type='vm', state='started', max_restart=1, max_relocate=1, comment='웹 서버'),
+    dict(sid='vm:100', type='vm', comment='웹 서버'),  # 기본값 그대로면 서버는 그 칸을 보내지 않는다
     dict(sid='ct:200', type='ct', state='started', max_restart=2, max_relocate=1, comment='DNS'),
     dict(sid='vm:101', type='vm', state='stopped', max_restart=1, max_relocate=1, comment='DB (점검 중)'),
 ]
@@ -194,9 +196,10 @@ def ha_status(m, query, body):
 
     def service(row):
         broken = row['sid'].split(':')[1] == FLAGS.get('ha_error')
-        state = 'error' if broken else 'freeze' if armed == 'disarmed' else row['state']
+        asked = row.get('state', 'started')
+        state = 'error' if broken else 'freeze' if armed == 'disarmed' else asked
         return dict(id='service:' + row['sid'], sid=row['sid'], type='service', node=_node_of(row['sid']), state=state,
-                    crm_state=state, request_state=row['state'], status=f"{row['sid']} ({_node_of(row['sid'])}, {state})")
+                    crm_state=state, request_state=asked, status=f"{row['sid']} ({_node_of(row['sid'])}, {state})")
 
     # 서버가 순서를 정해 주지는 않는다 — 화면이 정한다
     rows = [lrm('pve2', 'idle'), *(service(r) for r in _RESOURCES),
@@ -278,7 +281,8 @@ _JOBS = [
     {'id': 'backup-db-daily', 'type': 'vzdump', 'enabled': 1, 'schedule': '21:00', 'storage': 'nas', 'node': 'pve1',
      'vmid': '101,999', 'mode': 'snapshot', 'compress': 'zstd', 'comment': 'Database, daily'},
     {'id': 'backup-prod-pool', 'type': 'vzdump', 'enabled': 0, 'schedule': 'mon..fri 23:30', 'storage': 'pbs-main',
-     'pool': 'prod', 'mode': 'stop', 'prune-backups': {'keep-all': 1}},
+     'pool': 'prod', 'mode': 'stop', 'prune-backups': {'keep-all': 1}, 'pbs-change-detection-mode': 'metadata',
+     'notification-mode': 'notification-system', 'mailto': 'ops@example.com'},
 ]
 _JOB_FIELDS = ('all bwlimit comment compress delete enabled exclude exclude-path fleecing id ionice lockwait mailnotification '
                'mailto mode node notes-template notification-mode pbs-change-detection-mode performance pigz pool protected '
@@ -589,6 +593,9 @@ def host_pci(m, query, body):
     if FLAGS.get('node_off') == m.group(1):
         raise STATE.PveError(595, 'No route to host')
     rows = answer('GET', m.string, query, body)
+    if query.get('pci-class-blacklist') == '':  # 보통은 05·06·0b(메모리·브리지·보조 프로세서)를 뺀다
+        rows = [*rows, dict(id='0000:3d:00.0', vendor='8086', device='37c8', vendor_name='Intel Corporation',
+                            device_name='C62x Chipset QuickAssist Technology', iommugroup=31, **{'class': '0x0b4000'})]
     return [dict(r, vendor='0x' + r['vendor'].removeprefix('0x'), device='0x' + r['device'].removeprefix('0x'),
                  subsystem_vendor='0x1462', subsystem_device='0x8c96') for r in rows] + \
         [dict(id='0000:41:00.0', vendor='0x10de', device='0x2235', vendor_name='NVIDIA Corporation', device_name='GA102GL [A40]',
@@ -629,44 +636,6 @@ def mapping_delete(m, query, body):
 
 
 # ---------------------------------------------------------------- 복제 작업·ACME 플러그인·CPU 모델
-_REPLICATION = [
-    {'id': '100-0', 'guest': '100', 'jobnum': 0, 'type': 'local', 'source': 'pve1', 'target': 'pve2', 'schedule': '*/15',
-     'comment': 'web-01 standby'},
-    {'id': '101-0', 'guest': '101', 'jobnum': 0, 'type': 'local', 'source': 'pve1', 'target': 'pve2', 'schedule': '*/30',
-     'disable': 1, 'rate': '50'},
-]
-
-
-def _check_replication(body, names):
-    _only(body, 'comment disable rate schedule skip-freeze-fs source ' + names)
-    if 'schedule' in body:
-        _runs(body['schedule'], 1)
-
-
-@route('GET', r'/cluster/replication')
-def replication(m, query, body):
-    return _REPLICATION
-
-
-@route('POST', r'/cluster/replication')
-def replication_add(m, query, body):
-    _check_replication(body, 'id type target')
-    _REPLICATION.append(dict(body, guest=body['id'].split('-')[0], jobnum=int(body['id'].split('-')[1])))
-
-
-@route('GET', r'/cluster/replication/([^/]+)')
-def replication_job(m, query, body):
-    return dict(_find(_REPLICATION, 'id', m.group(1), 'replication job'), digest=_digest('replication'))
-
-
-@route('PUT', r'/cluster/replication/([^/]+)')
-def replication_update(m, query, body):
-    _check_replication(body, 'delete digest')
-    row = _find(_REPLICATION, 'id', m.group(1), 'replication job')
-    _write('replication', body)
-    _change(row, body)
-
-
 _PLUGINS = [
     {'plugin': 'cf-dns', 'type': 'dns', 'api': 'cf', 'validation-delay': 30, 'nodes': 'pve1', 'data': 'Q0ZfVG9rZW49dGVzdA=='},
     {'plugin': 'standalone', 'type': 'standalone', 'disable': 1},
@@ -778,15 +747,6 @@ def _bulk_task(node, kind):
     return upid
 
 
-_NODE_BULK = {'startall': 'force', 'stopall': 'timeout force-stop', 'suspendall': '', 'migrateall': 'target with-local-disks maxworkers'}
-
-
-@route('POST', r'/nodes/([^/]+)/(startall|stopall|suspendall|migrateall)')
-def bulk_on_node(m, query, body):
-    _only(body, 'vms ' + _NODE_BULK[m.group(2)], {'max-workers': (9, 1)})
-    return _bulk_task(m.group(1), m.group(2))
-
-
 _CLUSTER_BULK = {'start': 'timeout', 'shutdown': 'timeout force-stop', 'suspend': 'to-disk statestorage',
                  'migrate': 'target online with-local-disks'}
 
@@ -826,6 +786,8 @@ def _member(name):
 
 @route('GET', r'/cluster/status')
 def cluster_status(m, query, body):
+    if FLAGS.get('cluster_status_fail') == '1':
+        raise STATE.PveError(403, 'Permission check failed (/, Sys.Audit)\n')
     rows = answer('GET', m.string, query, body)
     return [dict(row, **{'cluster-id': '8d3c1f0a6b2e4c5d'}) if row['type'] == 'cluster' and _version() >= (9, 2) else row for row in rows]
 

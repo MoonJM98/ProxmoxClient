@@ -51,7 +51,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     public string KindText => Guest.Kind == ResourceKind.Qemu ? L.T("Guest_KindVm") : L.T("Guest_KindCt");
 
-    public bool IsQemu => Guest.Kind == ResourceKind.Qemu;
 
     public UsageBar DiskBar => UsageBar.Of(Guest.DiskBytes, Guest.MaxDiskBytes, UsageBar.KnowsDisk(Guest.Kind, Guest.IsRunning));
 
@@ -76,8 +75,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     /// <summary>이 게스트에 진행 중인 작업이 있다 — 전원 단추 자리에 진행 상황을 보인다.</summary>
     public bool IsTaskRunning => Guest.RunningTask is not null;
 
-    public bool CanCreateSnapshot => !IsTaskRunning && CanSnapshot;
-
     public bool CanForceStop => GuestTasks.CanForceStop(Guest.RunningTask) && Session.Permissions.CanPowerMgmt;
 
     public bool CanOpenTaskLog => Guest.RunningTask is { Upid.Length: > 0 };
@@ -97,7 +94,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
                 break;
             case nameof(PveResource.RunningTask):
                 OnPropertyChanged(nameof(IsTaskRunning));
-                OnPropertyChanged(nameof(CanCreateSnapshot));
                 OnPropertyChanged(nameof(CanForceStop));
                 OnPropertyChanged(nameof(CanOpenTaskLog));
                 OnPropertyChanged(nameof(CanTakeSnapshot));
@@ -182,6 +178,14 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     /// <summary>주소를 읽는 중이거나 없는 까닭(멈춘 게스트는 당연하므로 비운다).</summary>
     [ObservableProperty] public partial string AddressHint { get; private set; } = string.Empty;
 
+    /// <summary>에이전트가 꺼져 있어 주소를 모른다 — 그 자리에서 켤 수 있다.</summary>
+    [ObservableProperty] public partial bool CanTurnAgentOn { get; private set; }
+
+    /// <summary>마지막 백업 — 읽기 전에도 자리를 잡아 둬 아래 전원 단추가 밀리지 않게 한다.</summary>
+    [ObservableProperty] public partial string LastBackup { get; private set; } = "…";
+
+    [ObservableProperty] public partial bool IsBackupStale { get; private set; }
+
     /// <summary>메모 — 길면 앞부분만 보이고 눌러서 편다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNote))]
@@ -197,11 +201,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     public ObservableCollection<PveSnapshot> Snapshots { get; } = [];
 
     [ObservableProperty] public partial bool HasNoSnapshots { get; private set; }
-
-    /// <summary>디스크나 장치가 스냅숏을 지원한다(못 읽었으면 막지 않는다).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCreateSnapshot))]
-    public partial bool CanSnapshot { get; private set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMoreSnapshots))]
@@ -298,6 +297,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             if (result.Length > LongResult) await AppServices.Dialogs.AlertAsync(L.T(action.LabelKey), result);
             else if (result.Length > 0) AppServices.Dialogs.Toast(result);
         }
+        catch (Exception ex) when (IsReported(ex))
+        {
+        }
         catch (Exception ex)
         {
             await AppServices.Dialogs.AlertAsync(L.T(action.LabelKey), ErrorText.Describe(ex));
@@ -369,7 +371,22 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     private async Task LoadDetailsAsync()
     {
         LoadAddresses();
+        _ = LoadBackupAsync(); // 저장소를 모두 훑는다 — 나머지를 기다리게 하지 않는다
         await Task.WhenAll(LoadSnapshotsAsync(), LoadConfigAsync());
+    }
+
+    private async Task LoadBackupAsync()
+    {
+        try
+        {
+            var backups = await BackupList.FindAsync(Session.Api, Guest);
+            (LastBackup, IsBackupStale) = (backups.ShortText, backups.IsStale);
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[상세] {Guest.VmId} 백업 조회 실패: {ex.Message}");
+            LastBackup = L.T("Common_Unknown");
+        }
     }
 
     /// <summary>에이전트가 답하지 않으면 몇 초 걸린다 — 앞선 것이 도는 중이면 겹쳐 부르지 않는다.</summary>
@@ -387,6 +404,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         {
             // 멈춘 게스트에 지난 IP 가 남아 있으면 지금도 그 주소인 것처럼 보인다
             ShowAddresses([], string.Empty);
+            CanTurnAgentOn = false;
             return;
         }
 
@@ -395,6 +413,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         {
             var network = await Session.Api.GetGuestNetworkAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
             ShowAddresses(network.Addresses, network.Addresses.Count > 0 ? string.Empty : GuestNetworkView.Hint(network));
+            CanTurnAgentOn = network.Reason == NoAddressReason.AgentOff && Session.Permissions.CanConfigure;
         }
         catch (Exception ex) when (!Lifetime.IsCancellationRequested)
         {
@@ -444,6 +463,21 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         MoreAddressesText = null;
     }
 
+    [RelayCommand]
+    private async Task TurnAgentOn()
+    {
+        await EditOptionAsync("Gs_TurnAgentOn", "agent");
+        LoadAddresses();
+    }
+
+    private Task EditOptionAsync(string labelKey, string key)
+    {
+        return RunAction(new TableAction
+        {
+            LabelKey = labelKey, IconKey = "IconPencil", Run = (_, _) => GuestNavigator.EditOptionAsync(Session, Guest, key)
+        });
+    }
+
     private void ShowNote(string note)
     {
         if (note == _note) return; // 펼쳐 둔 것은 그대로 둔다
@@ -463,11 +497,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     [RelayCommand]
     private async Task EditNote()
     {
-        await RunAction(new TableAction
-        {
-            LabelKey = "Guest2_NotesEdit", IconKey = "IconPencil",
-            Run = (_, _) => GuestNavigator.EditOptionAsync(Session, Guest, "description")
-        });
+        await EditOptionAsync("Guest2_NotesEdit", "description");
         await LoadConfigAsync();
     }
 

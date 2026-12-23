@@ -330,9 +330,9 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     }
 
     /// <summary>연결 직전 — RDP 는 지금 화면 크기를 처음 해상도로(연결 뒤 바꾸면 게스트가 화면을 다시 그린다).</summary>
-    private void PrepareSession(IConsoleSession session)
+    private void PrepareSession(IConsoleSession session, ConsoleSettings settings)
     {
-        if (session is not Core.Rdp.ProxmoxRdpSession rdp || !_settings.RdpDynamicResolution) return;
+        if (session is not Core.Rdp.ProxmoxRdpSession rdp || !settings.RdpDynamicResolution) return;
 
         if (!_surface.IsArrangeValid) UpdateLayout(); // 창은 열리자마자 연결한다 — 아직 배치 전일 수 있다
         if (RdpSizeFor(_surface.Bounds.Size, _surface.RenderScaling) is { } size) rdp.InitialSize = size;

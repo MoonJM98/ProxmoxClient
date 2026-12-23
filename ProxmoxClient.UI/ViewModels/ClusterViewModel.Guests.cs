@@ -127,6 +127,15 @@ public sealed partial class ClusterViewModel
         GuestSummary = L.T("Cluster_GuestSummary", _allGuests.Count(g => g.IsRunning), _allGuests.Count(g => !g.IsTemplate));
     }
 
+    /// <summary>목록에 있는 같은 게스트. 막 만들어 아직 없으면 넣는다 — 다음 새로 고침이 그 객체를 이어 쓴다.</summary>
+    internal PveResource Listed(PveResource guest)
+    {
+        if (_allGuests.Find(g => g.Id == guest.Id) is { } listed) return listed;
+
+        _allGuests.Add(guest);
+        return guest;
+    }
+
     private void ApplyFilter()
     {
         var shown = Options.Apply(_allGuests.Where(g => GuestSearch.Matches(g, Filter) && GuestSearch.Matches(g, SearchText))).ToList();

@@ -644,4 +644,10 @@
   <data name="St_CephOutdated" xml:space="preserve">
     <value>OSD {0}개가 옛 버전으로 돌고 있습니다. 재시작하면 바뀝니다.</value>
   </data>
+  <data name="St_DiskReplica" xml:space="preserve">
+    <value>복제해 둔 사본입니다</value>
+  </data>
+  <data name="St_ReplicaHint" xml:space="preserve">
+    <value>{0} · {1} 은(는) {2} 노드에 있고, 이 디스크는 이 노드로 복제해 둔 사본입니다. 지우면 다음 복제에서 전체를 다시 보낼 때까지 장애에 대비한 사본이 없습니다.</value>
+  </data>
 </root>

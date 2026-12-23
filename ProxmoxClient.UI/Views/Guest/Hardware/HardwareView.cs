@@ -156,7 +156,7 @@ public sealed partial class HardwareView : UserControl
             LabelKey = labelKey, IconKey = iconKey, NeedsSelection = true,
             // 다시 읽는 사이에는 고른 줄이 이미 없을 수 있다
             AppliesTo = row => _rows.TryGetValue(row["_key"], out var item) && applies(item),
-            Run = (row, _) => DigestGuard.RunAsync(() => run(Row(row!)))
+            Run = (row, _) => run(Row(row!))
         };
     }
 

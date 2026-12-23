@@ -16,7 +16,7 @@ internal static partial class FirewallRules
     /// <summary>켜기·끄기 — 다른 칸은 보내지 않아 그대로 남는다.</summary>
     private static TableAction Switch(ProxmoxApiClient api, FirewallScope scope, bool on)
     {
-        return DigestGuard.Wrap(new TableAction
+        return new TableAction
         {
             LabelKey = on ? "Sec_TurnOn" : "Sec_TurnOff", IconKey = "IconPower", NeedsSelection = true, MenuKey = More,
             AppliesTo = row => Value(row, "enable") == "1" != on,
@@ -27,7 +27,7 @@ internal static partial class FirewallRules
                     new Dictionary<string, string> { ["enable"] = on ? "1" : "0" }, DigestGuard.Of(row));
                 return UiText.T(on ? "Sec_RuleOn" : "Sec_RuleOff");
             }
-        });
+        };
     }
 
     // ------------------------------------------------------------ 옮기기
@@ -60,7 +60,7 @@ internal static partial class FirewallRules
     /// <summary>옮기기 — moveto 는 '그 번호 규칙 앞'(옮기기 전 번호)이고, 규칙 개수를 주면 맨 아래다.</summary>
     private static TableAction Move(ProxmoxApiClient api, FirewallScope scope, string labelKey, string placeKey, Func<int, int> before)
     {
-        return DigestGuard.Wrap(new TableAction
+        return new TableAction
         {
             LabelKey = labelKey, IconKey = "IconArrowUp", NeedsSelection = true,
             Confirm = row => UiText.T("Sec_MoveConfirm", Pos(row!), Describe(row!), UiText.T(placeKey, before(Pos(row!)))),
@@ -71,7 +71,7 @@ internal static partial class FirewallRules
                     new Dictionary<string, string> { ["moveto"] = moveTo.ToString() }, DigestGuard.Of(row));
                 return UiText.T("FwRule_Moved", pos, moveTo > pos ? moveTo - 1 : moveTo);
             }
-        });
+        };
     }
 
     private static int Pos(IReadOnlyDictionary<string, string> row)
@@ -85,7 +85,7 @@ internal static partial class FirewallRules
         return string.Join(' ', new[]
         {
             IsGroup(row) ? UiText.T("FwRule_SecurityGroup") : string.Empty, Value(row, "action"), Value(row, "macro"), Value(row, "proto"),
-            Value(row, "dport")
+            Value(row, "dport"), Value(row, "icmp-type")
         }.Where(part => part.Length > 0));
     }
 

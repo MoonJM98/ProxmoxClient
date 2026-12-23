@@ -53,19 +53,19 @@ internal static partial class CtNetwork
             Columns, "Gs_CtNetHint",
         [
             new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, _) => DigestGuard.RunAsync(() => EditAsync(api, guest, null)) },
+                Run = (_, _) => EditAsync(api, guest, null) },
             new TableAction { LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, _) => DigestGuard.RunAsync(() => EditAsync(api, guest, row!["id"])) },
+                Run = (row, _) => EditAsync(api, guest, row!["id"]) },
             new TableAction
             {
                 LabelKey = "Hw_Remove", IconKey = "IconTrash", NeedsSelection = true,
                 Confirm = row => Loc.T("Hw_RemoveConfirm", row!["id"]),
-                Run = (row, _) => DigestGuard.RunAsync(async () =>
+                Run = async (row, _) =>
                 {
                     await api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
                         loaded.AddDigest(new Dictionary<string, string> { ["delete"] = row!["id"] }));
                     return Loc.T("Hw_Removed");
-                })
+                }
             }
         ], refreshEvery: GuestNavigator.RefreshEvery);
     }

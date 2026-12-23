@@ -173,10 +173,8 @@ internal static class DiskEditors
     public static async Task<HardwareEdit> ImportDiskAsync(HardwareContext ctx)
     {
         var targets = await ctx.StoragesAsync("images");
-        var images = new List<(string, string)>();
-        foreach (var storage in await ctx.StoragesAsync("import"))
-            images.AddRange((await ctx.Api.GetStorageContentAsync(ctx.Guest.Node, storage.Id, "import"))
-                .Where(f => f.Format is "qcow2" or "vmdk" or "raw").Select(f => (f.Volid, f.Volid)));
+        var (files, unread) = await ctx.FilesAsync("import");
+        var images = files.Where(f => f.Format is "qcow2" or "vmdk" or "raw").Select(f => (f.Volid, f.Volid)).ToList();
         var preferredBus = DiskOptions.PreferredBus(ctx);
         return new HardwareEdit
         {
@@ -186,7 +184,7 @@ internal static class DiskEditors
             [
                 SlotField(ctx, DiskBuses, $"{preferredBus}0"),
                 new FormField { Key = "source", LabelKey = "HwEd_ImportImage", Kind = FormFieldKind.Choice,
-                    Choices = images, Required = true, Hint = images.Count == 0 ? UiText.T("HwEd_NoImportImages") : null },
+                    Choices = images, Required = true, Hint = unread ?? (images.Count == 0 ? UiText.T("HwEd_NoImportImages") : null) },
                 StorageField("HwEd_TargetStorage", targets),
                 FormatField(targets),
                 .. DiskOptions.Fields(PropertyString.Empty, preferredBus, isCreate: true, ctx.Get("scsihw"))
@@ -211,7 +209,7 @@ internal static class DiskEditors
     /// </summary>
     public static async Task<HardwareEdit> CdromAsync(HardwareContext ctx, string? key)
     {
-        var isos = await ctx.IsoChoicesAsync();
+        var (isos, unread) = await ctx.FilesAsync("iso");
         var drive = key is null ? PropertyString.Empty : PropertyString.Parse(ctx.Get(key), "file");
         var file = drive.Get("file");
         var iso = file is "cdrom" or "none" ? string.Empty : file;
@@ -225,8 +223,8 @@ internal static class DiskEditors
         fields.Add(new FormField
         {
             Key = "iso", LabelKey = "DeviceTable_Iso", Kind = FormFieldKind.Choice, Required = true,
-            Choices = [.. isos, .. iso.Length > 0 && isos.All(i => i.Value != iso) ? [(iso, iso)] : Array.Empty<(string, string)>()],
-            Initial = iso, VisibleWhen = values => V(values, "media") == "iso"
+            Choices = [.. isos.Select(f => (f.Volid, f.Volid)), .. iso.Length > 0 && isos.All(f => f.Volid != iso) ? [(iso, iso)] : Array.Empty<(string, string)>()],
+            Hint = unread, Initial = iso, VisibleWhen = values => V(values, "media") == "iso"
         });
         return new HardwareEdit
         {

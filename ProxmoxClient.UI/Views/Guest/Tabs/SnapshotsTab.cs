@@ -71,7 +71,7 @@ public sealed class SnapshotsTab : UserControl
                 LabelKey = "Bk_CloneFromHere", IconKey = "IconCopy", NeedsSelection = true,
                 Run = async (row, _) =>
                 {
-                    await AppServices.Navigator.PushViewAsync(Loc.T("CloneWindow_01"), new CloneWindow(_api, _guest, row!["name"]));
+                    await AppServices.Navigator.PushViewAsync(Loc.T("CloneWindow_01"), new CloneWindow(_api, _guest, row!["_name"]));
                     return null;
                 }
             },
@@ -240,7 +240,7 @@ public sealed class SnapshotsTab : UserControl
         {
             var values = await FormDialog.SubmitAsync(Loc.T("Snapshot_RollbackTitle"),
             [
-                new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Section, Hint = warning },
+                new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Notice, Hint = warning },
                 new FormField
                 {
                     Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = _guest.IsRunning ? "1" : "0"

@@ -59,6 +59,7 @@ public static class MainChecks
             DatacenterSearch();
             Sizes();
             Connection();
+            DeleteFailed();
             Leave();
         }
         finally
@@ -254,9 +255,10 @@ public static class MainChecks
         ClickSplit("SettingsSplit");
         ClickMenu(L.T("GuestLife_Delete"));
         _c.WaitFor(() => Dialogs.IsDialogOpen);
-        var refused = Dialogs.Current?.Message;
-        Dialogs.Current?.ConfirmCommand.Execute(null);
-        _c.Check("켜진 게스트 삭제", "먼저 정지하라는 안내", refused ?? "없음", refused == L.T("GuestLife_StopFirst"));
+        var asked = Dialogs.Current?.Message;
+        Dialogs.TryCancelCurrent();
+        _c.Pump(200);
+        _c.Check("켜진 게스트 삭제", "끄고 지울지 물음", asked ?? "없음", asked == L.T("Guest2_StopAndDelete", 100, "web-01"));
 
         ClickRow(102);
         ClickSplit("SettingsSplit");
@@ -384,10 +386,24 @@ public static class MainChecks
         Press(Key.Escape);
         _c.Check("선택 해제", "Esc 로 풀림", $"{_main.SelectedGuests.Count}개", _main.SelectedGuests.Count == 0);
 
+        ClickRow(101);
+        ClickRow(102, RawInputModifiers.Control);
+        SetStatus("stopped");
+        var (start, stop) = (BulkButton("MainWindow_33").IsEffectivelyEnabled, BulkButton("MainWindow_35").IsEffectivelyEnabled);
+        SetStatus("running");
+        _c.Check("고른 채로 게스트가 꺼지면", "단추도 따라감 — 시작만", $"시작 {start} · 강제 정지 {stop}", start && !stop);
+        Press(Key.Escape);
+
         ClickRow(100);
         ClickRow(200, RawInputModifiers.Shift);
         _c.Check("Shift 로 여러 대", "100~200", string.Join(",", _main.SelectedGuests.Select(g => g.VmId)), _main.SelectedGuests.Count == 4);
         Press(Key.Escape);
+
+        void SetStatus(string status)
+        {
+            foreach (var vmid in new[] { 101, 102 }) _c.Fake($"vmid={vmid}&status={status}", "guest");
+            Reload();
+        }
     }
 
     // ---- 정렬
@@ -791,6 +807,28 @@ public static class MainChecks
         Reload();
     }
 
+    /// <summary>작업이 실패하면 알림 하나 — 같은 까닭을 창으로 또 보이지 않는다.</summary>
+    private static void DeleteFailed()
+    {
+        _c.Fake("vmid=102&status=stopped", "guest");
+        _c.Fake("guest_task_ms=300&guest_task_fail=qmdestroy");
+        Reload();
+        ClickRow(102);
+        _main.RunLifecycleCommand.Execute("GuestLife_Delete");
+        _c.WaitFor(() => Dialogs.IsSheetOpen);
+        _c.Pump(300);
+        Screen.Type(_c, Dialogs.Sheet!.GetVisualDescendants().OfType<TextBox>().Last(b => b.IsEffectivelyVisible), "win11-test");
+        Screen.Click(_c, "Common_Ok");
+        _c.WaitFor(() => Dialogs.Notices.Count > 0, 15000);
+        _c.Pump(800);
+        _c.Shot("main-delete-failed");
+        _c.Check("삭제 작업 실패", "남는 알림 하나, 창은 없음", $"알림 {Dialogs.Notices.Count} · 창 '{Dialogs.Current?.Message}'",
+            Dialogs.Notices.Count == 1 && Dialogs.Current is null && _main.Guests.Any(g => g.VmId == 102));
+        Dialogs.Notices.FirstOrDefault()?.CloseCommand.Execute(null);
+        _c.Fake("guest_task_ms=600&guest_task_fail=0");
+        Press(Key.Escape);
+    }
+
     private static void Leave()
     {
         // 앞에서 건 재부팅이 아직 돈다
@@ -821,12 +859,23 @@ public static class MainChecks
         _c.Check("처음 읽은 뒤", "스토리지 목록이 있고 '없음' 안내는 없음", $"{second.Storages.Count}개 · 안내 {empty}",
             second.Storages.Count > 0 && !empty);
 
+        // 전원 요청의 답을 기다리는 동안 떠난다 — 아직 작업은 아니지만 묻고, 끊긴 요청으로 앱이 죽지 않는다
+        Press(Key.D1, RawInputModifiers.Control);
+        _c.Fake("stop_answer_ms=2000");
+        var wasOn = second.Guests.First(g => g.VmId == 101).IsPoweredOn;
+        ClickRow(101);
+        second.PowerCommand.Execute(GuestPowerAction.Stop);
+        Confirm();
+        _c.Pump(300);
+        var tasks = _c.Session.Tasks.RunningCount;
         Click(TextButton("MainWindow_01"));
         _c.WaitFor(() => Dialogs.IsDialogOpen);
+        text = Dialogs.Current?.Message;
         Confirm();
         _c.WaitFor(() => _main.IsRemoved);
-        _c.Pump(500);
-        _c.Check("서버 전환 확인", "서버 목록으로 돌아가고 화면이 정리됨", $"{_main.IsRemoved}/{second.IsRemoved}", _main.IsRemoved && second.IsRemoved);
+        _c.Pump(2500);
+        _c.Check("서버 전환 확인", "보내는 중인 요청도 세어 묻고, 서버 목록으로 돌아가 화면이 정리됨", $"켜짐 {wasOn} · 작업 {tasks} · {text} · {_main.IsRemoved}/{second.IsRemoved} · 창 '{Dialogs.Current?.Message}'",
+            wasOn && text == L.T("Main2_LeaveRunning", tasks + 1) && _main.IsRemoved && second.IsRemoved && Dialogs.Current is null);
     }
 
     // ---- 화면에서 찾기 · 누르기

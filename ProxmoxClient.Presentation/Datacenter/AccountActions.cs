@@ -46,7 +46,7 @@ internal static class AccountActions
 
     private static TableSpec Tfa(ProxmoxApiClient api, string user)
     {
-        return new TableSpec(async () => (await api.Tfa.ListAsync()).Where(row => Value(row, "userid") == user).ToList(),
+        return new TableSpec(async () => (await TfaState.WithLockAsync(api.Tfa.ListAsync())).Where(row => Value(row, "userid") == user).ToList(),
             AccessExtras.TfaColumns.Where(column => column.Key != "userid").ToList(), "Mb_MyTfaHint",
             [..AppParts.Current.TfaRegistration(api), ..AccessExtras.TfaActions(api)]);
     }

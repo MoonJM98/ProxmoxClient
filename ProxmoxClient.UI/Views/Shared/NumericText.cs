@@ -12,20 +12,17 @@ internal static class NumericText
     {
         // Digits 자판에는 소수점·빼기가 없다
         TextInputOptions.SetContentType(box, decimals || negative ? TextInputContentType.Number : TextInputContentType.Digits);
-        var guard = false;
         box.TextChanged += (_, _) =>
         {
-            if (guard || box.Text is not { } text) return;
+            if (box.Text is not { } text) return;
 
             var filtered = new string(text.Where((c, i) =>
                 char.IsAsciiDigit(c) || decimals && c == '.' || negative && c == '-' && i == 0).ToArray());
             if (filtered == text) return;
 
-            guard = true;
             var caret = Math.Min(box.CaretIndex, filtered.Length);
             box.Text = filtered;
             box.CaretIndex = caret;
-            guard = false;
         };
     }
 

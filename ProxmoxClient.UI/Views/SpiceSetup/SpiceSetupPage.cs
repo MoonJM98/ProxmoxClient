@@ -134,22 +134,19 @@ public sealed class SpiceSetupPage : UserControl
                 CancellationToken.None);
 
             _progress.IsVisible = false;
-            _progressText.IsVisible = false;
-            Refresh();
             if (_launcher.Probe().Available)
             {
                 Close(); // WPF 와 같이 설치를 확인하면 바로 닫고 콘솔 연결을 이어 간다
                 return;
             }
 
-            _status.Text = exit == 0 ? Loc.T("VirtViewerSetupWindow_M07") : Loc.T("VirtViewerSetupWindow_M08", exit);
+            _progressText.Text = exit == 0 ? Loc.T("VirtViewerSetupWindow_M07") : Loc.T("VirtViewerSetupWindow_M08", exit);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException
                                        or UnauthorizedAccessException or System.ComponentModel.Win32Exception
                                        or OperationCanceledException)
         {
             _progress.IsVisible = false;
-            _progressText.IsVisible = true;
             _progressText.Text = Loc.T("VirtViewerSetupWindow_M09", ex.Message);
         }
         finally

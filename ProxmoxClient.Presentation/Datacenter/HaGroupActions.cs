@@ -15,7 +15,7 @@ internal static class HaGroupActions
     public static IReadOnlyList<TableColumn> Columns { get; } =
     [
         new() { Key = "group", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0, Format = HaRuleActions.Nodes },
         new() { Key = "restricted", HeaderKey = "DcHaGroups_Restricted", Width = 80, Format = TableFormats.Flag },
         new() { Key = "nofailback", HeaderKey = "DcHaGroups_NoFailback", Width = 90, Format = TableFormats.Flag },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 160 }
@@ -32,7 +32,7 @@ internal static class HaGroupActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row, owner))
+                Run = (row, owner) => EditAsync(api, row, owner)
             },
             DeleteAction(row => UiText.T("DcHaGroups_DeleteConfirm", row["group"]),
                 row => api.Ha.DeleteGroupAsync(row["group"]), "DcHaGroups_Deleted")

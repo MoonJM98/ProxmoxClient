@@ -162,4 +162,7 @@
   <data name="Gs_MonitorHistory" xml:space="preserve">
     <value>Use the up/down arrows for history.</value>
   </data>
+  <data name="HwEd_StorageUnread" xml:space="preserve">
+    <value>Could not read the files on storage '{0}': {1}</value>
+  </data>
 </root>

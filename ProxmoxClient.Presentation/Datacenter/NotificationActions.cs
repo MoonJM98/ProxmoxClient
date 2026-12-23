@@ -40,7 +40,7 @@ internal static class NotificationActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditTargetAsync(api, row!, owner))
+                Run = (row, owner) => EditTargetAsync(api, row!, owner)
             },
             .. RemoveActions(row => api.Notifications.DeleteEndpointAsync(row["type"], row["name"]))
         ];

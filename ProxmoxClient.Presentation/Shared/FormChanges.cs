@@ -17,7 +17,7 @@ public static class FormChanges
             if (!field.IsInput || field.Key == FormHelpers.ConfirmKey) continue;
 
             var value = values.GetValueOrDefault(field.Key, string.Empty);
-            var changed = field.Kind == FormFieldKind.MultiChoice ? !SameItems(value, Before(field)) : value != Before(field);
+            var changed = field is { Kind: FormFieldKind.MultiChoice, IsOrdered: false } ? !SameItems(value, Before(field)) : value != Before(field);
             var blank = value.Length == 0 || field.Kind == FormFieldKind.Bool && value == "0";
             if (changed || !changedOnly && !blank) lines.Add($"{UiText.T(field.LabelKey)}: {Describe(field, value, changed)}");
         }
@@ -32,7 +32,7 @@ public static class FormChanges
             : field.Trim ? field.Initial.Trim() : field.Initial;
     }
 
-    /// <summary>여러 개 고르기는 고른 차례가 뜻이 없다.</summary>
+    /// <summary>여러 개 고르기는 고른 차례가 뜻이 없다(<see cref="FormField.IsOrdered" /> 이면 있다).</summary>
     private static bool SameItems(string left, string right)
     {
         return Items(left).SetEquals(Items(right));

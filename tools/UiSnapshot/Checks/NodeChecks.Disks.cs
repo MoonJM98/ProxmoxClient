@@ -133,10 +133,11 @@ public static partial class NodeChecks
         ClickAt(c, boxes[1]);
         Combo(c, "NodeDisks_RaidLevel").SelectedIndex = 1;
         c.Pump(200);
-        var same = HasText(c, "Nh_DiskSizesDiffer");
+        bool Differ() => Shows(c, L.T("Nh_DiskSizesDiffer"));
+        var same = Differ();
         ClickAt(c, boxes[2]);
         c.Shot("disk-zfs");
-        c.Check("크기가 다른 디스크", "같으면 조용하고, 다르면 알림", $"{same} → {HasText(c, "Nh_DiskSizesDiffer")}", !same && HasText(c, "Nh_DiskSizesDiffer"));
+        c.Check("크기가 다른 디스크", "같으면 조용하고, 다르면 알림", $"{same} → {Differ()}", !same && Differ());
         ClickAt(c, boxes[2]);
         sent = Send(c);
         c.Check("ZFS 만들기", "고른 디스크만", Text(sent), Text(sent) ==

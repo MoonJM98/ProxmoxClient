@@ -69,7 +69,7 @@ public sealed partial class MainViewModel
     private void ShowNodeGuests()
     {
         GuestFilter = GuestFilter.All;
-        GuestQuery = SelectedNode?.Node ?? string.Empty;
+        GuestQuery = SelectedNode is { } node ? $"node:{node.Node}" : string.Empty;
         NavIndex = 0;
     }
 

@@ -31,7 +31,7 @@ internal sealed class SftpProfilesWindow : UserControl
         };
         _editor.CloseRequested += (_, _) => Close();
         Content = _editor;
-        DetachedFromVisualTree += (_, _) => _done.TrySetResult(_selection);
+        Navigator.OnClosed(this, () => _done.TrySetResult(_selection));
     }
 
     /// <summary>설정 화면을 열고 닫힐 때까지 기다린다. 접속을 골랐으면 결과, 아니면 null.</summary>
@@ -42,7 +42,7 @@ internal sealed class SftpProfilesWindow : UserControl
         return await view._done.Task;
     }
 
-    /// <summary>화면을 빼고 결과를 확정한다(뒤로 가기로 빠진 경우는 DetachedFromVisualTree 가 처리).</summary>
+    /// <summary>화면을 빼고 결과를 확정한다(뒤로 가기로 빠진 것은 생성자의 OnClosed 가 처리).</summary>
     private void Close()
     {
         if (_done.TrySetResult(_selection)) _ = AppServices.Navigator.PopAsync();

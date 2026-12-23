@@ -7,10 +7,7 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
-/// <summary>
-///     휴대폰의 요약 진입점과, 화면 검증 도구(tools/UiSnapshot, target "preview:guest-tabs")가 여는 탭 등록.
-///     나머지 진입점은 GuestModule 이 등록한다.
-/// </summary>
+/// <summary>화면 검증 도구(tools/UiSnapshot, target "preview:guest-tabs")가 여는 탭 등록 — 앱의 진입점은 GuestModule 이 등록한다.</summary>
 internal static class GuestTabsModule
 {
     [ModuleInitializer]
@@ -18,10 +15,6 @@ internal static class GuestTabsModule
         Justification = "검증 등록은 모듈 초기화에서 하도록 정해진 방식(porting-guide 5항)")]
     internal static void Register()
     {
-        // 휴대폰의 상세 화면에는 이전·템플릿 변환·삭제와 메모·태그가 없다 — 요약 탭을 "관리" 목록 맨 위에 둔다
-        FeatureRegistry.GuestFeatures.Add(new GuestFeature("summary", "Guest2_SummaryEntry", "IconList", 0,
-            (session, guest) => GuestNavigator.Page(session, guest, "summary")!, _ => !PlatformInfo.IsDesktop));
-
         const string area = "guest-tabs";
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList",
             context => new SummaryTab(context.Api, context.Vm, [])));
@@ -37,9 +30,7 @@ internal static class GuestTabsModule
         PreviewRegistry.Add(area, new PreviewTab("backup-now", "BackupList_Now", "IconDatabase",
             context => new BackupTab(context.Api, context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("tasks", "GuestTab_Tasks", "IconArchive",
-            context => new TasksTab(
-                () => context.Api.GetNodeTasksAsync(context.Vm.Node, vmid: context.Vm.VmId),
-                "TasksTab_Hint", "TasksTab_Empty", context.Api)));
+            context => new TaskHistoryTab(context.Session, guest: context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("ct-options", "GuestTab_Options", "IconSettings",
             context => OptionsFor(context, context.Ct)));
     }

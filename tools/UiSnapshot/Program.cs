@@ -931,7 +931,7 @@ if (target == "manage")
     // 방화벽: 지우기는 목록의 digest 를 쿼리로 보낸다(가짜 서버의 digest 를 처음 값으로)
     await Wait(mapi.GetObjectAsync("__fake/fw-digest"));
     var fw = new ProxmoxClient.UI.Views.Guest.Tabs.FirewallTab(mapi,
-        ProxmoxClient.Core.Models.FirewallScope.ForGuest(vm100.Node, vm100.Kind, vm100.VmId));
+        ProxmoxClient.Core.Models.FirewallScope.ForGuest(vm100));
     await Wait(AppServices.Navigator.PushViewAsync("fw", fw));
     Pump(1500);
     var fwTable = fw.GetVisualDescendants().OfType<TableTab>().First();
@@ -1396,7 +1396,8 @@ async Task RealPveCheck()
     // 9) 방화벽 규칙 추가·지우기 + digest(화면의 지우기 단추, 목록의 digest 를 쿼리로). 그 사이 서버에서 바뀌면 거절 → 알림
     await Step("firewall", async () =>
     {
-        var scope = ProxmoxClient.Core.Models.FirewallScope.ForGuest(nodeName, Qemu, 100);
+        var scope = ProxmoxClient.Core.Models.FirewallScope.ForGuest(
+            new ProxmoxClient.Core.Models.PveResource { Kind = Qemu, VmId = 100, Node = nodeName });
         var rulesPath = $"/nodes/{nodeName}/qemu/100/firewall/rules";
         int RuleCount() => Pvesh(rulesPath).GetArrayLength();
         foreach (var port in new[] { "2201", "2202" })

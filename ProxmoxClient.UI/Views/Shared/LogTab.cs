@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
+using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -20,7 +22,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
 
     private readonly LogSource _source;
     private readonly AvaloniaList<LogText> _lines = [];
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     private readonly LogView _log;
     private readonly LogConditions? _conditions;
     private readonly PeriodicRefresher? _refresher;
@@ -118,7 +120,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
     {
         if (_busy || _older is null) return Task.CompletedTask;
 
-        return RunAsync(_query with { Before = _older }, page =>
+        return RunAsync(_query with { Before = _older, WithUnits = false }, page =>
         {
             _older = page.Older;
             _log.KeepPlace(() => _lines.InsertRange(0, page.Lines));
@@ -138,6 +140,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
             _log.Notice = _lines.Count > 0 ? null
                 : L.T(_older is not null ? "StorageGraph_Loading" : IsLive ? "Nh_LogEmpty" : "Nh_LogEmptyPeriod");
             _status.Text = L.T("SyslogTab_Loaded", _lines.Count);
+            _status.ClearValue(TextBlock.ForegroundProperty);
             // 맨 아래로 내려가는 것이 끝난 뒤에 본다. 읽지 못했으면 잇지 않는다 — 실패를 쉬지 않고 되풀이한다
             Dispatcher.UIThread.Post(FillView, DispatcherPriority.Background);
         }
@@ -147,6 +150,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
 
             _log.Notice = null;
             _status.Text = L.T("MainViewModel_M07", ErrorText.Describe(ex));
+            _status.Foreground = Conv.ErrorBrush;
         }
         finally
         {

@@ -120,9 +120,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             Items =
             {
                 ConsoleToolbar.Item(L.T("Con_CopyAll"), () => ClipboardHelper.SetTextAsync(_terminal.GetAllText()), "IconCopy"),
-                ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload"),
-                new Separator(),
-                ConsoleToolbar.Item(L.T("ConsoleSettingsWindow_01"), OpenSettingsAsync, "IconSettings")
+                ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload")
             }
         };
         var moreButton = ConsoleToolbar.Button(L.T("Common_More"), "IconMore").WithMenu(more, FocusUnlessFinding);
@@ -132,6 +130,8 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             buttons.Add(ConsoleToolbar.Separator());
             buttons.Add(ConsoleToolbar.Button("A−", null, () => Run(() => Zoom(-1)), Tip(L.T("Terminal_FontSmaller"), "Ctrl+-")));
             buttons.Add(ConsoleToolbar.Button("A+", null, () => Run(() => Zoom(1)), Tip(L.T("Terminal_FontLarger"), "Ctrl+=")));
+            more.Items.Add(new Separator()); // 휴대폰에는 터미널 설정이 없다
+            more.Items.Add(ConsoleToolbar.Item(L.T("ConsoleSettingsWindow_01"), OpenSettingsAsync, "IconSettings"));
         }
         else
         {

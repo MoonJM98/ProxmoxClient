@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -140,7 +141,7 @@ internal static partial class SdnActions
                     Choices = [("", "802.1q"), ("802.1ad", "802.1ad")] });
                 break;
             case "vxlan":
-                fields.Add(Text("peers", "DcSdn_Peers", true, "DcSdn_PeersHint"));
+                fields.AddRange(await UnderlayFieldsAsync(api, V("peers"), V("fabric")));
                 break;
             case "evpn":
                 var controllers = (await api.Sdn.ListAsync("controllers"))
@@ -169,24 +170,41 @@ internal static partial class SdnActions
         return fields;
     }
 
+    /// <summary>노드끼리 오가는 망 — 이웃 주소를 적거나, 그 대신 패브릭(9.0+)을 고른다.</summary>
+    internal static async Task<IReadOnlyList<FormField>> UnderlayFieldsAsync(ProxmoxApiClient api, string peers, string fabric)
+    {
+        var address = new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true, Initial = peers,
+            Hint = UiText.T("DcSdn_PeersHint"), VisibleWhen = v => Value(v, "fabric").Length == 0 };
+        if (!api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync)).IsAvailable) return [address];
+
+        var fabrics = await NamesAsync(api.Sdn.ListFabricsAsync(), "id");
+        return
+        [
+            new FormField { Key = "fabric", LabelKey = "Sec_SdnFabric", Kind = FormFieldKind.Choice, Initial = fabric,
+                Choices = [("", "DcHa_NoGroup"), ..fabrics] },
+            address
+        ];
+    }
+
+    /// <summary>고를 이름들. 못 읽으면 빈 목록.</summary>
+    private static async Task<List<(string, string)>> NamesAsync(Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> list, string key)
+    {
+        try
+        {
+            return (await list).Select(r => (Value(r, key), Value(r, key))).ToList();
+        }
+        catch (ProxmoxApiException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>IPAM·DNS 연동 칸 — 목록은 SDN 설정에서 읽는다(못 읽으면 기본값만).</summary>
     private static async Task<IEnumerable<FormField>> DnsFieldsAsync(ProxmoxApiClient api,
         Func<string, string, string> value)
     {
-        async Task<List<(string, string)>> Names(string collection, string key)
-        {
-            try
-            {
-                return (await api.Sdn.ListAsync(collection)).Select(r => (Value(r, key), Value(r, key))).ToList();
-            }
-            catch (ProxmoxApiException)
-            {
-                return [];
-            }
-        }
-
-        var ipams = await Names("ipams", "ipam");
-        var dns = await Names("dns", "dns");
+        var ipams = await NamesAsync(api.Sdn.ListAsync("ipams"), "ipam");
+        var dns = await NamesAsync(api.Sdn.ListAsync("dns"), "dns");
         return
         [
             new FormField { Key = "ipam", LabelKey = "DcSdn_Ipam", Kind = FormFieldKind.Choice,

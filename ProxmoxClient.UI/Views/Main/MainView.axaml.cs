@@ -15,6 +15,9 @@ public partial class MainView : ContentPage
     /// <summary>탭 줄과 게스트 탭의 상세(110)·손잡이(10)·목록(200)이 들어가는 높이 — 아래 작업 목록이 이만큼은 남긴다.</summary>
     private const double MinContentHeight = 390;
 
+    /// <summary>이보다 좁으면 도구 모음의 새로고침·바로 찾기는 아이콘만 보인다.</summary>
+    private const double NarrowWidth = 960;
+
     private TopLevel? _top;
     private MainViewModel? _vm;
     private double _dockHeight = AppSettings.DefaultTaskPanelHeight;
@@ -23,7 +26,11 @@ public partial class MainView : ContentPage
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        SizeChanged += (_, _) => ApplyDockHeight();
+        SizeChanged += (_, e) =>
+        {
+            ApplyDockHeight();
+            Layout.Classes.Set("narrow", e.NewSize.Width < NarrowWidth);
+        };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

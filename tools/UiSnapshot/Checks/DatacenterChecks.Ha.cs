@@ -92,6 +92,22 @@ public static partial class DatacenterChecks
         AppServices.Dialogs.CloseSheet();
         c.Pump(300);
 
+        var row = RowText(c, "web-01");
+        SelectRow(c, "web-01");
+        ClickTool(c, "Action_Edit");
+        c.WaitFor(() => FieldOrNull(c, "Table_MaxRestart") is not null);
+        c.Pump(300);
+        c.Shot("ha-resource-defaults");
+        var defaults = $"{Field(c, "Table_MaxRestart").Text} · {Field(c, "Table_MaxRelocate").Text} · {Combo(c, "DcHa_Requested").SelectedItem}";
+        Type(c, Field(c, "Table_Comment"), "웹 서버(주)");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Status(c).Length > 0);
+        c.Check("HA 리소스 — 기본값으로 만든 것", "서버가 보내지 않는 칸도 기본값으로 보이고, 메모만 고쳐 저장할 수 있음", $"{defaults} | {Status(c)} | {string.Join(" · ", row)}",
+            defaults == $"1 · 1 · {L.T("HaState_Started")}" && Status(c) == L.T("DcHa_Updated") && Sent(c).Contains("comment=웹 서버(주)")
+            && (!c.Desktop || row.Count(t => t == "1") == 2));
+
         c.Fake("ha_status_fail=1");
         await c.Wait(Visible<TableTab>(c).First().ReloadAsync());
         c.Pump(300);
@@ -168,7 +184,12 @@ public static partial class DatacenterChecks
             RowText(c, "apart-db").Contains(L.T("Tables_State_conflict")) && HasText(c, "Dc2_RuleConflicts", 1) &&
             RowText(c, "pin-web").Contains(L.T("Tables_State_ok")));
 
-        ClickAt(c, Visible<NoticeBar>(c).First().GetVisualDescendants().OfType<Button>().First());
+        Button InBanner() => Visible<NoticeBar>(c).First().GetVisualDescendants().OfType<Button>().First();
+        var button = InBanner();
+        await c.Wait(Visible<TableTab>(c).First().ReloadAsync());
+        c.Pump(300);
+        c.Check("HA 규칙 — 새로 고침", "안내가 그대로면 단추도 그대로라 초점을 잃지 않음", "", ReferenceEquals(button, InBanner()));
+        ClickAt(c, button);
         c.Pump(500);
         c.Shot("ha-rule-reasons");
         c.Check("HA 규칙 — 까닭", "부딪친 규칙 이름이 보임", Texts(c), Texts(c).Contains("conflicts with rule 'pin-web'"));
@@ -184,6 +205,16 @@ public static partial class DatacenterChecks
         Confirm(c);
         c.WaitFor(() => Status(c).Contains(L.T("DcHaRules_Updated")));
         c.Check("HA 규칙 — 저장했지만 충돌", "결과 글에 적용되지 않는다는 말", Status(c), Status(c).Contains(L.T("Dc2_RuleSavedConflict")));
+
+        SelectRow(c, "pin-web");
+        ClickTool(c, "Action_Edit");
+        c.WaitFor(() => HasText(c, "DcHaRules_Affinity"));
+        c.Pump(300);
+        c.Shot("ha-rule-node-edit");
+        c.Check("HA 노드 규칙 — 관계", "서버가 보내지 않으면 기본값(그 노드에서 돌림)", $"{Combo(c, "DcHaRules_Affinity").SelectedItem}",
+            Combo(c, "DcHaRules_Affinity").SelectedItem as string == L.T("Dc2_NodesPrefer"));
+        AppServices.Dialogs.CloseSheet();
+        c.Pump(300);
         c.Fake("ha_conflict=-");
         await HomeAsync(c, home);
     }

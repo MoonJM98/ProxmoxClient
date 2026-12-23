@@ -23,16 +23,19 @@ internal sealed record GuestBackups(IReadOnlyList<Row> Items, IReadOnlyList<stri
     public bool IsStale => Age is null or >= StaleDays;
 
     /// <summary>"3일 전 (2026-12-20 03:00) · 3.2 GB · local"</summary>
-    public string LastText
-    {
-        get
-        {
-            if (Last is not { } last) return Loc.T(Unread.Count == 0 ? "Common_None" : "Common_Unknown");
+    public string LastText => Last is { } last
+        ? $"{Ago(last)} ({TableFormats.EpochDate(last["ctime"])}) · {TableFormats.Bytes(Value(last, "size"))} · {last["place"]}"
+        : NoneText;
 
-            var hours = (int)(DateTimeOffset.UtcNow - BackupRows.Created(last)).TotalHours;
-            var ago = Age > 0 ? Loc.T("Guest2_DaysAgo", Age) : hours > 0 ? Loc.T("Guest2_HoursAgo", hours) : Loc.T("Guest2_JustNow");
-            return $"{ago} ({TableFormats.EpochDate(last["ctime"])}) · {TableFormats.Bytes(Value(last, "size"))} · {last["place"]}";
-        }
+    /// <summary>"3일 전 · local" — 한 줄에 다 적을 수 없는 휴대폰 상세에.</summary>
+    public string ShortText => Last is { } last ? $"{Ago(last)} · {last["place"]}" : NoneText;
+
+    private string NoneText => Loc.T(Unread.Count == 0 ? "Common_None" : "Common_Unknown");
+
+    private string Ago(Row last)
+    {
+        var hours = (int)(DateTimeOffset.UtcNow - BackupRows.Created(last)).TotalHours;
+        return Age > 0 ? Loc.T("Guest2_DaysAgo", Age) : hours > 0 ? Loc.T("Guest2_HoursAgo", hours) : Loc.T("Guest2_JustNow");
     }
 }
 
@@ -85,7 +88,8 @@ internal static class BackupList
             }
         }));
         return new GuestBackups(BackupRows.Sorted(files
-            .SelectMany(f => f.Files.Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
+            // 지운 CT 의 번호를 VM 이 다시 쓰면 옛 백업도 같은 번호로 나온다
+            .SelectMany(f => f.Files.Where(file => BackupRestore.KindOf(file) is not { } kind || kind == guest.Kind).Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
             {
                 ["storage"] = f.Storage.Storage, ["node"] = f.Storage.Node, ["place"] = f.Place
             }))), unread);

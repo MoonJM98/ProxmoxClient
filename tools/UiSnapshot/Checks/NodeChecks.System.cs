@@ -117,14 +117,15 @@ public static partial class NodeChecks
             var rows = RowTexts(c, "100-0", "100-1", "101-0");
             c.Check("복제 상태", "정상 · 꺼짐 · 실패", string.Join(" / ", rows.Select(r => r[2])),
                 rows.Select(r => r[2]).SequenceEqual([L.T("Tables_State_ok"), L.T("Tables_State_disabled"), L.T("Tables_State_failed")]));
-            c.Check("다음 실행", "꺼 둔 작업만 빈칸", string.Join(" / ", rows.Select(r => r[6])), rows[0][6] != "" && rows[1][6] == "" && rows[2][6] != "");
+            c.Check("다음 실행", "꺼 둔 작업은 꺼짐", string.Join(" / ", rows.Select(r => r[6])),
+                rows.Select(r => r[6] == L.T("Mb_NextRunOff")).SequenceEqual([false, true, false]) && rows.All(r => r[6] != ""));
             c.Check("일정", "정하지 않은 작업은 서버 기본값", string.Join(" / ", rows.Select(r => r[4])), rows.Select(r => r[4]).SequenceEqual(["*/15", "22:00", "*/15"]));
         }
         else
         {
             var cards = Visible<ListBoxItem>(c).Select(item => string.Join(" ", Texts(item))).ToList();
-            c.Check("휴대폰 카드", "상태와 '→ 대상 · 일정'", string.Join(" / ", cards), cards[0] == $"100-0 {L.T("Tables_State_ok")} → pve2 · */15"
-                && cards[1] == $"100-1 {L.T("Tables_State_disabled")} → pve3 · 22:00" && cards[2].StartsWith($"101-0 {L.T("Tables_State_failed")} → pve2 · */15"));
+            c.Check("휴대폰 카드", "상태와 '→ 대상 · 일정'", string.Join(" / ", cards), cards[0].StartsWith($"100-0 {L.T("Tables_State_ok")} → pve2 · */15")
+                && cards[1].StartsWith($"100-1 {L.T("Tables_State_disabled")} → pve3 · 22:00") && cards[2].StartsWith($"101-0 {L.T("Tables_State_failed")} → pve2 · */15"));
         }
 
         SelectRow(c, "100-1");

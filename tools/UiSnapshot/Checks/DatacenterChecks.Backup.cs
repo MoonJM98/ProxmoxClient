@@ -19,6 +19,7 @@ public static partial class DatacenterChecks
         await HomeAsync(c, home);
         await EditJobAsync(c);
         await HomeAsync(c, home);
+        await UnknownStorageAsync(c);
         await ScheduleAsync(c);
         await HomeAsync(c, home);
         await NotBackedUpAsync(c);
@@ -127,6 +128,32 @@ public static partial class DatacenterChecks
             Status(c) == L.T("DcBackup_Updated"));
     }
 
+    /// <summary>저장소가 꺼졌거나 볼 수 없어도, 메모만 고치면 백업 서버 설정과 메일 주소를 지우지 않는다.</summary>
+    private static async Task UnknownStorageAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        foreach (var state in new[] { "off", "hidden" })
+        {
+            c.Fake("pbs_storage=" + state);
+            await OpenBackupAsync(c);
+            OpenEditor(c, "mon..fri 23:30");
+            ShowAdvanced(c);
+            c.Shot("backup-edit-storage-" + state);
+            var storage = $"{Combo(c, "Table_Storage").SelectedItem}";
+            Type(c, Field(c, "Table_Comment"), state);
+            ClearRequests(c);
+            Click(c, "Common_Ok");
+            Confirm(c);
+            c.WaitFor(() => Status(c).Length > 0);
+            var deleted = Requests(c)[^1].GetValueOrDefault("delete", "");
+            c.Check($"백업 작업 — 저장소가 {state}", "그 저장소가 골라져 있고, 변경 감지 방식과 메일 주소를 지우지 않음", $"{storage} | {Sent(c)}",
+                storage.Contains("pbs-main") && Sent(c).Contains("storage=pbs-main") && !deleted.Contains("pbs-change") && !deleted.Contains("mailto"));
+            await HomeAsync(c, home);
+        }
+
+        c.Fake("pbs_storage=0");
+    }
+
     /// <summary>일정 칸 — 자주 쓰는 일정에서 고르거나 적고, 다음에 언제 도는지 보인다.</summary>
     private static async Task ScheduleAsync(CheckContext c)
     {
@@ -152,12 +179,13 @@ public static partial class DatacenterChecks
         await HomeAsync(c, home);
 
         await OpenDatacenterAsync(c, "DcTab_Replication");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("pve2") == true));
-        SelectRow(c, "pve2");
+        c.WaitFor(() => Shows(c, "101-0"));
+        SelectRow(c, "101-0");
         ClickTool(c, "Action_Edit");
         c.WaitFor(() => Below().Length > 0);
         c.Shot("schedule-replication");
-        c.Check("일정 — 복제 작업", "같은 칸", Below(), Below().Length > 0);
+        c.Check("일정 — 정하지 않은 복제 작업", "같은 칸에 서버 기본값", $"{Field(c, "Table_Schedule").Text} | {Below()}",
+            Field(c, "Table_Schedule").Text == "*/15" && Below().Length > 0);
         AppServices.Dialogs.CloseSheet();
         await HomeAsync(c, home);
 

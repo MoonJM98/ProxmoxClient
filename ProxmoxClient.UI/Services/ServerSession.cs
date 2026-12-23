@@ -8,7 +8,10 @@ namespace ProxmoxClient.UI.Services;
 /// <summary>로그인한 서버 하나와의 연결 — 클러스터 화면이 닫히면 함께 정리된다.</summary>
 public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profile, string version) : IDisposable
 {
+    private const int RecentMs = 5000;
+
     private Task<ClusterOverview>? _prefetchedOverview;
+    private long _overviewAt;
 
     /// <summary>로그인 직후 미리 요청해 둔 클러스터 현황 — 첫 화면이 왕복을 한 번 덜 기다린다(한 번만 쓴다).</summary>
     internal void Prefetch(Task<ClusterOverview> overview)
@@ -21,7 +24,15 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
 
     public async Task<ClusterOverview> ReadOverviewAsync()
     {
-        return Overview = await (Interlocked.Exchange(ref _prefetchedOverview, null) ?? Api.GetClusterOverviewAsync());
+        Overview = await (Interlocked.Exchange(ref _prefetchedOverview, null) ?? Api.GetClusterOverviewAsync());
+        _overviewAt = Environment.TickCount64;
+        return Overview;
+    }
+
+    /// <summary>방금 읽은 것이 있으면 그것 — 화살표로 잇달아 옮길 때마다 기다리지 않게.</summary>
+    public Task<ClusterOverview> RecentOverviewAsync()
+    {
+        return Overview is { } overview && Environment.TickCount64 - _overviewAt < RecentMs ? Task.FromResult(overview) : ReadOverviewAsync();
     }
 
     /// <summary>관리 창에서 옮겨 간 것(<see cref="FindItem.Key" />) — 메인 화면으로 돌아오면 그것이 골라져 있다.</summary>
@@ -74,7 +85,10 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
 
             _expiryShown = true; // 여러 요청이 한꺼번에 거부돼도 한 번만
             await AppServices.Dialogs.AlertAsync(Localization.L.T("Session_ExpiredTitle"), ExpiryText());
-            if (!_disposed) await AppServices.Navigator.PopToRootAsync();
+            if (_disposed) return;
+
+            while (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.CloseSheet(); // 로그인 화면 위에 남지 않게
+            await AppServices.Navigator.PopToRootAsync();
         });
     }
 

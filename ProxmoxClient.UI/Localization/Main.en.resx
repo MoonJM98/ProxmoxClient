@@ -20,7 +20,7 @@
     <value>Disconnected · last updated {0}</value>
   </data>
   <data name="Main2_SearchHint" xml:space="preserve">
-    <value>Search (Ctrl+F) · Clear (Esc)</value>
+    <value>Search (Ctrl+F) · Clear (Esc)&#10;node:pve1 · tag:prod · pool:dev finds only that node, tag or pool</value>
   </data>
   <data name="Main2_ClearSearch" xml:space="preserve">
     <value>Clear search</value>

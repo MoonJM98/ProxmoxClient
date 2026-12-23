@@ -27,8 +27,8 @@ internal static partial class DatacenterTables
             new() { Key = "_state", HeaderKey = "Table_State", Width = 90, Mobile = MobileColumn.Status },
             new() { Key = "node", HeaderKey = "Table_Node", Width = 60, Mobile = MobileColumn.Summary },
             new() { Key = "request_state", HeaderKey = "DcHa_Requested", Width = 70, Format = HaActions.RequestName },
-            new() { Key = "max_restart", HeaderKey = "Table_MaxRestart", Width = 60 },
-            new() { Key = "max_relocate", HeaderKey = "Table_MaxRelocate", Width = 60 },
+            new() { Key = "max_restart", HeaderKey = "Table_MaxRestart", Width = 60, Blank = _ => "1" },
+            new() { Key = "max_relocate", HeaderKey = "Table_MaxRelocate", Width = 60, Blank = _ => "1" },
             rules
                 ? new() { Key = "failback", HeaderKey = "Dc2_HaFailback", Width = 60, Format = TableFormats.EnabledFlag }
                 : new() { Key = "group", HeaderKey = "Table_Group", Width = 120, Mobile = MobileColumn.Summary }

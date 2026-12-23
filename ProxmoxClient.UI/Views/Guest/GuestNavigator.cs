@@ -117,7 +117,7 @@ public static class GuestNavigator
             "tasks" => Tasks(session, guest),
             "monitor" => new MonitorTab(api, guest),
             "backup" => Backups(session, guest),
-            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, guest.Node, guest.VmId, canEdit: true)),
+            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, () => guest.Node, guest.VmId, canEdit: true)),
             "snapshots" => Snapshots(session, guest),
             "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure, permissions.CanConsole),
             "permissions" => PermissionsTab(api, guest, permissions),
@@ -139,11 +139,10 @@ public static class GuestNavigator
         return view;
     }
 
-    private static TasksTab Tasks(ServerSession session, PveResource guest)
+    private static TaskHistoryTab Tasks(ServerSession session, PveResource guest)
     {
-        var view = new TasksTab(() => session.Api.GetNodeTasksAsync(guest.Node, vmid: guest.VmId),
-            "TasksTab_Hint", "TasksTab_Empty", session.Api);
-        GuestTasks.Watch(view, session.Tasks, guest, _ => view.Reload());
+        var view = new TaskHistoryTab(session, guest: guest);
+        GuestTasks.Watch(view, session.Tasks, guest, task => _ = view.RefreshAsync());
         return view;
     }
 

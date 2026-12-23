@@ -7,6 +7,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Create;
+using ProxmoxClient.UI.Views.Datacenter;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -144,9 +145,9 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
     }
 
     [RelayCommand]
-    private Task OpenGuest(PveResource guest)
+    private void OpenGuest(PveResource guest)
     {
-        return AppServices.Navigator.PushAsync(new GuestDetailViewModel(Session, guest));
+        ResourceOpener.Open(Session, guest);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)] // 한 게스트의 작업이 끝나기 전에도 다른 게스트의 메뉴를 열 수 있게

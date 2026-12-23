@@ -96,10 +96,10 @@ public static class StatusNames
         bool Is(string value) => string.Equals(status, value, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>누군가 멈춘 작업 — 실패가 아니다.</summary>
+    /// <summary>누군가 멈춘 작업 — 실패가 아니다. 결과를 못 남기고 죽은 것("unexpected status")은 실패다.</summary>
     public static bool IsAborted(string? status)
     {
-        return status is "received interrupt" or "interrupted by signal" or "unexpected status";
+        return status is "received interrupt" or "interrupted by signal";
     }
 
     /// <summary>사용률(0~100) — 80% 부터 주의, 90% 부터 위험.</summary>

@@ -644,4 +644,10 @@ Pick a network to create the configuration and the first monitor.</value>
   <data name="St_CephOutdated" xml:space="preserve">
     <value>{0} OSD(s) still run the old version. Restart them to switch.</value>
   </data>
+  <data name="St_DiskReplica" xml:space="preserve">
+    <value>This is a replicated copy</value>
+  </data>
+  <data name="St_ReplicaHint" xml:space="preserve">
+    <value>{0} · {1} is on node {2}, and this disk is its copy replicated to this node. If you delete it, there is no copy to fall back on until the next replication sends everything again.</value>
+  </data>
 </root>

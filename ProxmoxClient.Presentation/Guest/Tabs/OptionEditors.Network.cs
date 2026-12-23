@@ -12,7 +12,7 @@ internal static partial class OptionEditors
 
     /// <summary>
     ///     CT 기능 — keyctl 은 비특권 CT 만, NFS·CIFS 마운트는 특권 CT 만 쓸 수 있다(웹 UI 와 같이 해당 칸만 보인다).
-    ///     저장: 이름순(fuse, keyctl, mknod, mount, nesting). 이미 있던 다른 마운트 종류는 앞에 남긴다.
+    ///     창에 없는 기능과 마운트 종류는 원래 값 그대로 남는다.
     /// </summary>
     public static OptionEditor Features(string key)
     {
@@ -36,7 +36,7 @@ internal static partial class OptionEditors
                 fields.Add(Check("mknod", "Features_Mknod", p.IsOn("mknod"), UiText.T("Features_Experimental")));
                 return fields;
             },
-            Build = (values, raw) => One(key, FormatFeatures(values, PropertyString.Parse(raw))),
+            Build = (values, raw) => One(key, FormatFeatures(raw, values)),
             Display = raw => raw
         };
     }
@@ -55,22 +55,18 @@ internal static partial class OptionEditors
             .ToList();
     }
 
-    /// <summary>체크 결과로 features 를 만든다 — 편집 창에 없는 마운트 종류는 원래 값에서 가져와 남긴다.</summary>
-    internal static string FormatFeatures(IReadOnlyDictionary<string, string> values, PropertyString original)
+    /// <summary>바꾼 칸만 바꾼 features.</summary>
+    internal static string FormatFeatures(string raw, IReadOnlyDictionary<string, string> values)
     {
-        bool On(string k) => values.GetValueOrDefault(k) == "1";
+        var features = PropertyString.Parse(raw);
+        foreach (var key in new[] { "fuse", "keyctl", "mknod", "nesting" })
+            if (values.TryGetValue(key, out var on) && (on == "1") != features.IsOn(key)) features = features.With(key, on == "1" ? "1" : null);
 
-        var mounts = MountTypes(original).Where(m => m is not ("nfs" or "cifs")).ToList();
-        if (On("nfs")) mounts.Add("nfs");
-        if (On("cifs")) mounts.Add("cifs");
-
-        var parts = new List<string>();
-        if (On("fuse")) parts.Add("fuse=1");
-        if (On("keyctl")) parts.Add("keyctl=1");
-        if (On("mknod")) parts.Add("mknod=1");
-        if (mounts.Count > 0) parts.Add("mount=" + string.Join(';', mounts));
-        if (On("nesting")) parts.Add("nesting=1");
-        return string.Join(',', parts);
+        var mounts = MountTypes(features);
+        var types = new[] { "nfs", "cifs" }.Where(values.ContainsKey).ToList(); // 특권 CT 만 칸이 있다
+        if (types.Exists(type => (values[type] == "1") != mounts.Contains(type)))
+            features = features.With("mount", string.Join(';', mounts.Except(types).Concat(types.Where(type => values[type] == "1"))));
+        return features.Format();
     }
 
     // ------------------------------------------------------------ Cloud-Init IP 설정 (ipconfigN)

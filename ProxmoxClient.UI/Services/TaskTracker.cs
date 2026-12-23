@@ -18,6 +18,8 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
     private const int Capacity = 50;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
+    private static readonly AsyncLocal<Action<PveTask>?> Follower = new();
+
     private readonly ProxmoxApiClient _api;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<string, Task<PveTask>> _watching = new(StringComparer.Ordinal);
@@ -34,6 +36,16 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
 
     /// <summary>지금 연결한 서버의 것 — 서버를 모르는 공용 표가 제가 시작한 작업을 따라갈 때 쓴다.</summary>
     public static TaskTracker? Current { get; private set; }
+
+    /// <summary>
+    ///     이 흐름에서 보낸 요청이 작업을 시작하면 부를 것 — 그 사이 다른 화면이 시작한 작업과 섞이지 않는다.
+    ///     입력 창(<see cref="Views.Shared.FormSheet" />)은 창을 연 흐름의 것을 이어받는다.
+    /// </summary>
+    public static Action<PveTask>? Following
+    {
+        get => Follower.Value;
+        set => Follower.Value = value;
+    }
 
     /// <summary>이 앱에서 시작한 작업(새 것이 위).</summary>
     public ObservableCollection<PveTask> Items { get; } = [];
@@ -65,7 +77,7 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         var task = ProxmoxApiClient.ParseUpid(upid);
         task.Status = "running";
         Items.Insert(0, task);
-        while (Items.Count > Capacity) Items.RemoveAt(Items.Count - 1);
+        while (Items.Count > Capacity && Items.LastOrDefault(t => !t.IsRunning) is { } oldest) Items.Remove(oldest);
         var watch = WatchAsync(task);
         _watching[upid] = watch;
         Update(task);
@@ -94,9 +106,13 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
 
     private void OnTaskStarted(string upid)
     {
+        var following = Following; // 요청을 보낸 흐름에서만 알 수 있다
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_lifetime.IsCancellationRequested) _ = WaitAsync(upid);
+            if (_lifetime.IsCancellationRequested) return;
+
+            _ = WaitAsync(upid);
+            if (Items.FirstOrDefault(t => t.Upid == upid) is { } task) following?.Invoke(task);
         });
     }
 

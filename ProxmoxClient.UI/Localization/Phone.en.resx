@@ -59,10 +59,10 @@
     <value>Clear search and filters</value>
   </data>
   <data name="Phone_Problems" xml:space="preserve">
-    <value>{0} problems · {1}</value>
+    <value>Problems: {0} · {1}</value>
   </data>
   <data name="Phone_ProblemsTitle" xml:space="preserve">
-    <value>{0} problems to check</value>
+    <value>Problems to check: {0}</value>
   </data>
   <data name="Phone_LogoutTasks" xml:space="preserve">
     <value>{0} running task(s) will continue on the server, but you won't be notified when they finish.</value>

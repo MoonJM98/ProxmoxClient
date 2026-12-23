@@ -65,7 +65,7 @@
     <value>{0} running</value>
   </data>
   <data name="Tables_TileCores" xml:space="preserve">
-    <value>{0} cores</value>
+    <value>{0} core(s)</value>
   </data>
   <data name="Tables_StateOk" xml:space="preserve">
     <value>OK</value>
@@ -467,7 +467,7 @@
     <value>Next month</value>
   </data>
   <data name="Task_DoneWithWarnings" xml:space="preserve">
-    <value>{0} ({1} warnings)</value>
+    <value>{0} (warnings: {1})</value>
   </data>
   <data name="Tables_RunsSoon" xml:space="preserve">
     <value>Due now</value>

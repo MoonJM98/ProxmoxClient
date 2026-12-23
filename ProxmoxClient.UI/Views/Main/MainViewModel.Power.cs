@@ -58,8 +58,10 @@ public sealed partial class MainViewModel
         {
             await RequestPowerAsync(action, guest);
         }
-        catch (Exception ex) when (!_disposed)
+        catch (Exception ex)
         {
+            if (_disposed) return; // 서버를 떠났다 — 기다리던 요청이 끊긴다
+
             await AppServices.Dialogs.AlertAsync(L.T("Error_Title"),
                 L.T("MainViewModel_M09", GuestPowerRules.Label(action), ErrorText.Describe(ex)));
         }

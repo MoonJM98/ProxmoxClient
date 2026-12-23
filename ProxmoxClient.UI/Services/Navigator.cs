@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
@@ -45,6 +46,21 @@ public sealed class Navigator
         return (TopLevel.GetTopLevel(control) as ConsoleWindow)?.Navigator ?? AppServices.Navigator;
     }
 
+    /// <summary>이 화면을 닫을 때 부른다 — 위에 다른 화면이 쌓인 것은 닫은 것이 아니다.</summary>
+    public static void OnClosed(Control view, Action closed)
+    {
+        Page? page = null;
+        view.AttachedToVisualTree += (_, _) =>
+        {
+            if (page is not null || (page = view.FindLogicalAncestorOfType<Page>()) is null) return;
+
+            page.NavigatedFrom += (_, e) =>
+            {
+                if (e.NavigationType != NavigationType.Push) closed();
+            };
+        };
+    }
+
     /// <summary>이 스택이 있는 창(모바일은 null).</summary>
     public Window? Window => _navigation is null ? null : TopLevel.GetTopLevel(_navigation) as Window;
 
@@ -78,10 +94,15 @@ public sealed class Navigator
         return Navigation.ReplaceAsync(Host(title, content), null);
     }
 
-    private static ContentPage Host(string title, Control content)
+    private ContentPage Host(string title, Control content)
     {
         var page = new ContentPage { Header = title, Content = content };
         if (content is NavWindow && PlatformInfo.IsDesktop) NavigationPage.SetTopCommandBar(page, QuickFind.CreateButton(content));
+        if (content is IUnsavedChanges view)
+            page.Navigating += async e =>
+            {
+                if (e.NavigationType == NavigationType.Pop && !IsClosing) e.Cancel = !await UnsavedChanges.MayLeaveAsync(view, title);
+            };
         return page;
     }
 

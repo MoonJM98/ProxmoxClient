@@ -18,7 +18,7 @@ public class SecurityTests
         var unset = Map("digest=abc");
         Assert.True(FirewallScope.ForNode("pve1").IsEnabled(unset));
         Assert.False(FirewallScope.Cluster.IsEnabled(unset));
-        Assert.False(FirewallScope.ForGuest("pve1", ResourceKind.Qemu, 100).IsEnabled(unset));
+        Assert.False(FirewallScope.ForGuest(new PveResource { Kind = ResourceKind.Qemu, VmId = 100, Node = "pve1" }).IsEnabled(unset));
         Assert.False(FirewallScope.ForVnet("vnet1").IsEnabled(unset));
     }
 
@@ -28,6 +28,16 @@ public class SecurityTests
         Assert.False(FirewallScope.ForNode("pve1").IsEnabled(Map("enable=0")));
         Assert.True(FirewallScope.ForVnet("vnet1").IsEnabled(Map("enable=1")));
         Assert.True(FirewallScope.Cluster.IsEnabled(Map("enable=1700000000")));
+    }
+
+    [Fact]
+    public void Guest_firewall_follows_the_guest_to_another_node()
+    {
+        var guest = new PveResource { Kind = ResourceKind.Lxc, VmId = 200, Node = "pve1" };
+        var scope = FirewallScope.ForGuest(guest);
+        Assert.Equal("nodes/pve1/lxc/200/firewall", scope.BasePath);
+        guest.Node = "pve2";
+        Assert.Equal("nodes/pve2/lxc/200/firewall", scope.BasePath);
     }
 
     [Fact]
@@ -262,11 +272,15 @@ public class SecurityTests
         Assert.Empty(RealmChanges("openid", Map("issuer-url=https://a", "client-id=b", "client-key=secret")));
     }
 
-    [Fact]
-    public void Realm_sync_defaults_keep_options_the_form_does_not_show()
+    [Theory]
+    [InlineData("new-option=1,scope=both", "sync-scope=users", "new-option=1,scope=users,enable-new=1")]
+    // full·purge 는 remove-vanished 의 옛 이름이다 — 남겨 두면 서버가 끈 것을 거기서 되살린다
+    [InlineData("purge=1,scope=both,remove-vanished=acl", "sync-remove-vanished=", "scope=both,enable-new=1")]
+    [InlineData("full=1,scope=both,remove-vanished=entry;properties", "sync-remove-vanished=entry", "scope=both,remove-vanished=entry,enable-new=1")]
+    public void Realm_sync_defaults_keep_options_the_form_does_not_show(string before, string edit, string sent)
     {
-        Assert.Equal(Map("sync-defaults-options=purge=1,scope=users,enable-new=1"),
-            RealmChanges("ldap", Map("server1=a", "sync-defaults-options=purge=1,scope=both"), "sync-scope=users"));
+        Assert.Equal(Map($"sync-defaults-options={sent}"),
+            RealmChanges("ldap", Map("server1=a", $"sync-defaults-options={before}"), edit));
     }
 
     [Fact]

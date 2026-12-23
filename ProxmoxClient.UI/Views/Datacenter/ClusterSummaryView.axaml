@@ -20,7 +20,8 @@
                     <!-- 클러스터 이름 · 쿼럼 -->
                     <WrapPanel ItemSpacing="14" LineSpacing="4">
                         <TextBlock Classes="headline" Text="{Binding Name}" VerticalAlignment="Center" />
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                    IsVisible="{Binding Quorum, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <Ellipse Classes="dot" Fill="{Binding Quorum.Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
                             <TextBlock Classes="subtle" Text="{Binding Quorum.Name}" VerticalAlignment="Center" />
                         </StackPanel>

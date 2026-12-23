@@ -52,6 +52,15 @@ public static partial class DatacenterChecks
         c.Check("WebAuthn — 처음 정하기", "이름과 ID 가 모두 있어야 하고, 처음에는 경고하지 않음", $"{needsBoth} | {Sent(c)}",
             needsBoth == L.T("Dc2_WebAuthnNeedsBoth") && !asked.Contains(" → ") && Sent(c).Contains("rp=PVE Lab"));
 
+        EditOption(c, "DcOptions_Bwlimit", "DcOpt_Bw_clone");
+        var migration = Field(c, "DcOpt_Bw_migration").Text;
+        Type(c, Field(c, "DcOpt_Bw_clone"), "60");
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Status(c).Length > 0);
+        c.Check("대역폭 제한 — 한 칸만 고침", "고치지 않은 칸은 반올림해 보인 값이 아니라 서버의 값 그대로", $"{migration} | {Sent(c)}",
+            migration == "97.66" && Sent(c).Contains("migration=100000") && Sent(c).Contains("clone=61440"));
+
         EditOption(c, "DcOpt_UserTagAccess", "DcOpt_UserAllowList");
         Combo(c, "DcOpt_UserAllow").SelectedIndex = 0;
         Field(c, "DcOpt_UserAllowList").Text = "";

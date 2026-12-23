@@ -363,6 +363,7 @@ public partial class FormDialog : Window
         if (problem is not null)
         {
             ErrorText.Text = problem;
+            AdvancedCheck.IsChecked = true; // 접어 둔 고급 칸 때문일 수 있다
             return;
         }
 

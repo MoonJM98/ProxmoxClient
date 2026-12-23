@@ -274,6 +274,7 @@ public static class NavigationChecks
             Place(c) == "101 db-01 hardware" && !first.IsAttachedToVisualTree());
 
         // 저장하지 않은 값
+        Click(c, "GuestHardware_Quick");
         c.WaitFor(() => FieldOrNull(c, "CreateGuestWindow_09") is { Text.Length: > 0 });
         Type(c, Field(c, "CreateGuestWindow_09"), "2222");
         Press(c, Key.Up, KeyModifiers.Alt);
@@ -658,7 +659,7 @@ public static class NavigationChecks
             c.WaitFor(() => ConsoleWindows.All.Count > 0);
             c.Pump(300);
             c.Check("셸 메뉴", "바로 열리고 보던 탭은 그대로", $"{string.Join(" / ", ConsoleWindows.All.Select(w => w.Target.Target))} · {Place(c)}",
-                ConsoleWindows.All is [{ Target.Target: "node/pve1/" }] && Place(c).EndsWith(" summary", StringComparison.Ordinal));
+                ConsoleWindows.All is [{ Target.Target: "node/pve1//" }] && Place(c).EndsWith(" summary", StringComparison.Ordinal));
             ConsoleWindows.CloseAll();
             ConsoleWindows.IsEnabled = false;
         }
@@ -1014,7 +1015,7 @@ public static class NavigationChecks
         ClickRowOf(100);
         ClickAt(c, Visible<TagList>(c).First(t => t.Command is not null).GetVisualDescendants().OfType<Border>().First(b => LabelOf(b) == "prod"));
         c.Check("상세의 태그 누르기", "그 태그로 찾는다 — 보던 상세는 그대로", $"{main.GuestQuery} · 고른 {main.SelectedGuest?.VmId}",
-            main.GuestQuery == "prod" && main.SelectedGuest?.VmId == 100 && main.VisibleGuests.All(g => g.Tags.Contains("prod") || g.Pool == "prod"));
+            main.GuestQuery == "tag:prod" && main.SelectedGuest?.VmId == 100 && main.VisibleGuests.Count > 0 && main.VisibleGuests.All(g => g.Tags.Contains("prod")));
         main.GuestQuery = "";
         c.Fake("vmid=101&status=running", "guest");
         Reload(c);
@@ -1062,18 +1063,15 @@ public static class NavigationChecks
         c.Check("열 너비 끌기", "새로 고치거나 창 크기를 되돌려도 그대로", $"150,{before} → {dragged} → {reloaded} → {Widths("Status", "Name")}",
             dragged == $"190,{int.Parse(before) - 80}" && reloaded == dragged && Widths("Status", "Name") == dragged);
 
-        // 하드웨어 전체 목록 — 값과 대기 중 값이 남은 폭을 반씩 나누고, 끌어서 바꾼 너비는 지킨다
+        // 하드웨어 전체 목록 — 끌어서 바꾼 이름 열은 지키고, 값이 남은 폭을 채운다
         await OpenAsync(c, 100, "hardware");
-        ClickAt(c, Visible<ListBox>(c).First(list => list.Classes.Contains("SubTabs")).Items.OfType<ListBoxItem>().Last());
-        c.WaitFor(() => Visible<DataGrid>(c).FirstOrDefault()?.Columns.Count == 3);
+        Click(c, "GuestHardware_All");
+        c.WaitFor(() => Visible<DataGrid>(c).FirstOrDefault()?.Columns.Count == 2);
         c.Pump(600);
         grid = Visible<DataGrid>(c).First();
         c.Shot("nav-hardware-table");
-        var halves = Actual();
-        c.Check("하드웨어 표", "값·대기 중 값이 반반, 가로 스크롤 없음", $"{string.Join(',', halves)} · 가로 스크롤 {HasScrollBar()}",
-            Math.Abs(halves[1] - halves[2]) <= 1 && !HasScrollBar());
+        var whole = Actual().Sum();
         Drag("MainWindow_40", 60);
-        Drag("DeviceTable_Value", 80);
         var hardware = Actual();
         c.Window.Width = 1000;
         c.Pump(400);
@@ -1084,7 +1082,7 @@ public static class NavigationChecks
         c.Pump(800);
         c.Shot("nav-hardware-widths");
         c.Check("하드웨어 표의 열 너비 끌기", "창 크기·새로 고침 뒤에도 그대로", $"{string.Join(',', hardware)} → {string.Join(',', narrow)} → {string.Join(',', Actual())}",
-            hardware[0] == 280 && Math.Abs(hardware[1] - (halves[1] - 30 + 80)) <= 2 && narrow[0] == 280 && Actual().SequenceEqual(hardware) && !HasScrollBar());
+            hardware[0] == 280 && Math.Abs(hardware.Sum() - whole) <= 1 && narrow[0] == 280 && Actual().SequenceEqual(hardware) && !HasScrollBar());
         await HomeAsync(c, home);
 
         double[] Actual() => grid.Columns.Select(x => Math.Round(x.ActualWidth)).ToArray();

@@ -105,7 +105,7 @@ internal sealed class LogConditions : UserControl
             var kernel = _kernel.IsChecked == true;
             return new LogQuery
             {
-                Since = since, Until = until, Level = _level, Kernel = kernel,
+                Since = since, Until = until, Level = _level, Kernel = kernel, WithUnits = _source.HasServices && _unit.ItemCount <= 1,
                 Unit = kernel || _unit.SelectedIndex <= 0 ? null : (string)_unit.SelectedItem!,
                 Program = kernel || string.IsNullOrWhiteSpace(_program.Text) ? null : _program.Text.Trim()
             };

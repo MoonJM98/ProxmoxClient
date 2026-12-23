@@ -36,7 +36,7 @@ internal static partial class StorageActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row!["storage"], owner))
+                Run = (row, owner) => EditAsync(api, row!["storage"], owner)
             },
             DeleteAction(row => UiText.T("DcStorage_DeleteConfirm", row["storage"]),
                 row => api.Storage.DeleteAsync(row["storage"]), "DcStorage_Deleted")
@@ -228,7 +228,7 @@ internal static partial class StorageActions
             Initial = keepAll ? "1" : "0", Hint = UiText.T("StorageHint_KeepAll") };
         foreach (var key in KeepKeys)
             yield return new FormField { Key = key, LabelKey = KeepLabel(key),
-                Initial = p.Get(key), Trim = true, Number = new NumberRange(0) };
+                Initial = p.Get(key), Trim = true, Number = new NumberRange(0), VisibleWhen = values => values["keep-all"] != "1" };
         yield return new FormField { Key = "max-protected-backups", LabelKey = "StorageField_MaxProtected",
             Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected"),
             Number = new NumberRange(-1) };

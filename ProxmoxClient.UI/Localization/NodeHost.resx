@@ -338,4 +338,19 @@
   <data name="Nh_IfaceIntPort" xml:space="preserve">
     <value>내부 포트</value>
   </data>
+  <data name="Nh_PackageInstalledVersion" xml:space="preserve">
+    <value>설치된 버전</value>
+  </data>
+  <data name="Nh_PackageRunning" xml:space="preserve">
+    <value>실행 중인 버전</value>
+  </data>
+  <data name="Nh_PackageInstalled" xml:space="preserve">
+    <value>설치됨</value>
+  </data>
+  <data name="Nh_PackageMissing" xml:space="preserve">
+    <value>설치 안 됨</value>
+  </data>
+  <data name="Nh_PackageBroken" xml:space="preserve">
+    <value>설치가 끝나지 않음</value>
+  </data>
 </root>

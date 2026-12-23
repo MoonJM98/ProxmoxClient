@@ -34,8 +34,7 @@ internal static partial class SystemEditors
         var memory = ctx.Get("memory") is { Length: > 0 } m ? m : "512";
         var balloon = ctx.Get("balloon");
         var hotplugMemory = ctx.Get("hotplug").Split(',').Contains("memory");
-        // 최소 메모리가 없거나 메모리와 같았으면, 고급 칸을 건드리지 않은 채 메모리만 바꿔도 함께 따라간다(웹 UI 와 같이)
-        var follows = balloon.Length == 0 || balloon == memory ? memory : null;
+        var last = memory; // 최소 메모리가 메모리와 같은 동안은 메모리를 따라간다(웹 UI 와 같이)
         return new HardwareEdit
         {
             Title = UiText.T("HwEd_Memory"),
@@ -45,6 +44,12 @@ internal static partial class SystemEditors
                 {
                     Key = "memory", LabelKey = "HwEd_MemoryMiB", Initial = memory, Required = true,
                     Number = new NumberRange(hotplugMemory ? 1024 : 16, Step: 32),
+                    FillOthers = values =>
+                    {
+                        var before = last;
+                        last = V(values, "memory");
+                        return One("balloon", V(values, "balloon") == before ? last : V(values, "balloon"));
+                    },
                     Hint = host is null ? null
                         : UiText.T("HostLimit_Memory", host.MemTotalBytes / MiB,
                             Math.Max(host.MemTotalBytes - host.MemUsedBytes, 0) / MiB)
@@ -72,8 +77,8 @@ internal static partial class SystemEditors
                     Initial = ctx.Get("allow-ksm") == "0" ? "0" : "1"
                 }
             ],
-            Validate = values => ValidateMemory(Follow(values, follows), hotplugMemory),
-            Build = values => BuildMemory(Follow(values, follows))
+            Validate = values => ValidateMemory(Follow(values, last), hotplugMemory),
+            Build = values => BuildMemory(Follow(values, last))
         };
     }
 
@@ -88,11 +93,10 @@ internal static partial class SystemEditors
         return IsIntOrEmpty(V(values, "shares"), 0, 50000) ? null : UiText.T("HwEd_SharesRange");
     }
 
-    /// <summary>최소 메모리 칸이 처음 값(=옛 메모리) 그대로면 새 메모리로 바꿔 본다.</summary>
-    internal static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values,
-        string? initialMemory)
+    /// <summary>WPF 입력 창은 다른 칸을 함께 바꿔 주지 않는다 — 최소 메모리 칸이 옛 메모리 그대로면 새 메모리로 보고 보낸다.</summary>
+    private static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values, string oldMemory)
     {
-        if (initialMemory is null || V(values, "balloon") != initialMemory) return values;
+        if (V(values, "balloon") != oldMemory) return values;
         return new Dictionary<string, string>(values, StringComparer.Ordinal) { ["balloon"] = V(values, "memory") };
     }
 

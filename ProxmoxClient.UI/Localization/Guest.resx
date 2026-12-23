@@ -96,9 +96,6 @@
   <data name="Guest2_FirewallNicOff" xml:space="preserve">
     <value>방화벽이 꺼진 네트워크 장치에는 적용되지 않습니다: {0}</value>
   </data>
-  <data name="Guest2_SummaryEntry" xml:space="preserve">
-    <value>요약 (메모·이전·삭제)</value>
-  </data>
   <data name="Guest2_Gone" xml:space="preserve">
     <value>삭제된 게스트</value>
   </data>
@@ -231,5 +228,8 @@
   </data>
   <data name="Guest2_RollbackWarning" xml:space="preserve">
     <value>지금 상태가 사라집니다</value>
+  </data>
+  <data name="CloudInit_PasswordClear" xml:space="preserve">
+    <value>비밀번호 지우기</value>
   </data>
 </root>

@@ -195,7 +195,7 @@
                             <TextBlock Classes="subtle">
                                 <Run Text="{Binding Node}" />
                                 <Run Text="·" />
-                                <Run Text="{Binding PluginType}" />
+                                <Run Text="{Binding PluginType, Converter={x:Static mv:MainConv.StorageTypeName}}" />
                             </TextBlock>
                         </StackPanel>
                         <ContentControl Grid.Column="1" Classes="status" VerticalAlignment="Top" Margin="8,1,0,0"
@@ -215,7 +215,7 @@
                         <TextBlock Grid.Column="1" Classes="subtle" FontSize="12"
                                    Text="{Binding UsagePercent, Converter={x:Static c:Conv.Percent}}" />
                     </Grid>
-                    <TextBlock Classes="subtle" FontSize="12" Text="{Binding Content}"
+                    <TextBlock Classes="subtle" FontSize="12" Text="{Binding Content, Converter={x:Static mv:MainConv.StorageContent}}"
                                TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </Button>

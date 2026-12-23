@@ -81,6 +81,7 @@ public sealed class SdnPreviewView : UserControl
         _notice.Text = null;
         _diffs.IsVisible = false;
         _status.Text = L.T("StorageGraph_Loading");
+        _status.IsVisible = true;
         try
         {
             var (frr, interfaces) = await _api.Sdn.DryRunAsync(node);

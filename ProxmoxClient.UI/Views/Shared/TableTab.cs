@@ -510,12 +510,15 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             PresentationLog.Warn($"[표] 안내를 읽지 못함: {ex.Message}"); // 목록은 그대로 쓸 수 있다
         }
 
-        if (banner == _shownBanner) return; // 단추를 다시 만들면 누르던 것이 끊긴다
+        var isSame = Look(banner) == Look(_shownBanner);
+        _shownBanner = banner; // 작업은 늘 새로 읽은 것으로 한다 — 그때의 변경 내용을 담고 있기도 하다
+        if (isSame) return; // 단추를 다시 만들면 누르던 것과 초점이 끊긴다
 
-        _shownBanner = banner;
         _banner.IsError = banner?.IsError == true;
         _banner.Buttons = Supported(banner?.Actions ?? []).Select(BannerButton).ToList();
         _banner.Text = banner?.Text;
+
+        static string Look(TableBanner? banner) => banner is null ? "" : string.Join('\n', [$"{banner.IsError}", banner.Text, ..banner.Actions.Select(a => a.LabelKey)]);
     }
 
     /// <summary>이 서버가 할 수 있는 작업만.</summary>
@@ -529,7 +532,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var button = new Button { Content = L.T(action.LabelKey), Margin = new Thickness(0, 0, 8, 0) };
         IconAssist.SetIcon(button, Icon(action.IconKey));
         if (action.IsDanger) button.Classes.Add("danger");
-        button.Click += async (_, _) => await RunActionAsync(action, null);
+        button.Click += async (_, _) =>
+        {
+            if (_shownBanner?.Actions.FirstOrDefault(a => a.LabelKey == action.LabelKey) is { } latest) await RunActionAsync(latest, null);
+        };
         return button;
     }
 
@@ -625,11 +631,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var count = shown < _rows.Count ? L.T("TableTab_FilteredCount", shown, _rows.Count)
             : Total > _rows.Count ? L.T("Tables_CountOfTotal", _rows.Count, Total)
             : L.T("TableTab_Count", _rows.Count);
+        var problem = shown > 0 ? _error : null; // 빈 목록이면 가운데에 보인다
         var (text, level) = doing is not null ? (doing, StatusLevel.Neutral)
-            : _result ?? (shown == 0 ? string.Empty : _error ?? count, _error is null ? StatusLevel.Neutral : StatusLevel.Error);
+            : problem is not null ? (_result is { } done ? $"{done.Text}\n{problem}" : problem, StatusLevel.Error)
+            : _result ?? (shown == 0 ? string.Empty : count, StatusLevel.Neutral);
         _status.Text = text;
         _status.Foreground = level == StatusLevel.Neutral ? Brush("BrushDim") : StatusChip.BrushOf(level);
-        _retry.IsVisible = _error is not null && shown > 0 && doing is null && _result is null;
+        _retry.IsVisible = problem is not null && doing is null;
         _log.IsVisible = _task is not null && (doing is not null || _result is not null);
     }
 
@@ -671,12 +679,15 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _readAt = null;
         _task = null;
         SetRunning(true);
-        var tracker = TaskTracker.Current;
-        if (tracker is not null) tracker.Changed += OnTaskChanged;
+        TaskTracker.Following = OnTaskStarted;
         try
         {
             if (await ActionRunner.RunAsync(action, row?.Source, this) is { } done)
                 result = (done, _task is null ? StatusLevel.Good : LevelOf(_task));
+        }
+        catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
+        {
+            result = (L.T("Digest_Changed"), StatusLevel.Warning); // 아래에서 최신 내용을 다시 읽는다
         }
         catch (Exception ex)
         {
@@ -686,7 +697,6 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
                 : (L.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
 
-        if (tracker is not null) tracker.Changed -= OnTaskChanged;
         SetRunning(false);
         if (result is not { } outcome) return;
 
@@ -700,9 +710,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         return task.IsRunning ? StatusLevel.Good : StatusNames.TaskLevel(task.Status);
     }
 
-    private void OnTaskChanged(PveTask task)
+    private void OnTaskStarted(PveTask task)
     {
-        if (task.IsRunning) _task = task;
+        if (!_running) return;
+
+        _task = task;
         _clock.Start();
         ShowStatus();
     }

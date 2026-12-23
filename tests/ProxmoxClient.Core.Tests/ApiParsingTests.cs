@@ -75,6 +75,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/nodes/pve1/firewall/log?start=700&limit=600"] = """
             {"data":[{"n":701,"t":"line 701"},{"n":1200,"t":"newest"}],"total":1200}
             """,
+        ["/api2/json/nodes/pve1/tasks/UPID/log?limit=500"] = """{"data":[{"n":1,"t":"no content"}]}""",
         ["/api2/json/nodes/pve1/ceph/log?limit=1"] = """{"data":[{"n":1,"t":"only"}]}""",
         ["/api2/json/nodes/pve1/ceph/log?start=0&limit=600"] = """{"data":[{"n":1,"t":"only"}]}"""
     };
@@ -123,6 +124,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var port = ((IPEndPoint)closed.LocalEndpoint).Port;
         closed.Stop();
         using var off = new ProxmoxApiClient(new ConnectionProfile { Host = "127.0.0.1", Port = port });
+        await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetGuestNetworkAsync("pve1", ResourceKind.Lxc, 200)); // 게스트가 거절한 것이 아니다
         var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetAuthDomainsAsync());
         Assert.Equal(0, error.StatusCode);
         Assert.DoesNotContain("refused (", error.Message); // .NET 의 영어 문구가 아니라 앱의 문구
@@ -176,6 +178,8 @@ public sealed class ApiParsingTests : IAsyncLifetime
 
         var ceph = await _client.Ceph.LogAsync("pve1"); // total 이 없으면 처음부터
         Assert.Equal("only", Assert.Single(ceph)["t"]);
+
+        Assert.Empty(await _client.Tasks.LogAsync("pve1", "UPID", 500)); // 한 줄도 없으면 서버는 "no content" 를 준다
     }
 
     [Fact]

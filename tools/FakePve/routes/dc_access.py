@@ -120,15 +120,6 @@ def tokens(m, query, body):
     ]
 
 
-@route('GET', r'/pools')
-def pools(m, query, body):
-    return [
-        {'poolid': 'prod', 'comment': '운영 게스트'},
-        {'poolid': 'dev', 'comment': '개발 샌드박스'},
-        {'poolid': 'backup', 'comment': ''},
-    ]
-
-
 @route('GET', r'/pools/([^/]+)')
 def pool(m, query, body):
     members = {

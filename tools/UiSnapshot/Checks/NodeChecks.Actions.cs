@@ -22,8 +22,9 @@ public static partial class NodeChecks
         c.WaitFor(() => StatusLines(c).Length > 5);
         c.Pump(300);
         c.Shot("actions");
-        c.Check("켜진 노드", "셸 · 일괄 작업 · 전원 · 노드 관리", NodeButtons(c),
-            NodeButtons(c) == Names("NodeTab_Shell", "NodePower_BulkMenu", "Guest_Power", "Node_Manage"));
+        string[] create = c.Desktop ? [] : ["Wz_CreateVm", "Wz_CreateCt"]; // PC 는 게스트 탭에서 만든다
+        c.Check("켜진 노드", "셸 · 일괄 작업 · 전원 · 노드 관리(휴대폰은 만들기도)", NodeButtons(c),
+            NodeButtons(c) == Names(["NodeTab_Shell", "NodePower_BulkMenu", "Guest_Power", .. create, "Node_Manage"]));
 
         // 재부팅 — 노드 이름을 똑같이 적어야 보낸다
         ChooseIn(c, "Guest_Power", "NodePower_Reboot", "actions-power");
@@ -94,8 +95,12 @@ public static partial class NodeChecks
         c.Pump(300);
         Click(c, "Nh_ShowInGuests");
         c.Shot("actions-guests");
-        c.Check("게스트 탭에서 보기", "그 노드로 찾음", $"탭 {main.NavIndex} · '{main.GuestQuery}' · {string.Join(",", main.VisibleGuests.Select(g => g.VmId))}",
-            main.NavIndex == 0 && main.GuestQuery == "pve1" && main.VisibleGuests.Count > 0 && main.VisibleGuests.All(g => g.Node == "pve1"));
+        c.Fake("vmid=101&node=pve10", "main2"); // 이름이 겹치는 노드
+        await c.Wait(main.RefreshDataAsync());
+        c.Check("게스트 탭에서 보기", "그 노드의 것만 — pve10 은 빼고", $"탭 {main.NavIndex} · '{main.GuestQuery}' · {string.Join(",", main.VisibleGuests.Select(g => g.VmId))}",
+            main is { NavIndex: 0, GuestQuery: "node:pve1" } && main.VisibleGuests.Select(g => g.VmId).SequenceEqual([100, 9000]));
+        c.Fake("vmid=101&node=pve1", "main2");
+        await c.Wait(main.RefreshDataAsync());
         main.ClearGuestSearchCommand.Execute(null);
 
         await OpenNodeAsync(c, "pve1", "Node_Guests");
@@ -151,27 +156,6 @@ public static partial class NodeChecks
     }
 
     private static string Names(params string[] keys) => string.Join(" · ", keys.Select(key => L.T(key)));
-
-    /// <summary>묶음 단추에서 하나를 고른다 — PC 는 펼침 메뉴, 휴대폰은 시트.</summary>
-    private static void ChooseIn(CheckContext c, string menuKey, string itemKey, string shot)
-    {
-        if (c.Desktop)
-        {
-            var button = Visible<Button>(c).First(b => b.Flyout is MenuFlyout && LabelOf(b) == L.T(menuKey));
-            ClickAt(c, button);
-            c.Shot(shot);
-            button.Flyout!.Hide();
-            ClickMenu(c, menuKey, itemKey);
-            return;
-        }
-
-        Click(c, menuKey);
-        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
-        c.Pump(300);
-        c.Shot(shot);
-        Click(c, itemKey);
-        c.Pump(300);
-    }
 
     private static void RightClickNode(CheckContext c, string node)
     {

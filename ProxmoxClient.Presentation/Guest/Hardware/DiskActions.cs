@@ -68,7 +68,7 @@ internal static class DiskActions
         var guests = (await ctx.Api.GetClusterResourcesAsync())
             .Where(g => g.Kind == ctx.Guest.Kind && g.Node == ctx.Guest.Node && !g.IsTemplate && g.VmId != ctx.Guest.VmId)
             .OrderBy(g => g.VmId).ToList();
-        HardwareContext? receiver = null;
+        var receivers = new Dictionary<string, HardwareContext>(); // 빨리 바꿔 고르면 앞서 고른 게스트의 답이 나중에 올 수 있다
         PveResource Target(IReadOnlyDictionary<string, string> values) =>
             guests.First(g => V(values, "target") == Id(g));
 
@@ -83,9 +83,9 @@ internal static class DiskActions
                     Hint = UiText.T("Gs_TargetSlotHint"), ChoicesFrom = new ChoiceSource("target", async id =>
                     {
                         var guest = guests.First(g => Id(g) == id);
-                        receiver = new HardwareContext(ctx.Api, guest,
+                        receivers[id] = new HardwareContext(ctx.Api, guest,
                             await ctx.Api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId), PveResource.IsOn(guest.Status));
-                        return FreeSlots(receiver, DiskOptions.BusOf(key));
+                        return FreeSlots(receivers[id], DiskOptions.BusOf(key));
                     }) }
             ],
             Summary = values => UiText.T("Gs_ReassignSummary", key, Volume(ctx, key), Name(ctx.Guest), Name(Target(values)), V(values, "slot")),
@@ -99,7 +99,7 @@ internal static class DiskActions
                 ["target-vmid"] = V(values, "target"), [ctx.IsCt ? "target-volume" : "target-disk"] = V(values, "slot")
             };
             ctx.Config.AddDigest(form);
-            if (receiver!.Config.Digest is { Length: > 0 } digest) form["target-digest"] = digest;
+            if (receivers[V(values, "target")].Config.Digest is { Length: > 0 } digest) form["target-digest"] = digest;
             return new DiskRequest(api => api.Guests.MoveDiskAsync(ctx.Guest, form));
         });
 

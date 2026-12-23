@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 
@@ -23,6 +24,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     private readonly StackPanel _progress;
     private readonly Button _cancel = Button(L.T("Common_Cancel"));
     private readonly StackPanel _submits = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly Action<PveTask>? _following = TaskTracker.Following; // 단추를 누른 흐름에는 없다
     private ProxmoxApiException? _outdated;
     private bool _accepted;
     private bool _canSend = true;
@@ -166,6 +168,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
 
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as InputElement;
         SetBusy(true);
+        TaskTracker.Following = _following;
         AppServices.Dialogs.PropertyChanged += ShowDoing;
         try
         {

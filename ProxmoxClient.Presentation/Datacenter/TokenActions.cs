@@ -82,7 +82,7 @@ internal static class TokenActions
             var form = new Dictionary<string, string> { ["privsep"] = values.GetValueOrDefault("privsep", "1") };
             if (values["comment"].Length > 0) form["comment"] = values["comment"];
             if (values.TryGetValue("seconds", out var seconds))
-                form["expire"] = $"{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + long.Parse(seconds, CultureInfo.InvariantCulture)}";
+                form["expire"] = $"{policy.End(long.Parse(seconds, CultureInfo.InvariantCulture), DateTimeOffset.UtcNow)}";
             else if (ExpireDate.Changed(values["expire"], "") is { } expire) form["expire"] = expire;
             created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
         }, values => values.TryGetValue("expire", out var expire) ? ExpireProblem(policy, expire, "", false, DateTime.Now) : null);
