@@ -17,6 +17,7 @@ using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Main;
 
 // 사용법: --port 8006 --out shots --mode desktop|mobile --target cluster|datacenter|node|storage|guest:100|lxc:200|all
+LinuxHarfBuzz.Load();
 var options = ParseArgs(args);
 var port = int.Parse(options.GetValueOrDefault("port", "8006"));
 var outDir = options.GetValueOrDefault("out", "shots");
