@@ -50,7 +50,6 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <Product>Proxmox Client</Product>
         <AssemblyTitle>Proxmox Client</AssemblyTitle>
-        <Version>1.0.3</Version>
         <Copyright>Copyright (c) 2026 ProxmoxClient Contributors</Copyright>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <!--

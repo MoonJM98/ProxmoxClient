@@ -15,7 +15,6 @@
         <ApplicationIcon>app.ico</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <Product>Proxmox Client</Product>
-        <Version>1.0.3</Version>
         <Copyright>Copyright (c) 2026 ProxmoxClient Contributors</Copyright>
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     </PropertyGroup>
