@@ -60,6 +60,12 @@ public static class FormHelpers
         return row.TryGetValue(key, out var value) ? value : string.Empty;
     }
 
+    /// <summary>여럿이면 앞의 몇 개만 — "100 web, 101 db…".</summary>
+    public static string Names(IReadOnlyList<string> names, int shown = 5)
+    {
+        return string.Join(", ", names.Take(shown)) + (names.Count > shown ? "…" : "");
+    }
+
     public static string Seg(string value)
     {
         return ProxmoxApiClient.PathSegment(value);

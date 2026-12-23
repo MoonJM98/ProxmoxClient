@@ -34,7 +34,7 @@ internal sealed class SshKeySetupWindow : UserControl
     private readonly CancellationTokenSource _cancel = new();
     private readonly bool _certificateMode;
     private readonly TabControl _tabs = new();
-    private readonly SuggestBox _existingKey = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly SuggestBox _existingKey = new();
     private readonly TextBox _publicKey = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 85, FontFamily = Mono };
     private readonly Button _copyPublicKey = new() { Content = null, IsEnabled = false };
     private readonly Button _savePublicKey = new() { IsEnabled = false };

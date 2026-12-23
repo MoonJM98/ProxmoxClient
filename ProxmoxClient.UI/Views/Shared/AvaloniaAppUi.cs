@@ -104,7 +104,10 @@ public static class ViewSpecs
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
             spec.Open is { } open ? (row, owner) => open(row, owner) : null,
-            spec.IsLive ? TimeSpan.FromSeconds(10) : null) { OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder };
+            spec.IsLive ? TimeSpan.FromSeconds(10) : null)
+        {
+            OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder, RowFilters = spec.RowFilters
+        };
     }
 
     public static Control Build(ViewSpec spec)

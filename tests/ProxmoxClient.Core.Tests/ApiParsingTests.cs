@@ -283,7 +283,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
     ///     요청 하나에 응답 하나(Connection: close)만 하는 최소 HTTPS 서버. 경로(+쿼리, %-해제)로 응답을 고르고,
     ///     없으면 500 을 돌려준다. 포트는 임시 포트(0)라 다른 검사와 겹치지 않는다.
     /// </summary>
-    private sealed class TinyHttpsServer : IDisposable
+    internal sealed class TinyHttpsServer : IDisposable
     {
         private readonly X509Certificate2 _certificate;
         private readonly CancellationTokenSource _cts = new();
@@ -305,6 +305,9 @@ public sealed class ApiParsingTests : IAsyncLifetime
 
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
         public string Thumbprint => ServerCertificateValidator.ComputeThumbprint(_certificate);
+
+        /// <summary>받은 쓰기 요청 — "PUT /api2/json/… 본문".</summary>
+        public List<string> Writes { get; } = [];
 
         public static TinyHttpsServer Start(IReadOnlyDictionary<string, string> routes)
         {
@@ -350,6 +353,8 @@ public sealed class ApiParsingTests : IAsyncLifetime
                     await ssl.AuthenticateAsServerAsync(_certificate);
                     var head = await ReadHeadAsync(ssl);
                     var target = Uri.UnescapeDataString(head.Split(' ')[1]);
+                    if (!head.StartsWith("GET ", StringComparison.Ordinal))
+                        Writes.Add($"{head.Split(' ')[0]} {target} {await ReadBodyAsync(ssl, head)}".TrimEnd());
                     var found = _routes.TryGetValue(target, out var body);
                     body ??= """{"data":null,"message":"no route"}""";
                     var bytes = Encoding.UTF8.GetBytes(body);
@@ -365,6 +370,14 @@ public sealed class ApiParsingTests : IAsyncLifetime
                     // 클라이언트가 먼저 끊음 — 무시
                 }
             }
+        }
+
+        private static async Task<string> ReadBodyAsync(Stream stream, string head)
+        {
+            var length = head.Split("\r\n").FirstOrDefault(l => l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+            var body = new byte[length is null ? 0 : int.Parse(length.Split(':')[1])];
+            await stream.ReadExactlyAsync(body);
+            return Uri.UnescapeDataString(Encoding.ASCII.GetString(body));
         }
 
         private static async Task<string> ReadHeadAsync(Stream stream)

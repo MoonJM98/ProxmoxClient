@@ -2142,8 +2142,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterTables</comment>
   </data>
   <data name="DcPools_Hint" xml:space="preserve">
-    <value>리소스 풀입니다.</value>
-    <comment>DatacenterTables</comment>
+    <value>게스트와 저장소를 묶어 권한을 함께 주고 한꺼번에 작업합니다.</value>
   </data>
   <data name="NodeTab_Network" xml:space="preserve">
     <value>네트워크</value>
@@ -2386,8 +2385,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Table</comment>
   </data>
   <data name="Table_MaxRelocate" xml:space="preserve">
-    <value>최대 이전</value>
-    <comment>Table</comment>
+    <value>최대 재배치</value>
   </data>
   <data name="Table_UserId" xml:space="preserve">
     <value>사용자 ID</value>
@@ -2582,27 +2580,27 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_AddTitle" xml:space="preserve">
-    <value>백업 일정 추가</value>
+    <value>백업 작업 추가</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_EditTitle" xml:space="preserve">
-    <value>백업 일정 편집: {0}</value>
+    <value>백업 작업 편집: {0}</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Added" xml:space="preserve">
-    <value>백업 일정을 추가했습니다.</value>
+    <value>백업 작업을 추가했습니다.</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Updated" xml:space="preserve">
-    <value>백업 일정을 바꿨습니다.</value>
+    <value>백업 작업을 바꿨습니다.</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_DeleteConfirm" xml:space="preserve">
-    <value>백업 일정 {0}을(를) 삭제할까요?</value>
+    <value>백업 작업 {0}을(를) 삭제할까요?</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Deleted" xml:space="preserve">
-    <value>백업 일정을 삭제했습니다.</value>
+    <value>백업 작업을 삭제했습니다.</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_AllNodes" xml:space="preserve">
@@ -2614,8 +2612,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Guests" xml:space="preserve">
-    <value>대상 게스트(쉼표 구분)</value>
-    <comment>ClusterActions</comment>
+    <value>대상 게스트</value>
   </data>
   <data name="DcReplication_AddTitle" xml:space="preserve">
     <value>복제 작업 추가</value>
@@ -2662,12 +2659,10 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcHa_DeleteConfirm" xml:space="preserve">
-    <value>HA 리소스 {0}을(를) 삭제할까요?</value>
-    <comment>ClusterActions</comment>
+    <value>{0}을(를) HA 에서 뺄까요? 게스트는 지워지지 않습니다.</value>
   </data>
   <data name="DcHa_Deleted" xml:space="preserve">
-    <value>HA 리소스를 삭제했습니다.</value>
-    <comment>ClusterActions</comment>
+    <value>HA 에서 뺐습니다.</value>
   </data>
   <data name="HaState_Started" xml:space="preserve">
     <value>시작</value>
@@ -2790,8 +2785,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="DcHaRules_Hint" xml:space="preserve">
-    <value>HA 리소스를 어느 노드에 둘지, 서로 같이/따로 둘지 정하는 규칙입니다(PVE 9 이상).</value>
-    <comment>NodeDatacenterEdit</comment>
+    <value>HA 게스트를 어느 노드에 둘지, 서로 같이·따로 둘지 정합니다.</value>
   </data>
   <data name="DcHaRules_Resources" xml:space="preserve">
     <value>리소스</value>
@@ -2815,10 +2809,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
     <value>HA 규칙 편집: {0}</value>
-    <comment>NodeDatacenterEdit</comment>
-  </data>
-  <data name="DcHaRules_ResourcesHint" xml:space="preserve">
-    <value>리소스(예: vm:100,ct:101)</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="DcHaRules_NodesHint" xml:space="preserve">
@@ -2972,23 +2962,15 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_RunNowConfirm" xml:space="preserve">
-    <value>백업 일정 {0}을(를) 지금 실행할까요?</value>
-    <comment>ClusterActions</comment>
-  </data>
-  <data name="DcBackup_RunNowStarted" xml:space="preserve">
-    <value>백업을 시작했습니다({0}개 노드). 진행 상황은 작업 탭에서 볼 수 있습니다.</value>
+    <value>백업 작업 {0}을(를) 지금 실행할까요?</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Included" xml:space="preserve">
     <value>포함된 게스트</value>
     <comment>ClusterActions</comment>
   </data>
-  <data name="DcBackup_IncludedTitle" xml:space="preserve">
-    <value>백업 일정 {0}에 포함된 게스트</value>
-    <comment>ClusterActions</comment>
-  </data>
   <data name="DcBackup_IncludedHint" xml:space="preserve">
-    <value>이 일정이 백업할 게스트와 디스크입니다. 제외된 디스크는 이유가 함께 표시됩니다.</value>
+    <value>이 작업이 백업할 게스트와 디스크입니다. 제외된 디스크는 이유가 함께 표시됩니다.</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_NotBackedUp" xml:space="preserve">
@@ -2996,7 +2978,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_NotBackedUpHint" xml:space="preserve">
-    <value>어떤 백업 일정에도 포함되지 않은 게스트입니다.</value>
+    <value>어떤 백업 작업에도 포함되지 않은 게스트입니다.</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_VolumeKey" xml:space="preserve">
@@ -3827,8 +3809,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcHa_StatusHint" xml:space="preserve">
-    <value>HA 관리자와 각 노드·리소스의 현재 상태입니다.</value>
-    <comment>DatacenterExtras</comment>
+    <value>HA 관리자와 각 노드의 현재 상태입니다.</value>
   </data>
   <data name="DcTab_Metrics" xml:space="preserve">
     <value>메트릭 서버</value>
@@ -3940,10 +3921,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcNotify_MailTo" xml:space="preserve">
     <value>받는 주소(쉼표 구분)</value>
-    <comment>DatacenterExtras</comment>
-  </data>
-  <data name="DcNotify_MailToUser" xml:space="preserve">
-    <value>받는 사용자(쉼표 구분)</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcNotify_Insecure" xml:space="preserve">
@@ -4433,16 +4410,13 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterTabs</comment>
   </data>
   <data name="DcMapping_MapHintPci" xml:space="preserve">
-    <value>노드별 한 줄(예: node=pve1,path=0000:01:00.0,id=10de:1b80)</value>
-    <comment>ClusterTabs</comment>
+    <value>노드마다 한 줄 - 예: node=pve1,path=0000:01:00.0 (장치 ID·IOMMU 그룹은 저장할 때 채웁니다)</value>
   </data>
   <data name="DcMapping_MapHintUsb" xml:space="preserve">
-    <value>노드별 한 줄(예: node=pve1,id=046d:c52b)</value>
-    <comment>ClusterTabs</comment>
+    <value>노드마다 한 줄 - 예: node=pve1,id=046d:c52b</value>
   </data>
   <data name="DcMapping_MapHintDir" xml:space="preserve">
-    <value>노드별 한 줄(예: node=pve1,path=/mnt/share)</value>
-    <comment>ClusterTabs</comment>
+    <value>노드마다 한 줄 - 예: node=pve1,path=/mnt/share</value>
   </data>
   <data name="DcMapping_AddTitle" xml:space="preserve">
     <value>매핑 추가</value>
@@ -4537,7 +4511,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
-    <value>백업 일정·복제 작업·HA 에서도 빼기</value>
+    <value>백업 작업·복제 작업·HA 에서도 빼기</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_DestroyUnreferenced" xml:space="preserve">
@@ -4846,10 +4820,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcPools_AddStorage" xml:space="preserve">
     <value>저장소 추가</value>
-    <comment>TasksPools</comment>
-  </data>
-  <data name="DcPools_AllowMove" xml:space="preserve">
-    <value>다른 풀에 있으면 옮기기</value>
     <comment>TasksPools</comment>
   </data>
   <data name="DcPools_RemoveMember" xml:space="preserve">
@@ -5324,7 +5294,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>ACME 인증서를 폐기했습니다.</value>
   </data>
   <data name="DcHa_Disarm" xml:space="preserve">
-    <value>HA 무장 해제</value>
+    <value>HA 해제</value>
   </data>
   <data name="DcHa_DisarmMode" xml:space="preserve">
     <value>자원 처리</value>
@@ -5339,16 +5309,18 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>유지 보수 동안 워치독이 노드를 재부팅하지 않도록 클러스터 전체 HA 를 잠시 끕니다.</value>
   </data>
   <data name="DcHa_Disarmed" xml:space="preserve">
-    <value>HA 를 해제했습니다.</value>
+    <value>HA 해제를 요청했습니다.</value>
   </data>
   <data name="DcHa_Arm" xml:space="preserve">
-    <value>HA 재무장</value>
+    <value>HA 다시 켜기</value>
   </data>
   <data name="DcHa_ArmConfirm" xml:space="preserve">
-    <value>HA 스택을 다시 켤까요? 워치독이 다시 동작합니다.</value>
+    <value>HA 를 다시 켤까요?
+
+노드가 고장 나면 다시 HA 가 게스트를 되살립니다.</value>
   </data>
   <data name="DcHa_Armed" xml:space="preserve">
-    <value>HA 를 다시 켰습니다.</value>
+    <value>HA 를 다시 켜도록 요청했습니다.</value>
   </data>
   <data name="DcBulk_Start" xml:space="preserve">
     <value>일괄 시작</value>
@@ -5414,7 +5386,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>호스트 이름</value>
   </data>
   <data name="DcBulk_MigrateHint" xml:space="preserve">
-    <value>이미 목적지 노드에 있는 게스트는 건너뜁니다. 실행 중인 CT 는 재시작 이전이 필요할 수 있습니다.</value>
+    <value>이미 목적지 노드에 있는 게스트는 건너뜁니다.</value>
   </data>
   <data name="DcSdn_IpamStatusPveOnly" xml:space="preserve">
     <value>주소 현황은 PVE IPAM 에서만 볼 수 있습니다.</value>
@@ -5645,13 +5617,13 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>CPU 모델</value>
   </data>
   <data name="CpuModel_Hint" xml:space="preserve">
-    <value>사용자 CPU 모델입니다. VM 의 CPU 종류에서 custom-이름 으로 고릅니다.</value>
+    <value>사용자 CPU 모델입니다. VM 의 CPU 종류에서 고릅니다.</value>
   </data>
   <data name="CpuModel_Base" xml:space="preserve">
     <value>기준 모델</value>
   </data>
   <data name="CpuModel_BaseHint" xml:space="preserve">
-    <value>예: x86-64-v2-AES, host, EPYC-Rome - 비우면 kvm64</value>
+    <value>예: EPYC-Rome, Skylake-Server, host</value>
   </data>
   <data name="CpuModel_Flags" xml:space="preserve">
     <value>CPU 플래그</value>
@@ -5678,7 +5650,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>CPUID 수준</value>
   </data>
   <data name="CpuModel_NameHint" xml:space="preserve">
-    <value>VM 에서는 custom-이름 으로 씁니다.</value>
+    <value>VM 설정에는 custom-이름 으로 적힙니다.</value>
   </data>
   <data name="CpuModel_AddTitle" xml:space="preserve">
     <value>CPU 모델 추가</value>
@@ -5703,15 +5675,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="CephRestart_TimeoutHint" xml:space="preserve">
     <value>비우면 서버 기본값</value>
-  </data>
-  <data name="DcNotify_FieldValues" xml:space="preserve">
-    <value>필드 값 보기</value>
-  </data>
-  <data name="DcNotify_FieldValuesHint" xml:space="preserve">
-    <value>규칙의 필드 조건에 exact:필드=값 꼴로 적습니다.</value>
-  </data>
-  <data name="DcNotify_Field" xml:space="preserve">
-    <value>필드</value>
   </data>
   <data name="OciPull_Action" xml:space="preserve">
     <value>OCI 이미지 받기</value>
@@ -6826,8 +6789,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>BackupSelection</comment>
   </data>
   <data name="DcBackup_SelectAll" xml:space="preserve">
-    <value>모든 게스트(제외 목록 사용 가능)</value>
-    <comment>BackupSelection</comment>
+    <value>모든 게스트</value>
   </data>
   <data name="DcBackup_SelectGuests" xml:space="preserve">
     <value>지정한 게스트</value>
@@ -6838,16 +6800,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>BackupSelection</comment>
   </data>
   <data name="DcBackup_Exclude" xml:space="preserve">
-    <value>제외할 게스트(쉼표 구분, '모든 게스트'일 때)</value>
-    <comment>BackupSelection</comment>
-  </data>
-  <data name="DcBackup_GuestsRequired" xml:space="preserve">
-    <value>대상 게스트 번호를 입력하세요.</value>
-    <comment>BackupSelection</comment>
-  </data>
-  <data name="DcBackup_PoolRequired" xml:space="preserve">
-    <value>풀을 고르세요.</value>
-    <comment>BackupSelection</comment>
+    <value>뺄 게스트</value>
   </data>
   <data name="DcTab_Search" xml:space="preserve">
     <value>검색</value>
@@ -8577,8 +8530,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/DatacenterOptions</comment>
   </data>
   <data name="DcOpt_UserAllowDefault" xml:space="preserve">
-    <value>기본값 (기존)</value>
-    <comment>Views/Datacenter/DatacenterOptions</comment>
+    <value>기본값 (자유 - 아무 태그나)</value>
   </data>
   <data name="DcOpt_UserAllow" xml:space="preserve">
     <value>사용자 권한</value>
@@ -8797,8 +8749,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/DatacenterOptions</comment>
   </data>
   <data name="DcOpt_WebAuthnIdHint" xml:space="preserve">
-    <value>예: pve.example.com</value>
-    <comment>Views/Datacenter/DatacenterOptions</comment>
+    <value>예: pve.example.com - 신뢰되는 인증서로 접속해야 쓸 수 있습니다.</value>
   </data>
   <data name="DcOpt_Origin" xml:space="preserve">
     <value>출처 (Origin)</value>
@@ -9596,10 +9547,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>MTU·제한 시간·최대 크기는 0보다 큰 정수입니다.</value>
     <comment>Views/Datacenter/NotificationActions</comment>
   </data>
-  <data name="DcMetrics_HttpOnly" xml:space="preserve">
-    <value>HTTP(S) 일 때만 (InfluxDB 2.x)</value>
-    <comment>Views/Datacenter/NotificationActions</comment>
-  </data>
   <data name="DcMetrics_MaxBody" xml:space="preserve">
     <value>최대 본문 크기</value>
     <comment>Views/Datacenter/NotificationActions</comment>
@@ -9609,16 +9556,14 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/NotificationActions</comment>
   </data>
   <data name="DcMetrics_MtuHint" xml:space="preserve">
-    <value>UDP 일 때 - 비우면 1500</value>
-    <comment>Views/Datacenter/NotificationActions</comment>
+    <value>비우면 1500</value>
   </data>
   <data name="DcMetrics_Timeout" xml:space="preserve">
     <value>제한 시간(초)</value>
     <comment>Views/Datacenter/NotificationActions</comment>
   </data>
   <data name="DcMetrics_TimeoutHint" xml:space="preserve">
-    <value>TCP·HTTP 일 때 - 비우면 1</value>
-    <comment>Views/Datacenter/NotificationActions</comment>
+    <value>비우면 1</value>
   </data>
   <data name="DcNotify_Author" xml:space="preserve">
     <value>보낸 사람 이름</value>
@@ -9708,14 +9653,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>실시간 이전 가능</value>
     <comment>Views/Datacenter/ClusterTabs</comment>
   </data>
-  <data name="DcBackup_BadGuests" xml:space="preserve">
-    <value>게스트 ID 는 쉼표로 구분한 100 이상의 숫자입니다.</value>
-    <comment>Views/Datacenter/BackupJobEditor</comment>
-  </data>
-  <data name="DcBackup_BadNumber" xml:space="preserve">
-    <value>보존 개수·고급 값은 0 이상의 정수입니다.</value>
-    <comment>Views/Datacenter/BackupJobEditor</comment>
-  </data>
   <data name="DcBackup_Bwlimit" xml:space="preserve">
     <value>대역폭 제한</value>
     <comment>Views/Datacenter/BackupJobEditor</comment>
@@ -9789,8 +9726,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/BackupJobEditor</comment>
   </data>
   <data name="DcBackup_NotesHint" xml:space="preserve">
-    <value>예: {{guestname}} - 백업 메모로 남습니다</value>
-    <comment>Views/Datacenter/BackupJobEditor</comment>
+    <value>쓸 수 있는 변수: {{guestname}} 게스트 이름, {{vmid}} 게스트 번호, {{node}} 노드, {{cluster}} 클러스터</value>
   </data>
   <data name="DcBackup_NotesTemplate" xml:space="preserve">
     <value>메모 템플릿</value>
@@ -9820,10 +9756,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>PBS 변경 감지</value>
     <comment>Views/Datacenter/BackupJobEditor</comment>
   </data>
-  <data name="DcBackup_PickStorage" xml:space="preserve">
-    <value>백업 저장소를 고르세요.</value>
-    <comment>Views/Datacenter/BackupJobEditor</comment>
-  </data>
   <data name="DcBackup_Protected" xml:space="preserve">
     <value>보호</value>
     <comment>Views/Datacenter/BackupJobEditor</comment>
@@ -9833,8 +9765,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/BackupJobEditor</comment>
   </data>
   <data name="DcBackup_RetentionHint" xml:space="preserve">
-    <value>모두 끄고 비우면 저장소의 보존 설정을 따릅니다</value>
-    <comment>Views/Datacenter/BackupJobEditor</comment>
+    <value>끄고 아래를 모두 비우면 저장소의 보존 설정을 따릅니다</value>
   </data>
   <data name="DcBackup_ScheduleHint" xml:space="preserve">
     <value>예: 21:00 / sat 02:00 / mon..fri 22:30</value>
@@ -9927,10 +9858,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="DcBackup_SimulateHint" xml:space="preserve">
     <value>서버가 계산한 다음 실행 시각 10개</value>
     <comment>Views/Datacenter</comment>
-  </data>
-  <data name="DcMetrics_BadMtu" xml:space="preserve">
-    <value>MTU 는 512~65536 입니다.</value>
-    <comment>Views/Datacenter/MonitoringTabs</comment>
   </data>
   <data name="DcRealmJob_Tab" xml:space="preserve">
     <value>동기화 작업</value>
@@ -10474,5 +10401,11 @@ SHA-256: {5}</value>
   </data>
   <data name="TableTab_RawFields" xml:space="preserve">
     <value>서버 원본 필드 {0}개</value>
+  </data>
+  <data name="FormDialog_ShowList" xml:space="preserve">
+    <value>목록 보기</value>
+  </data>
+  <data name="FormDialog_Refresh" xml:space="preserve">
+    <value>지금 입력한 값으로 다시 찾기</value>
   </data>
 </root>

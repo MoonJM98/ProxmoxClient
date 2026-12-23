@@ -22,23 +22,12 @@ internal static class MonitoringTabs
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 180 },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 100 },
-        new() { Key = "origin", HeaderKey = "DcNotify_Origin", Width = 110 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
-    ];
-
-    private static readonly IReadOnlyList<TableColumn> MatcherColumns =
-    [
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "target", HeaderKey = "DcNotify_Targets", Width = 160 },
-        new() { Key = "match-severity", HeaderKey = "DcNotify_Severity", Width = 160 },
-        new() { Key = "mode", HeaderKey = "Table_Mode", Width = 60 },
+        new() { Key = "origin", HeaderKey = "DcNotify_Origin", Width = 110, Format = NotificationActions.OriginName },
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
     ];
 
     // ------------------------------------------------------------ 메트릭 서버
-
 
     /// <summary>
     ///     메트릭 서버(웹 UI dc/MetricServerView.js) — Graphite·InfluxDB 추가·수정. 수정은 서버 설정을 읽어
@@ -89,7 +78,7 @@ internal static class MonitoringTabs
             form.Remove("id");
             form["type"] = type;
             return api.Metrics.CreateAsync(values["id"], form);
-        }, "DcMetrics_Added", titleIsKey: false, validate: values => ValidateMetric(values));
+        }, "DcMetrics_Added", titleIsKey: false, validate: values => MetricOtel.Validate(values));
     }
 
     private static async Task<string?> EditMetricAsync(ProxmoxApiClient api, string id, object? owner)
@@ -101,25 +90,30 @@ internal static class MonitoringTabs
             var form = MetricForm(values);
             if (form.TryGetValue("token", out var token) && token.Length == 0) form.Remove("token");
             return api.Metrics.UpdateAsync(id, UpdateForm(form));
-        }, "DcMetrics_Updated", titleIsKey: false, validate: values => ValidateMetric(values, config));
+        }, "DcMetrics_Updated", titleIsKey: false, validate: values => MetricOtel.Validate(values, config));
     }
 
+    /// <summary>종류와 고른 프로토콜에 맞는 칸만 — InfluxDB 의 조직·버킷·토큰은 HTTP(S) 에서만 쓴다.</summary>
     private static List<FormField> MetricFields(string type, IReadOnlyDictionary<string, string>? config)
     {
         string V(string key, string fallback = "") =>
             config is null ? fallback : config.TryGetValue(key, out var v) ? v : string.Empty;
         FormField Text(string key, string labelKey, bool required = false, string fallback = "",
-            string? hint = null, bool adv = false) =>
-            new() { Key = key, LabelKey = labelKey, Required = required, Initial = V(key, fallback), Trim = true,
-                Hint = hint is null ? null : UiText.T(hint), Advanced = adv };
+            Func<IReadOnlyDictionary<string, string>, bool>? when = null, bool adv = false) =>
+            new() { Key = key, LabelKey = labelKey, Required = required, Initial = V(key, fallback), VisibleWhen = when,
+                Advanced = adv };
+        FormField Number(string key, string labelKey, NumberRange range, string hintKey,
+            Func<IReadOnlyDictionary<string, string>, bool> when) =>
+            new() { Key = key, LabelKey = labelKey, Initial = V(key), Number = range, Hint = UiText.T(hintKey),
+                VisibleWhen = when, Advanced = true };
 
         var fields = new List<FormField>();
         if (config is null) fields.Add(Text("id", "Table_Name", true));
         fields.AddRange(
         [
             Text("server", "DcStorage_Server", true),
-            Text("port", "DcRealms_Port", true,
-                type switch { "graphite" => "2003", "opentelemetry" => "4318", _ => "8089" }),
+            new FormField { Key = "port", LabelKey = "DcRealms_Port", Required = true, Number = new NumberRange(1, 65535),
+                Initial = V("port", type switch { "graphite" => "2003", "opentelemetry" => "4318", _ => "8089" }) },
             new FormField { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
                 Initial = V("disable") is "1" ? "0" : "1" }
         ]);
@@ -127,55 +121,42 @@ internal static class MonitoringTabs
             return [..fields, ..MetricOtel.Fields(config)];
         if (type is not ("graphite" or "influxdb"))
             return fields; // 이 앱이 모르는 유형 — 모르는 칸을 보내 거절당하지 않게 공통 칸만 고친다
+
+        var protocolKey = type == "graphite" ? "proto" : "influxdbproto";
+        bool IsUdp(IReadOnlyDictionary<string, string> values) => values[protocolKey] == "udp";
+        bool IsNotUdp(IReadOnlyDictionary<string, string> values) => !IsUdp(values);
+        fields.Add(new FormField { Key = protocolKey, LabelKey = "DcMetrics_Protocol", Kind = FormFieldKind.Choice,
+            Initial = V(protocolKey) is { Length: > 0 } protocol ? protocol : "udp",
+            Choices = type == "graphite" ? [("udp", "UDP"), ("tcp", "TCP")] : [("udp", "UDP"), ("http", "HTTP"), ("https", "HTTPS")] });
         if (type == "graphite")
-        {
             fields.Add(Text("path", "DcMetrics_Path", fallback: "proxmox"));
-            fields.Add(new FormField { Key = "proto", LabelKey = "DcMetrics_Protocol", Kind = FormFieldKind.Choice,
-                Initial = V("proto", "udp"), Choices = [("udp", "UDP"), ("tcp", "TCP")] });
-        }
         else
-        {
             fields.AddRange(
             [
-                new FormField { Key = "influxdbproto", LabelKey = "DcMetrics_Protocol", Kind = FormFieldKind.Choice,
-                    Initial = V("influxdbproto", "udp"),
-                    Choices = [("udp", "UDP"), ("http", "HTTP"), ("https", "HTTPS")] },
-                Text("organization", "DcMetrics_Organization", hint: "DcMetrics_HttpOnly"),
-                Text("bucket", "DcMetrics_Bucket", hint: "DcMetrics_HttpOnly"),
-                new FormField { Key = "token", LabelKey = "DcMetrics_Token", Kind = FormFieldKind.Password,
-                    Hint = UiText.T(config is null ? "DcMetrics_HttpOnly" : "StorageHint_KeepSecret") },
-                Text("api-path-prefix", "DcMetrics_ApiPrefix", adv: true),
-                Text("max-body-size", "DcMetrics_MaxBody", hint: "DcMetrics_MaxBodyHint", adv: true),
+                Text("organization", "DcMetrics_Organization", when: IsNotUdp),
+                Text("bucket", "DcMetrics_Bucket", when: IsNotUdp),
+                new FormField { Key = "token", LabelKey = "DcMetrics_Token", Kind = FormFieldKind.Password, VisibleWhen = IsNotUdp,
+                    Hint = config is null ? null : UiText.T("StorageHint_KeepSecret") },
+                Text("api-path-prefix", "DcMetrics_ApiPrefix", when: IsNotUdp, adv: true),
+                Number("max-body-size", "DcMetrics_MaxBody", new NumberRange(1), "DcMetrics_MaxBodyHint", IsNotUdp),
                 new FormField { Key = "verify-certificate", LabelKey = "DcRealms_Verify", Kind = FormFieldKind.Bool,
-                    Initial = V("verify-certificate", "1") is "0" ? "0" : "1", Advanced = true }
+                    Initial = V("verify-certificate", "1") is "0" ? "0" : "1", Advanced = true,
+                    VisibleWhen = values => values["influxdbproto"] == "https" }
             ]);
-        }
 
-        fields.Add(Text("mtu", "NodeNetwork_Mtu", hint: "DcMetrics_MtuHint", adv: true));
-        fields.Add(Text("timeout", "DcMetrics_Timeout", hint: "DcMetrics_TimeoutHint", adv: true));
+        fields.Add(Number("mtu", "NodeNetwork_Mtu", new NumberRange(512, 65536), "DcMetrics_MtuHint", IsUdp));
+        fields.Add(Number("timeout", "DcMetrics_Timeout", new NumberRange(0), "DcMetrics_TimeoutHint", IsNotUdp));
         return fields;
     }
 
-    private static Dictionary<string, string> MetricForm(IReadOnlyDictionary<string, string> values)
+    internal static Dictionary<string, string> MetricForm(IReadOnlyDictionary<string, string> values)
     {
         var form = values.Where(kv => kv.Key != "enable")
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         form["disable"] = values["enable"] == "1" ? "0" : "1";
+        // 숨은 확인 칸은 '끔'으로 온다 — 나중에 HTTPS 로 바꿨을 때 인증서를 확인하지 않는 일이 없게 기본값(확인)으로 둔다
+        if (form.ContainsKey("verify-certificate") && form["influxdbproto"] != "https") form["verify-certificate"] = string.Empty;
         return MetricOtel.Encode(form);
-    }
-
-    private static string? ValidateMetric(IReadOnlyDictionary<string, string> values,
-        IReadOnlyDictionary<string, string>? original = null)
-    {
-        if (!(int.TryParse(values["port"], out var port) && port is >= 1 and <= 65535))
-            return UiText.T("DcStorage_BadPort");
-        foreach (var key in new[] { "timeout", "max-body-size" })
-            if (values.TryGetValue(key, out var v) && v.Length > 0 && !(int.TryParse(v, out var n) && n > 0))
-                return UiText.T("DcMetrics_BadNumber");
-        if (values.TryGetValue("mtu", out var mtu) && mtu.Length > 0
-            && !(int.TryParse(mtu, out var m) && m is >= 512 and <= 65536))
-            return UiText.T("DcMetrics_BadMtu");
-        return MetricOtel.Validate(values, original);
     }
 
     // ------------------------------------------------------------ 알림
@@ -186,9 +167,7 @@ internal static class MonitoringTabs
         [
             ("DcNotify_TargetsTab", () => new TableSpec(() => api.Notifications.ListTargetsAsync(),
                 TargetColumns, "DcNotify_TargetsHint", NotificationActions.Targets(api, canEdit && canEditTargets))),
-            ("DcNotify_MatchersTab", () => new TableSpec(() => api.Notifications.ListMatchersAsync(),
-                MatcherColumns, "DcNotify_MatchersHint",
-                [..(canEdit ? NotificationActions.Matchers(api) : []), NotificationActions.FieldValues(api)]))
+            ("DcNotify_MatchersTab", () => NotificationMatchers.Table(api, canEdit))
         ]);
     }
 }

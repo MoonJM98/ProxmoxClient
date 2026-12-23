@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
 
     private void UpdateOverview()
     {
-        Totals = ClusterTotals.From(Guests, Nodes, Storages, Tasks);
+        Totals = ClusterTotals.From(Guests, Nodes, Storages, Tasks, Session.UncountedStorages);
         if (!Problems.SequenceEqual(Totals.Problems)) Problems = Totals.Problems; // 같으면 줄을 다시 만들지 않는다
     }
 

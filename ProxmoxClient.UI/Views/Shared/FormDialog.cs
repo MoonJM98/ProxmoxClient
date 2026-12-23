@@ -15,7 +15,6 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// </summary>
 public sealed class FormDialog : FormSheet
 {
-    private readonly string _title;
     private readonly List<FormInput> _inputs;
     private readonly Func<IReadOnlyDictionary<string, string>, string?>? _validate;
     private readonly Func<IReadOnlyDictionary<string, string>, Task>? _send;
@@ -27,7 +26,6 @@ public sealed class FormDialog : FormSheet
         Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target,
         Func<IReadOnlyDictionary<string, string>, Task>? send) : base(title)
     {
-        _title = title;
         _validate = validate;
         _send = send;
         var shown = Available(fields, target).ToLookup(field => field.Kind == FormFieldKind.Submit);
@@ -35,7 +33,11 @@ public sealed class FormDialog : FormSheet
         _submits = shown[true].Select(field => field.Key).ToList();
         if (_submits.Count > 0) UseSubmits(shown[true].Select(field => (L.T(field.LabelKey), (Action)(() => _pressed = field.Key))));
         AddInputs();
-        foreach (var input in _inputs) input.Changed += UpdateShown;
+        foreach (var input in _inputs)
+        {
+            input.Changed += UpdateShown;
+            input.Filled += Fill;
+        }
 
         _advanced.IsCheckedChanged += (_, _) => UpdateShown();
         Options.Add(_advanced);
@@ -97,6 +99,8 @@ public sealed class FormDialog : FormSheet
         return await dialog.RunAsync() ? dialog.Values() : null;
     }
 
+    protected override bool HasDraft => _inputs.Exists(input => input.HasDraft);
+
     protected override bool Check()
     {
         var wrong = _inputs.Where(input => !input.Check()).ToList();
@@ -117,7 +121,7 @@ public sealed class FormDialog : FormSheet
         var values = Values();
         var fields = _inputs.Where(i => i.IsNeeded).Select(i => i.Field).ToList();
         // 확인 흐름은 AsyncLocal 이라 보내기와 같은 메서드에서 시작한다. 이름을 적어 확인한 창은 다시 묻지 않는다
-        using var flow = WriteConfirmation.Begin(_title, fields.Exists(f => f.IsConfirmation),
+        using var flow = WriteConfirmation.Begin(Title, fields.Exists(f => f.IsConfirmation),
             method => FormChanges.Lines(fields, values, changedOnly: method == "PUT"));
         await _send(values);
     }
@@ -135,20 +139,21 @@ public sealed class FormDialog : FormSheet
 
     private Dictionary<string, string> Values()
     {
-        return _inputs.Where(i => i.Field.Kind != FormFieldKind.Section).Select(i => (i.Field.Key, i.Value))
+        return _inputs.Where(i => i.Field.IsInput).Select(i => (i.Field.Key, i.Value))
             .Concat(_submits.Select(key => (key, key == _pressed ? "1" : "0")))
             .ToDictionary(StringComparer.Ordinal);
+    }
+
+    private void Fill(IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var input in _inputs)
+            if (values.TryGetValue(input.Field.Key, out var value)) input.Fill(value);
     }
 
     /// <summary>지금 값에 필요한 칸만 보인다 — 한 칸이 사라지면 그 칸을 보는 다른 칸도 달라지므로 멎을 때까지.</summary>
     private void UpdateShown()
     {
-        foreach (var input in _inputs)
-        {
-            input.UpdateChoices(Values());
-            input.UpdateNote(Values());
-        }
-
+        foreach (var input in _inputs) input.Follow(Values());
         for (var pass = 0; pass < _inputs.Count; pass++)
         {
             var values = Values();
@@ -158,6 +163,7 @@ public sealed class FormDialog : FormSheet
         _advanced.IsVisible = _inputs.Exists(i => i.IsNeeded && i.Field.Advanced);
         foreach (var input in _inputs)
             input.IsVisible = input.IsNeeded && (!input.Field.Advanced || _advanced.IsChecked == true);
+        CanSend = !_inputs.Exists(i => i.IsNeeded && i.Field.IsBlocking);
     }
 
     private void Reveal(FormInput input)

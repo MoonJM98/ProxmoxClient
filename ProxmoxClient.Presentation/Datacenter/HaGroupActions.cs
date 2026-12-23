@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -31,7 +32,7 @@ internal static class HaGroupActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => EditAsync(api, row, owner)
+                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row, owner))
             },
             DeleteAction(row => UiText.T("DcHaGroups_DeleteConfirm", row["group"]),
                 row => api.Ha.DeleteGroupAsync(row["group"]), "DcHaGroups_Deleted")
@@ -68,7 +69,7 @@ internal static class HaGroupActions
         return SubmitAsync(owner, title, fields, values =>
         {
             if (row is not null)
-                return api.Ha.UpdateGroupAsync(row["group"], UpdateForm(values));
+                return api.Ha.UpdateGroupAsync(row["group"], UpdateForm(values), DigestGuard.Of(row));
 
             var form = NonEmpty(values);
             form["type"] = "group";

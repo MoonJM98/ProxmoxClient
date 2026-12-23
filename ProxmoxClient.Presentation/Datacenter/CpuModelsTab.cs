@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -8,13 +9,15 @@ namespace ProxmoxClient.Presentation.Datacenter;
 
 /// <summary>
 ///     사용자 CPU 모델(9.2+, 웹 UI 데이터센터 → Custom CPU Models) — 기준 모델에 플래그를 더하거나 빼서 이름을 붙인다.
-///     VM 은 CPU 종류로 "custom-이름" 을 고른다.
+///     VM 설정에는 "custom-이름" 으로 적힌다.
 /// </summary>
 internal static class CpuModelsTab
 {
+    private const string Prefix = "custom-";
+
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "cputype", HeaderKey = "Table_Name", Width = 150 },
+        new() { Key = "cputype", HeaderKey = "Table_Name", Width = 150, Format = ShortName },
         new() { Key = "reported-model", HeaderKey = "CpuModel_Base", Width = 150 },
         new() { Key = "flags", HeaderKey = "CpuModel_Flags", Width = 0 },
         new() { Key = "hidden", HeaderKey = "CpuModel_Hidden", Width = 70, Format = TableFormats.Flag },
@@ -33,13 +36,19 @@ internal static class CpuModelsTab
                 new TableAction
                 {
                     LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                    Run = (row, owner) => EditAsync(api, row, owner)
+                    Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row, owner))
                 },
-                DeleteAction(row => UiText.T("CpuModel_DeleteConfirm", row["cputype"]),
+                DeleteAction(row => UiText.T("CpuModel_DeleteConfirm", ShortName(row["cputype"])),
                     row => api.Cluster.DeleteCpuModelAsync(row["cputype"]), "CpuModel_Deleted"),
                 CpuFlags(api)
             ]
             : [CpuFlags(api)]);
+    }
+
+    /// <summary>서버는 VM 설정에 적히는 이름(custom-이름)으로 준다.</summary>
+    private static string ShortName(string cpuType)
+    {
+        return cpuType.StartsWith(Prefix, StringComparison.Ordinal) ? cpuType[Prefix.Length..] : cpuType;
     }
 
     private static readonly IReadOnlyList<TableColumn> FlagColumns =
@@ -62,6 +71,16 @@ internal static class CpuModelsTab
         };
     }
 
+    /// <summary>기준으로 쓸 수 있는 모델 — 사용자 모델과 추상 모델(x86-64-v2 등)은 서버가 받지 않는다.</summary>
+    private static async Task<IReadOnlyList<(string, string)>> BaseModelsAsync(ProxmoxApiClient api)
+    {
+        return (await api.Guests.CpuModelsAsync("localhost"))
+            .Where(m => Value(m, "custom") is not "1" && !m["name"].StartsWith("x86-64-v", StringComparison.Ordinal))
+            .Select(m => (m["name"], Value(m, "vendor")))
+            .OrderBy(m => m.Item1, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     private static async Task<string?> EditAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
         object? owner)
     {
@@ -73,7 +92,7 @@ internal static class CpuModelsTab
         fields.AddRange(
         [
             new FormField { Key = "reported-model", LabelKey = "CpuModel_Base", Initial = V("reported-model"),
-                Trim = true, Hint = UiText.T("CpuModel_BaseHint") },
+                Required = true, Trim = true, Hint = UiText.T("CpuModel_BaseHint"), Suggest = _ => BaseModelsAsync(api) },
             new FormField { Key = "flags", LabelKey = "CpuModel_Flags", Initial = V("flags"), Trim = true,
                 Hint = UiText.T("CpuModel_FlagsHint") },
             new FormField { Key = "hidden", LabelKey = "CpuModel_Hidden", Kind = FormFieldKind.Bool,
@@ -89,9 +108,9 @@ internal static class CpuModelsTab
         ]);
 
         return await SubmitAsync(owner, row is null ? UiText.T("CpuModel_AddTitle") : UiText.T("CpuModel_EditTitle",
-                row["cputype"]), fields, values => row is null
+                ShortName(row["cputype"])), fields, values => row is null
                 ? api.Cluster.CreateCpuModelAsync(NonEmpty(values))
-                : api.Cluster.UpdateCpuModelAsync(row["cputype"], UpdateForm(values)),
+                : api.Cluster.UpdateCpuModelAsync(row["cputype"], UpdateForm(values), DigestGuard.Of(row)),
             row is null ? "CpuModel_Added" : "CpuModel_Updated", titleIsKey: false);
     }
 }

@@ -57,16 +57,19 @@ public sealed class MappingsApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <summary>map 을 통째로 바꾼다. 비운 설명은 delete.</summary>
+    /// <param name="digest">읽은 뒤 다른 곳에서 바뀌었으면 서버가 거절한다.</param>
     [PveApi("PUT", "/cluster/mapping/pci/{id}", Since = "8.0")]
     [PveApi("PUT", "/cluster/mapping/usb/{id}", Since = "8.0")]
     [PveApi("PUT", "/cluster/mapping/dir/{id}", Since = Dir)]
     [PveParam("live-migration-capable", LiveMigration)]
     public async Task<string> UpdateAsync(string kind, string id, IReadOnlyDictionary<string, string> values,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireKindAsync(kind, ct).ConfigureAwait(false);
-        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/mapping/{Seg(kind)}/{Seg(id)}",
-            ToPairs(values, true, Api.Supports(PveApiVersion.Parse(LiveMigration))), ct).ConfigureAwait(false);
+        var pairs = ToPairs(values, true, Api.Supports(PveApiVersion.Parse(LiveMigration)));
+        if (digest is not null) pairs.Add(new("digest", digest));
+        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/mapping/{Seg(kind)}/{Seg(id)}", pairs, ct)
+            .ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/mapping/pci/{id}", Since = "8.0")]

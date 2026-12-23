@@ -172,13 +172,14 @@ public class SecurityTests
     }
 
     [Theory]
-    [InlineData("origin=builtin", false)]
-    [InlineData("origin=modified-builtin", true)]
-    [InlineData("name=x", true)] // 알려 주지 않는 서버에서는 막지 않는다
-    public void Built_in_notification_entries_cannot_be_deleted(string row, bool can)
+    [InlineData("origin=builtin", false, false)]
+    [InlineData("origin=modified-builtin", false, true)] // 고친 기본 제공 항목은 지우는 대신 되돌린다
+    [InlineData("name=x", true, false)] // 알려 주지 않는 서버에서는 막지 않는다
+    public void Built_in_notification_entries_cannot_be_deleted(string row, bool canDelete, bool canReset)
     {
-        foreach (var actions in new[] { NotificationActions.Targets(null!, canEdit: true), NotificationActions.Matchers(null!) })
-            Assert.Equal(can, actions.Single(a => a is { LabelKey: "Action_Delete", BlockedKey: not null }).AppliesTo!(Map(row)));
+        var actions = NotificationActions.RemoveActions(_ => Task.FromResult(string.Empty));
+        Assert.Equal(canReset, actions[0].AppliesTo!(Map(row)));
+        Assert.Equal(canDelete, actions[1].AppliesTo!(Map(row)));
     }
 
     [Fact]

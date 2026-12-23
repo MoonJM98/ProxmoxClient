@@ -10,7 +10,7 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// </summary>
 internal static class SearchTab
 {
-    private static readonly IReadOnlyList<TableColumn> Columns =
+    internal static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Format = TypeName, Mobile = MobileColumn.Summary },
         new() { Key = "description", HeaderKey = "Table_Name", Width = 200, Mobile = MobileColumn.Title },
@@ -50,9 +50,12 @@ internal static class SearchTab
             Columns, "DcSearch_Hint", actions, filterable: true, open: open)
         {
             IsLive = true,
-            CanOpen = row => row["type"] is not ("sdn" or "network") // SDN 은 따로 볼 화면이 없다
+            CanOpen = CanOpen
         };
     }
+
+    /// <summary>SDN 은 따로 볼 화면이 없다.</summary>
+    internal static bool CanOpen(IReadOnlyDictionary<string, string> row) => row["type"] is not ("sdn" or "network");
 
     /// <summary>서버 행에 설명·메모리/디스크 사용률(0~1)을 덧붙인 새 행을 만든다.</summary>
     internal static IReadOnlyDictionary<string, string> ToSearchRow(IReadOnlyDictionary<string, string> row)

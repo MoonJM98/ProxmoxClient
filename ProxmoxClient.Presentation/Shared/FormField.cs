@@ -20,6 +20,9 @@ public enum FormFieldKind
     /// <summary>구역 제목(입력 없음) — 웹 UI 편집 창의 탭·구분선처럼 칸 묶음을 나눈다. 결과에 들어가지 않는다.</summary>
     Section,
 
+    /// <summary>주의할 일(입력 없음) — <see cref="FormField.LabelKey" /> 와 <see cref="FormField.Hint" /> 를 눈에 띄게 보인다. 결과에 들어가지 않는다.</summary>
+    Notice,
+
     /// <summary>[확인] 자리에 놓을 단추(마지막이 기본 단추) — 누른 것의 값만 "1" 이다. WPF 는 확인란이다.</summary>
     Submit
 }
@@ -32,6 +35,9 @@ public sealed class FormField
     public required string LabelKey { get; init; }
 
     public FormFieldKind Kind { get; init; } = FormFieldKind.Text;
+
+    /// <summary>값을 받는 칸인가 — 구역 제목과 주의할 일은 글뿐이다.</summary>
+    public bool IsInput => Kind is not (FormFieldKind.Section or FormFieldKind.Notice);
 
     /// <summary>
     ///     선택 목록(값, 표시 이름). 표시 이름이 리소스 키가 아니면 그대로 보인다.
@@ -50,6 +56,9 @@ public sealed class FormField
     /// <summary>처음 채워 둘 값. Bool 은 "1"/"0".</summary>
     public string Initial { get; init; } = string.Empty;
 
+    /// <summary>비웠을 때 쓰이는 값 — Text 칸 안에 흐리게 보인다. WPF 는 보지 않는다.</summary>
+    public string Placeholder { get; init; } = string.Empty;
+
     /// <summary>웹 UI 의 "고급" 항목 — 창 아래 "고급" 체크박스를 켜야 보인다.</summary>
     public bool Advanced { get; init; }
 
@@ -62,17 +71,20 @@ public sealed class FormField
     /// <summary>칸 아래 작은 안내(이미 번역된 문구). 예: "비우면 기본값(1000)".</summary>
     public string? Hint { get; init; }
 
-    /// <summary>지금 값이 잘못됐다고 서버가 알린 까닭 — 고치기 전까지 칸 아래에 붉게 보인다. WPF 는 보이지 않는다.</summary>
-    public string? Problem { get; set; }
-
-    /// <summary>적거나 고른 값에 맞춰 바뀌는 안내. WPF 는 보이지 않는다.</summary>
-    public Func<string, string?>? HintFor { get; init; }
-
     /// <summary>적은 값들에 따라 바뀌는 안내 — <see cref="Hint" /> 대신 보인다. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, string?>? LiveHint { get; init; }
 
+    /// <summary>적다가 멈추면 그 값의 뜻을 서버에 물어 칸 아래에 보인다. null 이면 <see cref="Hint" /> 를 둔다. WPF 는 묻지 않는다.</summary>
+    public Func<string, Task<FieldPreview?>>? Preview { get; init; }
+
+    /// <summary>지금 값이 잘못됐다고 서버가 알린 까닭 — 고치기 전까지 칸 아래에 붉게 보인다. WPF 는 보이지 않는다.</summary>
+    public string? Problem { get; set; }
+
     /// <summary>Multiline 칸에 "파일에서 불러오기" 버튼을 붙일지(인증서·키 입력용). 메모 같은 칸은 끈다.</summary>
     public bool CanLoadFile { get; init; } = true;
+
+    /// <summary>Multiline 칸에 보일 줄 수. WPF 는 늘 같은 높이다.</summary>
+    public int Rows { get; init; } = 5;
 
     /// <summary>이 칸이 쓰는 API 기능 — 서버가 못 쓰면 입력 창이 칸을 두지 않는다.</summary>
     public ApiFeature? Requires { get; init; }
@@ -83,6 +95,12 @@ public sealed class FormField
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>, Task<IReadOnlyList<(string Value, string Description)>>>?
         Suggest { get; init; }
+
+    /// <summary>적은 값으로 하는 일의 단추 — 답으로 다른 칸을 채우고 설명을 칸 아래에 보인다. WPF 에는 없다.</summary>
+    public FormLookup? Lookup { get; init; }
+
+    /// <summary>이 칸을 바꾸면 함께 바꿀 다른 칸의 값 — 지금 값들로 정한다. WPF 는 바꾸지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? FillOthers { get; init; }
 
     /// <summary>입력 앞뒤 공백을 자를지(기본). SSH 키처럼 원문 그대로 보내야 하는 칸은 끈다.</summary>
     public bool Trim { get; init; } = true;
@@ -102,10 +120,19 @@ public sealed class FormField
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? VisibleWhen { get; init; }
 
+    /// <summary>Notice 의 글을 지금 값들로 정한다 — null 이면 숨긴다. 보내기 전 확인에도 넣는다. WPF 는 늘 <see cref="LabelKey" /> 를 보인다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string?>? NoticeText { get; init; }
+
+    /// <summary>지금 보낼 수 없는 까닭을 알리는 Notice — 보이는 동안 [확인]을 끈다. WPF 는 끄지 않는다.</summary>
+    public bool IsBlocking { get; init; }
+
     /// <summary>
     ///     고를 게스트들 — MultiChoice 칸을 검색·상태 거르기가 있는 목록으로 그린다. 값은 번호이고 <see cref="Choices" /> 도 채운다(WPF 가 쓴다).
     /// </summary>
     public IReadOnlyList<PveResource>? Guests { get; init; }
+
+    /// <summary>노드를 고르는 칸의 이름 — 그 노드의 게스트(<see cref="Guests" />)만 보인다. 이미 고른 것은 다른 노드에 있어도 남는다.</summary>
+    public string? NodeKey { get; init; }
 
     /// <summary>MultiChoice 의 순서가 뜻이 있다 — 줄마다 위·아래 단추를 두고 값을 그 순서로 잇는다. WPF 는 선택지 순서로 잇는다.</summary>
     public bool IsOrdered { get; init; }
@@ -121,9 +148,22 @@ public sealed class FormField
 public sealed record ChoiceSource(
     string Key, Func<string, Task<IReadOnlyList<(string Value, string Label)>>> Load, bool PickFirst = true);
 
+/// <summary>칸 아래의 미리 보기 — 문제면 붉은 글이지만 보내는 것은 막지 않는다.</summary>
+public sealed record FieldPreview(string Text, bool IsError = false);
+
+/// <summary>칸 옆의 단추 — 이름과, 지금 값들로 하는 일.</summary>
+public sealed record FormLookup(string LabelKey, Func<IReadOnlyDictionary<string, string>, Task<LookupAnswer>> Ask);
+
+/// <summary>단추가 준 답 — 칸 아래에 보일 글(없으면 원래 안내)과 다른 칸에 채울 값.</summary>
+public sealed record LookupAnswer(string? Note, IReadOnlyDictionary<string, string> Fill, bool IsWarning = false);
+
 /// <summary>숫자 칸의 범위 — 간격은 PC 에서 위·아래 키로 바꾸는 양.</summary>
 public sealed record NumberRange(double Min, double Max = double.PositiveInfinity, double Step = 1, bool Decimals = false)
 {
+    public static readonly NumberRange Port = new(1, 65535);
+    public static readonly NumberRange VmId = new(100, 999_999_999);
+    public static readonly NumberRange Vlan = new(1, 4094);
+
     /// <summary>칸 아래에 보일 문제. 맞으면(빈 값 포함) null.</summary>
     public string? Problem(string text)
     {

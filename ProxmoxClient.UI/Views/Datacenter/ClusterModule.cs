@@ -24,7 +24,7 @@ internal static class ClusterModule
         const string area = "dc-cluster";
         PreviewRegistry.Add(area, new PreviewTab("search", "DcTab_Search", "IconSearch", ctx =>
             SearchTab.Create(ctx.Api, null,
-                ClusterBulkActions.Create(ctx.Api, ctx.Permissions.CanPowerMgmt, ctx.Permissions.CanMigrate))));
+                ClusterBulkActions.Create(ctx.Api, ctx.Permissions))));
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList",
             ctx => new ClusterSummaryView(new ClusterSummaryViewModel(ctx.Session, _ => { }))));
         PreviewRegistry.Add(area, new PreviewTab("options", "GuestTab_Options", "IconSettings",

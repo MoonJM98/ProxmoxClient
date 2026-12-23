@@ -4,10 +4,15 @@ using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.Core.Api;
 
-/// <summary>데이터센터 백업 일정의 부가 정보 — 포함 볼륨 조회와 즉시 실행.</summary>
+/// <summary>백업 작업을 지금 실행한 결과, 노드마다 하나.</summary>
+/// <param name="Upid">시작한 작업(task) — 그 노드에 백업할 게스트가 없으면 서버가 작업을 만들지 않아 빈 글이다.</param>
+/// <param name="Error">서버가 거절한 까닭(없으면 null).</param>
+public sealed record BackupJobRun(string Node, string Upid, string? Error);
+
+/// <summary>데이터센터 백업 작업의 부가 정보 — 포함 볼륨 조회와 즉시 실행.</summary>
 public sealed partial class ProxmoxApiClient
 {
-    /// <summary>vzdump 가 받는 옵션 — 일정 설정 중 이것만 즉시 실행 요청으로 넘긴다(id·schedule 등은 일정 전용).</summary>
+    /// <summary>vzdump 가 받는 옵션 — 작업 설정 중 이것만 즉시 실행 요청으로 넘긴다(id·schedule 등은 예약 전용).</summary>
     private static readonly HashSet<string> VzdumpOptions = new(StringComparer.Ordinal)
     {
         "all", "bwlimit", "compress", "dumpdir", "exclude", "exclude-path", "fleecing", "ionice", "lockwait",
@@ -17,7 +22,7 @@ public sealed partial class ProxmoxApiClient
     };
 
     /// <summary>
-    ///     백업 일정이 실제로 담을 게스트·볼륨(GET cluster/backup/{id}/included_volumes).
+    ///     백업 작업이 실제로 담을 게스트·볼륨(GET cluster/backup/{id}/included_volumes).
     ///     서버는 게스트 → 볼륨 트리로 주므로 볼륨마다 한 행으로 펼친다(볼륨이 없는 게스트는 게스트 행 하나).
     /// </summary>
     [Versioning.PveApi("GET", "/cluster/backup/{id}/included_volumes")]
@@ -57,11 +62,11 @@ public sealed partial class ProxmoxApiClient
     }
 
     /// <summary>
-    ///     백업 일정을 지금 한 번 실행한다 — 웹 UI 의 '지금 실행'처럼 일정 설정을 노드마다 vzdump 로 보낸다.
-    ///     일정에 노드가 지정돼 있으면 그 노드만, 아니면 전달받은 노드 모두. 시작된 작업의 UPID 를 돌려준다.
+    ///     백업 작업을 지금 한 번 실행한다 — 웹 UI 의 '지금 실행'처럼 작업 설정을 노드마다 vzdump 로 보낸다.
+    ///     작업에 노드가 지정돼 있으면 그 노드만, 아니면 전달받은 노드 모두. 한 노드가 거절해도 나머지는 시작한다.
     /// </summary>
     [Versioning.PveApi("POST", "/nodes/{node}/vzdump")]
-    public async Task<IReadOnlyList<string>> RunBackupJobNowAsync(
+    public async Task<IReadOnlyList<BackupJobRun>> RunBackupJobNowAsync(
         IReadOnlyDictionary<string, string> job, IReadOnlyList<string> onlineNodes, CancellationToken ct = default)
     {
         // 보존(prune-backups)·성능(performance)·플리싱(fleecing)은 GET 에서 객체로 오므로 서버 입력 형식으로 되돌려
@@ -81,11 +86,19 @@ public sealed partial class ProxmoxApiClient
                     .Select(p => new KeyValuePair<string, string>(kv.Key, p))
                 : [kv])
             .ToList();
-        var upids = new List<string>(nodes.Count);
+        var runs = new List<BackupJobRun>(nodes.Count);
         foreach (var node in nodes)
-            upids.Add(await SendPairsAsync(HttpMethod.Post, $"nodes/{Escape(node)}/vzdump", pairs, ct)
-                .ConfigureAwait(false));
+            try
+            {
+                var answer = await SendPairsAsync(HttpMethod.Post, $"nodes/{Escape(node)}/vzdump", pairs, ct)
+                    .ConfigureAwait(false);
+                runs.Add(new BackupJobRun(node, answer.StartsWith("UPID:", StringComparison.Ordinal) ? answer : "", null));
+            }
+            catch (ProxmoxApiException ex)
+            {
+                runs.Add(new BackupJobRun(node, "", ex.FieldErrors.Count == 0 ? ex.ReasonPhrase ?? ex.Message : ex.Message));
+            }
 
-        return upids;
+        return runs;
     }
 }

@@ -1630,7 +1630,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Authentication realms used for login.</value>
   </data>
   <data name="DcPools_Hint" xml:space="preserve">
-    <value>Resource pools.</value>
+    <value>Group guests and storages to share permissions and run bulk actions.</value>
   </data>
   <data name="NodeTab_Network" xml:space="preserve">
     <value>Network</value>
@@ -1984,7 +1984,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Compression</value>
   </data>
   <data name="DcBackup_Guests" xml:space="preserve">
-    <value>Guests (comma-separated)</value>
+    <value>Guests to back up</value>
   </data>
   <data name="DcReplication_AddTitle" xml:space="preserve">
     <value>Add replication job</value>
@@ -2020,10 +2020,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>HA resource updated.</value>
   </data>
   <data name="DcHa_DeleteConfirm" xml:space="preserve">
-    <value>Remove HA resource {0}?</value>
+    <value>Remove {0} from HA? The guest itself is not deleted.</value>
   </data>
   <data name="DcHa_Deleted" xml:space="preserve">
-    <value>HA resource removed.</value>
+    <value>Removed from HA.</value>
   </data>
   <data name="HaState_Started" xml:space="preserve">
     <value>Started</value>
@@ -2116,7 +2116,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>HA rules</value>
   </data>
   <data name="DcHaRules_Hint" xml:space="preserve">
-    <value>Rules for where HA resources run and whether they stay together or apart (PVE 9+).</value>
+    <value>Decides which nodes HA guests run on, and whether they stay together or apart.</value>
   </data>
   <data name="DcHaRules_Resources" xml:space="preserve">
     <value>Resources</value>
@@ -2135,9 +2135,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
     <value>Edit HA rule: {0}</value>
-  </data>
-  <data name="DcHaRules_ResourcesHint" xml:space="preserve">
-    <value>Resources (e.g. vm:100,ct:101)</value>
   </data>
   <data name="DcHaRules_NodesHint" xml:space="preserve">
     <value>Nodes (e.g. pve1:2,pve2)</value>
@@ -2255,14 +2252,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcBackup_RunNowConfirm" xml:space="preserve">
     <value>Run backup job {0} now?</value>
   </data>
-  <data name="DcBackup_RunNowStarted" xml:space="preserve">
-    <value>Backup started on {0} node(s). See the Tasks tab for progress.</value>
-  </data>
   <data name="DcBackup_Included" xml:space="preserve">
     <value>Included guests</value>
-  </data>
-  <data name="DcBackup_IncludedTitle" xml:space="preserve">
-    <value>Guests included in backup job {0}</value>
   </data>
   <data name="DcBackup_IncludedHint" xml:space="preserve">
     <value>Guests and disks this job will back up. Excluded disks show the reason.</value>
@@ -2895,7 +2886,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Requested</value>
   </data>
   <data name="DcHa_StatusHint" xml:space="preserve">
-    <value>Current state of the HA manager, nodes and resources.</value>
+    <value>Current state of the HA manager and the nodes.</value>
   </data>
   <data name="DcTab_Metrics" xml:space="preserve">
     <value>Metric servers</value>
@@ -2980,9 +2971,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcNotify_MailTo" xml:space="preserve">
     <value>Recipients (comma-separated)</value>
-  </data>
-  <data name="DcNotify_MailToUser" xml:space="preserve">
-    <value>Recipient users (comma-separated)</value>
   </data>
   <data name="DcNotify_Insecure" xml:space="preserve">
     <value>Insecure</value>
@@ -3352,13 +3340,13 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Per-node mapping</value>
   </data>
   <data name="DcMapping_MapHintPci" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,path=0000:01:00.0,id=10de:1b80)</value>
+    <value>One line per node - e.g. node=pve1,path=0000:01:00.0 (the device ID and IOMMU group are filled in on save)</value>
   </data>
   <data name="DcMapping_MapHintUsb" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,id=046d:c52b)</value>
+    <value>One line per node - e.g. node=pve1,id=046d:c52b</value>
   </data>
   <data name="DcMapping_MapHintDir" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,path=/mnt/share)</value>
+    <value>One line per node - e.g. node=pve1,path=/mnt/share</value>
   </data>
   <data name="DcMapping_AddTitle" xml:space="preserve">
     <value>Add mapping</value>
@@ -3662,9 +3650,6 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   </data>
   <data name="DcPools_AddStorage" xml:space="preserve">
     <value>Add storage</value>
-  </data>
-  <data name="DcPools_AllowMove" xml:space="preserve">
-    <value>Move from another pool if needed</value>
   </data>
   <data name="DcPools_RemoveMember" xml:space="preserve">
     <value>Remove member</value>
@@ -4112,16 +4097,18 @@ Continue?</value>
     <value>Temporarily turns off cluster-wide HA so watchdogs don't reboot nodes during maintenance.</value>
   </data>
   <data name="DcHa_Disarmed" xml:space="preserve">
-    <value>HA disarmed.</value>
+    <value>Requested to disarm HA.</value>
   </data>
   <data name="DcHa_Arm" xml:space="preserve">
-    <value>Arm HA</value>
+    <value>Re-arm HA</value>
   </data>
   <data name="DcHa_ArmConfirm" xml:space="preserve">
-    <value>Re-arm the HA stack? Watchdogs become active again.</value>
+    <value>Re-arm HA?
+
+HA will recover guests again if a node fails.</value>
   </data>
   <data name="DcHa_Armed" xml:space="preserve">
-    <value>HA armed again.</value>
+    <value>Requested to re-arm HA.</value>
   </data>
   <data name="DcBulk_Start" xml:space="preserve">
     <value>Bulk start</value>
@@ -4187,7 +4174,7 @@ Continue?</value>
     <value>Hostname</value>
   </data>
   <data name="DcBulk_MigrateHint" xml:space="preserve">
-    <value>Guests already on the target are skipped. Running CTs may need restart migration.</value>
+    <value>Guests already on the target node are skipped.</value>
   </data>
   <data name="DcSdn_IpamStatusPveOnly" xml:space="preserve">
     <value>Allocations are only available for the PVE IPAM.</value>
@@ -4418,13 +4405,13 @@ Continue?</value>
     <value>CPU models</value>
   </data>
   <data name="CpuModel_Hint" xml:space="preserve">
-    <value>Custom CPU models. Pick them as custom-&lt;name&gt; in a VM's CPU type.</value>
+    <value>Custom CPU models. Pick them in a VM's CPU type.</value>
   </data>
   <data name="CpuModel_Base" xml:space="preserve">
     <value>Reported model</value>
   </data>
   <data name="CpuModel_BaseHint" xml:space="preserve">
-    <value>E.g. x86-64-v2-AES, host - empty means kvm64</value>
+    <value>E.g. EPYC-Rome, Skylake-Server, host</value>
   </data>
   <data name="CpuModel_Flags" xml:space="preserve">
     <value>CPU flags</value>
@@ -4451,7 +4438,7 @@ Continue?</value>
     <value>CPUID level</value>
   </data>
   <data name="CpuModel_NameHint" xml:space="preserve">
-    <value>VMs refer to it as custom-&lt;name&gt;.</value>
+    <value>VM configurations refer to it as custom-&lt;name&gt;.</value>
   </data>
   <data name="CpuModel_AddTitle" xml:space="preserve">
     <value>Add CPU model</value>
@@ -4476,15 +4463,6 @@ Continue?</value>
   </data>
   <data name="CephRestart_TimeoutHint" xml:space="preserve">
     <value>Empty uses the server default</value>
-  </data>
-  <data name="DcNotify_FieldValues" xml:space="preserve">
-    <value>Known field values</value>
-  </data>
-  <data name="DcNotify_FieldValuesHint" xml:space="preserve">
-    <value>Use them as exact:field=value in a matcher.</value>
-  </data>
-  <data name="DcNotify_Field" xml:space="preserve">
-    <value>Field</value>
   </data>
   <data name="OciPull_Action" xml:space="preserve">
     <value>Pull OCI image</value>
@@ -5506,7 +5484,7 @@ Overwrite them?</value>
     <value>Selection mode</value>
   </data>
   <data name="DcBackup_SelectAll" xml:space="preserve">
-    <value>All guests (with optional exclusions)</value>
+    <value>All guests</value>
   </data>
   <data name="DcBackup_SelectGuests" xml:space="preserve">
     <value>Selected guests</value>
@@ -5515,13 +5493,7 @@ Overwrite them?</value>
     <value>Guests in a pool</value>
   </data>
   <data name="DcBackup_Exclude" xml:space="preserve">
-    <value>Exclude guests (comma-separated, with 'All guests')</value>
-  </data>
-  <data name="DcBackup_GuestsRequired" xml:space="preserve">
-    <value>Enter the guest IDs.</value>
-  </data>
-  <data name="DcBackup_PoolRequired" xml:space="preserve">
-    <value>Choose a pool.</value>
+    <value>Guests to exclude</value>
   </data>
   <data name="DcTab_Search" xml:space="preserve">
     <value>Search</value>
@@ -6820,7 +6792,7 @@ Overwrite them?</value>
     <value>free - any tag</value>
   </data>
   <data name="DcOpt_UserAllowDefault" xml:space="preserve">
-    <value>Default (existing)</value>
+    <value>Default (free - any tag)</value>
   </data>
   <data name="DcOpt_UserAllow" xml:space="preserve">
     <value>User permission</value>
@@ -6985,7 +6957,7 @@ Overwrite them?</value>
     <value>ID (domain)</value>
   </data>
   <data name="DcOpt_WebAuthnIdHint" xml:space="preserve">
-    <value>e.g. pve.example.com</value>
+    <value>e.g. pve.example.com - needs a connection with a trusted certificate.</value>
   </data>
   <data name="DcOpt_Origin" xml:space="preserve">
     <value>Origin</value>
@@ -7584,9 +7556,6 @@ Overwrite them?</value>
   <data name="DcMetrics_BadNumber" xml:space="preserve">
     <value>MTU, timeout and max body size must be whole numbers greater than 0.</value>
   </data>
-  <data name="DcMetrics_HttpOnly" xml:space="preserve">
-    <value>Only for HTTP(S) (InfluxDB 2.x)</value>
-  </data>
   <data name="DcMetrics_MaxBody" xml:space="preserve">
     <value>Max Body Size</value>
   </data>
@@ -7594,13 +7563,13 @@ Overwrite them?</value>
     <value>bytes - empty = 25000000</value>
   </data>
   <data name="DcMetrics_MtuHint" xml:space="preserve">
-    <value>For UDP - empty = 1500</value>
+    <value>Empty = 1500</value>
   </data>
   <data name="DcMetrics_Timeout" xml:space="preserve">
     <value>Timeout (s)</value>
   </data>
   <data name="DcMetrics_TimeoutHint" xml:space="preserve">
-    <value>For TCP/HTTP - empty = 1</value>
+    <value>Empty = 1</value>
   </data>
   <data name="DcNotify_Author" xml:space="preserve">
     <value>Author</value>
@@ -7668,12 +7637,6 @@ Overwrite them?</value>
   <data name="DcMapping_LiveMigration" xml:space="preserve">
     <value>Live Migration Capable</value>
   </data>
-  <data name="DcBackup_BadGuests" xml:space="preserve">
-    <value>Guest IDs must be comma-separated numbers of 100 or more.</value>
-  </data>
-  <data name="DcBackup_BadNumber" xml:space="preserve">
-    <value>Retention counts and advanced values must be whole numbers of 0 or more.</value>
-  </data>
   <data name="DcBackup_Bwlimit" xml:space="preserve">
     <value>Bandwidth Limit</value>
   </data>
@@ -7729,7 +7692,7 @@ Overwrite them?</value>
     <value>Concurrent IO workers for VM backups - empty = 16</value>
   </data>
   <data name="DcBackup_NotesHint" xml:space="preserve">
-    <value>e.g. {{guestname}} - stored as the backup note</value>
+    <value>Variables: {{guestname}} guest name, {{vmid}} guest ID, {{node}} node, {{cluster}} cluster</value>
   </data>
   <data name="DcBackup_NotesTemplate" xml:space="preserve">
     <value>Note Template</value>
@@ -7752,9 +7715,6 @@ Overwrite them?</value>
   <data name="DcBackup_PbsDetection" xml:space="preserve">
     <value>PBS change detection mode</value>
   </data>
-  <data name="DcBackup_PickStorage" xml:space="preserve">
-    <value>Select a backup storage.</value>
-  </data>
   <data name="DcBackup_Protected" xml:space="preserve">
     <value>Protected</value>
   </data>
@@ -7762,7 +7722,7 @@ Overwrite them?</value>
     <value>Repeat missed</value>
   </data>
   <data name="DcBackup_RetentionHint" xml:space="preserve">
-    <value>All off and empty = use the storage's retention</value>
+    <value>Turn this off and leave the fields below empty to use the storage's retention</value>
   </data>
   <data name="DcBackup_ScheduleHint" xml:space="preserve">
     <value>e.g. 21:00 / sat 02:00 / mon..fri 22:30</value>
@@ -7832,9 +7792,6 @@ Overwrite them?</value>
   </data>
   <data name="DcBackup_SimulateHint" xml:space="preserve">
     <value>The next 10 run times computed by the server</value>
-  </data>
-  <data name="DcMetrics_BadMtu" xml:space="preserve">
-    <value>MTU must be 512–65536.</value>
   </data>
   <data name="DcRealmJob_Tab" xml:space="preserve">
     <value>Sync Jobs</value>
@@ -8311,5 +8268,11 @@ Previous SHA-256: {6}</value>
   </data>
   <data name="TableTab_RawFields" xml:space="preserve">
     <value>Raw server fields ({0})</value>
+  </data>
+  <data name="FormDialog_ShowList" xml:space="preserve">
+    <value>Show list</value>
+  </data>
+  <data name="FormDialog_Refresh" xml:space="preserve">
+    <value>Search again with the values entered</value>
   </data>
 </root>

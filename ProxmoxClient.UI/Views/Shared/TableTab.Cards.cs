@@ -177,6 +177,10 @@ public sealed partial class TableTab
                 Grid.SetColumnSpan(line, 2);
                 grid.Children.Add(line);
             }
+            else
+            {
+                grid.RowDefinitions = RowDefinitions.Parse("*"); // 제목뿐이면 가운데에
+            }
 
             if (_summaryColumns.Select(i => NoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
             {

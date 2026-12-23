@@ -38,7 +38,7 @@ public static class DatacenterNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api, openResource,
-            ClusterBulkActions.Create(api, permissions.CanPowerMgmt, permissions.CanMigrate)));
+            ClusterBulkActions.Create(api, permissions)));
         tabs.Add("summary", "GuestTab_Summary", "IconList", audit, () => DatacenterTables.Summary(api));
         tabs.Add("cluster", "DcTab_Cluster", "IconServer", audit,
             () => ClusterTabs.Cluster(api, permissions.CanSysModify));
@@ -64,7 +64,7 @@ public static class DatacenterNavigator
         tabs.Add("groups", "DcTab_Groups", "IconFolder", access,
             () => DatacenterTables.Groups(api, permissions.Has("Group.Allocate")));
         tabs.Add("pools", "DcTab_Pools", "IconBox", true,
-            () => DatacenterTables.Pools(api, permissions.Has("Pool.Allocate")));
+            () => DatacenterTables.Pools(api, permissions));
         tabs.Add("roles", "DcTab_Roles", "IconIdCard", access,
             () => DatacenterTables.Roles(api, permissions.Has("Sys.Modify")));
         tabs.Add("realms", "DcTab_Realms", "IconServer", access,

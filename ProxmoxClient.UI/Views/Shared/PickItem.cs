@@ -14,9 +14,12 @@ public sealed partial class PickItem(string value, string title, PveResource? gu
 
     public string Title { get; } = title;
 
-    public string? Detail { get; } = guest is null ? null : string.Join(" · ", new[] { guest.Node, guest.Pool }.Concat(guest.Tags).Where(t => !string.IsNullOrEmpty(t)));
+    public string? Detail { get; } = guest is null ? null : string.Join(" · ",
+        [guest.Node, .. string.IsNullOrEmpty(guest.Pool) ? Array.Empty<string>() : [L.T("Dc2_PickPool", guest.Pool)], .. guest.Tags]);
 
     public bool HasDetail => !string.IsNullOrEmpty(Detail);
+
+    public string? Node => guest?.Node;
 
     public bool IsGuest => guest is not null;
 

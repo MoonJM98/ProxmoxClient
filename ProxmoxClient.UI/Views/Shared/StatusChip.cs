@@ -28,17 +28,18 @@ public static class StatusChip
         if (value.StartsWith("error", StringComparison.Ordinal) || value.Contains("fail", StringComparison.Ordinal) ||
             value.Contains("dead", StringComparison.Ordinal) || value.StartsWith("no quorum", StringComparison.Ordinal) ||
             value is "down" or "offline" or "health_err" or "disconnected" or "fence" or "faulted" or "unavail" or "io-error"
-                or "drop" or "reject")
+                or "drop" or "reject" or "disarmed" or "conflict")
             return StatusLevel.Error;
         if (value.StartsWith("warning", StringComparison.Ordinal) ||
             value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused" or "expired"
-                or "notfound" or "invalid" or "unknown" or "out" or "new" or "changed" or "deleted" or "maintenance mode")
+                or "notfound" or "invalid" or "unknown" or "out" or "new" or "changed" or "deleted" or "maintenance mode"
+                or "disarming" or "disarm mode")
             return StatusLevel.Warning;
         if (value is "starting" or "stopping" or "deleting" or "migrate" or "migrating" or "relocate" or "recovery"
-            or "queued" or "syncing" or "activating" or "deactivating" or "reloading")
+            or "queued" or "maintenance queued" or "maintenance requested" or "syncing" or "activating" or "deactivating" or "reloading")
             return StatusLevel.Busy;
         if (value.StartsWith("up:", StringComparison.Ordinal) || value is "ok" or "running" or "active" or "online" or "available" or "up" or "started" or "health_ok"
-            or "enabled" or "in" or "true" or "yes" or "1" or "connected" or "established" or "healthy" or "passed" or "accept")
+            or "enabled" or "in" or "true" or "yes" or "1" or "connected" or "established" or "healthy" or "passed" or "accept" or "armed")
             return StatusLevel.Good;
         return StatusLevel.Neutral;
     }

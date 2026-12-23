@@ -11,8 +11,6 @@ namespace ProxmoxClient.Presentation.Datacenter;
 internal static class MetricOtel
 {
     private const int MaxEncodedLength = 1024;
-    private const int MinBodySize = 1024;
-    private const int MaxTimeout = 10;
 
     private static readonly string[] JsonKeys = ["otel-headers", "otel-resource-attributes"];
 
@@ -38,9 +36,9 @@ internal static class MetricOtel
             Kind = FormFieldKind.Choice, Initial = V("otel-compression"), Advanced = true,
             Choices = [("", "StorageField_Default"), ("gzip", "gzip"), ("none", "DcRealms_TfaNone")] };
         yield return new FormField { Key = "otel-timeout", LabelKey = "DcMetrics_Timeout", Initial = V("otel-timeout"),
-            Hint = UiText.T("DcMetrics_OtelTimeoutHint"), Advanced = true };
-        yield return new FormField { Key = "otel-max-body-size", LabelKey = "DcMetrics_MaxBody",
-            Initial = V("otel-max-body-size"), Hint = UiText.T("DcMetrics_OtelBodyHint"), Advanced = true };
+            Number = new NumberRange(1, 10), Hint = UiText.T("DcMetrics_OtelTimeoutHint"), Advanced = true };
+        yield return new FormField { Key = "otel-max-body-size", LabelKey = "DcMetrics_MaxBody", Initial = V("otel-max-body-size"),
+            Number = new NumberRange(1024), Hint = UiText.T("DcMetrics_OtelBodyHint"), Advanced = true };
     }
 
     /// <summary>헤더·리소스 속성 JSON → base64(빈 값은 그대로 — 수정 때 delete 가 된다).</summary>
@@ -67,12 +65,6 @@ internal static class MetricOtel
                 return UiText.T("DcMetrics_OtelTooLong");
         }
 
-        if (values.TryGetValue("otel-timeout", out var t) && t.Length > 0
-            && !(int.TryParse(t, out var timeout) && timeout is >= 1 and <= MaxTimeout))
-            return UiText.T("DcMetrics_OtelTimeoutHint");
-        if (values.TryGetValue("otel-max-body-size", out var b) && b.Length > 0
-            && !(int.TryParse(b, out var body) && body >= MinBodySize))
-            return UiText.T("DcMetrics_OtelBodyHint");
         return null;
     }
 

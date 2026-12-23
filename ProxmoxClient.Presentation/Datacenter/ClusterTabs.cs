@@ -45,13 +45,6 @@ internal static class ClusterTabs
         new() { Key = "status", HeaderKey = "Table_State", Width = 0 }
     ];
 
-    private static readonly IReadOnlyList<TableColumn> MappingColumns =
-    [
-        new() { Key = "id", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0 },
-        new() { Key = "description", HeaderKey = "Table_Description", Width = 200 }
-    ];
-
     // ------------------------------------------------------------ 클러스터
 
     /// <summary>Corosync totem 설정·QDevice 상태 보기(읽기 전용).</summary>
@@ -223,83 +216,18 @@ internal static class ClusterTabs
 
     // ------------------------------------------------------------ 리소스 매핑
 
-    /// <summary>
-    ///     PCI·USB·디렉터리 매핑 — 이름 하나로 여러 노드의 같은 장치를 묶어 게스트가 어느 노드에서든 쓰게 한다.
-    ///     노드마다 한 줄씩 "node=…,path=…" 형식으로 적는다. 디렉터리 매핑(8.3+)은 서버가 알 때만 탭을 둔다.
-    /// </summary>
+    /// <summary>디렉터리 매핑(8.3+)은 서버가 알 때만 탭을 둔다.</summary>
     public static SubTabsSpec Mappings(ProxmoxApiClient api, bool canEdit)
     {
-        TableSpec Mapping(string kind, string hintKey) =>
-            new(() => api.Mappings.ListAsync(kind), MappingColumns, hintKey,
-                canEdit ? MappingActions(api, kind) : null);
+        SubTabSpec Tab(string kind, string labelKey, string hintKey) =>
+            new(labelKey, () => MappingActions.Table(api, kind, hintKey, canEdit), api.Mappings.KindFeature(kind));
 
         return new SubTabsSpec(new List<SubTabSpec>
         {
-            new("DcMapping_Pci", () => Mapping("pci", "DcMapping_PciHint"), api.Mappings.KindFeature("pci")),
-            new("DcMapping_Usb", () => Mapping("usb", "DcMapping_UsbHint"), api.Mappings.KindFeature("usb")),
-            new("DcMapping_Dir", () => Mapping("dir", "DcMapping_DirHint"), api.Mappings.KindFeature("dir"))
+            Tab("pci", "DcMapping_Pci", "DcMapping_PciHint"),
+            Tab("usb", "DcMapping_Usb", "DcMapping_UsbHint"),
+            Tab("dir", "DcMapping_Dir", "DcMapping_DirHint")
         });
-    }
-
-    /// <summary>
-    ///     매핑 추가·수정 — 노드마다 한 줄("node=…,path=…"/"node=…,id=…"), 설명. PCI 는 중재 장치(mdev)와
-    ///     실시간 이전 가능 여부도. 수정은 서버 설정을 읽어 채우고 map 을 통째로 바꾼다.
-    /// </summary>
-    private static IReadOnlyList<TableAction> MappingActions(ProxmoxApiClient api, string kind)
-    {
-        return
-        [
-            new TableAction
-            {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, owner) => SubmitAsync(owner, "DcMapping_AddTitle", MappingFields(kind, null),
-                    values => api.Mappings.CreateAsync(kind, values),
-                    "DcMapping_Added")
-            },
-            new TableAction
-            {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = async (row, owner) =>
-                {
-                    var id = row!["id"];
-                    var config = await api.Mappings.GetAsync(kind, id);
-                    return await SubmitAsync(owner, UiText.T("DcMapping_EditTitle", id), MappingFields(kind, config),
-                        values => api.Mappings.UpdateAsync(kind, id, values), "DcMapping_Updated",
-                        titleIsKey: false);
-                }
-            },
-            DeleteAction(row => UiText.T("DcMapping_DeleteConfirm", row["id"]),
-                row => api.Mappings.DeleteAsync(kind, row["id"]), "DcMapping_Deleted")
-        ];
-    }
-
-    private static List<FormField> MappingFields(string kind, IReadOnlyDictionary<string, string>? config)
-    {
-        string V(string key) => config is not null && config.TryGetValue(key, out var v) ? v : string.Empty;
-        var fields = new List<FormField>();
-        if (config is null)
-            fields.Add(new FormField { Key = "id", LabelKey = "Table_Name", Required = true, Trim = true });
-        fields.Add(new FormField
-        {
-            Key = "map", Kind = FormFieldKind.Multiline, Required = true, Initial = V("map"),
-            LabelKey = kind switch
-            {
-                "pci" => "DcMapping_MapHintPci",
-                "usb" => "DcMapping_MapHintUsb",
-                _ => "DcMapping_MapHintDir"
-            }
-        });
-        if (kind == "pci")
-        {
-            fields.Add(new FormField { Key = "mdev", LabelKey = "DcMapping_Mdev", Kind = FormFieldKind.Bool,
-                Initial = V("mdev") is "1" ? "1" : "0", Hint = UiText.T("DcMapping_MdevHint") });
-            fields.Add(new FormField { Key = "live-migration-capable", LabelKey = "DcMapping_LiveMigration",
-                Kind = FormFieldKind.Bool, Initial = V("live-migration-capable") is "1" ? "1" : "0",
-                Advanced = true, Hint = UiText.T("DcMapping_LiveMigrationHint") });
-        }
-
-        fields.Add(new FormField { Key = "description", LabelKey = "Table_Description", Initial = V("description") });
-        return fields;
     }
 
     // ------------------------------------------------------------ Ceph

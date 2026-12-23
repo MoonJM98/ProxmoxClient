@@ -158,6 +158,26 @@ public static class Screen
     public static TextBox Field(CheckContext c, string labelKey) =>
         FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
 
+    /// <summary>적거나 고르는 칸의 목록을 펼쳐 한 줄을 누른다 — 돌려주는 것은 목록의 값들.</summary>
+    public static string PickFrom(CheckContext c, string labelKey, string value, string? shot = null, string? typed = null)
+    {
+        if (typed is not null) Type(c, Field(c, labelKey), typed);
+        else ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        c.WaitFor(() => Offered(c).Count > 0);
+        var items = Offered(c);
+        if (shot is not null) c.Shot(shot);
+        ClickAt(c, items.First(i => $"{i.DataContext}" == value));
+        return string.Join(" ", items.Select(i => $"{i.DataContext}"));
+    }
+
+    /// <summary>적거나 고르는 칸의 목록 전체 — 펼친 목록에는 보이는 줄만 만들어진다.</summary>
+    public static List<string> AllOf(CheckContext c, string labelKey) =>
+        [.. Field(c, labelKey).FindAncestorOfType<AutoCompleteBox>()!.ItemsSource!.Cast<object>().Select(i => $"{i}")];
+
+    /// <summary>펼친 목록의 줄들 — 입력 창 밖(창의 맨 위 층)에 그려진다.</summary>
+    public static List<ListBoxItem> Offered(CheckContext c) =>
+        [.. c.Window.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible && i.DataContext?.GetType().DeclaringType?.Name == "SuggestBox")];
+
     public static CheckBox CheckBoxOf(CheckContext c, string labelKey) =>
         Visible<CheckBox>(c).First(b => b.Content as string == L.T(labelKey));
 

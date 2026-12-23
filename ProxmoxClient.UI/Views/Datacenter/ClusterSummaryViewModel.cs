@@ -34,6 +34,9 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
 
     [ObservableProperty] public partial SummaryState? Quorum { get; private set; }
 
+    /// <summary>클러스터의 식별자(혼자 쓰는 서버면 그 서버의 것) — 9.2 의 뒤쪽 갱신부터 온다.</summary>
+    [ObservableProperty] public partial string? ClusterId { get; private set; }
+
     /// <summary>합계 — 노드·게스트·CPU·메모리·스토리지.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoaded), nameof(IsLoading))]
@@ -43,7 +46,10 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProblems))]
     public partial IReadOnlyList<ClusterProblem> Problems { get; private set; } = [];
 
-    public ObservableCollection<PveNode> Nodes { get; } = [];
+    public ObservableCollection<SummaryNode> Nodes { get; } = [];
+
+    /// <summary>노드마다 구독 수준이 다르면 그 안내.</summary>
+    [ObservableProperty] public partial string? NodeNote { get; private set; }
 
     /// <summary>쓰는 클러스터에서만 값이 있다.</summary>
     [ObservableProperty] public partial SummaryState? Ha { get; private set; }
@@ -80,9 +86,35 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenNode(PveNode node)
+    private void OpenNode(SummaryNode node)
     {
-        ResourceOpener.Open(_session, _overview!, node);
+        ResourceOpener.Open(_session, _overview!, node.Node);
+    }
+
+    [RelayCommand]
+    private Task CopyIdAsync()
+    {
+        return ClipboardHelper.SetTextAsync(ClusterId!);
+    }
+
+    [RelayCommand]
+    private async Task ChooseStoragesAsync()
+    {
+        var storages = _overview!.Storages.DistinctBy(ClusterTotals.StorageKey).OrderBy(s => s.Storage).ThenBy(s => s.Node).ToList();
+        var keys = storages.Select(ClusterTotals.StorageKey).ToList();
+        var picked = await AppUi.FormAsync(null, L.T("Dc2_CountedStorages"),
+        [
+            new FormField
+            {
+                Key = "storages", LabelKey = "Table_Storage", Kind = FormFieldKind.MultiChoice, Required = true,
+                Choices = storages.Select(s => (ClusterTotals.StorageKey(s), s.IsShared ? s.Storage : $"{s.Storage} ({s.Node})")).ToList(),
+                Initial = string.Join(",", keys.Except(_session.UncountedStorages)), Hint = L.T("Dc2_CountedHint")
+            }
+        ]);
+        if (picked is null) return;
+
+        _session.UncountedStorages = keys.Except(picked["storages"].Split(',')).ToList();
+        await RefreshAsync();
     }
 
     [RelayCommand]
@@ -118,15 +150,16 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         }
 
         var problems = new List<ClusterProblem>();
-        DescribeCluster(await status ?? [], problems);
+        var members = await status ?? [];
+        DescribeCluster(members, problems);
+        DescribeNodes(members);
         DescribeHa(await ha ?? [], problems);
         DescribeCeph(await ceph, problems);
         if (await notBackedUp is { Count: > 0 } missed)
             problems.Add(new ClusterProblem(StatusLevel.Warning, L.T("Tables_ProblemNotBackedUp", missed.Count), "backup"));
 
-        CollectionSync.Sync(Nodes, _overview.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase).ToList(),
-            n => n.Node, (current, incoming) => current.CopyFrom(incoming));
-        var totals = ClusterTotals.From(_overview.Guests, _overview.Nodes, _overview.Storages, await tasks ?? []);
+        var totals = ClusterTotals.From(_overview.Guests, _overview.Nodes, _overview.Storages, await tasks ?? [],
+            _session.UncountedStorages);
         var tiles = Describe(totals);
         var sorted = problems.Concat(totals.Problems).OrderByDescending(p => p.Level).ToList();
         // 바뀔 때만 다시 그린다 — 누르고 있던 줄이 새로 고침에 사라지지 않게
@@ -135,25 +168,41 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         ErrorMessage = null;
     }
 
-    private static IReadOnlyList<SummaryTile> Describe(ClusterTotals t)
+    private IReadOnlyList<SummaryTile> Describe(ClusterTotals t)
     {
+        var kinds = new[] { ("VM", ResourceKind.Qemu), ("CT", ResourceKind.Lxc) }
+            .Select(kind => DescribeGuests(kind.Item1, _overview!.Guests.Where(g => g.Kind == kind.Item2).ToList()));
+        var storages = _overview!.Storages.Select(ClusterTotals.StorageKey).ToHashSet();
+        var counted = storages.Except(_session.UncountedStorages).Count();
         return
         [
             new SummaryTile(L.T("Table_Node"), $"{t.NodesOnline} / {t.Nodes}", null, L.T("Status_Online")),
             new SummaryTile(L.T("Table_Guest"), L.T("Tables_TileRunning", t.Running), null,
-                L.T("Tables_TileStopped", t.Stopped, t.Templates) + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "")),
+                string.Join("\n", kinds.Where(line => line.Length > 0))),
             new SummaryTile("CPU", Format.Percent(t.CpuPercent), t.CpuPercent, L.T("Tables_TileCores", t.Cores)),
             new SummaryTile(L.T("Common_Memory"), Format.Percent(t.MemPercent), t.MemPercent,
                 Format.UsedOf(t.MemUsed, t.MemTotal)),
             new SummaryTile(L.T("Table_Storage"), Format.Percent(t.StoragePercent), t.StoragePercent,
-                Format.UsedOf(t.StorageUsed, t.StorageTotal))
+                Format.UsedOf(t.StorageUsed, t.StorageTotal)
+                + (counted < storages.Count ? "\n" + L.T("Dc2_CountedOf", storages.Count, counted) : ""), CanChoose: true)
         ];
+    }
+
+    /// <summary>"VM 실행 2 · 정지 1 · 템플릿 1" — 없는 것은 적지 않는다.</summary>
+    private static string DescribeGuests(string kind, IReadOnlyCollection<PveResource> guests)
+    {
+        if (guests.Count == 0) return "";
+
+        var t = ClusterTotals.From(guests, [], [], []);
+        return L.T("Dc2_KindRunning", kind, t.Running) + (t.Stopped > 0 ? L.T("Dc2_AndStopped", t.Stopped) : "")
+            + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "") + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "");
     }
 
     private void DescribeCluster(IReadOnlyList<IReadOnlyDictionary<string, string>> rows, List<ClusterProblem> problems)
     {
         var cluster = rows.FirstOrDefault(r => r.GetValueOrDefault("type") == "cluster");
         Name = cluster?["name"] ?? _overview!.Nodes.FirstOrDefault()?.Node ?? string.Empty;
+        ClusterId = (cluster ?? rows.FirstOrDefault())?.GetValueOrDefault("cluster-id");
         if (cluster is null)
         {
             Quorum = new SummaryState(StatusLevel.Neutral, L.T("Tables_Standalone"));
@@ -167,19 +216,55 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         if (!quorate) problems.Add(new ClusterProblem(StatusLevel.Error, L.T("Tables_ProblemNoQuorum"), "cluster"));
     }
 
-    /// <summary>HA 로 관리하는 게스트가 있을 때만 보인다.</summary>
+    private void DescribeNodes(IReadOnlyList<IReadOnlyDictionary<string, string>> rows)
+    {
+        var addresses = rows.Where(r => r.GetValueOrDefault("type") == "node").ToDictionary(r => r["name"], r => r.GetValueOrDefault("ip"));
+        var nodes = _overview!.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase)
+            .Select(n => new SummaryNode(n, string.Join(" · ", new[] { addresses.GetValueOrDefault(n.Node), Subscription(n.Level) }.OfType<string>())))
+            .ToList();
+        CollectionSync.Sync(Nodes, nodes, n => n.Node.Node, (current, incoming) =>
+        {
+            current.Node.CopyFrom(incoming.Node);
+            current.Detail = incoming.Detail;
+        });
+        NodeNote = nodes.Select(n => n.Node.Level).OfType<string>().Distinct().Count() > 1 ? L.T("Dc2_MixedSubscription") : null;
+    }
+
+    /// <summary>꺼진 노드의 구독은 알 수 없다(null).</summary>
+    private static string? Subscription(string? level)
+    {
+        return level switch
+        {
+            null => null,
+            "" => L.T("Dc2_NoSubscription"),
+            _ => L.T("Dc2_Subscription", level switch { "c" => "Community", "b" => "Basic", "s" => "Standard", "p" => "Premium", _ => level })
+        };
+    }
+
+    /// <summary>HA 로 관리하는 게스트가 있거나 HA 를 해제해 뒀을 때만 보인다.</summary>
     private void DescribeHa(IReadOnlyList<IReadOnlyDictionary<string, string>> rows, List<ClusterProblem> problems)
     {
         var services = rows.Where(r => r.GetValueOrDefault("type") == "service").ToList();
         var broken = services.Where(s => StatusChip.LevelOf(DatacenterTables.HaState(s)) == StatusLevel.Error).ToList();
         problems.AddRange(broken.Select(s => new ClusterProblem(StatusLevel.Error,
-            L.T("Tables_ProblemHa", s["sid"], StatusChip.NameOf(DatacenterTables.HaState(s))), "ha")));
-        Ha = services.Count == 0
+            L.T("Tables_ProblemHa", HaGuest(s["sid"]), StatusChip.NameOf(DatacenterTables.HaState(s))), "ha")));
+        var armed = HaActions.ArmedState(rows);
+        var disarmed = HaActions.IsDisarmed(armed);
+        if (disarmed) problems.Add(new ClusterProblem(StatusChip.LevelOf(armed), L.T("Dc2_ProblemHa_" + armed), "ha"));
+
+        Ha = services.Count == 0 && !disarmed
             ? null
-            : new SummaryState(broken.Count > 0 ? StatusLevel.Error : StatusLevel.Good,
-                L.T(broken.Count > 0 ? "Tables_StateProblem" : "Tables_StateOk"),
+            : new SummaryState(broken.Count > 0 ? StatusLevel.Error : disarmed ? StatusChip.LevelOf(armed) : StatusLevel.Good,
+                disarmed ? StatusChip.NameOf(armed) : L.T(broken.Count > 0 ? "Tables_StateProblem" : "Tables_StateOk"),
                 L.T("Tables_HaDetail", services.Count,
                     rows.FirstOrDefault(r => r.GetValueOrDefault("type") == "master")?.GetValueOrDefault("node") ?? "-"));
+    }
+
+    /// <summary>"db-01 (vm:101)" — 볼 수 없는 게스트면 번호만.</summary>
+    private string HaGuest(string sid)
+    {
+        var guest = _overview!.Guests.FirstOrDefault(g => sid.EndsWith($":{g.VmId}", StringComparison.Ordinal));
+        return guest is { Name.Length: > 0 } ? $"{guest.Name} ({sid})" : sid;
     }
 
     private void DescribeCeph(CephStatus? ceph, List<ClusterProblem> problems)
@@ -222,8 +307,17 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     }
 }
 
+/// <summary>노드 한 줄 — 사용량에 주소와 구독을 더했다.</summary>
+public sealed partial class SummaryNode(PveNode node, string detail) : ObservableObject
+{
+    public PveNode Node { get; } = node;
+
+    [ObservableProperty] public partial string Detail { get; set; } = detail;
+}
+
 /// <param name="Bar">막대로 보일 사용률(0~100) — 없으면 막대를 두지 않는다.</param>
-public sealed record SummaryTile(string Label, string Value, double? Bar, string Detail)
+/// <param name="CanChoose">무엇을 셀지 고르는 단추를 둔다.</param>
+public sealed record SummaryTile(string Label, string Value, double? Bar, string Detail, bool CanChoose = false)
 {
     public bool HasBar => Bar is not null;
 

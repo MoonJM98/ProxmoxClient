@@ -68,14 +68,14 @@ def backup_included(m, query, body):
     return {
         'children': [
             {'id': 100, 'type': 'qemu', 'name': 'web-01', 'children': [
-                {'id': 'local-lvm:vm-100-disk-0', 'name': 'scsi0', 'included': 1, 'reason': 'all'},
-                {'id': 'local-lvm:vm-100-cloudinit', 'name': 'ide2', 'included': 0, 'reason': 'cdrom'},
+                {'id': 'scsi0', 'name': 'local-lvm:vm-100-disk-0', 'included': 1, 'reason': 'all'},
+                {'id': 'ide2', 'name': 'local-lvm:vm-100-cloudinit', 'included': 0, 'reason': 'cdrom'},
             ]},
             {'id': 101, 'type': 'qemu', 'name': 'db-01', 'children': [
-                {'id': 'local-lvm:vm-101-disk-0', 'name': 'scsi0', 'included': 1, 'reason': 'all'},
+                {'id': 'scsi0', 'name': 'local-lvm:vm-101-disk-0', 'included': 1, 'reason': 'all'},
             ]},
             {'id': 200, 'type': 'lxc', 'name': 'dns', 'children': [
-                {'id': 'local-lvm:subvol-200-disk-0', 'name': 'rootfs', 'included': 1, 'reason': 'all'},
+                {'id': 'rootfs', 'name': 'local-lvm:subvol-200-disk-0', 'included': 1, 'reason': 'all'},
             ]},
         ]
     }

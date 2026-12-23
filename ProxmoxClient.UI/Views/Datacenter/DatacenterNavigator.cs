@@ -18,7 +18,7 @@ public static class DatacenterNavigator
         NavWindow? window = null;
         // 저장소·풀·작업 목록은 서버가 권한에 맞게 걸러 주므로 늘 보인다
         AddStatus(tabs, session, OpenTab);
-        AddResources(tabs, session.Api, session.Permissions);
+        AddResources(tabs, session);
         AddStorage(tabs, session.Api, session.Permissions);
         AddNetwork(tabs, session.Api, session.Permissions);
         AddAccess(tabs, session.Api, session.Permissions);
@@ -45,20 +45,23 @@ public static class DatacenterNavigator
             () => new ClusterSummaryView(new ClusterSummaryViewModel(session, openTab)));
         tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api,
             (row, _) => ResourceOpener.Open(session, row),
-            ClusterBulkActions.Create(api, permissions.CanPowerMgmt, permissions.CanMigrate)));
+            ClusterBulkActions.Create(api, permissions)));
         tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session));
         tabs.Add("clusterlog", "ClusterLog_Tab", "IconFile", audit, () => ClusterLogTab.Create(api));
     }
 
-    private static void AddResources(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
+    private static void AddResources(NavTabList tabs, ServerSession session)
     {
+        var api = session.Api;
+        var permissions = session.Permissions;
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupResources";
         tabs.Add("cluster", "DcTab_Cluster", "IconServer", audit,
             () => ClusterTabs.Cluster(api, permissions.CanSysModify));
-        tabs.Add("ha", "DcTab_Ha", "IconRotate", audit, () => DatacenterTables.Ha(api, permissions.CanSysConsole));
+        tabs.Add("ha", "DcTab_Ha", "IconRotate", audit,
+            () => DatacenterTables.Ha(api, permissions.CanSysConsole, permissions.CanSysModify));
         tabs.Add("pools", "DcTab_Pools", "IconBox", true,
-            () => DatacenterTables.Pools(api, permissions.Has("Pool.Allocate")));
+            () => DatacenterTables.Pools(api, permissions, (row, _) => ResourceOpener.Open(session, row)));
         tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.CanAuditMappings,
             () => ClusterTabs.Mappings(api, permissions.CanModifyMappings),
             api.Mappings.Feature(nameof(MappingsApi.ListAsync)));

@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
@@ -19,14 +18,19 @@ internal sealed class FormInput : StackPanel
 {
     private const long MaxLoadBytes = 256 * 1024;
     private const int MaxInlineChoices = 8;
+    private static readonly TimeSpan PreviewWait = TimeSpan.FromMilliseconds(500);
 
     private readonly TextBlock _note = Small(null);
     private readonly TextBlock _problem = Small(RowDetailSheet.Brush("BrushErr"));
     private readonly Func<IReadOnlyDictionary<string, string>> _values;
     private readonly Func<string> _read;
+    private Action<string>? _write;
     private Control? _editor;
+    private CheckPicker? _guests;
+    private NoticeBar? _notice;
     private List<(string Value, string Label)> _choices = [];
     private string? _choicesOf; // 선택지를 정한 다른 칸의 값
+    private int _previewTurn;
 
     /// <param name="values">지금 창에 적힌 값들 — 서버에서 찾아보는 칸이 쓴다.</param>
     public FormInput(FormField field, Func<IReadOnlyDictionary<string, string>> values)
@@ -37,12 +41,14 @@ internal sealed class FormInput : StackPanel
         _read = field.Kind switch
         {
             FormFieldKind.Section => AddSection(),
+            FormFieldKind.Notice => AddNotice(),
             FormFieldKind.Bool => AddBool(),
             FormFieldKind.Choice => AddChoice(),
             FormFieldKind.MultiChoice => AddMultiChoice(),
             FormFieldKind.Multiline => AddMultiline(),
             FormFieldKind.Password => AddPassword(),
             _ when field.Suggest is not null || field.Choices is { Count: > 0 } => AddSuggest(),
+            _ when field.Lookup is not null => AddLookup(field.Lookup),
             _ => AddText()
         };
         if (_editor is not null)
@@ -52,17 +58,18 @@ internal sealed class FormInput : StackPanel
             _editor.LostFocus += (_, _) => Problem ??= IsNeeded ? FormatProblem() : null;
         }
 
-        Note = field.HintFor is null ? field.Hint : field.HintFor(Value);
-        if (field.HintFor is not null && !PlatformInfo.IsDesktop)
+        if (field.LiveHint is not null && !PlatformInfo.IsDesktop)
         {
             // 휴대폰에서 길면 접어 두고, 누르면 모두 보인다
             (_note.MaxLines, _note.TextTrimming) = (3, TextTrimming.CharacterEllipsis);
             _note.Tapped += (_, _) => _note.MaxLines = 0;
         }
 
+        ShowNote(_notice is null ? field.Hint : null);
         Problem = field.Problem;
         Children.Add(_note);
         Children.Add(_problem);
+        if (field.Preview is not null) _ = PreviewAsync(TimeSpan.Zero);
     }
 
     public FormField Field { get; }
@@ -73,6 +80,9 @@ internal sealed class FormInput : StackPanel
     public string Value => !IsNeeded ? Field.Kind == FormFieldKind.Bool ? "0" : string.Empty
         : Field.Trim && Field.Kind != FormFieldKind.Password ? _read().Trim() : _read();
 
+    /// <summary>여러 줄 글을 고쳤는가 — 다시 적기 어려우니 실수로 닫기 전에 묻는다.</summary>
+    public bool HasDraft => Field.Kind == FormFieldKind.Multiline && _read() != Field.Initial;
+
     /// <summary>이 칸의 문제. null 이면 줄을 감춘다.</summary>
     public string? Problem
     {
@@ -80,19 +90,23 @@ internal sealed class FormInput : StackPanel
         set => Show(_problem, value);
     }
 
-    private string? Note
-    {
-        set => Show(_note, value);
-    }
-
     private string Label => L.T(Field.LabelKey);
 
     public event Action? Changed;
 
+    /// <summary>다른 칸에 채울 값이 생겼다(<see cref="FormField.Lookup" />·<see cref="FormField.FillOthers" />).</summary>
+    public event Action<IReadOnlyDictionary<string, string>>? Filled;
+
+    /// <summary>글자·고르기·여러 개 고르기 칸에 값을 채운다.</summary>
+    public void Fill(string value)
+    {
+        _write?.Invoke(value);
+    }
+
     /// <summary>필수·숫자 범위·형식을 본다. 맞으면 true.</summary>
     public bool Check()
     {
-        Problem = !IsNeeded || Field.Kind == FormFieldKind.Section ? null
+        Problem = !IsNeeded || !Field.IsInput ? null
             : Field.Required && Value.Length == 0
                 ? L.T(Field.Kind is FormFieldKind.Choice or FormFieldKind.MultiChoice ? "FormDialog_RequiredPick" : "FormDialog_Required", Label)
             : FormatProblem();
@@ -102,16 +116,19 @@ internal sealed class FormInput : StackPanel
     /// <summary>지금 값들로 다시 판단한다. 바뀌었으면 true.</summary>
     public bool UpdateNeeded(IReadOnlyDictionary<string, string> values)
     {
-        var needed = Field.VisibleWhen?.Invoke(values) ?? true;
+        var needed = Field.NoticeText is { } text ? (_notice!.Text = text(values)) is not null : Field.VisibleWhen?.Invoke(values) ?? true;
         if (needed == IsNeeded) return false;
 
         IsNeeded = needed;
         return true;
     }
 
-    public void UpdateNote(IReadOnlyDictionary<string, string> values)
+    /// <summary>다른 칸의 값에 따라 달라지는 선택지·안내를 맞춘다.</summary>
+    public void Follow(IReadOnlyDictionary<string, string> values)
     {
-        if (Field.LiveHint is { } hint) Note = hint(values);
+        if (Field.ChoicesFrom is { } from) UpdateChoices(from, values.GetValueOrDefault(from.Key, string.Empty));
+        if (Field.LiveHint is { } hint) ShowNote(hint(values));
+        if (_guests is not null && Field.NodeKey is { } key) _guests.Node = values[key];
     }
 
     private string? FormatProblem()
@@ -127,13 +144,33 @@ internal sealed class FormInput : StackPanel
     private void OnChanged()
     {
         Problem = Value == Field.Initial ? Field.Problem : null;
-        if (Field.HintFor is not null) Note = Field.HintFor(Value);
+        if (Field.Preview is not null) _ = PreviewAsync(PreviewWait);
         Changed?.Invoke();
+        if (Field.FillOthers is { } fill) Filled?.Invoke(fill(_values()));
+    }
+
+    private async Task PreviewAsync(TimeSpan wait)
+    {
+        var turn = ++_previewTurn;
+        await Task.Delay(wait);
+        if (turn != _previewTurn) return; // 그사이 또 적었다
+
+        var shown = Value.Length == 0 ? null : await Field.Preview!(Value);
+        if (turn != _previewTurn) return;
+
+        ShowNote(shown is { IsError: false } ? shown.Text : Field.Hint);
+        if (shown is { IsError: true }) Problem = shown.Text;
     }
 
     private Func<string> AddSection()
     {
-        Children.Add(new TextBlock { Text = Label, Classes = { "section" } });
+        Children.Add(new TextBlock { Text = Label, Classes = { "section" }, TextWrapping = TextWrapping.Wrap });
+        return () => string.Empty;
+    }
+
+    private Func<string> AddNotice()
+    {
+        Children.Add(_notice = new NoticeBar { Text = $"{Label}\n{Field.Hint}".TrimEnd(), IsError = Field.IsBlocking });
         return () => string.Empty;
     }
 
@@ -147,7 +184,11 @@ internal sealed class FormInput : StackPanel
 
     private Func<string> AddChoice()
     {
-        var combo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var combo = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }) // 디스크처럼 긴 글도 끝까지
+        };
         if (Field.ChoicesFrom is null)
         {
             _choices = (Field.Choices ?? []).ToList();
@@ -160,6 +201,7 @@ internal sealed class FormInput : StackPanel
         // 꼭 골라야 하는데 하나뿐이면 고른 것과 같다. 여럿이면 첫 항목을 고르지 않는다 — 엉뚱한 대상에 적용된다
         if (combo.SelectedIndex < 0 && Field.Required && _choices.Count == 1) combo.SelectedIndex = 0;
         combo.SelectionChanged += (_, _) => OnChanged();
+        _write = value => combo.SelectedIndex = _choices.FindIndex(c => c.Value == value);
         AddLabeled(combo);
         return () => combo.SelectedIndex >= 0 ? _choices[combo.SelectedIndex].Value : string.Empty;
     }
@@ -175,18 +217,15 @@ internal sealed class FormInput : StackPanel
     ///     선택지를 정하는 칸(<see cref="FormField.ChoicesFrom" />)이 바뀌었으면 다시 채운다 — 첫 항목 말고 다른 것을 골라 두었고
     ///     새 목록에도 있으면 그대로 둔다. 하나뿐이면 보여 주기만 한다.
     /// </summary>
-    public async void UpdateChoices(IReadOnlyDictionary<string, string> values)
+    private async void UpdateChoices(ChoiceSource from, string source)
     {
-        if (Field.ChoicesFrom is not { } from) return;
-
-        var source = values.GetValueOrDefault(from.Key, string.Empty);
         if (source == _choicesOf) return;
 
         _choicesOf = source;
         var combo = (ComboBox)_editor!;
         var chosen = combo.SelectedIndex > 0 ? _read() : null;
         combo.SelectedIndex = -1;
-        Note = L.T("FormDialog_Scanning");
+        ShowNote(L.T("FormDialog_Scanning"));
         string? problem = null;
         List<(string Value, string Label)> choices = [];
         try
@@ -206,7 +245,7 @@ internal sealed class FormInput : StackPanel
         ShowChoices(combo, selected);
         combo.IsEnabled = choices.Count > 1;
         if (source.Length == 0) combo.PlaceholderText = L.T("Gs_PickAboveFirst");
-        Note = Field.Hint;
+        ShowNote(Field.Hint);
         Problem = problem;
     }
 
@@ -215,7 +254,8 @@ internal sealed class FormInput : StackPanel
         var selected = Field.Initial.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.Ordinal);
         var choices = (Field.Choices ?? []).ToList();
-        choices.AddRange(selected.Where(v => !choices.Exists(c => c.Value == v)).Order(StringComparer.Ordinal).Select(v => (v, v)));
+        choices.AddRange(selected.Where(v => !choices.Exists(c => c.Value == v)).Order(StringComparer.Ordinal)
+            .Select(v => (v, Field.Guests is null ? v : L.T("Dc2_GuestMissing", v))));
         if (Field.IsOrdered)
         {
             var order = new OrderPicker(choices.Select(c => (c.Value, L.T(c.Label), string.Empty, selected.Contains(c.Value))));
@@ -228,6 +268,8 @@ internal sealed class FormInput : StackPanel
         {
             var picker = new CheckPicker(PickItem.From(choices, Field.Guests, selected), Field.Guests is not null);
             picker.Changed += OnChanged;
+            if (Field.Guests is not null) _guests = picker;
+            _write = picker.Pick;
             AddLabeled(picker);
             return () => picker.Value;
         }
@@ -243,6 +285,11 @@ internal sealed class FormInput : StackPanel
             panel.Children.Add(box);
         }
 
+        _write = value =>
+        {
+            var picked = value.Split(',');
+            foreach (var check in checks) check.Box.IsChecked = picked.Contains(check.Value);
+        };
         if (checks.Count == 0) panel.Children.Add(new TextBlock { Text = L.T("FormDialog_NoChoices"), Opacity = 0.7 });
         AddLabeled(panel);
         return () => string.Join(",", checks.Where(c => c.Box.IsChecked == true).Select(c => c.Value));
@@ -250,7 +297,7 @@ internal sealed class FormInput : StackPanel
 
     private Func<string> AddText()
     {
-        var box = new TextBox { Text = Field.Initial };
+        var box = new TextBox { Text = Field.Initial, PlaceholderText = Field.Placeholder };
         if (Field.Number is { } number) NumericText.Attach(box, number);
         return AddBox(box);
     }
@@ -266,7 +313,9 @@ internal sealed class FormInput : StackPanel
     {
         var box = new TextBox
         {
-            Text = Field.Initial, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = 120,
+            Text = Field.Initial, AcceptsReturn = true, Height = 20 * Field.Rows + 20,
+            // 손으로 적는 글(메모 등)은 긴 줄이 옆으로 숨지 않게 접는다
+            TextWrapping = Field.CanLoadFile ? TextWrapping.NoWrap : TextWrapping.Wrap,
             VerticalContentAlignment = VerticalAlignment.Top, FontFamily = AppFonts.MonoText
         };
         var read = AddBox(box);
@@ -281,82 +330,87 @@ internal sealed class FormInput : StackPanel
     private Func<string> AddBox(TextBox box)
     {
         box.TextChanged += (_, _) => OnChanged();
+        _write = value => box.Text = value;
         AddLabeled(box);
         return () => box.Text ?? string.Empty;
     }
 
-    /// <summary>적거나 고르는 칸 — 적는 동안에는 맞는 것만, 단추를 누르면 모두 보인다. 목록은 정해져 있거나 서버에서 찾아온다.</summary>
-    private Func<string> AddSuggest()
+    private Func<string> AddLookup(FormLookup lookup)
     {
-        var showAll = false;
-        var box = new AutoCompleteBox
-        {
-            Text = Field.Initial, MinimumPrefixLength = 0, VerticalAlignment = VerticalAlignment.Center,
-            ItemsSource = Suggestion.From(Field.Choices ?? []),
-            ItemFilter = (text, item) => showAll || item is Suggestion found && found.Matches(text ?? string.Empty),
-            ItemTemplate = new FuncDataTemplate<Suggestion>((found, _) => new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                Inlines = [new Run(found?.Value), new Run($"   {found?.Description}") { Foreground = RowDetailSheet.Brush("SubtleTextBrush"), FontSize = 12 }]
-            })
-        };
+        var box = new TextBox { Text = Field.Initial };
+        var ask = new Button { Content = L.T(lookup.LabelKey), Margin = new Thickness(8, 0, 0, 0) };
+        ask.Click += async (_, _) => await AskAsync(ask, lookup);
         box.TextChanged += (_, _) =>
         {
-            showAll = false;
+            ShowNote(Field.Hint); // 앞의 답은 다른 값의 것이다
             OnChanged();
         };
-        box.DropDownClosed += (_, _) => showAll = false;
-
-        var (icon, tip) = Field.Suggest is null ? ("IconChevronDown", "Sec_ShowList") : ("IconSearch", "FormDialog_Refresh");
-        var open = new Button
-        {
-            Classes = { "icon" }, [ToolTip.TipProperty] = L.T(tip), Margin = new Thickness(0, -4), // 글자 칸보다 커서 줄이 벌어지지 않게
-            Content = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon(icon), Width = 16, Height = 16 }
-        };
-        AutomationProperties.SetName(open, L.T(tip));
-        open.Click += async (_, _) =>
-        {
-            if (Field.Suggest is not null && !await FindAsync(box)) return;
-            showAll = true;
-            box.IsDropDownOpen = true;
-        };
-        DockPanel.SetDock(open, Dock.Right);
-        AddLabeled(new DockPanel { Children = { open, box } });
+        _write = value => box.Text = value;
+        DockPanel.SetDock(ask, Dock.Right);
+        AddLabeled(new DockPanel { Children = { ask, box } });
         _editor = box;
         return () => box.Text ?? string.Empty;
     }
 
-    /// <summary>서버에서 찾아 목록을 채운다 — 찾은 것이 있으면 true.</summary>
-    private async Task<bool> FindAsync(AutoCompleteBox box)
+    private async Task AskAsync(Button ask, FormLookup lookup)
+    {
+        if (!Check()) return;
+
+        var asked = Value;
+        ask.IsEnabled = false;
+        ShowNote(L.T("FormDialog_Scanning"));
+        try
+        {
+            var answer = await lookup.Ask(_values());
+            if (Value != asked) return;
+
+            Filled?.Invoke(answer.Fill);
+            ShowNote(answer.Note ?? Field.Hint, answer.IsWarning);
+        }
+        catch (Exception ex)
+        {
+            if (Value != asked) return;
+
+            ShowNote(Field.Hint);
+            Problem = ErrorText.Describe(ex);
+        }
+        finally
+        {
+            ask.IsEnabled = true;
+        }
+    }
+
+    /// <summary>적거나 고르는 칸 — 목록은 정해져 있거나, 펼칠 때 서버에서 찾아온다.</summary>
+    private Func<string> AddSuggest()
+    {
+        SuggestBox box = null!;
+        box = new SuggestBox(Field.Suggest is null ? null : () => FindAsync(box)) { Text = Field.Initial };
+        box.Fill(Field.Choices ?? []);
+        box.TextChanged += OnChanged;
+        _write = value => box.Text = value;
+        AddLabeled(box);
+        _editor = box.Editor;
+        return () => box.Text;
+    }
+
+    /// <summary>지금 창에 적힌 값들로 서버에서 찾아 목록을 채운다 — 찾은 것이 있으면 true.</summary>
+    private async Task<bool> FindAsync(SuggestBox box)
     {
         Problem = null;
-        Note = L.T("FormDialog_Scanning");
+        ShowNote(L.T("FormDialog_Scanning"));
         try
         {
             var found = await Field.Suggest!(_values());
-            box.ItemsSource = Suggestion.From(found);
-            Note = found.Count == 0 ? L.T("FormDialog_NothingFound") : Field.Hint;
+            box.Fill(found);
+            ShowNote(found.Count == 0 ? L.T("FormDialog_NothingFound") : Field.Hint);
             return found.Count > 0;
         }
         catch (Exception ex)
         {
-            Note = Field.Hint;
+            ShowNote(Field.Hint);
             Problem = L.T("FormDialog_ScanFailed", ex.Message);
             return false;
         }
-    }
-
-    /// <summary>목록의 한 줄 — 고르면 값만 칸에 들어간다.</summary>
-    private sealed record Suggestion(string Value, string Description)
-    {
-        public static List<Suggestion> From(IReadOnlyList<(string Value, string Description)> found) =>
-            found.Select(f => new Suggestion(f.Value, L.T(f.Description))).ToList();
-
-        /// <summary>적은 글이 들어 있는가 — 다 적었으면 더 권할 것이 없다.</summary>
-        public bool Matches(string text) => !Value.Equals(text, StringComparison.OrdinalIgnoreCase) &&
-            (Value.Contains(text, StringComparison.OrdinalIgnoreCase) || Description.Contains(text, StringComparison.OrdinalIgnoreCase));
-
-        public override string ToString() => Value;
     }
 
     private async Task LoadFileAsync(TextBox box)
@@ -389,6 +443,13 @@ internal sealed class FormInput : StackPanel
         _editor = editor;
         Children.Add(new TextBlock { Text = Label, Classes = { "label" } });
         Children.Add(editor);
+    }
+
+    private void ShowNote(string? text, bool isWarning = false)
+    {
+        Show(_note, text);
+        if (isWarning) _note.Foreground = RowDetailSheet.Brush("BrushWarn");
+        else _note.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private static TextBlock Small(IBrush? color)

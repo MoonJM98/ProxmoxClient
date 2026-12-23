@@ -52,6 +52,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         { Content = L.T("Tables_Retry"), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _notice;
     private readonly NoticeBar _banner = new() { Margin = new Thickness(0, 2, 0, 10) };
+    private readonly WrapPanel _rowFilters = new() { IsVisible = false, Margin = new Thickness(0, 2, 0, 8) };
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
@@ -135,7 +136,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
-            Children = { new StackPanel { Children = { TopBar(hintKey), _banner } }, body, bottom }
+            Children = { new StackPanel { Children = { TopBar(hintKey), _rowFilters, _banner } }, body, bottom }
         };
         UpdateActionState();
 
@@ -160,10 +161,32 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null.</summary>
     public Func<Task<TableBanner?>>? Banner { get; init; }
 
+    /// <summary>표 위의 칩으로 골라 보기 — 첫째가 처음 값이다.</summary>
+    public IReadOnlyList<RowFilter> RowFilters
+    {
+        init
+        {
+            foreach (var filter in value)
+            {
+                var chip = new RadioButton { Content = L.T(filter.LabelKey), Classes = { "chip" }, IsChecked = filter == value[0] };
+                chip.IsCheckedChanged += (_, _) =>
+                {
+                    if (chip.IsChecked != true) return;
+
+                    _result = null;
+                    Narrow = filter.Keep;
+                };
+                _rowFilters.Children.Add(chip);
+            }
+
+            _rowFilters.IsVisible = value.Count > 0;
+        }
+    }
+
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
 
-    /// <summary>찾기 칸과 별개로 보일 행을 좁힌다(옆 목록에서 고른 것만).</summary>
+    /// <summary>찾기 칸과 별개로 보일 행을 좁힌다(칩이나 옆 목록에서 고른 것만).</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? Narrow
     {
         get;

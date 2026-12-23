@@ -21,7 +21,8 @@ internal static class ResourceOpener
             if (row["type"] == "pool")
             {
                 TableWindow.ShowModal(null, L.T("DcPools_MembersTitle", row["pool"]), ViewSpecs.Build(
-                    PoolMembers.Create(session.Api, row["pool"], session.Permissions.Has("Pool.Allocate"))));
+                    PoolMembers.Create(session.Api, row["pool"], session.Permissions.Has("Pool.Allocate"),
+                        (member, _) => Open(session, member))));
                 return;
             }
 

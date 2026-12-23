@@ -3,7 +3,6 @@
              xmlns:dc="using:ProxmoxClient.UI.Views.Datacenter"
              xmlns:shared="using:ProxmoxClient.UI.Views.Shared"
              xmlns:s="using:ProxmoxClient.UI.Services"
-             xmlns:m="using:ProxmoxClient.Core.Models"
              xmlns:c="using:ProxmoxClient.UI.Converters"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.Datacenter.ClusterSummaryView"
@@ -23,6 +22,12 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Ellipse Classes="dot" Fill="{Binding Quorum.Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
                             <TextBlock Classes="subtle" Text="{Binding Quorum.Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ClusterId, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Classes="subtle" VerticalAlignment="Center"
+                                       Text="{Binding ClusterId, StringFormat='ID {0}'}" />
+                            <!-- 휴대폰의 큰 누름 자리가 줄 높이를 늘리지 않게 -->
+                            <Button Classes="link" Margin="0,-14" Content="{l:Tr Common_Copy}" Command="{Binding CopyIdCommand}" />
                         </StackPanel>
                     </WrapPanel>
 
@@ -67,7 +72,12 @@
                             <DataTemplate x:DataType="dc:SummaryTile">
                                 <Border Classes="card">
                                     <StackPanel Spacing="4">
-                                        <TextBlock Classes="subtle" Text="{Binding Label}" />
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="subtle" Text="{Binding Label}" />
+                                            <Button Grid.Column="1" Classes="link" Margin="0,-14" Content="{l:Tr Dc2_Choose}" IsVisible="{Binding CanChoose}"
+                                                    ToolTip.Tip="{l:Tr Dc2_CountedStorages}"
+                                                    Command="{Binding $parent[ItemsControl].((dc:ClusterSummaryViewModel)DataContext).ChooseStoragesCommand}" />
+                                        </Grid>
                                         <TextBlock Classes="headline" Text="{Binding Value}" />
                                         <ProgressBar Classes="usage" Margin="0,2" Value="{Binding Percent}" IsVisible="{Binding HasBar}"
                                                      Foreground="{Binding Percent, Converter={x:Static c:Conv.UsageBrush}}" />
@@ -84,41 +94,44 @@
                             <TextBlock Classes="FormSection" Margin="14,0,14,2" Text="{l:Tr Table_Node}" />
                             <ItemsControl ItemsSource="{Binding Nodes}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="m:PveNode">
+                                    <DataTemplate x:DataType="dc:SummaryNode">
                                         <Button Classes="row" Padding="14,10"
                                                 Command="{Binding $parent[ItemsControl].((dc:ClusterSummaryViewModel)DataContext).OpenNodeCommand}"
                                                 CommandParameter="{Binding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
-                                                <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                                                <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding Node}" FontWeight="SemiBold"
-                                                           VerticalAlignment="Center" />
+                                                <Ellipse Classes="dot" Fill="{Binding Node.Status, Converter={x:Static c:Conv.StatusBrush}}" />
+                                                <DockPanel Grid.Column="1" Margin="10,0">
+                                                    <TextBlock Text="{Binding Node.Node}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <TextBlock Classes="subtle" Margin="10,0,0,0" Text="{Binding Detail}"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </DockPanel>
                                                 <TextBlock Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
-                                                           Text="{Binding UptimeSeconds, Converter={x:Static c:Conv.Uptime}}"
-                                                           IsVisible="{Binding IsOnline}" />
+                                                           Text="{Binding Node.UptimeSeconds, Converter={x:Static c:Conv.Uptime}}"
+                                                           IsVisible="{Binding Node.IsOnline}" />
                                                 <TextBlock Grid.Column="2" Foreground="{x:Static c:Conv.ErrorBrush}" VerticalAlignment="Center"
-                                                           Text="{Binding Status, Converter={x:Static c:Conv.StatusName}}"
-                                                           IsVisible="{Binding !IsOnline}" />
+                                                           Text="{Binding Node.Status, Converter={x:Static c:Conv.StatusName}}"
+                                                           IsVisible="{Binding !Node.IsOnline}" />
                                                 <Path Grid.Column="3" Classes="icon" Width="14" Height="14" Opacity="0.5" Margin="10,0,0,0"
                                                       Data="{StaticResource IconChevronRight}" />
                                                 <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,6,0,0"
-                                                      ColumnDefinitions="*,*" ColumnSpacing="20" IsVisible="{Binding IsOnline}">
+                                                      ColumnDefinitions="*,*" ColumnSpacing="20" IsVisible="{Binding Node.IsOnline}">
                                                     <StackPanel Spacing="4">
                                                         <Grid ColumnDefinitions="*,Auto">
                                                             <TextBlock Classes="subtle" Text="CPU" />
                                                             <TextBlock Grid.Column="1" Classes="subtle"
-                                                                       Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                                                                       Text="{Binding Node.CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
                                                         </Grid>
-                                                        <ProgressBar Classes="usage" Value="{Binding CpuUsagePercent}"
-                                                                     Foreground="{Binding CpuUsagePercent, Converter={x:Static c:Conv.UsageBrush}}" />
+                                                        <ProgressBar Classes="usage" Value="{Binding Node.CpuUsagePercent}"
+                                                                     Foreground="{Binding Node.CpuUsagePercent, Converter={x:Static c:Conv.UsageBrush}}" />
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Spacing="4">
                                                         <Grid ColumnDefinitions="*,Auto">
                                                             <TextBlock Classes="subtle" Text="{l:Tr Common_Memory}" />
                                                             <TextBlock Grid.Column="1" Classes="subtle"
-                                                                       Text="{Binding MemPercent, Converter={x:Static c:Conv.Percent}}" />
+                                                                       Text="{Binding Node.MemPercent, Converter={x:Static c:Conv.Percent}}" />
                                                         </Grid>
-                                                        <ProgressBar Classes="usage" Value="{Binding MemPercent}"
-                                                                     Foreground="{Binding MemPercent, Converter={x:Static c:Conv.UsageBrush}}" />
+                                                        <ProgressBar Classes="usage" Value="{Binding Node.MemPercent}"
+                                                                     Foreground="{Binding Node.MemPercent, Converter={x:Static c:Conv.UsageBrush}}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Grid>
@@ -126,6 +139,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock Classes="subtle" Margin="14,4,14,8" Text="{Binding NodeNote}" TextWrapping="Wrap"
+                                       IsVisible="{Binding NodeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
                     </Border>
 

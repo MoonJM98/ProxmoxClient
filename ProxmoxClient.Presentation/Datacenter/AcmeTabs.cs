@@ -1,4 +1,5 @@
 using System.Text;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -143,7 +144,7 @@ internal static class AcmeTabs
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => EditPluginAsync(api, row, owner)
+                Run = (row, owner) => DigestGuard.RunAsync(() => EditPluginAsync(api, row, owner))
             },
             DeleteAction(row => UiText.T("DcAcme_DeletePluginConfirm", row["plugin"]),
                 row => api.Acme.DeletePluginAsync(row["plugin"]), "DcAcme_PluginDeleted")
@@ -210,7 +211,7 @@ internal static class AcmeTabs
                 return api.Acme.CreatePluginAsync(form);
             }
 
-            return api.Acme.UpdatePluginAsync(row["plugin"], UpdateForm(edited));
+            return api.Acme.UpdatePluginAsync(row["plugin"], UpdateForm(edited), DigestGuard.Of(row));
         }, row is null ? "DcAcme_PluginAdded" : "DcAcme_PluginUpdated", titleIsKey: false,
             validate: values => int.TryParse(values["validation-delay"], out var d) && d is >= 0 and <= 172800
                 ? null

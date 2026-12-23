@@ -209,7 +209,7 @@ internal static class NodeSystemTabs
                 Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = targets,
                 Required = true
             },
-            new FormField { Key = "schedule", LabelKey = "Table_Schedule", Initial = "*/15" },
+            ScheduleField.Create(api, "*/15", required: false),
             new FormField { Key = "rate", LabelKey = "DcReplication_Rate" },
             new FormField { Key = "comment", LabelKey = "Table_Comment" }
         ], values =>

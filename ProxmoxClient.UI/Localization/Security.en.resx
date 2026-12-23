@@ -88,7 +88,6 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
   <data name="Sec_IcmpTooBig" xml:space="preserve"><value>Packet too big (IPv6)</value></data>
   <data name="Sec_IcmpNeighbourAsk" xml:space="preserve"><value>Neighbor lookup (IPv6)</value></data>
   <data name="Sec_IcmpNeighbour" xml:space="preserve"><value>Neighbor announcement (IPv6)</value></data>
-  <data name="Sec_ShowList" xml:space="preserve"><value>Show list</value></data>
   <data name="Sec_NotUsed" xml:space="preserve"><value>None</value></data>
   <data name="Sec_Locked" xml:space="preserve"><value>Locked</value></data>
   <data name="Sec_LockedUntil" xml:space="preserve"><value>until {0}</value></data>

@@ -4,8 +4,8 @@ using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 namespace ProxmoxClient.Core.Api.Domains;
 
 /// <summary>
-///     예약 작업 — 백업 일정(cluster/backup), 복제(cluster/replication), 일정 분석(7.1+), 백업 안 된 게스트.
-///     백업 일정 파라미터는 버전마다 늘었다: notes-template·protected(7.1), repeat-missed·performance(7.2),
+///     예약 작업 — 백업 작업(cluster/backup), 복제(cluster/replication), 일정 분석(7.1+), 백업 안 된 게스트.
+///     백업 작업 파라미터는 버전마다 늘었다: notes-template·protected(7.1), repeat-missed·performance(7.2),
 ///     notification-mode(8.1), fleecing·pbs-change-detection-mode(8.2). 서버가 모르는 칸은 보내지 않는다.
 /// </summary>
 public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
@@ -16,14 +16,14 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/backup", ct);
     }
 
-    /// <summary>일정 하나 — 배열(exclude-path 등)은 줄마다 한 항목.</summary>
+    /// <summary>백업 작업 하나 — 배열(exclude-path 등)은 줄마다 한 항목.</summary>
     [PveApi("GET", "/cluster/backup/{id}")]
     public Task<Row> GetBackupJobAsync(string id, CancellationToken ct = default)
     {
         return Api.GetConfigLinesAsync($"cluster/backup/{Seg(id)}", ct);
     }
 
-    /// <summary>일정 하나 — 객체 값(prune-backups 등)은 JSON 그대로(표시용).</summary>
+    /// <summary>백업 작업 하나 — 객체 값(prune-backups 등)은 JSON 그대로(표시용).</summary>
     [PveApi("GET", "/cluster/backup/{id}")]
     public Task<Row> GetBackupJobRawAsync(string id, CancellationToken ct = default)
     {
@@ -63,7 +63,7 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.DeleteActionAsync($"cluster/backup/{Seg(id)}", ct);
     }
 
-    /// <summary>어느 백업 일정에도 들지 않은 게스트.</summary>
+    /// <summary>어느 백업 작업에도 들지 않은 게스트.</summary>
     [PveApi("GET", "/cluster/backup-info/not-backed-up")]
     public Task<IReadOnlyList<Row>> NotBackedUpAsync(CancellationToken ct = default)
     {
@@ -89,6 +89,13 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/replication", ct);
     }
 
+    /// <summary>복제 작업 하나 — 목록에 없는 digest 도 온다.</summary>
+    [PveApi("GET", "/cluster/replication/{id}")]
+    public Task<Row> GetReplicationAsync(string id, CancellationToken ct = default)
+    {
+        return Api.GetObjectAsync($"cluster/replication/{Seg(id)}", ct);
+    }
+
     [PveApi("POST", "/cluster/replication")]
     public Task<string> CreateReplicationAsync(IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
@@ -98,9 +105,9 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/replication/{id}")]
     public Task<string> UpdateReplicationAsync(string id, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"cluster/replication/{Seg(id)}", form, ct);
+        return Api.PutActionAsync($"cluster/replication/{Seg(id)}", FirewallApi.WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/replication/{id}")]

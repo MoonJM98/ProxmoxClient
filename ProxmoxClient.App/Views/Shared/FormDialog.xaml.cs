@@ -98,7 +98,7 @@ public partial class FormDialog : Window
         var label = Loc.T(field.LabelKey);
         switch (field.Kind)
         {
-            case FormFieldKind.Section:
+            case FormFieldKind.Section or FormFieldKind.Notice:
                 FieldPanel.Children.Add(new TextBlock
                 {
                     Text = label, Style = (Style)FindResource("FormSection"), Margin = new Thickness(0, 10, 0, 6)
@@ -219,7 +219,7 @@ public partial class FormDialog : Window
     /// <summary>지금 창에 입력된 값 — 찾아보기가 서버 주소·계정 같은 앞 칸 값을 쓴다.</summary>
     private Dictionary<string, string> CurrentValues()
     {
-        return _inputs.Where(i => i.Field.Kind != FormFieldKind.Section)
+        return _inputs.Where(i => i.Field.IsInput)
             .ToDictionary(i => i.Field.Key, i => i.Read(), StringComparer.Ordinal);
     }
 
@@ -308,13 +308,14 @@ public partial class FormDialog : Window
         foreach (var (field, read) in _inputs)
         {
             var value = read();
-            if (field.Required && value.Length == 0)
+            // 다른 칸에 따라 숨는 칸도 여기서는 늘 보인다 — 필요할 때만 필수라 서버가 판단하게 둔다
+            if (field.Required && field.VisibleWhen is null && value.Length == 0)
             {
                 ErrorText.Text = Loc.T("FormDialog_Required", Loc.T(field.LabelKey));
                 return;
             }
 
-            if (field.Kind != FormFieldKind.Section) values[field.Key] = value;
+            if (field.IsInput) values[field.Key] = value;
         }
 
         if (_validate?.Invoke(values) is { } problem)

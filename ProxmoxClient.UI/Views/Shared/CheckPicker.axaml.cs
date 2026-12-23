@@ -11,6 +11,7 @@ public partial class CheckPicker : UserControl
     private readonly IReadOnlyList<PickItem> _items;
     private List<PickItem> _shown = [];
     private GuestFilter _filter = GuestFilter.All;
+    private string _node = string.Empty;
     private bool _several;
 
     public CheckPicker() : this([], false)
@@ -43,7 +44,29 @@ public partial class CheckPicker : UserControl
     /// <summary>고른 값들 — 쉼표로 잇는다.</summary>
     public string Value => string.Join(",", _items.Where(i => i.IsChecked).Select(i => i.Value).Order(ByNumber));
 
+    /// <summary>이 노드의 게스트만 보인다(빈 값은 모두) — 이미 고른 것은 다른 노드에 있어도 남는다.</summary>
+    public string Node
+    {
+        set
+        {
+            if (value == _node) return;
+
+            _node = value;
+            Filter();
+        }
+    }
+
     public event Action? Changed;
+
+    /// <summary>쉼표로 이은 값들만 고른다.</summary>
+    public void Pick(string values)
+    {
+        var picked = values.Split(',');
+        _several = true;
+        foreach (var item in _items) item.IsChecked = picked.Contains(item.Value);
+        _several = false;
+        OnChecked();
+    }
 
     /// <summary>번호는 번호 순, 나머지는 글자 순.</summary>
     private static readonly Comparer<string> ByNumber = Comparer<string>.Create((a, b) =>
@@ -51,7 +74,7 @@ public partial class CheckPicker : UserControl
 
     private void Filter()
     {
-        _shown = _items.Where(i => i.Matches(Search.Text, _filter)).ToList();
+        _shown = _items.Where(i => i.Matches(Search.Text, _filter) && (_node.Length == 0 || i.IsChecked || i.Node == _node)).ToList();
         List.ItemsSource = _shown;
         Empty.IsVisible = _shown.Count == 0;
         ShowCount();

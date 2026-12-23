@@ -21,7 +21,7 @@ internal static class AccessModule
         PreviewRegistry.Add("dc-access", new PreviewTab("groups", "DcTab_Groups", "IconFolder",
             ctx => DatacenterTables.Groups(ctx.Api, canEdit: true)));
         PreviewRegistry.Add("dc-access", new PreviewTab("pools", "DcTab_Pools", "IconBox",
-            ctx => DatacenterTables.Pools(ctx.Api, canEdit: true)));
+            ctx => DatacenterTables.Pools(ctx.Api, ctx.Permissions)));
         PreviewRegistry.Add("dc-access", new PreviewTab("roles", "DcTab_Roles", "IconIdCard",
             ctx => DatacenterTables.Roles(ctx.Api, canEdit: true)));
         PreviewRegistry.Add("dc-access", new PreviewTab("realms", "DcTab_Realms", "IconServer",

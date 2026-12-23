@@ -6,7 +6,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Datacenter;
 
 /// <summary>
-///     데이터센터 접근 제어·풀 화면의 추가/수정/삭제 버튼. 권한 검사는 서버가 다시 하므로
+///     데이터센터 접근 제어 화면의 추가/수정/삭제 버튼. 권한 검사는 서버가 다시 하므로
 ///     여기서는 권한이 없을 게 뻔한 버튼만 숨긴다.
 /// </summary>
 internal static class AccessActions
@@ -36,42 +36,6 @@ internal static class AccessActions
             },
             DeleteAction(row => UiText.T("DcGroups_DeleteConfirm", row["groupid"]),
                 row => api.Access.DeleteGroupAsync(row["groupid"]), "DcGroups_Deleted")
-        ];
-    }
-
-    public static IReadOnlyList<TableAction> Pools(ProxmoxApiClient api)
-    {
-        return
-        [
-            new TableAction
-            {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, owner) => SubmitAsync(owner, "DcPools_AddTitle",
-                [
-                    new FormField { Key = "poolid", LabelKey = "Table_Name", Required = true },
-                    new FormField { Key = "comment", LabelKey = "Table_Comment" }
-                ], values => api.Pools.CreateAsync(NonEmpty(values)), "DcPools_Added")
-            },
-            new TableAction
-            {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                // 설명만 바꾼다 — 구성원 추가·삭제와 같은 수정 요청(서버 버전에 맞는 경로는 Core 가 고른다)
-                Run = (row, owner) => SubmitAsync(owner, UiText.T("DcPools_EditTitle", row!["poolid"]),
-                [
-                    new FormField { Key = "comment", LabelKey = "Table_Comment",
-                        Initial = row.TryGetValue("comment", out var c) ? c : "" }
-                ], values => api.Pools.UpdateAsync(row["poolid"],
-                    new Dictionary<string, string> { ["comment"] = values["comment"] }), "DcPools_Updated",
-                    titleIsKey: false)
-            },
-            DeleteAction(row => UiText.T("DcPools_DeleteConfirm", row["poolid"]),
-                row => api.Pools.DeleteAsync(row["poolid"]), "DcPools_Deleted"),
-            new TableAction
-            {
-                LabelKey = "DcPools_Members", IconKey = "IconList", NeedsSelection = true,
-                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
-                    UiText.T("DcPools_MembersTitle", row!["poolid"]), PoolMembers.Create(api, row["poolid"])))
-            }
         ];
     }
 
@@ -120,7 +84,7 @@ internal static class AccessActions
                 Key = "roles", LabelKey = "Table_Role", Kind = FormFieldKind.Choice, Required = true,
                 Choices = roles.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(r => (r, r)).ToList(),
                 Initial = roles.ContainsKey("NoAccess") ? "NoAccess" : "",
-                HintFor = role => roles.TryGetValue(role, out var privs) ? RoleHint(privs) : null
+                LiveHint = values => roles.TryGetValue(values["roles"], out var privs) ? RoleHint(privs) : null
             },
             new FormField { Key = "propagate", LabelKey = "Table_Propagate", Kind = FormFieldKind.Bool, Initial = "1" }
         ]);

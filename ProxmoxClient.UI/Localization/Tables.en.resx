@@ -64,9 +64,6 @@
   <data name="Tables_TileRunning" xml:space="preserve">
     <value>{0} running</value>
   </data>
-  <data name="Tables_TileStopped" xml:space="preserve">
-    <value>Stopped {0} · Templates {1}</value>
-  </data>
   <data name="Tables_TileCores" xml:space="preserve">
     <value>{0} cores</value>
   </data>

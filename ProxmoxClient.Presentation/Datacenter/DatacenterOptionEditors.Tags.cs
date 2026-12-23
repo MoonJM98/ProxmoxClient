@@ -84,33 +84,79 @@ internal static partial class DatacenterOptionEditors
     }
 
     /// <summary>WebAuthn — rp(이름), origin, id(도메인). 모두 비우면 삭제.</summary>
-    public static OptionEditor WebAuthn()
+    /// <param name="host">지금 접속한 주소 — 도메인 이름이면 그것으로 채울 수 있다.</param>
+    public static OptionEditor WebAuthn(string host = "")
     {
-        return Composite("webauthn", ("rp", "DcOpt_WebAuthnRp", null),
-            ("origin", "DcOpt_Origin", "DcOpt_OriginHint"), ("id", "DcOpt_WebAuthnId", "DcOpt_WebAuthnIdHint"));
+        var isDomain = Uri.CheckHostName(host) == UriHostNameType.Dns;
+        return new OptionEditor
+        {
+            Fields = (raw, _) =>
+            {
+                var p = PropertyString.Parse(raw);
+                return
+                [
+                    new FormField { Key = "rp", LabelKey = "DcOpt_WebAuthnRp", Initial = p.Get("rp") },
+                    Origin(p),
+                    new FormField
+                    {
+                        Key = "id", LabelKey = "DcOpt_WebAuthnId", Initial = p.Get("id"),
+                        Hint = Lines("DcOpt_WebAuthnIdHint", p.Has("id") ? "Dc2_SecurityIdHint" : null,
+                            isDomain ? null : "Dc2_WebAuthnNeedsDomain"),
+                        Check = id => Uri.CheckHostName(id) == UriHostNameType.Dns ? null : UiText.T("Dc2_WebAuthnBadId"),
+                        Lookup = isDomain ? new FormLookup("Dc2_FillAddress", values => Task.FromResult(new LookupAnswer(null, FillAddress(values)))) : null
+                    }
+                ];
+            },
+            Validate = values => (V(values, "rp") + V(values, "origin") + V(values, "id")).Length > 0
+                                 && (V(values, "rp").Length == 0 || V(values, "id").Length == 0)
+                ? UiText.T("Dc2_WebAuthnNeedsBoth")
+                : null,
+            Build = (values, raw) => One("webauthn", Merge(raw,
+                ("rp", V(values, "rp")), ("origin", V(values, "origin")), ("id", V(values, "id")))),
+            Warn = (values, raw) => SecurityIdChange(values, raw, "id", "DcOpt_WebAuthnId")
+        };
+
+        IReadOnlyDictionary<string, string> FillAddress(IReadOnlyDictionary<string, string> values) =>
+            new Dictionary<string, string> { ["rp"] = host, ["id"] = values["id"].Length > 0 ? values["id"] : host };
     }
 
     /// <summary>U2F(구형) — appid, origin.</summary>
     public static OptionEditor U2f()
-    {
-        return Composite("u2f", ("appid", "DcOpt_U2fAppId", null), ("origin", "DcOpt_Origin", "DcOpt_OriginHint"));
-    }
-
-    private static OptionEditor Composite(string key, params (string Key, string LabelKey, string? HintKey)[] parts)
     {
         return new OptionEditor
         {
             Fields = (raw, _) =>
             {
                 var p = PropertyString.Parse(raw);
-                return parts.Select(f => new FormField
-                {
-                    Key = f.Key, LabelKey = f.LabelKey, Initial = p.Get(f.Key), Trim = true,
-                    Hint = f.HintKey is null ? null : UiText.T(f.HintKey)
-                }).ToList();
+                return
+                [
+                    new FormField { Key = "appid", LabelKey = "DcOpt_U2fAppId", Initial = p.Get("appid"),
+                        Hint = p.Has("appid") ? UiText.T("Dc2_SecurityIdHint") : null },
+                    Origin(p)
+                ];
             },
-            Build = (values, raw) => One(key, Merge(raw, parts.Select(f => (f.Key, V(values, f.Key))).ToArray()))
+            Build = (values, raw) => One("u2f", Merge(raw, ("appid", V(values, "appid")), ("origin", V(values, "origin")))),
+            Warn = (values, raw) => SecurityIdChange(values, raw, "appid", "DcOpt_U2fAppId")
         };
+    }
+
+    private static FormField Origin(PropertyString config)
+    {
+        return new FormField { Key = "origin", LabelKey = "DcOpt_Origin", Initial = config.Get("origin"), Hint = UiText.T("DcOpt_OriginHint") };
+    }
+
+    private static string Lines(params string?[] keys)
+    {
+        return string.Join('\n', keys.OfType<string>().Select(UiText.T));
+    }
+
+    /// <summary>쓰던 ID 를 바꾸거나 지우면 등록해 둔 보안 키·패스키가 모두 맞지 않게 된다. 처음 정할 때는 묻지 않는다.</summary>
+    private static string? SecurityIdChange(IReadOnlyDictionary<string, string> values, string raw, string key, string labelKey)
+    {
+        var (before, after) = (PropertyString.Parse(raw).Get(key), V(values, key));
+        return before.Length == 0 || before == after
+            ? null
+            : UiText.T("Dc2_SecurityIdConfirm", UiText.T(labelKey), before, after.Length > 0 ? after : UiText.T("Dc2_None"));
     }
 
     private static string DecodeBase64(string raw)

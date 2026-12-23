@@ -59,7 +59,8 @@ internal static class DatacenterOptions
     ];
 
     /// <summary>웹 UI Options 목록 순서.</summary>
-    private static readonly DcOption[] All =
+    /// <param name="host">지금 접속한 주소.</param>
+    private static DcOption[] All(string host) =>
     [
         new()
         {
@@ -82,12 +83,12 @@ internal static class DatacenterOptions
         Row("ha", "DcOptions_Ha", DatacenterOptionEditors.Ha()),
         Row("crs", "DcOpt_Crs", DatacenterOptionEditors.Crs()),
         Row("u2f", "DcOpt_U2f", DatacenterOptionEditors.U2f(), "GuestOptions_NotSet"),
-        Row("webauthn", "DcOpt_WebAuthn", DatacenterOptionEditors.WebAuthn(), "GuestOptions_NotSet"),
+        Row("webauthn", "DcOpt_WebAuthn", DatacenterOptionEditors.WebAuthn(host), "GuestOptions_NotSet"),
         Row("bwlimit", "DcOptions_Bwlimit", DatacenterOptionEditors.Bwlimit(), "DcOpt_NoLimit"),
         Row("max_workers", "DcOptions_MaxWorkers", DatacenterOptionEditors.MaxWorkers()),
         Row("next-id", "DcOptions_NextId", DatacenterOptionEditors.NextId()),
         Row("tag-style", "DcOptions_TagStyle", DatacenterOptionEditors.TagStyle()),
-        Row("user-tag-access", "DcOpt_UserTagAccess", DatacenterOptionEditors.UserTagAccess()),
+        Row("user-tag-access", "DcOpt_UserTagAccess", DatacenterOptionEditors.UserTagAccess(), "DcOpt_UserAllowDefault"),
         Row("registered-tags", "DcOpt_RegisteredTags", DatacenterOptionEditors.RegisteredTags(), "DcOpt_NoTags"),
         Row("consent-text", "DcOpt_ConsentText", DatacenterOptionEditors.ConsentText(), "GuestOptions_NotSet"),
         Row("description", "Table_Description", null, "GuestOptions_NotSet")
@@ -113,7 +114,7 @@ internal static class DatacenterOptions
     public static Control Create(ProxmoxApiClient api)
     {
         var target = api.Cluster.Feature(nameof(ClusterApi.UpdateOptionsAsync));
-        var options = All.Where(o => target.Accepts(o.Key)).ToList();
+        var options = All(api.Profile.Host).Where(o => target.Accepts(o.Key)).ToList();
         return new TableTab(() => RowsAsync(api, options), Columns, "DcOptions_Hint",
             [EditAction(api, options)], filterable: true, refreshEvery: TimeSpan.FromSeconds(10));
     }
@@ -170,6 +171,11 @@ internal static class DatacenterOptions
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
             if (changed.Count == 0) return;
 
+            var warning = option.Editor?.Warn?.Invoke(values, raw);
+            if (warning is not null && !await AppUi.ConfirmAsync(owner, warning, title, destructive: true))
+                throw new WriteCancelledException("PUT", "cluster/options");
+
+            using var flow = warning is null ? null : AppUi.BeginWrite(title, confirmed: true);
             await api.Cluster.UpdateOptionsAsync(UpdateForm(changed));
             done = "DcOptions_Updated";
         }, option.Editor?.Validate);

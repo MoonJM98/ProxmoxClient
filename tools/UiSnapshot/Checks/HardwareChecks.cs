@@ -589,22 +589,21 @@ public static class HardwareChecks
     private static async Task BridgeAsync(CheckContext c)
     {
         await OpenQuickAsync(c, 101);
-        var bridge = Combo(c, "GuestSettingsWindow_17");
-        c.WaitFor(() => bridge.ItemCount > 0);
+        const string bridgeKey = "GuestSettingsWindow_17";
+        c.WaitFor(() => AllOf(c, bridgeKey).Count > 0);
+        var bridge = Field(c, bridgeKey);
         bridge.BringIntoView();
         c.Pump(200);
         c.Shot("bridge");
-        c.Check("브리지 칸", "다른 칸과 같은 바탕이고 화살표로 펼침", $"{bridge.Background} {bridge.Text}",
+        c.Check("브리지 칸", "다른 칸과 같은 바탕", $"{bridge.Background} {bridge.Text}",
             Equals(bridge.Background, Combo(c, "GuestSettingsWindow_18").Background) && bridge.Text == "vmbr0");
-        Unfold(c, bridge);
+        var labels = Unfold(c, bridgeKey);
         c.Shot("bridge-list");
-        var second = bridge.ContainerFromIndex(1)!;
-        var office = $"vmbr1 · {L.T("Tables_State_inactive")} · 사무실망";
-        var labels = $"{LabelOf(bridge.ContainerFromIndex(0)!)} / {LabelOf(second)}";
-        c.Check("브리지 목록", "꺼져 있는지와 메모 첫 줄", labels, labels == $"vmbr0 / {office}");
-        ClickAt(c, second);
-        c.Check("고르면", "이름만 적힘", bridge.Text ?? "", bridge.Text == "vmbr1" && !bridge.IsDropDownOpen);
-        Type(c, bridge.GetVisualDescendants().OfType<TextBox>().First(), "vmbr77");
+        c.Check("브리지 목록", "꺼져 있는지와 메모 첫 줄", string.Join(" / ", labels),
+            labels.SequenceEqual(["vmbr0", $"vmbr1 · {L.T("Tables_State_inactive")} · 사무실망"]));
+        ClickAt(c, Offered(c)[1]);
+        c.Check("고르면", "이름만 적힘", bridge.Text ?? "", bridge.Text == "vmbr1" && Offered(c).Count == 0);
+        Type(c, bridge, "vmbr77");
         c.Shot("bridge-typed");
         ClearRequests(c);
         Click(c, "AppSettingsWindow_12");
@@ -627,15 +626,12 @@ public static class HardwareChecks
         // 서버에서 찾아보는 칸 — 펼칠 때 찾는다
         OpenRow(c, L.T("Hw_Pci", "hostpci0"));
         WaitForm(c);
-        var types = Combo(c, "HwEd_Mdev");
-        Unfold(c, types);
-        c.WaitFor(() => types.IsDropDownOpen);
-        c.Pump(300);
+        var types = Unfold(c, "HwEd_Mdev");
         c.Shot("suggest-list");
-        c.Check("찾아보는 칸", "펼치면 찾아서 설명과 함께 보임", LabelOf(types.ContainerFromIndex(0)!), types.ItemCount == 2 && LabelOf(types.ContainerFromIndex(0)!) == $"nvidia-63 · {L.T("Gs_MdevFree", 2)} · GRID GP107-1Q");
-        ClickAt(c, types.ContainerFromIndex(1)!);
+        c.Check("찾아보는 칸", "펼치면 찾아서 설명과 함께 보임", types[0], types.Count == 2 && types[0] == $"nvidia-63   {L.T("Gs_MdevFree", 2)} · GRID GP107-1Q");
+        ClickAt(c, Offered(c)[1]);
         c.Shot("suggest-picked");
-        c.Check("고르면", "값만 적힘", types.Text ?? "", types.Text == "nvidia-64" && !types.IsDropDownOpen);
+        c.Check("고르면", "값만 적힘", $"{Field(c, "HwEd_Mdev").Text}", Field(c, "HwEd_Mdev").Text == "nvidia-64" && Offered(c).Count == 0);
         CloseSheet(c);
         await BackAsync(c);
 
@@ -644,8 +640,8 @@ public static class HardwareChecks
             .Invoke(null, ["/home/me/.ssh/id_ed25519", null, "root", false, false]);
         c.Pump(600);
         c.Shot("key-path");
-        var path = Visible<ComboBox>(c).Single();
-        c.Check("키 경로 칸", "고르거나 적는 칸", $"{path.Text}", path.IsEditable && path.Text == "/home/me/.ssh/id_ed25519");
+        var path = Visible<AutoCompleteBox>(c).Single();
+        c.Check("키 경로 칸", "고르거나 적는 칸", $"{path.Text}", path.Text == "/home/me/.ssh/id_ed25519");
     }
 
     // ---------------------------------------------------------------- 스냅숏을 만들기 전에
@@ -754,13 +750,12 @@ public static class HardwareChecks
     }
 
     /// <summary>고르기 칸을 화살표로 펼친다 — 적을 수도 있는 칸은 가운데를 누르면 글자를 고친다.</summary>
-    private static void Unfold(CheckContext c, ComboBox box)
+    /// <summary>적거나 고르는 칸의 목록을 펼친다 — 돌려주는 것은 보이는 글들.</summary>
+    private static List<string> Unfold(CheckContext c, string labelKey)
     {
-        var at = box.TranslatePoint(new Point(box.Bounds.Width - 14, box.Bounds.Height / 2), c.Window)!.Value;
-        c.Window.MouseMove(at);
-        c.Window.MouseDown(at, Avalonia.Input.MouseButton.Left);
-        c.Window.MouseUp(at, Avalonia.Input.MouseButton.Left);
-        c.Pump(400);
+        ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        c.WaitFor(() => Offered(c).Count > 0);
+        return [.. Offered(c).Select(item => item.GetVisualDescendants().OfType<TextBlock>().First().Inlines!.Text!)];
     }
 
     // ---------------------------------------------------------------- 게스트 에이전트 옵션

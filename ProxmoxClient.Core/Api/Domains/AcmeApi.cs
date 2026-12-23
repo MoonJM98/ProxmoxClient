@@ -72,9 +72,9 @@ public sealed class AcmeApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/acme/plugins/{id}")]
     public Task<string> UpdatePluginAsync(string id, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"cluster/acme/plugins/{Seg(id)}", form, ct);
+        return Api.PutActionAsync($"cluster/acme/plugins/{Seg(id)}", FirewallApi.WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/acme/plugins/{id}")]

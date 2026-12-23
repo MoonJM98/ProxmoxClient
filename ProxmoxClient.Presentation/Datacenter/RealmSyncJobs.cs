@@ -88,7 +88,7 @@ internal static partial class RealmSyncJobs
             new FormField { Key = "id", LabelKey = "Table_Id", Required = true, Trim = true },
             new FormField { Key = "realm", LabelKey = "DcRealmJob_Realm", Kind = FormFieldKind.Choice,
                 Choices = realms, Initial = realms[0].Item1 },
-            ..CommonFields(new Dictionary<string, string>())
+            ..CommonFields(api, new Dictionary<string, string>())
         ];
         return await SubmitAsync(owner, "DcRealmJob_AddTitle", fields,
             values => api.Realms.CreateSyncJobAsync(values["id"], CreateForm(values)),
@@ -100,15 +100,14 @@ internal static partial class RealmSyncJobs
         var job = await api.Realms.GetSyncJobAsync(id);
         // 영역은 만든 뒤 바꿀 수 없다 — 제목에만 보인다
         return await SubmitAsync(owner, UiText.T("DcRealmJob_EditTitle", id, Value(job, "realm")),
-            CommonFields(job).ToList(),
+            CommonFields(api, job).ToList(),
             values => api.Realms.UpdateSyncJobAsync(id, EditForm(values)),
             "DcRealmJob_Updated", false, values => Validate(values, false));
     }
 
-    private static IEnumerable<FormField> CommonFields(IReadOnlyDictionary<string, string> job)
+    private static IEnumerable<FormField> CommonFields(ProxmoxApiClient api, IReadOnlyDictionary<string, string> job)
     {
-        yield return new FormField { Key = "schedule", LabelKey = "Table_Schedule", Required = true, Trim = true,
-            Initial = job.TryGetValue("schedule", out var s) ? s : "sat 01:00", Hint = UiText.T("DcBackup_ScheduleHint") };
+        yield return ScheduleField.Create(api, job.TryGetValue("schedule", out var s) ? s : "sat 01:00");
         yield return new FormField { Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
             Initial = Flag(Value(job, "enabled")) is "0" ? "0" : "1" };
         yield return new FormField { Key = "scope", LabelKey = "DcRealms_SyncScope", Kind = FormFieldKind.Choice,

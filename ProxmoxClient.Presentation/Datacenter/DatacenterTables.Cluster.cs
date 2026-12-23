@@ -3,7 +3,7 @@ using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>데이터센터 클러스터 화면의 표 — 요약·저장소·백업 일정·복제(WPF DatacenterTables 의 같은 부분).</summary>
+/// <summary>데이터센터 클러스터 화면의 표 — 요약·저장소·백업 작업·복제(WPF DatacenterTables 의 같은 부분).</summary>
 internal static partial class DatacenterTables
 {
     private static readonly IReadOnlyList<TableColumn> StatusColumns =
@@ -30,14 +30,15 @@ internal static partial class DatacenterTables
 
     private static readonly IReadOnlyList<TableColumn> BackupJobColumns =
     [
-        new() { Key = "id", HeaderKey = "Table_Id", Width = 150 },
+        new() { Key = "id", HeaderKey = "Table_Id", Width = 120 },
         new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 130, Mobile = MobileColumn.Summary },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary },
-        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110, Mobile = MobileColumn.Summary },
-        new() { Key = "node", HeaderKey = "Table_Node", Width = 90 },
-        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 150, Mobile = MobileColumn.Title },
-        new() { Key = "mode", HeaderKey = "Table_Mode", Width = 80 },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 130, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary },
+        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 80, Mobile = MobileColumn.Summary },
+        new() { Key = "node", HeaderKey = "Table_Node", Width = 60 },
+        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 110, Mobile = MobileColumn.Title },
+        new() { Key = "mode", HeaderKey = "Table_Mode", Width = 60, Format = BackupJobDetail.Mode },
+        new() { Key = "prune-backups", HeaderKey = "Dc2_Keep", Width = 110, Format = BackupJobDetail.Retention, Mobile = MobileColumn.Detail },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
@@ -66,7 +67,10 @@ internal static partial class DatacenterTables
     public static TableSpec BackupJobs(ProxmoxApiClient api, bool canEdit)
     {
         return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).ToList(),
-            BackupJobColumns, "DcBackup_Hint", canEdit ? ClusterActions.BackupJobs(api) : null);
+            BackupJobColumns, "DcBackup_Hint", canEdit ? ClusterActions.BackupJobs(api) : null)
+        {
+            Banner = () => BackupCoverage.BannerAsync(api, canEdit)
+        };
     }
 
     /// <summary>웹 UI 의 Path/Target 열 — 유형마다 다른 위치 값(경로·서버:내보내기·풀·대상·데이터스토어).</summary>

@@ -20,19 +20,23 @@ public sealed record ClusterTotals(
 
     public double StoragePercent => Format.Ratio(StorageUsed, StorageTotal);
 
+    /// <summary>공유 스토리지는 노드마다 한 줄씩 와도 하나다.</summary>
+    public static string StorageKey(PveStorage storage) => storage.IsShared ? storage.Storage : storage.Id;
+
+    /// <param name="uncounted">용량 합계에 넣지 않을 스토리지(<see cref="StorageKey" />) — 문제는 그래도 알린다.</param>
     public static ClusterTotals From(IReadOnlyCollection<PveResource> guests, IReadOnlyCollection<PveNode> nodes,
-        IReadOnlyCollection<PveStorage> storages, IEnumerable<PveTask> tasks)
+        IReadOnlyCollection<PveStorage> storages, IEnumerable<PveTask> tasks, IReadOnlyCollection<string>? uncounted = null)
     {
         var online = nodes.Where(n => n.IsOnline).ToList();
         var cores = online.Sum(n => n.CpuCount);
-        // 공유 스토리지는 노드마다 한 줄씩 온다 — 한 번만 센다
-        var distinct = storages.Where(s => s.IsActive).DistinctBy(s => s.IsShared ? s.Storage : s.Id).ToList();
+        var distinct = storages.Where(s => s.IsActive).DistinctBy(StorageKey).ToList();
+        var counted = distinct.Where(s => uncounted?.Contains(StorageKey(s)) != true).ToList();
         return new ClusterTotals(nodes.Count, online.Count,
             guests.Count(g => g.IsRunning), guests.Count(g => !g.IsTemplate && g.Status == "stopped"),
             guests.Count(g => !g.IsTemplate && !g.IsRunning && g.Status != "stopped"), guests.Count(g => g.IsTemplate),
             cores, cores == 0 ? 0 : online.Sum(n => n.CpuUsagePercent * n.CpuCount) / cores,
             online.Sum(n => n.MemBytes), online.Sum(n => n.MaxMemBytes),
-            distinct.Sum(s => s.DiskBytes), distinct.Sum(s => s.MaxDiskBytes),
+            counted.Sum(s => s.DiskBytes), counted.Sum(s => s.MaxDiskBytes),
             FindProblems(guests, nodes, storages, distinct, tasks));
     }
 

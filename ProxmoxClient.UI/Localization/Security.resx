@@ -88,7 +88,6 @@
   <data name="Sec_IcmpTooBig" xml:space="preserve"><value>패킷이 너무 큼(IPv6)</value></data>
   <data name="Sec_IcmpNeighbourAsk" xml:space="preserve"><value>이웃 주소 묻기(IPv6)</value></data>
   <data name="Sec_IcmpNeighbour" xml:space="preserve"><value>이웃 주소 알림(IPv6)</value></data>
-  <data name="Sec_ShowList" xml:space="preserve"><value>목록 보기</value></data>
   <data name="Sec_NotUsed" xml:space="preserve"><value>없음</value></data>
   <data name="Sec_Locked" xml:space="preserve"><value>잠김</value></data>
   <data name="Sec_LockedUntil" xml:space="preserve"><value>{0} 까지</value></data>

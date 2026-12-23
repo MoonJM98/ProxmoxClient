@@ -13,10 +13,11 @@ public static class FormChanges
         var lines = new List<string>();
         foreach (var field in fields)
         {
-            if (field.Kind == FormFieldKind.Section || field.Key == FormHelpers.ConfirmKey) continue;
+            if (field.NoticeText?.Invoke(values) is { } notice) lines.Add(notice);
+            if (!field.IsInput || field.Key == FormHelpers.ConfirmKey) continue;
 
             var value = values.GetValueOrDefault(field.Key, string.Empty);
-            var changed = value != Before(field);
+            var changed = field.Kind == FormFieldKind.MultiChoice ? !SameItems(value, Before(field)) : value != Before(field);
             var blank = value.Length == 0 || field.Kind == FormFieldKind.Bool && value == "0";
             if (changed || !changedOnly && !blank) lines.Add($"{UiText.T(field.LabelKey)}: {Describe(field, value, changed)}");
         }
@@ -29,6 +30,15 @@ public static class FormChanges
     {
         return field.Kind == FormFieldKind.Bool ? field.Initial == "1" ? "1" : "0"
             : field.Trim ? field.Initial.Trim() : field.Initial;
+    }
+
+    /// <summary>여러 개 고르기는 고른 차례가 뜻이 없다.</summary>
+    private static bool SameItems(string left, string right)
+    {
+        return Items(left).SetEquals(Items(right));
+
+        static HashSet<string> Items(string list) =>
+            [.. list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 
     private static string Describe(FormField field, string value, bool changed)

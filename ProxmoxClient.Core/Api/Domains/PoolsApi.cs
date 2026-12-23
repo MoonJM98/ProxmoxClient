@@ -24,12 +24,13 @@ public sealed class PoolsApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <summary>
-    ///     설명·구성원(vms·storage·delete·allow-move)을 바꾼다. allow-move(다른 풀에서 옮겨 오기)는 8.1 부터라
-    ///     그보다 낮은 서버에는 보내지 않는다(모르는 파라미터로 거절당하지 않게).
+    ///     설명·구성원(vms·storage·network·delete·allow-move)을 바꾼다. allow-move(다른 풀에서 옮겨 오기)는 8.1 부터라
+    ///     그보다 낮은 서버에는 보내지 않는다(모르는 파라미터로 거절당하지 않게). VNet 구성원(network)은 9.2 부터 있다.
     /// </summary>
     [PveApi("PUT", "/pools", Since = NestedPools)]
     [PveApi("PUT", "/pools/{poolid}", Until = NestedPools)]
     [PveParam("allow-move", NestedPools)]
+    [PveParam("network", "9.2")]
     public async Task<string> UpdateAsync(string poolId, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {

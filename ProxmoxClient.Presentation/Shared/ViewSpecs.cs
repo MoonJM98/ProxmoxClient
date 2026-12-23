@@ -45,7 +45,13 @@ public sealed class TableSpec(
     ///     WPF 는 보지 않는다.
     /// </summary>
     public Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>?, TableAction>? Reorder { get; init; }
+
+    /// <summary>표 위의 칩으로 골라 보기 — 첫째가 처음 값이다. WPF 는 보지 않는다.</summary>
+    public IReadOnlyList<RowFilter> RowFilters { get; init; } = [];
 }
+
+/// <summary>목록을 골라 보는 칩 하나 — 남길 행을 정한다.</summary>
+public sealed record RowFilter(string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Keep);
 
 /// <summary>표 위에 두는 안내 한 줄 — 주의할 상태(IsError 면 빨강)와 그 자리에서 할 작업(고른 행 없이 부른다).</summary>
 public sealed record TableBanner(string Text, bool IsError = false, params IReadOnlyList<TableAction> Actions);

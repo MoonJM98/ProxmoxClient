@@ -95,6 +95,9 @@ public sealed class OptionEditor
     /// <summary>입력 검사 — 문제가 있으면 보여 줄 문구, 없으면 null.</summary>
     public Func<IReadOnlyDictionary<string, string>, string?>? Validate { get; init; }
 
+    /// <summary>입력 결과(와 원래 값)로 저장하면 되돌리기 어려운 일이 생기는가 — 있으면 저장하기 전에 물어볼 글.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string, string?>? Warn { get; init; }
+
     /// <summary>목록에 보일 문구(없으면 원래 값 그대로).</summary>
     public Func<string, string>? Display { get; init; }
 }

@@ -37,6 +37,17 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     /// <summary>앱 설정(새로 고침 간격 등) — 휴대폰 메인 화면이 보일 때마다 다시 읽는다.</summary>
     public AppSettings Settings { get; internal set; } = new();
 
+    /// <inheritdoc cref="GuestListMemory.UncountedStorages" />
+    public IReadOnlyList<string> UncountedStorages
+    {
+        get => field ??= GuestListStore.Load(Profile.Id).UncountedStorages;
+        set
+        {
+            field = value;
+            GuestListStore.Update(Profile.Id, memory => memory with { UncountedStorages = value });
+        }
+    }
+
     public string DisplayName => string.IsNullOrWhiteSpace(Profile.Name) ? Profile.Host : Profile.Name;
 
     /// <summary>로그인 사용자(user@realm) — API 토큰이면 토큰 ID.</summary>

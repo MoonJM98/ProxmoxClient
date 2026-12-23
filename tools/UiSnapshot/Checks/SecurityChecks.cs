@@ -57,26 +57,6 @@ public static class SecurityChecks
         return $"{question} / {string.Join(" / ", Requests(c, clear: true).Select(Text))}";
     }
 
-    /// <summary>적거나 고르는 칸의 목록을 펼쳐 한 줄을 누른다 — 돌려주는 것은 목록의 값들.</summary>
-    internal static string PickFrom(CheckContext c, string labelKey, string value, string? shot = null, string? typed = null)
-    {
-        if (typed is not null) Type(c, Field(c, labelKey), typed);
-        else ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
-        c.WaitFor(() => Offered(c).Count > 0);
-        var items = Offered(c);
-        if (shot is not null) c.Shot(shot);
-        ClickAt(c, items.First(i => $"{i.DataContext}" == value));
-        return string.Join(" ", items.Select(i => $"{i.DataContext}"));
-    }
-
-    /// <summary>적거나 고르는 칸의 목록 전체 — 펼친 목록에는 보이는 줄만 만들어진다.</summary>
-    internal static List<string> AllOf(CheckContext c, string labelKey) =>
-        [.. Field(c, labelKey).FindAncestorOfType<AutoCompleteBox>()!.ItemsSource!.Cast<object>().Select(i => $"{i}")];
-
-    /// <summary>펼친 목록의 줄들 — 입력 창 밖(창의 맨 위 층)에 그려진다.</summary>
-    internal static List<ListBoxItem> Offered(CheckContext c) =>
-        [.. c.Window.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible && i.DataContext?.GetType().Name == "Suggestion")];
-
     internal static bool HasRow(CheckContext c, string text) => TextBlocks(c).Any(t => t.Text?.Contains(text) == true);
 
     /// <summary>그 줄을 골라 칸 하나를 고치고 보낸 요청.</summary>

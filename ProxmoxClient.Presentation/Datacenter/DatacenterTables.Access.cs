@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Datacenter;
@@ -100,9 +101,16 @@ internal static partial class DatacenterTables
             canEdit ? RealmActions.Actions(api) : null);
     }
 
-    public static TableSpec Pools(ProxmoxApiClient api, bool canEdit)
+    /// <summary>그 경로에 직접 준 권한만.</summary>
+    public static TableSpec AclAt(ProxmoxApiClient api, string path, string hintKey, bool canEdit)
     {
-        return new TableSpec(() => api.Pools.ListAsync(), PoolColumns, "DcPools_Hint",
-            canEdit ? AccessActions.Pools(api) : null);
+        return new TableSpec(async () => (await api.Access.ListAclAsync()).Where(entry => entry["path"] == path).ToList(),
+            AclColumns, hintKey, canEdit ? AccessActions.Acl(api, path) : null);
+    }
+
+    public static TableSpec Pools(ProxmoxApiClient api, PermissionsInfo permissions,
+        Action<IReadOnlyDictionary<string, string>, object?>? open = null)
+    {
+        return new TableSpec(() => api.Pools.ListAsync(), PoolColumns, "DcPools_Hint", PoolActions.Create(api, permissions, open));
     }
 }
