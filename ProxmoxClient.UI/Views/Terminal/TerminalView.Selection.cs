@@ -81,12 +81,13 @@ public sealed partial class TerminalView
             return Buffer.GetText(Buffer.DroppedLines, 0, Buffer.AbsoluteRow(Buffer.Rows - 1, 0), Buffer.Columns - 1).TrimEnd('\n');
     }
 
+    /// <summary>고른 글을 복사한다. 고른 것이 없거나 클립보드를 쓸 수 없으면(이미 알렸다) false.</summary>
     public async Task<bool> CopyAsync()
     {
         var text = GetSelectedText();
-        if (text.Length == 0) return false;
+        if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
+        if (!await ClipboardHelper.UseAsync(() => clipboard.SetTextAsync(text))) return false;
 
-        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
         ClearSelection();
         return true;
     }

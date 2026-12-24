@@ -327,15 +327,18 @@ public sealed class StorageFormTests
 
         Assert.Null(StorageScans.NodeField(Type("lvm"), "pve1", ["pve1"]));
         var lvm = StorageScans.NodeField(Type("lvm"), "pve1", ["pve1", "pve2", "pve3"])!;
-        Assert.Equal(["", "pve2", "pve3"], lvm.Choices!.Select(c => c.Value));
+        Assert.Equal(["pve1", "pve2", "pve3"], lvm.Choices!.Select(c => c.Value));
         Assert.Equal("pve2", lvm.FillOthers!(Picked("pve2", "pve3"))["nodes"]);
         Assert.Empty(lvm.FillOthers(Picked("pve2", "pve1,pve3")));
         Assert.Empty(lvm.FillOthers(Picked("pve2", "", shared: "1")));
         Assert.Null(StorageScans.NodeField(Type("iscsi"), "pve1", ["pve1", "pve2"])!.FillOthers);
 
-        Assert.Equal("pve3", StorageScans.FollowNodes(Picked("", "pve3"))[StorageScans.NodeKey]);
-        Assert.Empty(StorageScans.FollowNodes(Picked("pve2", "pve3")));
-        Assert.Empty(StorageScans.FollowNodes(Picked("", "pve2,pve3")));
+        Assert.Equal("pve3", StorageScans.FollowNodes(lvm, Picked("pve1", "pve3"))[StorageScans.NodeKey]);
+        Assert.Equal("pve1", StorageScans.FollowNodes(lvm, Picked("pve2", "pve1"))[StorageScans.NodeKey]);
+        Assert.Equal("pve2", StorageScans.FollowNodes(lvm, Picked("pve1", "pve2,pve3"))[StorageScans.NodeKey]);
+        Assert.Empty(StorageScans.FollowNodes(lvm, Picked("pve3", "pve2,pve3")));
+        Assert.Empty(StorageScans.FollowNodes(lvm, Picked("pve2", "")));
+        Assert.Empty(StorageScans.FollowNodes(lvm, Picked("pve2", "꺼진노드")));
 
         var fields = StorageActions.Fields(Type("lvm"), null, [("pve1", "pve1")], null, lvm);
         Assert.DoesNotContain(StorageScans.NodeKey, StorageActions.CreateForm(Type("lvm"), Values(fields)).Keys);

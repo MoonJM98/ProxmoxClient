@@ -1,9 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
-using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -17,13 +13,7 @@ namespace ProxmoxClient.UI.Views.Terminal;
 /// </summary>
 public sealed partial class TerminalView
 {
-    private readonly TextBlock _dropText = new()
-    {
-        FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new(24)
-    };
-
-    private Border? _dropHint;
+    private readonly DropHint _dropHint = new();
 
     /// <summary>파일들을 원격에 올리고 그곳의 경로를 돌려준다(그만뒀거나 실패했으면 빈 목록).</summary>
     internal Func<IReadOnlyList<LocalFile>, Task<IReadOnlyList<string>>>? Upload { get; set; }
@@ -31,26 +21,16 @@ public sealed partial class TerminalView
     /// <summary>끌어온 파일을 놓으면 올라갈 곳. 지금 보낼 수 없으면 null.</summary>
     internal Func<string?>? DropPlace { get; set; }
 
-    /// <summary>붙여넣기 — 파일, 글, 그림 순으로 있는 것을. 표 계산 앱은 글과 그림을 함께 복사해 두므로 글이 먼저다. 넣은 것이 없으면 false.</summary>
-    public async Task<bool> PasteFromClipboardAsync()
+    /// <summary>붙여넣기 — 글은 넣고 그림·파일은 올린다. 붙여넣을 것이 없으면 false(읽지 못했으면 이미 알렸으므로 true).</summary>
+    /// <param name="withText">Claude Code 의 그림 붙여넣기 키(Alt+V)는 글을 넣지 않는다.</param>
+    public async Task<bool> PasteFromClipboardAsync(bool withText = true)
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
+        if (await ClipboardHelper.ReadAsync(clipboard, withText) is not { } copied) return true;
 
-        if (await LocalFile.CopiedFilesAsync(clipboard) is { Count: > 0 } files)
-        {
-            await SendFilesAsync(files);
-            return true;
-        }
-
-        if (await clipboard.TryGetTextAsync() is { Length: > 0 } text)
-        {
-            await PasteAsync(text);
-            return true;
-        }
-
-        if (await LocalFile.CopiedPictureAsync(clipboard) is not { Count: > 0 } picture) return false;
-
-        await SendFilesAsync(picture);
+        if (copied.Files.Count > 0) await SendFilesAsync(copied.Files);
+        else if (copied.Text is { Length: > 0 } text) await PasteAsync(text);
+        else return false;
         return true;
     }
 
@@ -59,19 +39,6 @@ public sealed partial class TerminalView
     {
         if (!await PasteFromClipboardAsync()) AppServices.Dialogs.Toast(L.T("Term_NothingToPaste"));
         FocusInput();
-    }
-
-    /// <summary>Claude Code 의 그림 붙여넣기 키(Alt+V) — 클립보드에 그림이나 파일이 없으면 false.</summary>
-    private async Task<bool> PastePictureAsync()
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
-
-        var files = await LocalFile.CopiedFilesAsync(clipboard);
-        if (files.Count == 0) files = await LocalFile.CopiedPictureAsync(clipboard);
-        if (files.Count == 0) return false;
-
-        await SendFilesAsync(files);
-        return true;
     }
 
     /// <summary>올리고 경로를 넣는다 — 한 번에 붙여넣어야 받는 프로그램이 경로 묶음으로 알아본다.</summary>
@@ -84,9 +51,10 @@ public sealed partial class TerminalView
 
     private void AcceptDrops()
     {
+        Children.Add(_dropHint);
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDragOverHandler(this, OnDragOver);
-        DragDrop.AddDragLeaveHandler(this, (_, _) => ShowDropHint(null));
+        DragDrop.AddDragLeaveHandler(this, (_, _) => _dropHint.Show(null));
         DragDrop.AddDropHandler(this, OnDrop);
     }
 
@@ -98,38 +66,18 @@ public sealed partial class TerminalView
         var accepts = place is not null && (isFile || data.Contains(DataFormat.Text));
         e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
-        ShowDropHint(!accepts ? null : isFile ? L.T("Transfer_Drop", place!) : L.T("Transfer_DropText"));
+        _dropHint.Show(!accepts ? null : isFile ? L.T("Transfer_Drop", place!) : L.T("Transfer_DropText"));
     }
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
-        ShowDropHint(null);
+        _dropHint.Show(null);
         if (DropPlace?.Invoke() is null) return;
 
         if (e.DataTransfer.TryGetFiles() is { Length: > 0 } items) await SendFilesAsync(await LocalFile.FromAsync(items));
         else if (e.DataTransfer.TryGetText() is { Length: > 0 } text) await PasteAsync(text);
         else if (e.DataTransfer.TryGetBitmap() is { } picture) await SendFilesAsync([await LocalFile.FromAsync(picture)]);
         FocusInput();
-    }
-
-    /// <summary>끌어온 동안 화면 위에 놓으면 될 일을 보인다. null 이면 감춘다.</summary>
-    private void ShowDropHint(string? text)
-    {
-        if (text is not null && _dropHint is null)
-        {
-            _dropHint = new Border
-            {
-                Background = new SolidColorBrush(Color.Parse("#C0101010")), BorderThickness = new(2), IsHitTestVisible = false,
-                Child = _dropText
-            };
-            _dropHint.Bind(Border.BorderBrushProperty, _dropHint.GetResourceObservable("BrushAccent"));
-            Children.Add(_dropHint);
-        }
-
-        if (_dropHint is null) return;
-
-        _dropText.Text = text;
-        _dropHint.IsVisible = text is not null;
     }
 }

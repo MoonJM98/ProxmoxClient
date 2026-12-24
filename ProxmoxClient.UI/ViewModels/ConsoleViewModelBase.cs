@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -31,6 +32,7 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
     private string? _problem;
     private int _retries;
     private long _connectedAt;
+    private bool _tried;
 
     /// <summary>전원·권한을 볼 서버(노드 셸은 게스트가 없어 쓰지 않는다).</summary>
     public ServerSession? Session { get; } = session;
@@ -150,6 +152,9 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
         {
             while (true)
             {
+                if (_tried) await FollowGuestAsync();
+                _tried = true;
+
                 // 목록에서 꺼져 있으면 연결해 보기 전에, 연결이 안 됐으면 그때 — 정말 꺼졌는지 서버에 묻는다
                 var looksOff = GuestPowerRules.IsAvailable(GuestPowerAction.Start, Guest);
                 if ((looksOff || problem is not null) && await WaitWhileOffAsync(token))
@@ -187,6 +192,26 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
                 _flow = null;
                 IsRetrying = false;
             }
+        }
+    }
+
+    /// <summary>끊긴 까닭이 다른 노드로 옮겨 간 것일 수 있다 — 지금 있는 노드를 목록에서 찾는다. 못 읽으면 아는 노드로 둔다.</summary>
+    private async Task FollowGuestAsync()
+    {
+        if (Guest is not { } guest || Session is not { } session) return;
+
+        try
+        {
+            var overview = await session.RecentOverviewAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            if (overview.Guests.FirstOrDefault(g => g.Id == guest.Id) is not { } latest || latest.Node == guest.Node) return;
+
+            guest.CopyFrom(latest);
+            _uploads?.Dispose(); // 옛 노드로 이어져 있다
+            _uploads = null;
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[콘솔] 게스트가 있는 노드를 찾지 못함: {ex.Message}");
         }
     }
 

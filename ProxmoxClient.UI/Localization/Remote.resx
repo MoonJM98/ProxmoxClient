@@ -22,9 +22,6 @@
   <data name="Rem_TooLarge" xml:space="preserve">
     <value>글이 너무 큽니다({0}). 파일로 저장해 올리세요.</value>
   </data>
-  <data name="Rem_ClipboardBusy" xml:space="preserve">
-    <value>다른 프로그램이 클립보드를 쓰고 있습니다. 잠시 뒤 다시 하세요.</value>
-  </data>
   <data name="Rem_PressPaste" xml:space="preserve">
     <value>Ctrl+V 누르기</value>
   </data>

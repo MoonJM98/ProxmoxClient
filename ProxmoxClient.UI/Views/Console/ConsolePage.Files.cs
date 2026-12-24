@@ -24,11 +24,9 @@ public sealed partial class ConsolePage
     /// <summary>[클립보드의 그림·파일 올리기]</summary>
     private async Task UploadCopiedAsync()
     {
-        if (DeviceClipboard is not { } clipboard) return;
+        if (DeviceClipboard is not { } clipboard || await ClipboardHelper.ReadAsync(clipboard, withText: false) is not { } copied) return;
 
-        var files = await LocalFile.CopiedFilesAsync(clipboard);
-        if (files.Count == 0) files = await LocalFile.CopiedPictureAsync(clipboard);
-        if (files.Count > 0) await UploadAsync(files);
+        if (copied.Files.Count > 0) await UploadAsync(copied.Files);
         else AppServices.Dialogs.Toast(L.T("Rem_NothingToUpload"));
     }
 
@@ -46,7 +44,7 @@ public sealed partial class ConsolePage
             : paths;
         var text = string.Join(' ', paths.Select(GuestPaths.Quote));
         _note.Show($"{L.T("Rem_Uploaded")}\n{string.Join('\n', listed)}", null,
-            (L.T("GuestFiles_CopyPath"), () => UseClipboardAsync(() => CopyPathAsync(text))), (L.T("Rem_TypePath"), () => TypeAsync(text)));
+            (L.T("GuestFiles_CopyPath"), () => CopyPathAsync(text)), (L.T("Rem_TypePath"), () => TypeAsync(text)));
     }
 
     /// <summary>경로를 이 기기의 클립보드에, 게스트와 이어져 있으면 게스트에도 — 게스트에서 바로 붙여넣게.</summary>

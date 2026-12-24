@@ -848,4 +848,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="FormDialog_RequiredPick" xml:space="preserve">
     <value>Choose '{0}'.</value>
   </data>
+  <data name="Common_ClipboardBusy" xml:space="preserve">
+    <value>Another program is using the clipboard. Try again in a moment.</value>
+  </data>
+  <data name="Common_PictureUnreadable" xml:space="preserve">
+    <value>The picture on the clipboard cannot be read. Copy it again or choose it with [Upload picture or file].</value>
+  </data>
 </root>

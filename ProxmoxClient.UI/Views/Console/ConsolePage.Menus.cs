@@ -239,11 +239,11 @@ public sealed partial class ConsolePage
         {
             if (await ClipboardProblemAsync() is { } problem) await AppServices.Dialogs.AlertAsync(L.T("Con_Clipboard"), problem);
         }, "IconInfo");
-        var paste = ConsoleToolbar.Item(L.T("Console_PasteToGuest"), () => UseClipboardAsync(PasteToGuestAsync), "IconClipboard", L.T("Console_PasteToGuestTip"));
-        var type = ConsoleToolbar.Item(L.T("Console_TypeClipboard"), () => UseClipboardAsync(TypeClipboardAsync), "IconKeyboard", L.T("Console_TypeClipboardTip"));
-        var copy = ConsoleToolbar.Item(L.T("Console_CopyFromGuest"), () => UseClipboardAsync(CopyFromGuestAsync), "IconCopy", L.T("Console_CopyFromGuestTip"));
+        var paste = ConsoleToolbar.Item(L.T("Console_PasteToGuest"), PasteToGuestAsync, "IconClipboard", L.T("Console_PasteToGuestTip"));
+        var type = ConsoleToolbar.Item(L.T("Console_TypeClipboard"), TypeClipboardAsync, "IconKeyboard", L.T("Console_TypeClipboardTip"));
+        var copy = ConsoleToolbar.Item(L.T("Console_CopyFromGuest"), CopyFromGuestAsync, "IconCopy", L.T("Console_CopyFromGuestTip"));
         var pick = ConsoleToolbar.Item(L.T("Transfer_Pick"), PickFilesAsync, "IconUpload");
-        var copied = ConsoleToolbar.Item(L.T("Rem_UploadCopied"), () => UseClipboardAsync(UploadCopiedAsync), "IconUpload");
+        var copied = ConsoleToolbar.Item(L.T("Rem_UploadCopied"), UploadCopiedAsync, "IconUpload");
         var menu = new MenuFlyout { Items = { state, paste, type, copy, new Separator(), pick, copied } };
         menu.Opening += async (_, _) =>
         {

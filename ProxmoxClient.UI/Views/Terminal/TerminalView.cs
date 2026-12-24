@@ -377,7 +377,7 @@ public sealed partial class TerminalView : Grid
         if (e.Key == Key.V && mods is KeyModifiers.Control or KeyModifiers.Alt && !PasteKeysToShell &&
             StickyModifiers?.Invoke() is null or KeyModifiers.None)
         {
-            _ = PasteOrSendAsync(mods == KeyModifiers.Control && !command ? PasteFromClipboardAsync() : PastePictureAsync(),
+            _ = PasteOrSendAsync(mods == KeyModifiers.Control && !command ? PasteFromClipboardAsync() : PasteFromClipboardAsync(withText: false),
                 EncodeKey(e.Key, mods, e.KeySymbol, e.PhysicalKey));
             e.Handled = true;
             return;

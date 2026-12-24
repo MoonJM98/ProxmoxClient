@@ -121,7 +121,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
 
     private static bool _backgroundNoticeShown;
 
-    private protected override RemoteUploads CreateUploads() => new(Api, _target.Node, Guest);
+    private protected override RemoteUploads CreateUploads() => new(Api, Target.Node, Guest);
 
     public override void OnDisappearing(bool removed)
     {

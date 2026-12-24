@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -8,7 +7,6 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
-using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.Views.Console;
 
@@ -31,21 +29,6 @@ public sealed partial class ConsolePage
 
     private IClipboard? DeviceClipboard => TopLevel.GetTopLevel(this)?.Clipboard;
 
-    /// <summary>클립보드로 하는 일 — 다른 프로그램이 클립보드를 잡고 있으면(Windows) 그만두고 알린다.</summary>
-    private static async Task UseClipboardAsync(Func<Task> work)
-    {
-        try
-        {
-            await work();
-        }
-        catch (Exception ex) when (IsClipboardBusy(ex))
-        {
-            AppServices.Dialogs.Toast(L.T("Rem_ClipboardBusy"));
-        }
-    }
-
-    private static bool IsClipboardBusy(Exception ex) => ex is ExternalException or TimeoutException;
-
     /// <summary>게스트 클립보드가 이어져 있지 않은 까닭과 켜는 법 — 이어져 있거나 알 수 없으면 null.</summary>
     private async Task<string?> ClipboardProblemAsync()
     {
@@ -61,14 +44,13 @@ public sealed partial class ConsolePage
         };
     }
 
-    /// <summary>[붙여넣기(게스트로)] — 글은 게스트 클립보드로, 그림·파일은 올린다. 표 계산 앱은 글과 그림을 함께 복사해 두므로 글이 먼저다.</summary>
+    /// <summary>[붙여넣기(게스트로)] — 글은 게스트 클립보드로, 그림·파일은 올린다.</summary>
     private async Task PasteToGuestAsync()
     {
-        if (DeviceClipboard is not { } clipboard) return;
+        if (DeviceClipboard is not { } clipboard || await ClipboardHelper.ReadAsync(clipboard) is not { } copied) return;
 
-        if (await LocalFile.CopiedFilesAsync(clipboard) is { Count: > 0 } files) await UploadAsync(files);
-        else if (await clipboard.TryGetTextAsync() is { Length: > 0 } text) await PasteTextAsync(text);
-        else if (await LocalFile.CopiedPictureAsync(clipboard) is { Count: > 0 } picture) await UploadAsync(picture);
+        if (copied.Files.Count > 0) await UploadAsync(copied.Files);
+        else if (copied.Text is { Length: > 0 } text) await PasteTextAsync(text);
         else AppServices.Dialogs.Toast(L.T("Console_ClipboardEmpty"));
     }
 
@@ -123,7 +105,10 @@ public sealed partial class ConsolePage
     /// <summary>[키 입력으로 넣기] — 게스트 클립보드가 이어져 있지 않아도(로그인 화면 등) 들어간다.</summary>
     private async Task TypeClipboardAsync()
     {
-        if (DeviceClipboard is { } clipboard && await clipboard.TryGetTextAsync() is { Length: > 0 } text) await TypeAsync(text);
+        string? text = null;
+        if (DeviceClipboard is not { } clipboard || !await ClipboardHelper.UseAsync(async () => text = await clipboard.TryGetTextAsync())) return;
+
+        if (text is { Length: > 0 }) await TypeAsync(text);
         else AppServices.Dialogs.Toast(L.T("Console_ClipboardEmpty"));
     }
 
@@ -170,7 +155,7 @@ public sealed partial class ConsolePage
         if (text.Length == 0 || Lines(text) == _synced) return;
 
         if (!PlatformInfo.IsTouch) await SyncFromGuestAsync(text);
-        else if (!IsTyping) _note.Show(L.T("Rem_GuestCopied"), NoteSeconds, (L.T("Rem_CopyHere"), () => UseClipboardAsync(() => CopyHereAsync(text))));
+        else if (!IsTyping) _note.Show(L.T("Rem_GuestCopied"), NoteSeconds, (L.T("Rem_CopyHere"), () => CopyHereAsync(text)));
     }
 
     // ------------------------------------------------------------- PC 창의 자동 맞춤
@@ -216,7 +201,7 @@ public sealed partial class ConsolePage
                 Encoding.UTF8.GetByteCount(text) <= MaxClipboardBytes)
                 await SendToGuestAsync(text);
         }
-        catch (Exception ex) when (IsClipboardBusy(ex))
+        catch (Exception ex) when (ClipboardHelper.IsBusy(ex))
         {
             Presentation.PresentationLog.Warn($"[콘솔] 클립보드를 읽지 못함: {ex.Message}");
         }
@@ -232,7 +217,7 @@ public sealed partial class ConsolePage
         {
             await clipboard.SetTextAsync(text.ReplaceLineEndings());
         }
-        catch (Exception ex) when (IsClipboardBusy(ex))
+        catch (Exception ex) when (ClipboardHelper.IsBusy(ex))
         {
             Presentation.PresentationLog.Warn($"[콘솔] 클립보드에 넣지 못함: {ex.Message}");
             return;
@@ -248,6 +233,6 @@ public sealed partial class ConsolePage
     private async Task HintPasteAsync()
     {
         if (_vm is { IsConnected: true } && await ClipboardProblemAsync() is not null)
-            HintOnce("Rem_PasteNotLinked", (L.T("Console_TypeClipboard"), () => UseClipboardAsync(TypeClipboardAsync)));
+            HintOnce("Rem_PasteNotLinked", (L.T("Console_TypeClipboard"), TypeClipboardAsync));
     }
 }

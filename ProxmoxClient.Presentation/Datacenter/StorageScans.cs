@@ -104,7 +104,7 @@ internal static class StorageScans
         return new FormField
         {
             Key = NodeKey, LabelKey = "St_ScanNode", Kind = FormFieldKind.Choice,
-            Choices = [("", UiText.T("St_ScanHere", here)), ..nodes.Where(n => n != here).Select(n => (n, n))],
+            Choices = [(here, UiText.T("St_ScanHere", here)), ..nodes.Where(n => n != here).Select(n => (n, n))], Initial = here,
             Hint = isShared ? null : UiText.T("St_ScanNodeHint"),
             // 그 노드에만 있는 저장소라 쓸 노드도 함께 정한다 — 다른 노드에서 오류로 뜨지 않게
             FillOthers = isShared
@@ -115,12 +115,13 @@ internal static class StorageScans
         };
     }
 
-    /// <summary>쓸 노드를 하나만 고르면 찾아볼 노드도 그 노드로.</summary>
-    public static IReadOnlyDictionary<string, string> FollowNodes(IReadOnlyDictionary<string, string> values)
+    /// <summary>쓸 노드를 고르면 찾아볼 노드(<paramref name="scan" />)도 그 가운데서 — 쓰지 않을 노드에서 찾은 것을 고르지 않게.</summary>
+    public static IReadOnlyDictionary<string, string> FollowNodes(FormField scan, IReadOnlyDictionary<string, string> values)
     {
-        return Value(values, "nodes") is { Length: > 0 } only && !only.Contains(',') && Value(values, NodeKey).Length == 0
-            ? new Dictionary<string, string> { [NodeKey] = only }
-            : NoValues;
+        var nodes = Value(values, "nodes").Split(',').Where(node => scan.Choices!.Any(c => c.Value == node)).ToList();
+        return nodes.Count == 0 || nodes.Contains(Value(values, NodeKey))
+            ? NoValues
+            : new Dictionary<string, string> { [NodeKey] = nodes[0] };
     }
 
     private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>();

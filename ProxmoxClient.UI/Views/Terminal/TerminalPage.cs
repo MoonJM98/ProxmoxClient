@@ -106,8 +106,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         });
         _copy = ConsoleToolbar.Button(L.T("TerminalWindow_02"), "IconCopy", async () =>
         {
-            if (!await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M02"));
-            else AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+            if (await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
             _terminal.FocusInput();
         }, Tip(L.T("TerminalWindow_02"), "Ctrl+Shift+C"));
         _copy.IsEnabled = false;
@@ -127,9 +126,10 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             }
         };
         var moreButton = ConsoleToolbar.Button(L.T("Common_More"), "IconMore").WithMenu(more, FocusUnlessFinding);
-        List<Control> buttons = [_reconnect, _disconnect, power, ConsoleToolbar.Separator(), _copy, _paste, find];
+        List<Control> buttons = [_reconnect, _disconnect, power, _copy, _paste, find];
         if (PlatformInfo.IsDesktop)
         {
+            buttons.Insert(3, ConsoleToolbar.Separator());
             buttons.Add(ConsoleToolbar.Separator());
             buttons.Add(ConsoleToolbar.Button("A−", null, () => Run(() => Zoom(-1)), Tip(L.T("Terminal_FontSmaller"), "Ctrl+-")));
             buttons.Add(ConsoleToolbar.Button("A+", null, () => Run(() => Zoom(1)), Tip(L.T("Terminal_FontLarger"), "Ctrl+=")));
@@ -138,7 +138,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         }
         else
         {
-            // 휴대폰은 한 줄에 들어가게 메뉴로 — 두 손가락을 벌려도 바뀐다
+            // 휴대폰은 접은 폴더블(344dp)에서도 한 줄에 들어가게 구분선을 빼고, 글자 크기는 메뉴로 — 두 손가락을 벌려도 바뀐다
             IconAssist.SetDropdown(moreButton, false);
             more.Items.Insert(3, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
             more.Items.Insert(4, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));

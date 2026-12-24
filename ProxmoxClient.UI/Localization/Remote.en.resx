@@ -22,9 +22,6 @@
   <data name="Rem_TooLarge" xml:space="preserve">
     <value>The text is too large ({0}). Save it to a file and upload it.</value>
   </data>
-  <data name="Rem_ClipboardBusy" xml:space="preserve">
-    <value>Another program is using the clipboard. Try again in a moment.</value>
-  </data>
   <data name="Rem_PressPaste" xml:space="preserve">
     <value>Press Ctrl+V</value>
   </data>

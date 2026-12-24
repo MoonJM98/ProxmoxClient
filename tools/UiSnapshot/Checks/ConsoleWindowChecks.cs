@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Rdp;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.Presentation.Guest;
@@ -394,7 +395,9 @@ public static class ConsoleWindowChecks
     /// <summary>컨테이너 터미널에서 전원 — 끄면 [시작], 켜지면 저절로 새 셸.</summary>
     private static async Task ContainerAsync()
     {
-        await _c.Wait(ConsoleLauncher.OpenGuestAsync(_c.Session, _c.Main!.Guests.First(g => g.VmId == 200)));
+        var guest = new PveResource(); // 바로 찾기에서 연 것처럼 — 목록을 새로 읽어도 따라 바뀌지 않는다
+        guest.CopyFrom(_c.Main!.Guests.First(g => g.VmId == 200));
+        await _c.Wait(ConsoleLauncher.OpenGuestAsync(_c.Session, guest));
         var window = Connected(0);
         var terminal = (TerminalViewModel)window.Console;
         Pick(window, L.T("Con_Power"), GuestPowerRules.Label(GuestPowerAction.Shutdown), "terminal-menu-power");
@@ -673,7 +676,10 @@ public static class ConsoleWindowChecks
     /// <summary>화면 키 막대의 키.</summary>
     private static Button KeyOf(ConsolePage page, string label)
     {
-        return page.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == label);
+        var key = page.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == label);
+        key.BringIntoView(); // 좁은 화면에서는 막대를 밀어야 보인다
+        _c.Pump(100);
+        return key;
     }
 
     private static void Pick(Window window, string button, string item, string? shot = null)

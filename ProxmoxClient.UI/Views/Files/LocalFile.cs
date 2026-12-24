@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using ProxmoxClient.UI.Views.Storage;
@@ -46,6 +45,7 @@ internal sealed class LocalFile : IAsyncDisposable
         return files;
     }
 
+    /// <summary>복사하거나 끌어온 그림(화면 캡처 등).</summary>
     public static async Task<LocalFile> FromAsync(Bitmap picture)
     {
         var png = await Task.Run(() =>
@@ -56,18 +56,6 @@ internal sealed class LocalFile : IAsyncDisposable
         });
         return new LocalFile($"paste-{DateTime.Now:yyyyMMdd-HHmmss}.png", png.Length,
             () => Task.FromResult<Stream>(new MemoryStream(png))) { Picture = picture };
-    }
-
-    /// <summary>클립보드의 파일들.</summary>
-    public static async Task<IReadOnlyList<LocalFile>> CopiedFilesAsync(IClipboard clipboard)
-    {
-        return await FromAsync(await clipboard.TryGetFilesAsync() ?? []);
-    }
-
-    /// <summary>클립보드의 그림(화면 캡처 등).</summary>
-    public static async Task<IReadOnlyList<LocalFile>> CopiedPictureAsync(IClipboard clipboard)
-    {
-        return await clipboard.TryGetBitmapAsync() is { } picture ? [await FromAsync(picture)] : [];
     }
 
     /// <summary>파일 선택기에서 고른 파일들.</summary>

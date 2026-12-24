@@ -45,8 +45,7 @@ public sealed partial class ConsolePage
         var image = CaptureScreen(); // 클립보드가 나중에 읽으므로 여기서 지우지 않는다
         if (image is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
 
-        await clipboard.SetBitmapAsync(image);
-        AppServices.Dialogs.Toast(L.T("Con_ImageCopied"));
+        if (await ClipboardHelper.UseAsync(() => clipboard.SetBitmapAsync(image))) AppServices.Dialogs.Toast(L.T("Con_ImageCopied"));
     }
 
     // ------------------------------------------------------------- 조작 안내
