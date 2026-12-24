@@ -107,6 +107,16 @@ public static class UploadsChecks
         _c.Pump(500);
         _c.Check("그림 없이 Alt+V", "ESC v 그대로", Log()[before..].Trim(), Log()[before..].Contains(@"input '\x1bv'"));
 
+        // 그림이 있다고 하면서 내주지 않는다 — 복사한 앱이 읽을 권한을 주지 않은 Android
+        var locked = new DataTransfer();
+        locked.Add(DataTransferItem.Create<Bitmap>(DataFormat.Bitmap, () => null));
+        await Clipboard.SetDataAsync(locked);
+        before = Log().Length;
+        Key(Avalonia.Input.Key.V, RawInputModifiers.Alt);
+        Until(() => AppServices.Dialogs.ToastText is not null);
+        _c.Check("읽지 못하는 그림", "까닭을 알리고 아무것도 보내지 않음", $"{AppServices.Dialogs.ToastText} · 보냄 '{Log()[before..].Trim()}'",
+            AppServices.Dialogs.ToastText == L.T("Common_PictureUnreadable") && !Log()[before..].Contains("input"));
+
         await DropAsync(folder);
         await CancelAsync(folder);
         await LeaveAsync();

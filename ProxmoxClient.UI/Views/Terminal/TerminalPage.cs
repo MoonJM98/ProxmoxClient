@@ -173,7 +173,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             Orientation = Orientation.Horizontal,
             Children =
             {
-                WithContent(KeyButton(L.T("Console_Keyboard"), () => _terminal.FocusInput(), L.T("Console_Keyboard")), KeyboardIcon()),
+                WithContent(KeyButton(L.T("Console_Keyboard"), _terminal.ToggleKeyboard, L.T("Console_Keyboard")), KeyboardIcon()),
                 Key("Esc", Avalonia.Input.Key.Escape),
                 // 후보가 여럿이면 목록으로. Shift 를 고정했으면 Shift+Tab(ESC [ Z)
                 KeyButton("Tab", () =>
@@ -221,6 +221,8 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         DataContextChanged += (_, _) => Attach(DataContext as TerminalViewModel);
         Loaded += (_, _) => _terminal.FocusInput();
         AddHandler(KeyDownEvent, OnFindShortcut, RoutingStrategies.Tunnel);
+        // 조합하던 글자가 막대의 키보다 먼저 가게 — 고정 키도 그 뒤의 글자부터 붙는다
+        AddHandler(PointerPressedEvent, (_, _) => _terminal.FinishComposing(), RoutingStrategies.Tunnel);
         Navigating += async e =>
         {
             // 위 막대 뒤로·기기의 뒤로 가기 — 앱이 스스로 닫는 것은 묻지 않는다

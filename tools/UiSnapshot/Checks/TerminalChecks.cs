@@ -57,6 +57,7 @@ public static partial class TerminalChecks
             await PickWithFingerAsync();
             await ScrollWithFingerAsync();
             PickFlowingWithFinger();
+            TypeWithSoftKeyboard();
         }
         else
         {

@@ -108,6 +108,11 @@ public partial class AppShell : UserControl
     private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e)
     {
         ApplySafeArea(e.SafeAreaPadding);
+        // Android 는 움직임 없이 사라지거나 높이만 바뀐 키보드(다른 키보드 앱으로 바꿀 때)를 이것으로만 알린다
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_topLevel?.InputPane is { } pane) FollowKeyboard(pane.State, pane.OccludedRect);
+        });
     }
 
     /// <summary>안전 영역(상태 표시줄·탐색 막대·노치) — 겹침 층과 키보드 여백이 함께 쓴다.</summary>
@@ -126,8 +131,13 @@ public partial class AppShell : UserControl
     /// </summary>
     private void OnInputPaneChanged(object? sender, InputPaneStateEventArgs e)
     {
-        var inset = e.NewState == InputPaneState.Open ? Math.Max(0, Bounds.Height - e.EndRect.Top) : 0;
-        ApplyKeyboardInset(inset);
+        FollowKeyboard(e.NewState, e.EndRect);
+    }
+
+    private void FollowKeyboard(InputPaneState state, Rect covered)
+    {
+        var inset = state == InputPaneState.Open ? Math.Max(0, Bounds.Height - covered.Top) : 0;
+        if (Math.Abs(inset - KeyboardInset) > 0.5) ApplyKeyboardInset(inset);
     }
 
     /// <summary>

@@ -100,6 +100,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 다시 감기 | 폭이 바뀌면 이어진 줄(자동 줄바꿈)을 다시 감는다 — 좁혔다 넓히면 원래대로. 커서·저장 커서·보던 위치 유지. PTY 크기는 120ms 모아 보냄 | `Views/Terminal/TerminalBuffer.Reflow.cs`, `TerminalPage.cs` |
 | 터미널 글자 | 유니코드 16 폭 표(생성: `tools/TerminalTests/gen_width.py`), 결합 문자·NFD 한글·ZWJ 이모지·국기 묶음, 기울임·밑줄 모양(4:n)·밑줄 색(58)·윗줄, 색 OSC 4/10/11/12/104/110~112, 화면 반전 ?5, 깜박임 | `TerminalCell.cs`, `TerminalRenderer.cs`, `BoxDrawing.cs` |
 | 터미널 입력 | 키보드 앱 붙여넣기도 괄호 붙여넣기, 고정 Shift(⇧Tab), AltGr, 휠 한 칸=보고 한 번, 마우스 수식키·?1003 움직임·좌표 95 제한, 포커스 보고 ?1004, ?1007, 숫자 키패드는 늘 숫자로, 4KB 씩 나눠 보내기 | `TerminalKeys.cs`, `TerminalView.cs`, `ProxmoxTerminalSession.cs` |
+| 화면 키보드(셸·원격 화면) | 키보드는 조합하는 동안 앞 글자를 자꾸 바꾼다 → 입력 칸 대신 맡아 달라진 만큼만 보내고, 이어질 수 있는 마지막 글자는 들고 있다. 커서가 키보드의 짐작과 어긋나면 조합이 끊기므로 친 글을 기억해 둔다 | `Views/Controls/SoftText.cs` |
 | 터미널 질의 응답 | 창 크기(CSI 18t)·배경색(OSC 10/11)·터미널 이름(XTGETTCAP)·모드(DECRQM)·커서 위치에 바로 답한다 — systemd 는 콘솔을 열 때 0.33초씩만 기다려, 답이 없거나 늦으면 로그인 칸에 `^[[24;80R` 이 찍힌다 | `Views/Terminal/TerminalBuffer.cs` |
 | 터미널 동기화 출력 | DEC 2026(Claude Code·neovim 등이 다시 그릴 때 켜고 끈다) 동안 그리지 않고, 끄는 신호가 0.2초 안에 안 오면 그냥 그린다. 모드 질의(DECRQM)에 답한다 | `Views/Terminal/TerminalView.cs` `Redraw`, `TerminalBuffer.cs` `ReportMode` |
 | 터미널 손가락 선택 | 길게 눌러 단어 선택 → 양 끝 손잡이(맨 아랫줄이면 위로)를 끌어 넓히기·줄이기, 끄는 동안 손가락 위 확대경. 프로그램이 마우스를 받으면(Claude Code 전체 화면·htop) 손가락 끌기는 휠로 보낸다 | `Views/Terminal/TerminalView.cs` |
@@ -148,6 +149,8 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 기능별 조작(단추·폼 → 서버로 간 요청) | `tools/UiSnapshot/run-checks.sh desktop·tablet·mobile` (`tools/UiSnapshot/Checks`) | 모두 통과 |
 | VNC 콘솔 조작(제스처·물리 키·화면 키보드 Shift/두벌식·클립보드) | `--target console` | 모바일·데스크톱 통과 |
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
+| 셸·원격 화면 조작(고르기·복사·붙여넣기·끌기·그림 올리기·화면 키보드의 한글) | `--target check:terminal`·`check:remote`·`check:uploads` | 데스크톱·태블릿·모바일 통과 |
+| 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look` | 데스크톱·태블릿·모바일 통과 |
 | 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 708/708 |
 | Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 60/60 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |
@@ -163,6 +166,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | Linux 렌더링 경로 | 같은 실행에서 `PROXMOXCLIENT_LOG=1` 로 초기화 기록 확인 | GPU 없음: Vulkan(드라이버 없음) → EGL(libEGL 없음) → GLX(llvmpipe 는 Avalonia 가 거부) → 소프트웨어로 정상 전환. Mesa lavapipe 를 깔면 **Vulkan** 으로 그리며 로그인·메인·CT 터미널·VNC(타일 업로드·확대)·휠 입력 정상 |
 | Windows 빌드(Wine 9, Xvfb) | win-x64 자체 포함 빌드를 Wine 으로 실행 | Win32 플랫폼으로 시작. ANGLE(D3D11) 은 Wine 의 D3D 변환에서 창이 검게 나옴(Wine 한계로 보임 — 실제 Windows 미확인) → `PROXMOXCLIENT_RENDER=software` 로 로그인 화면 정상(라벨 'Software · Windows · Desktop'). 가짜 서버에 Windows 빌드로 접속: 자체 서명 인증서 확인 창 → 신뢰 → 영역 목록 받기 → 틀린 비밀번호는 '사용자 이름·비밀번호·영역이 맞지 않습니다' → 맞는 비밀번호로 메인(게스트 5·노드 2, 자동 새로고침, 상세 그래프) → 더블클릭으로 VNC 콘솔(웹소켓·화면·커서 모양, 클릭 mask=1, 키 a/b → QEMU 스캔코드 0x1e/0x30) |
 | Android 실제 동작 | GitHub Actions 에뮬레이터(API 35, x86_64) + 디버그 전용 자동화 고리 + `tools/AndroidE2E/e2e.sh` (`.github/workflows/android-e2e.yml`) | 35개 통과 — 안전 영역(제스처·3버튼), 액티비티 재생성 뒤 같은 셸, 연결 유지 서비스·알림·[모두 끊기]·연결 직후 끊김 10회, 마우스 우클릭(uinput)·뒤로 가기, 화면 보호. 알려진 것: 보호한 채 최근 앱에서 돌아온 뒤 끄면 앱을 나갈 때까지 캡처가 검다(시스템 최근 앱 상태 — 앱 밖) |
+| Android 화면 키보드 | 가상 기기(Android 14, x86_64) + 실제 Gboard(한국어·영어)와 시험용 키보드 | 셸·원격 화면의 한글 조합·지우기·추천 낱말·고정 Ctrl, 클립보드 그림 올리기 확인. 삼성 키보드·iOS·실기기는 미확인 |
 | Windows·macOS | 빌드(WPF·데스크톱 헤드) | 실기기 확인 필요(Direct3D/ANGLE·Metal 경로, Credential Manager·Keychain, remote-viewer·openvpn 실행) |
 | 실제 Proxmox 서버 | GitHub 러너의 특권 Docker 안 실제 PVE 9.2(KVM·Alpine VM 100·CT 200, TOTP 사용자·API 토큰) + `--real 1 --target real` (`.github/workflows/pve-e2e.yml`, `tools/PveE2E`) | 데스크톱·모바일 통과 — 로그인(비밀번호·TOTP·API 토큰)·인증서 신뢰, 모든 탭, 작업 기록, VNC 콘솔(입력 → poweroff 로 실제 종료), 노드 셸(termproxy, stty 크기), CT 콘솔, digest 편집·충돌 안내(VM·CT·방화벽), 스냅숏, 백업, 복제·삭제. 여기서 찾아 고친 것: VM digest 문구, 스냅숏 snapname, CT 복제 hostname, PVE 9 SDN, 방화벽 옵션 기본값 |
 

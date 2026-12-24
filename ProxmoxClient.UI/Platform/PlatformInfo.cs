@@ -61,6 +61,9 @@ public static class PlatformInfo
     /// <summary>저장 창에서 고른 파일에만 쓸 수 있는 기기 — 경로를 알아도 그 옆에 다른 파일을 만들 수 없다.</summary>
     public static bool WritesPickedFilesOnly { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 
+    /// <summary>추천을 끈 칸을 비밀번호 칸으로 여기는 기기(Android) — 키보드가 영문 자판만 내놓는다.</summary>
+    public static bool NoSuggestionsMeansPassword { get; } = OperatingSystem.IsAndroid();
+
     /// <summary>SMB 공유를 열 수 있는지 — Windows 의 SMB 클라이언트를 쓴다.</summary>
     public static bool HasSmbClient { get; } = OperatingSystem.IsWindows();
 }

@@ -25,6 +25,10 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     private readonly bool _inWindow;
     private readonly VncSurface _surface = new();
     private readonly TextBox _input;
+
+    /// <summary>화면 키보드로 치는 글(터치 기기만).</summary>
+    private readonly Controls.SoftText? _soft;
+
     private readonly ToggleButton _ctrl;
     private readonly ToggleButton _alt;
     private readonly ToggleButton _shift;
@@ -58,6 +62,14 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         Controls.SoftKeyboard.Configure(_input); // Enter 로 키보드가 닫히지 않게
         _input.TextChanged += OnInputText;
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        if (PlatformInfo.IsTouch) // 위의 키 처리보다 나중에 — 터널은 나중에 단 것이 먼저 받는다
+        {
+            _soft = new Controls.SoftText(_input) { AsKeys = HasFixedKey };
+            _soft.Typed += TypeText;
+            _soft.Erased += () => Tap(KeySyms.BackSpace);
+            // 조합하던 글자가 막대의 키·화면 누르기보다 먼저 가게
+            AddHandler(PointerPressedEvent, (_, _) => _soft.Finish(), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        }
 
         _ctrl = Toggle("Ctrl", SoftKeys.XtControlL, KeySyms.ControlL);
         _alt = Toggle("Alt", SoftKeys.XtAltL, KeySyms.AltL);
@@ -116,6 +128,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         foreach (var control in new Control[] { screen, _bubble }) Grid.SetRowSpan(control, 2);
         Grid.SetRow(_top, inWindow ? 0 : 1);
         var layers = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Children = { screen, _top } };
+        if (_soft is not null) layers.Children.Add(ComposingBox(_soft));
         if (_bar is not null)
         {
             Grid.SetRow(_bar, 2);
@@ -465,7 +478,22 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
     private void ShowKeyboard()
     {
-        Controls.SoftKeyboard.Show(_input, _surface); // 닫힌 키보드도 다시 연다
+        Controls.SoftKeyboard.Toggle(_input, _surface);
+    }
+
+    /// <summary>화면 키보드가 조합하는 글자 — 게스트에는 다 된 글자만 가므로 화면 아래에 보인다.</summary>
+    private static Border ComposingBox(Controls.SoftText soft)
+    {
+        var text = new TextBlock { Foreground = Brushes.White, [!TextBlock.FontSizeProperty] = TextScale.Font(20) };
+        var box = new Border
+        {
+            Background = new SolidColorBrush(Color.Parse("#E6202020")), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 6),
+            Margin = new Thickness(12), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false, IsVisible = false, Child = text
+        };
+        Grid.SetRow(box, 1);
+        soft.ComposingChanged += () => (text.Text, box.IsVisible) = (soft.Composing, soft.Composing.Length > 0);
+        return box;
     }
 
     /// <summary>
@@ -480,6 +508,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     /// <summary>키 하나(스캔코드 + keysym)를 눌렀다 뗀다 — 서버가 확장 키를 알면 키 위치로, 모르면 keysym 으로.</summary>
     public void TapKey(int xt, int keysym)
     {
+        _soft?.Finish();
         SendWithModifiers([(xt, keysym, true), (xt, keysym, false)]);
     }
 
@@ -496,6 +525,12 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
             SendModifier(once[i], false);
             once[i].IsChecked = false;
         }
+    }
+
+    /// <summary>고정한 Ctrl·Alt·Win 이 있다 — 다음에 치는 것은 글이 아니라 단축키다.</summary>
+    private bool HasFixedKey()
+    {
+        return new[] { _ctrl, _alt, _super }.Any(t => t.IsChecked != false);
     }
 
     private void SendModifier(ToggleButton toggle, bool down)
@@ -519,10 +554,11 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         if (_vm is not { } vm) return;
 
         var unsent = new List<int>();
+        var asGlyphs = vm.Protocol == ConsoleProtocol.Rdp && !HasFixedKey(); // 한글 자판인 채로 눌러도 Ctrl+ㅊ 은 Ctrl+C
         var letters = text.EnumerateRunes().Select(rune =>
         {
             var events = new List<(int Xt, int Keysym, bool Down)>();
-            SoftKeys.CharEvents(rune.Value, vm.GuestCapsLock, events, unsent, vm.Protocol == ConsoleProtocol.Rdp);
+            SoftKeys.CharEvents(rune.Value, vm.GuestCapsLock, events, unsent, asGlyphs);
             return events;
         }).ToList();
         if (letters.Sum(l => l.Count) > BurstKeys)

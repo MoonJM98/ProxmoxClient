@@ -1,5 +1,6 @@
 using System.Text;
 using Avalonia.Input;
+using ProxmoxClient.UI.Views.Console;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -92,6 +93,11 @@ public static class TerminalKeys
     public static string WithModifiers(string text, bool ctrl, bool alt, bool shift = false)
     {
         if (text.Length == 0) return text;
+
+        // 한글 자판인 채로 눌렀다 — 같은 자리의 영문 키로(Ctrl+ㅊ = ^C)
+        var keys = new List<SoftKeys.Stroke>();
+        if ((ctrl || alt) && text.Length == 1 && SoftKeys.TryHangul(text[0], keys) && keys.Count == 1)
+            text = ((char)keys[0].Keysym).ToString();
 
         if (shift && text.Length == 1)
         {

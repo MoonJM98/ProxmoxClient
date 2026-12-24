@@ -28,6 +28,10 @@ public sealed partial class TerminalView : Grid
 
     private readonly Surface _surface;
     private readonly TextBox _input;
+
+    /// <summary>화면 키보드로 치는 글(터치 기기만).</summary>
+    private readonly Controls.SoftText? _soft;
+
     private readonly DispatcherTimer _longPress = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private TerminalRenderer _renderer;
     private int _redrawQueued;
@@ -62,7 +66,27 @@ public sealed partial class TerminalView : Grid
         _input.TextChanged += OnInputText;
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _input.AddHandler(KeyUpEvent, OnLinkKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _input.GotFocus += (_, _) => OnInputFocusChanged();
+        if (Platform.PlatformInfo.IsTouch) // 위의 키 처리보다 나중에 — 터널은 나중에 단 것이 먼저 받는다
+        {
+            _soft = new Controls.SoftText(_input)
+            {
+                AsKeys = () => ((StickyModifiers?.Invoke() ?? 0) & (KeyModifiers.Control | KeyModifiers.Alt)) != 0
+            };
+            _soft.Typed += OnTyped;
+            _soft.Erased += () => SendKey(Key.Back);
+            _soft.ComposingChanged += () =>
+            {
+                _preedit = _soft.Composing;
+                ScrollOffset = 0;
+                _surface.InvalidateVisual();
+            };
+        }
+
+        _input.GotFocus += (_, _) =>
+        {
+            Focusable = false; // 키보드를 닫아 둔 동안만 이 화면이 포커스를 맡는다
+            OnInputFocusChanged();
+        };
         _input.LostFocus += (_, _) => OnInputFocusChanged();
         _input.TemplateApplied += (_, _) => WatchPreedit();
 
@@ -284,6 +308,24 @@ public sealed partial class TerminalView : Grid
         Controls.SoftKeyboard.Show(_input, this); // 키보드가 닫혀 있어도 다시 연다
     }
 
+    /// <summary>막대의 키보드 단추 — 열거나 닫는다.</summary>
+    public void ToggleKeyboard()
+    {
+        Controls.SoftKeyboard.Toggle(_input, this);
+    }
+
+    /// <summary>화면 키보드를 닫아 둔 동안에는 이 화면이 포커스를 갖는다 — 물리 키보드로 치면 입력 칸으로 돌려준다.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (IsFocused)
+        {
+            _input.Focus();
+            OnInputKeyDown(_input, e);
+        }
+
+        base.OnKeyDown(e);
+    }
+
     public bool IsInputFocused => _input.IsFocused;
 
     /// <summary>
@@ -303,6 +345,7 @@ public sealed partial class TerminalView : Grid
                     sticky.HasFlag(KeyModifiers.Alt), sticky.HasFlag(KeyModifiers.Shift));
         }
 
+        text = _soft?.Take() + text; // 조합하던 글자가 먼저
         if (_typed is not null)
         {
             _typed.Append(text);
@@ -387,7 +430,7 @@ public sealed partial class TerminalView : Grid
         OnLinkKey(sender, e);
         var mods = e.KeyModifiers;
         // 한글 등 IME 가 조합 중이면 IME 에 맡긴다 — 글자가 확정된 뒤 입력 칸으로 들어온다
-        if (e.Key == Key.ImeProcessed ||
+        if (e.Key == Key.ImeProcessed || _soft is null &&
             !string.IsNullOrEmpty(_preedit) && (mods & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
             return;
 
@@ -458,23 +501,26 @@ public sealed partial class TerminalView : Grid
         e.Handled = true;
     }
 
-    /// <summary>한 번에 이보다 길게 들어온 글은 붙여넣기로 본다.</summary>
-    private const int PasteThreshold = 32;
-
-    /// <summary>
-    ///     입력 칸에 들어온 글자(소프트 키보드·IME 확정). 줄바꿈이 섞였거나 긴 글은 붙여넣기로(Gboard 클립보드·길게 눌러
-    ///     붙여넣기·Cmd+V) — 괄호 붙여넣기가 적용된다. 끝의 줄바꿈 하나는 Enter 로 본다.
-    /// </summary>
+    /// <summary>입력 칸에 들어온 글자(PC 의 자판·IME 확정, 키보드 앱의 붙여넣기 단추).</summary>
     private void OnInputText(object? sender, TextChangedEventArgs e)
     {
         var text = _input.Text;
         if (string.IsNullOrEmpty(text) || char.IsHighSurrogate(text[^1])) return; // Windows 는 이모지를 반쪽씩 보낸다 — 나머지를 기다린다
 
         _input.Text = string.Empty;
+        OnTyped(text);
+    }
+
+    /// <summary>
+    ///     친 글 — 줄바꿈이 섞였거나 긴 글은 붙여넣기로(Gboard 클립보드·길게 눌러 붙여넣기·Cmd+V) 보내 괄호 붙여넣기가 적용된다.
+    ///     끝의 줄바꿈 하나는 Enter 로 본다.
+    /// </summary>
+    private void OnTyped(string text)
+    {
         var body = text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
             : text.EndsWith('\n') || text.EndsWith('\r') ? text[..^1] : text;
         var enter = body.Length < text.Length;
-        if (body.Contains('\n') || body.Contains('\r') || body.Length > PasteThreshold)
+        if (body.Contains('\n') || body.Contains('\r') || body.Length > Controls.SoftText.PasteThreshold)
         {
             _ = PasteAsync(text);
             return;
@@ -482,6 +528,9 @@ public sealed partial class TerminalView : Grid
 
         Send(enter ? body + (Buffer.NewLineMode ? "\r\n" : "\r") : body);
     }
+
+    /// <summary>화면 키보드로 조합하던 글자를 보낸다.</summary>
+    public void FinishComposing() => _soft?.Finish();
 
     private void OnInputFocusChanged()
     {

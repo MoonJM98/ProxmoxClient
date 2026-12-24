@@ -35,6 +35,7 @@ public static partial class RemoteChecks
         MultiTouch();
         await TouchClipboardAsync();
         await TouchUploadAsync();
+        TypeWithSoftKeyboard();
         KeyboardOverScreen();
         await BubbleAsync();
     }
@@ -242,6 +243,33 @@ public static partial class RemoteChecks
     }
 
     /// <summary>화면 키보드를 연 채 — 막대와 키보드 사이로 원격 화면이 보인다.</summary>
+    /// <summary>화면 키보드의 한글 — 조합하는 동안은 화면 아래에만 보이고, 다 된 글자가 두벌식 키로 간다.</summary>
+    private static void TypeWithSoftKeyboard()
+    {
+        Click(_page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("Console_Keyboard")));
+        var keyboard = new AndroidKeyboard(_c, _page.GetVisualDescendants().OfType<TextBox>().First());
+        Clear();
+        keyboard.Compose("ㅎ", "하", "한");
+        Shot("remote-composing");
+        var (during, shown) = (Ask().Typed, Shows(_c, "한"));
+        keyboard.Commit("한");
+        keyboard.Compose("ㄱ", "그", "글");
+        keyboard.Key(Key.Enter);
+        var typed = Typed().Typed;
+        _c.Check("화면 키보드로 한글 치기", "조합하는 동안은 보이기만, 다 되면 두벌식 키로 한 번씩, Enter 는 마지막 글자 뒤에", $"조합 중 '{during}'·보임 {shown} → '{typed.ReplaceLineEndings("⏎")}'",
+            during == "" && shown && typed == "gksrmf\n" && !Shows(_c, "글"));
+
+        Clear();
+        keyboard.Commit("ab");
+        keyboard.Delete();
+        keyboard.Delete();
+        ServerLog("RFB");
+        Click(Toggle("Ctrl"));
+        keyboard.Compose("ㅊ");
+        var keys = Keys();
+        _c.Check("한글 자판인 채로 고정 Ctrl + ㅊ", "Ctrl+C", keys, keys == "↓0x1d ↓0x2e ↑0x2e ↑0x1d" && !Shows(_c, "ㅊ"));
+    }
+
     private static void KeyboardOverScreen()
     {
         var shell = _window.GetVisualDescendants().OfType<AppShell>().Single();
