@@ -36,13 +36,13 @@ internal static class NodeServices
                     return Task.FromResult<string?>(null);
                 }
             });
-        if (canEdit)
-            actions.AddRange([
-                Command(api, node, "start", "NodeServices_Start", "IconPlay", row => !IsOn(row) && IsInstalled(row), "Nh_ServiceNoStart"),
-                Command(api, node, "restart", "NodeServices_Restart", "IconRotate", IsOn, "Nh_ServiceOff"),
-                Command(api, node, "reload", "NodeServices_Reload", "IconRefresh", IsOn, "Nh_ServiceOff"),
-                Command(api, node, "stop", "NodeServices_Stop", "IconSquare", row => IsOn(row) && !AlwaysOn.Contains(Name(row)), "Nh_ServiceNoStop")
-            ]);
+        actions.AddRange(new[]
+        {
+            Command(api, node, "start", "NodeServices_Start", "IconPlay", row => !IsOn(row) && IsInstalled(row), "Nh_ServiceNoStart"),
+            Command(api, node, "restart", "NodeServices_Restart", "IconRotate", IsOn, "Nh_ServiceOff"),
+            Command(api, node, "reload", "NodeServices_Reload", "IconRefresh", IsOn, "Nh_ServiceOff"),
+            Command(api, node, "stop", "NodeServices_Stop", "IconSquare", row => IsOn(row) && !AlwaysOn.Contains(Name(row)), "Nh_ServiceNoStop")
+        }.NeedingModify(canEdit));
         return new TableSpec(() => api.Nodes.ServicesAsync(node), Columns, "NodeServices_Hint", actions)
         {
             IsLive = true, Hidden = ("Nh_ShowMissingServices", row => Value(row, "unit-state") == "not-found")

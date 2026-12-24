@@ -40,6 +40,12 @@ public sealed class FirewallScope
     /// <summary>사용 여부 등 옵션이 있는지 — 보안 그룹에는 없다.</summary>
     public bool HasOptions => Level != FirewallLevel.SecurityGroup;
 
+    /// <summary>규칙에 보안 그룹을 넣을 수 있는지 — 그룹 안에는 다른 그룹을 넣을 수 없다.</summary>
+    public bool TakesGroups => Level != FirewallLevel.SecurityGroup;
+
+    /// <summary>규칙에 인터페이스를 정할 수 있는지 — 여러 곳이 함께 쓰는 그룹과 VNet 에는 정할 인터페이스가 없다.</summary>
+    public bool HasInterfaces => Level is not (FirewallLevel.SecurityGroup or FirewallLevel.Vnet);
+
     /// <summary>SDN VNet 방화벽인지 — 지나가는(forward) 트래픽 규칙만 있다.</summary>
     public bool IsVnet => Level == FirewallLevel.Vnet;
 

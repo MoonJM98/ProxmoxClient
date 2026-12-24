@@ -79,7 +79,7 @@ public sealed class DialogFooter : Border
         if (Cancel is not null)
         {
             Cancel.IsVisible = Cancel.IsCancel = desktop;
-            if (Primary is not null) Primary.IsDefault = desktop; // 휴대폰의 Enter 는 화면 키보드의 [완료]다 — 적다가 눌리지 않게
+            if (desktop && Primary is not null) Primary.IsDefault = true; // 휴대폰은 화면이 정한다 — Enter 가 화면 키보드의 [완료]라 적다가 눌린다
         }
 
         Status?.Bind(IsVisibleProperty, Status.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));

@@ -440,11 +440,6 @@ public sealed class SubTabsView : UserControl, IUnsavedChanges
 
     public void DiscardChanges() => UnsavedChanges.Discard(_built.Values);
 
-    public IReadOnlyList<Control> BuildAll()
-    {
-        return Enumerable.Range(0, _tabs.Count).Select(Get).ToList();
-    }
-
     private Control Get(int index)
     {
         if (!_built.TryGetValue(index, out var view))

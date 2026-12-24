@@ -104,7 +104,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" />
+                    <WrapPanel />
                 </ItemsPanelTemplate>
             </Setter>
         </Style>

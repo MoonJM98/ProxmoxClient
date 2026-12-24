@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using Avalonia.Styling;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -12,6 +13,8 @@ namespace ProxmoxClient.UI;
 
 public partial class App : Application
 {
+    private readonly IStyle _phone = Theme("Phone");
+
     public override void Initialize()
     {
         // 처리하지 못한 예외(앱이 죽는 원인)를 기록 파일에 남긴다 — 설정 > 일반 > 진단에서 보거나 저장한다
@@ -22,24 +25,25 @@ public partial class App : Application
         AccessibleNames.Install();
         AvaloniaXamlLoader.Load(this);
         TextScale.Install(this, settings.TextPercent);
-        ApplyRefreshLimits();
 
         // 휴대폰·태블릿은 같은 모양에 손가락 크기만 키운다(데스크톱은 WPF 와 같은 크기)
-        if (PlatformInfo.IsTouch) AddStyles("Mobile");
-        if (!PlatformInfo.IsDesktop) AddStyles("Phone");
+        if (PlatformInfo.IsTouch) Styles.Add(Theme("Mobile"));
+        ApplyLayout();
     }
 
-    private void AddStyles(string theme)
+    private static IStyle Theme(string name)
     {
-        Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
+        return new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
         {
-            Source = new Uri($"avares://ProxmoxClient.UI/Themes/{theme}.axaml")
-        });
+            Source = new Uri($"avares://ProxmoxClient.UI/Themes/{name}.axaml")
+        };
     }
 
-    /// <summary>휴대폰은 덜 자주 새로 고친다 — 배치가 바뀔 때도 부른다.</summary>
-    internal static void ApplyRefreshLimits()
+    /// <summary>휴대폰은 본문을 가운데로 모으고 덜 자주 새로 고친다 — 배치가 바뀔 때도 부른다.</summary>
+    internal void ApplyLayout()
     {
+        Styles.Remove(_phone);
+        if (!PlatformInfo.IsDesktop) Styles.Add(_phone);
         Core.Settings.AppSettings.MinRefreshIntervalSeconds = PlatformInfo.IsDesktop ? 1 : 2;
         Core.Settings.AppSettings.DefaultRefreshIntervalSeconds = PlatformInfo.IsDesktop ? 1 : 5;
     }

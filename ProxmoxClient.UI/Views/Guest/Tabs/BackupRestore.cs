@@ -1,11 +1,8 @@
 using System.Globalization;
-using System.Net.Http;
 using System.Text.RegularExpressions;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest.Hardware;
-using ProxmoxClient.Presentation.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -24,16 +21,16 @@ internal static partial class BackupRestore
     private const string AllowOtherGuest = "allow-identity-mismatch";
 
     /// <param name="node">백업을 읽을 수 있는 노드 — 새 게스트도 그 노드에 만든다.</param>
-    /// <param name="canAllocate">게스트를 새로 만들 수 있는지 — 아니면 서버는 이미 있는 게스트에 덮어쓰는 것만 받는다.</param>
-    public static TableAction Action(ProxmoxApiClient api, Func<Row, string> node, bool canAllocate)
+    public static TableAction Action(ProxmoxApiClient api, Func<Row, string> node, PermissionsInfo permissions)
     {
         return new TableAction
         {
-            LabelKey = "BackupList_Restore", IconKey = "IconUndo", NeedsSelection = true,
-            Run = (row, owner) => RunAsync(api, node(row!), row!, canAllocate, owner)
+            LabelKey = "BackupList_Restore", IconKey = "IconUndo", NeedsSelection = true, Lacks = _ => permissions.Missing("VM.Allocate", "VM.Backup"),
+            Run = (row, owner) => RunAsync(api, node(row!), row!, permissions.CanAllocate, owner)
         };
     }
 
+    /// <param name="canAllocate">게스트를 새로 만들 수 있는지 — 아니면 서버는 이미 있는 게스트에 덮어쓰는 것만 받는다.</param>
     private static async Task<string?> RunAsync(ProxmoxApiClient api, string node, Row backup, bool canAllocate, object? owner)
     {
         if (BackupRows.KindOf(backup) is not { } kind) throw new InvalidOperationException(Loc.T("Guest2_RestoreUnknown"));

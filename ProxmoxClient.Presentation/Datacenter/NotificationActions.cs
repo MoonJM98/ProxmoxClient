@@ -1,6 +1,7 @@
 using System.Text;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -17,32 +18,30 @@ internal static class NotificationActions
     private static readonly IReadOnlyList<(string, string)> TargetTypes =
         [("sendmail", "Mb_MailSendmail"), ("smtp", "Mb_MailSmtp"), ("gotify", "Gotify"), ("webhook", "Webhook")];
 
-    public static IReadOnlyList<TableAction> Targets(ProxmoxApiClient api, bool canEdit)
+    public static IReadOnlyList<TableAction> Targets(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        var test = new TableAction
-        {
-            LabelKey = "DcNotify_Test", IconKey = "IconCheck", NeedsSelection = true,
-            Run = async (row, _) =>
-            {
-                await api.Notifications.TestTargetAsync(row!["name"]);
-                return UiText.T("DcNotify_TestSent", row["name"]);
-            }
-        };
-        if (!canEdit) return [test];
-
+        var lacking = permissions.MissingForNotificationTargets;
         return
         [
-            test,
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddTargetAsync(api, owner)
+                LabelKey = "DcNotify_Test", IconKey = "IconCheck", NeedsSelection = true,
+                Run = async (row, _) =>
+                {
+                    await api.Notifications.TestTargetAsync(row!["name"]);
+                    return UiText.T("DcNotify_TestSent", row["name"]);
+                }
             },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddTargetAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditTargetAsync(api, row!, owner)
             },
-            .. RemoveActions(row => api.Notifications.DeleteEndpointAsync(row["type"], row["name"]))
+            .. RemoveActions(row => api.Notifications.DeleteEndpointAsync(row["type"], row["name"])).Needing(permissions.Missing("Mapping.Modify"))
         ];
     }
 
@@ -92,7 +91,7 @@ internal static class NotificationActions
 
         var type = picked["type"];
         var users = await UsersAsync(api, type);
-        return await SubmitAsync(owner, UiText.T("DcNotify_AddTypeTitle", type), TargetFields(type, null, users),
+        return await SubmitAsync(owner, UiText.T("DcNotify_AddTypeTitle", TypeName(type)), TargetFields(type, null, users),
             values => api.Notifications.CreateEndpointAsync(type, NonEmpty(TargetForm(type, values))),
             "DcNotify_Added", titleIsKey: false,
             validate: v => ValidateTarget(type, v, string.Empty));

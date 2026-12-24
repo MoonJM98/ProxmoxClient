@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -33,7 +34,8 @@ public sealed class NodeTimeTab : UserControl
     private TimeSpan _skew; // 서버 시계 - 이 기기 시계
     private TimeSpan _offset; // 서버 시간대의 UTC 와의 차
 
-    public NodeTimeTab(ProxmoxApiClient api, string node, bool canEdit)
+    /// <param name="lacking">시간대를 바꾸는 데 모자란 권한.</param>
+    public NodeTimeTab(ProxmoxApiClient api, string node, string? lacking)
     {
         _api = api;
         _node = node;
@@ -41,13 +43,11 @@ public sealed class NodeTimeTab : UserControl
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(0.5), DispatcherPriority.Background, (_, _) => ShowClocks());
         _clock.Stop();
 
-        var zone = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _zone } };
-        if (canEdit)
-        {
-            var edit = ActionBar.IconButton(L.T("Nd_ChangeTimezone"), "IconPencil", this);
-            edit.Click += async (_, _) => await ChangeZoneAsync();
-            zone.Children.Add(edit);
-        }
+        var edit = ActionBar.IconButton(L.T("Nd_ChangeTimezone"), "IconPencil", this);
+        edit.DisableWithout(lacking);
+        edit.Click += async (_, _) => await ChangeZoneAsync();
+        var zone = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _zone, edit } };
+        if (lacking is not null && PlatformInfo.IsTouch) zone.Children.Add(PrivilegeTip.Line(lacking));
 
         _card.Child = NodeUi.Facts([("Nd_ServerTime", _server), ("Nd_DeviceTime", _device), ("Nd_TimeDifference", _difference), ("NodeTime_Timezone", zone)]);
         Content = new ScrollViewer

@@ -100,6 +100,9 @@ public sealed partial class ProxmoxApiClient : IDisposable
     /// <summary>root@pam 으로 로그인했는지 — 서버가 이 계정에게만 맡기는 일이 있다(root@pam 의 토큰도 안 된다).</summary>
     public bool IsRoot => AuthenticatedUser == "root@pam";
 
+    /// <summary>서버가 root@pam 에게만 받는 일에 모자란 것 — 권한 이름 자리에 보인다.</summary>
+    public string? MissingRoot => IsRoot ? null : "root@pam";
+
     /// <summary>세션 인증 티켓(비밀번호 모드). 콘솔 웹소켓 연결에 필요.</summary>
     public string? AuthTicket => _auth?.Ticket;
     /// <summary>이 클라이언트를 만든 연결 프로필.</summary>

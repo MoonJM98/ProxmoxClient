@@ -3,8 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
-using Avalonia.Media;
-using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Views.Main;

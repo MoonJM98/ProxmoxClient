@@ -21,7 +21,7 @@ internal static partial class CephMds
     public static TableSpec Table(ProxmoxApiClient api, string node, bool canEdit)
     {
         return new TableSpec(() => CephTabs.Guard(() => api.Ceph.ListServicesAsync(node, "mds")), Columns, "Nd_MdsHint",
-            canEdit ? [Create(api, node), ..CephManage.ServiceControls(api, node, "mds")] : null) { IsLive = true };
+            [Create(api, node).NeedingModify(canEdit), ..CephManage.ServiceControls(api, node, "mds").NeedingModify(canEdit)]) { IsLive = true };
     }
 
     /// <summary>대기 중인 것이 없으면 서버가 CephFS 를 만들지 못한다. 목록을 못 읽으면 막지 않는다.</summary>

@@ -32,8 +32,8 @@ def flag(name, default=''):
 
 
 def allowed(*privileges):
-    """로그인한 사용자에게 이 권한이 모두 있는가(privs 로 줄이지 않으면 관리자)."""
-    return not flag('privs') or set(privileges) <= set(flag('privs').split(','))
+    """로그인한 사용자에게 이 권한이 모두 있는가(privs 로 줄이지 않았거나 0 이면 관리자)."""
+    return flag('privs') in ('', '0') or set(privileges) <= set(flag('privs').split(','))
 
 
 # ---- 저장소 더하기 ----
@@ -89,10 +89,15 @@ def resources(m, query, body):
     return others('GET', m.string, query, body)
 
 
+# 볼 권한이 없는 것은 알리지 않고 목록에서 뺀다. Datastore.Allocate 는 무엇이든 본다
+TO_SEE = {'backup': ('Datastore.AllocateSpace', 'VM.Backup'), 'images': ('Datastore.Audit', 'VM.Config.Disk'),
+          'rootdir': ('Datastore.Audit', 'VM.Config.Disk'), 'snippets': ('Datastore.Allocate',)}
+
+
 @front('GET', r'/nodes/([^/]+)/storage/([^/]+)/content')
 def storage_content(m, query, body):
-    if query.get('content') == 'backup' and not allowed('Datastore.Allocate') and not allowed('Datastore.AllocateSpace', 'VM.Backup'):
-        return []  # 볼 수 없는 백업은 알리지 않고 뺀다
+    if not allowed('Datastore.Allocate') and not allowed(*TO_SEE.get(query.get('content'), ())):
+        return []
     rows = others('GET', m.string, query, body) + [v for v in VOLUMES if v['volid'].startswith(m.group(2) + ':') and v['content'] == query.get('content')
                                             and query.get('vmid') in (None, str(v.get('vmid')))]
     rows = [_with_edits(r) for r in rows if r['volid'] not in DELETED]

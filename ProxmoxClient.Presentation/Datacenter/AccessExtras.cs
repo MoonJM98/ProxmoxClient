@@ -1,6 +1,5 @@
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
-using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -24,42 +23,36 @@ internal static class AccessExtras
     // ------------------------------------------------------------ 2단계 인증
 
     /// <summary>등록된 2단계 인증 항목 — 켜기/끄기와 삭제(새 항목 등록은 <see cref="TfaRegistration" />).</summary>
-    public static IReadOnlyList<TableAction> TfaActions(ProxmoxApiClient api)
+    /// <param name="lacking">남의 것을 바꾸는 데 모자란 권한.</param>
+    public static IReadOnlyList<TableAction> TfaActions(ProxmoxApiClient api, string? lacking = null)
     {
-        FormField Password() => new()
-        {
-            Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password
-        };
+        string? Lacks(IReadOnlyDictionary<string, string>? row) => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : lacking;
+        string Question(IReadOnlyDictionary<string, string> row) => UiText.T("DcTfa_DeleteConfirm", row["userid"], row["id"]);
 
         return
         [
-            // 수정 — 설명과 사용 여부(웹 UI 의 TFA 편집 창). 서버는 root@pam 이 아니면 내 암호를 요구한다
+            // 수정 — 설명과 사용 여부(웹 UI 의 TFA 편집 창)
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                AppliesTo = row => Value(row, "type") != "recovery", BlockedKey = "Sec_RecoveryReadOnly",
+                AppliesTo = row => Value(row, "type") != "recovery", BlockedKey = "Sec_RecoveryReadOnly", Lacks = Lacks,
                 Run = (row, owner) => SubmitAsync(owner, UiText.T("DcTfa_ToggleTitle", row!["userid"], row["id"]),
                 [
                     new FormField { Key = "description", LabelKey = "Table_Description",
                         Initial = Value(row, "description") },
                     new FormField { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
                         Initial = Value(row, "enable") is "0" or "false" ? "0" : "1" },
-                    Password()
-                ], values =>
-                {
-                    var form = new Dictionary<string, string>(values);
-                    if (form["password"].Length == 0) form.Remove("password");
-                    return api.Tfa.UpdateAsync(row["userid"], row["id"], form);
-                }, "DcTfa_Toggled", titleIsKey: false)
+                    ..AccountActions.PasswordField(api)
+                ], values => api.Tfa.UpdateAsync(row["userid"], row["id"], values), "DcTfa_Toggled", titleIsKey: false)
             },
-            // 서버는 root@pam 이 아니면 내 암호를 요구한다 — DELETE 는 본문이 없어 웹 UI 처럼 주소(HTTPS)에 싣는다
-            new TableAction
-            {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                Run = (row, owner) => SubmitAsync(owner, UiText.T("DcTfa_DeleteConfirm", row!["userid"], row["id"]),
-                    [Password()], values => api.Tfa.DeleteAsync(row["userid"], row["id"], values["password"]),
-                    "DcTfa_Deleted", titleIsKey: false)
-            }
+            api.IsRoot // 적을 것이 없으니 묻기만 한다
+                ? DeleteAction(Question, row => api.Tfa.DeleteAsync(row["userid"], row["id"], null), "DcTfa_Deleted")
+                : new TableAction
+                {
+                    LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = Lacks,
+                    Run = (row, owner) => SubmitAsync(owner, Question(row!), AccountActions.PasswordField(api),
+                        values => api.Tfa.DeleteAsync(row!["userid"], row["id"], values["password"]), "DcTfa_Deleted", titleIsKey: false)
+                }
         ];
     }
 

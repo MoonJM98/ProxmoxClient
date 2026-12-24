@@ -1217,7 +1217,8 @@ public static class BackupChecks
     {
         await OpenAsync(c, vmid, "summary");
         ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
-        Confirm(c); // 켜져 있으면 먼저 끄고 지울지 묻는다
+        c.WaitFor(() => AppServices.Dialogs.Current is not null || FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        if (AppServices.Dialogs.Current is not null) Confirm(c); // 켜져 있으면 먼저 끄고 지울지 묻는다
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
     }
 

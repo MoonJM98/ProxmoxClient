@@ -112,14 +112,19 @@ internal static class AcmeAccounts
 
     private static bool NeedsKey(Row meta) => Value(meta, "externalAccountRequired") is "1" or "true";
 
+    /// <summary>인증 기관이 답한 것 — account 안에 그대로 들어 있다.</summary>
+    private static Row AnswerOf(Row account) => ProxmoxApiClient.NestedRows(Value(account, "account")).FirstOrDefault() ?? new Dictionary<string, string>();
+
+    /// <summary>계정의 이메일 — 여럿이면 쉼표로 잇는다.</summary>
+    internal static string ContactOf(Row account) => Value(AnswerOf(account), "contact").Replace("mailto:", string.Empty);
+
     internal static InfoCard AccountCard(string name, Row account, IReadOnlyList<Row> directories)
     {
-        // 인증 기관이 답한 것은 account 안에 그대로 들어 있다
-        var answer = ProxmoxApiClient.NestedRows(Value(account, "account")).FirstOrDefault() ?? new Dictionary<string, string>();
+        var answer = AnswerOf(account);
         var url = Value(account, "directory");
         return new InfoCard(name,
         [
-            ("Table_Email", Value(answer, "contact").Replace("mailto:", string.Empty)),
+            ("Table_Email", ContactOf(account)),
             ("Table_State", StatusName(Value(answer, "status"))),
             ("BackupList_Created", DateTimeOffset.TryParse(Value(answer, "createdAt"), CultureInfo.InvariantCulture, out var created)
                 ? TimeFormatter.Full(created.UtcDateTime)

@@ -54,7 +54,7 @@ internal static class ResourceOpener
     public static void OpenPool(ServerSession session, string pool)
     {
         TableWindow.ShowModal(null, L.T("DcPools_MembersTitle", pool),
-            ViewSpecs.Build(PoolMembers.Create(session.Api, pool, session.Permissions.Has("Pool.Allocate"),
+            ViewSpecs.Build(PoolMembers.Create(session.Api, pool, session.Permissions,
                 (member, _) => Open(session, member))));
     }
 

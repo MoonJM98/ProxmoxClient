@@ -1,18 +1,13 @@
-using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest;
-using ProxmoxClient.Presentation.Guest.Hardware;
-using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Hardware;
-using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest;

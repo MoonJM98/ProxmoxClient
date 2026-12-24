@@ -104,7 +104,7 @@
                     <!-- 노드 -->
                     <Border Classes="card" Padding="0">
                         <StackPanel Margin="0,12,0,4">
-                            <TextBlock Classes="FormSection" Margin="14,0,14,2" Text="{l:Tr Table_Node}" />
+                            <TextBlock Classes="FormSection" Margin="14,0,14,2" Text="{l:Tr Tab_Nodes}" />
                             <ItemsControl ItemsSource="{Binding Nodes}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="dc:SummaryNode">

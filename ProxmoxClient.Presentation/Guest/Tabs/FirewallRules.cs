@@ -82,11 +82,9 @@ internal static partial class FirewallRules
                     ? InsertGroupAsync(api, scope, row, owner)
                     : EditAsync(api, scope, row, owner, copy: true)
             },
-            new TableAction
-            {
-                LabelKey = "FwRule_InsertGroup", IconKey = "IconShield", MenuKey = More,
-                Run = (_, owner) => InsertGroupAsync(api, scope, null, owner)
-            },
+            ..scope.TakesGroups
+                ? [new TableAction { LabelKey = "FwRule_InsertGroup", IconKey = "IconShield", MenuKey = More, Run = (_, owner) => InsertGroupAsync(api, scope, null, owner) }]
+                : Array.Empty<TableAction>(),
             ..Moves(api, scope, rules)
         ];
     }
@@ -115,7 +113,7 @@ internal static partial class FirewallRules
         if (groups.Count == 0) return UiText.T("FwRule_NoGroups");
         string V(string key) => copyFrom is null ? string.Empty : Value(copyFrom, key);
 
-        return await SubmitAsync(owner, UiText.T("FwRule_InsertGroup"), GroupFields(groups, V, copyFrom is null),
+        return await SubmitAsync(owner, UiText.T("FwRule_InsertGroup"), GroupFields(scope, groups, V, copyFrom is null),
             values => api.Firewall.CreateRuleAsync(scope, NonEmpty(GroupForm(values))), "FirewallWindow_M05",
             titleIsKey: false);
     }
@@ -125,13 +123,13 @@ internal static partial class FirewallRules
     {
         var groups = await GroupChoicesAsync(api);
         return await SubmitAsync(owner, UiText.T("FwRule_EditTitle", Value(row, "pos")),
-            Marked(GroupFields(groups, key => Value(row, key), false), row),
+            Marked(GroupFields(scope, groups, key => Value(row, key), false), row),
             values => api.Firewall.UpdateRuleAsync(scope, Value(row, "pos"), UpdateForm(GroupForm(values)),
                 DigestGuard.Of(row)),
             "FwRule_Updated", titleIsKey: false);
     }
 
-    private static List<FormField> GroupFields(IReadOnlyList<(string, string)> groups, Func<string, string> value,
+    private static List<FormField> GroupFields(FirewallScope scope, IReadOnlyList<(string, string)> groups, Func<string, string> value,
         bool isNew)
     {
         return
@@ -139,7 +137,7 @@ internal static partial class FirewallRules
             new FormField { Key = "action", LabelKey = "FwRule_SecurityGroup", Kind = FormFieldKind.Choice,
                 Choices = groups, Initial = value("action"), Required = true },
             new FormField { Key = "iface", LabelKey = "FwRule_Iface", Initial = value("iface"), Trim = true,
-                Hint = UiText.T("FwRule_IfaceHint") },
+                Hint = UiText.T("FwRule_IfaceHint"), VisibleWhen = _ => scope.HasInterfaces },
             new FormField { Key = "enable", LabelKey = "FirewallWindow_17", Kind = FormFieldKind.Bool,
                 Initial = isNew || value("enable") == "1" ? "1" : "0" },
             new FormField { Key = "comment", LabelKey = "FirewallWindow_13", Initial = value("comment") }

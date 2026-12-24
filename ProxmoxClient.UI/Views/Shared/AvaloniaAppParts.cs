@@ -21,9 +21,9 @@ internal sealed class AvaloniaAppParts : IAppParts
 
     public IGuestSecretStore GuestSecrets { get; } = new SecretStore();
 
-    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit)
+    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking)
     {
-        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, canEdit));
+        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, lacking));
     }
 
     public ViewSpec SdnPreview(ProxmoxApiClient api)

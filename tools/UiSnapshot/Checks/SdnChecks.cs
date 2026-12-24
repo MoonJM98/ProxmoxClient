@@ -16,6 +16,12 @@ public static class SdnChecks
     public static async Task RunAsync(CheckContext c)
     {
         var home = c.Nav.CurrentPage;
+        if (Environment.GetEnvironmentVariable("ONLY") == "forms")
+        {
+            await FormsAsync(c, home);
+            return;
+        }
+
         await OldServersAsync(c, home);
         c.Fake("version=9.1.2");
         await c.Wait(c.Session.Api.GetVersionAsync());
@@ -23,6 +29,107 @@ public static class SdnChecks
         await UnderlayAsync(c, home);
         await RoutingAsync(c, home);
         await ApplyAsync(c);
+        await HomeAsync(c, home);
+        await FormsAsync(c, home);
+    }
+
+    /// <summary>추가 창과 편집 창의 칸이 같다 — 추가에는 이름과 유형·노드만 더 있다. 웹에서 만든 QinQ 의 값도 목록에 있다.</summary>
+    private static async Task FormsAsync(CheckContext c, Page? home)
+    {
+        List<string> Keys() => [.. Fields().Select(field => field.Key)];
+
+        void Open(string action, string first)
+        {
+            Click(c, action);
+            c.WaitFor(() => Dialogs.Sheet is FormSheet && Keys().Contains(first));
+            c.Pump(200);
+        }
+
+        void Close()
+        {
+            Dialogs.HandleBack();
+            c.Pump(300);
+        }
+
+        c.Fake("sdn_more=1");
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        var missing = new List<string>();
+        var types = "";
+        foreach (var (tab, type, row, name, first) in new[]
+                 {
+                     ("DcSdn_Controllers", "EVPN", "evpn1", "controller", "asn"), ("DcSdn_Controllers", "BGP", "bgp1", "controller", "asn"),
+                     ("DcSdn_Controllers", "IS-IS", "isis1", "controller", "isis-net"), ("DcSdn_Ipam", "NetBox", "netbox", "ipam", "url"),
+                     ("DcSdn_Dns", "", "cloudflare", "dns", "url")
+                 })
+        {
+            Click(c, tab);
+            c.WaitFor(() => HasRow(c, row));
+            c.Pump(300);
+            SelectRow(c, row);
+            Open("Action_Edit", first);
+            var edit = Keys();
+            Close();
+            if (type.Length > 0)
+            {
+                Open("Action_Add", "type");
+                var box = Combo(c, "Table_Type");
+                if (tab == "DcSdn_Ipam") types = string.Join(" ", box.Items.OfType<string>());
+                box.SelectedIndex = box.Items.OfType<string>().ToList().IndexOf(type);
+                Open("Common_Ok", name);
+            }
+            else
+            {
+                Open("Action_Add", name);
+            }
+
+            c.Shot($"sdn-add-{name}{(type.Length > 0 ? "-" + type : "")}");
+            missing.AddRange(edit.Except(Keys()).Select(key => $"{row}: {key}"));
+            Close();
+        }
+
+        c.Check("SDN 추가 창", "편집 창에 있는 칸이 다 있고, 이미 있는 내장 IPAM 은 유형에 없음", $"빠진 칸 [{string.Join(", ", missing)}] · IPAM 유형 {types}",
+            missing.Count == 0 && types == "NetBox phpIPAM");
+
+        Click(c, "DcSdn_Zones");
+        c.WaitFor(() => HasRow(c, "svc"));
+        SelectRow(c, "svc");
+        Open("Action_Edit", "vlan-protocol");
+        var protocol = Combo(c, "DcSdn_VlanProtocol").SelectedItem as string;
+        c.Shot("sdn-qinq");
+        Close();
+        c.Check("QinQ 의 서비스 VLAN 프로토콜", "802.1q 가 목록에 있는 값으로 보임", $"{protocol}", protocol == "802.1q");
+        Open("Action_Add", "type");
+        Combo(c, "Table_Type").SelectedIndex = 4;
+        Open("Common_Ok", "exitnodes");
+        c.Shot("sdn-add-evpn-zone");
+        Close();
+        await HomeAsync(c, home);
+
+        c.Fake("version=8.0.4"); // dhcp 는 8.1, fingerprint 는 8.3 부터
+        await c.Wait(c.Session.Api.GetVersionAsync());
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        Click(c, "DcSdn_Ipam");
+        c.WaitFor(() => HasRow(c, "netbox"));
+        SelectRow(c, "netbox");
+        Open("Action_Edit", "url");
+        var old = Keys();
+        Type(c, Field(c, "StorageDownload_Url"), "https://netbox.example.com/api2");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.Pump(500);
+        var sent = Requests(c).Select(Text).ToList();
+        Click(c, "DcSdn_Zones");
+        c.WaitFor(() => HasRow(c, "svc"));
+        Open("Action_Add", "type");
+        Open("Common_Ok", "zone");
+        old.AddRange(Keys());
+        Close();
+        c.Check("옛 서버의 SDN 창", "8.0 이 모르는 칸은 없고 나머지는 저장됨", $"{string.Join(" ", old)} · {string.Join(" ", sent)}",
+            !old.Contains("fingerprint") && !old.Contains("dhcp") && sent is [var put] && put.StartsWith("PUT /cluster/sdn/ipams/netbox"));
+        await HomeAsync(c, home);
+        c.Fake("version=9.1.2&sdn_more=0");
+        await c.Wait(c.Session.Api.GetVersionAsync());
     }
 
     /// <summary>미리 보기는 9.1, 되돌리기는 9.0 부터 — 없는 서버에서는 안내줄에도 단추가 없다.</summary>

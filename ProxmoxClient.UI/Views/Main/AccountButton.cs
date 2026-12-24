@@ -38,7 +38,7 @@ public sealed class AccountButton : Button
         ToolTip.SetTip(this, L.T("Mb_AccountTip", name));
 
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        menu.Items.Add(new MenuItem { Header = name, IsEnabled = false }); // 단추에서 줄었을 수 있다
+        menu.Items.Add(new MenuItem { Header = new TextBlock { Text = name }, IsEnabled = false }); // 단추에서 줄었을 수 있다
         foreach (var action in Presentation.Datacenter.AccountActions.Create(vm.Session.Api, vm.Session.Permissions.Has("User.Modify")))
             menu.Items.Add(ConsoleToolbar.Item(L.T(action.LabelKey), () => RunAsync(action), action.IconKey));
         menu.Items.Add(new Separator());

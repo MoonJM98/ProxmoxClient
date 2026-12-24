@@ -438,7 +438,7 @@ public sealed class StorageFormTests
         using var api = new ProxmoxApiClient(new ConnectionProfile { Host = "127.0.0.1" });
         var permissions = new PermissionsInfo { Privileges = privileges.Split(' ').ToHashSet() };
 
-        Assert.Equal(count, StorageTabs.DownloadActions(api, "pve1", "local", "iso", permissions).Count);
+        Assert.Equal(count, StorageTabs.DownloadActions(api, "pve1", "local", "iso", permissions).Count(action => action.Lacks!(null) is null));
     }
 
     private static Dictionary<string, string> Values(IReadOnlyList<FormField> fields)

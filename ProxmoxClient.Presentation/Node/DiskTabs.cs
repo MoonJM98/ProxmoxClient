@@ -104,16 +104,16 @@ internal static class DiskTabs
                 DiskColumns, "NodeDisks_Hint", DiskActions(api, node, canEdit)) { Nested = ("devpath", "parent") }),
             ("NodeDisks_TabLvm", () => new TableSpec(async () => (await api.Disks.VolumeGroupsAsync(node)).Select(ToGroupRow).ToList(),
                 VolumeGroupColumns, "NodeDisks_LvmHint",
-                canEdit ? StorageActions(api, node, "lvm", "name") : null)),
+                StorageActions(api, node, "lvm", "name").NeedingModify(canEdit))),
             ("NodeDisks_TabLvmThin", () => new TableSpec(async () => (await api.Disks.ListStorageAsync(node, "lvmthin")).Select(ToThinRow).ToList(),
                 ThinPoolColumns, "NodeDisks_LvmThinHint",
-                canEdit ? StorageActions(api, node, "lvmthin", "lv") : null)),
+                StorageActions(api, node, "lvmthin", "lv").NeedingModify(canEdit))),
             ("NodeDisks_TabDirectory", () => new TableSpec(() => api.Disks.ListStorageAsync(node, "directory"),
                 DirectoryColumns, "NodeDisks_DirectoryHint",
-                canEdit ? StorageActions(api, node, "directory", "path") : null)),
+                StorageActions(api, node, "directory", "path").NeedingModify(canEdit))),
             ("NodeDisks_TabZfs", () => new TableSpec(
                 async () => (await api.Disks.ListStorageAsync(node, "zfs")).Select(pool => WithUsed(pool, Number(pool, "alloc"), "size")).ToList(), ZfsColumns,
-                "NodeDisks_ZfsHint", [PoolDetails(api, node), ..canEdit ? StorageActions(api, node, "zfs", "name") : []]))
+                "NodeDisks_ZfsHint", [PoolDetails(api, node), ..StorageActions(api, node, "zfs", "name").NeedingModify(canEdit)]))
         ]);
     }
 
@@ -219,8 +219,6 @@ internal static class DiskTabs
             AppliesTo = disk => !DiskChoices.IsPartition(disk), BlockedKey = "Nd_SmartOfDisk",
             Run = (row, owner) => ShowSmartAsync(api, node, row!["devpath"], owner)
         };
-        if (!canEdit) return [smart];
-
         return
         [
             smart,
@@ -231,10 +229,11 @@ internal static class DiskTabs
                 Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node) + "\n\n" + DiskChoices.Describe(row),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Disks.InitGptAsync(node, row!["devpath"]), "NodeDisks_InitGptDone")
-            },
+            }.NeedingModify(canEdit),
             new TableAction
             {
                 LabelKey = "NodeDisks_Wipe", IconKey = AppUi.DestructiveIcon("IconEraser"), NeedsSelection = true,
+                Lacks = _ => api.IsRoot ? null : "root@pam", // 서버는 root@pam 만 받는다
                 Run = (row, owner) =>
                 {
                     var device = row!["devpath"];
@@ -258,7 +257,7 @@ internal static class DiskTabs
         ViewSpec content = attributes.Count > 0
             ? new TableSpec(() => api.Disks.SmartAttributesAsync(node, device), SmartColumns, "NodeDisks_SmartHint")
             : new TextSpec(async () => (await api.Disks.SmartTextAsync(node, device), string.Empty),
-                null, "NodeDisks_SmartHint") { TopAligned = true };
+                null, "NodeDisks_SmartHint");
         return AppUi.ShowView(owner, UiText.T("NodeDisks_SmartTitle", device), content);
     }
 

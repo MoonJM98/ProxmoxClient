@@ -1,7 +1,5 @@
 using Avalonia.Controls;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
@@ -53,6 +51,8 @@ public static class GuestTasks
     /// <summary>"종료 중…" — 줄에서 VM·CT 를 이미 보이므로 작업 이름만.</summary>
     public static string Doing(PveTask task)
     {
+        if (GuestPower.ActionOf(task.Type) is { } power) return GuestPower.Doing(power);
+
         var name = TaskTypes.Name(task.Type);
         if (name.StartsWith("VM ", StringComparison.Ordinal) || name.StartsWith("CT ", StringComparison.Ordinal))
             name = name[3..];
@@ -191,10 +191,10 @@ public static class GuestTasks
             task is null ? StatusNames.ResourceLevel(guest.Status) : StatusLevel.Busy);
     }
 
-    /// <summary>콘솔은 비밀번호로 로그인했을 때만 열린다(콘솔 표에 세션 티켓이 든다). 꺼져 있으면 콘솔 화면에서 켤 수 있다.</summary>
+    /// <summary>꺼져 있어도 열 수 있다 — 콘솔 화면에서 켠다. 템플릿은 켤 수 없다.</summary>
     public static bool CanOpenConsole(ServerSession session, PveResource guest)
     {
-        return session.Permissions.CanConsole && !guest.IsTemplate && session.Api.AuthTicket is not null;
+        return session.Permissions.CanConsole && !guest.IsTemplate;
     }
 
     /// <summary>서버가 쓰는 작업 이름 — VM 은 qm…, CT 는 vz….</summary>

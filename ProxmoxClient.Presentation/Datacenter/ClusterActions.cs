@@ -1,5 +1,6 @@
 using System.Globalization;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -18,25 +19,26 @@ internal static class ClusterActions
 
     // ------------------------------------------------------------ 백업 작업
 
-    public static IReadOnlyList<TableAction> BackupJobs(ProxmoxApiClient api)
+    public static IReadOnlyList<TableAction> BackupJobs(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var (lacksEdit, lacksRun) = (permissions.Missing("Sys.Modify"), permissions.Missing("VM.Backup"));
         return
         [
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacksEdit,
                 Run = (_, owner) => BackupJobEditor.EditAsync(api, null, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacksEdit,
                 Run = (row, owner) => BackupJobEditor.EditAsync(api, row!["id"], owner)
             },
             DeleteAction(row => UiText.T("DcBackup_DeleteConfirm", row["id"]),
-                row => api.Jobs.DeleteBackupJobAsync(row["id"]), "DcBackup_Deleted"),
+                row => api.Jobs.DeleteBackupJobAsync(row["id"]), "DcBackup_Deleted") with { Lacks = _ => lacksEdit },
             new TableAction
             {
-                LabelKey = "DcBackup_RunNow", IconKey = "IconPlay", NeedsSelection = true,
+                LabelKey = "DcBackup_RunNow", IconKey = "IconPlay", NeedsSelection = true, Lacks = _ => lacksRun,
                 Run = (row, owner) => RunNowAsync(api, row!["id"], owner)
             },
             new TableAction

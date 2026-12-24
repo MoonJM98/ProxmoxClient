@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
@@ -76,7 +77,7 @@ internal static partial class SdnActions
             var form = NonEmpty(values);
             form["type"] = type;
             return api.Sdn.CreateAsync("zones", form);
-        }, "DcSdn_Added", titleIsKey: false, validate: v => IdProblem(v, "zone"));
+        }, "DcSdn_Added", titleIsKey: false, validate: v => IdProblem(v, "zone"), target: api.Sdn.Feature(nameof(SdnApi.CreateAsync)));
     }
 
     private static async Task<string?> EditZoneAsync(ProxmoxApiClient api, string zone, object? owner)
@@ -86,18 +87,20 @@ internal static partial class SdnActions
         var fields = await ZoneFieldsAsync(api, type, config);
         return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", zone), fields,
             values => api.Sdn.UpdateAsync("zones", zone, Edited(fields, values, config), DigestGuard.Of(config)), "DcSdn_Updated",
-            titleIsKey: false);
+            titleIsKey: false, target: api.Sdn.Feature(nameof(SdnApi.UpdateAsync)));
     }
 
     /// <summary>
     ///     수정할 때 보낼 값 — 웹 UI 처럼 있던 설정은 고치지 않았어도 함께 보낸다(빠진 설정을 지우는 서버에서도 남도록).
     ///     서버에 없고 고치지 않은 칸은 뺀다 — 0 을 보내면 그것까지 바뀐 것으로 나온다. 비밀 값은 적었을 때만.
+    ///     옛 서버가 몰라 창에 없던 칸은 값이 없다.
     /// </summary>
     internal static Dictionary<string, string> Edited(IEnumerable<FormField> fields, IReadOnlyDictionary<string, string> values,
         IReadOnlyDictionary<string, string> config)
     {
         return UpdateForm(fields
-            .Where(f => values[f.Key] != f.Initial || (config.ContainsKey(f.Key) && f.Kind != FormFieldKind.Password))
+            .Where(f => values.TryGetValue(f.Key, out var value) &&
+                (value != f.Initial || (config.ContainsKey(f.Key) && f.Kind != FormFieldKind.Password)))
             .ToDictionary(f => f.Key, f => values[f.Key]));
     }
 
@@ -134,8 +137,8 @@ internal static partial class SdnActions
                     Initial = V("bridge", "vmbr0"), Trim = true });
                 fields.Add(Text("tag", "DcSdn_ServiceVlan", true, number: NumberRange.Vlan));
                 fields.Add(new FormField { Key = "vlan-protocol", LabelKey = "DcSdn_VlanProtocol",
-                    Kind = FormFieldKind.Choice, Initial = V("vlan-protocol"),
-                    Choices = [("", "802.1q"), ("802.1ad", "802.1ad")] });
+                    Kind = FormFieldKind.Choice, Initial = V("vlan-protocol") is { Length: > 0 } protocol ? protocol : "802.1q",
+                    Choices = [("802.1q", "802.1q"), ("802.1ad", "802.1ad")] });
                 break;
             case "vxlan":
                 fields.AddRange(await UnderlayFieldsAsync(api, V("peers"), V("fabric")));
@@ -160,7 +163,7 @@ internal static partial class SdnActions
                 break;
         }
 
-        fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Kind = FormFieldKind.MultiChoice,
+        fields.Add(new FormField { Key = "nodes", LabelKey = "Table_Nodes", Kind = FormFieldKind.MultiChoice,
             Choices = nodes, Initial = V("nodes"), Hint = UiText.T("StorageHint_Nodes") });
         fields.Add(Text("mtu", "NodeNetwork_Mtu", hint: "DcSdn_MtuHint", number: new NumberRange(68, 65535)));
         fields.AddRange(await DnsFieldsAsync(api, V));
@@ -218,18 +221,18 @@ internal static partial class SdnActions
 
     // ------------------------------------------------------------ VNet
 
-    public static IReadOnlyList<TableAction> Vnets(ProxmoxApiClient api)
+    public static IReadOnlyList<TableAction> Vnets(ProxmoxApiClient api, string? lacking)
     {
         return
         [
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking,
                 Run = (_, owner) => EditVnetAsync(api, null, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditVnetAsync(api, row!["vnet"], owner)
             },
             new TableAction
@@ -241,11 +244,11 @@ internal static partial class SdnActions
                     Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> Load() => api.Sdn.ListSubnetsAsync(vnet, pending: true);
                     return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcSdn_SubnetsTitle", vnet),
                         new TableSpec(() => SdnPending.RowsAsync(Load()), SubnetColumns, "DcSdn_SubnetsHint",
-                            SdnPending.Editable(Subnets(api, vnet))) { Banner = SdnPending.Banner(api, canEdit: true, Load) }));
+                            SdnPending.Editable(Subnets(api, vnet).Needing(lacking))) { Banner = SdnPending.Banner(api, lacking, Load) }));
                 }
             },
             DeleteAction(row => UiText.T("DcSdn_DeleteConfirm", row["vnet"]),
-                row => api.Sdn.DeleteAsync("vnets", row["vnet"]), "DcSdn_Deleted")
+                row => api.Sdn.DeleteAsync("vnets", row["vnet"]), "DcSdn_Deleted") with { Lacks = _ => lacking }
         ];
     }
 
@@ -280,7 +283,8 @@ internal static partial class SdnActions
                 ? api.Sdn.CreateAsync("vnets", values.Where(v => v.Value is not ("" or "0")).ToDictionary())
                 : api.Sdn.UpdateAsync("vnets", vnet, Edited(fields, values, config!), DigestGuard.Of(config)),
             vnet is null ? "DcSdn_Added" : "DcSdn_Updated", titleIsKey: false,
-            validate: v => IdProblem(v, "vnet") ?? TagProblem(TypeOf(v), Value(v, "tag")));
+            validate: v => IdProblem(v, "vnet") ?? TagProblem(TypeOf(v), Value(v, "tag")),
+            target: api.Sdn.Feature(vnet is null ? nameof(SdnApi.CreateAsync) : nameof(SdnApi.UpdateAsync)));
     }
 
     private static string? TagHint(string zoneType)

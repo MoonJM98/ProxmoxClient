@@ -9,18 +9,6 @@
 
     <Styles.Resources>
         <ResourceDictionary>
-            <Color x:Key="ColBg">#1E1E1E</Color>
-            <Color x:Key="ColPanel">#252526</Color>
-            <Color x:Key="ColControl">#333337</Color>
-            <Color x:Key="ColBorder">#3F3F46</Color>
-            <Color x:Key="ColAccent">#007ACC</Color>
-            <Color x:Key="ColAccentHover">#006BB3</Color>
-            <Color x:Key="ColAccentPress">#005A9E</Color>
-            <Color x:Key="ColText">#F1F1F1</Color>
-            <Color x:Key="ColDim">#9E9E9E</Color>
-            <Color x:Key="ColOk">#4EC9B0</Color>
-            <Color x:Key="ColWarn">#DCDCAA</Color>
-            <Color x:Key="ColErr">#F48771</Color>
             <!-- 표 머리글의 정렬 화살표 자리 — 기본 32 는 열마다 빈 곳을 남긴다 -->
             <x:Double x:Key="DataGridSortIconMinWidth">16</x:Double>
             <SolidColorBrush x:Key="BrushBg" Color="#1E1E1E" />
@@ -174,11 +162,6 @@
     </Style>
 
     <!-- ===================================================================== 글자·패널 -->
-    <Style Selector="TextBlock.SummaryLabel">
-        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
-        <Setter Property="Margin" Value="0,0,14,5" />
-        <Setter Property="MinWidth" Value="{DynamicResource Size88}" />
-    </Style>
     <Style Selector="TextBlock.FormSection">
         <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
         <Setter Property="FontSize" Value="{DynamicResource Font12}" />
@@ -286,7 +269,7 @@
         <Setter Property="Background" Value="{StaticResource BrushSelection}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     </Style>
-    <!-- 위쪽 가로 탭(WPF NavListBox · NavListBoxItem) -->
+    <!-- 위쪽 가로 탭(WPF NavListBox) -->
     <Style Selector="ListBox.NavListBox">
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
@@ -294,12 +277,12 @@
             </ItemsPanelTemplate>
         </Setter>
     </Style>
-    <Style Selector="ListBox.NavListBox > ListBoxItem, ListBoxItem.NavListBoxItem">
+    <Style Selector="ListBox.NavListBox > ListBoxItem">
         <Setter Property="FontSize" Value="{DynamicResource Font14}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="16,8" />
     </Style>
-    <!-- 밑줄 탭(WPF SubTabItem) — 넘치면 다음 줄로 -->
+    <!-- 밑줄 탭 — 넘치면 다음 줄로 -->
     <Style Selector="ListBox.SubTabs">
         <Setter Property="Margin" Value="20,10,20,0" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
@@ -311,7 +294,7 @@
             </ItemsPanelTemplate>
         </Setter>
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem, ListBoxItem.SubTabItem">
+    <Style Selector="ListBox.SubTabs > ListBoxItem">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="CornerRadius" Value="0" />
@@ -319,19 +302,19 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Margin" Value="0,0,2,-1" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem.SubTabItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox.SubTabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:pointerover, ListBoxItem.SubTabItem:pointerover">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:pointerover">
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:selected, ListBoxItem.SubTabItem:selected">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:selected">
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem.SubTabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     </Style>

@@ -957,7 +957,7 @@ public static partial class TerminalChecks
     {
         var store = new ConsoleSettingsStore();
         await _c.Wait(store.UpdateAsync(s => s with { TerminalFontSize = ConsoleSettings.DefaultTerminalFontSize, TerminalFontChosen = false, PhoneTerminalFontSize = null }));
-        var (small, plain) = (TerminalView.DefaultFontSize, PlatformInfo.IsDesktop ? 14 : 12);
+        var plain = PlatformInfo.IsDesktop ? 14 : 12;
         TextScale.Follow(PlatformInfo.IsTouch ? new Size(1000, 1400) : new Size(3840, 2160));
         await OpenAsync(ConsoleTarget.ForNode("pve1"), "pve1 · 셸");
         var expected = Math.Round(plain * TextScale.Current);
@@ -977,6 +977,7 @@ public static partial class TerminalChecks
             big == expected && big > plain && Terminal.TerminalFontSize == big && Terminal.Buffer.Columns == columns && resized.All(l => l.Contains($" {columns} ")));
 
         // 직접 고른 크기는 기억하고, Ctrl+0 이면 다시 화면에 맞춘다
+        var small = TerminalView.DefaultFontSize;
         Key(Avalonia.Input.Key.D0, RawInputModifiers.Control);
         Key(Avalonia.Input.Key.OemPlus, RawInputModifiers.Control);
         _c.Pump(900);

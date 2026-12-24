@@ -14,7 +14,8 @@ internal static class BackupCoverage
         new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Format = SearchTab.TypeName, Mobile = MobileColumn.Summary }
     ];
 
-    public static async Task<TableBanner?> BannerAsync(ProxmoxApiClient api, bool canEdit)
+    /// <param name="lacking">작업에 넣는 데 모자란 권한 — 목록은 없어도 본다.</param>
+    public static async Task<TableBanner?> BannerAsync(ProxmoxApiClient api, string? lacking)
     {
         var guests = await api.Jobs.NotBackedUpAsync();
         if (guests.Count == 0) return null;
@@ -25,19 +26,15 @@ internal static class BackupCoverage
             LabelKey = "Dc2_ShowList", IconKey = "IconList",
             Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("DcBackup_NotBackedUp"),
                 new TableSpec(() => api.Jobs.NotBackedUpAsync(), Columns, "DcBackup_NotBackedUpHint",
-                    canEdit ? [AddToJob(api, row => [row!["vmid"]], needsSelection: true)] : null)))
+                    [AddToJob(row => [row!["vmid"]], needsSelection: true)])))
         };
         return new TableBanner(UiText.T("Dc2_NotBackedUp", guests.Count, names), false,
-            canEdit ? [show, AddToJob(api, _ => guests.Select(g => g["vmid"]).ToList(), needsSelection: false)] : [show]);
-    }
+            show, AddToJob(_ => guests.Select(g => g["vmid"]).ToList(), needsSelection: false));
 
-    private static TableAction AddToJob(ProxmoxApiClient api,
-        Func<IReadOnlyDictionary<string, string>?, IReadOnlyList<string>> guests, bool needsSelection)
-    {
-        return new TableAction
+        TableAction AddToJob(Func<IReadOnlyDictionary<string, string>?, IReadOnlyList<string>> picked, bool needsSelection) => new()
         {
-            LabelKey = "Dc2_AddToJob", IconKey = "IconPlus", NeedsSelection = needsSelection,
-            Run = (row, owner) => AddAsync(api, guests(row), owner)
+            LabelKey = "Dc2_AddToJob", IconKey = "IconPlus", NeedsSelection = needsSelection, Lacks = _ => lacking,
+            Run = (row, owner) => AddAsync(api, picked(row), owner)
         };
     }
 

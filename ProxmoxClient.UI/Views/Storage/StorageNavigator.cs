@@ -28,8 +28,7 @@ public static class StorageNavigator
     /// <summary>탭 목록 — 저장소 창과 검증용 미리보기가 같이 쓴다.</summary>
     internal static List<NavTab> Tabs(ServerSession session, PveStorage storage, string content)
     {
-        var (canAllocate, canBackup) = (session.Permissions.CanAllocate, session.Permissions.CanBackup);
-        var restore = canAllocate || canBackup ? Guest.Tabs.BackupRestore.Action(session.Api, _ => storage.Node, canAllocate) : null;
+        var restore = Guest.Tabs.BackupRestore.Action(session.Api, _ => storage.Node, session.Permissions);
         return StorageTabs.Tabs(session.Api, storage.Node, storage.Storage, content, session.Permissions,
                 storage.PluginType is { Length: > 0 } type ? type : null, restore,
                 guest => ResourceOpener.Open(session, guest, "hardware"))

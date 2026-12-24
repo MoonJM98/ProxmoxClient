@@ -3,11 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
-using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;

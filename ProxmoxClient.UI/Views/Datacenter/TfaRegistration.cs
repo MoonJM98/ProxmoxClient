@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -52,14 +53,14 @@ internal static class TfaRegistration
             new FormField { Key = "description", LabelKey = "Table_Description", Initial = "YubiKey" },
             new FormField { Key = "value", LabelKey = "DcTfa_YubicoOtp", Required = true, Trim = true,
                 Hint = Loc.T("DcTfa_YubicoHint") },
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
+            ..AccountActions.PasswordField(api)
         ], async values =>
         {
             var form = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["type"] = "yubico", ["value"] = values["value"], ["description"] = values["description"]
             };
-            if (values["password"].Length > 0) form["password"] = values["password"];
+            if (values.TryGetValue("password", out var password)) form["password"] = password;
             await api.Tfa.AddAsync(values["userid"], form);
             return string.Empty;
         }, "DcTfa_Added", validate: values => values["value"].Length >= 32 ? null : Loc.T("DcTfa_YubicoInvalid"));
@@ -72,11 +73,11 @@ internal static class TfaRegistration
         var sent = await FormDialog.SubmitAsync(Loc.T("DcTfa_AddRecovery"),
         [
             await UserFieldAsync(api),
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
+            ..AccountActions.PasswordField(api)
         ], async values =>
         {
             var form = new Dictionary<string, string>(StringComparer.Ordinal) { ["type"] = "recovery" };
-            if (values["password"].Length > 0) form["password"] = values["password"];
+            if (values.TryGetValue("password", out var password)) form["password"] = password;
             created = await api.Tfa.AddAsync(values["userid"], form);
         });
         if (sent is null || created is null) return null;

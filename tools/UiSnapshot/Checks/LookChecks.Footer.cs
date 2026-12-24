@@ -129,10 +129,21 @@ public static partial class LookChecks
             c.Window.GetVisualDescendants().OfType<Border>().Where(b => b.IsEffectivelyVisible && (b.Classes.Contains("notice") || b.Name == "ToastBubble"));
     }
 
-    /// <summary>Enter 는 주 단추, Esc 는 취소 — 감춘 줄이나 덮인 화면의 단추는 누르지 않는다.</summary>
+    /// <summary>Enter 는 주 단추, Esc 는 취소 — 감춘 줄이나 덮인 화면의 단추는 누르지 않는다. 휴대폰의 설정은 check:access 가 본다.</summary>
     private static async Task FooterKeysAsync(CheckContext c, Page? home)
     {
-        if (!c.Desktop) return;
+        if (!c.Desktop)
+        {
+            // 화면 키보드의 [완료]도 Enter 로 들어온다
+            await PushAsync(c, new CloneWindow(c.Session.Api, Guest(c, 100)));
+            c.Pump(600);
+            ClearRequests(c);
+            Type(c, Field(c, "CloneWindow_03"), "150");
+            Press(PhysicalKey.Enter);
+            c.Check("휴대폰에서 적다가 누른 Enter", "복제를 시작하지 않음", $"물음 {AppServices.Dialogs.IsDialogOpen} · 보낸 것 {Requests(c).Count}", !AppServices.Dialogs.IsDialogOpen && Requests(c).Count == 0);
+            await HomeAsync(c, home);
+            return;
+        }
 
         // 설정 — 취소하면 그대로, 저장하면 새 값
         var seen = new List<string>();
@@ -153,6 +164,8 @@ public static partial class LookChecks
         await PushAsync(c, new AppSettingsPage(new AppSettings()));
         c.Pump(400);
         Click(c, "Settings_Sftp");
+        c.Pump(400);
+        Click(c, "Sftp_Add");
         c.Pump(400);
         Visible<TextBox>(c).First(box => box.IsEffectivelyEnabled).Focus();
         Press(PhysicalKey.Enter);

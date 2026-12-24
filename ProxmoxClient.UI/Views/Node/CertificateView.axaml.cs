@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using ProxmoxClient.Presentation.Node;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;

@@ -3,8 +3,6 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest;
-using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;

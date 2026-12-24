@@ -13,7 +13,7 @@ internal static class CephTabs
         return new SubTabsSpec(new List<SubTabSpec>
         {
             new("DcHa_Status", () => new CephStatusSpec(() => Guard(() => api.Ceph.StatusJsonAsync(node)), "CephTab_StatusHint")
-                { LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(), CheckActions = canEdit ? CephMaintenance.CheckActions(api) : [] }),
+                { LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(), CheckActions = CephMaintenance.CheckActions(api).NeedingModify(canEdit) }),
             new("CephTab_Osd", () => CephOsds.Create(api, node, canEdit)),
             new("CephTab_Pools", () => CephPools.Create(api, node, canEdit)),
             new("CephTab_Monitors", () => CephManage.Service(api, node, "mon", "CephTab_MonitorsHint", canEdit)),
@@ -27,9 +27,9 @@ internal static class CephTabs
             new("CephFlags_Tab", () => CephExtras.Flags(api, node, canEdit)),
             CephMaintenance.MutesTab(api, canEdit),
             new("CephTab_Config", () => new TextSpec(async () => (await Guard(() => api.Ceph.ConfigTextAsync(node)),
-                string.Empty), null, "CephTab_ConfigHint") { TopAligned = true }),
+                string.Empty), null, "CephTab_ConfigHint")),
             new("CephTab_Crush", () => new TextSpec(async () => (await Guard(() => api.Ceph.CrushMapAsync(node)),
-                string.Empty), null, "CephTab_CrushHint") { TopAligned = true }),
+                string.Empty), null, "CephTab_CrushHint")),
             new("CephTab_ConfigDb", () => new TableSpec(() => Guard(() => api.Ceph.ConfigDbAsync(node)),
                 CephExtras.ConfigDbColumns, "CephTab_ConfigDbHint"),
                 api.Ceph.Feature(nameof(CephApi.ConfigDbAsync)))

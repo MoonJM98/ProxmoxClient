@@ -8,8 +8,6 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
-using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Files;

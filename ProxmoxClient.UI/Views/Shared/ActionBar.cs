@@ -96,6 +96,7 @@ public static class ActionBar
     private static Button CreateButton(TableAction action, Control host, TextBlock status)
     {
         var button = IconButton(Loc.T(action.LabelKey), action.IconKey, host, action.IconOnly, keepLabel: action.IsDanger);
+        button.DisableWithout(action.Lacks?.Invoke(null));
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;

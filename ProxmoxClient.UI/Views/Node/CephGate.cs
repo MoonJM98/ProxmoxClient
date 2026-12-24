@@ -101,7 +101,7 @@ internal static class CephGate
     private static Border Notice(string textKey, string buttonKey, string icon, Func<Task> run, Func<Task> done)
     {
         var button = new Button { Content = Loc.T(buttonKey), HorizontalAlignment = HorizontalAlignment.Center, Classes = { "AccentButton" } };
-        IconAssist.SetIcon(button, NodeUi.Icon(icon));
+        IconAssist.SetIcon(button, RowDetailSheet.Icon(icon));
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false; // 첫 모니터를 만드는 동안 다시 누르지 않게

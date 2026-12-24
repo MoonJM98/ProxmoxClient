@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.UI.Views.Create;

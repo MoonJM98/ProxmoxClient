@@ -31,4 +31,13 @@ public sealed class SdnFormTests
         var values = new Dictionary<string, string> { ["subnet"] = "10.0.0.0/24", ["dhcp-ranges"] = ranges };
         Assert.Equal(valid, SdnActions.ValidateSubnet(values) is null);
     }
+
+    [Theory]
+    [InlineData("ospf", true)] // IPv4 만 다룬다
+    [InlineData("openfabric", false)] // IPv4·IPv6 가운데 하나면 된다
+    public void OspfFabricNeedsAnIpv4Prefix(string protocol, bool required)
+    {
+        var fields = SdnFabrics.FabricFields(protocol, new Dictionary<string, string>());
+        Assert.Equal(required, fields.Single(field => field.Key == "ip_prefix").Required);
+    }
 }

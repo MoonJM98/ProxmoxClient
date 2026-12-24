@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -41,31 +42,37 @@ internal static partial class RealmSyncJobs
     ];
 
     /// <summary>인증 영역 화면 — 영역 목록과 동기화 작업(8.0+, 낮은 서버엔 탭이 없다)을 하위 탭으로 나눈다.</summary>
-    public static SubTabsSpec View(ProxmoxApiClient api, bool canEdit, Func<ViewSpec> realms)
+    public static SubTabsSpec View(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new SubTabsSpec(new List<SubTabSpec>
         {
-            new("DcTab_Realms", realms),
+            new("DcTab_Realms", () => DatacenterTables.Realms(api, permissions)),
             new("DcRealmJob_Tab", () => new TableSpec(
                     async () => (await api.Realms.ListSyncJobsAsync()).Select(DatacenterTables.WithNextRun).ToList(), Columns,
-                    "DcRealmJob_Hint", canEdit ? Actions(api) : null),
+                    "DcRealmJob_Hint", Actions(api, permissions)),
                 api.Realms.Feature(nameof(RealmsApi.ListSyncJobsAsync)))
         });
     }
 
-    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)
+    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var lacking = permissions.MissingForUsers;
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
+            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!["id"], owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "DcBackup_RunNow", IconKey = "IconPlay", NeedsSelection = true, Lacks = _ => lacking,
+                Run = async (row, owner) => await RealmActions.SyncAsync(api, row!["realm"], owner, await api.Realms.GetSyncJobAsync(row["id"]))
+            },
+            new TableAction // 지우는 것만 서버가 시스템 권한으로 본다
+            {
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => permissions.Missing("Sys.Modify"),
                 Confirm = row => UiText.T("DcRealmJob_DeleteConfirm", row!["id"]),
                 Run = async (row, _) =>
                 {

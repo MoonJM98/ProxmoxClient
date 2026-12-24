@@ -13,9 +13,9 @@ internal sealed class WpfAppParts : IAppParts
 
     public IGuestSecretStore GuestSecrets { get; } = new SecretStore();
 
-    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit)
+    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking)
     {
-        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, canEdit));
+        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, lacking is null));
     }
 
     public IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node)

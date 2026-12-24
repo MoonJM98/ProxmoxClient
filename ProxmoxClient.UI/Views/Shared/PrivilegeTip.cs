@@ -1,4 +1,6 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 
@@ -13,13 +15,16 @@ internal static class PrivilegeTip
         if (lacking is null) return;
 
         control.IsEnabled = false;
+        var name = AutomationProperties.GetName(control);
         ToolTip.SetTip(control, L.T("Rs_NeedsPrivilege", lacking));
+        AutomationProperties.SetName(control, name); // 낭독기가 읽는 이름은 툴팁을 따라간다 — 까닭이 이름을 대신하지 않게
         ToolTip.SetShowOnDisabled(control, true);
     }
 
     /// <summary>손가락으로는 꺼진 단추의 툴팁을 볼 수 없는 화면에 두는 글.</summary>
     public static TextBlock Line(string lacking) => new()
     {
-        Text = L.T("Rs_NeedsPrivilege", lacking), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None
+        Text = L.T("Rs_NeedsPrivilege", lacking), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None,
+        VerticalAlignment = VerticalAlignment.Center // 단추와 한 줄에 둘 때
     };
 }

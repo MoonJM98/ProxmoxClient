@@ -50,6 +50,8 @@ public static partial class NodeChecks
         c.Check("시스템 보고서 실패", "상태를 새로 읽어도 까닭이 남음", string.Join(" ", TextBlocks(c).Select(t => t.Text).Where(t => t?.Contains("timeout") == true)),
             !StatusLines(c).Contains(L.T("Nh_IoWait")) && Shows(c, "got timeout"));
         c.Fake("old_node_status=0");
+        HardwareChecks.Tick(c);
+        c.Check("앱으로 돌아오면", "요약을 바로 다시 읽음", StatusLines(c), StatusLines(c).Contains(L.T("Nh_IoWait")));
 
         var summary = c.Nav.CurrentPage;
         Click(c, "NodeReport_Action");

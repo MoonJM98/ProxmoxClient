@@ -21,7 +21,7 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
   <data name="Sec_FwOffDatacenter" xml:space="preserve"><value>Turn off the datacenter firewall? The rules of every node and guest will no longer apply.</value></data>
   <data name="Sec_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="Sec_SyncConfirm" xml:space="preserve"><value>Synchronize the realm {0}?</value></data>
-  <data name="Sec_ExpiresNow" xml:space="preserve"><value>expires now: {0}</value></data>
+  <data name="Sec_ExpiresNow" xml:space="preserve"><value>current expiry: {0}</value></data>
   <data name="Sec_SdnFrr" xml:space="preserve"><value>FRR configuration</value></data>
   <data name="Sec_SdnInterfaces" xml:space="preserve"><value>Network configuration</value></data>
   <data name="Sec_SdnNoChange" xml:space="preserve"><value>No changes</value></data>
@@ -120,4 +120,8 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
     <value>Fabric</value>
   </data>
   <data name="Sec_FullUserId" xml:space="preserve"><value>Signs in as {0}</value></data>
+  <data name="Sec_Audiences" xml:space="preserve"><value>Also accepted audiences</value></data>
+  <data name="Sec_AudiencesHint" xml:space="preserve"><value>Accepted in addition to the client ID. Separate several with commas.</value></data>
+  <data name="Sec_QueryUserInfo" xml:space="preserve"><value>Also read user details from the userinfo endpoint</value></data>
+  <data name="Sec_QueryUserInfoHint" xml:space="preserve"><value>Turn off for providers without that endpoint, such as ADFS.</value></data>
 </root>

@@ -169,8 +169,9 @@
                         <ColumnDefinition Width="*" MinWidth="{DynamicResource Size280}" MaxWidth="{DynamicResource Size340}" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ScrollViewer Margin="0,0,20,0" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Spacing="7">
+                    <ScrollViewer Margin="0,0,4,0" VerticalScrollBarVisibility="Auto">
+                        <!-- 오른쪽은 스크롤 막대의 자리 — 단추를 덮지 않게 -->
+                        <StackPanel Spacing="7" Margin="0,0,16,0">
                             <StackPanel.Styles>
                                 <!-- 이름 칸 -->
                                 <Style Selector="Grid > TextBlock.dim">
@@ -223,12 +224,19 @@
                     </ScrollViewer>
 
                     <Grid Grid.Column="1" x:Name="GraphArea" RowDefinitions="Auto,*">
-                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                            <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
-                                     DisplayMemberBinding="{Binding Label}"
-                                     SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
-                            <TextBlock x:Name="GraphTitle" Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
+                        <c:FitPanel Grid.Row="0" Margin="0,0,0,4">
+                            <c:FitPanel.Styles>
+                                <Style Selector="c|FitPanel.cramped TextBlock#GraphTitle">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                            </c:FitPanel.Styles>
+                            <DockPanel>
+                                <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
+                                         DisplayMemberBinding="{Binding Label}"
+                                         SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
+                                <TextBlock x:Name="GraphTitle" Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </c:FitPanel>
                         <!-- 높으면 그래프도 높이를 채우고, 낮으면 굴려서 본다 -->
                         <ScrollViewer x:Name="GraphScroll" Grid.Row="1">
                             <c:UsageGraphs History="{Binding GuestUsage}" MinGraphWidth="190"

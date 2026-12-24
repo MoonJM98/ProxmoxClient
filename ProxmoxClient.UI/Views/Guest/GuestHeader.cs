@@ -6,7 +6,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -120,7 +119,7 @@ public sealed class GuestHeader : UserControl
         _buttons.Children.Clear();
         foreach (var action in Main.Where(a => GuestPower.CanRun(_session, _guest, a, running)))
             _buttons.Children.Add(PowerButton(action));
-        if (_session.Permissions.CanConsole && !_guest.IsTemplate) _buttons.Children.Add(ConsoleButton());
+        if (GuestTasks.CanOpenConsole(_session, _guest)) _buttons.Children.Add(ConsoleButton());
         var more = More.Where(a => GuestPower.CanRun(_session, _guest, a, running)).ToList();
         if (more.Count == 1) _buttons.Children.Add(PowerButton(more[0]));
         else if (more.Count > 1) _buttons.Children.Add(MoreButton(more));

@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -85,33 +84,20 @@ public sealed partial class ClusterViewModel
         ApplyTasks();
     }
 
-    /// <summary>서버의 최근 작업 + 이 앱이 방금 시작한 작업(서버 목록에는 몇 초 늦게 나온다), 새 것이 위.</summary>
-    private List<PveTask> AllTasks()
-    {
-        return [.. Session.Tasks.Items.Concat(_serverTasks).DistinctBy(t => t.Upid).OrderByDescending(t => t.StartTimeUtc)];
-    }
-
     private void ApplyTasks()
     {
-        var all = AllTasks();
+        var all = Session.Tasks.Merge(_serverTasks);
         var shown = all.Where(t => TaskFilter switch
         {
-            TaskFilter.Running => IsWork(t),
+            TaskFilter.Running => TaskTypes.IsWork(t),
             TaskFilter.Failed => StatusNames.TaskLevel(t.Status) == StatusLevel.Error,
             _ => true
         }).ToList();
         CollectionSync.Sync(Tasks, shown.Take(_taskLimit).ToList(), t => t.Upid, (current, incoming) => current.CopyFrom(incoming));
         Now = DateTime.UtcNow;
-        RunningTaskCount = all.Count(IsWork);
+        RunningTaskCount = all.Count(TaskTypes.IsWork);
         HasMoreTasks = shown.Count > _taskLimit;
         IsTaskListEmpty = IsLoaded && shown.Count == 0 && !HasTasksError;
-    }
-
-    /// <summary>열려 있는 콘솔도 서버에는 진행 중인 작업으로 나온다 — 기다릴 일이 아니므로 뺀다.</summary>
-    private static bool IsWork(PveTask task)
-    {
-        return task.IsRunning && !task.Type.StartsWith("vnc", StringComparison.Ordinal)
-                              && !task.Type.StartsWith("spice", StringComparison.Ordinal);
     }
 
     [RelayCommand]
@@ -187,7 +173,7 @@ public sealed partial class ClusterViewModel
     /// <summary>다른 곳(웹 화면·예약 백업)에서 시작한 게스트 작업도 그 줄에 보인다.</summary>
     private void MarkRunning()
     {
-        var running = AllTasks().Where(t => t.IsRunning && IsGuestTask(t)).DistinctBy(t => t.Id).ToDictionary(t => t.Id);
+        var running = Session.Tasks.Merge(_serverTasks).Where(t => t.IsRunning && IsGuestTask(t)).DistinctBy(t => t.Id).ToDictionary(t => t.Id);
         foreach (var guest in _allGuests)
         {
             // 이 앱이 시작한 작업은 OnTaskChanged 가 붙이고 뗀다(번호가 없으면 서버의 답을 기다리는 중)

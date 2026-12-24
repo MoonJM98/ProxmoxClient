@@ -1,4 +1,6 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -26,7 +28,8 @@ internal static partial class DatacenterTables
             new() { Key = "_name", HeaderKey = "Table_Name", Width = 110, Mobile = MobileColumn.Title },
             new() { Key = "_state", HeaderKey = "Table_State", Width = 90, Mobile = MobileColumn.Status },
             new() { Key = "node", HeaderKey = "Table_Node", Width = 60, Mobile = MobileColumn.Summary },
-            new() { Key = "request_state", HeaderKey = "DcHa_Requested", Width = 70, Format = HaActions.RequestName },
+            new() { Key = "request_state", HeaderKey = "DcHa_Requested", Width = 70, Format = HaActions.RequestName,
+                Blank = _ => HaActions.RequestName("started") },
             new() { Key = "max_restart", HeaderKey = "Table_MaxRestart", Width = 60, Blank = _ => "1" },
             new() { Key = "max_relocate", HeaderKey = "Table_MaxRelocate", Width = 60, Blank = _ => "1" },
             rules
@@ -78,16 +81,16 @@ internal static partial class DatacenterTables
         };
     }
 
-    public static TableSpec HaResources(ProxmoxApiClient api, bool canEdit, bool rules)
+    public static TableSpec HaResources(ProxmoxApiClient api, string? lacking, bool rules)
     {
         IReadOnlyList<IReadOnlyDictionary<string, string>> status = [];
         return new TableSpec(async () =>
             {
                 status = await OrEmptyAsync(api.Ha.StatusAsync());
                 return await HaResourcesAsync(api, status);
-            }, HaColumns(api, rules), "DcHa_Hint", canEdit ? HaActions.Resources(api, rules) : null)
+            }, HaColumns(api, rules), "DcHa_Hint", HaActions.Resources(api, rules).Needing(lacking))
         {
-            IsLive = true, Banner = () => Task.FromResult(HaActions.DisarmedBanner(api, canEdit, status))
+            IsLive = true, Banner = () => Task.FromResult(HaActions.DisarmedBanner(api, lacking, status))
         };
     }
 
@@ -130,7 +133,8 @@ internal static partial class DatacenterTables
     }
 
     /// <summary>관리자와 노드의 상태 — 게스트는 리소스 표에 있다.</summary>
-    public static TableSpec HaStatus(ProxmoxApiClient api, bool canEdit, bool canMaintain)
+    /// <param name="lacksMaintain">노드를 유지 보수에 넣고 빼는 데 모자란 권한 — HA 의 다른 일과 다르다.</param>
+    public static TableSpec HaStatus(ProxmoxApiClient api, string? lacking, string? lacksMaintain)
     {
         IReadOnlyList<IReadOnlyDictionary<string, string>> status = [];
         return new TableSpec(async () =>
@@ -143,18 +147,17 @@ internal static partial class DatacenterTables
             }, HaStatusColumns, "DcHa_StatusHint",
             [
                 HaActions.ManagerStatus(api),
-                .. canMaintain ? HaActions.Maintenance(api, () => HaActions.IsDisarmed(HaActions.ArmedState(status))) : [],
-                .. canEdit ? [HaActions.Arm(api), HaActions.Disarm(api)] : (TableAction[])[]
+                .. HaActions.Maintenance(api, () => HaActions.IsDisarmed(HaActions.ArmedState(status))).Needing(lacksMaintain),
+                .. new[] { HaActions.Arm(api), HaActions.Disarm(api) }.Needing(lacking)
             ])
         {
-            IsLive = true, Banner = () => Task.FromResult(HaActions.DisarmedBanner(api, canEdit, status))
+            IsLive = true, Banner = () => Task.FromResult(HaActions.DisarmedBanner(api, lacking, status))
         };
     }
 
     /// <summary>웹 UI 의 HA 화면 — 상태·리소스와, 서버 버전에 따라 규칙(PVE 9) 또는 그룹(PVE 8).</summary>
-    /// <param name="canMaintain">노드를 유지 보수에 넣고 뺄 수 있는지(Sys.Modify) — 나머지는 Sys.Console 이다.</param>
-    public static DeferredSpec Ha(ProxmoxApiClient api, bool canEdit, bool canMaintain = false)
+    public static DeferredSpec Ha(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        return HaActions.View(api, canEdit, canMaintain, HaResources);
+        return HaActions.View(api, permissions, HaResources);
     }
 }

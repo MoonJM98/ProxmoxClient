@@ -33,7 +33,7 @@ public static class StorageChecks
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
                      ("summary", SummaryAsync), ("images", DiskImagesAsync), ("files", FilesAsync), ("url", DownloadUrlAsync),
-                     ("upload", UploadAsync),
+                     ("upload", UploadAsync), ("reader", ReaderAsync),
                      ("edit", EditSettingsAsync), ("types", StorageTypesAsync), ("scan", ScanAsync), ("ceph-safety", CephSafetyAsync),
                      ("ceph-install", CephInstallAsync), ("ceph-setup", CephSetupAsync), ("ceph-status", CephStatusAsync), ("ceph-osd", CephOsdAsync),
                      ("ceph-flags", CephFlagsAsync), ("ceph-restart", CephRestartAsync), ("ceph-pools", CephPoolsAsync),
@@ -235,6 +235,61 @@ public static class StorageChecks
         var sent = Requests(c).Select(Text).FirstOrDefault() ?? "-";
         c.Check("이름:태그 붙여 넣기", "reference=docker.io/library/nginx:1.27", sent, sent.EndsWith("reference=docker.io/library/nginx:1.27", StringComparison.Ordinal));
         c.Pump(1500);
+    }
+
+    /// <summary>
+    ///     권한이 적은 사용자 — 바꾸는 단추는 모자란 권한을 알리며 꺼진다. 서버가 볼 수 없는 것을 말없이 뺀 목록도 '없음'으로 알지 않게 권한을 알린다.
+    /// </summary>
+    private static async Task ReaderAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        c.Fake("node=pve1&storage=files&type=dir&content=iso,snippets", "storage");
+        c.Fake("volid=files:snippets/web-init.yaml&content=snippets&format=snippet&size=812&ctime=1790000000", "volume");
+        await c.Wait(c.Cluster.RefreshAsync(false));
+        await Restore2Checks.UsePrivilegesAsync(c, "Sys.Audit,Datastore.Audit,VM.Audit");
+
+        await OpenAsync("local", "StorageContent_Iso");
+        c.Check("ISO 이미지", "목록은 보이고, 올리기·받기는 모자란 권한을 알리며 꺼짐", $"{NodeChecks.WhyOff(c, "StorageUpload_Button")} · {NodeChecks.WhyOff(c, "StorageDownload_Button")}",
+            HasTextPart(c, ".iso") && NodeChecks.WhyOff(c, "StorageUpload_Button").StartsWith(Needs("Datastore.AllocateTemplate"))
+            && NodeChecks.WhyOff(c, "StorageDownload_Button") == Needs("Datastore.AllocateTemplate, Sys.AccessNetwork"));
+        if (c.Desktop) c.Check("ISO 지우기", "Datastore.Allocate", NodeChecks.WhyOff(c, "Action_Delete"), NodeChecks.WhyOff(c, "Action_Delete") == Needs("Datastore.Allocate"));
+
+        foreach (var (storage, tab, privilege) in new[]
+                 {
+                     ("local-lvm", "StorageContent_Images", "VM.Config.Disk"), ("files", "StorageContent_snippets", "Datastore.Allocate"),
+                     ("local", "GuestTab_Backup", "Datastore.AllocateSpace, VM.Backup")
+                 })
+        {
+            await OpenAsync(storage, tab);
+            c.Check($"볼 수 없는 {L.T(tab)}", "'없음'이 아니라 필요한 권한을 알림", NodeChecks.Notice(c), NodeChecks.Notice(c) == L.T("St_ListNeedsPrivilege", privilege));
+        }
+
+        await Restore2Checks.UsePrivilegesAsync(c, "Sys.Audit,Datastore.Audit,Datastore.AllocateSpace,VM.Audit,VM.Config.Disk");
+        await OpenAsync("local-lvm", "StorageContent_Images");
+        c.Check("디스크를 볼 수 있으면", "안내가 없고, 만들기는 되고 지우기만 꺼짐", $"{NodeChecks.Notice(c)} · {NodeChecks.WhyOff(c, "AllocDisk_Action")}",
+            NodeChecks.Notice(c).Length == 0 && HasTextPart(c, "vm-101-disk-0") && NodeChecks.WhyOff(c, "AllocDisk_Action") == "켜짐"
+            && (!c.Desktop || NodeChecks.WhyOff(c, "Action_Delete") == Needs("Datastore.Allocate")));
+
+        // 저장소 관리자는 모든 백업을 보지만, 되돌리려면 게스트 권한이 있어야 한다
+        await Restore2Checks.UsePrivilegesAsync(c, "Sys.Audit,Datastore.Audit,Datastore.Allocate,VM.Audit");
+        await OpenAsync("local", "GuestTab_Backup");
+        SelectRow(c, "web-01 주간");
+        c.Pump(300);
+        c.Shot("reader-restore");
+        c.Check("저장소 관리자의 [복원]", "모자란 권한을 알리며 꺼짐", $"{NodeChecks.Notice(c)} · {NodeChecks.WhyOff(c, "BackupList_Restore")}",
+            NodeChecks.Notice(c).Length == 0 && NodeChecks.WhyOff(c, "BackupList_Restore") == Needs("VM.Allocate / VM.Backup"));
+        if (!c.Desktop) Dialogs.HandleBack();
+        await Restore2Checks.UsePrivilegesAsync(c, "0");
+
+        async Task OpenAsync(string storage, string tab)
+        {
+            await HomeAsync(c, home);
+            await OpenStorageAsync(c, storage, tab);
+            c.Pump(600);
+            c.Shot($"reader-{storage}-{tab}");
+        }
+
+        static string Needs(string privilege) => NodeChecks.Needs(privilege);
     }
 
     /// <summary>URL 에서 받기 — 조회로 이름·크기·종류를 보고, 웹 페이지·사설 인증서·압축된 ISO 를 가린다.</summary>

@@ -17,6 +17,15 @@ internal static class AccountActions
     /// <summary>로그인한 사용자 — API 토큰으로 접속했으면 그 주인.</summary>
     internal static string User(ProxmoxApiClient api) => Token(api)?.Split('!')[0] ?? api.AuthenticatedUser ?? api.Profile.UserName;
 
+    /// <summary>서버가 본인으로 치는지 — API 토큰으로 접속하면 그 주인도 본인이 아니다.</summary>
+    internal static bool IsSelf(ProxmoxApiClient api, string userId) => Token(api) is null && userId == User(api);
+
+    /// <summary>내 비밀번호를 적는 칸 — 서버는 root@pam 에게는 묻지 않고, 다른 사용자에게는 꼭 받는다.</summary>
+    internal static IReadOnlyList<FormField> PasswordField(ProxmoxApiClient api, string key = "password") => api.IsRoot ? [] :
+    [
+        new FormField { Key = key, LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password, Required = true, Hint = UiText.T("DcUsers_MyPasswordHint", User(api)) }
+    ];
+
     /// <param name="canEditUsers">User.Modify 가 있는지.</param>
     public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, bool canEditUsers)
     {

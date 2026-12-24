@@ -1,4 +1,3 @@
-using System.Net.Http;
 using ProxmoxClient.Core.Api;
 
 namespace ProxmoxClient.Presentation.Guest;

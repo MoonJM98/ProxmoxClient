@@ -2,6 +2,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -30,15 +31,14 @@ internal static class ClusterBulkActions
     private static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, PermissionsInfo permissions, bool ofPool)
     {
         var feature = api.Cluster.Feature(nameof(ClusterApi.BulkGuestAsync));
-        var actions = new List<TableAction>();
-        if (permissions.CanPowerMgmt)
-        {
-            actions.Add(Bulk(api, feature, ofPool, "start", "DcBulk_Start", "IconPlay", g => g.Status == "stopped",
+        TableAction[] power =
+        [
+            Bulk(api, feature, ofPool, "start", "DcBulk_Start", "IconPlay", g => g.Status == "stopped",
             [
                 new FormField { Key = "timeout", LabelKey = "Dc2_StartTimeout", Number = new NumberRange(0),
                     Hint = UiText.T("Dc2_StartTimeoutHint") }
-            ]));
-            actions.Add(Bulk(api, feature, ofPool, "shutdown", "DcBulk_Shutdown", "IconPower", g => g.IsPoweredOn,
+            ]),
+            Bulk(api, feature, ofPool, "shutdown", "DcBulk_Shutdown", "IconPower", g => g.IsPoweredOn,
             [
                 new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Initial = "180",
                     Number = BulkFields.ShutdownTimeout },
@@ -46,16 +46,18 @@ internal static class ClusterBulkActions
                 {
                     Key = "force-stop", LabelKey = "NodePower_ForceStop", Kind = FormFieldKind.Bool, Initial = "1"
                 }
-            ]));
-            actions.Add(Bulk(api, feature, ofPool, "suspend", "DcBulk_Suspend", "IconPause",
+            ]),
+            Bulk(api, feature, ofPool, "suspend", "DcBulk_Suspend", "IconPause",
                 g => g.IsRunning && g.Kind == ResourceKind.Qemu,
             [
                 new FormField { Key = "to-disk", LabelKey = "DcBulk_ToDisk", Kind = FormFieldKind.Bool }
-            ]));
-        }
-
-        if (permissions.CanMigrate) actions.Add(Migrate(api, feature, ofPool));
-        return actions;
+            ])
+        ];
+        return
+        [
+            ..power.Needing(permissions.Missing("VM.PowerMgmt")),
+            Migrate(api, feature, ofPool) with { Lacks = _ => permissions.Missing("VM.Migrate") }
+        ];
     }
 
     /// <summary>일괄 이전 — 목적지 노드에 이미 있는 게스트는 서버가 건너뛴다.</summary>

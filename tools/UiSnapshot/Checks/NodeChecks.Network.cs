@@ -208,8 +208,8 @@ public static partial class NodeChecks
         await HomeAsync(c, home);
         await OpenNodeAsAsync(c, "pve2", "NodeTab_Network", "Sys.Audit");
         c.WaitFor(() => HasText(c, "Nh_NetworkPending"));
-        c.Check("고칠 수 없는 사용자", "내용만 볼 수 있음", string.Join(" · ", Visible<Button>(c).Select(LabelOf).Where(t => t.Length > 0)),
-            HasButton(c, "Nh_NetworkShowChanges") && !HasButton(c, "NodeNetwork_Apply") && !HasButton(c, "NodeNetwork_Revert"));
+        c.Check("고칠 수 없는 사용자", "내용은 볼 수 있고, 적용은 까닭을 알리며 꺼짐", $"내용 {WhyOff(c, "Nh_NetworkShowChanges")} · 적용 {WhyOff(c, "NodeNetwork_Apply")}",
+            WhyOff(c, "Nh_NetworkShowChanges") == "켜짐" && WhyOff(c, "NodeNetwork_Apply") == Needs("Sys.Modify") && WhyOff(c, "NodeNetwork_Revert") == Needs("Sys.Modify"));
 
         static bool Colored(LogLine line, string start, string brush) =>
             line.Text!.StartsWith(start) && ReferenceEquals(line.Foreground, Application.Current!.FindResource(brush));

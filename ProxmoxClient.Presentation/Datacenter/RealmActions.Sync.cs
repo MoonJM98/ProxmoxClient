@@ -108,10 +108,13 @@ internal static partial class RealmActions
     ///     LDAP·AD 동기화 — 처음 값은 영역의 동기화 기본값. [미리 보기]는 바뀔 것을 작업 로그로 보이고, 로그를 닫으면 넣은 값 그대로
     ///     이 창으로 돌아온다. OpenID 는 로그인할 때 만들어지므로 동기화가 없다.
     /// </summary>
-    private static async Task<string?> SyncAsync(ProxmoxApiClient api, string realm, object? owner)
+    /// <param name="job">동기화 작업을 지금 돌리는 것이면 그 설정 — 작업에서 정한 것이 영역의 기본값보다 먼저다.</param>
+    internal static async Task<string?> SyncAsync(ProxmoxApiClient api, string realm, object? owner, IReadOnlyDictionary<string, string>? job = null)
     {
         var defaults = PropertyString.Parse(PropertyString.FromJsonObject(
             Value(await api.Realms.GetAsync(realm), "sync-defaults-options")));
+        foreach (var key in new[] { "scope", "enable-new", "remove-vanished" })
+            if (job is not null && Value(job, key) is { Length: > 0 } value) defaults = defaults.With(key, value);
         IReadOnlyDictionary<string, string>? values = new Dictionary<string, string>
         {
             ["scope"] = defaults.Get("scope", "both"), ["enable-new"] = defaults.Get("enable-new", "1"),

@@ -22,7 +22,7 @@ public static class NodeActions
         if (!node.IsOnline) return permissions.CanSysPowerMgmt ? [Wake(session.Api, node.Node)] : [];
 
         var actions = new List<TableAction>();
-        if (permissions.CanSysConsole && session.Api.AuthTicket is not null) // 콘솔 표에 세션 티켓이 든다 — 토큰 로그인은 열 수 없다
+        if (permissions.CanSysConsole)
             actions.Add(new TableAction
             {
                 LabelKey = "NodeTab_Shell", IconKey = "IconTerminal",

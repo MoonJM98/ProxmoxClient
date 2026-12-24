@@ -23,10 +23,10 @@ internal static class GuestPrivileges
         HardwareItem.Network => has.Missing("VM.Config.Network"),
         HardwareItem.Bios => has.Missing("VM.Config.Options"),
         HardwareItem.Cdrom => has.Missing("VM.Config.CDROM"),
-        HardwareItem.CloudInit => Both(has, "VM.Config.CDROM", "VM.Config.Cloudinit"),
+        HardwareItem.CloudInit => has.MissingOf("VM.Config.CDROM", "VM.Config.Cloudinit"),
         HardwareItem.Disk or HardwareItem.Unused or HardwareItem.Efi or HardwareItem.Tpm or HardwareItem.Virtiofs
             or HardwareItem.RootFs or HardwareItem.MountPoint => has.Missing("VM.Config.Disk"),
-        HardwareItem.VmState => Both(has, "VM.Config.Disk", "VM.PowerMgmt"),
+        HardwareItem.VmState => has.MissingOf("VM.Config.Disk", "VM.PowerMgmt"),
         HardwareItem.Device => has.CanConfigure ? null : "root@pam", // 서버는 root@pam 만 받는다
         _ => has.Missing("VM.Config.HWType")
     };
@@ -38,7 +38,7 @@ internal static class GuestPrivileges
         "boot" or "vmstatestorage" => has.Missing("VM.Config.Disk"),
         "freeze" => has.Missing("VM.PowerMgmt"),
         "features" => has.Missing("VM.Allocate"),
-        "startup" when kind == ResourceKind.Qemu => Both(has, "VM.Config.Options", "Sys.Modify"),
+        "startup" when kind == ResourceKind.Qemu => has.MissingOf("VM.Config.Options", "Sys.Modify"),
         "hostname" => has.Missing("VM.Config.Network"),
         "nameserver" or "searchdomain" when kind == ResourceKind.Lxc => has.Missing("VM.Config.Network"),
         // 옛 서버는 네트워크 권한으로도 받는다
@@ -53,12 +53,13 @@ internal static class GuestPrivileges
 
     /// <summary>게스트의 백업을 보는 데 — 모자라면 서버는 거절하지 않고 백업을 목록에서 뺀다.</summary>
     public static string? LackingBackups(this PermissionsInfo has) =>
-        has.Has("Datastore.Allocate") ? null : Both(has, "Datastore.AllocateSpace", "VM.Backup");
+        has.Has("Datastore.Allocate") ? null : has.MissingOf("Datastore.AllocateSpace", "VM.Backup");
+
+    /// <summary>저장소에서 게스트의 디스크를 보는 데 — 백업처럼 모자라면 목록에서 빠진다.</summary>
+    public static string? LackingDisks(this PermissionsInfo has) =>
+        has.Has("Datastore.Allocate") ? null : has.MissingOf("Datastore.Audit", "VM.Config.Disk");
 
     /// <summary>모두 같은 권한이 필요한 작업들 — 모자라면 까닭과 함께 끈다.</summary>
     public static IReadOnlyList<TableAction> Needing(this IReadOnlyList<TableAction> actions, string? lacking) =>
         lacking is null ? actions : actions.Select(action => action with { Lacks = _ => lacking }).ToList();
-
-    private static string? Both(PermissionsInfo has, string first, string second) =>
-        has.Has(first) ? has.Missing(second) : has.Has(second) ? first : $"{first}, {second}";
 }

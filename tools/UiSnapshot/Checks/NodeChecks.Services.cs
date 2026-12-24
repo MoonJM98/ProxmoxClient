@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -94,7 +93,11 @@ public static partial class NodeChecks
         await HomeAsync(c, home);
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Services", "Sys.Audit");
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "pveproxy"));
-        c.Check("로그 권한이 없는 사용자", "[로그]와 작업이 없음", string.Join("·", ServiceActions(c, "pveproxy")), ServiceActions(c, "pveproxy").Count == 0);
+        c.Check("보기 권한만 있는 사용자", "할 수 있는 작업이 없음", string.Join("·", ServiceActions(c, "pveproxy")), ServiceActions(c, "pveproxy").Count == 0);
+        Choose(c, "pveproxy");
+        c.Shot("services-reader");
+        c.Check("보기 권한만 있는 사용자의 [다시 시작]", "모자란 권한을 알리며 꺼짐", WhyOff(c, "NodeServices_Restart"), WhyOff(c, "NodeServices_Restart") == Needs("Sys.Modify"));
+        if (!c.Desktop) AppServices.Dialogs.HandleBack();
     }
 
     /// <summary>서비스를 고른다 — 안내 글에도 서비스 이름이 있어 똑같은 글자만 찾는다. 휴대폰은 상세 시트가 뜬다.</summary>

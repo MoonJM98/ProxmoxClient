@@ -6,10 +6,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>
-///     데이터센터 접근 제어 화면의 추가/수정/삭제 버튼. 권한 검사는 서버가 다시 하므로
-///     여기서는 권한이 없을 게 뻔한 버튼만 숨긴다.
-/// </summary>
+/// <summary>데이터센터 접근 제어 화면의 추가/수정/삭제 버튼 — 모자란 권한은 표를 만드는 쪽이 붙인다.</summary>
 internal static class AccessActions
 {
     public static IReadOnlyList<TableAction> Groups(ProxmoxApiClient api)
@@ -53,7 +50,7 @@ internal static class AccessActions
             {
                 LabelKey = "DcTab_Permissions", IconKey = "IconLockOpen", NeedsSelection = true,
                 Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T(titleKey, row![nameKey]),
-                    DatacenterTables.AclAt(api, path(row), hintKey, permissions.Has("Permissions.Modify"), hasVlans?.Invoke(row) == true)))
+                    DatacenterTables.AclAt(api, path(row), hintKey, permissions, hasVlans?.Invoke(row) == true)))
             }
         ];
     }

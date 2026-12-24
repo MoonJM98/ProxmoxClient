@@ -3,7 +3,6 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -77,8 +76,7 @@ internal static class TokenActions
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, bool canEdit, string? user = null)
     {
         var me = AccountActions.User(api);
-        var own = api.Profile.AuthMode != AuthMode.ApiToken; // 토큰으로 접속하면 서버가 그 주인으로 치지 않는다
-        string? Needs(string owner) => canEdit || own && owner == me ? null : "User.Modify";
+        string? Needs(string owner) => canEdit || AccountActions.IsSelf(api, owner) ? null : "User.Modify";
         string? Lacks(Row? row) => row is null ? null : Needs(row["userid"]);
 
         return

@@ -1,6 +1,7 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
-using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
@@ -60,18 +61,18 @@ internal static partial class DatacenterTables
         return Create(() => api.Cluster.StatusAsync(), StatusColumns, "DcSummary_Hint");
     }
 
-    public static TableSpec Storage(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Storage(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(async () => (await api.Storage.ListAsync()).Select(WithTarget).ToList(),
-            StorageColumns, "DcStorage_Hint", canEdit ? StorageActions.Actions(api) : null);
+            StorageColumns, "DcStorage_Hint", StorageActions.Actions(api).Needing(permissions.Missing("Datastore.Allocate")));
     }
 
-    public static TableSpec BackupJobs(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec BackupJobs(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).Select(WithNextRun).ToList(),
-            BackupJobColumns, "DcBackup_Hint", canEdit ? ClusterActions.BackupJobs(api) : null)
+            BackupJobColumns, "DcBackup_Hint", ClusterActions.BackupJobs(api, permissions))
         {
-            Banner = () => BackupCoverage.BannerAsync(api, canEdit)
+            Banner = () => BackupCoverage.BannerAsync(api, permissions.Missing("Sys.Modify"))
         };
     }
 
@@ -112,10 +113,11 @@ internal static partial class DatacenterTables
             : job;
     }
 
-    public static TableSpec Replication(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Replication(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(async () => (await api.Jobs.ListReplicationAsync()).Select(WithSchedule).ToList(),
-            ReplicationColumns, "DcReplication_Hint", canEdit ? ClusterActions.Replication(api) : null);
+            ReplicationColumns, "DcReplication_Hint",
+            ClusterActions.Replication(api, lacks: permissions.Missing(api.Jobs.ReplicationPrivilege)));
 
         static IReadOnlyDictionary<string, string> WithSchedule(IReadOnlyDictionary<string, string> job)
         {

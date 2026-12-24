@@ -23,7 +23,6 @@ public partial class GuestDetailPane : UserControl
         Header.SizeChanged += (_, _) => FitHeader();
         Actions.SizeChanged += (_, _) => FitHeader();
         Body.SizeChanged += (_, e) => FitGraph(e.NewSize);
-        GraphArea.SizeChanged += (_, e) => GraphTitle.IsVisible = e.NewSize.Width >= TextScale.Of(250);
         DataContextChanged += (_, _) =>
             ConsoleSplit.Flyout = DataContext is MainViewModel vm ? new ConsoleMenu(vm.Session, () => vm.SelectedGuest) : null;
     }

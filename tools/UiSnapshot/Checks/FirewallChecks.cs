@@ -227,6 +227,7 @@ public static class FirewallChecks
         c.WaitFor(() => HasRow(c, "8006"));
         Open();
         var guest = Items("FirewallWindow_07");
+        var faces = $"게스트 {Has("FwRule_Iface")}";
         Type(c, Field(c, "FirewallWindow_10"), "tcp ip");
         Click(c, "Common_Ok");
         var wrong = string.Join(" ", SheetErrors(c));
@@ -278,12 +279,35 @@ public static class FirewallChecks
         c.WaitFor(() => HasRow(c, "8006"));
         Open();
         var vnet = $"{Items("FirewallWindow_07")} · {Items("FirewallWindow_08")}";
+        faces += $" VNet {Has("FwRule_Iface")}";
         Dialogs.HandleBack();
         await HomeAsync(c, home);
         var (inOut, forwardName) = ($"{L.T("Choice_FwIn")} {L.T("Choice_FwOut")}", L.T("Choice_FwForward"));
         c.Check("쓸 수 있는 방향과 동작", "게스트는 수신·송신, VNet 은 전달만, 전달에는 거부가 없음", $"게스트 {guest} | 노드 {node} | VNet {vnet} · 막음 {refused} · {forward}",
             guest == inOut && node == $"{inOut} {forwardName}" && vnet == $"{forwardName} · {L.T("Choice_FwAccept")} {L.T("Choice_FwDrop")}" &&
             refused && forward.EndsWith("type=forward enable=1 action=DROP"));
+
+        bool CanInsert() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("FwRule_InsertGroup") ||
+            b.Flyout is MenuFlyout menu && menu.Items.OfType<MenuItem>().Any(item => item.Header as string == L.T("FwRule_InsertGroup")));
+
+        await OpenDatacenterAsync(c, "GuestTab_Firewall");
+        c.Pump(500);
+        var datacenter = CanInsert();
+        Click(c, "DcFirewall_Groups");
+        c.WaitFor(() => HasRow(c, "monitoring"));
+        SelectRow(c, "monitoring");
+        Act(c, "DcFirewall_Rules");
+        c.WaitFor(() => HasRow(c, "8006"));
+        c.Shot("fw-group-rules");
+        var group = CanInsert();
+        Open();
+        c.Shot("fw-group-rule-add");
+        faces += $" 보안 그룹 {Has("FwRule_Iface")}";
+        Dialogs.HandleBack();
+        await HomeAsync(c, home);
+        c.Check("여러 곳이 함께 쓰는 규칙", "보안 그룹에는 다른 그룹을 못 넣고, 그룹과 VNet 의 규칙에는 인터페이스 칸이 없다",
+            $"그룹 넣기 데이터센터 {datacenter} 보안 그룹 {group} · 인터페이스 {faces}",
+            datacenter && !group && faces == "게스트 True VNet False 보안 그룹 False");
     }
 
     /// <summary>목록에 없는 지금 값 — 다른 칸만 고쳐도 말없이 바뀌거나 지워지지 않는다.</summary>

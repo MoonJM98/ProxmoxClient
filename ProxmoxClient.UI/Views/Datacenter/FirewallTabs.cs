@@ -133,16 +133,17 @@ internal static class FirewallTabs
     ];
 
     /// <summary>데이터센터 방화벽 — 규칙·보안 그룹·별칭·IP 집합·옵션.</summary>
-    public static SubTabsView Create(ProxmoxApiClient api, bool canEdit)
+    /// <param name="lacking">바꾸는 데 모자란 권한 — 있으면 단추를 까닭과 함께 끈다(아래 화면들도 같다).</param>
+    public static SubTabsView Create(ProxmoxApiClient api, string? lacking)
     {
         return new SubTabsView(
         [
-            ("DcFirewall_Rules", () => new FirewallTab(api, FirewallScope.Cluster, canEdit)),
+            ("DcFirewall_Rules", () => new FirewallTab(api, FirewallScope.Cluster, lacking: lacking)),
             ("DcFirewall_Groups", () => new TableTab(() => api.Firewall.ListGroupsAsync(), GroupColumns,
-                "DcFirewall_GroupsHint", GroupActions(api, canEdit))),
-            ("DcFirewall_Aliases", () => Aliases(api, FirewallScope.Cluster, canEdit)),
-            ("DcFirewall_IpSets", () => IpSets(api, FirewallScope.Cluster, canEdit)),
-            ("GuestTab_Options", () => Options(api, FirewallScope.Cluster, ClusterOptions, canEdit))
+                "DcFirewall_GroupsHint", GroupActions(api, lacking))),
+            ("DcFirewall_Aliases", () => Aliases(api, FirewallScope.Cluster, lacking)),
+            ("DcFirewall_IpSets", () => IpSets(api, FirewallScope.Cluster, lacking)),
+            ("GuestTab_Options", () => Options(api, FirewallScope.Cluster, ClusterOptions, lacking))
         ]);
     }
 
@@ -161,24 +162,24 @@ internal static class FirewallTabs
     ];
 
     /// <summary>SDN VNet 방화벽(8.3+) — 이 VNet 을 지나는(전달) 트래픽의 규칙과 옵션.</summary>
-    public static SubTabsView ForVnet(ProxmoxApiClient api, string vnet, bool canEdit)
+    public static SubTabsView ForVnet(ProxmoxApiClient api, string vnet, string? lacking)
     {
         var scope = FirewallScope.ForVnet(vnet);
         return new SubTabsView(
         [
-            ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
-            ("GuestTab_Options", () => Options(api, scope, VnetOptions, canEdit))
+            ("DcFirewall_Rules", () => new FirewallTab(api, scope, lacking: lacking)),
+            ("GuestTab_Options", () => Options(api, scope, VnetOptions, lacking))
         ]);
     }
 
     /// <summary>노드 방화벽 — 규칙·옵션(로그 수준·보호 기능)·로그. 별칭·IP 집합은 데이터센터 것을 쓴다.</summary>
-    public static SubTabsView ForNode(ProxmoxApiClient api, string node, bool canEdit, bool canReadLog)
+    public static SubTabsView ForNode(ProxmoxApiClient api, string node, string? lacking, bool canReadLog)
     {
         var scope = FirewallScope.ForNode(node);
         return new SubTabsView(
         [
-            ("DcFirewall_Rules", () => new FirewallTab(api, scope, canEdit)),
-            ("GuestTab_Options", () => Options(api, scope, NodeOptions, canEdit)),
+            ("DcFirewall_Rules", () => new FirewallTab(api, scope, lacking: lacking)),
+            ("GuestTab_Options", () => Options(api, scope, NodeOptions, lacking)),
             .. Log(api, scope, canReadLog)
         ]);
     }
@@ -189,45 +190,42 @@ internal static class FirewallTabs
     }
 
     /// <summary>게스트 방화벽 — 규칙·별칭·IP 집합·옵션(정책·MAC/IP 필터)·로그.</summary>
-    /// <param name="lacking">바꾸는 데 모자란 권한 — 있으면 단추를 까닭과 함께 끈다.</param>
     public static SubTabsView ForGuest(ProxmoxApiClient api, PveResource guest, string? lacking, bool canReadLog)
     {
         var scope = FirewallScope.ForGuest(guest);
         return new SubTabsView(
         [
             ("DcFirewall_Rules", () => new FirewallTab(api, scope, true, guest, lacking)),
-            ("DcFirewall_Aliases", () => Aliases(api, scope, true, lacking)),
-            ("DcFirewall_IpSets", () => IpSets(api, scope, true, lacking)),
-            ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions, true, lacking)),
+            ("DcFirewall_Aliases", () => Aliases(api, scope, lacking)),
+            ("DcFirewall_IpSets", () => IpSets(api, scope, lacking)),
+            ("GuestTab_Options", () => Options(api, scope, GuestFirewallOptions, lacking)),
             .. Log(api, scope, canReadLog)
         ]);
     }
 
-    private static TableTab Aliases(ProxmoxApiClient api, FirewallScope scope, bool canEdit, string? lacking = null)
+    private static TableTab Aliases(ProxmoxApiClient api, FirewallScope scope, string? lacking)
     {
         return new TableTab(() => api.Firewall.ListAliasesAsync(scope), AliasColumns, "DcFirewall_AliasesHint",
-            canEdit ? AliasActions(api, scope).Needing(lacking) : null);
+            AliasActions(api, scope).Needing(lacking));
     }
 
-    private static TableTab IpSets(ProxmoxApiClient api, FirewallScope scope, bool canEdit, string? lacking = null)
+    private static TableTab IpSets(ProxmoxApiClient api, FirewallScope scope, string? lacking)
     {
         // 주소 목록은 '항목' 버튼 대신 집합을 두 번 눌러 연다
         return new TableTab(() => api.Firewall.ListIpSetsAsync(scope), IpSetColumns, "DcFirewall_IpSetsHint",
-            IpSetActions(api, scope, canEdit).Needing(lacking),
-            open: (row, owner) => ShowIpSetEntries(api, scope, canEdit, lacking, row["name"], owner));
+            IpSetActions(api, scope).Needing(lacking),
+            open: (row, owner) => ShowIpSetEntries(api, scope, lacking, row["name"], owner));
     }
 
     /// <summary>
     ///     옵션 — 서버가 모르는 옵션(예: 8.3 전의 policy_forward)은 목록에 두지 않는다. 한 줄을 눌러 그 옵션만 고친다.
     ///     (WPF 는 게스트 옵션 화면 OptionsTab 을 쓰지만, 그 화면은 아직 옮기지 않아 여기서는 최소 형태로 둔다.)
     /// </summary>
-    private static TableTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options, bool canEdit,
-        string? lacking = null)
+    private static TableTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options, string? lacking)
     {
         var target = api.Firewall.Feature(nameof(FirewallApi.UpdateOptionsAsync));
         var shown = options.Where(o => target?.Accepts(o.Key) ?? true).ToList();
         return new TableTab(() => OptionRowsAsync(api, scope, shown), OptionColumns, "DcFirewall_OptionsHint",
-            !canEdit ? null :
             [
                 new TableAction
                 {
@@ -298,23 +296,20 @@ internal static class FirewallTabs
             titleIsKey: false, target: target);
     }
 
-    private static IReadOnlyList<TableAction> GroupActions(ProxmoxApiClient api, bool canEdit)
+    private static IReadOnlyList<TableAction> GroupActions(ProxmoxApiClient api, string? lacking)
     {
-        var rules = new TableAction
-        {
-            LabelKey = "DcFirewall_Rules", IconKey = "IconList", NeedsSelection = true,
-            Run = (row, owner) => Task.FromResult(TableWindow.ShowModal(owner,
-                Loc.T("DcFirewall_GroupRulesTitle", row!["group"]),
-                new FirewallTab(api, FirewallScope.ForSecurityGroup(row["group"]), canEdit)))
-        };
-        if (!canEdit) return [rules];
-
         return
         [
-            rules,
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
+                LabelKey = "DcFirewall_Rules", IconKey = "IconList", NeedsSelection = true,
+                Run = (row, owner) => Task.FromResult(TableWindow.ShowModal(owner,
+                    Loc.T("DcFirewall_GroupRulesTitle", row!["group"]),
+                    new FirewallTab(api, FirewallScope.ForSecurityGroup(row["group"]), lacking: lacking)))
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking,
                 Run = (_, owner) => SubmitAsync(owner, "DcFirewall_AddGroup",
                 [
                     new FormField { Key = "group", LabelKey = "Table_Name", Required = true },
@@ -323,14 +318,14 @@ internal static class FirewallTabs
             },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => SubmitAsync(owner, Loc.T("DcFirewall_EditGroup", row!["group"]),
                     RenameFields("group", row["group"], Value(row, "comment")),
                     values => api.Firewall.SaveGroupAsync(RenameForm("group", row["group"], values), DigestGuard.Of(row)),
                     "DcFirewall_Updated", titleIsKey: false)
             },
             DeleteAction(row => Loc.T("DcFirewall_DeleteConfirm", row["group"]),
-                row => api.Firewall.DeleteGroupAsync(row["group"]), "DcFirewall_Deleted")
+                row => api.Firewall.DeleteGroupAsync(row["group"]), "DcFirewall_Deleted") with { Lacks = _ => lacking }
         ];
     }
 
@@ -377,18 +372,15 @@ internal static class FirewallTabs
     }
 
     /// <summary>IP 집합의 주소 목록 창 — 목록에서 집합을 두 번 누르면 연다(웹 UI 오른쪽 IP/CIDR 표).</summary>
-    private static void ShowIpSetEntries(ProxmoxApiClient api, FirewallScope scope, bool canEdit, string? lacking, string name,
-        object? owner)
+    private static void ShowIpSetEntries(ProxmoxApiClient api, FirewallScope scope, string? lacking, string name, object? owner)
     {
         TableWindow.ShowModal(owner, Loc.T("DcFirewall_EntriesTitle", name),
             new TableTab(() => api.Firewall.ListIpSetEntriesAsync(scope, name), IpSetEntryColumns,
-                "DcFirewall_EntriesHint", canEdit ? IpSetEntryActions(api, scope, name).Needing(lacking) : null));
+                "DcFirewall_EntriesHint", IpSetEntryActions(api, scope, name).Needing(lacking)));
     }
 
-    private static IReadOnlyList<TableAction> IpSetActions(ProxmoxApiClient api, FirewallScope scope, bool canEdit)
+    private static IReadOnlyList<TableAction> IpSetActions(ProxmoxApiClient api, FirewallScope scope)
     {
-        if (!canEdit) return [];
-
         return
         [
             new TableAction

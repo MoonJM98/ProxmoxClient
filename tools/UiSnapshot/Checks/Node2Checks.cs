@@ -18,7 +18,7 @@ using static UiSnapshot.Checks.Screen;
 namespace UiSnapshot.Checks;
 
 /// <summary>
-///     노드 관리에 더한 화면 — ZFS 풀 상세, 파티션, 업데이트 이력, 시간, CephFS 의 MDS, 스니펫, ACME 계정, 열지 못하는 파일.
+///     노드 관리에 더한 화면 — ZFS 풀 상세, 파티션, 업데이트 이력, 시간, CephFS 의 MDS, 스니펫, ACME 계정, 열지 못하는 파일, 권한이 적은 사용자.
 ///     환경 변수 ONLY=zfs 처럼 쉼표로 일부만 돌릴 수 있다.
 /// </summary>
 public static class Node2Checks
@@ -30,7 +30,7 @@ public static class Node2Checks
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
                      ("zfs", ZfsAsync), ("partitions", PartitionsAsync), ("apt", AptAsync), ("time", TimeAsync), ("cephfs", CephFsAsync),
-                     ("snippets", SnippetsAsync), ("acme", AcmeAccountsAsync), ("files", BrokenFilesAsync)
+                     ("snippets", SnippetsAsync), ("acme", AcmeAccountsAsync), ("files", BrokenFilesAsync), ("reader", ReaderAsync), ("root", RootOnlyAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -367,7 +367,8 @@ public static class Node2Checks
 
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Time", "Sys.Audit");
         c.WaitFor(() => Shows(c, "America/New_York"));
-        c.Check("보기 권한만", "시각은 보이고 바꾸는 단추는 없음", "", Shows(c, "UTC-") && !HasButton(c, "Nd_ChangeTimezone"));
+        c.Shot("time-reader");
+        c.Check("보기 권한만", "시각은 보이고, 바꾸는 단추는 까닭을 알리며 꺼짐", WhyOff(c, "Nd_ChangeTimezone"), Shows(c, "UTC-") && WhyOff(c, "Nd_ChangeTimezone") == Needs("Sys.Modify"));
     }
 
     private static (DateTimeOffset Server, DateTimeOffset Device) Clocks(CheckContext c)
@@ -477,7 +478,8 @@ public static class Node2Checks
         await OpenNodeAsAsync(c, "pve1", "DcTab_Ceph", "Sys.Audit");
         OpenCephFs();
         OpenMds();
-        c.Check("보기 권한만", "목록은 보이고 바꾸는 단추는 없다", string.Join(" / ", MdsRows()), MdsRows().Count == 2 && !HasButton(c, "CephTab_CreateMds") && !HasButton(c, "NodeServices_Stop"));
+        c.Check("보기 권한만", "목록은 보이고, 바꾸는 단추는 까닭을 알리며 꺼진다", $"{string.Join(" / ", MdsRows())} · {WhyOff(c, "CephTab_CreateMds")}",
+            MdsRows().Count == 2 && WhyOff(c, "CephTab_CreateMds") == Needs("Sys.Modify"));
 
         void OpenCephFs()
         {
@@ -536,6 +538,68 @@ public static class Node2Checks
             combo.SelectedItem = combo.Items.Cast<string>().First(label => label.StartsWith(node));
             c.Pump(300);
         }
+    }
+
+    // ---------------------------------------------------------------- 권한이 적은 사용자
+
+    /// <summary>바꾸는 단추는 말없이 사라지지 않고, 모자란 권한을 알리며 꺼져 있다.</summary>
+    private static async Task ReaderAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        var misnamed = new List<string>();
+        foreach (var (tab, sub, button) in new (string, string?, string)[]
+                 {
+                     ("NodeTab_Notes", null, "Action_Edit"), ("NodeTab_Network", null, "NodeNetwork_AddBridge"), ("NodeTab_Dns", null, "Action_Edit"),
+                     ("NodeTab_Hosts", null, "Common_Save"), ("NodeTab_Certificates", null, "NodeCert_Upload"),
+                     ("NodeTab_Subscription", null, "NodeSubscription_Upload"), ("NodeTab_Disks", "NodeDisks_TabLvm", "NodeDisks_Create"),
+                     ("DcTab_Ceph", "CephTab_Pools", "Action_Add"), ("DcTab_Ceph", "CephTab_Monitors", "CephTab_CreateMon"),
+                     ("DcTab_Ceph", "CephTab_CephFs", "CephTab_CreateFs"), ("DcTab_Ceph", "CephFlags_Tab", "CephFlags_Change")
+                 })
+        {
+            await OpenNodeAsAsync(c, "pve1", tab, "Sys.Audit");
+            c.Pump(500);
+            if (sub is not null) Click(c, sub);
+            c.Pump(800);
+            c.Shot($"reader-{tab}-{sub}");
+            var name = sub is null ? L.T(tab) : $"{L.T(tab)} · {L.T(sub)}";
+            c.Check(name, $"[{L.T(button)}] 은(는) 모자란 권한을 알리며 꺼짐", WhyOff(c, button), WhyOff(c, button) == Needs("Sys.Modify"));
+            misnamed.AddRange(SpokenAsReason(c).Select(control => $"{name}: {LabelOf(control)}"));
+            await HomeAsync(c, home);
+        }
+
+        c.Check("화면 낭독기", "꺼진 단추도 까닭이 아니라 제 이름으로 읽힘", string.Join(" / ", misnamed), misnamed.Count == 0);
+
+        // 노드 옵션 — 줄을 골라 고친다
+        await OpenNodeAsAsync(c, "pve1", "GuestTab_Options", "Sys.Audit");
+        SelectRow(c, L.T("NodeOptions_WakeOnLan"));
+        c.Pump(500);
+        c.Shot("reader-options");
+        c.Check(L.T("GuestTab_Options"), "[편집] 은 모자란 권한을 알리며 꺼짐", WhyOff(c, "ServerManagerWindow_03"), WhyOff(c, "ServerManagerWindow_03") == Needs("Sys.Modify"));
+        if (!c.Desktop) AppServices.Dialogs.HandleBack();
+        c.Pump(300);
+    }
+
+    /// <summary>서버가 root@pam 에게만 맡기는 일 — 관리자 역할로도 거절되므로 그 이름을 알리며 꺼 둔다.</summary>
+    private static async Task RootOnlyAsync(CheckContext c)
+    {
+        await Guest2Checks.LoginAsAsync(c, "alice@pve");
+        await OpenNodeAsync(c, "pve1", "NodeTab_Disks");
+        SelectRow(c, "/dev/sdb");
+        c.Pump(300);
+        c.Shot("root-disks");
+        c.Check("다른 관리자 — 디스크 지우기", "root@pam 이 필요하다고 알리며 꺼짐", $"{WhyOff(c, "NodeDisks_Wipe")} · GPT {WhyOff(c, "NodeDisks_InitGpt")}",
+            WhyOff(c, "NodeDisks_Wipe") == Needs("root@pam") && WhyOff(c, "NodeDisks_InitGpt") != Needs("root@pam"));
+        if (!c.Desktop) AppServices.Dialogs.HandleBack();
+        c.Pump(300);
+        await BackAsync(c);
+        if (!c.Desktop) await BackAsync(c);
+
+        await OpenNodeAsync(c, "pve1", "DcTab_Ceph");
+        Click(c, "CephTab_Osd");
+        c.Pump(800);
+        c.Shot("root-osd");
+        c.Check("다른 관리자 — OSD 만들기", "root@pam 이 필요하다고 알리며 꺼짐", WhyOff(c, "CephTab_CreateOsd"), WhyOff(c, "CephTab_CreateOsd") == Needs("root@pam"));
+        await Guest2Checks.LoginAsAsync(c, "root@pam");
     }
 
     // ---------------------------------------------------------------- 스니펫

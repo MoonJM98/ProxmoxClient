@@ -18,36 +18,32 @@ internal static partial class PoolActions
     public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, PermissionsInfo permissions,
         Action<IReadOnlyDictionary<string, string>, object?>? open)
     {
-        var canEdit = permissions.Has("Pool.Allocate");
-        var actions = new List<TableAction>();
-        if (canEdit)
-        {
-            actions.Add(new TableAction
+        var lacking = permissions.Missing("Pool.Allocate");
+        return
+        [
+            new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner)
-            });
-            actions.Add(new TableAction
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddAsync(api, owner)
+            },
+            new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => SubmitAsync(owner, UiText.T("DcPools_EditTitle", row!["poolid"]),
                 [
                     new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(row, "comment") }
                 ], values => api.Pools.UpdateAsync(row["poolid"], values), "DcPools_Updated", titleIsKey: false)
-            });
-        }
-
-        actions.Add(new TableAction
-        {
-            LabelKey = "DcPools_Members", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
-            Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
-                UiText.T("DcPools_MembersTitle", row!["poolid"]), PoolMembers.Create(api, row["poolid"], canEdit, open)))
-        });
-        actions.AddRange(AccessActions.AclOf(api, permissions, "Dc2_PoolAclTitle", "Dc2_PoolAclHint", "poolid", row => $"/pool/{row["poolid"]}"));
-        actions.AddRange(ClusterBulkActions.ForPool(api, permissions));
-        if (canEdit)
-            actions.Add(DeleteAction(row => UiText.T("DcPools_DeleteConfirm", row["poolid"]),
-                row => api.Pools.DeleteAsync(row["poolid"]), "DcPools_Deleted"));
-        return actions;
+            },
+            new TableAction
+            {
+                LabelKey = "DcPools_Members", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
+                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
+                    UiText.T("DcPools_MembersTitle", row!["poolid"]), PoolMembers.Create(api, row["poolid"], permissions, open)))
+            },
+            .. AccessActions.AclOf(api, permissions, "Dc2_PoolAclTitle", "Dc2_PoolAclHint", "poolid", row => $"/pool/{row["poolid"]}"),
+            .. ClusterBulkActions.ForPool(api, permissions),
+            DeleteAction(row => UiText.T("DcPools_DeleteConfirm", row["poolid"]),
+                row => api.Pools.DeleteAsync(row["poolid"]), "DcPools_Deleted") with { Lacks = _ => lacking }
+        ];
     }
 
     private static async Task<string?> AddAsync(ProxmoxApiClient api, object? owner)

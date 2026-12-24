@@ -197,8 +197,8 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         var counted = storages.Except(_session.UncountedStorages).Count();
         return
         [
-            new SummaryTile(L.T("Table_Node"), $"{t.NodesOnline} / {t.Nodes}", null, L.T("Status_Online")),
-            new SummaryTile(L.T("Table_Guest"), L.T("Tables_TileRunning", t.Running), null,
+            new SummaryTile(L.T("Tab_Nodes"), $"{t.NodesOnline} / {t.Nodes}", null, L.T("Status_Online")),
+            new SummaryTile(L.T("Tab_Guests"), L.T("Tables_TileRunning", t.Running), null,
                 string.Join("\n", kinds.Where(line => line.Length > 0))),
             new SummaryTile("CPU", Format.Percent(t.CpuPercent), t.CpuPercent, L.T("Tables_TileCores", t.Cores)),
             new SummaryTile(L.T("Common_Memory"), Format.Percent(t.MemPercent), t.MemPercent,

@@ -55,8 +55,10 @@ public static class MainChecks
             Tabs();
             Search();
             Detail(store);
+            await LimitedAsync();
             Menus();
             Power();
+            LostResult();
             Halted();
             Bulk();
             Sort(store);
@@ -208,6 +210,44 @@ public static class MainChecks
             opened == nameof(ConsoleViewModel) && _main.SelectedGuest?.VmId == 100);
     }
 
+    /// <summary>보기 권한만 있는 사용자(이름에 밑줄) — Enter 는 콘솔을 여는 대신 모자란 권한을 알린다.</summary>
+    private static async Task LimitedAsync()
+    {
+        _c.Fake("login_as=svc_admin@pve&privs=VM.Audit");
+        await _c.Wait(_c.Session.Api.LoginAsync());
+        await SecurityChecks.UsePermissionsAsync(_c);
+        ClickRow(100);
+        Dialogs.Toast("-");
+        Press(Key.Enter);
+        _c.WaitFor(() => Dialogs.ToastText != "-" || _c.Nav.CurrentPage?.DataContext != _main, 3000);
+        var opened = _c.Nav.CurrentPage?.DataContext != _main;
+        _c.Check("콘솔 권한이 없으면", "Enter 로도 열리지 않고 모자란 권한을 알림", $"열림 {opened} · {Dialogs.ToastText}",
+            !opened && Dialogs.ToastText == L.T("Rs_NeedsPrivilege", "VM.Console"));
+        if (opened) Back();
+
+        var account = _c.Window.GetVisualDescendants().OfType<AccountButton>().Single();
+        (account.DataContext, account.DataContext) = (null, _main); // 다시 로그인한 것처럼 새로 그린다
+        account.ClearValue(StyledElement.DataContextProperty);
+        Click(account);
+        _c.Shot("main-account-menu");
+        var name = Shown(_c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible));
+        Press(Key.Escape);
+        _c.Check("계정 메뉴의 이름", "밑줄까지 그대로", name, name == "svc_admin@pve");
+
+        _c.Fake("login_as=root@pam&privs=0");
+        await _c.Wait(_c.Session.Api.LoginAsync());
+        await SecurityChecks.UsePermissionsAsync(_c);
+        (account.DataContext, account.DataContext) = (null, _main);
+        account.ClearValue(StyledElement.DataContextProperty);
+    }
+
+    /// <summary>화면에 그려진 글자 — 단축 글자 표시로 먹힌 밑줄은 빠진다.</summary>
+    internal static string Shown(Control control)
+    {
+        return string.Concat(control.GetVisualDescendants().OfType<TextBlock>().SelectMany(t => t.TextLayout.TextLines)
+            .SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())).Trim();
+    }
+
     // ---- 메뉴
 
     private static void Menus()
@@ -303,6 +343,7 @@ public static class MainChecks
             Find<SplitButton>("ShutdownSplit").IsEffectivelyEnabled);
 
         ClickRow(100);
+        _c.Fake("tasks_late=1"); // 강제 정지가 끝나도 서버의 목록에서는 한동안 종료가 도는 중이다
         Click(Find<Button>("StopButton"));
         var asked = Dialogs.Current?.Message ?? "";
         Confirm();
@@ -314,6 +355,13 @@ public static class MainChecks
             $"{_main.SelectedGuest?.Status} · 종료 작업 {aborted} · 남는 알림 {Dialogs.Notices.Count} · {Dialogs.ToastText}",
             asked.Contains(L.T("Power_StopAborts", L.T("GuestPower_Shutdown"))) && _main.SelectedGuest?.Status == "stopped"
             && aborted == "interrupted by signal" && Dialogs.Notices.Count == 0);
+
+        Reload();
+        _c.Fake("tasks_late=0");
+        Reload();
+        _c.Check("서버의 작업 목록이 늦어도", "멈춘 종료가 되살아나지 않고 [시작]을 누를 수 있음",
+            $"{Find<TextBlock>("StateText").Text} · 시작 {_main.PowerCommand.CanExecute(GuestPowerAction.Start)} · 도는 작업 {_c.Session.RecentTasks.RunningCount}",
+            _main.PowerCommand.CanExecute(GuestPowerAction.Start) && !_c.Session.RecentTasks.HasRunning);
 
         // 실패 — 새로 고쳐도 알림이 남아 있다
         _c.Fake("power_ms=300&power_fail=101");
@@ -329,6 +377,26 @@ public static class MainChecks
             notice?.Message.Contains("timeout") == true && Visible("ShutdownSplit") && _main.PowerActivity.Count == 0);
         notice?.CloseCommand.Execute(null);
         _c.Fake("power_fail=");
+    }
+
+    /// <summary>결과를 읽지 못한 작업 — 그 뒤로는 서버의 목록이 아는 대로 보인다.</summary>
+    private static void LostResult()
+    {
+        _c.Fake("task_unreadable=1");
+        var dns = _main.Guests.First(g => g.VmId == 200);
+        using (WriteConfirmation.Begin("test", confirmed: true))
+            Finish(_c.Session.Api.RebootGuestAsync(dns.Node, dns.Kind, dns.VmId));
+        _c.WaitFor(() => Dialogs.Notices.Count > 0);
+        Reload();
+        var running = _main.PowerActivity.GetValueOrDefault(200);
+        foreach (var notice in Dialogs.Notices.ToList()) notice.CloseCommand.Execute(null);
+
+        _c.Fake("task_unreadable=0");
+        var row = _main.Tasks.First(t => t is { Type: "vzreboot", Id: "200" });
+        Finish(_c.Session.Api.GetTaskStatusAsync(row.Upid)); // 가짜 서버는 물어볼 때 작업을 끝낸다
+        Reload();
+        _c.Check("결과를 읽지 못한 작업", "도는 동안은 재부팅 중, 끝나면 완료", $"{running} → {row.Status} · {_main.PowerActivity.GetValueOrDefault(200)}",
+            running == GuestPowerAction.Reboot && row.IsOk && !_main.PowerActivity.ContainsKey(200));
     }
 
     /// <summary>디스크 오류로 멈춘 VM — 꺼진 것으로 보고 [시작]만 내놓지 않는다.</summary>
@@ -601,12 +669,14 @@ public static class MainChecks
         var guest = _main.Guests.First(g => g.VmId == 101);
         using (WriteConfirmation.Begin("test", confirmed: true))
             Finish(_c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId));
-        _c.WaitFor(() => _c.Session.RecentTasks.RunningCount == 1);
+        _c.Fake("running=100&kind=vncproxy", "main2");
+        Reload();
         Click(Chip("TaskStatus_Running"));
         _c.Pump(200);
         _c.Shot("main-tasks-running");
-        _c.Check("진행 중 칩", "도는 작업 하나 · 배지 1", $"{string.Join(",", _main.VisibleTasks.Select(t => t.Type))} · {Find<TextBlock>("TaskBadge").Text}",
+        _c.Check("진행 중 칩", "도는 작업 하나 · 배지 1 — 열어 둔 콘솔은 세지 않음", $"{string.Join(",", _main.VisibleTasks.Select(t => t.Type))} · {Find<TextBlock>("TaskBadge").Text}",
             _main.VisibleTasks.Count == 1 && _main.VisibleTasks[0].Type == "qmreboot" && Find<TextBlock>("TaskBadge").Text == "1");
+        _c.Fake("running=", "main2");
         Press(Key.Escape);
     }
 

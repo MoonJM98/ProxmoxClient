@@ -31,7 +31,7 @@ internal static class CephMaintenance
     public static SubTabSpec MutesTab(ProxmoxApiClient api, bool canEdit)
     {
         return new SubTabSpec("CephMute_Tab", () => new TableSpec(() => CephTabs.Guard(() => api.Ceph.HealthMutesAsync()),
-                MuteColumns, "CephMute_Hint", canEdit ? MuteActions(api) : null),
+                MuteColumns, "CephMute_Hint", MuteActions(api).NeedingModify(canEdit)),
             api.Ceph.Feature(nameof(CephApi.HealthMutesAsync)));
     }
 
@@ -111,11 +111,11 @@ internal static class CephMaintenance
     }
 
     /// <summary>클러스터 전체 데몬 순차 재시작과 릴리스 보기 — 플래그 탭(클러스터 단위)에 둔다.</summary>
-    public static IReadOnlyList<TableAction> ClusterActions(ProxmoxApiClient api, string node)
+    public static IReadOnlyList<TableAction> ClusterActions(ProxmoxApiClient api, string node, bool canEdit)
     {
         return
         [
-            CephRestart.Cluster(api, node),
+            CephRestart.Cluster(api, node).NeedingModify(canEdit),
             new TableAction
             {
                 LabelKey = "CephMeta_Show", IconKey = "IconList",

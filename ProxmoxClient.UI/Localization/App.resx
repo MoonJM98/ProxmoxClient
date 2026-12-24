@@ -6304,7 +6304,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>SdnExtras</comment>
   </data>
   <data name="DcSdn_ExitNodes" xml:space="preserve">
-    <value>출구 노드(쉼표 구분)</value>
+    <value>출구 노드</value>
     <comment>SdnExtras</comment>
   </data>
   <data name="TerminalWindow_CephInstall" xml:space="preserve">
@@ -8419,7 +8419,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
-    <value>지금 로그인한 {0} 의 비밀번호 - root@pam 은 생략 가능</value>
+    <value>지금 로그인한 {0}의 비밀번호</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcUsers_PasswordPveOnly" xml:space="preserve">
@@ -9107,7 +9107,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SdnActions</comment>
   </data>
   <data name="DcSdn_PeersHint" xml:space="preserve">
-    <value>쉼표로 구분한 노드 IP 주소</value>
+    <value>이 터널에 참여하는 노드들의 IP 주소</value>
     <comment>Views/Datacenter/SdnActions</comment>
   </data>
   <data name="DcSdn_ReverseDns" xml:space="preserve">

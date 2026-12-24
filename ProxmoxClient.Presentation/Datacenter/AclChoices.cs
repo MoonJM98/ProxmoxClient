@@ -31,9 +31,9 @@ internal static class AclChoices
         var tokens = await api.Users.ListAllTokensAsync();
         return
         [
-            ..Sorted(users.Select(u => (u["userid"], Describe("DcTab_Users", $"{Value(u, "firstname")} {Value(u, "lastname")}".Trim(), Value(u, "comment"))))),
-            ..Sorted(groups.Select(g => (g["groupid"], Describe("DcTab_Groups", Value(g, "comment"))))),
-            ..Sorted(tokens.Select(t => ($"{t["userid"]}!{t["tokenid"]}", UiText.T("DcTokens_Button"))))
+            ..Sorted(users.Select(u => (u["userid"], Describe("Mb_AclUser", $"{Value(u, "firstname")} {Value(u, "lastname")}".Trim(), Value(u, "comment"))))),
+            ..Sorted(groups.Select(g => (g["groupid"], Describe("Mb_AclGroup", Value(g, "comment"))))),
+            ..Sorted(tokens.Select(t => ($"{t["userid"]}!{t["tokenid"]}", UiText.T("Main_AuthToken"))))
         ];
     }
 

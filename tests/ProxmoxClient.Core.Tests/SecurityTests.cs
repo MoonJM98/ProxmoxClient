@@ -268,7 +268,8 @@ public class SecurityTests
         FormField[] fields =
         [
             Field("zone", "prod"), Field("tag", "100"), Field("alias", "web"), Field("mac", ""),
-            Field("isolate-ports", "0", FormFieldKind.Bool), Field("token", "", FormFieldKind.Password)
+            Field("isolate-ports", "0", FormFieldKind.Bool), Field("token", "", FormFieldKind.Password),
+            Field("fingerprint", "") // 옛 서버에서는 창에 없는 칸
         ];
 
         Assert.Equal(Map("zone=prod", "tag=200", "delete=alias"),
@@ -309,6 +310,30 @@ public class SecurityTests
     public void Realm_mode_reads_the_old_setting(string config, string mode)
     {
         Assert.Equal(mode, RealmActions.Fields("ldap", Map(config.Split(';'))).Single(f => f.Key == "mode").Initial);
+    }
+
+    [Fact]
+    public void Ldap_base_dn_and_user_attribute_can_be_corrected()
+    {
+        var config = Map("server1=a", "base_dn=dc=example,dc=com", "user_attr=uid");
+        var fields = RealmActions.Fields("ldap", config);
+        Assert.Equal(["dc=example,dc=com", "uid"], new[] { "base_dn", "user_attr" }.Select(key => fields.Single(f => f.Key == key && f.Required).Initial));
+        Assert.Equal(Map("base_dn=ou=people,dc=example,dc=com"), RealmChanges("ldap", config, "base_dn=ou=people,dc=example,dc=com"));
+    }
+
+    [Fact]
+    public void Openid_realm_shows_only_what_the_server_takes()
+    {
+        var keys = RealmActions.Fields("openid", null).Select(f => f.Key).ToList();
+        Assert.DoesNotContain(keys, key => key.Contains("tfa")); // 2단계 인증은 로그인해 준 곳이 한다
+        Assert.Contains("tfa-type", RealmActions.Fields("pam", Map()).Select(f => f.Key));
+
+        // userinfo 조회는 정하지 않으면 켜진 것이다
+        var config = Map("issuer-url=https://a", "client-id=b");
+        Assert.Empty(RealmChanges("openid", config));
+        Assert.Equal("1", RealmActions.Fields("openid", config).Single(f => f.Key == "query-userinfo").Initial);
+        Assert.Equal(Map("query-userinfo=0", "audiences=app1,app2"), RealmChanges("openid", config, "query-userinfo=0", "audiences=app1,app2"));
+        Assert.Equal(Map("delete=audiences"), RealmChanges("openid", Map("issuer-url=https://a", "client-id=b", "audiences=app1"), "audiences="));
     }
 
     [Fact]

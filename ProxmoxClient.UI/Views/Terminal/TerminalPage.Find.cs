@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;

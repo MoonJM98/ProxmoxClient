@@ -24,7 +24,7 @@ internal static class NodeTables
         {
             (var interfaces, changes) = await api.Nodes.NetworkAsync(node);
             return interfaces.Select(NetworkInterfaces.ToRow).ToList();
-        }, NetworkInterfaces.Columns, "NodeNetwork_Hint", canEdit ? AppParts.Current.NetworkActions(api, node) : null)
+        }, NetworkInterfaces.Columns, "NodeNetwork_Hint", AppParts.Current.NetworkActions(api, node).NeedingModify(canEdit))
         {
             Banner = () => Task.FromResult(NetworkChanges.Banner(api, node, changes, canEdit))
         };
@@ -44,7 +44,7 @@ internal static class NodeTables
                     return Task.FromResult<string?>(null);
                 }
             });
-        if (canEdit) actions.AddRange(CertificateActions.Actions(api, node));
+        actions.AddRange(CertificateActions.Actions(api, node).NeedingModify(canEdit));
         return new TableSpec(async () => (await api.Nodes.CertificatesAsync(node)).Select(ToRow).ToList(), CertificateColumns,
             "NodeCertificates_Hint", actions);
 

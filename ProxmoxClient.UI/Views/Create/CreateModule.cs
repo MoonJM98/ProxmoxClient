@@ -1,10 +1,6 @@
 using System.Runtime.CompilerServices;
-using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.ViewModels;
-using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Settings;
 
 namespace ProxmoxClient.UI.Views.Create;
@@ -31,6 +27,12 @@ internal static class CreateModule
     /// <summary>[만들기] 메뉴에 둘 것 — 앱 설정은 "관리" 항목이라 뺀다.</summary>
     public static IReadOnlyList<ClusterFeature> Entries => FeatureRegistry.ClusterFeatures
         .Where(f => f.Id != SettingsModule.AppSettingsFeatureId).OrderBy(f => f.Order).ToList();
+
+    /// <summary>만들 권한이 없으면 마법사를 내놓지 않는다.</summary>
+    public static bool CanRun(ServerSession session, ClusterFeature feature)
+    {
+        return session.Permissions.CanAllocate || !Entries.Contains(feature);
+    }
 
     /// <param name="node">먼저 고를 노드 — 꺼져 있거나 null 이면 여유 메모리가 가장 큰 노드.</param>
     public static Task OpenVmAsync(ServerSession session, string? node)

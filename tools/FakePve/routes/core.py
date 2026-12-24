@@ -7,7 +7,7 @@ def permissions(m, query, body):
              'VM.Clone', 'VM.Replicate', 'VM.Snapshot.Rollback', 'VM.GuestAgent.Audit', 'VM.GuestAgent.FileRead',
              'VM.GuestAgent.FileSystemMgmt', 'VM.GuestAgent.FileWrite', 'VM.GuestAgent.Unrestricted',
              'Datastore.Allocate', 'Datastore.Audit', 'Datastore.AllocateSpace', 'User.Modify', 'Group.Allocate',
-             'Pool.Allocate', 'Permissions.Modify', 'Realm.Allocate', 'SDN.Allocate', 'SDN.Audit',
+             'Pool.Allocate', 'Permissions.Modify', 'Realm.Allocate', 'Realm.AllocateUser', 'SDN.Allocate', 'SDN.Audit',
              'Mapping.Modify', 'Mapping.Audit']
     return {'/': {p: 1 for p in privs}}
 

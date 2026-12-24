@@ -76,7 +76,7 @@ internal static partial class SdnPending
 
     /// <summary>적용하지 않은 변경이 몇 개인지 알리고, 그 자리에서 미리 보고 적용하거나 되돌린다.</summary>
     /// <param name="shown">서브넷·패브릭 노드의 목록 — VNet·패브릭마다 따로 읽으므로 보고 있는 것만 센다.</param>
-    public static Func<Task<TableBanner?>> Banner(ProxmoxApiClient api, bool canEdit, Func<Task<IReadOnlyList<Row>>>? shown = null)
+    public static Func<Task<TableBanner?>> Banner(ProxmoxApiClient api, string? lacking, Func<Task<IReadOnlyList<Row>>>? shown = null)
     {
         return async () =>
         {
@@ -87,7 +87,7 @@ internal static partial class SdnPending
                 lists.AddRange([api.SdnRouting.ListPrefixListsAsync(), api.SdnRouting.ListRouteMapEntriesAsync()]);
             if (shown is not null) lists.Add(shown());
             var count = (await Task.WhenAll(lists)).Sum(rows => rows.Count(row => Value(row, "state").Length > 0));
-            return count == 0 ? null : new TableBanner(UiText.T("Sec_SdnChanges", count), Actions: canEdit ? Actions(api) : []);
+            return count == 0 ? null : new TableBanner(UiText.T("Sec_SdnChanges", count), Actions: Actions(api, lacking));
         };
     }
 }

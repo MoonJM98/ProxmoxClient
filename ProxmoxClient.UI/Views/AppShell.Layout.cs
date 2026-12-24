@@ -64,7 +64,7 @@ public partial class AppShell
     private void ApplyLayout()
     {
         PlatformInfo.FormFactor = _fitting;
-        App.ApplyRefreshLimits();
+        ((App)Application.Current!).ApplyLayout();
         _navigation.ClearValue(NavigationPage.PageTransitionProperty);
     }
 

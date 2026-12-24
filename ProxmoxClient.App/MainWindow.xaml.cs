@@ -263,7 +263,7 @@ public partial class MainWindow : Window
             // 풀은 웹 UI 처럼 구성원 목록을 띄운다(편집 버튼은 Pool.Allocate 가 있을 때만)
             var pool = Value("pool");
             Views.Shared.TableWindow.ShowModal(owner ?? this, Loc.T("DcPools_MembersTitle", pool),
-                Views.Shared.ViewSpecs.Build(PoolMembers.Create(api, pool, permissions.Has("Pool.Allocate"))));
+                Views.Shared.ViewSpecs.Build(PoolMembers.Create(api, pool, permissions)));
             _ = _vm.RefreshDataAsync();
             return;
         }

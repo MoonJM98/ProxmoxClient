@@ -5105,7 +5105,7 @@ Overwrite them?</value>
     <value>VRF VXLAN tag</value>
   </data>
   <data name="DcSdn_ExitNodes" xml:space="preserve">
-    <value>Exit nodes (comma-separated)</value>
+    <value>Exit nodes</value>
   </data>
   <data name="TerminalWindow_CephInstall" xml:space="preserve">
     <value>Node {0} Ceph installation</value>
@@ -6662,13 +6662,13 @@ Overwrite them?</value>
     <value>e.g. https://pve.example.com:8006</value>
   </data>
   <data name="DcAcl_WhoUser" xml:space="preserve">
-    <value>User {0}</value>
+    <value>user {0}</value>
   </data>
   <data name="DcAcl_WhoGroup" xml:space="preserve">
-    <value>Group {0}</value>
+    <value>group {0}</value>
   </data>
   <data name="DcAcl_WhoToken" xml:space="preserve">
-    <value>API Token {0}</value>
+    <value>API token {0}</value>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
     <value>Edit Group - {0}</value>
@@ -6695,7 +6695,7 @@ Overwrite them?</value>
     <value>Yubico key IDs</value>
   </data>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
-    <value>Password of the logged-in {0} - optional for root@pam</value>
+    <value>Password of {0}, who is signed in</value>
   </data>
   <data name="DcUsers_PasswordPveOnly" xml:space="preserve">
     <value>Proxmox VE realm only - at least {0} characters</value>
@@ -7211,7 +7211,7 @@ Overwrite them?</value>
     <value>Disable ARP-nd Suppression</value>
   </data>
   <data name="DcSdn_PeersHint" xml:space="preserve">
-    <value>Comma-separated node IP addresses</value>
+    <value>IP addresses of the nodes that take part</value>
   </data>
   <data name="DcSdn_ReverseDns" xml:space="preserve">
     <value>Reverse DNS Server</value>

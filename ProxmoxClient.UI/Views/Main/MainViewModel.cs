@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using Avalonia.Threading;
@@ -480,7 +479,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
     bool IServerHome.CanRun(ClusterFeature feature)
     {
-        return CanCreate || !CreateEntries.Contains(feature);
+        return CreateModule.CanRun(Session, feature);
     }
 
     Task IServerHome.RunAsync(ClusterFeature feature)

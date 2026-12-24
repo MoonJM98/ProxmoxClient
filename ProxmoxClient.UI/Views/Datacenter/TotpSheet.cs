@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Net.Codecrete.QrCodeGenerator;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -35,10 +36,8 @@ internal sealed class TotpSheet : FormSheet
             user,
             new() { Key = "description", LabelKey = "Table_Description", Initial = "TOTP", Required = true },
             new() { Key = "value", LabelKey = "DcTfa_Code", Required = true, Number = new NumberRange(0, 999_999),
-                Check = code => code.Length == 6 ? null : L.T("DcTfa_CodeInvalid") },
-            new() { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password, Required = true }
-        }.Where(field => field.Key != "password" || !api.IsRoot) // 서버가 root@pam 에게는 묻지 않는다
-            .Select(field => new FormInput(field, Values)).ToList();
+                Check = code => code.Length == 6 ? null : L.T("DcTfa_CodeInvalid") }
+        }.Concat(AccountActions.PasswordField(api)).Select(field => new FormInput(field, Values)).ToList();
         _inputs[0].Changed += ShowQr;
         ShowQr();
 

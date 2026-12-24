@@ -3,7 +3,6 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.UI.Views.Create;

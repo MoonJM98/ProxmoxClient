@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
@@ -41,28 +42,28 @@ internal static class SdnRouting
 
     private static readonly (string, string)[] Actions = [("permit", "permit"), ("deny", "deny")];
 
-    public static SubTabSpec Tab(ProxmoxApiClient api, bool canEdit)
+    public static SubTabSpec Tab(ProxmoxApiClient api, string? lacking)
     {
         TableSpec Table(Func<Task<IReadOnlyList<Row>>> load, IReadOnlyList<TableColumn> columns, string hintKey,
             IReadOnlyList<TableAction> actions) =>
             new(() => SdnPending.RowsAsync(load()), columns, hintKey, SdnPending.Editable(actions))
             {
-                Banner = SdnPending.Banner(api, canEdit)
+                Banner = SdnPending.Banner(api, lacking)
             };
 
         return new SubTabSpec("SdnRoute_Tab", () => new SubTabsSpec(
             [
                 ("SdnRoute_PrefixLists", () => Table(() => api.SdnRouting.ListPrefixListsAsync(), ListColumns,
-                    "SdnRoute_PrefixListsHint", PrefixListActions(api, canEdit))),
+                    "SdnRoute_PrefixListsHint", PrefixListActions(api, lacking))),
                 ("SdnRoute_RouteMaps", () => Table(() => api.SdnRouting.ListRouteMapEntriesAsync(), MapColumns,
-                    "SdnRoute_RouteMapsHint", canEdit ? RouteMapActions(api) : []))
+                    "SdnRoute_RouteMapsHint", RouteMapActions(api).Needing(lacking)))
             ]),
             api.SdnRouting.Feature(nameof(SdnRoutingApi.ListPrefixListsAsync)));
     }
 
     // ------------------------------------------------------------ 접두사 목록
 
-    private static IReadOnlyList<TableAction> PrefixListActions(ProxmoxApiClient api, bool canEdit)
+    private static IReadOnlyList<TableAction> PrefixListActions(ProxmoxApiClient api, string? lacking)
     {
         var entries = new TableAction
         {
@@ -72,16 +73,14 @@ internal static class SdnRouting
                 var id = row!["id"];
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("SdnRoute_EntriesTitle", id),
                     new TableSpec(() => api.SdnRouting.ListPrefixEntriesAsync(id), EntryColumns,
-                        "SdnRoute_EntriesHint", canEdit ? EntryActions(api, id) : null) { Banner = SdnPending.Banner(api, canEdit) }));
+                        "SdnRoute_EntriesHint", EntryActions(api, id).Needing(lacking)) { Banner = SdnPending.Banner(api, lacking) }));
             }
         };
-        if (!canEdit) return [entries];
-
         return
         [
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking,
                 Run = (_, owner) => SubmitAsync(owner, "SdnRoute_AddList",
                     [new FormField { Key = "id", LabelKey = "Table_Name", Required = true, Trim = true }],
                     async values =>
@@ -92,7 +91,7 @@ internal static class SdnRouting
             },
             entries,
             DeleteAction(row => UiText.T("SdnRoute_DeleteListConfirm", row["id"]),
-                row => api.SdnRouting.DeletePrefixListAsync(row["id"]), "SdnRoute_Deleted")
+                row => api.SdnRouting.DeletePrefixListAsync(row["id"]), "SdnRoute_Deleted") with { Lacks = _ => lacking }
         ];
     }
 

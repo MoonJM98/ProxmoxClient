@@ -29,18 +29,19 @@ internal static class CephManage
         new() { Key = "data_pool", HeaderKey = "CephTab_DataPool", Width = 0, MobileText = CardText.Named("data_pool", "CephTab_DataPool") }
     ];
 
+    /// <summary>OSD 만들기·없애기 — 서버는 root@pam 만 받는다.</summary>
     public static IReadOnlyList<TableAction> OsdLifecycle(ProxmoxApiClient api, string node)
     {
         return
         [
             new TableAction
             {
-                LabelKey = "CephTab_CreateOsd", IconKey = "IconPlus",
+                LabelKey = "CephTab_CreateOsd", IconKey = "IconPlus", Lacks = _ => api.IsRoot ? null : "root@pam",
                 Run = (_, owner) => CreateOsdAsync(api, node, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => api.IsRoot ? null : "root@pam",
                 AppliesTo = row => !CephOsds.IsUp(row) && !CephOsds.IsIn(row), BlockedKey = "St_OsdDeleteBlocked", // 서버도 거절한다
                 Run = async (row, owner) =>
                 {
@@ -93,8 +94,7 @@ internal static class CephManage
                 isEmpty = services.Count == 0;
                 return services;
             },
-            ServiceColumns, hintKey, canEdit
-            ?
+            ServiceColumns, hintKey,
             [
                 new TableAction
                 {
@@ -102,10 +102,9 @@ internal static class CephManage
                     Confirm = _ => UiText.T("CephTab_CreateServiceConfirm", node),
                     Run = async (_, _) => await RunTaskAsync(api,
                         api.Ceph.CreateServiceAsync(node, kind), "CephTab_ServiceCreated")
-                },
-                ..ServiceControls(api, node, kind)
-            ]
-            : null)
+                }.NeedingModify(canEdit),
+                ..ServiceControls(api, node, kind).NeedingModify(canEdit)
+            ])
         {
             // 모니터가 하나도 없으면 첫 설정을 마치지 못한 것이다 — 네트워크부터 다시 고를 수 있게 한다
             IsLive = true, Banner = () => Task.FromResult(isEmpty && kind == "mon" && canEdit
@@ -167,8 +166,7 @@ internal static class CephManage
                 lacksMds = canEdit && await CephMds.HasNoStandbyAsync(api, node);
                 return systems;
             },
-            FsColumns, "CephTab_FsHint", canEdit
-            ?
+            FsColumns, "CephTab_FsHint",
             [
                 new TableAction
                 {
@@ -189,10 +187,9 @@ internal static class CephManage
                         form.Remove("name");
                         return api.Ceph.CreateFileSystemAsync(node, values["name"], form);
                     }, "CephTab_FsCreated")
-                },
-                CephMaintenance.DeleteFileSystem(api, node)
-            ]
-            : null)
+                }.NeedingModify(canEdit),
+                CephMaintenance.DeleteFileSystem(api, node).NeedingModify(canEdit)
+            ])
         {
             IsLive = true,
             Banner = () => Task.FromResult(lacksMds ? new TableBanner(UiText.T("Nd_MdsNeeded"), false, CephMds.Create(api, node)) : null)

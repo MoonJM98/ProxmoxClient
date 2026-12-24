@@ -23,7 +23,7 @@ internal static class NetworkChanges
             LabelKey = "Nh_NetworkShowChanges", IconKey = "IconEye",
             Run = (_, owner) => Task.FromResult(AppUi.ShowDiff(owner, UiText.T("Nh_NetworkChangesTitle", node), diff))
         };
-        return new TableBanner(UiText.T("Nh_NetworkPending"), false, canEdit ? [show, .. Actions(api, node)] : [show]);
+        return new TableBanner(UiText.T("Nh_NetworkPending"), false, [show, .. Actions(api, node).NeedingModify(canEdit)]);
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string node)

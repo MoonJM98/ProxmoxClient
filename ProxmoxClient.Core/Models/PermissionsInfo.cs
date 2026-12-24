@@ -54,11 +54,12 @@ public sealed class PermissionsInfo
     /// <summary>리소스 매핑을 볼 수 있는지 — 서버는 사용자 정의 CPU 모델과 알림도 이 권한으로 본다.</summary>
     public bool CanAuditMappings => HasAny("Mapping.Audit", "Mapping.Use", "Mapping.Modify");
 
-    public bool CanModifyMappings => Has("Mapping.Modify");
+    /// <summary>사용자를 만들고 지우는 데 모자란 권한 — 영역에서 동기화하는 것과 남의 비밀번호를 바꾸는 것도 같다.</summary>
+    public string? MissingForUsers => MissingOf("Realm.AllocateUser", "User.Modify");
 
-    /// <summary>알림 대상 — 바깥 서버로 보내는 설정이라 서버가 네트워크·시스템 권한도 본다.</summary>
-    public bool CanModifyNotificationTargets =>
-        CanModifyMappings && (Has("Sys.AccessNetwork") || CanSysAudit && CanSysModify);
+    /// <summary>알림 대상을 바꾸는 데 모자란 권한 — 바깥 서버로 보내는 설정이라 서버가 네트워크(또는 시스템) 권한도 본다.</summary>
+    public string? MissingForNotificationTargets =>
+        CanSysAudit && CanSysModify ? Missing("Mapping.Modify") : MissingOf("Mapping.Modify", "Sys.AccessNetwork");
 
     public bool Has(string privilege)
     {
@@ -76,5 +77,12 @@ public sealed class PermissionsInfo
     public string? Missing(params string[] privileges)
     {
         return HasAny(privileges) ? null : string.Join(" / ", privileges);
+    }
+
+    /// <summary>모두 있어야 하는 것 — 다 있으면 null, 아니면 없는 이름들.</summary>
+    public string? MissingOf(params string[] privileges)
+    {
+        var missing = privileges.Where(privilege => !Has(privilege)).ToList();
+        return missing.Count == 0 ? null : string.Join(", ", missing);
     }
 }

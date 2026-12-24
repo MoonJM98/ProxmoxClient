@@ -1,5 +1,4 @@
 using System.Globalization;
-using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.UI.Localization;
 
 namespace ProxmoxClient.UI.Services;

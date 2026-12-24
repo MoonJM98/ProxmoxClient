@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -15,7 +14,7 @@ public sealed class NodeSummaryTab : UserControl
 
     private readonly ProxmoxApiClient _api;
     private readonly string _node;
-    private readonly DispatcherTimer _timer = new() { Interval = RefreshInterval };
+    private readonly PeriodicRefresher _refresher;
     private readonly NodeStatusView _view = new();
     private readonly NoticeBar _repositories;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, Margin = new Thickness(0, 12, 0, 0) };
@@ -35,13 +34,13 @@ public sealed class NodeSummaryTab : UserControl
         show.Click += (_, _) => openRepositories();
         _repositories = new NoticeBar(show) { Margin = new Thickness(0, 0, 0, 12) };
 
-        _timer.Tick += async (_, _) => await RefreshAsync();
+        _refresher = new PeriodicRefresher(RefreshInterval, RefreshAsync);
         AttachedToVisualTree += async (_, _) =>
         {
-            _timer.Start();
-            await Task.WhenAll(RefreshAsync(), CheckRepositoriesAsync());
+            _refresher.Start();
+            await Task.WhenAll(_refresher.RefreshNowAsync(), CheckRepositoriesAsync());
         };
-        DetachedFromVisualTree += (_, _) => _timer.Stop();
+        DetachedFromVisualTree += (_, _) => _refresher.Stop();
 
         Content = new ScrollViewer
         {

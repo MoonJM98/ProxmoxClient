@@ -107,7 +107,7 @@ public static partial class DatacenterChecks
         c.WaitFor(() => Status(c).Length > 0);
         c.Check("HA 리소스 — 기본값으로 만든 것", "서버가 보내지 않는 칸도 기본값으로 보이고, 메모만 고쳐 저장할 수 있음", $"{defaults} | {Status(c)} | {string.Join(" · ", row)}",
             defaults == $"1 · 1 · {L.T("HaState_Started")}" && Status(c) == L.T("DcHa_Updated") && Sent(c).Contains("comment=웹 서버(주)")
-            && (!c.Desktop || row.Count(t => t == "1") == 2));
+            && (!c.Desktop || row.Count(t => t == "1") == 2 && row.Contains(L.T("HaState_Started"))));
 
         c.Fake("ha_status_fail=1");
         await c.Wait(Visible<TableTab>(c).First().ReloadAsync());
@@ -330,6 +330,8 @@ public static partial class DatacenterChecks
         Combo(c, "DcHa_Requested").SelectedItem = L.T("HaState_Disabled");
         c.Pump(200);
         c.Shot("ha-resource-add");
+        Combo(c, "DcHa_Requested").SelectedItem = L.T("HaState_Disabled");
+        c.Pump(200);
         c.Check("HA 추가 창", "투표가 모자란 것과 '비활성'의 뜻", "", HasText(c, "Dc2_HaDisabledNotice"));
         Combo(c, "DcHa_Requested").SelectedItem = L.T("HaState_Started");
 

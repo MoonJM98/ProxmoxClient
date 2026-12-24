@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;

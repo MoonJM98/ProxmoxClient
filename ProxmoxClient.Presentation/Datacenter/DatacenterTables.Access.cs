@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Datacenter;
@@ -67,50 +68,50 @@ internal static partial class DatacenterTables
     /// <summary>서버가 쉼표로만 이어 준 목록을 읽기 좋게 띄운다.</summary>
     private static string SpacedList(string list) => list.Replace(",", ", ");
 
-    public static TableSpec Users(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Users(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        // full=1 — 그룹·토큰까지 받는다(웹 UI 와 같다). 버튼은 권한이 없어도 자기 암호·토큰용으로 보인다
+        // full=1 — 그룹·토큰까지 받는다(웹 UI 와 같다)
         return new TableSpec(() => TfaState.WithLockAsync(api.Users.ListAsync(full: true)), UserColumns, "DcUsers_Hint",
-            UserActions.Actions(api, canEdit));
+            UserActions.Actions(api, permissions));
     }
 
-    public static TableSpec Groups(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Groups(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(() => api.Access.ListGroupsAsync(), GroupColumns, "DcGroups_Hint",
-            canEdit ? AccessActions.Groups(api) : null);
+            AccessActions.Groups(api).Needing(permissions.Missing("Group.Allocate")));
     }
 
-    public static TableSpec Roles(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Roles(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(() => api.Access.ListRolesAsync(), RoleColumns, "DcRoles_Hint",
-            canEdit ? AccessExtras.RoleActions(api) : null);
+            AccessExtras.RoleActions(api).Needing(permissions.Missing("Sys.Modify")));
     }
 
-    public static TableSpec Tfa(ProxmoxApiClient api, bool canEdit)
+    /// <summary>누구나 자기 2단계 인증을 등록·관리하고, 남의 것은 권한이 있어야 한다.</summary>
+    public static TableSpec Tfa(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        // 누구나 자기 2단계 인증을 등록·관리한다(서버가 다른 사용자 항목은 권한으로 막는다)
         return new TableSpec(() => TfaState.WithLockAsync(api.Tfa.ListAsync()), AccessExtras.TfaColumns,
-            "DcTfa_Hint", [..AppParts.Current.TfaRegistration(api), ..AccessExtras.TfaActions(api)]);
+            "DcTfa_Hint", [..AppParts.Current.TfaRegistration(api), ..AccessExtras.TfaActions(api, permissions.Missing("User.Modify"))]);
     }
 
-    public static TableSpec Acl(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Acl(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(() => api.Access.ListAclAsync(), AclColumns, "DcAcl_Hint",
-            canEdit ? AccessActions.Acl(api) : null);
+            AccessActions.Acl(api).Needing(permissions.Missing("Permissions.Modify")));
     }
 
-    public static TableSpec Realms(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Realms(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(() => api.Realms.ListAsync(), RealmColumns, "DcRealms_Hint",
-            canEdit ? RealmActions.Actions(api) : null);
+            RealmActions.Actions(api, permissions));
     }
 
     /// <summary>그 경로에 직접 준 권한만 — VLAN 이 있는 VNet 이면 그 VLAN 에 준 것도.</summary>
-    public static TableSpec AclAt(ProxmoxApiClient api, string path, string hintKey, bool canEdit, bool hasVlans = false)
+    public static TableSpec AclAt(ProxmoxApiClient api, string path, string hintKey, PermissionsInfo permissions, bool hasVlans = false)
     {
         return new TableSpec(async () => (await api.Access.ListAclAsync())
                 .Where(entry => entry["path"] == path || hasVlans && entry["path"].StartsWith(path + "/", StringComparison.Ordinal)).ToList(),
-            AclColumns, hintKey, canEdit ? AccessActions.Acl(api, path, hasVlans) : null);
+            AclColumns, hintKey, AccessActions.Acl(api, path, hasVlans).Needing(permissions.Missing("Permissions.Modify")));
     }
 
     public static TableSpec Pools(ProxmoxApiClient api, PermissionsInfo permissions,

@@ -6,10 +6,11 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Core.Rdp;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.Presentation.Guest;
@@ -45,12 +46,14 @@ public static class ConsoleWindowChecks
         {
             await TouchConsoleAsync();
             await TouchTerminalAsync();
+            await TokenAsync(_c.Cluster.Guests);
             return;
         }
 
         var main = c.Main!;
         ConsoleWindows.IsEnabled = true;
         ConsoleWindows.FollowMain(c.Window); // 앱에서는 App 이 건다
+        await TokenAsync(main.Guests);
         await PowerAsync(main);
         await ReconnectAsync(main);
         await TerminalToolsAsync();
@@ -58,6 +61,52 @@ public static class ConsoleWindowChecks
         await CephInstallAsync();
         await RdpSizeAsync();
         await WindowsAsync(main); // 마지막에 서버를 떠난다
+    }
+
+    /// <summary>API 토큰으로 접속 — 세션 티켓이 드는 VNC·터미널은 열지 않고 까닭을 알린다. 되는 SPICE 로는 갈 수 있다.</summary>
+    private static async Task TokenAsync(IReadOnlyList<PveResource> guests)
+    {
+        var profile = _c.Session.Profile.Clone();
+        (profile.AuthMode, profile.ApiTokenId) = (AuthMode.ApiToken, "root@pam!pc");
+        profile.ApiTokenSecret = SecureStringHelper.FromString("secret");
+        using var session = new ServerSession(new ProxmoxApiClient(profile), profile, "9.0");
+        typeof(ServerSession).GetProperty(nameof(ServerSession.Permissions))!.SetValue(session, PermissionsInfo.Admin);
+        var (vm, ct, page) = (guests.First(g => g.VmId == 100), guests.First(g => g.VmId == 200), _c.Nav.CurrentPage);
+
+        var told = new List<string>();
+        foreach (var (name, open) in new (string, Func<Task>)[]
+                 {
+                     ("VM", () => ConsoleLauncher.OpenGuestAsync(session, vm)), ("CT", () => ConsoleLauncher.OpenGuestAsync(session, ct)),
+                     ("VNC", () => ConsoleLauncher.OpenAsync(session, vm, ConsoleProtocol.Vnc)), ("직렬", () => ConsoleLauncher.OpenSerialAsync(session, vm)),
+                     ("셸", () => ConsoleLauncher.OpenNodeShellAsync(session.Api, "pve1"))
+                 })
+        {
+            AppServices.Dialogs.Toast("-");
+            var opening = open();
+            _c.WaitFor(() => opening.IsCompleted || AppServices.Dialogs.IsSheetOpen);
+            _c.Pump(300);
+            if (told.Count == 0) Shot(_c.Window, "token-vm");
+            if (AppServices.Dialogs.Sheet is { } sheet) // 휴대폰은 여는 방식을 고른다
+            {
+                var ways = sheet.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyEnabled).Select(b => b.Content as string);
+                var reason = sheet.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == L.T("Con_NeedsPassword"));
+                told.Add($"{name}: {string.Join("·", ways)} {(reason ? "까닭" : "까닭 없음")}");
+                AppServices.Dialogs.CloseSheet();
+            }
+            else
+            {
+                told.Add($"{name}: {(AppServices.Dialogs.ToastText == L.T("Con_NeedsPassword") ? "까닭" : AppServices.Dialogs.ToastText)}");
+            }
+
+            await _c.Wait(opening);
+            if (_c.Nav.CurrentPage != page || ConsoleWindows.All.Count > 0) told[^1] += " 열림";
+            foreach (var window in ConsoleWindows.All.ToList()) window.Close();
+            while (_c.Nav.CurrentPage != page) await _c.Wait(_c.Nav.PopAsync());
+        }
+
+        var vmTold = _c.Desktop ? "VM: 까닭" : $"VM: SPICE·{L.T("Common_Close")} 까닭";
+        _c.Check("API 토큰으로 콘솔", "열 수 없는 까닭을 알리고, 휴대폰의 고르기에는 되는 SPICE 가 남는다", $"{string.Join(", ", told)} · 단추 {GuestTasks.CanOpenConsole(session, ct)}",
+            told.SequenceEqual([vmTold, "CT: 까닭", "VNC: 까닭", "직렬: 까닭", "셸: 까닭"]) && GuestTasks.CanOpenConsole(session, ct));
     }
 
     /// <summary>휴대폰·태블릿 콘솔 — 앱 화면 안의 페이지. 꺼진 게스트, 여는 방식 고르기, 조작 안내, 버블 메뉴, 고정 키, 화면 저장.</summary>
@@ -479,11 +528,11 @@ public static class ConsoleWindowChecks
         main.SelectedGuest = main.Guests.First(g => g.VmId == 100);
         // 메인 창 오른쪽에 자리가 있으면 겹치지 않게 그 옆에
         var width = _c.Window.Width;
-        _c.Window.Width = 780;
+        _c.Window.Width = 700;
         _c.Pump(200);
         await _c.Wait(main.OpenConsoleCommand.ExecuteAsync(null));
         var aside = Connected(0);
-        _c.Check("창 자리", "메인 창(폭 780) 바로 오른쪽", $"{aside.Position}", aside.Position == new PixelPoint(780, 0));
+        _c.Check("창 자리", "메인 창(폭 700) 바로 오른쪽", $"{aside.Position}", aside.Position == new PixelPoint(700, 0));
         aside.Close();
         _c.Window.Width = width;
         _c.Pump(200);

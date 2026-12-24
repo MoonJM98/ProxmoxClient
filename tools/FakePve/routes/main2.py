@@ -4,7 +4,8 @@
 #   /__fake/main2?vmid=101&cpu=0.47                    그 게스트의 CPU 사용률
 #   /__fake/main2?vmid=101&node=pve2                   그 게스트가 옮겨 간 노드
 #   /__fake/main2?bulk=0                               /__fake/set?extra_guests=N 으로 더한 게스트를 치운다
-#   /__fake/main2?running=100,200                      다른 곳에서 시작한 백업이 그 게스트들에서 도는 것으로(빈 값이면 모두 끝낸다)
+#   /__fake/main2?running=100,200                      다른 곳에서 시작한 백업이 그 게스트들에서 도는 것으로(빈 값이면 모두 끝낸다).
+#                                                      kind=vncproxy 를 붙이면 백업 대신 그 작업
 #   /__fake/main2?pools=1                              풀(prod: 100·200, dev: 102)과 pve1 에서도 보이는 공유 저장소 nas(0 이면 되돌린다)
 import time
 
@@ -41,9 +42,10 @@ def main2(m, query, body):
             else: guest.pop(key, None)
     if 'running' in query:
         while _RUNNING: _RUNNING.pop().update(status='OK', endtime=int(time.time()))
+        kind = query.get('kind', 'vzdump')
         for vmid in filter(None, query['running'].split(',')):
             node = _guest(vmid)['node']
-            _RUNNING.append(dict(upid=STATE.upid(node, 'vzdump', vmid, 'backup@pve'), node=node, type='vzdump', id=vmid,
+            _RUNNING.append(dict(upid=STATE.upid(node, kind, vmid, 'backup@pve'), node=node, type=kind, id=vmid,
                                  user='backup@pve', starttime=int(time.time()) - 95, status=None))
             STATE.TASKS.insert(0, _RUNNING[-1])
     if 'bulk' in query: # 더한 게스트(extra_guests)를 치운다

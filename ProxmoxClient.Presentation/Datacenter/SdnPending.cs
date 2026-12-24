@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
@@ -22,11 +23,15 @@ internal static partial class SdnPending
         new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
-    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)
+    /// <param name="lacking">적용하고 되돌리는 데 모자란 권한 — 미리 보기는 없어도 한다.</param>
+    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string? lacking)
     {
         return
         [
-            new TableAction { LabelKey = "NodeNetwork_Apply", IconKey = "IconCheck", Run = (_, owner) => ApplyAsync(api, owner) },
+            new TableAction
+            {
+                LabelKey = "NodeNetwork_Apply", IconKey = "IconCheck", Lacks = _ => lacking, Run = (_, owner) => ApplyAsync(api, owner)
+            },
             new TableAction
             {
                 LabelKey = "DcSdn_DryRun", IconKey = "IconSearch",
@@ -35,7 +40,7 @@ internal static partial class SdnPending
             },
             new TableAction
             {
-                LabelKey = "DcSdn_Rollback", IconKey = "IconUndo", IsDanger = true,
+                LabelKey = "DcSdn_Rollback", IconKey = "IconUndo", IsDanger = true, Lacks = _ => lacking,
                 Requires = api.Sdn.Feature(nameof(SdnApi.RollbackAsync)),
                 Confirm = _ => UiText.T("DcSdn_RollbackConfirm"),
                 Run = async (_, _) => await RunTaskAsync(api, api.Sdn.RollbackAsync(), "DcSdn_RolledBack")
@@ -75,14 +80,14 @@ internal static partial class SdnPending
     }
 
     /// <summary>VNet 방화벽(8.3+) — 전달 정책과 같은 판에 들어와 그 옵션이 있는 서버에서만 보인다.</summary>
-    public static TableAction VnetFirewall(ProxmoxApiClient api)
+    public static TableAction VnetFirewall(ProxmoxApiClient api, string? lacking)
     {
         return new TableAction
         {
             LabelKey = "GuestTab_Firewall", IconKey = "IconShield", NeedsSelection = true,
             Requires = api.Firewall.Feature(nameof(FirewallApi.UpdateOptionsAsync), "policy_forward"),
             Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
-                UiText.T("DcSdn_VnetFirewallTitle", row!["vnet"]), AppParts.Current.VnetFirewall(api, row["vnet"], true)))
+                UiText.T("DcSdn_VnetFirewallTitle", row!["vnet"]), AppParts.Current.VnetFirewall(api, row["vnet"], lacking)))
         };
     }
 
@@ -136,7 +141,7 @@ internal static partial class SdnPending
         ];
     }
 
-    public static TableAction IpamStatus(ProxmoxApiClient api, bool canEdit)
+    public static TableAction IpamStatus(ProxmoxApiClient api, string? lacking)
     {
         return new TableAction
         {
@@ -148,7 +153,7 @@ internal static partial class SdnPending
                 var ipam = row!["ipam"];
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcSdn_IpamStatusTitle", ipam),
                     new TableSpec(() => api.Sdn.IpamStatusAsync(ipam), IpamColumns, "DcSdn_IpamStatusHint",
-                        canEdit ? IpMappingActions(api) : null)));
+                        IpMappingActions(api).Needing(lacking))));
             }
         };
     }

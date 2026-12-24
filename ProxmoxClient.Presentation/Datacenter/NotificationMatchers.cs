@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -25,11 +26,11 @@ internal static class NotificationMatchers
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 160 }
     ];
 
-    public static TableSpec Table(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Table(ProxmoxApiClient api, string? lacking)
     {
         return new TableSpec(async () => (await api.Notifications.ListMatchersAsync()).Select(matcher =>
                 new Dictionary<string, string>(matcher) { ["_condition"] = MatcherConditions.Describe(matcher) }).ToList(),
-            Columns, "DcNotify_MatchersHint", canEdit ? Actions(api) : null);
+            Columns, "DcNotify_MatchersHint", Actions(api).Needing(lacking));
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)

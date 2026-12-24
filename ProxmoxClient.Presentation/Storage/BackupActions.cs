@@ -10,8 +10,7 @@ namespace ProxmoxClient.Presentation.Storage;
 public static class BackupActions
 {
     /// <param name="place">이 줄의 백업이 있는 노드와 저장소.</param>
-    /// <param name="canChange">메모·보호·삭제를 둘지.</param>
-    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, Func<Row, (string Node, string Storage)> place, bool canChange)
+    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, Func<Row, (string Node, string Storage)> place)
     {
         List<TableAction> actions =
         [
@@ -24,15 +23,14 @@ public static class BackupActions
                     var text = await api.Guests.BackupConfigAsync(place(row).Node, volume);
                     return AppUi.ShowText(owner, UiText.T("BackupList_ConfigTitle", volume), text);
                 }
+            },
+            // 볼 수 있는 백업은 고치고 지울 수도 있다 — 서버가 같은 권한을 본다
+            new()
+            {
+                LabelKey = "NodeTab_Notes", IconKey = "IconPencil", NeedsSelection = true,
+                Run = (row, owner) => EditNotesAsync(api, place(row!), row!["volid"], owner)
             }
         ];
-        if (!canChange) return actions;
-
-        actions.Add(new TableAction
-        {
-            LabelKey = "NodeTab_Notes", IconKey = "IconPencil", NeedsSelection = true,
-            Run = (row, owner) => EditNotesAsync(api, place(row!), row!["volid"], owner)
-        });
         if (api.Storage.Feature(nameof(StorageApi.UpdateVolumeAsync)).Accepts("protected"))
             actions.AddRange([Protect(api, place, true), Protect(api, place, false)]);
         actions.Add(new TableAction

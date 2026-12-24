@@ -1,8 +1,8 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Datacenter;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
-using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Storage;
@@ -36,7 +36,6 @@ public static class StorageTabs
         Action<PveResource>? openGuest = null)
     {
         var kinds = content.Split(',', StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
-        var canDelete = permissions.Has("Datastore.Allocate"); // 올리기 권한(AllocateTemplate)으로는 지울 수 없다
         var tabs = new List<NavTabSpec>(AppParts.Current.StorageSummary(api, node, storage));
 
         void Add(string id, string labelKey, string iconKey, bool visible, Func<ViewSpec> create)
@@ -45,38 +44,31 @@ public static class StorageTabs
         }
 
         Add("backup", "GuestTab_Backup", "IconArchive", kinds.Contains("backup"),
-            () =>
-            {
-                // 볼 수 있는 백업은 메모·보호를 바꾸고 지울 수 있다(서버가 같은 권한을 본다)
-                var canChange = permissions.HasAny("Datastore.Allocate", "Datastore.AllocateSpace");
-                List<TableAction> actions =
-                [
-                    ..restore is null ? [] : new[] { restore }, ..RestoreActions(api, node, storage, pluginType),
-                    ..BackupActions.Create(api, _ => (node, storage), canChange)
-                ];
-                if (canChange) actions.Add(PruneAction.Create(api, node, storage));
-                return new TableSpec(() => BackupsAsync(api, node, storage), BackupColumns, "StorageContent_BackupHint", actions);
-            });
+            () => new TableSpec(() => BackupsAsync(api, node, storage), BackupColumns, "StorageContent_BackupHint",
+            [
+                ..restore is null ? [] : new[] { restore }, ..RestoreActions(api, node, storage, pluginType),
+                ..BackupActions.Create(api, _ => (node, storage)), PruneAction.Create(api, node, storage)
+            ]) { Banner = Unseen(permissions.LackingBackups()) });
         Add("iso", "StorageContent_Iso", "IconDisc", kinds.Contains("iso"),
             () => Content(api, node, storage, "iso", FileColumns, "StorageContent_IsoHint",
-                FileActions(api, node, storage, "iso", permissions, canDelete)));
+                FileActions(api, node, storage, "iso", permissions)));
         Add("vztmpl", "StorageContent_Templates", "IconBox", kinds.Contains("vztmpl"),
             () => Content(api, node, storage, "vztmpl", FileColumns, "StorageContent_TemplatesHint",
-                FileActions(api, node, storage, "vztmpl", permissions, canDelete)));
+                FileActions(api, node, storage, "vztmpl", permissions)));
         Add("import", "StorageContent_ImportTab", "IconDownload", kinds.Contains("import"),
             () => Content(api, node, storage, "import", FileColumns, "StorageContent_ImportHint",
             [
-                ImportGuestAction.Create(api, node, storage),
+                ImportGuestAction.Create(api, node, storage) with { Lacks = _ => permissions.Missing("VM.Allocate") },
                 // ESXi 저장소의 게스트는 ESXi 에 있다 — 올리거나 지울 수 없다
-                ..pluginType is null or "esxi" ? [] : FileActions(api, node, storage, "import", permissions, canDelete) ?? []
+                ..pluginType is null or "esxi" ? [] : FileActions(api, node, storage, "import", permissions)
             ]));
         Add("snippets", "StorageContent_snippets", "IconFile", kinds.Contains("snippets"),
             () => Content(api, node, storage, "snippets", [.. FileColumns.Where(column => column.Key != "format")], "Nd_SnippetsHint", // 형식은 늘 snippet
-                permissions.Has("Datastore.Allocate") ? DeleteActions(api, node, storage, "Nd_DeleteSnippet") : null));
+                [DeleteAction(api, node, storage, "Nd_DeleteSnippet", permissions)], Unseen(permissions.Missing("Datastore.Allocate"))));
         Add("images", "StorageContent_Images", "IconDatabase", kinds.Contains("images") || kinds.Contains("rootdir"),
-            () => DiskImages.Create(api, node, storage, canDelete, openGuest));
+            () => DiskImages.Create(api, node, storage, permissions, openGuest));
         Add("permissions", "DcTab_Permissions", "IconLockOpen", permissions.CanAuditPermissions,
-            () => DatacenterTables.AclAt(api, $"/storage/{storage}", "Cm_AclStorageHint", permissions.Has("Permissions.Modify")));
+            () => DatacenterTables.AclAt(api, $"/storage/{storage}", "Cm_AclStorageHint", permissions));
 
         return tabs;
     }
@@ -115,10 +107,15 @@ public static class StorageTabs
     }
 
     private static TableSpec Content(ProxmoxApiClient api, string node, string storage, string content,
-        IReadOnlyList<TableColumn> columns, string hintKey, IReadOnlyList<TableAction>? actions)
+        IReadOnlyList<TableColumn> columns, string hintKey, IReadOnlyList<TableAction> actions, Func<Task<TableBanner?>>? banner = null)
     {
-        return new TableSpec(() => api.Storage.ContentAsync(node, storage, content), columns, hintKey, actions);
+        return new TableSpec(() => api.Storage.ContentAsync(node, storage, content), columns, hintKey, actions) { Banner = banner };
     }
+
+    /// <summary>볼 권한이 없는 것은 서버가 알리지 않고 뺀다 — 빈 목록을 '없음'으로 알지 않게.</summary>
+    internal static Func<Task<TableBanner?>>? Unseen(string? lacking) => lacking is null
+        ? null
+        : () => Task.FromResult<TableBanner?>(new TableBanner(UiText.T("St_ListNeedsPrivilege", lacking)) { IsInfo = true });
 
     /// <summary>PBS 백업 속 파일 복원 — PBS 가 아닌 것이 확실한 저장소에는 두지 않는다.</summary>
     private static IEnumerable<TableAction> RestoreActions(ProxmoxApiClient api, string node, string storage,
@@ -127,30 +124,26 @@ public static class StorageTabs
         if (pluginType is null or "pbs") yield return AppParts.Current.FileRestore(api, node, storage);
     }
 
-    private static IReadOnlyList<TableAction> DeleteActions(ProxmoxApiClient api, string node, string storage, string confirmKey)
+    private static TableAction DeleteAction(ProxmoxApiClient api, string node, string storage, string confirmKey, PermissionsInfo permissions)
     {
-        return
-        [
-            new TableAction
-            {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                Confirm = row => UiText.T(confirmKey, row!["volid"]),
-                Run = async (row, _) => await RunTaskAsync(api,
-                    api.Storage.DeleteVolumeAsync(node, storage, row!["volid"]), "StorageContent_Deleted")
-            }
-        ];
+        return new TableAction
+        {
+            LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => permissions.Missing("Datastore.Allocate"),
+            Confirm = row => UiText.T(confirmKey, row!["volid"]),
+            Run = async (row, _) => await RunTaskAsync(api,
+                api.Storage.DeleteVolumeAsync(node, storage, row!["volid"]), "StorageContent_Deleted")
+        };
     }
 
     /// <summary>ISO·CT 템플릿·가져올 파일 — 받기·올리기와 삭제.</summary>
-    private static IReadOnlyList<TableAction>? FileActions(ProxmoxApiClient api, string node, string storage,
-        string content, PermissionsInfo permissions, bool canDelete)
+    private static IReadOnlyList<TableAction> FileActions(ProxmoxApiClient api, string node, string storage,
+        string content, PermissionsInfo permissions)
     {
-        List<TableAction> actions =
+        return
         [
             ..DownloadActions(api, node, storage, content, permissions),
-            ..canDelete ? DeleteActions(api, node, storage, DeleteConfirm(content)) : []
+            DeleteAction(api, node, storage, DeleteConfirm(content), permissions)
         ];
-        return actions.Count > 0 ? actions : null;
     }
 
     private static string DeleteConfirm(string content) => content switch
@@ -167,25 +160,22 @@ public static class StorageTabs
     internal static IReadOnlyList<TableAction> DownloadActions(ProxmoxApiClient api, string node, string storage, string content,
         PermissionsInfo permissions)
     {
-        if (!permissions.Has("Datastore.AllocateTemplate")) return [];
-
-        var canAccessNetwork = permissions.Has("Sys.AccessNetwork");
+        var toStore = permissions.Missing("Datastore.AllocateTemplate");
+        var toConnect = permissions.MissingOf("Datastore.AllocateTemplate", "Sys.AccessNetwork");
         var actions = new List<TableAction>
         {
             new()
             {
-                LabelKey = "StorageUpload_Button", IconKey = "IconUpload",
+                LabelKey = "StorageUpload_Button", IconKey = "IconUpload", Lacks = _ => toStore,
                 Run = (_, owner) => AppParts.Current.UploadAsync(api, node, storage, content, owner)
-            }
+            },
+            DownloadUrlAction.Create(api, node, storage, content) with { Lacks = _ => permissions is { CanSysAudit: true, CanSysModify: true } ? toStore : toConnect }
         };
-        if (canAccessNetwork || (permissions.Has("Sys.Audit") && permissions.Has("Sys.Modify")))
-            actions.Add(DownloadUrlAction.Create(api, node, storage, content));
         if (content == "vztmpl")
-        {
-            actions.Add(CtTemplates.Action(api, node, storage));
-            if (canAccessNetwork) actions.Add(OciPullAction.Create(api, node, storage));
-        }
-
+            actions.AddRange([
+                CtTemplates.Action(api, node, storage) with { Lacks = _ => toStore },
+                OciPullAction.Create(api, node, storage) with { Lacks = _ => toConnect }
+            ]);
         return actions;
     }
 }

@@ -19,7 +19,8 @@ public interface IAppParts
     IGuestSecretStore GuestSecrets { get; }
 
     /// <summary>VNet 방화벽 화면 — 방화벽 옵션 화면이 앱마다 다르다(WPF OptionsTab · Avalonia 표).</summary>
-    ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit);
+    /// <param name="lacking">바꾸는 데 모자란 권한.</param>
+    ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking);
 
     /// <summary>SDN 적용 미리 보기 — Avalonia 는 노드를 골라 바뀌는 줄을 색으로 보인다. WPF 는 첫 노드를 글로만 보인다.</summary>
     ViewSpec SdnPreview(ProxmoxApiClient api)

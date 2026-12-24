@@ -1,6 +1,7 @@
 using System.Globalization;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -23,12 +24,11 @@ internal static class DiskImages
     ];
 
     /// <param name="openGuest">게스트 화면 열기 — 앱이 넣는다.</param>
-    public static TableSpec Create(ProxmoxApiClient api, string node, string storage, bool canEdit,
+    public static TableSpec Create(ProxmoxApiClient api, string node, string storage, PermissionsInfo permissions,
         Action<PveResource>? openGuest)
     {
         IReadOnlyDictionary<string, PveResource> guests = new Dictionary<string, PveResource>(); // 표를 읽을 때마다 함께 읽는다
-        List<TableAction> actions = [];
-        if (canEdit) actions.Add(AllocateDiskAction.Create(api, node, storage));
+        List<TableAction> actions = [AllocateDiskAction.Create(api, node, storage) with { Lacks = _ => permissions.Missing("Datastore.AllocateSpace") }];
         if (openGuest is not null)
             actions.Add(new TableAction
             {
@@ -40,7 +40,7 @@ internal static class DiskImages
                     return Task.FromResult<string?>(null);
                 }
             });
-        if (canEdit) actions.Add(DeleteAction(api, node, storage, openGuest));
+        actions.Add(DeleteAction(api, node, storage, openGuest) with { Lacks = _ => permissions.Missing("Datastore.Allocate") });
 
         return new TableSpec(async () =>
         {
@@ -54,7 +54,7 @@ internal static class DiskImages
                     : "St_ContentVmDisk")),
                 .. volumes.Select(volume => Shown(volume, "St_ContentCtVolume"))
             ];
-        }, Columns, "StorageContent_ImagesHint", actions);
+        }, Columns, "StorageContent_ImagesHint", actions) { Banner = StorageTabs.Unseen(permissions.LackingDisks()) };
 
         Row Shown(Row disk, string kindKey)
         {

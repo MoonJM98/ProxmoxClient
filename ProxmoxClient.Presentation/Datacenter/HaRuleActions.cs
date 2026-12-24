@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
@@ -41,7 +42,7 @@ internal static class HaRuleActions
         };
     }
 
-    public static TableSpec Table(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Table(ProxmoxApiClient api, string? lacking)
     {
         IReadOnlyList<IReadOnlyDictionary<string, string>> rules = [];
         // 충돌하면 서버가 적용하지 않는다 — 까닭은 볼 권한만 있어도 본다
@@ -54,7 +55,7 @@ internal static class HaRuleActions
                     .Select(r => string.Join('\n', [r["rule"], .. Conflicts(r).Select(reason => "  " + reason)])))))
         };
         return new TableSpec(async () => rules = (await api.Ha.ListRulesAsync()).Select(Describe).ToList(), Columns,
-            "DcHaRules_Hint", [.. canEdit ? Actions(api) : [], reasons])
+            "DcHaRules_Hint", [.. Actions(api).Needing(lacking), reasons])
         {
             Banner = () => Task.FromResult(rules.Count(rule => Conflicts(rule).Count > 0) is > 0 and var count
                 ? new TableBanner(UiText.T("Dc2_RuleConflicts", count), IsError: true, reasons with { NeedsSelection = false })

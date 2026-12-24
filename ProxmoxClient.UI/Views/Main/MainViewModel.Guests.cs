@@ -89,8 +89,7 @@ public sealed partial class MainViewModel
 
     public bool HasGuestNote => GuestNote.Length > 0;
 
-    /// <summary>콘솔 버튼·메뉴 — 템플릿은 실행할 수 없으므로 콘솔이 없다(WPF CanOpenConsole 과 같다).</summary>
-    public bool CanOpenConsole => Session.Permissions.CanConsole && SelectedGuest is { IsTemplate: false };
+    public bool CanOpenConsole => SelectedGuest is { } guest && GuestTasks.CanOpenConsole(Session, guest);
 
     /// <summary>VM 은 [콘솔 | ▾] — ▾ 에 콘솔 종류가 있다. CT 는 ▾ 없이 콘솔 버튼만.</summary>
     public bool ShowConsoleMenuButton => CanOpenConsole && IsSelectedVm;

@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
@@ -59,7 +58,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         var entries = new List<MenuEntry>();
         if (FeatureRegistry.Datacenter is not null)
             entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconServer", OpenDatacenterCommand));
-        entries.AddRange(FeatureRegistry.ClusterFeatures.OrderBy(f => f.Order)
+        entries.AddRange(FeatureRegistry.ClusterFeatures.Where(f => Views.Create.CreateModule.CanRun(Session, f)).OrderBy(f => f.Order)
             .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, RunClusterFeatureCommand, f)));
         return entries;
     }
@@ -106,7 +105,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
 
     bool IServerHome.CanRun(ClusterFeature feature)
     {
-        return true;
+        return Views.Create.CreateModule.CanRun(Session, feature);
     }
 
     Task IServerHome.RunAsync(ClusterFeature feature)
@@ -291,7 +290,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         ApplyOverview(overview);
         ApplyTasks();
         MarkRunning();
-        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, AllTasks()).Problems;
+        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, Session.Tasks.Merge(_serverTasks)).Problems;
         if (!Problems.SequenceEqual(problems)) Problems = problems;
     }
 

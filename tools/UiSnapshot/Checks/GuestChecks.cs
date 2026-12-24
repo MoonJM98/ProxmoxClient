@@ -4,7 +4,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
@@ -685,7 +684,7 @@ public static class GuestChecks
         c.Check("풀 목록을 읽지 못함", "고른 시점과 적은 번호로 복제하고, 보내기 전에 둘을 보임", $"{asked} → {sent}",
             asked.Contains($"{L.T("CloneWindow_03")}: 777") && asked.Contains($"{L.T("Bk_CloneFrom")}: before-upgrade") && sent.Contains("newid=777") && sent.Contains("snapname=before-upgrade"));
         var done = L.T("Task_DoneWithWarnings", L.T("Guest2_Cloned", 777), 1);
-        c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("Common_Close")) && (Shows(c, done) || Visible<Button>(c).Any(b => LabelOf(b) == L.T("CloneWindow_11") && b.IsEffectivelyEnabled)), 15000);
+        c.WaitFor(() => Shows(c, done), 15000);
         c.Shot("clone-warned");
         c.Check("경고와 함께 끝난 복제", "됐다고 알리고 [닫기]만 남음", string.Join(" ", LookChecks.Results(c)),
             Shows(c, done) && Visible<Button>(c).All(b => LabelOf(b) != L.T("CloneWindow_11")));
@@ -787,6 +786,13 @@ public static class GuestChecks
         c.WaitFor(() => Told() && Guest(c, 104).IsTemplate, 15000);
         c.Shot("template-done");
         c.Check("템플릿 변환", "바뀐 뒤에 알림", $"{Told()}, 템플릿 {Guest(c, 104).IsTemplate}", Told() && Guest(c, 104).IsTemplate);
+        await BackAsync(c);
+        await OpenActionsAsync(c, 104);
+        c.Shot("template-actions");
+        var offered = Visible<Button>(c).Select(LabelOf)
+            .Concat(Visible<Button>(c).Select(b => b.Flyout).OfType<MenuFlyout>().SelectMany(menu => menu.Items.OfType<MenuItem>()).Select(i => i.Header as string)).ToList();
+        c.Check("템플릿의 작업", "삭제는 있고, 다시 바꾸기와 에이전트는 없음", string.Join(" · ", offered.Where(label => label?.Length > 0)),
+            offered.Contains(L.T("GuestLife_Delete")) && !offered.Contains(L.T("GuestLife_Template")) && !offered.Contains(L.T("GuestLife_AgentMenu")));
         await BackAsync(c);
 
         c.Fake("vmid=300&node=pve1&type=lxc&name=cache", "add-guest");
@@ -909,7 +915,6 @@ public static class GuestChecks
         c.Shot("delete-warned");
         c.Check("경고와 함께 지워지면", "그래도 그 게스트의 화면에서 나옴", $"쌓인 화면 {pages} → {c.Nav.NavigationStack.Count}", c.Nav.NavigationStack.Count == pages);
         c.Fake("guest_task_warn=none");
-        if (c.Nav.NavigationStack.Count > pages) await BackAsync(c);
     }
 
     // ---------------------------------------------------------------- 백업에서 복원

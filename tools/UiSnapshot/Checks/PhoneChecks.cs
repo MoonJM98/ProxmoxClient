@@ -30,6 +30,7 @@ public static class PhoneChecks
             Favorites(c);
             SortAndFilter(c);
             Tasks(c);
+            LostResult(c);
             Facts(c);
             GuestDetail(c);
             ForceStop(c);
@@ -37,6 +38,7 @@ public static class PhoneChecks
             Migrate(c);
             Delete(c);
             Settings(c);
+            await LimitedAsync(c);
             Problems(c);
             await Logout(c);
         }
@@ -85,7 +87,7 @@ public static class PhoneChecks
         Tap(c, Find(c, L.T("GuestPower_Shutdown"))!);
         Answer(c);
         c.WaitFor(() => db.RunningTask is { Upid.Length: > 0 });
-        var doing = Text(Row(c, db)!).Contains(GuestTasks.Doing(db.RunningTask!));
+        var doing = Text(Row(c, db)!).Contains(L.T("Power_DoingShutdown"));
         c.WaitFor(() => db.RunningTask is null);
         c.Pump(300);
         c.Check("목록에서 바로 작업", "길게 누르면 메뉴만 열리고, ⋯ 에서 종료하면 그 줄에 진행 표시 뒤 중지됨",
@@ -191,6 +193,57 @@ public static class PhoneChecks
             openGuest && dns.RunningTask is null && c.Cluster is { RunningTaskCount: 0, Tasks.Count: 0 });
         c.Cluster.TaskFilter = TaskFilter.All;
         Tap(c, Tab(c, L.T("Cluster_TabGuests")));
+    }
+
+    /// <summary>결과를 읽지 못한 작업 — 그 뒤로는 서버의 목록이 아는 대로 보인다.</summary>
+    private static void LostResult(CheckContext c)
+    {
+        void Refresh()
+        {
+            var refresh = c.Cluster.RefreshAsync(false);
+            c.WaitFor(() => refresh.IsCompleted);
+            c.Pump(200);
+        }
+
+        var db = Guest(c, 101);
+        c.Fake("task_unreadable=1&power_fail=101&power_ms=300");
+        Tap(c, Find(c, L.T("Phone_Menu"), db)!);
+        Tap(c, Find(c, L.T("GuestPower_Reboot"))!);
+        Answer(c);
+        c.WaitFor(() => AppServices.Dialogs.Notices.Count > 0);
+        foreach (var notice in AppServices.Dialogs.Notices.ToList()) notice.CloseCommand.Execute(null);
+        Refresh();
+        c.Shot("list-lost-result");
+        var running = $"{db.RunningTask?.Type} · 배지 {c.Cluster.RunningTaskCount}";
+
+        c.Fake("task_unreadable=0&power_fail=&power_ms=1500");
+        var asked = c.Session.Api.GetTaskStatusAsync(c.Session.Tasks.Items[0].Upid); // 가짜 서버는 물어볼 때 작업을 끝낸다
+        c.WaitFor(() => asked.IsCompleted);
+        Refresh();
+        c.Cluster.TaskFilter = TaskFilter.Failed;
+        var failed = c.Cluster.Tasks.FirstOrDefault(t => t.Type == "qmreboot")?.Status;
+        c.Cluster.TaskFilter = TaskFilter.All;
+        c.Check("결과를 읽지 못한 작업", "도는 동안은 그 줄과 배지에, 실패로 끝나면 실패한 작업에", $"{running} → {failed} · {db.RunningTask?.Type} · {c.Cluster.ProblemText}",
+            running == "qmreboot · 배지 1" && failed?.Contains("timeout") == true && db.RunningTask is null
+            && c.Cluster.Problems.Any(p => p.Text == L.T("Problem_TasksFailed", 2)));
+    }
+
+    /// <summary>보기 권한만 있는 사용자 — 만들 수 없는 VM·CT 는 관리 탭에도 바로 찾기에도 없다.</summary>
+    private static async Task LimitedAsync(CheckContext c)
+    {
+        c.Fake("privs=VM.Audit");
+        await SecurityChecks.UsePermissionsAsync(c);
+        var entries = new ClusterViewModel(c.Session).ManagementEntries.Select(entry => entry.Label).ToList();
+        Tap(c, Find(c, L.T("Shell_Find"))!);
+        Screen.Type(c, Screen.Visible<TextBox>(c).First(box => box.Name == "Query"), L.T("Wz_CreateVm"));
+        c.Pump(300);
+        c.Shot("limited-find");
+        var found = Text(c.Window).Contains(L.T("Wz_CreateVm"));
+        AppServices.Dialogs.HandleBack();
+        c.Fake("privs=0");
+        await SecurityChecks.UsePermissionsAsync(c);
+        c.Check("만들 권한이 없으면", "관리 탭과 바로 찾기에 만들기가 없음", $"{string.Join("·", entries)} / 찾기 {found}",
+            entries.Count > 1 && !entries.Contains(L.T("Wz_CreateVm")) && !entries.Contains(L.T("Wz_CreateCt")) && !found);
     }
 
     /// <summary>설정에서 바꾼 새로 고침 간격과 용량 단위가 돌아오자마자 적용된다.</summary>

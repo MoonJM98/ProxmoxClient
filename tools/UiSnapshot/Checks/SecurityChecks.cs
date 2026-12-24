@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
@@ -12,30 +13,30 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>사용자·권한·인증 — 서버 기본값대로 보이는지, 고친 것만 보내는지 요청 내용까지 본다. 방화벽·SDN 은 따로(FirewallChecks·SdnChecks).</summary>
+/// <summary>
+///     사용자·권한·인증 — 서버 기본값대로 보이는지, 고친 것만 보내는지 요청 내용까지 본다. 방화벽·SDN 은 따로(FirewallChecks·SdnChecks).
+///     <c>ONLY=realm,acme</c> 처럼 몇 묶음만 볼 수 있다.
+/// </summary>
 public static class SecurityChecks
 {
     public static async Task RunAsync(CheckContext c)
     {
         var home = c.Nav.CurrentPage;
-        await RealmEditAsync(c);
-        await HomeAsync(c, home);
-        await RealmSyncAsync(c);
-        await HomeAsync(c, home);
-        await AddUserAsync(c);
-        await HomeAsync(c, home);
-        await ExpiryAsync(c);
-        await HomeAsync(c, home);
-        await TokenAsync(c);
-        await HomeAsync(c, home);
-        await PermissionsAsync(c, home);
-        await BlockedAsync(c, home);
-        await WhoAsync(c);
-        await HomeAsync(c, home);
-        await MyLockAsync(c, home);
-        await AcmePluginsAsync(c);
-        await HomeAsync(c, home);
-        await MappingAccessAsync(c, home);
+        var only = Environment.GetEnvironmentVariable("ONLY")?.Split(',');
+        (string Name, Func<Task> Run)[] groups =
+        [
+            ("realm", () => RealmEditAsync(c)), ("sync", () => RealmSyncAsync(c)), ("syncjob", () => SyncJobAsync(c)),
+            ("user", () => AddUserAsync(c)), ("expiry", () => ExpiryAsync(c)), ("token", () => TokenAsync(c)),
+            ("permissions", () => PermissionsAsync(c, home)), ("blocked", () => BlockedAsync(c, home)), ("who", () => WhoAsync(c)),
+            ("lock", () => MyLockAsync(c, home)), ("tfa", () => TfaPasswordAsync(c, home)), ("acme", () => AcmePluginsAsync(c)),
+            ("contact", () => AcmeContactAsync(c)), ("mapping", () => MappingAccessAsync(c, home))
+        ];
+        foreach (var (name, run) in groups)
+        {
+            if (only?.Contains(name) == false) continue;
+            await run();
+            await HomeAsync(c, home);
+        }
     }
 
     internal static DialogService Dialogs => AppServices.Dialogs;
@@ -136,12 +137,17 @@ public static class SecurityChecks
     internal static string? WhyNot(CheckContext c, string key)
     {
         if (Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T(key)) is { } button)
-            return button.IsEffectivelyEnabled ? null : ToolTip.GetTip(button) as string;
+        {
+            var why = ToolTip.GetTip(button) as string;
+            if (button.IsEffectivelyEnabled) return null;
+            // 태블릿에서는 툴팁을 볼 수 없다
+            return !c.Desktop || !PlatformInfo.IsTouch || Shows(c, why ?? "") ? why : $"(글로는 안 보임) {why}";
+        }
         if (Visible<Button>(c).LastOrDefault(b => b.Flyout is MenuFlyout && LabelOf(b) == L.T("Common_More")) is not { } more) return "";
 
         ClickAt(c, more);
         var menu = (MenuFlyout)more.Flyout!;
-        var item = menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Header as string == L.T(key));
+        var item = menu.Items.OfType<MenuItem>().FirstOrDefault(i => (i.Header as string)?.Split('\n')[0] == L.T(key)); // 태블릿은 까닭이 이어진다
         menu.Hide();
         c.Pump(200);
         return item is null ? "" : item.IsEnabled ? null : ToolTip.GetTip(item) as string;
@@ -522,6 +528,62 @@ public static class SecurityChecks
         c.Check("내 2단계 인증이 잠겼을 때", "잠겼다고 보임", $"잠김 {locked} · TOTP {what}", locked && (what || !c.Desktop));
     }
 
+    /// <summary>2단계 인증을 바꾸는 창 — 서버는 root@pam 에게는 비밀번호를 묻지 않고, 다른 사용자에게는 꼭 받는다.</summary>
+    private static async Task TfaPasswordAsync(CheckContext c, Page? home)
+    {
+        const string app = "휴대폰 인증 앱"; // alice@pve 의 것
+        (string? Row, string Action)[] windows =
+            [(null, "DcTfa_AddTotp"), (null, "DcTfa_AddYubico"), (null, "DcTfa_AddRecovery"), (app, "Action_Edit"), (app, "Action_Delete")];
+        foreach (var (user, wanted) in new[] { ("root@pam", "묻지 않음"), ("alice@pve", "필수") })
+        {
+            await PrivilegeChecks.SignInAsync(c, user, "0");
+            await OpenDatacenterAsync(c, "DcTab_Tfa");
+            c.WaitFor(() => HasRow(c, app));
+            var seen = new List<string>();
+            foreach (var (row, action) in windows)
+            {
+                if (row is not null) SelectRow(c, row);
+                Act(c, action);
+                c.WaitFor(() => Dialogs.Sheet is FormSheet || Dialogs.Current is not null);
+                c.Pump(300);
+                if (Dialogs.Current is { } question) // 적을 것이 없어 묻기만 한다
+                {
+                    seen.Add("묻지 않음");
+                    question.CancelCommand.Execute(null);
+                    c.Pump(300);
+                    if (Dialogs.Sheet is not null) Dialogs.HandleBack();
+                    continue;
+                }
+
+                seen.Add(Fields().Find(field => field.Key == "password") is { } password ? password.Required ? "필수" : "비워도 됨" : "묻지 않음");
+                if (action == "DcTfa_AddRecovery") c.Shot($"tfa-password-{user[..user.IndexOf('@')]}");
+                Dialogs.HandleBack();
+                c.Pump(300);
+            }
+
+            c.Check($"2단계 인증 창의 비밀번호 — {user}", $"다섯 창 모두 {wanted}", string.Join(" · ", seen), seen.Count == 5 && seen.All(s => s == wanted));
+            await HomeAsync(c, home);
+        }
+
+        await PrivilegeChecks.SignInAsync(c, "root@pam", "0");
+    }
+
+    /// <summary>인증서 계정의 연락처 — 지금 것을 보이고 거기서 고친다.</summary>
+    private static async Task AcmeContactAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Acme");
+        c.WaitFor(() => HasRow(c, "default"));
+        SelectRow(c, "default");
+        Act(c, "DcAcme_EditContact");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+        c.Shot("acme-contact");
+        var now = Field(c, "Table_Email").Text;
+        Dialogs.HandleBack();
+        c.Pump(300);
+        c.Check("ACME 연락처", "지금 연락처가 들어 있음", $"'{now}'", now == "admin@example.com, ops@example.com");
+    }
+
     /// <summary>인증서 DNS 플러그인 — 자동으로 만들어진 standalone 은 고칠 것이 없어 빼고, 대기 시간이 기본값이어도 고칠 수 있다.</summary>
     private static async Task AcmePluginsAsync(CheckContext c)
     {
@@ -545,7 +607,7 @@ public static class SecurityChecks
             !sent.Contains("validation-delay="));
     }
 
-    /// <summary>매핑·CPU 모델·알림 — 시스템 권한이 아니라 매핑 권한으로 보이고, 고칠 권한이 있어야 단추가 있다.</summary>
+    /// <summary>매핑·CPU 모델·알림 — 시스템 권한이 아니라 매핑 권한으로 보이고, 고칠 권한이 있어야 단추가 켜진다.</summary>
     private static async Task MappingAccessAsync(CheckContext c, Page? home)
     {
         c.Fake("version=9.2.31");
@@ -555,7 +617,7 @@ public static class SecurityChecks
         var system = await MappingTabsAsync(c, home, "Sys.Audit,Sys.Modify", null);
         var both = await MappingTabsAsync(c, home, "Mapping.Modify,Sys.AccessNetwork", null);
         c.Check("매핑 권한으로 보이는 메뉴", "보기만 · 알림 대상은 빼고 고침 · 없음 · 모두 고침", $"{viewer} | {editor} | {system} | {both}",
-            viewer == "DcTab_Mappings:- CpuModel_Tab:- DcTab_Notifications:-/-" && editor == "DcTab_Mappings:추가 CpuModel_Tab:추가 DcTab_Notifications:-/추가" &&
+            viewer == "DcTab_Mappings:꺼짐 CpuModel_Tab:꺼짐 DcTab_Notifications:꺼짐/꺼짐" && editor == "DcTab_Mappings:추가 CpuModel_Tab:추가 DcTab_Notifications:꺼짐/추가" &&
             system == "" && both == "DcTab_Mappings:추가 CpuModel_Tab:추가 DcTab_Notifications:추가/추가");
         c.Fake("privs=0");
         c.Fake("version=0");
@@ -563,7 +625,7 @@ public static class SecurityChecks
         await UsePermissionsAsync(c);
     }
 
-    /// <summary>그 권한으로 연 데이터센터 — 매핑 권한으로 보는 메뉴마다 [추가]가 있는지(알림은 대상/규칙).</summary>
+    /// <summary>그 권한으로 연 데이터센터 — 매핑 권한으로 보는 메뉴마다 [추가]를 누를 수 있는지(알림은 대상/규칙).</summary>
     private static async Task<string> MappingTabsAsync(CheckContext c, Page? home, string privileges, string? shot)
     {
         c.Fake("privs=" + privileges);
@@ -594,7 +656,7 @@ public static class SecurityChecks
         await HomeAsync(c, home);
         return string.Join(" ", found);
 
-        string Adds() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("Action_Add")) ? "추가" : "-";
+        string Adds() => Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T("Action_Add")) is { } add ? add.IsEffectivelyEnabled ? "추가" : "꺼짐" : "-";
     }
 
     /// <summary>로그인할 때처럼 권한을 다시 읽는다.</summary>
@@ -687,5 +749,35 @@ public static class SecurityChecks
         c.WaitFor(() => HasText(c, "DcRealms_Synced"));
         c.Shot("realm-synced");
         c.Check("로그를 닫으면", "영역 목록과 결과 글", L.T("DcRealms_Synced"), HasText(c, "DcRealms_Synced") && Dialogs.Sheet is null);
+    }
+
+    /// <summary>동기화 작업을 지금 — 작업에 정한 값으로, 정하지 않은 것은 영역의 기본값으로 시작한다.</summary>
+    private static async Task SyncJobAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Realms");
+        Click(c, "DcRealmJob_Tab");
+        c.WaitFor(() => HasRow(c, "corp-ldap"));
+        SelectRow(c, "corp-ldap");
+        if (WhyNot(c, "DcBackup_RunNow") is { } missing)
+        {
+            c.Check("동기화 작업 지금 실행", "단추가 있음", $"'{missing}'", false);
+            if (!c.Desktop) Dialogs.HandleBack();
+            return;
+        }
+
+        Act(c, "DcBackup_RunNow");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(300);
+        c.Shot("realm-job-now");
+        ClearRequests(c);
+        Click(c, "DcRealms_Sync");
+        c.WaitFor(() => Dialogs.Current is not null);
+        var question = Dialogs.Current!.Message;
+        Confirm(c);
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel { TaskItem.IsRunning: false });
+        var sent = Text(Requests(c, clear: true).Single());
+        await BackAsync(c);
+        c.Check("동기화 작업 지금 실행", "작업의 범위(사용자)와 영역의 기본값(새 사용자 켜기·지울 것)으로 시작해, 묻고 돌린다", $"'{question.ReplaceLineEndings(" / ")}' · {sent}",
+            question.Contains("corp-ldap") && sent == "POST /access/domains/corp-ldap/sync scope=users enable-new=1 remove-vanished=acl;entry dry-run=0");
     }
 }

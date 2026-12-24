@@ -165,6 +165,7 @@ public sealed class CephStatusTab : UserControl
     private StackPanel Details(CephCheck check)
     {
         var buttons = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        string? lacking = null;
         var copy = ActionBar.IconButton(L.T("Common_Copy"), "IconCopy", this);
         copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync($"{check.Code}: {check.Message}\n{check.Details}".TrimEnd());
         buttons.Children.Add(copy);
@@ -177,10 +178,13 @@ public sealed class CephStatusTab : UserControl
         {
             var button = ActionBar.IconButton(L.T(action.LabelKey), action.IconKey, this);
             button.Click += async (_, _) => await RunAsync(action, row);
+            button.DisableWithout(action.Lacks?.Invoke(row));
+            lacking ??= action.Lacks?.Invoke(row);
             buttons.Children.Add(button);
         }
 
         var details = new StackPanel { Margin = new Thickness(20, 0, 0, 6), Children = { buttons } };
+        if (PlatformInfo.IsTouch && lacking is not null) details.Children.Add(PrivilegeTip.Line(lacking));
         if (check.Details.Length > 0)
             details.Children.Insert(0, new SelectableTextBlock { Text = check.Details, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap });
         return details;

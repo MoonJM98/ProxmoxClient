@@ -73,6 +73,9 @@ Reconnecting in {1}s ({2}/{3}).</value>
   <data name="Con_FullScreenHint" xml:space="preserve">
     <value>Exit full screen: {0}</value>
   </data>
+  <data name="Con_NeedsPassword" xml:space="preserve">
+    <value>VNC and terminals need a password sign-in. An API token opens only RDP and SPICE.</value>
+  </data>
   <data name="Con_ChooseTitle" xml:space="preserve">
     <value>Open console with</value>
   </data>

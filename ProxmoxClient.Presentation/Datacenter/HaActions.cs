@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
@@ -46,32 +47,33 @@ internal static class HaActions
     }
 
     /// <summary>버전을 읽은 뒤 탭을 채운다 — 읽지 못하면 두 탭을 모두 보인다(서버가 알맞은 쪽만 응답).</summary>
-    public static DeferredSpec View(ProxmoxApiClient api, bool canEdit, bool canMaintain,
-        Func<ProxmoxApiClient, bool, bool, ViewSpec> resources)
+    public static DeferredSpec View(ProxmoxApiClient api, PermissionsInfo permissions,
+        Func<ProxmoxApiClient, string?, bool, ViewSpec> resources)
     {
         return new DeferredSpec(async () =>
         {
             // 접속 때 읽어 둔 서버 버전을 쓴다(없으면 한 번 읽고, 그래도 모르면 두 방식을 모두 보인다)
             var version = await api.GetServerVersionAsync();
-            return Tabs(api, canEdit, canMaintain, version?.Major, resources);
+            return Tabs(api, permissions, version?.Major, resources);
         });
     }
 
     /// <param name="major">서버 주 버전(모르면 null — 규칙·그룹 탭을 모두 둔다).</param>
-    private static SubTabsSpec Tabs(ProxmoxApiClient api, bool canEdit, bool canMaintain, int? major,
-        Func<ProxmoxApiClient, bool, bool, ViewSpec> resources)
+    private static SubTabsSpec Tabs(ProxmoxApiClient api, PermissionsInfo permissions, int? major,
+        Func<ProxmoxApiClient, string?, bool, ViewSpec> resources)
     {
+        var lacking = permissions.Missing("Sys.Console");
         var hasRules = major is null or >= RulesMajorVersion;
         var hasGroups = major is null or < RulesMajorVersion;
         var tabs = new List<(string, Func<ViewSpec>)>
         {
-            ("DcHa_Resources", () => resources(api, canEdit, major >= RulesMajorVersion)),
-            ("DcHa_Status", () => DatacenterTables.HaStatus(api, canEdit, canMaintain))
+            ("DcHa_Resources", () => resources(api, lacking, major >= RulesMajorVersion)),
+            ("DcHa_Status", () => DatacenterTables.HaStatus(api, lacking, permissions.Missing("Sys.Modify")))
         };
-        if (hasRules) tabs.Add(("DcTab_HaRules", () => HaRuleActions.Table(api, canEdit)));
+        if (hasRules) tabs.Add(("DcTab_HaRules", () => HaRuleActions.Table(api, lacking)));
         if (hasGroups)
             tabs.Add(("DcHaGroups_Tab", () => new TableSpec(() => api.Ha.ListGroupsAsync(),
-                HaGroupActions.Columns, "DcHaGroups_Hint", canEdit ? HaGroupActions.Actions(api) : null)));
+                HaGroupActions.Columns, "DcHaGroups_Hint", HaGroupActions.Actions(api).Needing(lacking))));
         return new SubTabsSpec(tabs);
     }
 
@@ -168,12 +170,12 @@ internal static class HaActions
     public static bool IsDisarmed(string armed) => armed is "disarming" or "disarmed";
 
     /// <summary>해제해 둔 동안 표 위에 두는 안내와 [HA 다시 켜기].</summary>
-    public static TableBanner? DisarmedBanner(ProxmoxApiClient api, bool canEdit,
+    public static TableBanner? DisarmedBanner(ProxmoxApiClient api, string? lacking,
         IReadOnlyList<IReadOnlyDictionary<string, string>> status)
     {
         var armed = ArmedState(status);
         return IsDisarmed(armed)
-            ? new TableBanner(UiText.T("Dc2_ProblemHa_" + armed), IsError: armed == "disarmed", canEdit ? [Arm(api)] : [])
+            ? new TableBanner(UiText.T("Dc2_ProblemHa_" + armed), IsError: armed == "disarmed", Arm(api) with { Lacks = _ => lacking })
             : null;
     }
 

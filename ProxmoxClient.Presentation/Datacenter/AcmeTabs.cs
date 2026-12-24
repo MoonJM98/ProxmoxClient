@@ -1,7 +1,9 @@
 using System.Text;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -25,14 +27,14 @@ internal static class AcmeTabs
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status }
     ];
 
-    public static SubTabsSpec Create(ProxmoxApiClient api, bool canEdit)
+    public static SubTabsSpec Create(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new SubTabsSpec(
         [
             ("DcAcme_Accounts", () => new TableSpec(() => api.Acme.ListAccountsAsync(), AccountColumns,
-                "DcAcme_AccountsHint", canEdit ? AccountActions(api) : null)),
+                "DcAcme_AccountsHint", AccountActions(api))),
             ("DcAcme_Plugins", () => new TableSpec(() => DnsPluginsAsync(api), PluginColumns,
-                "DcAcme_PluginsHint", canEdit ? PluginActions(api) : null))
+                "DcAcme_PluginsHint", PluginActions(api).Needing(permissions.Missing("Sys.Modify"))))
         ]);
     }
 
@@ -42,28 +44,35 @@ internal static class AcmeTabs
         return (await api.Acme.ListPluginsAsync()).Where(plugin => Value(plugin, "type") != "standalone").ToList();
     }
 
+    /// <summary>계정은 root@pam 만 보고 바꾼다 — 이름 목록과 인증 기관 정보는 누구나 본다.</summary>
     private static IReadOnlyList<TableAction> AccountActions(ProxmoxApiClient api)
     {
+        var lacking = api.MissingRoot;
         return
         [
             new TableAction
             {
-                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Run = (_, owner) => AcmeAccounts.RegisterAsync(api, owner)
+                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Lacks = _ => lacking,
+                Run = (_, owner) => AcmeAccounts.RegisterAsync(api, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => lacking,
                 Confirm = row => UiText.T("DcAcme_DeleteAccountConfirm", row!["name"]),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Acme.DeactivateAccountAsync(row!["name"]), "DcAcme_AccountDeleted")
             },
             new TableAction
             {
-                LabelKey = "DcAcme_EditContact", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => SubmitTaskAsync(api, owner, UiText.T("DcAcme_EditContactTitle", row!["name"]),
-                [
-                    new FormField { Key = "contact", LabelKey = "Table_Email", Required = true, Trim = true }
-                ], values => api.Acme.UpdateAccountAsync(row["name"], values["contact"]), "DcAcme_ContactUpdated")
+                LabelKey = "DcAcme_EditContact", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
+                Run = async (row, owner) =>
+                {
+                    var contact = AcmeAccounts.ContactOf(await api.Acme.AccountAsync(row!["name"]));
+                    return await SubmitTaskAsync(api, owner, UiText.T("DcAcme_EditContactTitle", row["name"]),
+                    [
+                        new FormField { Key = "contact", LabelKey = "Table_Email", Required = true, Trim = true, Initial = contact }
+                    ], values => api.Acme.UpdateAccountAsync(row["name"], values["contact"]), "DcAcme_ContactUpdated");
+                }
             },
             new TableAction
             {
@@ -73,7 +82,7 @@ internal static class AcmeTabs
             // 계정 정보 보기(연락처·상태·약관 등) — 웹 UI 의 View 버튼
             new TableAction
             {
-                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
+                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true, IsDefault = true, Lacks = _ => lacking,
                 Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("DcAcme_ViewAccount"), AcmeAccounts.Account(api, row!["name"])))
             }
         ];

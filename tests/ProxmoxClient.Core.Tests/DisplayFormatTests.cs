@@ -2,7 +2,6 @@ using System.Globalization;
 using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
-using Xunit;
 
 namespace ProxmoxClient.Core.Tests;
 

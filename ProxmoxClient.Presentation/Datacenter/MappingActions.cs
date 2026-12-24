@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -31,9 +32,9 @@ internal static class MappingActions
     public static IEnumerable<PropertyString> Entries(string map) =>
         map.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(entry => PropertyString.Parse(entry));
 
-    public static TableSpec Table(ProxmoxApiClient api, string kind, string hintKey, bool canEdit)
+    public static TableSpec Table(ProxmoxApiClient api, string kind, string hintKey, string? lacking)
     {
-        return new TableSpec(() => MappingHealth.ListAsync(api, kind), Columns, hintKey, canEdit ? Actions(api, kind) : null);
+        return new TableSpec(() => MappingHealth.ListAsync(api, kind), Columns, hintKey, Actions(api, kind).Needing(lacking));
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string kind)

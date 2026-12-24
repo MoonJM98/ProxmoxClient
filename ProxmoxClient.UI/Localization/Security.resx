@@ -120,4 +120,8 @@
     <value>패브릭</value>
   </data>
   <data name="Sec_FullUserId" xml:space="preserve"><value>로그인에 쓰는 사용자 이름: {0}</value></data>
+  <data name="Sec_Audiences" xml:space="preserve"><value>함께 받을 대상(audiences)</value></data>
+  <data name="Sec_AudiencesHint" xml:space="preserve"><value>클라이언트 ID 말고도 받아들일 대상입니다. 여럿이면 쉼표로 나눕니다.</value></data>
+  <data name="Sec_QueryUserInfo" xml:space="preserve"><value>userinfo 주소에서도 사용자 정보 읽기</value></data>
+  <data name="Sec_QueryUserInfoHint" xml:space="preserve"><value>ADFS 처럼 userinfo 주소가 없는 인증 서버에서는 끕니다.</value></data>
 </root>

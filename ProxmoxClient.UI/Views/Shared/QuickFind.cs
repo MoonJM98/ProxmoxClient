@@ -131,7 +131,7 @@ public sealed class QuickFind : UserControl, ITopSheet
     {
         var session = _home.Session;
         var actions = new List<FindAction>();
-        if (session.Permissions.CanConsole && !guest.IsTemplate)
+        if (GuestTasks.CanOpenConsole(session, guest))
             actions.Add(new FindAction(L.T("GuestTab_Console"), "IconMonitor", () => ConsoleLauncher.OpenGuestAsync(session, guest), true));
         var running = GuestPower.ActionOf(session.Tasks.RunningFor(guest.VmId)?.Type);
         foreach (var action in new[] { GuestPowerAction.Start, GuestPowerAction.Resume, GuestPowerAction.Shutdown })

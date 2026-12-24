@@ -159,7 +159,7 @@ public static class GuestNavigator
                 .ToList(),
             DatacenterTables.AclColumns,
             "GuestPermissions_Hint",
-            permissions.Has("Permissions.Modify") ? AccessActions.Acl(api, path) : null);
+            AccessActions.Acl(api, path).Needing(permissions.Missing("Permissions.Modify")));
     }
 
     /// <summary>태그 편집 창 — 옵션 화면을 열지 않고 그 자리에서 고친다. 취소하면 null.</summary>

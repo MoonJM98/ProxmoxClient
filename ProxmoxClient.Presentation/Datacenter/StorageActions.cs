@@ -151,7 +151,7 @@ internal static partial class StorageActions
         }
 
         fields.AddRange(ContentFields(type, isCreate ? type.DefaultContent : V("content")));
-        fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Kind = FormFieldKind.MultiChoice,
+        fields.Add(new FormField { Key = "nodes", LabelKey = "Table_Nodes", Kind = FormFieldKind.MultiChoice,
             Choices = nodes, Initial = V("nodes"), Hint = UiText.T("StorageHint_Nodes"),
             FillOthers = scanNode is null ? null : values => StorageScans.FollowNodes(scanNode, values) });
         fields.Add(new FormField { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,

@@ -21,15 +21,15 @@ public static class ConsoleLauncher
     /// </summary>
     public static async Task OpenGuestAsync(ServerSession session, PveResource guest)
     {
-        if (guest.IsTemplate)
+        if (guest.IsTemplate || session.Permissions.Missing("VM.Console") is not null) // Enter·더블클릭은 단추가 없어도 여기로 온다
         {
-            AppServices.Dialogs.Toast(L.T("MainWindow_M07"));
+            AppServices.Dialogs.Toast(guest.IsTemplate ? L.T("MainWindow_M07") : L.T("Rs_NeedsPrivilege", "VM.Console"));
             return;
         }
 
         if (guest.Kind == ResourceKind.Lxc)
         {
-            await AppServices.Navigator.PushAsync(new TerminalViewModel(session.Api,
+            await OpenWithTicketAsync(session.Api, () => new TerminalViewModel(session.Api,
                 ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), Title(guest), guest, session));
             return;
         }
@@ -45,11 +45,12 @@ public static class ConsoleLauncher
     private static async Task ChooseAsync(ServerSession session, PveResource guest, GuestConsoleKinds kinds)
     {
         var ways = new List<SheetAction>();
+        var noTicket = Task.FromResult(WhyNoTicket(session.Api));
         if (kinds.Rdp) Add(L.T("Console_KindRdp"), "IconMonitor", () => OpenAsync(session, guest, ConsoleProtocol.Rdp));
-        Add(L.T("Console_KindVnc"), "IconMonitor", () => OpenAsync(session, guest, ConsoleProtocol.Vnc));
+        Add(L.T("Console_KindVnc"), "IconMonitor", () => OpenAsync(session, guest, ConsoleProtocol.Vnc), noTicket);
         if (kinds.Spice && guest.IsRunning && SpiceLaunchers.IsSupported)
             Add("SPICE", "IconExternal", () => OpenSpiceAsync(session, guest));
-        if (kinds.Serial) Add(L.T("Console_KindSerial"), "IconTerminal", () => OpenSerialAsync(session, guest));
+        if (kinds.Serial) Add(L.T("Console_KindSerial"), "IconTerminal", () => OpenSerialAsync(session, guest), noTicket);
 
         var chosen = ways[0];
         if (ways.Count > 1)
@@ -61,20 +62,36 @@ public static class ConsoleLauncher
 
         if (chosen?.Tag is Func<Task> open) await open();
 
-        void Add(string label, string icon, Func<Task> run) =>
-            ways.Add(new SheetAction(label, icon, ways.Count == 0, false, run));
+        void Add(string label, string icon, Func<Task> run, Task<string?>? whyNot = null) =>
+            ways.Add(new SheetAction(label, icon, ways.Count == 0, false, run, whyNot));
+    }
+
+    /// <summary>VNC·터미널을 열 수 없는 까닭 — 콘솔 표에 세션 티켓이 들어 API 토큰으로는 안 된다(RDP·SPICE 는 된다).</summary>
+    private static string? WhyNoTicket(ProxmoxApiClient api)
+    {
+        return api.AuthTicket is null ? L.T("Con_NeedsPassword") : null;
+    }
+
+    private static Task OpenWithTicketAsync(ProxmoxApiClient api, Func<ViewModelBase> create)
+    {
+        if (WhyNoTicket(api) is not { } reason) return AppServices.Navigator.PushAsync(create());
+
+        AppServices.Dialogs.Toast(reason);
+        return Task.CompletedTask;
     }
 
     /// <summary>VM 화면을 고른 방식으로 — 디스플레이 설정이 무엇이든 그대로 연다.</summary>
     public static Task OpenAsync(ServerSession session, PveResource guest, ConsoleProtocol protocol)
     {
-        return AppServices.Navigator.PushAsync(new ConsoleViewModel(session, guest, protocol));
+        return protocol == ConsoleProtocol.Rdp
+            ? AppServices.Navigator.PushAsync(new ConsoleViewModel(session, guest, protocol))
+            : OpenWithTicketAsync(session.Api, () => new ConsoleViewModel(session, guest, protocol));
     }
 
     /// <summary>VM 직렬 터미널(웹 UI 의 xterm.js) — VM 에 직렬 포트가 있어야 한다.</summary>
     public static Task OpenSerialAsync(ServerSession session, PveResource guest)
     {
-        return AppServices.Navigator.PushAsync(new TerminalViewModel(session.Api,
+        return OpenWithTicketAsync(session.Api, () => new TerminalViewModel(session.Api,
             ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), L.T("Console_SerialTitle", Title(guest)), guest,
             session));
     }
@@ -99,8 +116,7 @@ public static class ConsoleLauncher
         };
         if (options is not null) // 고른 값이 다른 창을 구별한다 — 예: (squid, no-subscription)
             title += $" ({string.Join(", ", options.Split('\0').Where(part => !part.StartsWith("--", StringComparison.Ordinal)))})";
-        return AppServices.Navigator.PushAsync(
-            new TerminalViewModel(api, ConsoleTarget.ForNode(node, command, options), title));
+        return OpenWithTicketAsync(api, () => new TerminalViewModel(api, ConsoleTarget.ForNode(node, command, options), title));
     }
 
     private static string Title(PveResource guest)

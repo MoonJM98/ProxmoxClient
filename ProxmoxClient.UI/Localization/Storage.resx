@@ -650,4 +650,7 @@
   <data name="St_ReplicaHint" xml:space="preserve">
     <value>{0} · {1} 은(는) {2} 노드에 있고, 이 디스크는 이 노드로 복제해 둔 사본입니다. 지우면 다음 복제에서 전체를 다시 보낼 때까지 장애에 대비한 사본이 없습니다.</value>
   </data>
+  <data name="St_ListNeedsPrivilege" xml:space="preserve">
+    <value>볼 권한이 없어 목록에 나오지 않습니다. 필요한 권한: {0}</value>
+  </data>
 </root>

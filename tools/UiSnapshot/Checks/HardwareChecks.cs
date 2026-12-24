@@ -224,7 +224,7 @@ public static class HardwareChecks
     }
 
     /// <summary>저절로 하는 새로 고침의 차례가 오게 — 검사에서는 타이머가 울리지 않아, 앱으로 돌아왔을 때처럼 부른다.</summary>
-    private static void Tick(CheckContext c)
+    internal static void Tick(CheckContext c)
     {
         var setForeground = typeof(AppLifecycle).GetMethod("SetForeground", BindingFlags.NonPublic | BindingFlags.Static)!;
         setForeground.Invoke(null, [false]);

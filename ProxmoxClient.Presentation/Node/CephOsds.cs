@@ -3,7 +3,6 @@ using System.Text.Json;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Presentation.Shared;
-using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
@@ -31,14 +30,12 @@ internal static class CephOsds
     public static TableSpec Create(ProxmoxApiClient api, string node, bool canEdit)
     {
         return new TableSpec(async () => (await CephTabs.Guard(() => api.GetCephOsdsAsync(node))).Select(Shown).ToList(),
-            Columns, "CephTab_OsdHint", canEdit
-                ?
-                [
-                    ..CephManage.OsdLifecycle(api, node), ..Commands(api, node),
-                    ..CephExtras.DaemonControls(api, node, row => $"osd.{Value(row, "id")}", row => IsUp(row)),
-                    Details(api, node), CephRestart.NodeOsds(api, node)
-                ]
-                : [Details(api, node)]) { IsLive = true };
+            Columns, "CephTab_OsdHint",
+            [
+                ..CephManage.OsdLifecycle(api, node), ..Commands(api, node).NeedingModify(canEdit),
+                ..CephExtras.DaemonControls(api, node, row => $"osd.{Value(row, "id")}", row => IsUp(row)).NeedingModify(canEdit),
+                Details(api, node), CephRestart.NodeOsds(api, node).NeedingModify(canEdit)
+            ]) { IsLive = true };
     }
 
     internal static bool IsUp(Row osd) => Value(osd, "status") == "up";

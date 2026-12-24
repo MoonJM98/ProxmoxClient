@@ -2,13 +2,11 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -43,7 +41,7 @@ public sealed class AppSettingsPage : UserControl
     private readonly AppSettingsStore _store = new();
     private readonly Func<Task>? _saved;
     private readonly SettingsTabs _tabs;
-    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12") };
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12"), IsDefault = true };
     private readonly DialogFooter _footer;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private AppSettings _current;

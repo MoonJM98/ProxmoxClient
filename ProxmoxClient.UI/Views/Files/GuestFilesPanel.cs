@@ -615,10 +615,9 @@ public partial class GuestFilesPanel : UserControl
         if (PlatformInfo.IsDesktop)
         {
             _method.Margin = new Thickness(0, 0, 8, 0);
-            var navigation = new StackPanel { Orientation = Orientation.Horizontal, Children = { _method, _upButton, _refreshButton, _hiddenButton } };
-            var actions = new StackPanel
+            var navigation = new WrapPanel { Children = { _method, _upButton, _refreshButton, _hiddenButton } };
+            var actions = new WrapPanel
             {
-                Orientation = Orientation.Horizontal,
                 Children =
                 {
                     _uploadButton, _downloadButton, new Border { Width = 1, Background = Brush("BrushBorder"), Margin = new Thickness(8, 4) },

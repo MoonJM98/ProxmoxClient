@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -95,8 +94,8 @@ public static partial class NodeChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("deb.debian.org") == true));
         c.Pump(300);
         c.Shot("updates-reader");
-        c.Check("9.0 에서 볼 권한만", "저장소만 보이고 바꾸는 단추는 없음", $"{string.Join(" ", SubTabNames(c))} · 추가 {HasButton(c, "NodeApt_AddStandard")}",
-            SubTabNames(c).SequenceEqual([L.T("NodeApt_Repositories")]) && !HasButton(c, "NodeApt_AddStandard") && !HasButton(c, "NodeApt_Toggle"));
+        c.Check("9.0 에서 볼 권한만", "저장소만 보이고, 바꾸는 단추는 까닭을 알리며 꺼짐", $"{string.Join(" ", SubTabNames(c))} · {WhyOff(c, "NodeApt_AddStandard")}",
+            SubTabNames(c).SequenceEqual([L.T("NodeApt_Repositories")]) && WhyOff(c, "NodeApt_AddStandard") == Needs("Sys.Modify"));
 
         await HomeAsync(c, home);
         await SetVersionAsync(c, "9.3.1");
@@ -104,9 +103,9 @@ public static partial class NodeChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "libc6"));
         c.Pump(300);
         c.Shot("updates-reader-9.3");
-        c.Check("9.3 에서 볼 권한만", "업데이트 목록·버전·이력은 보이고 새로 받기·업그레이드는 없음", string.Join(" ", SubTabNames(c)),
-            SubTabNames(c).Count == 3 && HasButton(c, "NodeApt_Versions") && !HasButton(c, "NodeUpdates_RefreshRepo")
-            && !HasButton(c, "NodeApt_Changelog") && !HasButton(c, "NodeApt_Upgrade"));
+        c.Check("9.3 에서 볼 권한만", "업데이트 목록·버전·이력은 보이고, 새로 받기는 까닭을 알리며 꺼짐", $"{string.Join(" ", SubTabNames(c))} · {WhyOff(c, "NodeUpdates_RefreshRepo")} · {WhyOff(c, "NodeApt_Versions")}",
+            SubTabNames(c).Count == 3 && WhyOff(c, "NodeUpdates_RefreshRepo").StartsWith(Needs("Sys.Modify")) && WhyOff(c, "NodeApt_Versions") == "켜짐");
+        c.Check("화면 낭독기", "꺼진 작업도 까닭이 아니라 제 이름으로 읽힘", string.Join(" / ", SpokenAsReason(c).Select(LabelOf)), SpokenAsReason(c).Count == 0);
         await SetVersionAsync(c, "9.0.10");
 
         c.Check("권한이 없으면", "업데이트 탭도 없음", string.Join(" ", UiTabs(c, "Sys.Console")), !UiTabs(c, "Sys.Console").Contains("updates"));

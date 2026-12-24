@@ -37,9 +37,13 @@ public partial class TableTab
             Text = banner.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 4), Foreground = (Brush)FindResource(banner.IsError ? "BrushErr" : "BrushWarn")
         });
-        foreach (var action in banner.Actions.Where(a => a.Requires is not { IsAvailable: false }))
+        foreach (var action in banner.Actions.Where(a => a.Requires is not { IsAvailable: false } && a.Lacks?.Invoke(null) is null))
         {
-            var button = new Button { Content = Loc.T(action.LabelKey), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 6, 12, 6) };
+            var button = new Button
+            {
+                Content = Loc.T(action.LabelKey), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(12, 6, 12, 6),
+                IsEnabled = action.Lacks?.Invoke(null) is null
+            };
             button.Click += async (_, _) =>
             {
                 if (_shownBanner?.Actions.FirstOrDefault(a => a.LabelKey == action.LabelKey) is { } latest) await RunActionAsync(latest);

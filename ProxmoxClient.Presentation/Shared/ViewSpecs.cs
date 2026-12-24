@@ -87,10 +87,8 @@ public class TextSpec(
     /// <summary>고치는 글의 이름 — 저장하거나 버릴지 물을 때 보인다.</summary>
     public string? TitleKey { get; init; }
 
-    /// <summary>
-    ///     글 칸을 위쪽에 맞춘다 — Avalonia 노드 화면이 쓴다(TextBox 기본이 가운데). WPF 는 원래 위쪽이라 보지 않는다.
-    /// </summary>
-    public bool TopAligned { get; init; }
+    /// <summary>고치는 데 모자란 권한(없으면 null) — [저장]을 끄고 이름을 보인다. WPF 는 보지 않는다.</summary>
+    public string? Lacking { get; init; }
 
     /// <summary>
     ///     로그면 저장할 파일 이름 — Avalonia 는 찾기·저장이 있고 최신 줄(맨 아래)부터 보이는 로그 화면으로 만든다.
@@ -181,6 +179,9 @@ public sealed class OptionsSpec(
     public Func<IReadOnlyDictionary<string, string>, Task> Save { get; } = save;
 
     public ApiFeature? Target { get; } = target;
+
+    /// <summary>고치는 데 모자란 권한(없으면 null) — [편집]을 끄고 이름을 보인다. WPF 는 보지 않는다.</summary>
+    public string? Lacking { get; init; }
 }
 
 /// <summary>

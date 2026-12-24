@@ -1,8 +1,5 @@
-using System.Net.Http;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest;
-using ProxmoxClient.Presentation.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
@@ -56,8 +53,8 @@ internal static class BackupList
         var place = (Row row) => (row["node"], row["storage"]);
         List<TableAction> actions =
         [
-            BackupRestore.Action(api, row => row["node"], permissions.CanAllocate),
-            FileRestoreBrowser.Create(api, place), ..BackupActions.Create(api, place, canChange: true)
+            BackupRestore.Action(api, row => row["node"], permissions),
+            FileRestoreBrowser.Create(api, place), ..BackupActions.Create(api, place)
         ];
         return new TableTab(async () =>
         {

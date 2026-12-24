@@ -44,6 +44,5 @@ public static class PresentationSharingTests
         var spec = new SubTabsSpec([("A", () => new TextSpec(() => Task.FromResult(("x", "")), null, "H"))]);
         c.Equal(1, spec.Tabs.Count, "튜플 목록도 하위 탭 설계도로");
         c.Is(spec.Tabs[0].Requires is null, "튜플 목록은 기능 조건 없음");
-        c.Is(spec.Tabs[0].Create() is TextSpec { TopAligned: false }, "글 화면은 기본으로 위쪽 맞춤 없음");
     }
 }

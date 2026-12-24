@@ -18,35 +18,37 @@ internal static class UserActions
 {
     public const int MinPasswordLength = 8;
 
-    /// <param name="canEdit">User.Modify — 없으면 자기 암호 변경과 자기 API 토큰만(웹 UI 도 누구에게나 보인다).</param>
-    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, bool canEdit)
+    /// <summary>자기 암호와 API 토큰은 권한이 없어도 다룬다.</summary>
+    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        var self = new List<TableAction>
-        {
-            new()
-            {
-                LabelKey = "DcUsers_Password", IconKey = "IconKey", NeedsSelection = true,
-                AppliesTo = row => CanChangePassword(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
-                Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
-            },
-            TokenActions.Open(api, canEdit)
-        };
-        if (!canEdit) return self;
-
+        var lacking = permissions.Missing("User.Modify");
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => permissions.MissingForUsers, Run = (_, owner) => AddAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!["userid"], owner)
             },
             DeleteAction(row => UiText.T("DcUsers_DeleteConfirm", row["userid"]),
                 row => api.Users.DeleteAsync(row["userid"]), "DcUsers_Deleted",
-                row => row["userid"] != "root@pam", "DcUsers_RootProtected"),
-            ..self,
-            UnlockTfaAction(api),
-            UserPermissions.Action(api, row => row["userid"])
+                row => row["userid"] != "root@pam", "DcUsers_RootProtected") with { Lacks = _ => permissions.MissingForUsers },
+            new TableAction
+            {
+                LabelKey = "DcUsers_Password", IconKey = "IconKey", NeedsSelection = true,
+                AppliesTo = row => CanChangePassword(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
+                Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.MissingForUsers,
+                Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
+            },
+            TokenActions.Open(api, lacking is null),
+            UnlockTfaAction(api) with { Lacks = _ => lacking },
+            UserPermissions.Action(api, row => row["userid"]) with
+            {
+                Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.Missing("Sys.Audit")
+            }
         ];
     }
 
@@ -210,18 +212,13 @@ internal static class UserActions
         return userId.EndsWith("@pam", StringComparison.Ordinal) || userId.EndsWith("@pve", StringComparison.Ordinal);
     }
 
-    /// <summary>
-    ///     암호 변경(PUT access/password) — PAM·PVE 영역만. root@pam 이 아니면 내 암호(confirmation-password)가
-    ///     필요하다(서버 규칙). 새 암호는 8자 이상 + 확인.
-    /// </summary>
+    /// <summary>암호 변경(PUT access/password) — PAM·PVE 영역만. 새 암호는 8자 이상 + 확인.</summary>
     internal static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
     {
         // 내 암호 확인(confirmation-password)은 8.1+ — 낮은 서버엔 입력 창이 이 칸을 빼 준다(target)
         return await SubmitAsync(owner, UiText.T("DcUsers_PasswordTitle", userId),
         [
-            new FormField { Key = "confirmation-password", LabelKey = "DcUsers_MyPassword",
-                Kind = FormFieldKind.Password, Required = !api.IsRoot,
-                Hint = UiText.T("DcUsers_MyPasswordHint", api.Profile.UserName) },
+            ..AccountActions.PasswordField(api, "confirmation-password"),
             new FormField { Key = "password", LabelKey = "DcUsers_NewPassword", Kind = FormFieldKind.Password,
                 Required = true },
             new FormField { Key = "confirm", LabelKey = "DcUsers_ConfirmPassword", Kind = FormFieldKind.Password,

@@ -146,7 +146,7 @@ public static partial class CommonChecks
             ("저장소 백업", () => OpenStorageAsync(c, "local", "GuestTab_Backup"), "200 · dns", "BackupList_ShowConfig", "hostname: dns"),
             ("업데이트", () => OpenNodeAsync(c, "pve1", "NodeTab_Updates"), "qemu-server", "NodeApt_Changelog", "fix storage refresh"),
             ("디스크", () => OpenNodeAsync(c, "pve1", "NodeTab_Disks"), "/dev/sda", "NodeDisks_Smart", "Power_On_Hours"),
-            ("복제", () => OpenNodeAsync(c, "pve1", "DcTab_Replication"), "100-0", "NodeReplication_Log", "00:45:12 end"),
+            ("복제", () => OpenNodeAsync(c, "pve1", "DcTab_Replication"), "100-0", "Action_Edit", L.T("DcReplication_EditTitle", "100-0")),
             ("ACME 계정", () => OpenDatacenterAsync(c, "DcTab_Acme"), "default", "DcAcme_ViewAccount", "admin@example.com"),
             ("ESXi 게스트", () => OpenStorageAsync(c, "esxi", "StorageContent_ImportTab"), "web-01.vmx", "Import_Action", L.T("Import_TargetStorage"))
         ];

@@ -7,7 +7,6 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
-using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Create;
@@ -192,7 +191,7 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
         var menu = new MenuFlyout();
         foreach (var (storage, actions) in data.Downloads(content))
         {
-            menu.Items.Add(new MenuItem { Header = storage, IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = storage }, IsEnabled = false }); // 글자로 넣으면 밑줄이 사라진다
             foreach (var action in actions)
             {
                 var item = new MenuItem { Header = Loc.T(action.LabelKey) };

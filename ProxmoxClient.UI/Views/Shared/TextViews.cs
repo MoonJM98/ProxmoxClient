@@ -5,6 +5,7 @@ using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
@@ -29,8 +30,9 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
     private bool _busy;
 
     /// <param name="titleKey">고치는 글의 이름 — 저장하거나 버릴지 물을 때 보인다.</param>
+    /// <param name="lacking">고치는 데 모자란 권한.</param>
     public TextEditTab(Func<Task<(string Text, string Digest)>> load, Func<string, string, Task>? save,
-        string hintKey, string? titleKey = null)
+        string hintKey, string? titleKey = null, string? lacking = null)
     {
         _load = load;
         _save = save;
@@ -50,7 +52,9 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         var reload = ActionBar.IconButton(L.T("Common_Refresh"), "IconRefresh", this);
         reload.Click += async (_, _) => await ReloadAsync();
         var bar = new WrapPanel { Children = { reload } };
-        if (save is not null) bar.Children.Insert(0, _saveButton);
+        if (save is not null || lacking is not null) bar.Children.Insert(0, _saveButton);
+        _saveButton.DisableWithout(lacking);
+        if (lacking is not null && PlatformInfo.IsTouch) bar.Children.Add(PrivilegeTip.Line(lacking));
 
         var top = new StackPanel
         {

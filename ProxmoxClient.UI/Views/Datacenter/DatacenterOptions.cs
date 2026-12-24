@@ -4,7 +4,6 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -120,12 +119,13 @@ internal static class DatacenterOptions
     ///     옵션 목록 화면. 비운 값은 서버에서 지워 기본값으로 돌린다(빈 문자열을 그대로 보내면 형식 오류가 나는 항목이 있다).
     ///     서버가 모르는 옵션(예: 9.0 전의 replication)은 저장 요청(target)을 보고 목록에서 뺀다.
     /// </summary>
-    public static Control Create(ProxmoxApiClient api)
+    /// <param name="lacking">고치는 데 모자란 권한.</param>
+    public static Control Create(ProxmoxApiClient api, string? lacking)
     {
         var target = api.Cluster.Feature(nameof(ClusterApi.UpdateOptionsAsync));
         var options = All(api.Profile.Host).Where(o => target.Accepts(o.Key)).ToList();
         return new TableTab(() => RowsAsync(api, options), Columns, "DcOptions_Hint",
-            [EditAction(api, options)], filterable: true, refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true };
+            [EditAction(api, options) with { Lacks = _ => lacking }], filterable: true, refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true };
     }
 
     private static DcOption Row(string key, string labelKey, OptionEditor? editor,

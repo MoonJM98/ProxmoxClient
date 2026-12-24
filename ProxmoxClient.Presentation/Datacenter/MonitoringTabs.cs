@@ -1,6 +1,8 @@
 using System.Net.Http;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -34,26 +36,23 @@ internal static class MonitoringTabs
     ///     메트릭 서버(웹 UI dc/MetricServerView.js) — Graphite·InfluxDB 추가·수정. 수정은 서버 설정을 읽어
     ///     모든 칸을 채우고(토큰은 비우면 그대로), 비운 칸은 기본값으로 돌린다.
     /// </summary>
-    public static TableSpec Metrics(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Metrics(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        IReadOnlyList<TableAction>? actions = canEdit
-            ?
-            [
-                new TableAction
-                {
-                    LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddMetricAsync(api, owner)
-                },
-                new TableAction
-                {
-                    LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                    Run = (row, owner) => EditMetricAsync(api, row!["id"], owner)
-                },
-                DeleteAction(row => UiText.T("DcMetrics_DeleteConfirm", row["id"]),
-                    row => api.Metrics.DeleteAsync(row["id"]), "DcMetrics_Deleted")
-            ]
-            : null;
-
-        return new TableSpec(() => api.Metrics.ListAsync(), MetricColumns, "DcMetrics_Hint", actions);
+        IReadOnlyList<TableAction> actions =
+        [
+            new TableAction
+            {
+                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddMetricAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                Run = (row, owner) => EditMetricAsync(api, row!["id"], owner)
+            },
+            DeleteAction(row => UiText.T("DcMetrics_DeleteConfirm", row["id"]),
+                row => api.Metrics.DeleteAsync(row["id"]), "DcMetrics_Deleted")
+        ];
+        return new TableSpec(() => api.Metrics.ListAsync(), MetricColumns, "DcMetrics_Hint", actions.Needing(permissions.Missing("Sys.Modify")));
     }
 
     private static readonly (string, string)[] MetricTypes =
@@ -164,13 +163,13 @@ internal static class MonitoringTabs
 
     // ------------------------------------------------------------ 알림
 
-    public static SubTabsSpec Notifications(ProxmoxApiClient api, bool canEdit, bool canEditTargets = true)
+    public static SubTabsSpec Notifications(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new SubTabsSpec(
         [
             ("DcNotify_TargetsTab", () => new TableSpec(() => api.Notifications.ListTargetsAsync(),
-                TargetColumns, "DcNotify_TargetsHint", NotificationActions.Targets(api, canEdit && canEditTargets))),
-            ("DcNotify_MatchersTab", () => NotificationMatchers.Table(api, canEdit))
+                TargetColumns, "DcNotify_TargetsHint", NotificationActions.Targets(api, permissions))),
+            ("DcNotify_MatchersTab", () => NotificationMatchers.Table(api, permissions.Missing("Mapping.Modify")))
         ]);
     }
 }

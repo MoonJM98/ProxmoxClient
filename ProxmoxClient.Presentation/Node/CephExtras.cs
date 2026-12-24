@@ -102,22 +102,19 @@ internal static class CephExtras
         new() { Key = "can_update_at_runtime", HeaderKey = "CephCfg_Runtime", Width = 0, Format = TableFormats.Flag }
     ];
 
-    /// <summary>클러스터 전체 플래그 — 편집 권한이면 플래그 변경과 클러스터 순차 재시작·릴리스 보기(9.2+)도 둔다.</summary>
+    /// <summary>클러스터 전체 플래그 — 바꾸기와, 클러스터 순차 재시작·릴리스 보기(9.2+).</summary>
     public static TableSpec Flags(ProxmoxApiClient api, string node, bool canEdit)
     {
         return new TableSpec(async () => (await CephTabs.Guard(() => api.Ceph.FlagsAsync()))
                 .Select(flag => new Dictionary<string, string>(flag) { ["description"] = FlagText(flag) }).ToList(), FlagColumns, "CephFlags_Hint",
-            canEdit
-                ?
-                [
-                    new TableAction
-                    {
-                        LabelKey = "CephFlags_Change", IconKey = "IconPencil",
-                        Run = (_, owner) => ChangeFlagsAsync(api, owner)
-                    },
-                    ..CephMaintenance.ClusterActions(api, node)
-                ]
-                : null);
+            [
+                new TableAction
+                {
+                    LabelKey = "CephFlags_Change", IconKey = "IconPencil",
+                    Run = (_, owner) => ChangeFlagsAsync(api, owner)
+                }.NeedingModify(canEdit),
+                ..CephMaintenance.ClusterActions(api, node, canEdit)
+            ]);
     }
 
     private static async Task<string?> ChangeFlagsAsync(ProxmoxApiClient api, object? owner)

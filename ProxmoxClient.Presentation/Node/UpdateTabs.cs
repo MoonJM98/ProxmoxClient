@@ -100,7 +100,7 @@ internal static class UpdateTabs
                     ["state"] = StateOf(repo, status)
                 })
                 .ToList();
-        }, RepositoryColumns, canEdit ? "NodeApt_Hint" : "Nh_AptReadOnly", canEdit ? RepositoryActions(api, node) : [])
+        }, RepositoryColumns, canEdit ? "NodeApt_Hint" : "Nh_AptReadOnly", RepositoryActions(api, node).NeedingModify(canEdit))
         {
             Banner = () => Task.FromResult(status?.Banner(withAdvice: true))
         };
@@ -164,23 +164,18 @@ internal static class UpdateTabs
 
     private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions, Func<IReadOnlyList<Row>> updates)
     {
-        var actions = new List<TableAction>();
-        if (permissions.CanSysModify)
-        {
-            actions.Add(new TableAction
+        var canEdit = permissions.CanSysModify;
+        return
+        [
+            new TableAction
             {
                 LabelKey = "NodeUpdates_RefreshRepo", IconKey = "IconDownload",
                 Run = async (_, _) => await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node),
                     "NodeUpdates_Refreshed")
-            });
-        }
-
-        // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
-        if (permissions.CanSysConsole) actions.Add(AppParts.Current.AptUpgrade(api, node));
-
-        if (permissions.CanSysModify)
-        {
-            actions.Add(new TableAction
+            }.NeedingModify(canEdit),
+            // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
+            AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => permissions.Missing("Sys.Console") },
+            new TableAction
             {
                 LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
                 Run = async (row, owner) =>
@@ -189,24 +184,21 @@ internal static class UpdateTabs
                     var text = await api.Nodes.ChangelogAsync(node, package, Value(row, "Version"));
                     return AppUi.ShowText(owner, UiText.T("NodeApt_ChangelogTitle", package), text);
                 }
-            });
-            actions.Add(new TableAction
+            }.NeedingModify(canEdit),
+            new TableAction
             {
                 LabelKey = "Nd_AllChangelogs", IconKey = "IconList", Enabled = () => updates().Count > 0,
                 Requires = api.Nodes.Feature(nameof(NodesApi.UpdateChangelogsAsync)),
                 Run = (_, owner) => Task.FromResult(AptHistory.ShowPending(api, node, owner))
-            });
-        }
-
-        actions.Add(AptHistory.CopyList(updates, update => $"{update["Package"]} {Versions(update)}"));
-        actions.Add(new TableAction
-        {
-            LabelKey = "NodeApt_Versions", IconKey = "IconBox",
-            Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("NodeApt_VersionsTitle", node),
-                new TableSpec(() => PackagesAsync(api, node), PackageVersionColumns, "NodeApt_VersionsHint")))
-        });
-
-        return actions;
+            }.NeedingModify(canEdit),
+            AptHistory.CopyList(updates, update => $"{update["Package"]} {Versions(update)}"),
+            new TableAction
+            {
+                LabelKey = "NodeApt_Versions", IconKey = "IconBox",
+                Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("NodeApt_VersionsTitle", node),
+                    new TableSpec(() => PackagesAsync(api, node), PackageVersionColumns, "NodeApt_VersionsHint")))
+            }
+        ];
     }
 
     private static IReadOnlyList<TableAction> RepositoryActions(ProxmoxApiClient api, string node)

@@ -6,6 +6,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Datacenter;
@@ -234,6 +235,10 @@ public static class Screen
 
     public static TextBox Field(CheckContext c, string labelKey) =>
         FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
+
+    /// <summary>입력 창이 가진 칸 — '고급'에 접혀 있거나 지금은 맞지 않아 숨은 것까지.</summary>
+    public static List<FormField> Fields() =>
+        [.. AppServices.Dialogs.Sheet!.GetVisualDescendants().Where(v => v.GetType().Name == "FormInput").Select(v => (FormField)v.GetType().GetProperty("Field")!.GetValue(v)!)];
 
     /// <summary>적거나 고르는 칸의 목록을 펼쳐 한 줄을 누른다 — 돌려주는 것은 목록의 값들.</summary>
     public static string PickFrom(CheckContext c, string labelKey, string value, string? shot = null, string? typed = null)

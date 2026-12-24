@@ -1,4 +1,3 @@
-using System.Net.Http;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;

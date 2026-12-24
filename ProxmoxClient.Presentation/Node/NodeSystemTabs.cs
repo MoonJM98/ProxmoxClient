@@ -89,12 +89,12 @@ internal static class NodeSystemTabs
         };
     }
 
-    public static OptionsSpec NodeOptions(ProxmoxApiClient api, string node)
+    public static OptionsSpec NodeOptions(ProxmoxApiClient api, string node, bool canEdit = true)
     {
         // 서버가 모르는 설정(예: 8.3 전의 ballooning-target)은 옵션 목록이 저장 요청(target)을 보고 뺀다
         return new OptionsSpec(Options(), () => api.Nodes.GetConfigAsync(node),
             async changes => await api.Nodes.UpdateConfigAsync(node, UpdateForm(changes)),
-            api.Nodes.Feature(nameof(NodesApi.UpdateConfigAsync)));
+            api.Nodes.Feature(nameof(NodesApi.UpdateConfigAsync))) { Lacking = canEdit ? null : "Sys.Modify" };
     }
 
     public static TableSpec Dns(ProxmoxApiClient api, string node, bool canEdit)
@@ -112,7 +112,7 @@ internal static class NodeSystemTabs
                 ["name"] = UiText.T(f.LabelKey),
                 ["value"] = Value(dns, f.Key) is { Length: > 0 } value ? value : UiText.T("GuestOptions_NotSet")
             }).ToList();
-        }, KeyValueColumns, "Nh_DnsHint", canEdit ? [edit] : null);
+        }, KeyValueColumns, "Nh_DnsHint", [edit.NeedingModify(canEdit)]);
     }
 
     /// <summary>네 값을 한 창에서 고친다 — 서버가 통째로 바꾸므로 한 칸씩 보내면 나머지가 지워진다.</summary>
@@ -141,42 +141,40 @@ internal static class NodeSystemTabs
             canEdit
                 ? async (text, digest) => await api.Nodes.SetHostsAsync(node, text, digest)
                 : null,
-            "NodeHosts_Hint") { TitleKey = "NodeTab_Hosts", TopAligned = true };
+            "NodeHosts_Hint") { TitleKey = "NodeTab_Hosts", Lacking = canEdit ? null : "Sys.Modify" };
     }
 
     public static TableSpec Subscription(ProxmoxApiClient api, string node, bool canEdit)
     {
-        IReadOnlyList<TableAction>? actions = canEdit
-            ?
-            [
-                new TableAction
+        IReadOnlyList<TableAction> actions =
+        [
+            new TableAction
+            {
+                LabelKey = "NodeSubscription_Upload", IconKey = "IconPencil",
+                Run = (_, owner) => SubmitAsync(owner, "NodeSubscription_Upload",
+                    [new FormField { Key = "key", LabelKey = "NodeSubscription_Key", Required = true }],
+                    values => api.Nodes.SetSubscriptionKeyAsync(node, values["key"]), "NodeSubscription_Uploaded")
+            },
+            new TableAction
+            {
+                LabelKey = "NodeSubscription_Check", IconKey = "IconCheck",
+                Run = async (_, _) =>
                 {
-                    LabelKey = "NodeSubscription_Upload", IconKey = "IconPencil",
-                    Run = (_, owner) => SubmitAsync(owner, "NodeSubscription_Upload",
-                        [new FormField { Key = "key", LabelKey = "NodeSubscription_Key", Required = true }],
-                        values => api.Nodes.SetSubscriptionKeyAsync(node, values["key"]), "NodeSubscription_Uploaded")
-                },
-                new TableAction
-                {
-                    LabelKey = "NodeSubscription_Check", IconKey = "IconCheck",
-                    Run = async (_, _) =>
-                    {
-                        await api.Nodes.CheckSubscriptionAsync(node);
-                        return UiText.T("NodeSubscription_Checked");
-                    }
-                },
-                new TableAction
-                {
-                    LabelKey = "NodeSubscription_Remove", IconKey = "IconTrash",
-                    Confirm = _ => UiText.T("NodeSubscription_RemoveConfirm", node),
-                    Run = async (_, _) =>
-                    {
-                        await api.Nodes.DeleteSubscriptionAsync(node);
-                        return UiText.T("NodeSubscription_Removed");
-                    }
+                    await api.Nodes.CheckSubscriptionAsync(node);
+                    return UiText.T("NodeSubscription_Checked");
                 }
-            ]
-            : null;
+            },
+            new TableAction
+            {
+                LabelKey = "NodeSubscription_Remove", IconKey = "IconTrash",
+                Confirm = _ => UiText.T("NodeSubscription_RemoveConfirm", node),
+                Run = async (_, _) =>
+                {
+                    await api.Nodes.DeleteSubscriptionAsync(node);
+                    return UiText.T("NodeSubscription_Removed");
+                }
+            }
+        ];
 
         return new TableSpec(async () =>
         {
@@ -188,7 +186,7 @@ internal static class NodeSystemTabs
                     ["name"] = UiText.T(f.LabelKey), ["value"] = SubscriptionValue(f.Key, Value(info, f.Key))
                 })
                 .ToList();
-        }, KeyValueColumns, "NodeSubscription_Hint", actions);
+        }, KeyValueColumns, "NodeSubscription_Hint", actions.NeedingModify(canEdit));
     }
 
     /// <summary>복제 상태 표 — guest 를 주면 그 게스트의 작업만.</summary>

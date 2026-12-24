@@ -6,7 +6,6 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Console;
-using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Files;
 using ProxmoxClient.UI.Views.Shared;
 

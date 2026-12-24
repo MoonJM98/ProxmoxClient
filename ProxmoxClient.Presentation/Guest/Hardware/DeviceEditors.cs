@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Create;
 using ProxmoxClient.Presentation.Shared;

@@ -1,13 +1,10 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
-using Avalonia.VisualTree;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Vnc;

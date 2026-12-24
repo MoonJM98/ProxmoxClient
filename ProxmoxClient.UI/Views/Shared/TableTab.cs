@@ -58,6 +58,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new() { Margin = new Thickness(12, 0, 0, 0) };
+    private readonly string _about; // 표의 안내
+    private readonly TextBlock _hint = new()
+    {
+        Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(PlatformInfo.IsDesktop ? 4 : 0, 0, 0, 4)
+    };
     private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
     private readonly Grid _root;
 
@@ -92,6 +98,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _load = load;
         _open = open;
         _filterable = filterable;
+        _about = L.Has(hintKey) ? L.T(hintKey) : string.Empty;
         _refresher = new PeriodicRefresher(refreshEvery ?? StaleAfter, LoadAsync);
         (_titleColumn, _statusColumn) = PickTitleAndStatus(columns);
         _summaryColumns = PickSummary(columns, _titleColumn, _statusColumn);
@@ -142,7 +149,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PageMargin.All,
-            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(hintKey), _lacking, _rowFilters, _banner } }, body, bottom }
+            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } }, body, bottom }
         };
         UpdateActionState();
 
@@ -243,13 +250,18 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         return names.Count > 0 ? L.T("Rs_NeedsPrivilege", string.Join(", ", names)) : null;
     }
 
-    /// <summary>지금, 또는 고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
-    private string? WhyBlocked(params TableAction[] actions)
+    /// <summary>할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
+    private string? WhyBlocked(params TableAction[] actions) => Lines(BlockedNow(actions).Prepend(LackOf(actions, Selected)));
+
+    /// <summary>권한은 있어도 지금, 또는 고른 행에 할 수 없는 까닭.</summary>
+    private IEnumerable<string?> BlockedNow(IEnumerable<TableAction> actions) => actions
+        .Where(action => action.BlockedKey is not null && (action.Enabled?.Invoke() == false || Selected is { } row && !Applies(action, row)))
+        .Select(action => L.T(action.BlockedKey!));
+
+    private static string? Lines(IEnumerable<string?> parts)
     {
-        var why = actions.Where(action => action.BlockedKey is not null
-                                          && (action.Enabled?.Invoke() == false || Selected is { } row && !Applies(action, row)))
-            .Select(action => L.T(action.BlockedKey!)).Prepend(LackOf(actions, Selected)).OfType<string>().Distinct().ToList();
-        return why.Count > 0 ? string.Join('\n', why) : null;
+        var lines = parts.OfType<string>().Distinct().ToList();
+        return lines.Count > 0 ? string.Join('\n', lines) : null;
     }
 
     /// <summary>지금, 고른 행으로 이 작업을 할 수 있는지.</summary>
@@ -281,17 +293,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     // ------------------------------------------------------------ 위 줄
 
     /// <summary>PC: [작업 단추 · 새로고침 · 필터] 설명(좁으면 아래로) / 휴대폰: 작업 단추, 필터(한 줄 전체), 설명을 아래로.</summary>
-    private Control TopBar(string hintKey)
+    private Control TopBar()
     {
-        var hint = new TextBlock
-        {
-            Text = L.T(hintKey), Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(PlatformInfo.IsDesktop ? 4 : 0, 0, 0, 4), IsVisible = L.Has(hintKey)
-        };
+        ShowHint(null);
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
         {
             _actionPanel.IsVisible = _actionPanel.Children.Count > 0;
-            return new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { _actionPanel, _filter, hint } };
+            return new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { _actionPanel, _filter, _hint } };
         }
 
         var refresh = IconButton(null, "IconRefresh");
@@ -299,7 +307,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         refresh.Padding = new Thickness(8, 6);
         refresh.Click += async (_, _) => await ReloadAsync();
         _actionPanel.Children.AddRange([refresh, _filter]);
-        return new HintBar(_actionPanel, hint) { Margin = new Thickness(0, 0, 0, 6) };
+        return new HintBar(_actionPanel, _hint) { Margin = new Thickness(0, 0, 0, 6) };
+    }
+
+    private void ShowHint(string? blocked)
+    {
+        _hint.Text = blocked ?? _about;
+        _hint.IsVisible = _hint.Text.Length > 0;
     }
 
     private TextBox FilterBox()
@@ -447,6 +461,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             item.Header = PlatformInfo.IsTouch && why is not null ? $"{label}\n{why}" : label;
             item.IsEnabled = CanRun(action);
             ToolTip.SetTip(item, why);
+            AutomationProperties.SetName(item, label); // 까닭이 이름을 대신하지 않게
         }
     }
 
@@ -489,13 +504,25 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             }
 
             ToolTip.SetTip(button, canRun ? label : WhyBlocked([.. actions]) ?? label);
+            AutomationProperties.SetName(button, label); // 까닭이 이름을 대신하지 않게
         }
 
+        ShowLacking();
+    }
+
+    /// <summary>
+    ///     손가락으로는 꺼진 단추의 툴팁을 볼 수 없어 글로 보인다 — 안내에 붙은 단추도. 고른 행의 까닭은 표가 밀리지 않게 설명 자리에 보인다.
+    /// </summary>
+    private void ShowLacking()
+    {
         if (!PlatformInfo.IsTouch) return;
 
-        // 손가락으로는 꺼진 단추의 툴팁을 볼 수 없다
-        _lacking.Text = LackOf(_actions.Where(entry => !entry.Actions.Any(CanRun)).SelectMany(entry => entry.Actions), Selected);
+        var blocked = _actions.Where(entry => !entry.Actions.Any(CanRun)).SelectMany(entry => entry.Actions).ToList();
+        _lacking.Text = LackOf(blocked.Concat(Supported(_shownBanner?.Actions ?? [])), null);
         _lacking.IsVisible = _lacking.Text is not null;
+
+        var lacking = LackOf(blocked, Selected);
+        ShowHint(Lines(BlockedNow(blocked).Prepend(lacking == LackOf(blocked, null) ? null : lacking)));
     }
 
     // ------------------------------------------------------------ 읽기 · 거르기
@@ -566,6 +593,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _banner.IsInfo = banner?.IsInfo == true;
         _banner.Buttons = Supported(banner?.Actions ?? []).Select(BannerButton).ToList();
         _banner.Text = banner?.Text;
+        ShowLacking();
 
         static string Look(TableBanner? banner) => banner is null ? "" : string.Join('\n', [$"{banner.IsError}", banner.Text, ..banner.Actions.Select(a => a.LabelKey)]);
     }

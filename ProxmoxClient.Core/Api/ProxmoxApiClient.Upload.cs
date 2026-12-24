@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text.Json;
 using ProxmoxClient.Core.Localization;
 
 namespace ProxmoxClient.Core.Api;

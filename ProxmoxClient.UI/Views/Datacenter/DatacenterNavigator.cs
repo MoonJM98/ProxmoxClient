@@ -57,7 +57,7 @@ public static class DatacenterNavigator
         tabs.Add("summary", "GuestTab_Summary", "IconDashboard", audit,
             () => new ClusterSummaryView(new ClusterSummaryViewModel(session, openTab)));
         tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.Cluster.GetOptionsAsync(),
-            changes => api.Cluster.UpdateOptionsAsync(FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
+            changes => api.Cluster.UpdateOptionsAsync(FormHelpers.UpdateForm(changes)), permissions.Missing("Sys.Modify")));
         tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api,
             (row, _) => ResourceOpener.Open(session, row),
             ClusterBulkActions.Create(api, permissions)));
@@ -72,16 +72,15 @@ public static class DatacenterNavigator
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupResources";
         tabs.Add("cluster", "DcTab_Cluster", "IconServer", audit,
-            () => ClusterTabs.Cluster(api, permissions.CanSysModify));
-        tabs.Add("ha", "DcTab_Ha", "IconHeartPulse", audit,
-            () => DatacenterTables.Ha(api, permissions.CanSysConsole, permissions.CanSysModify));
+            () => ClusterTabs.Cluster(api));
+        tabs.Add("ha", "DcTab_Ha", "IconHeartPulse", audit, () => DatacenterTables.Ha(api, permissions));
         tabs.Add("pools", "DcTab_Pools", "IconFolder", true,
             () => DatacenterTables.Pools(api, permissions, (row, _) => ResourceOpener.Open(session, row)));
         tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.CanAuditMappings,
-            () => ClusterTabs.Mappings(api, permissions.CanModifyMappings),
+            () => ClusterTabs.Mappings(api, permissions),
             api.Mappings.Feature(nameof(MappingsApi.ListAsync)));
         tabs.Add("cpumodels", "CpuModel_Tab", "IconMonitor", permissions.CanAuditMappings,
-            () => CpuModelsTab.Create(api, permissions.CanModifyMappings),
+            () => CpuModelsTab.Create(api, permissions),
             api.Cluster.Feature(nameof(ClusterApi.CpuModelsAsync)));
     }
 
@@ -90,12 +89,10 @@ public static class DatacenterNavigator
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupStorage";
         tabs.Add("storage", "DcTab_Storage", "IconDatabase", true,
-            () => DatacenterTables.Storage(api, permissions.Has("Datastore.Allocate")));
-        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api, permissions.CanSysModify));
-        tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit,
-            () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
-        tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit,
-            () => DatacenterTables.Replication(api, permissions.Missing(api.Jobs.ReplicationPrivilege) is null));
+            () => DatacenterTables.Storage(api, permissions));
+        tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api, permissions));
+        tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit, () => DatacenterTables.BackupJobs(api, permissions));
+        tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit, () => DatacenterTables.Replication(api, permissions));
     }
 
     private static void AddNetwork(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
@@ -104,39 +101,31 @@ public static class DatacenterNavigator
         tabs.GroupKey = "Tables_GroupNetwork";
         tabs.Add("sdn", "DcTab_Sdn", "IconNetwork", audit, () => ClusterTabs.Sdn(api, permissions));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
-            () => FirewallTabs.Create(api, permissions.CanSysModify));
+            () => FirewallTabs.Create(api, permissions.Missing("Sys.Modify")));
     }
 
     private static void AddAccess(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var access = permissions.CanAuditPermissions;
         tabs.GroupKey = "Tables_GroupAccess";
-        tabs.Add("users", "DcTab_Users", "IconUser", true,
-            () => DatacenterTables.Users(api, permissions.Has("User.Modify")));
+        tabs.Add("users", "DcTab_Users", "IconUser", true, () => DatacenterTables.Users(api, permissions));
         tabs.Add("tokens", "DcTokens_Button", "IconTicket", true, () => TokenActions.All(api, permissions.Has("User.Modify")));
-        tabs.Add("groups", "DcTab_Groups", "IconUsers", access,
-            () => DatacenterTables.Groups(api, permissions.Has("Group.Allocate")));
-        tabs.Add("roles", "DcTab_Roles", "IconClipboard", access,
-            () => DatacenterTables.Roles(api, permissions.Has("Sys.Modify")));
-        tabs.Add("acl", "DcTab_Permissions", "IconLockOpen", access,
-            () => DatacenterTables.Acl(api, permissions.Has("Permissions.Modify")));
-        tabs.Add("realms", "DcTab_Realms", "IconLink", access,
-            () => RealmSyncJobs.View(api, permissions.Has("Realm.Allocate"),
-                () => DatacenterTables.Realms(api, permissions.Has("Realm.Allocate"))));
-        tabs.Add("tfa", "DcTab_Tfa", "IconKey", true,
-            () => DatacenterTables.Tfa(api, permissions.Has("User.Modify")), api.Tfa.Feature(nameof(TfaApi.ListAsync)));
+        tabs.Add("groups", "DcTab_Groups", "IconUsers", access, () => DatacenterTables.Groups(api, permissions));
+        tabs.Add("roles", "DcTab_Roles", "IconClipboard", access, () => DatacenterTables.Roles(api, permissions));
+        tabs.Add("acl", "DcTab_Permissions", "IconLockOpen", access, () => DatacenterTables.Acl(api, permissions));
+        tabs.Add("realms", "DcTab_Realms", "IconLink", access, () => RealmSyncJobs.View(api, permissions));
+        tabs.Add("tfa", "DcTab_Tfa", "IconKey", true, () => DatacenterTables.Tfa(api, permissions), api.Tfa.Feature(nameof(TfaApi.ListAsync)));
     }
 
     private static void AddSystem(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupSystem";
-        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api));
+        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api, permissions.Missing("Sys.Modify")));
         tabs.Add("notifications", "DcTab_Notifications", "IconBell", permissions.CanAuditMappings,
-            () => MonitoringTabs.Notifications(api, permissions.CanModifyMappings, permissions.CanModifyNotificationTargets),
+            () => MonitoringTabs.Notifications(api, permissions),
             api.Notifications.Feature(nameof(NotificationsApi.ListTargetsAsync)));
-        tabs.Add("metrics", "DcTab_Metrics", "IconChart", audit,
-            () => MonitoringTabs.Metrics(api, permissions.CanSysModify));
-        tabs.Add("acme", "DcTab_Acme", "IconIdCard", audit, () => AcmeTabs.Create(api, permissions.CanSysModify));
+        tabs.Add("metrics", "DcTab_Metrics", "IconChart", audit, () => MonitoringTabs.Metrics(api, permissions));
+        tabs.Add("acme", "DcTab_Acme", "IconIdCard", audit, () => AcmeTabs.Create(api, permissions));
     }
 }

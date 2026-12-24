@@ -191,13 +191,13 @@
     <value>Pending</value>
   </data>
   <data name="Tables_State_new" xml:space="preserve">
-    <value>New (not applied)</value>
+    <value>New, pending</value>
   </data>
   <data name="Tables_State_changed" xml:space="preserve">
-    <value>Changed (not applied)</value>
+    <value>Changed, pending</value>
   </data>
   <data name="Tables_State_deleted" xml:space="preserve">
-    <value>Deleted (not applied)</value>
+    <value>Deleted, pending</value>
   </data>
   <data name="Tables_State_established" xml:space="preserve">
     <value>Established</value>

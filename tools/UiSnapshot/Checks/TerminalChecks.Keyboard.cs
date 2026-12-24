@@ -2,9 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.VisualTree;
-using ProxmoxClient.UI.Views.Controls;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;

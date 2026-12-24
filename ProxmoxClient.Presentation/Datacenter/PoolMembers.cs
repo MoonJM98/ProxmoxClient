@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
@@ -15,13 +16,12 @@ internal static class PoolMembers
     private static readonly IReadOnlyList<TableColumn> Columns =
         SearchTab.Columns.Where(column => column.Key is not ("tags" or "pool" or "nodecpu" or "nodemem")).ToList();
 
-    /// <param name="canEdit">false 면 구성원 목록만 보인다(Pool.Allocate 가 없는 사용자).</param>
     /// <param name="open">두 번 눌렀을 때 그 게스트·저장소를 여는 동작.</param>
-    public static TableSpec Create(ProxmoxApiClient api, string pool, bool canEdit = true,
+    public static TableSpec Create(ProxmoxApiClient api, string pool, PermissionsInfo permissions,
         Action<IReadOnlyDictionary<string, string>, object?>? open = null)
     {
         return new TableSpec(async () => ToRows(await api.Pools.MembersAsync(pool)), Columns,
-            "DcPools_MembersHint", canEdit ? Actions(api, pool) : null, open: open)
+            "DcPools_MembersHint", Actions(api, pool).Needing(permissions.Missing("Pool.Allocate")), open: open)
         {
             IsLive = true,
             CanOpen = SearchTab.CanOpen

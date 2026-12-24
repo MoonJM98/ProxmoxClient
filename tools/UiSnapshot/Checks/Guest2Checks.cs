@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Guest;
@@ -625,7 +624,7 @@ public static class Guest2Checks
     }
 
     /// <summary>그 계정으로 로그인한 것으로 한다.</summary>
-    private static async Task LoginAsAsync(CheckContext c, string user)
+    internal static async Task LoginAsAsync(CheckContext c, string user)
     {
         c.Fake("login_as=" + user);
         await c.Wait(c.Session.Api.LoginAsync());

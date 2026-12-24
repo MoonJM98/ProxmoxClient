@@ -8,7 +8,6 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
-using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;

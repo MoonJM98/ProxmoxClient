@@ -25,7 +25,10 @@ internal static class CephPools
     public static TableSpec Create(ProxmoxApiClient api, string node, bool canEdit)
     {
         return new TableSpec(async () => (await CephTabs.Guard(() => api.Ceph.ListPoolsAsync(node))).Select(Shown).ToList(),
-            Columns, "CephTab_PoolsHint", canEdit ? [Add(api, node), Edit(api, node), Status(api, node), Delete(api, node)] : [Status(api, node)]);
+            Columns, "CephTab_PoolsHint",
+            [
+                Add(api, node).NeedingModify(canEdit), Edit(api, node).NeedingModify(canEdit), Status(api, node), Delete(api, node).NeedingModify(canEdit)
+            ]);
     }
 
     /// <summary>복제 수와 최소("3/2"), PG 수와 서버가 맞추려는 수("64 → 128").</summary>

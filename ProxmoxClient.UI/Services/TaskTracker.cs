@@ -16,6 +16,7 @@ namespace ProxmoxClient.UI.Services;
 public sealed partial class TaskTracker : ObservableObject, IDisposable
 {
     private const int Capacity = 50;
+    private const string Unknown = "unknown";
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     private static readonly AsyncLocal<Action<PveTask>?> Follower = new();
@@ -64,6 +65,25 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
     {
         var id = vmid.ToString();
         return Items.FirstOrDefault(t => t.IsRunning && t.Id == id);
+    }
+
+    /// <summary>
+    ///     서버의 작업 목록에 이 앱의 것을 겹친다(새 것이 위). 서버의 목록은 몇 초 늦어 앱의 것이 먼저고, 결과를 읽지 못한 작업만
+    ///     서버를 따른다. 앱의 것은 사본으로 준다 — 받은 쪽이 다음 목록을 덮어써도 지켜보는 작업은 그대로다.
+    /// </summary>
+    public List<PveTask> Merge(IEnumerable<PveTask> server)
+    {
+        var rows = server.DistinctBy(t => t.Upid).ToDictionary(t => t.Upid);
+        foreach (var own in Items)
+        {
+            if (own.Status == Unknown && rows.ContainsKey(own.Upid)) continue;
+
+            var copy = new PveTask();
+            copy.CopyFrom(own);
+            rows[own.Upid] = copy;
+        }
+
+        return [.. rows.Values.OrderByDescending(t => t.StartTimeUtc).ThenBy(t => t.Upid, StringComparer.Ordinal)];
     }
 
     /// <summary>
@@ -138,7 +158,8 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            task.Status = "unknown";
+            task.Status = Unknown;
+            task.EndTimeUtc = DateTime.UtcNow; // 걸린 시간이 계속 늘지 않게
             // 세션 만료(401)는 따로 알린다
             if (ex is not ProxmoxApiException { StatusCode: 401 })
                 Announce(task, L.T("TaskNotice_Unknown", TaskTypes.Describe(task)), ErrorText.Describe(ex));

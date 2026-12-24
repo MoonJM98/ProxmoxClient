@@ -8,8 +8,6 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Presentation.Guest.Hardware;
-using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Views.Files;
 

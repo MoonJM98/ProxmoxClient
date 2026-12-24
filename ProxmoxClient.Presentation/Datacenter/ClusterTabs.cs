@@ -1,7 +1,9 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Node;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -54,8 +56,9 @@ internal static class ClusterTabs
     ];
 
     /// <summary>클러스터의 노드 — 위에는 이름·설정 버전과 지금 할 수 있는 일(단독 노드면 만들기·가입)만 둔다.</summary>
-    public static TableSpec Cluster(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Cluster(ProxmoxApiClient api)
     {
+        var setup = ClusterSetup(api).Needing(api.MissingRoot);
         return new TableSpec(() => api.Cluster.ConfigNodesAsync(), ClusterNodeColumns(), "DcCluster_Hint")
         {
             Banner = async () =>
@@ -64,11 +67,11 @@ internal static class ClusterTabs
                 {
                     return await api.GetClusterJoinInfoAsync() is { } info
                         ? new TableBanner(UiText.T("Cm_ClusterInfo", info.ClusterName, info.ConfigVersion, info.NodeCount), false, ClusterViews(api, info)) { IsInfo = true }
-                        : new TableBanner(UiText.T("DcCluster_NotCluster"), false, canEdit ? ClusterSetup(api) : []) { IsInfo = true };
+                        : new TableBanner(UiText.T("DcCluster_NotCluster"), false, setup) { IsInfo = true };
                 }
                 catch (ProxmoxApiException ex) // 클러스터인지 모르니 만들기·가입도 막지 않는다
                 {
-                    return new TableBanner(ex.Message, true, canEdit ? ClusterSetup(api) : []);
+                    return new TableBanner(ex.Message, true, setup);
                 }
             }
         };
@@ -203,46 +206,45 @@ internal static class ClusterTabs
 
     public static SubTabsSpec Sdn(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        var canEdit = permissions.Has("SDN.Allocate");
+        var lacking = permissions.Missing("SDN.Allocate");
         // 새 노드를 더한 뒤처럼 바꾼 것이 없어도 적용할 때가 있어, 변경이 없을 때도 [더 보기]에 둔다
-        var apply = SdnPending.Actions(api).Select(a => a with { MenuKey = "GuestLife_MoreMenu" });
-        // acl — 권한은 SDN 을 고칠 수 없어도 볼 수 있다
+        var apply = SdnPending.Actions(api, lacking).Select(a => a with { MenuKey = "GuestLife_MoreMenu" });
         TableSpec Table(Func<Task<IReadOnlyList<IReadOnlyDictionary<string, string>>>> load, IReadOnlyList<TableColumn> columns,
             string hintKey, IReadOnlyList<TableAction> actions, params IReadOnlyList<TableAction> acl) =>
-            new(() => SdnPending.RowsAsync(load()), columns, hintKey,
-                [..canEdit ? SdnPending.Editable(actions) : [], ..acl, ..canEdit ? apply : []])
+            new(() => SdnPending.RowsAsync(load()), columns, hintKey, [..SdnPending.Editable(actions), ..acl, ..apply])
             {
-                Banner = SdnPending.Banner(api, canEdit)
+                Banner = SdnPending.Banner(api, lacking)
             };
 
         return new SubTabsSpec(new List<SubTabSpec>
         {
             // 노드마다 영역이 제대로 적용됐는지(웹 UI 의 SDN 상태) — 적용 뒤 확인용
             new("DcSdn_Status", () => new TableSpec(() => SdnStatusAsync(api), SdnStatusColumns, "DcSdn_StatusHint")
-                { IsLive = true, Banner = SdnPending.Banner(api, canEdit) }),
+                { IsLive = true, Banner = SdnPending.Banner(api, lacking) }),
             new("DcSdn_Zones", () => Table(() => api.Sdn.ListAsync("zones", pending: true), ZoneColumns, "DcSdn_ZonesHint",
-                SdnActions.Zones(api),
+                SdnActions.Zones(api).Needing(lacking),
                 AccessActions.AclOf(api, permissions, "Cm_AclZoneTitle", "Cm_AclZoneHint", "zone", row => $"/sdn/zones/{row["zone"]}"))),
             new("DcSdn_Vnets", () => Table(() => api.Sdn.ListAsync("vnets", pending: true), VnetColumns, "DcSdn_VnetsHint",
-                [..SdnActions.Vnets(api), SdnPending.VnetFirewall(api)],
+                [..SdnActions.Vnets(api, lacking), SdnPending.VnetFirewall(api, lacking)],
                 [..AccessActions.AclOf(api, permissions, "Cm_AclVnetTitle", "Cm_AclVnetHint", "vnet",
                     row => $"/sdn/zones/{row["zone"]}/{row["vnet"]}", row => Value(row, "vlanaware") == "1").Select(a => a with { MenuKey = "GuestLife_MoreMenu" })])),
-            new("DcSdn_Controllers", () => SdnExtras.Controllers(api, canEdit)),
-            new("DcSdn_Ipam", () => SdnExtras.Ipams(api, canEdit)),
-            new("DcSdn_Dns", () => SdnExtras.Dns(api, canEdit)),
+            new("DcSdn_Controllers", () => SdnExtras.Controllers(api, lacking)),
+            new("DcSdn_Ipam", () => SdnExtras.Ipams(api, lacking)),
+            new("DcSdn_Dns", () => SdnExtras.Dns(api, lacking)),
             new("DcSdn_Fabrics", () => Table(() => api.Sdn.ListFabricsAsync(pending: true), SdnFabrics.FabricColumns,
-                "DcSdn_FabricsHint", SdnFabrics.Fabrics(api)), api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync))),
-            SdnRouting.Tab(api, canEdit)
+                "DcSdn_FabricsHint", SdnFabrics.Fabrics(api, permissions)), api.Sdn.Feature(nameof(SdnApi.ListFabricsAsync))),
+            SdnRouting.Tab(api, lacking)
         });
     }
 
     // ------------------------------------------------------------ 리소스 매핑
 
     /// <summary>디렉터리 매핑(8.3+)은 서버가 알 때만 탭을 둔다.</summary>
-    public static SubTabsSpec Mappings(ProxmoxApiClient api, bool canEdit)
+    public static SubTabsSpec Mappings(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var lacking = permissions.Missing("Mapping.Modify");
         SubTabSpec Tab(string kind, string labelKey, string hintKey) =>
-            new(labelKey, () => MappingActions.Table(api, kind, hintKey, canEdit), api.Mappings.KindFeature(kind));
+            new(labelKey, () => MappingActions.Table(api, kind, hintKey, lacking), api.Mappings.KindFeature(kind));
 
         return new SubTabsSpec(new List<SubTabSpec>
         {
@@ -255,8 +257,7 @@ internal static class ClusterTabs
     // ------------------------------------------------------------ Ceph
 
     /// <summary>Ceph 상태 — 설치·OSD·풀 관리는 노드의 Ceph 화면에서 한다.</summary>
-    /// <param name="canEdit">경고를 음소거할 수 있는가.</param>
-    public static CephStatusSpec CephStatus(ProxmoxApiClient api, bool canEdit = false)
+    public static CephStatusSpec CephStatus(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         // Ceph 가 없는 클러스터(대부분)는 서버가 HTTP 500 "binary not installed: /usr/bin/ceph-mon" 을 준다(실제 PVE 9 로 확인) —
         // 오류 대신 설치 안내를 본문으로
@@ -276,7 +277,8 @@ internal static class ClusterTabs
             }
         }, "DcCeph_Hint")
         {
-            LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(), CheckActions = canEdit ? Node.CephMaintenance.CheckActions(api) : []
+            LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(),
+            CheckActions = Node.CephMaintenance.CheckActions(api).Needing(permissions.Missing("Sys.Modify"))
         };
     }
 }

@@ -56,7 +56,7 @@ public static class NodeNavigator
         tabs.Add("guests", "Node_Guests", "IconMonitor", PlatformInfo.IsDesktop, // 휴대폰은 앞의 노드 화면에 있다
             () => SearchTab.GuestsOf(api, node, (row, _) => ResourceOpener.Open(session, row)));
         tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.GetNodeSectionAsync(node, "config"),
-            changes => api.UpdateNodeSectionAsync(node, "config", FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
+            changes => api.UpdateNodeSectionAsync(node, "config", FormHelpers.UpdateForm(changes)), permissions.Missing("Sys.Modify")));
         tabs.Add("tasks", "GuestTab_Tasks", "IconList", true, () => new TaskHistoryTab(session, node));
         tabs.Add("syslog", "NodeTab_Syslog", "IconFile", permissions.CanSyslog, () => NodeLogs.Syslog(api, node));
     }
@@ -72,10 +72,10 @@ public static class NodeNavigator
                 permissions.CanSyslog ? service => NodeLogs.ShowService(api, node, service) : null));
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", audit || permissions.CanSysModify,
             () => Updates(api, node, permissions));
-        tabs.Add("time", "NodeTab_Time", "IconClock", audit, () => new NodeTimeTab(api, node, permissions.CanSysModify));
+        tabs.Add("time", "NodeTab_Time", "IconClock", audit, () => new NodeTimeTab(api, node, permissions.Missing("Sys.Modify")));
         tabs.Add("certificates", "NodeTab_Certificates", "IconIdCard", audit,
             () => Certificates(api, node, permissions.CanSysModify));
-        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
+        tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node, permissions.CanSysModify));
         tabs.Add("subscription", "NodeTab_Subscription", "IconTicket", audit,
             () => NodeSystemTabs.Subscription(api, node, permissions.CanSysModify));
     }
@@ -90,7 +90,7 @@ public static class NodeNavigator
         tabs.Add("hosts", "NodeTab_Hosts", "IconLink", audit,
             () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
-            () => FirewallTabs.ForNode(api, node, permissions.CanSysModify, permissions.CanSyslog));
+            () => FirewallTabs.ForNode(api, node, permissions.Missing("Sys.Modify"), permissions.CanSyslog));
         tabs.Add("sdn", "DcTab_Sdn", "IconNetwork", audit, () => NodeSdnTab.Create(api, node),
             api.Sdn.Feature(nameof(SdnApi.ZoneBridgesAsync)));
     }

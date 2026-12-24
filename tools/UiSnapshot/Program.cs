@@ -31,8 +31,9 @@ CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture =
     CultureInfo.GetCultureInfo(options.GetValueOrDefault("culture", "ko-KR"));
 var profileDir = Path.Combine(Path.GetTempPath(), "uisnap-" + Guid.NewGuid().ToString("N"));
 AppServices.ProfilesDirectory = profileDir;
-// 설정·마지막 로그인도 임시 폴더에 — 이 컴퓨터에서 쓰는 앱의 파일이나 동시에 도는 다른 검사와 섞이지 않게
+// 설정·마지막 로그인·앱 기록도 임시 폴더에 — 이 컴퓨터에서 쓰는 앱의 파일이나 동시에 도는 다른 검사와 섞이지 않게
 Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Directory.CreateDirectory(Path.Combine(profileDir, "config")).FullName);
+Environment.SetEnvironmentVariable("XDG_DATA_HOME", Directory.CreateDirectory(Path.Combine(profileDir, "data")).FullName);
 AppServices.SecretStore = new MemorySecretStore();
 // 테마가 앱 초기화 때 화면 형태를 읽으므로 먼저 정한다
 PlatformInfo.FormFactor = tablet ? FormFactor.Tablet : desktop ? FormFactor.Desktop : FormFactor.Mobile;

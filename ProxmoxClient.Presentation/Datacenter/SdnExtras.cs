@@ -1,6 +1,8 @@
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -36,155 +38,74 @@ internal static class SdnExtras
         new() { Key = "ttl", HeaderKey = "DcSdn_Ttl", Width = 70 }
     ];
 
-    public static TableSpec Controllers(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Controllers(ProxmoxApiClient api, string? lacking)
     {
+        IReadOnlyList<TableAction> actions =
+        [
+            Add(api, "controllers", "controller", "DcSdn_AddController", ["evpn", "bgp", "isis"],
+                (type, c) => ControllerFieldsAsync(api, type, c), "DcSdn_AddControllerType"),
+            Edit(api, "controllers", "controller", (type, c) => ControllerFieldsAsync(api, type, c)),
+            Delete(api, "controllers", "controller")
+        ];
         return new TableSpec(() => SdnPending.RowsAsync(api.Sdn.ListAsync("controllers", pending: true)), ControllerColumns,
-            "DcSdn_ControllersHint", canEdit
-                ? SdnPending.Editable([
-                    new TableAction
-                    {
-                        LabelKey = "Action_Add", IconKey = "IconPlus",
-                        Run = (_, owner) => AddControllerAsync(api, owner)
-                    },
-                    Edit(api, "controllers", "controller", (type, c) => ControllerFieldsAsync(api, type, c)),
-                    Delete(api, "controllers", "controller")
-                ])
-                : null) { Banner = SdnPending.Banner(api, canEdit) };
+            "DcSdn_ControllersHint", SdnPending.Editable(actions.Needing(lacking))) { Banner = SdnPending.Banner(api, lacking) };
     }
 
-    public static TableSpec Ipams(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Ipams(ProxmoxApiClient api, string? lacking)
     {
-        return new TableSpec(() => api.Sdn.ListAsync("ipams"), IpamColumns, "DcSdn_IpamHint", canEdit
-            ?
-            [
-                new TableAction
-                {
-                    LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddIpamAsync(api, owner)
-                },
-                Edit(api, "ipams", "ipam", (type, c) => Task.FromResult(IpamFields(type, c))) with
-                {
-                    AppliesTo = row => Value(row, "type") != "pve", BlockedKey = "Sec_IpamBuiltIn"
-                },
-                Delete(api, "ipams", "ipam"),
-                SdnPending.IpamStatus(api, true)
-            ]
-            : [SdnPending.IpamStatus(api, false)]);
+        IReadOnlyList<TableAction> actions =
+        [
+            Add(api, "ipams", "ipam", "DcSdn_AddIpam", ["netbox", "phpipam"], (type, c) => Task.FromResult(IpamFields(type, c))),
+            Edit(api, "ipams", "ipam", (type, c) => Task.FromResult(IpamFields(type, c))) with
+            {
+                AppliesTo = row => Value(row, "type") != "pve", BlockedKey = "Sec_IpamBuiltIn"
+            },
+            Delete(api, "ipams", "ipam")
+        ];
+        return new TableSpec(() => api.Sdn.ListAsync("ipams"), IpamColumns, "DcSdn_IpamHint",
+            [..actions.Needing(lacking), SdnPending.IpamStatus(api, lacking)]);
     }
 
-    public static TableSpec Dns(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Dns(ProxmoxApiClient api, string? lacking)
     {
-        return new TableSpec(() => api.Sdn.ListAsync("dns"), DnsColumns, "DcSdn_DnsHint", canEdit
-            ?
-            [
-                new TableAction
+        IReadOnlyList<TableAction> actions =
+        [
+            Add(api, "dns", "dns", "DcSdn_AddDns", ["powerdns"], (_, c) => Task.FromResult(DnsFields(c))),
+            Edit(api, "dns", "dns", (_, c) => Task.FromResult(DnsFields(c))),
+            Delete(api, "dns", "dns")
+        ];
+        return new TableSpec(() => api.Sdn.ListAsync("dns"), DnsColumns, "DcSdn_DnsHint", actions.Needing(lacking));
+    }
+
+    /// <summary>추가 — 유형이 여럿이면 먼저 고른다. 칸은 수정과 같고(설정 없이), 이름을 함께 받는다.</summary>
+    private static TableAction Add(ProxmoxApiClient api, string collection, string idKey, string titleKey, string[] types,
+        Func<string, IReadOnlyDictionary<string, string>?, Task<List<FormField>>> fields, string? typeTitleKey = null)
+    {
+        return new TableAction
+        {
+            LabelKey = "Action_Add", IconKey = "IconPlus",
+            Run = async (_, owner) =>
+            {
+                var type = types[0];
+                if (types.Length > 1)
                 {
-                    LabelKey = "Action_Add", IconKey = "IconPlus",
-                    Run = (_, owner) => SubmitAsync(owner, "DcSdn_AddDns",
+                    var picked = await AppUi.FormAsync(owner, UiText.T(titleKey),
                     [
-                        new FormField { Key = "dns", LabelKey = "Table_Name", Required = true },
-                        new FormField { Key = "url", LabelKey = "StorageDownload_Url", Required = true },
-                        new FormField
-                        {
-                            Key = "key", LabelKey = "DcSdn_ApiKey", Kind = FormFieldKind.Password, Required = true
-                        },
-                        new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl", Number = new NumberRange(0) }
-                    ], values =>
+                        new FormField { Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = type, Choices = SdnTypes.Choices(types) }
+                    ]);
+                    if (picked is null) return null;
+                    type = picked["type"];
+                }
+
+                return await SubmitAsync(owner, UiText.T(typeTitleKey ?? titleKey, SdnTypes.Name(type)),
+                    [new FormField { Key = idKey, LabelKey = "Table_Name", Required = true }, ..await fields(type, null)], values =>
                     {
                         var form = NonEmpty(values);
-                        form["type"] = "powerdns";
-                        return api.Sdn.CreateAsync("dns", form);
-                    }, "DcSdn_Added")
-                },
-                Edit(api, "dns", "dns", (type, c) => Task.FromResult(DnsFields(type, c))),
-                Delete(api, "dns", "dns")
-            ]
-            : null);
-    }
-
-    /// <summary>컨트롤러 — 유형마다 필요한 칸만 받는다.</summary>
-    private static async Task<string?> AddControllerAsync(ProxmoxApiClient api, object? owner)
-    {
-        var picked = await AppUi.FormAsync(owner, UiText.T("DcSdn_AddController"),
-        [
-            new FormField
-            {
-                Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "evpn",
-                Choices = SdnTypes.Choices("evpn", "bgp", "isis")
+                        form["type"] = type;
+                        return api.Sdn.CreateAsync(collection, form);
+                    }, "DcSdn_Added", titleIsKey: false, target: api.Sdn.Feature(nameof(SdnApi.CreateAsync)));
             }
-        ]);
-        if (picked is null) return null;
-
-        var type = picked["type"];
-        var nodes = (await api.GetNodesAsync()).Select(n => (n.Node, n.Node)).ToList();
-        var fields = new List<FormField> { new() { Key = "controller", LabelKey = "Table_Name", Required = true } };
-        switch (type)
-        {
-            case "evpn":
-                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = "65000",
-                    Number = Asn });
-                fields.AddRange(await SdnActions.UnderlayFieldsAsync(api, "", ""));
-                break;
-            case "bgp":
-                fields.Add(new FormField
-                {
-                    Key = "node", LabelKey = "Table_Node", Kind = FormFieldKind.Choice, Choices = nodes, Required = true
-                });
-                fields.Add(new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Number = Asn });
-                fields.Add(new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true });
-                fields.Add(new FormField { Key = "ebgp", LabelKey = "DcSdn_Ebgp", Kind = FormFieldKind.Bool });
-                break;
-            default:
-                fields.Add(new FormField
-                {
-                    Key = "node", LabelKey = "Table_Node", Kind = FormFieldKind.Choice, Choices = nodes, Required = true
-                });
-                fields.Add(new FormField { Key = "isis-domain", LabelKey = "DcSdn_IsisDomain", Required = true });
-                fields.Add(new FormField { Key = "isis-net", LabelKey = "DcSdn_IsisNet", Required = true });
-                fields.Add(new FormField { Key = "isis-ifaces", LabelKey = "DcSdn_IsisIfaces", Required = true });
-                break;
-        }
-
-        return await SubmitAsync(owner, UiText.T("DcSdn_AddControllerType", SdnTypes.Name(type)), fields, values =>
-        {
-            var form = NonEmpty(values);
-            form["type"] = type;
-            return api.Sdn.CreateAsync("controllers", form);
-        }, "DcSdn_Added", titleIsKey: false);
-    }
-
-    private static async Task<string?> AddIpamAsync(ProxmoxApiClient api, object? owner)
-    {
-        var picked = await AppUi.FormAsync(owner, UiText.T("DcSdn_AddIpam"),
-        [
-            new FormField
-            {
-                Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "netbox",
-                Choices = SdnTypes.Choices("netbox", "phpipam", "pve")
-            }
-        ]);
-        if (picked is null) return null;
-
-        var type = picked["type"];
-        var fields = new List<FormField> { new() { Key = "ipam", LabelKey = "Table_Name", Required = true } };
-        if (type != "pve")
-        {
-            fields.Add(new FormField { Key = "url", LabelKey = "StorageDownload_Url", Required = true });
-            fields.Add(new FormField
-            {
-                Key = "token", LabelKey = "DcMetrics_Token", Kind = FormFieldKind.Password, Required = true
-            });
-        }
-
-        if (type == "phpipam")
-            fields.Add(new FormField { Key = "section", LabelKey = "DcSdn_Section", Required = true,
-                Number = new NumberRange(0) });
-
-        return await SubmitAsync(owner, UiText.T("DcSdn_AddIpam"), fields, values =>
-        {
-            var form = NonEmpty(values);
-            form["type"] = type;
-            return api.Sdn.CreateAsync("ipams", form);
-        }, "DcSdn_Added", titleIsKey: false);
+        };
     }
 
     private static TableAction Delete(ProxmoxApiClient api, string collection, string idKey)
@@ -197,7 +118,7 @@ internal static class SdnExtras
     ///     수정 — 서버 설정을 읽어 유형별 칸을 채운다(이름·유형은 바꿀 수 없다). 비밀(토큰·키)은 비우면 그대로 둔다.
     /// </summary>
     private static TableAction Edit(ProxmoxApiClient api, string collection, string idKey,
-        Func<string, IReadOnlyDictionary<string, string>, Task<List<FormField>>> fields)
+        Func<string, IReadOnlyDictionary<string, string>?, Task<List<FormField>>> fields)
     {
         return new TableAction
         {
@@ -209,28 +130,41 @@ internal static class SdnExtras
                 var shown = await fields(config.TryGetValue("type", out var t) ? t : string.Empty, config);
                 return await SubmitAsync(owner, UiText.T("DcSdn_EditTitle", row[idKey]), shown,
                     values => api.Sdn.UpdateAsync(collection, id, SdnActions.Edited(shown, values, config), DigestGuard.Of(config)),
-                    "DcSdn_Updated", titleIsKey: false);
+                    "DcSdn_Updated", titleIsKey: false, target: api.Sdn.Feature(nameof(SdnApi.UpdateAsync)));
             }
         };
     }
 
-    private static string C(IReadOnlyDictionary<string, string> config, string key)
+    private static string C(IReadOnlyDictionary<string, string>? config, string key)
     {
-        return config.TryGetValue(key, out var v) ? v : string.Empty;
+        return config?.GetValueOrDefault(key) ?? string.Empty;
     }
 
-    private static async Task<List<FormField>> ControllerFieldsAsync(ProxmoxApiClient api, string type, IReadOnlyDictionary<string, string> c)
+    /// <summary>비밀 값(토큰·키) — 만들 때는 꼭 적고, 고칠 때 비우면 그대로 둔다.</summary>
+    private static FormField Secret(string key, string labelKey, bool isCreate) => new()
     {
+        Key = key, LabelKey = labelKey, Kind = FormFieldKind.Password, Required = isCreate, Hint = isCreate ? null : UiText.T("StorageHint_KeepSecret")
+    };
+
+    private static async Task<List<FormField>> ControllerFieldsAsync(ProxmoxApiClient api, string type, IReadOnlyDictionary<string, string>? c)
+    {
+        async Task<FormField> NodeAsync() => new()
+        {
+            Key = "node", LabelKey = "Table_Node", Kind = FormFieldKind.Choice, Required = true, Initial = C(c, "node"),
+            Choices = (await api.GetNodesAsync()).Select(n => (n.Node, n.Node)).ToList()
+        };
+
         return type switch
         {
             "evpn" =>
             [
-                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn"),
+                new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = c is null ? "65000" : C(c, "asn"),
                     Number = Asn },
                 ..await SdnActions.UnderlayFieldsAsync(api, C(c, "peers"), C(c, "fabric"))
             ],
             "bgp" =>
             [
+                await NodeAsync(),
                 new FormField { Key = "asn", LabelKey = "DcSdn_Asn", Required = true, Initial = C(c, "asn"),
                     Number = Asn },
                 new FormField { Key = "peers", LabelKey = "DcSdn_Peers", Required = true, Initial = C(c, "peers") },
@@ -246,6 +180,7 @@ internal static class SdnExtras
             ],
             _ =>
             [
+                await NodeAsync(),
                 new FormField { Key = "isis-domain", LabelKey = "DcSdn_IsisDomain", Required = true,
                     Initial = C(c, "isis-domain") },
                 new FormField { Key = "isis-net", LabelKey = "DcSdn_IsisNet", Required = true,
@@ -258,14 +193,12 @@ internal static class SdnExtras
         };
     }
 
-    private static List<FormField> IpamFields(string type, IReadOnlyDictionary<string, string> c)
+    private static List<FormField> IpamFields(string type, IReadOnlyDictionary<string, string>? c)
     {
-        if (type == "pve") return [];
         var fields = new List<FormField>
         {
             new() { Key = "url", LabelKey = "StorageDownload_Url", Required = true, Initial = C(c, "url") },
-            new() { Key = "token", LabelKey = "DcMetrics_Token", Kind = FormFieldKind.Password,
-                Hint = UiText.T("StorageHint_KeepSecret") },
+            Secret("token", "DcMetrics_Token", c is null),
             new() { Key = "fingerprint", LabelKey = "Table_Fingerprint", Initial = C(c, "fingerprint"),
                 Advanced = true }
         };
@@ -275,13 +208,12 @@ internal static class SdnExtras
         return fields;
     }
 
-    private static List<FormField> DnsFields(string type, IReadOnlyDictionary<string, string> c)
+    private static List<FormField> DnsFields(IReadOnlyDictionary<string, string>? c)
     {
         return
         [
             new FormField { Key = "url", LabelKey = "StorageDownload_Url", Required = true, Initial = C(c, "url") },
-            new FormField { Key = "key", LabelKey = "DcSdn_ApiKey", Kind = FormFieldKind.Password,
-                Hint = UiText.T("StorageHint_KeepSecret") },
+            Secret("key", "DcSdn_ApiKey", c is null),
             new FormField { Key = "ttl", LabelKey = "DcSdn_Ttl", Initial = C(c, "ttl"), Number = new NumberRange(0) },
             new FormField { Key = "fingerprint", LabelKey = "Table_Fingerprint", Initial = C(c, "fingerprint"),
                 Advanced = true }

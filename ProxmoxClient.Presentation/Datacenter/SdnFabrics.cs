@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
@@ -41,14 +42,19 @@ internal static partial class SdnFabrics
         return protocol is "openfabric" or "ospf";
     }
 
-    public static IReadOnlyList<TableAction> Fabrics(ProxmoxApiClient api)
+    /// <summary>패브릭은 SDN.Allocate, 그 안의 노드는 노드의 Sys.Modify 까지 있어야 고친다.</summary>
+    public static IReadOnlyList<TableAction> Fabrics(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var lacking = permissions.Missing("SDN.Allocate");
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!, owner)
             },
             new TableAction
@@ -60,15 +66,17 @@ internal static partial class SdnFabrics
                     Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> Load() => api.Sdn.ListFabricNodesAsync(id, pending: true);
                     return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcFabric_NodesTitle", id),
                         new TableSpec(() => SdnPending.RowsAsync(Load()), NodeColumns, "DcFabric_NodesHint",
-                            IsSupported(Value(row, "protocol")) ? SdnPending.Editable(NodeActions(api, id, row["protocol"])) : null)
+                            IsSupported(Value(row, "protocol"))
+                                ? SdnPending.Editable(NodeActions(api, id, row["protocol"]).Needing(permissions.MissingOf("SDN.Allocate", "Sys.Modify")))
+                                : null)
                         {
-                            Banner = SdnPending.Banner(api, canEdit: true, Load)
+                            Banner = SdnPending.Banner(api, lacking, Load)
                         }));
                 }
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => lacking,
                 Confirm = row => UiText.T("DcFabric_DeleteConfirm", row!["id"]),
                 Run = async (row, _) =>
                 {
@@ -114,14 +122,14 @@ internal static partial class SdnFabrics
             "DcFabric_Updated", false, ValidateFabric);
     }
 
-    private static IEnumerable<FormField> FabricFields(string protocol, IReadOnlyDictionary<string, string> config)
+    internal static IEnumerable<FormField> FabricFields(string protocol, IReadOnlyDictionary<string, string> config)
     {
         FormField Text(string key, string labelKey, string? hintKey = null, bool required = false,
             NumberRange? number = null) =>
             new() { Key = key, LabelKey = labelKey, Initial = Value(config, key), Required = required,
                 Hint = hintKey is null ? null : UiText.T(hintKey), Number = number };
 
-        yield return Text("ip_prefix", "DcFabric_Ip4Prefix", "DcFabric_PrefixHint");
+        yield return Text("ip_prefix", "DcFabric_Ip4Prefix", "DcFabric_PrefixHint", required: protocol == "ospf"); // OSPF 는 IPv4 만 다룬다
         if (protocol == "ospf")
         {
             yield return Text("area", "DcFabric_Area", "DcFabric_AreaHint", true);

@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -117,6 +119,33 @@ public static partial class NodeChecks
     {
         var tabs = NodeNavigator.Tabs(c.Session, node, new PermissionsInfo { Privileges = privileges.ToHashSet() });
         return OpenWindowAsync(c, new NavWindow(node, tabs, null, "node"), tabKey);
+    }
+
+    internal static string Needs(string privilege) => L.T("Rs_NeedsPrivilege", privilege);
+
+    /// <summary>단추가 꺼진 까닭 — PC 는 툴팁, 손가락 화면은 글. 좁아서 아이콘만 남은 단추는 낭독기가 읽는 이름으로 찾는다.</summary>
+    internal static string WhyOff(CheckContext c, string key)
+    {
+        var button = Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T(key) || AutomationProperties.GetName(b) == L.T(key));
+        var why = button is null ? SecurityChecks.WhyNot(c, key) : button.IsEffectivelyEnabled ? null : ToolTip.GetTip(button) as string;
+        if (why is null) return "켜짐";
+        if (why.Length == 0) return "없음";
+        return c.Desktop ? why : TextBlocks(c).Select(t => t.Text).FirstOrDefault(t => t?.StartsWith(Needs("")) == true) ?? $"글이 없음: {why}";
+    }
+
+    /// <summary>이름 대신 꺼진 까닭으로 읽히는 단추와 [더 보기] 안의 작업.</summary>
+    internal static List<Control> SpokenAsReason(CheckContext c)
+    {
+        var controls = Visible<Button>(c).ToList<Control>();
+        foreach (var more in Visible<Button>(c).Where(b => b is { Flyout: MenuFlyout, IsEffectivelyEnabled: true }).ToList())
+        {
+            ClickAt(c, more);
+            controls.AddRange(((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>());
+            more.Flyout.Hide();
+            c.Pump(200);
+        }
+
+        return controls.Where(control => ControlAutomationPeer.CreatePeerForElement(control).GetName().StartsWith(Needs(""))).ToList();
     }
 
     /// <summary>표 위의 작업 — 넘치는 것은 [더 보기] 안에 있다.</summary>

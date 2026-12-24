@@ -153,6 +153,7 @@ class H(BaseHTTPRequestHandler):
         if m: return self.send([dict(name='eth0',inet='192.168.10.53/24',inet6='fe80::2/64',hwaddr='x')])
         m=re.match(r'/nodes/(\w+)/tasks/([^/]+)/status',path)
         if m:
+            if STATE_FLAGS.get('task_unreadable')=='1': return self.send(None,403)
             u=urllib.parse.unquote(m.group(2)); t=PENDING.get(u)
             if t and time.time()<t['done']: return self.send(dict(status='running',upid=u,starttime=int(t['start'])))
             if t and not t.get('applied'): t['applied']=True; t['apply']()

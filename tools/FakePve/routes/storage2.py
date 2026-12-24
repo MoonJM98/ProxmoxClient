@@ -42,7 +42,7 @@ def version(m, query, body):
 @front('GET', r'/access/permissions')
 def permissions(m, query, body):
     now = answer('GET', m.string, query, body)
-    return now if flag('privs') else {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in now.items()}  # URL·OCI 이미지 받기
+    return now if flag('privs', '0') != '0' else {path: {**privs, 'Sys.AccessNetwork': 1} for path, privs in now.items()}  # URL·OCI 이미지 받기
 
 
 # ---- 디스크 이미지: 지워진 게스트(150)의 것과 스냅숏이 담은 메모리 상태까지. 지우면 목록에서 사라진다 ----

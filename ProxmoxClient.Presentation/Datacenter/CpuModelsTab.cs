@@ -1,5 +1,7 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -24,25 +26,24 @@ internal static class CpuModelsTab
         new() { Key = "phys-bits", HeaderKey = "CpuModel_PhysBits", Width = 90 }
     ];
 
-    public static TableSpec Create(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Create(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        return new TableSpec(() => api.Cluster.CpuModelsAsync(), Columns, "CpuModel_Hint", canEdit
-            ?
-            [
-                new TableAction
-                {
-                    LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => EditAsync(api, null, owner)
-                },
-                new TableAction
-                {
-                    LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                    Run = (row, owner) => EditAsync(api, row, owner)
-                },
-                DeleteAction(row => UiText.T("CpuModel_DeleteConfirm", ShortName(row["cputype"])),
-                    row => api.Cluster.DeleteCpuModelAsync(row["cputype"]), "CpuModel_Deleted"),
-                CpuFlags(api)
-            ]
-            : [CpuFlags(api)]);
+        IReadOnlyList<TableAction> actions =
+        [
+            new TableAction
+            {
+                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => EditAsync(api, null, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                Run = (row, owner) => EditAsync(api, row, owner)
+            },
+            DeleteAction(row => UiText.T("CpuModel_DeleteConfirm", ShortName(row["cputype"])),
+                row => api.Cluster.DeleteCpuModelAsync(row["cputype"]), "CpuModel_Deleted")
+        ];
+        return new TableSpec(() => api.Cluster.CpuModelsAsync(), Columns, "CpuModel_Hint",
+            [..actions.Needing(permissions.Missing("Mapping.Modify")), CpuFlags(api)]);
     }
 
     /// <summary>서버는 VM 설정에 적히는 이름(custom-이름)으로 준다.</summary>

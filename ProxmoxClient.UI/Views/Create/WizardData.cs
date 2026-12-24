@@ -120,7 +120,8 @@ internal sealed class WizardData(ServerSession session, string node)
         if (!session.Permissions.Has("Datastore.AllocateTemplate") || !_files.TryGetValue(content, out var files)) return [];
 
         return files.Storages.Zip(PlaceChoices.Of(files.Storages), (storage, choice) => (choice.Label,
-            StorageTabs.DownloadActions(session.Api, node, storage.Id, content, session.Permissions).Where(a => a.Requires is not { IsAvailable: false })));
+            StorageTabs.DownloadActions(session.Api, node, storage.Id, content, session.Permissions)
+                .Where(a => a.Requires is not { IsAvailable: false } && a.Lacks?.Invoke(null) is null)));
     }
 
     /// <summary>번호가 비어 있는지 서버에 묻는다 — 답은 <see cref="IdProblem" /> 이 쓴다.</summary>

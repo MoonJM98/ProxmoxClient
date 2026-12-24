@@ -108,7 +108,7 @@ public sealed partial class MainViewModel
     {
         return TaskFilter switch
         {
-            TaskFilter.Running => task.IsRunning,
+            TaskFilter.Running => TaskTypes.IsWork(task),
             TaskFilter.Failed => StatusNames.TaskLevel(task.Status) == StatusLevel.Error,
             _ => true
         };

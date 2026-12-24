@@ -18,7 +18,7 @@ namespace UiSnapshot.Checks;
 /// <summary>지금 보이는 화면에서 글자 크기·대비와 폭이 규칙에 어긋난 것 — <c>AUDIT=1</c> 이면 저장하는 화면마다 적는다.</summary>
 public static class DisplayAudit
 {
-    private const double WideButton = 240;
+    private static double WideButton => 240 * TextScale.Current;
 
     /// <summary>PC 는 칸이 하나인 화면의 폭(배치가 1px 올림한다), 휴대폰은 본문 폭까지 채운다.</summary>
     private static double WideInput => PlatformInfo.IsDesktop ? 520 * TextScale.Current + 1 : 720;
@@ -26,7 +26,7 @@ public static class DisplayAudit
     public static IEnumerable<string> All(Window window) =>
         [.. TooWide(window).Select(x => $"넓음 | {x}"), .. TooSmall(window).Select(x => $"작은 글자 | {x}"), .. LowContrast(window).Select(x => $"대비 | {x}")];
 
-    /// <summary>글 폭의 세 배가 넘고 240px 보다 넓은 단추, 지나치게 넓은 한 줄 입력 칸.</summary>
+    /// <summary>글 폭의 세 배가 넘고 240px(배율이 1일 때)보다 넓은 단추, 지나치게 넓은 한 줄 입력 칸.</summary>
     public static IEnumerable<string> TooWide(Window window)
     {
         foreach (var control in Shown<Control>(window))
@@ -136,7 +136,8 @@ public static class DisplayAudit
         return root.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible && VisibleRect(c) is not null);
     }
 
-    private static Rect? VisibleRect(Visual visual)
+    /// <summary>스크롤로 가려진 데를 뺀, 창에서 보이는 자리.</summary>
+    public static Rect? VisibleRect(Visual visual)
     {
         if (visual.GetTransformedBounds() is not { } bounds) return null;
 

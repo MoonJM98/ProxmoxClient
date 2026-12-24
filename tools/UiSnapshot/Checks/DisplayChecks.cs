@@ -9,7 +9,6 @@ using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Settings;
-using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -189,11 +188,12 @@ public static class DisplayChecks
         void Look(string screen)
         {
             c.Pump(800);
-            var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<DataGrid>() is null)
-                .Select(b => (Label: LabelOf(b), Area: new Rect(b.TranslatePoint(default, c.Window)!.Value, b.Bounds.Size))).ToList();
-            bad.AddRange(buttons.Where(b => b.Area.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Area.Right:0}px"));
-            bad.AddRange(buttons.SelectMany((a, i) => buttons.Skip(i + 1).Where(b => a.Area.Deflate(1).Intersects(b.Area.Deflate(1)))
-                .Select(b => $"{screen} '{a.Label}'·'{b.Label}' 겹침")));
+            var periods = Visible<ListBoxItem>(c).Where(i => i.Parent is ListBox list && list.Classes.Contains("timeframes"));
+            var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<DataGrid>() is null).Concat<Control>(periods)
+                .Select(b => (Label: LabelOf(b) is { Length: > 0 } label ? label : ToolTip.GetTip(b) as string ?? b.Name, Right: b.TranslatePoint(new Point(b.Bounds.Width, 0), c.Window)!.Value.X, Area: DisplayAudit.VisibleRect(b)?.Deflate(1) ?? default))
+                .ToList();
+            bad.AddRange(buttons.Where(b => b.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Right:0}px"));
+            bad.AddRange(buttons.SelectMany((a, i) => buttons.Skip(i + 1).Where(b => a.Area.Intersects(b.Area)).Select(b => $"{screen} '{a.Label}'·'{b.Label}' 겹침")));
             bad.AddRange(TextBlocks(c).Where(t => t.Classes.Contains("figure") && t.TextLayout.TextLines.Any(l => l.HasCollapsed))
                 .Select(t => $"{screen} '{t.Text}' 잘림"));
             bad.AddRange(Visible<CheckBox>(c).SelectMany(box => box.GetVisualDescendants().OfType<TextBlock>()).Where(t => t.TextLayout.TextLines.Count > 1)

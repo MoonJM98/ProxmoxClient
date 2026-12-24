@@ -53,7 +53,7 @@ internal static partial class FirewallRules
             new() { Key = "macro", LabelKey = "FirewallWindow_09", Kind = FormFieldKind.Choice, Choices = macros,
                 Initial = V("macro"), Hint = UiText.T("FwRule_MacroHint") },
             new() { Key = "iface", LabelKey = "FwRule_Iface", Initial = V("iface"), Trim = true,
-                Hint = UiText.T("FwRule_IfaceHint") },
+                Hint = UiText.T("FwRule_IfaceHint"), VisibleWhen = _ => scope.HasInterfaces },
             new() { Key = "proto", LabelKey = "FirewallWindow_10", Choices = ChoiceLists.FirewallProtocols, Initial = V("proto"),
                 Hint = UiText.T("Sec_ProtoHint"), Check = ProtocolProblem, VisibleWhen = NoMacro },
             new() { Key = "icmp-type", LabelKey = "FwRule_IcmpType", Choices = ChoiceLists.FirewallIcmpTypes,

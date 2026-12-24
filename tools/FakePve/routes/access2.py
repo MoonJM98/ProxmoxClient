@@ -11,6 +11,7 @@
 #   tfa_locked=사용자    그 사용자의 TOTP 도 잠겼다
 #   sdn_denied=1       SDN 적용 미리 보기를 볼 권한이 없다
 #   sdn_delay_ms       SDN 적용 미리 보기의 답이 늦는 시간(ms)
+#   sdn_more=1         QinQ 영역 svc 와 BGP·IS-IS 컨트롤러도 있다
 #   stale=1            읽은 뒤에 다른 사람이 설정을 바꾼 것처럼 거절한다
 import copy
 import hashlib
@@ -237,6 +238,12 @@ def realm_sync(m, query, body):
 _sync_logs = {}
 
 
+# 동기화 작업 — 범위만 정했다(나머지는 영역의 기본값)
+@route('GET', r'/cluster/jobs/realm-sync/([^/]+)')
+def realm_sync_job(m, query, body):
+    return dict(id=m[1], realm='corp-ldap', enabled=1, schedule='daily 02:00', scope='users', comment='야간 동기화')
+
+
 @route('GET', r'/nodes/\w+/tasks/([^/]+:auth-realm-sync(?:-test)?:[^/]+)/log')
 def realm_sync_log(m, query, body):
     start = int(query.get('start', '0'))
@@ -355,11 +362,27 @@ def _sdn_path(path):
 
 
 _ITEM = r'/cluster/sdn/((?:zones|vnets|controllers)/[^/]+|vnets/[^/]+/subnets/[^/]+|fabrics/fabric/[^/]+|fabrics/node/[^/]+/[^/]+)'
+_MORE = {
+    'zones': {'svc': dict(type='qinq', bridge='vmbr0', tag=50, **{'vlan-protocol': '802.1q'})},
+    'controllers': {
+        'bgp1': dict(type='bgp', node='pve1', asn=65001, peers='10.0.0.2'),
+        'isis1': dict(type='isis', node='pve1', **{'isis-domain': 'lab', 'isis-net': '49.0001.0000.0000.0001.00', 'isis-ifaces': 'ens19'}),
+    },
+}
 
 
 @route('GET', r'/cluster/sdn/(zones|vnets|controllers)')
 def sdn_list(m, query, body):
+    if flag('sdn_more'):
+        for data in (_running, _config):
+            data[m[1]].update(_MORE.get(m[1], {}))
     return _pending(m[1], query)
+
+
+@route('GET', r'/cluster/sdn/(ipams|dns)/([^/]+)')
+def sdn_service(m, query, body):
+    key = 'dns' if m[1] == 'dns' else 'ipam'
+    return next(dict(row, digest='sdn1') for row in answer('GET', f'/cluster/sdn/{m[1]}', query, body) if row[key] == m[2])
 
 
 @route('GET', r'/cluster/sdn/vnets/([^/]+)/subnets')

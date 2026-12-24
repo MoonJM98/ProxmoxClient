@@ -9,7 +9,7 @@ namespace ProxmoxClient.UI.Services;
 
 /// <summary>
 ///     서버의 최근 작업(다른 사람·예약 작업까지) — 메인 화면과 관리 창이 한 목록을 함께 쓴다. 읽기는 보이는 화면이 시킨다.
-///     이 앱이 시작한 작업은 <see cref="TaskTracker" /> 의 것을 겹친다 — 1초마다 확인하므로 서버 목록보다 늦지 않다.
+///     이 앱이 시작한 작업은 <see cref="TaskTracker" /> 의 것을 겹친다.
 /// </summary>
 public sealed partial class RecentTasks : ObservableObject
 {
@@ -17,18 +17,19 @@ public sealed partial class RecentTasks : ObservableObject
 
     private readonly ProxmoxApiClient _api;
     private readonly TaskTracker _own;
+    private IReadOnlyList<PveTask> _server = [];
 
     public RecentTasks(ProxmoxApiClient api, TaskTracker own)
     {
         _api = api;
         _own = own;
-        own.Changed += Upsert;
+        own.Changed += _ => Arrange();
     }
 
     /// <summary>새 것이 위.</summary>
     public ObservableCollection<PveTask> Items { get; } = [];
 
-    /// <summary>열어 둔 콘솔은 기다릴 작업이 아니므로 세지 않는다.</summary>
+    /// <summary>도는 작업 수 — 열어 둔 콘솔은 빼고.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRunning))]
     public partial int RunningCount { get; private set; }
@@ -82,16 +83,8 @@ public sealed partial class RecentTasks : ObservableObject
     {
         if (fresh is null) return;
 
-        var rows = fresh.DistinctBy(t => t.Upid).ToDictionary(t => t.Upid);
-        foreach (var own in _own.Items)
-            if (StatusNames.TaskLevel(own.Status) != StatusLevel.Neutral || !rows.ContainsKey(own.Upid))
-                rows[own.Upid] = own;
-
-        CollectionSync.Sync(Items,
-            rows.Values.OrderByDescending(t => t.StartTimeUtc).ThenBy(t => t.Upid, StringComparer.Ordinal)
-                .Take(Capacity).ToList(),
-            t => t.Upid, (current, next) => current.CopyFrom(next));
-        Count();
+        _server = fresh;
+        Arrange();
     }
 
     /// <summary>걸린 시간을 다시 그리게 한다 — 새로 고침을 멈춰 두어도 시간은 간다.</summary>
@@ -100,17 +93,10 @@ public sealed partial class RecentTasks : ObservableObject
         OnPropertyChanged(nameof(Now));
     }
 
-    private void Upsert(PveTask task)
+    private void Arrange()
     {
-        if (Items.FirstOrDefault(t => t.Upid == task.Upid) is { } row) row.CopyFrom(task);
-        else Items.Insert(0, task);
-        Count();
-    }
-
-    private void Count()
-    {
-        RunningCount = Items.Count(t => t.IsRunning
-                                        && t.Type is not ("vncproxy" or "vncshell" or "termproxy" or "spiceproxy" or "spiceshell"));
+        CollectionSync.Sync(Items, _own.Merge(_server).Take(Capacity).ToList(), t => t.Upid, (current, next) => current.CopyFrom(next));
+        RunningCount = Items.Count(TaskTypes.IsWork);
         FailedCount = ClusterTotals.CountFailed(Items);
         IsEmpty = Items.Count == 0;
         OnPropertyChanged(nameof(IsQuiet));
