@@ -13,7 +13,4 @@
   <data name="Table_Value" xml:space="preserve">
     <value>Value</value>
   </data>
-  <data name="DcCluster_CpuModelsUnsupported" xml:space="preserve">
-    <value>Custom CPU models need a PVE 9.2 or newer server.</value>
-  </data>
 </root>

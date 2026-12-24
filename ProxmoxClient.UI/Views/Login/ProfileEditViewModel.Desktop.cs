@@ -116,7 +116,7 @@ public sealed partial class ProfileEditViewModel
 
     [ObservableProperty] public partial string ProxyPassword { get; set; } = string.Empty;
 
-    /// <summary>VPN 은 이 화면에서 아직 연결하지 않으므로 칸은 보이기만 하고 바꿀 수 없다(저장된 값은 그대로 보존).</summary>
+    /// <summary>로그인 전에 OpenVPN 터널을 연다 — 열 수 없는 기기에서는 칸을 끈다(<see cref="VpnSupported" />).</summary>
     [ObservableProperty] public partial bool UseVpn { get; set; }
 
     [ObservableProperty] public partial string VpnConfigPath { get; set; } = string.Empty;

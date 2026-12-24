@@ -119,4 +119,5 @@
   <data name="Sec_SdnFabric" xml:space="preserve">
     <value>패브릭</value>
   </data>
+  <data name="Sec_FullUserId" xml:space="preserve"><value>로그인에 쓰는 사용자 이름: {0}</value></data>
 </root>

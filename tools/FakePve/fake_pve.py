@@ -217,6 +217,9 @@ class H(BaseHTTPRequestHandler):
             if pw.startswith('PVE:kim@sso:'): return self.send(dict(ticket='PVE:kim@sso:0001::sig',CSRFPreventionToken='csrf',username='kim@sso')) # OpenID(routes/login.py)
             if body.get('password',[''])[0] in ('secret',) or body.get('password',[''])[0].startswith('PVE:'):
                 user=STATE_FLAGS.get('login_as','root@pam') # 다른 계정으로 로그인한 것으로 — /__fake/set?login_as=alice@pve
+                if user=='sent': # 보낸 계정 그대로 — 없는 영역이면 실서버처럼 거절한다
+                    user=flat['username']
+                    if user.rpartition('@')[2] not in ('pam','pve','corp-ldap','corp-ad'): return self.send(None,401)
                 return self.send(dict(ticket='PVE:%s:0000::sig'%user,CSRFPreventionToken='csrf',username=user))
             return self.send(None,401)
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/status/(\w+)',path)

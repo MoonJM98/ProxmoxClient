@@ -59,26 +59,20 @@ public sealed partial class ProfileEditViewModel
     /// <summary>사용자 이름(영역 없이 — 예: root). PC 로그인 화면의 '사용자 이름' 칸.</summary>
     [ObservableProperty] public partial string UserOnly { get; set; } = "root";
 
-    /// <summary>저장할 사용자 — "사용자@영역"(영역을 안 골랐으면 pam).</summary>
-    public string ComposedUser
-    {
-        get
-        {
-            var user = UserOnly.Trim();
-            if (user.Contains('@')) return user; // 직접 user@realm 을 넣었으면 그대로
-            return $"{user}@{SelectedRealm?.Realm ?? "pam"}";
-        }
-    }
+    /// <summary>서버가 준 영역들 — 못 받았으면 null.</summary>
+    private IReadOnlyList<string>? _serverRealms;
+
+    /// <summary>저장할 사용자 — "사용자@영역"(영역을 안 골랐으면 pam). 직접 user@realm 을 넣었으면 그대로.</summary>
+    public string ComposedUser => UserId.Join(UserOnly.Trim(), SelectedRealm?.Realm ?? "pam", _serverRealms, stored: _original?.UserName ?? string.Empty);
 
     /// <summary>저장된 "사용자@영역" 을 두 칸으로 — 영역 목록은 PC 와 같은 기본값(pam·pve)에 저장된 영역을 더해 시작.</summary>
     private void SplitUser(ConnectionProfile profile)
     {
-        var stored = profile.UserName;
-        var at = stored.IndexOf('@');
-        UserOnly = at >= 0 ? stored[..at] : stored.Length > 0 ? stored : "root";
+        var (name, realm) = UserId.Split(profile.UserName);
+        UserOnly = name.Length > 0 ? name : "root";
         List<PveAuthDomain> known = [new() { Realm = "pam", Type = "pam" }, new() { Realm = "pve", Type = "pve" }];
         if (profile.OpenIdRealm is { } openId) known.Add(new PveAuthDomain { Realm = openId, Type = "openid" });
-        ApplyRealms(known, profile.OpenIdRealm ?? (at >= 0 ? stored[(at + 1)..] : "pam"));
+        ApplyRealms(known, profile.OpenIdRealm ?? (realm.Length > 0 ? realm : "pam"));
     }
 
     private void ApplyRealms(IReadOnlyList<PveAuthDomain> domains, string? keep)
@@ -140,7 +134,12 @@ public sealed partial class ProfileEditViewModel
                 CertificateThumbprint = thumb; // PC 와 같은 '신뢰한 지문' 표시
             }
 
-            if (domains.Count > 0) ApplyRealms(domains, SelectedRealm?.Realm);
+            if (domains.Count > 0)
+            {
+                _serverRealms = domains.Select(d => d.Realm).ToList();
+                ApplyRealms(domains, SelectedRealm?.Realm);
+            }
+
             ShowRealmStatus(domains.Count > 0 ? string.Empty : L.T("Realm_None"), StatusLevel.Warning); // 성공은 목록이 말해 준다
         }
         catch (Exception) when (IsRemoved)

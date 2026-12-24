@@ -138,7 +138,7 @@ public sealed partial class ProfileEditViewModel : StatusViewModelBase
         profile.Port = port;
         profile.AuthMode = IsTokenAuth ? AuthMode.ApiToken : AuthMode.Password;
         // OpenID 는 누구인지를 로그인한 뒤에 서버가 정한다
-        profile.UserName = openIdRealm is null ? NormalizeUser(ComposedUser)
+        profile.UserName = openIdRealm is null ? ComposedUser
             : openIdRealm == profile.OpenIdRealm ? profile.UserName : string.Empty;
         profile.OpenIdRealm = openIdRealm;
         profile.ApiTokenId = IsTokenAuth ? TokenId.Trim() : profile.ApiTokenId;
@@ -182,12 +182,5 @@ public sealed partial class ProfileEditViewModel : StatusViewModelBase
         Host = host;
         if (port is not null) Port = port.Value.ToString();
         return host;
-    }
-
-    /// <summary>영역(realm)을 빼먹으면 PVE 기본인 @pam 을 붙인다.</summary>
-    private static string NormalizeUser(string raw)
-    {
-        var user = raw.Trim();
-        return user.Length > 0 && !user.Contains('@') ? user + "@pam" : user;
     }
 }

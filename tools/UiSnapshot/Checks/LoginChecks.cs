@@ -1,5 +1,6 @@
 using System.Web;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -9,7 +10,10 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>OpenID 로그인 — 브라우저 대신 인증 기관의 답을 흉내 내, 비밀번호를 묻지 않고 그 계정으로 들어가는지 본다.</summary>
+/// <summary>
+///     OpenID 로그인 — 브라우저 대신 인증 기관의 답을 흉내 내, 비밀번호를 묻지 않고 그 계정으로 들어가는지 본다.
+///     이름에 @ 가 든 계정(이메일 아이디)도 본다.
+/// </summary>
 public static class LoginChecks
 {
     public static async Task RunAsync(CheckContext c)
@@ -23,6 +27,9 @@ public static class LoginChecks
             await LogoutAsync(c);
             if (c.Desktop) await DesktopAsync(c);
             else await PhoneAsync(c);
+            c.Fake("login_as=sent");
+            if (c.Desktop) await EmailAsync(c);
+            else await EmailOnPhoneAsync(c);
         }
         finally
         {
@@ -89,6 +96,73 @@ public static class LoginChecks
         await LogoutAsync(c);
         c.WaitFor(() => login.IsOpenIdRealm);
         c.Check("다시 로그인할 때", "마지막에 쓴 영역이 골라져 있음", login.SelectedRealm?.Realm ?? "없음", login.IsOpenIdRealm);
+    }
+
+    private const string Email = "kim@example.com";
+
+    /// <summary>이메일 아이디 — 고른 영역을 붙여 보내고, 다시 열어도 그대로 나뉜다. 영역까지 적으면 그것이 앞선다.</summary>
+    private static async Task EmailAsync(CheckContext c)
+    {
+        var login = Profiles(c);
+        login.SelectedRealm = login.Realms.First(r => r.Realm == "corp-ad");
+        login.UserText = Email;
+        var first = await SignInAsync();
+        var (name, realm) = (login.UserText, login.SelectedRealm?.Realm);
+        c.Shot("login-email");
+        var again = await SignInAsync();
+        login.UserText = "alice@pve";
+        var typed = await SignInAsync();
+        c.Check("이메일 아이디로 로그인", "고른 영역을 붙이고, 다시 열어도 같음 · 영역까지 적으면 그대로", $"{first} → '{name}' + {realm} → {again} · {typed}",
+            first == Email + "@corp-ad" && name == Email && realm == "corp-ad" && again == first && typed == "alice@pve");
+
+        // 들어간 계정(못 들어갔으면 까닭)
+        async Task<string> SignInAsync()
+        {
+            login.LoginPassword = "secret";
+            await c.Wait(login.SignInCommand.ExecuteAsync(null));
+            if (c.Nav.CurrentPage?.DataContext is not MainViewModel main) return login.Status;
+
+            var user = main.Session.UserDisplay;
+            await LogoutAsync(c);
+            c.WaitFor(() => login.Realms.Count > 2);
+            return user;
+        }
+    }
+
+    private static async Task EmailOnPhoneAsync(CheckContext c)
+    {
+        var list = Profiles(c);
+        var edit = await OpenEditAsync();
+        edit.SelectedRealm = edit.Realms.First(r => r.Realm == "corp-ad");
+        edit.UserOnly = Email;
+        c.Pump(300); // 아이디·비밀번호 칸이 나와 [저장]이 밀려난다
+        Click(c, "Common_Save");
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext == list && list.Profiles.Count > 0 && list.Profiles[0].Account != "kim@sso");
+        var saved = list.Profiles[0].Account;
+
+        edit = await OpenEditAsync();
+        var (name, realm) = (edit.UserOnly, edit.SelectedRealm?.Realm);
+        c.Shot("login-email-edit");
+        await BackAsync(c);
+        c.WaitFor(() => list.IsLoaded);
+
+        Connect(c);
+        c.WaitFor(() => AppServices.Dialogs.Current is { HasInput: true });
+        c.Window.KeyTextInput("secret");
+        Confirm(c);
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is ClusterViewModel || AppServices.Dialogs.Current is not null);
+        var user = (c.Nav.CurrentPage?.DataContext as ClusterViewModel)?.Session.UserDisplay ?? AppServices.Dialogs.Current?.Message;
+        c.Check("이메일 아이디로 로그인", "고른 영역을 붙여 저장하고, 다시 열어도 그대로 나뉘고, 그 계정으로 들어감", $"{saved} → '{name}' + {realm} → {user}",
+            saved == Email + "@corp-ad" && name == Email && realm == "corp-ad" && user == saved);
+
+        async Task<ProfileEditViewModel> OpenEditAsync()
+        {
+            c.Pump(500); // 화면이 넘어가는 동안에는 열리지 않는다
+            await c.Wait(list.EditCommand.ExecuteAsync(list.Profiles[0]));
+            var opened = (ProfileEditViewModel)c.Nav.CurrentPage!.DataContext!;
+            c.WaitFor(() => opened.Realms.Any(r => r.Realm == "corp-ad") && !opened.IsFetchingRealms);
+            return opened;
+        }
     }
 
     private static ProfilesViewModel Profiles(CheckContext c) => (ProfilesViewModel)c.Nav.CurrentPage!.DataContext!;

@@ -6697,9 +6697,6 @@ Overwrite them?</value>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
     <value>Password of the logged-in {0} - optional for root@pam</value>
   </data>
-  <data name="DcUsers_NameNoRealm" xml:space="preserve">
-    <value>Do not include @ in the user name (pick the realm separately).</value>
-  </data>
   <data name="DcUsers_PasswordPveOnly" xml:space="preserve">
     <value>Proxmox VE realm only - at least {0} characters</value>
   </data>

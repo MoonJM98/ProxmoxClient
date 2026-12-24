@@ -119,4 +119,5 @@ Only connections allowed by a rule, and management connections (web 8006, SSH 22
   <data name="Sec_SdnFabric" xml:space="preserve">
     <value>Fabric</value>
   </data>
+  <data name="Sec_FullUserId" xml:space="preserve"><value>Signs in as {0}</value></data>
 </root>

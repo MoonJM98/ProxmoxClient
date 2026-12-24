@@ -8422,10 +8422,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>지금 로그인한 {0} 의 비밀번호 - root@pam 은 생략 가능</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
-  <data name="DcUsers_NameNoRealm" xml:space="preserve">
-    <value>사용자 이름에 @ 는 넣지 않습니다(영역은 따로 고릅니다).</value>
-    <comment>Views/Datacenter/UserActions</comment>
-  </data>
   <data name="DcUsers_PasswordPveOnly" xml:space="preserve">
     <value>PVE 영역만 사용 - {0}자 이상</value>
     <comment>Views/Datacenter/UserActions</comment>

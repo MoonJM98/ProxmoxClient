@@ -19,6 +19,7 @@ public static partial class DatacenterChecks
         await DisarmedAsync(c);
         await ArmAsync(c);
         await RemoveAsync(c);
+        await AddAsync(c);
         await MaintenanceAsync(c);
         await UseVersionAsync(c, "9.0.10");
     }
@@ -315,13 +316,40 @@ public static partial class DatacenterChecks
         c.WaitFor(() => Status(c) == L.T("DcHa_Deleted"));
         c.Check("규칙에 없는 게스트 빼기", "확인 창 하나로", Sent(c), Sent(c) == "DELETE /cluster/ha/resources/ct:200");
 
+        await HomeAsync(c, home);
+    }
+
+    /// <summary>HA 에 넣기 — 요청 상태가 고른 게스트를 따라, 꺼 둔 게스트를 넣어도 켜지지 않는다.</summary>
+    private static async Task AddAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        await OpenHaAsync(c, "DcHa_Resources");
         ClickTool(c, "Action_Add");
         c.WaitFor(() => HasText(c, "Dc2_FewVotes", 2));
-        Combo(c, "DcHa_Requested").SelectedIndex = 2;
+        var running = Pick("web-01");
+        Combo(c, "DcHa_Requested").SelectedItem = L.T("HaState_Disabled");
         c.Pump(200);
         c.Shot("ha-resource-add");
         c.Check("HA 추가 창", "투표가 모자란 것과 '비활성'의 뜻", "", HasText(c, "Dc2_HaDisabledNotice"));
-        AppServices.Dialogs.CloseSheet();
+        Combo(c, "DcHa_Requested").SelectedItem = L.T("HaState_Started");
+
+        var stopped = Pick("win11-test");
+        c.Shot("ha-resource-add-off");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Status(c) == L.T("DcHa_Added"));
+        c.Check("꺼 둔 게스트를 HA 에 넣기", "목록에 중지됐다고 보이고, 켜진 것은 '시작'·꺼진 것은 '정지'로", $"{running} | {stopped} | {Sent(c)}",
+            running == $"vm:100 (web-01) - pve1 = {L.T("HaState_Started")}" &&
+            stopped == $"vm:102 (win11-test) - pve2 · {L.T("Status_Stopped")} = {L.T("HaState_Stopped")}" && Sent(c).Contains(" state=stopped"));
         await HomeAsync(c, home);
+
+        string Pick(string guest)
+        {
+            var picker = Combo(c, "Table_Guest");
+            picker.SelectedItem = picker.Items.First(item => $"{item}".Contains(guest));
+            c.WaitFor(() => Combo(c, "DcHa_Requested").SelectedItem is not null);
+            return $"{picker.SelectedItem} = {Combo(c, "DcHa_Requested").SelectedItem}";
+        }
     }
 }

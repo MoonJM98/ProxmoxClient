@@ -37,6 +37,8 @@ internal static class HaActions
         return $"{(Value(guest, "type") == "lxc" ? "ct" : "vm")}:{Value(guest, "vmid")}";
     }
 
+    private static string SidOf(PveResource guest) => $"{(guest.Kind == ResourceKind.Lxc ? "ct" : "vm")}:{guest.VmId}";
+
     /// <summary>노드 부하를 고르게 맞출 때 이 게스트도 옮길지(9.2+).</summary>
     public static ApiFeature Rebalance(ProxmoxApiClient api)
     {
@@ -211,16 +213,14 @@ internal static class HaActions
 
     private static async Task<string?> ManageAsync(ProxmoxApiClient api, PveResource guest, object? owner)
     {
-        var sid = $"{(guest.Kind == ResourceKind.Lxc ? "ct" : "vm")}:{guest.VmId}";
+        var sid = SidOf(guest);
         var name = $"{guest.VmId} {guest.Name}";
         var rules = api.Ha.UsesRules == true;
         var row = (await api.Ha.ListResourcesAsync()).FirstOrDefault(r => Value(r, "sid") == sid);
         if (row is null)
         {
-            // 넣었다고 꺼 둔 게스트가 켜지지는 않게 — 방금 켠 것은 목록이 늦어 다시 묻는다
-            var isOff = guest.Status == "stopped" && await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId) == "stopped";
             return await SubmitAsync(owner, UiText.T("Gs_HaAdd", name),
-                [.. await FewVotesAsync(api), .. await SettingsAsync(api, null, rules, isOff ? "stopped" : "started")],
+                [.. await FewVotesAsync(api), .. await SettingsAsync(api, null, rules, await NewStateAsync(api, guest))],
                 values => api.Ha.CreateResourceAsync(new Dictionary<string, string>(NonEmpty(values)) { ["sid"] = sid }),
                 "DcHa_Added", titleIsKey: false, validate: Validate);
         }
@@ -241,6 +241,14 @@ internal static class HaActions
         if (sent["remove"] != "1") return UiText.T("DcHa_Updated");
 
         return await RemoveAsync(api, new Dictionary<string, string>(row) { ["_name"] = guest.Name }, rules, owner);
+    }
+
+    /// <summary>넣을 때의 요청 상태 — 꺼 둔 게스트가 켜지지는 않게. 방금 켠 것은 목록이 늦어 다시 묻는다.</summary>
+    private static async Task<string> NewStateAsync(ProxmoxApiClient api, PveResource guest)
+    {
+        return guest.Status == "stopped" && await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId) == "stopped"
+            ? "stopped"
+            : "started";
     }
 
     /// <summary>HA 에서 뺀다 — 이 게스트가 든 규칙이 있으면 규칙에서도 뺄지 고른다.</summary>
@@ -326,22 +334,24 @@ internal static class HaActions
         bool rules, object? owner)
     {
         var fields = new List<FormField>();
+        ChoiceSource? states = null;
         if (row is null)
         {
             fields.AddRange(await FewVotesAsync(api));
             var managed = (await api.Ha.ListResourcesAsync()).Select(r => Value(r, "sid")).ToHashSet();
-            var guests = (await api.Cluster.ResourcesAsync("vm"))
-                .Where(r => Value(r, "template") is not "1")
-                .Select(r => (Sid: SidOf(r), Row: r))
-                .Where(g => !managed.Contains(g.Sid))
-                .OrderBy(g => int.TryParse(Value(g.Row, "vmid"), out var id) ? id : int.MaxValue)
-                .Select(g => (g.Sid, $"{g.Sid} ({Value(g.Row, "name")}) - {Value(g.Row, "node")}"))
-                .ToList();
-            fields.Add(new FormField { Key = "sid", LabelKey = "Table_Guest", Kind = FormFieldKind.Choice,
-                Choices = guests, Required = true, Hint = UiText.T("DcHa_GuestHint") });
+            var guests = (await api.GetClusterResourcesAsync())
+                .Where(g => !g.IsTemplate && !managed.Contains(SidOf(g))).OrderBy(g => g.VmId).ToList();
+            fields.Add(new FormField { Key = "sid", LabelKey = "Table_Guest", Kind = FormFieldKind.Choice, Required = true,
+                Choices = guests.Select(g => (SidOf(g), $"{SidOf(g)} ({g.Name}) - {g.Node}{(g.Status == "stopped" ? $" · {UiText.T("Status_Stopped")}" : "")}")).ToList(),
+                Hint = UiText.T("DcHa_GuestHint") });
+            states = new ChoiceSource("sid", async sid =>
+            {
+                var first = await NewStateAsync(api, guests.First(g => SidOf(g) == sid));
+                return HaStates.OrderBy(state => state.Item1 != first).ToList();
+            });
         }
 
-        fields.AddRange(await SettingsAsync(api, row, rules));
+        fields.AddRange(await SettingsAsync(api, row, rules, states: states));
         return await SubmitAsync(owner, row is null ? UiText.T("DcHa_AddTitle") : UiText.T("DcHa_EditTitle", row["sid"]),
             fields, values => row is null
                 ? api.Ha.CreateResourceAsync(NonEmpty(values))
@@ -351,8 +361,9 @@ internal static class HaActions
 
     /// <summary>넣는 창과 고치는 창이 함께 쓰는 칸.</summary>
     /// <param name="newState">새로 넣을 때의 요청 상태.</param>
+    /// <param name="states">게스트를 이 창에서 고를 때 — 고른 게스트의 요청 상태를 맨 앞에 둔다.</param>
     private static async Task<List<FormField>> SettingsAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row, bool rules,
-        string newState = "started")
+        string newState = "started", ChoiceSource? states = null)
     {
         // 서버는 기본값인 칸을 보내지 않는다 — 빈칸이면 기본값이다
         string Initial(string key, string fallback = "") => row is not null && Value(row, key) is { Length: > 0 } value ? value : fallback;
@@ -374,8 +385,8 @@ internal static class HaActions
             new FormField { Key = "max_relocate", LabelKey = "Table_MaxRelocate",
                 Initial = Initial("max_relocate", "1"), Trim = true, Hint = "0–10",
                 Number = new NumberRange(0, MaxRetries) },
-            new FormField { Key = "state", LabelKey = "DcHa_Requested", Kind = FormFieldKind.Choice, Choices = HaStates,
-                Initial = Initial("state", newState) },
+            new FormField { Key = "state", LabelKey = "DcHa_Requested", Kind = FormFieldKind.Choice, Required = true, Choices = HaStates,
+                Initial = Initial("state", newState), ChoicesFrom = states },
             new FormField { Key = "_disabled", LabelKey = "Dc2_HaDisabledNotice", Kind = FormFieldKind.Notice,
                 VisibleWhen = values => values["state"] == "disabled" },
             new FormField { Key = "_ignored", LabelKey = "Dc2_HaIgnoredNotice", Kind = FormFieldKind.Notice,

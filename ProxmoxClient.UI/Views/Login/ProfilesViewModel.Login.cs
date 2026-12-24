@@ -53,6 +53,9 @@ public sealed partial class ProfilesViewModel
     /// <summary>인증 영역 목록(서버에서 받은 것, 못 받으면 pam/pve).</summary>
     public ObservableCollection<PveAuthDomain> Realms { get; } = [];
 
+    /// <summary>서버가 준 영역들 — 못 받았으면 null.</summary>
+    private IReadOnlyList<string>? _serverRealms;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpenIdRealm), nameof(IsUserEntryVisible), nameof(IsSecretEntryVisible), nameof(OpenIdHint))]
     public partial PveAuthDomain? SelectedRealm { get; set; }
@@ -114,14 +117,13 @@ public sealed partial class ProfilesViewModel
         if (value is null) return;
 
         _rememberedServerId = value.Profile.Id;
-        var userName = value.Profile.UserName;
-        var at = userName.IndexOf('@');
-        UserText = at > 0 ? userName[..at] : userName;
+        UserText = UserId.Split(value.Profile.UserName).Name;
         TokenIdText = value.Profile.ApiTokenId ?? string.Empty;
         var token = value.Profile.AuthMode == AuthMode.ApiToken;
         if (IsTokenLogin == token) FillSecret(value.Profile);
         else IsTokenLogin = token; // 바뀌면서 채운다
         Realms.Clear(); // 앞 서버의 영역으로 로그인하지 않게
+        _serverRealms = null;
         SelectedRealm = null;
 
         // 아직 신뢰하지 않은 서버면 여기서 지문 확인 창을 띄운다 — 신뢰해야 인증 영역을 가져올 수 있다
@@ -308,12 +310,11 @@ public sealed partial class ProfilesViewModel
             return runtime;
         }
 
-        var user = UserText.Trim();
-        // 전체 아이디(user@realm)를 직접 넣어도 된다. 영역을 받기 전이면 저장된 영역으로
-        if (!user.Contains('@')) user += "@" + (SelectedRealm?.Realm ?? PreferredRealm(runtime.UserName) ?? "pam");
         runtime.AuthMode = AuthMode.Password;
         runtime.OpenIdRealm = null;
-        runtime.UserName = user;
+        // 전체 아이디(user@realm)를 직접 넣어도 된다. 영역을 받기 전이면 저장된 영역으로
+        runtime.UserName = UserId.Join(UserText.Trim(), SelectedRealm?.Realm ?? PreferredRealm(runtime.UserName) ?? "pam",
+            _serverRealms, stored: runtime.UserName);
         runtime.Password = SecureStringHelper.FromString(LoginPassword);
         return runtime;
     }
@@ -384,7 +385,7 @@ public sealed partial class ProfilesViewModel
             var domains = await LoginTrust.GetRealmsAsync(client,
                 async rejection => requestId == _realmRequestId && await LoginTrust.ConfirmAsync(rejection, profile),
                 () => PersistTrustAsync(profile));
-            if (domains.Count > 0) return ApplyRealms(requestId, profile, domains);
+            if (domains.Count > 0) return ApplyRealms(requestId, profile, domains, fromServer: true);
 
             problem = L.T("Realm_None");
         }
@@ -404,13 +405,13 @@ public sealed partial class ProfilesViewModel
         IReadOnlyList<PveAuthDomain> fallback = preferred is null || DefaultRealms.Any(d => d.Realm == preferred)
             ? DefaultRealms
             : [.. DefaultRealms, new PveAuthDomain { Realm = preferred, Type = preferred }];
-        if (ApplyRealms(requestId, profile, fallback) is not null && !IsSigningIn) ShowStatus(problem, level);
+        if (ApplyRealms(requestId, profile, fallback, fromServer: false) is not null && !IsSigningIn) ShowStatus(problem, level);
         return null;
     }
 
     /// <summary>더 새 요청이 없고 같은 서버가 계속 선택돼 있을 때만 목록에 반영.</summary>
     private IReadOnlyList<PveAuthDomain>? ApplyRealms(int requestId, ConnectionProfile profile,
-        IReadOnlyList<PveAuthDomain> domains)
+        IReadOnlyList<PveAuthDomain> domains, bool fromServer)
     {
         if (requestId != _realmRequestId
             || SelectedServer is not { } current
@@ -418,6 +419,7 @@ public sealed partial class ProfilesViewModel
             return null;
 
         FillRealms(domains, profile.UserName);
+        _serverRealms = fromServer ? domains.Select(d => d.Realm).ToList() : null;
         return domains;
     }
 

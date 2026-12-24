@@ -76,7 +76,12 @@ internal static class UserActions
 
         return await SubmitAsync(owner, "DcUsers_AddTitle",
         [
-            new FormField { Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true },
+            new FormField
+            {
+                Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true,
+                // 이메일 아이디에도 영역이 붙는다 — 영역까지 적은 것이면 두 번 붙은 것이 보인다
+                LiveHint = values => values["name"].Contains('@') ? UiText.T("Sec_FullUserId", $"{values["name"]}@{values["realm"]}") : null
+            },
             new FormField
             {
                 Key = "realm", LabelKey = "DcTab_Realms", Kind = FormFieldKind.Choice, Choices = realms,
@@ -108,7 +113,6 @@ internal static class UserActions
 
     private static string? ValidateNew(IReadOnlyDictionary<string, string> values)
     {
-        if (values["name"].Trim().Contains('@')) return UiText.T("DcUsers_NameNoRealm");
         if (values["realm"] == "pve" && PasswordProblem(values["password"], values["confirm"]) is { } problem)
             return problem;
         return ValidateCommon(values);

@@ -22,6 +22,8 @@ public static class SecurityChecks
         await HomeAsync(c, home);
         await RealmSyncAsync(c);
         await HomeAsync(c, home);
+        await AddUserAsync(c);
+        await HomeAsync(c, home);
         await ExpiryAsync(c);
         await HomeAsync(c, home);
         await TokenAsync(c);
@@ -146,6 +148,30 @@ public static class SecurityChecks
     }
 
     // ---------------------------------------------------------------- 사용자와 토큰
+
+    /// <summary>이메일 아이디 — 이름에 @ 가 들어도 추가되고, 만들어질 아이디를 미리 보인다.</summary>
+    private static async Task AddUserAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Users");
+        c.WaitFor(() => HasRow(c, "alice@pve"));
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        Type(c, Field(c, "DcUsers_UserName"), "kim@example.com");
+        Combo(c, "DcTab_Realms").SelectedItem = "corp-ad";
+        c.Pump(200);
+        c.Shot("user-add-email");
+        var shown = HasRow(c, "kim@example.com@corp-ad");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.Pump(300);
+        var refused = SheetError(c);
+        if (refused.Length == 0) Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null || refused.Length > 0);
+        var sent = string.Join(" / ", Requests(c, clear: true).Select(Text));
+        Dialogs.CloseSheet();
+        c.Check("이메일 아이디인 사용자 추가", "만들어질 아이디를 보이고 그대로 보냄", $"{shown} · {refused} · {sent}",
+            shown && sent == "POST /access/users userid=kim@example.com@corp-ad enable=1");
+    }
 
     /// <summary>만료 — 날짜를 고치지 않으면 보내지 않는다(원래 시각이 그날 0시로 당겨지지 않게).</summary>
     private static async Task ExpiryAsync(CheckContext c)
