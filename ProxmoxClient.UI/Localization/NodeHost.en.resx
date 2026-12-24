@@ -324,7 +324,7 @@ Set in the web interface. Saving here leaves them unchanged.</value>
     <value>OVS {0}</value>
   </data>
   <data name="Nh_DiscardText" xml:space="preserve">
-    <value>You have unsaved text. Discard it?</value>
+    <value>You have unsaved changes. Discard them?</value>
   </data>
   <data name="Nh_SaveNamed" xml:space="preserve">
     <value>Save {0}</value>

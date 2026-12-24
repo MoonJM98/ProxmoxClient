@@ -87,7 +87,7 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
             await AppServices.Dialogs.AlertAsync(Localization.L.T("Session_ExpiredTitle"), ExpiryText());
             if (_disposed) return;
 
-            while (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.CloseSheet(); // 로그인 화면 위에 남지 않게
+            AppServices.Dialogs.CloseSheets(); // 로그인 화면 위에 남지 않게
             await AppServices.Navigator.PopToRootAsync();
         });
     }

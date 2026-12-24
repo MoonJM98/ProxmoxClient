@@ -128,9 +128,10 @@ public sealed class FormDialog : FormSheet
         using var flow = WriteConfirmation.Begin(Title, _inputs.Exists(i => i.IsNeeded && i.Field.IsConfirmation), method =>
         {
             var editing = method == "PUT";
-            // 고칠 때 다른 것을 골라 사라진 칸은 값이 지워진다 — 그것도 보인다
-            var fields = _inputs.Where(i => i.IsNeeded || editing && _shownFirst.Contains(i)).Select(i => i.Field).ToList();
-            return FormChanges.Lines(fields, values, changedOnly: editing);
+            // 고칠 때 다른 것을 골라 사라진 칸도 보인다
+            var asked = _inputs.Where(i => i.IsNeeded || editing && _shownFirst.Contains(i)).ToList();
+            return FormChanges.Lines([.. asked.Select(i => i.Field)], values, changedOnly: editing,
+                hidden: [.. asked.Where(i => !i.IsNeeded).Select(i => i.Field)]);
         });
         await _send(values);
     }

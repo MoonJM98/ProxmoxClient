@@ -7,6 +7,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -27,8 +28,19 @@ public static class FormChecks
         await HomeAsync(c, home);
         await OutdatedAsync(c);
         await HomeAsync(c, home);
+        await GoneAsync(c);
+        await HomeAsync(c, home);
+        await ScanHereAsync(c);
+        await HomeAsync(c, home);
+        if (c.Desktop) // 창은 휴대폰도 같다
+        {
+            await LateAnswerAsync(c);
+            await HomeAsync(c, home);
+        }
+
         await FieldsAsync(c);
         await GuestsAsync(c);
+        await ExpiredAsync(c); // 되돌릴 수 없어 맨 끝에
     }
 
     /// <summary>새로 만들기 — 취소·거절·고쳐서 다시.</summary>
@@ -108,6 +120,7 @@ public static class FormChecks
     /// <summary>창을 연 사이 다른 곳에서 바뀐 설정 — 덮어쓰지 않고 알리며, 닫으면 목록을 다시 읽는다.</summary>
     private static async Task OutdatedAsync(CheckContext c)
     {
+        var home = c.Nav.CurrentPage;
         await OpenAsync(c, 100, "firewall");
         c.WaitFor(() => Visible<Control>(c).Any(x => x is DataGridRow or ListBoxItem { DataContext: TableRow }));
         ClickAt(c, Visible<Control>(c).First(x => x is DataGridRow or ListBoxItem { DataContext: TableRow }));
@@ -125,6 +138,159 @@ public static class FormChecks
         c.WaitFor(() => HasText(c, "Digest_Changed"));
         c.Check("그대로 닫기", "목록을 다시 읽었다고 알림", HasText(c, "Digest_Changed") ? L.T("Digest_Changed") : "-", HasText(c, "Digest_Changed"));
         c.Fake("value=fwdigest1", "fw-digest");
+        await HomeAsync(c, home);
+
+        await OpenDatacenterAsync(c, "DcTab_Sdn");
+        Click(c, "DcSdn_Zones");
+        c.WaitFor(() => Shows(c, "prod"));
+        SelectRow(c, "prod");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => FieldOrNull(c, "NodeNetwork_Mtu") is not null);
+        Type(c, Field(c, "NodeNetwork_Mtu"), "1400");
+        c.Fake("stale=1");
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => SheetErrors(c).Count > 0);
+        Click(c, "Common_Cancel");
+        Told("그사이 바뀐 SDN 을 고치다 닫기");
+        c.Fake("stale=0");
+        await HomeAsync(c, home);
+
+        // 창 없이 바로 보내는 작업
+        await OpenNodeAsync(c, "pve1", "NodeTab_Updates");
+        Click(c, "NodeApt_Repositories");
+        c.WaitFor(() => Shows(c, "enterprise.proxmox.com"));
+        c.Fake("digest=stale");
+        SelectRow(c, "enterprise.proxmox.com");
+        Click(c, "NodeApt_Toggle");
+        Confirm(c);
+        Told("그사이 바뀐 APT 저장소 켜고 끄기");
+        c.Shot("form-outdated-action");
+        c.Fake("digest=-");
+
+        void Told(string name)
+        {
+            c.WaitFor(() => HasText(c, "Digest_Changed"));
+            var status = TextBlocks(c).FirstOrDefault(t => t.Text == L.T("Digest_Changed"));
+            c.Check(name, "서버의 영어 글이 아니라 다시 읽었다고, 경고색으로", $"{status?.Text ?? "-"} · {status?.Foreground}",
+                status is not null && Equals(status.Foreground, StatusChip.BrushOf(StatusLevel.Warning)));
+        }
+    }
+
+    /// <summary>다른 것을 골라 사라진 칸 — 적혀 있던 값이 이제 해당하지 않는다고 확인 창에 보인다.</summary>
+    private static async Task GoneAsync(CheckContext c)
+    {
+        Task<string> prepared;
+        using (WriteConfirmation.Begin("준비", confirmed: true))
+            prepared = c.Session.Api.Jobs.UpdateBackupJobAsync("backup-db-daily", new Dictionary<string, string> { ["mailto"] = "ops@example.com" });
+        await c.Wait(prepared);
+        await OpenDatacenterAsync(c, "GuestTab_Backup");
+        c.WaitFor(() => Shows(c, "21:00"));
+        SelectRow(c, "21:00");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => FieldOrNull(c, "DcNotify_MailTo") is not null);
+        Combo(c, "DcBackup_Selection").SelectedIndex = 0;
+        Combo(c, "DcBackup_NotifyMode").SelectedIndex = 1;
+        c.Pump(300);
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => Dialogs.Current is not null);
+        c.Pump(200);
+        c.Shot("form-gone");
+        var asked = Dialogs.Current!.Message.Replace("\n", " / ");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null);
+        var sent = Text(Requests(c).Single());
+        var gone = L.T("FormChange_Gone");
+        c.Check("사라진 칸", "게스트와 받는 주소가 '해당 없음' — 받는 주소는 서버에 남아 '비움'이라고 하지 않는다", $"{asked} | {sent}",
+            asked.Contains($"{L.T("DcBackup_Guests")}: 101  db-01") && asked.Contains($"→ {gone}") && asked.Contains($"{L.T("DcNotify_MailTo")}: ops@example.com → {gone}")
+            && !asked.Contains(L.T("FormChange_Empty")) && !asked.Contains($"{L.T("DcBackup_MailWhen")}:") && sent.Contains("vmid") && !sent.Contains("mailto"));
+    }
+
+    /// <summary>저장소를 쓸 노드로 접속한 노드를 고른다 — '찾아볼 노드' 목록에는 그 이름이 없어도 고른 것이 풀리지 않는다.</summary>
+    private static async Task ScanHereAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Storage");
+        c.WaitFor(() => Shows(c, "local-lvm"));
+        foreach (var type in new[] { "StorageType_Iscsi", "StorageType_Lvm" })
+        {
+            Click(c, "Action_Add");
+            c.WaitFor(() => Dialogs.Sheet is not null);
+            c.Pump(200);
+            Combo(c, "Table_Type").SelectedItem = L.T(type);
+            Click(c, "Common_Ok");
+            c.WaitFor(() => HasText(c, "St_ScanNode"));
+            c.Pump(300);
+            ClickAt(c, CheckBoxNamed("pve1"));
+            c.Shot("form-scan-here");
+            var state = $"pve1 {CheckBoxNamed("pve1").IsChecked} · {Combo(c, "St_ScanNode").SelectedItem ?? "빈칸"}";
+            c.Check($"접속한 노드에만 쓰기 — {L.T(type)}", "체크가 남고 찾아볼 노드는 접속한 노드", state, state == $"pve1 True · {L.T("St_ScanHere", "pve1")}");
+            if (type == "StorageType_Lvm") break;
+
+            Click(c, "Common_Cancel");
+        }
+
+        Type(c, Field(c, "Table_Id"), "here");
+        Type(c, Field(c, "DcStorage_VolumeGroup"), "vg0");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null);
+        var sent = Requests(c).Single();
+        c.Check("보낸 저장소", "nodes=pve1", Text(sent), sent.GetValueOrDefault("nodes") == "pve1");
+
+        CheckBox CheckBoxNamed(string name) => Visible<CheckBox>(c).First(box => box.Content as string == name);
+    }
+
+    /// <summary>받을 게스트를 고르자마자 바꾼다 — 먼저 고른 게스트의 답이 늦게 와도 나중에 고른 게스트의 것으로 보낸다.</summary>
+    private static async Task LateAnswerAsync(CheckContext c)
+    {
+        c.Fake("vmid=102&node=pve1", "main2");
+        c.Fake("slow_config=101");
+        await OpenAsync(c, 100, "hardware");
+        Click(c, "GuestHardware_All");
+        c.WaitFor(() => Shows(c, L.T("Hw_Disk", "scsi0")));
+        SelectRow(c, L.T("Hw_Disk", "scsi0"));
+        ClickMenu(c, "Hw_DiskMenu", "Hw_DiskReassign");
+        c.WaitFor(() => HasText(c, "HwDisk_TargetGuest"));
+        c.Pump(200);
+        Combo(c, "HwDisk_TargetGuest").SelectedIndex = 0; // 101
+        Combo(c, "HwDisk_TargetGuest").SelectedIndex = 1; // 102
+        c.Pump(1500);
+        var chosen = Combo(c, "HwDisk_TargetGuest").SelectedItem;
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Requests(c).Count > 0);
+        var sent = Requests(c).Single();
+        c.Check("늦게 온 답", "102 로 보내며 digest 도 102 의 것(bbb)", $"{chosen} | {Text(sent)}",
+            sent.GetValueOrDefault("target-vmid") == "102" && sent.GetValueOrDefault("target-digest") == "bbb");
+        c.Fake("slow_config=0");
+        c.Fake("vmid=102&node=pve2", "main2");
+    }
+
+    /// <summary>[확인]을 누르는 순간 세션이 끝나 있다 — 알린 뒤 창을 모두 닫고 로그인 화면으로.</summary>
+    private static async Task ExpiredAsync(CheckContext c)
+    {
+        await OpenDatacenterAsync(c, "DcTab_Users");
+        c.WaitFor(() => Shows(c, "alice@pve"));
+        Click(c, "Action_Add");
+        c.WaitFor(() => FieldOrNull(c, "DcUsers_UserName") is not null);
+        Type(c, Field(c, "DcUsers_UserName"), "late");
+        Type(c, Field(c, "DcUsers_InitialPassword"), Secret);
+        Type(c, Field(c, "DcUsers_ConfirmPassword"), Secret);
+        var waiting = Dialogs.ShowSheetAsync(new TextBlock { Text = "기다리던 창" });
+        c.Fake("", "expire");
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Current is not null);
+        c.Shot("form-expired");
+        var asked = Dialogs.Current?.Title;
+        Confirm(c);
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is ProfilesViewModel);
+        c.Pump(500);
+        c.Check("세션이 끝나면", "알리고, 열린 창 없이 로그인 화면", $"{asked} · {c.Nav.CurrentPage?.DataContext?.GetType().Name} · 창 {Dialogs.Sheet?.GetType().Name ?? "없음"} · 기다리던 창 {waiting.IsCompleted}",
+            asked == L.T("Session_ExpiredTitle") && c.Nav.CurrentPage?.DataContext is ProfilesViewModel && !Dialogs.IsSheetOpen);
     }
 
     /// <summary>칸의 규칙 — 고르지 않은 필수 칸, 목록에 없는 지금 값, 다른 칸에 따라 보이는 칸, 숫자 범위.</summary>

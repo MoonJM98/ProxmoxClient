@@ -1251,7 +1251,7 @@ public static class StorageChecks
         // 앱 안에서만 여는(internal) 화면이라 이름으로 찾아 연다
         Task OpenSettings()
         {
-            var shown = (Task)typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Views.Files.SftpProfilesWindow")!.GetMethod("ShowAsync")!.Invoke(null, [null])!;
+            var shown = (Task)typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Views.Files.SftpProfilesWindow")!.GetMethod("ShowAsync")!.Invoke(null, [null, AppServices.Navigator])!;
             c.Pump(800);
             return shown;
         }

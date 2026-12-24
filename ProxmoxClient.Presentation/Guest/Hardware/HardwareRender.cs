@@ -120,7 +120,8 @@ internal static class HardwareRender
             return $"{prefix}{ImplicitVersion(Get(c, "meta"))} (implicit){viommu}";
         }
 
-        return type.Length == 0 && machine.Items.Count == 0 ? UiText.T("Hw_MachineDefault") : Get(c, "machine");
+        if (type.Length > 0 || machine.Items.Count > 0) return Get(c, "machine");
+        return Get(c, "arch") == "aarch64" ? "virt" : UiText.T("Hw_MachineDefault");
     }
 
     /// <summary>meta 의 creation-qemu 가 9.1 이상이면 그 버전(M.m), 아니면 5.1.</summary>

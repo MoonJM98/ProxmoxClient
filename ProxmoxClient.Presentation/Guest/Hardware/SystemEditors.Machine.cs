@@ -82,7 +82,7 @@ internal static partial class SystemEditors
     /// <summary>
     ///     머신 — 종류(기본 i440fx / q35), 고급: 버전 고정·vIOMMU. 종류를 바꾸면 고정한 버전도 그 종류의 같은 번호(없으면 최신)로 바꾼다.
     ///     저장: 기본+최신+vIOMMU 없음 → 삭제 / 기본+vIOMMU → pc,viommu=… / q35[,viommu=…] / 고정 버전[,viommu=…].
-    ///     화면에 없는 설정(enable-s3 등)은 그대로 둔다.
+    ///     화면에 없는 설정(enable-s3 등)은 그대로 둔다. ARM VM 은 종류가 virt 하나다.
     /// </summary>
     public static async Task<HardwareEdit> MachineAsync(HardwareContext ctx)
     {
@@ -90,6 +90,7 @@ internal static partial class SystemEditors
         var raw = machine.Get("type");
         var pinned = raw.Contains('-') ? raw : string.Empty; // pc-q35-9.2+pve1 처럼 버전이 붙은 값
         var type = IsQ35(raw) ? "q35" : string.Empty;
+        var isArm = IsArm(ctx);
         var versions = await MachineVersionsAsync(ctx);
         return new HardwareEdit
         {
@@ -99,7 +100,7 @@ internal static partial class SystemEditors
                 new FormField
                 {
                     Key = "type", LabelKey = "Hw_Machine", Kind = FormFieldKind.Choice, Initial = type,
-                    Choices = [("", "Hw_MachineDefault"), ("q35", "q35")],
+                    Choices = isArm ? [("", "virt")] : [("", "Hw_MachineDefault"), ("q35", "q35")],
                     FillOthers = values => One("version", versions.FirstOrDefault(v => IsQ35(v.Value) == (V(values, "type") == "q35")
                         && NumberOf(v.Value) == NumberOf(V(values, "version"))).Value ?? "")
                 },
@@ -115,12 +116,14 @@ internal static partial class SystemEditors
                 {
                     Key = "viommu", LabelKey = "HwEd_Viommu", Kind = FormFieldKind.Choice, Advanced = true,
                     Initial = machine.Get("viommu"),
-                    Choices = [("", "HwEd_ViommuNone"), ("intel", "Intel (AMD Compatible)"), ("virtio", "VirtIO")]
+                    Choices = isArm
+                        ? [("", "HwEd_ViommuNone"), ("virtio", "VirtIO")]
+                        : [("", "HwEd_ViommuNone"), ("intel", "Intel (AMD Compatible)"), ("virtio", "VirtIO")]
                 }
             ],
             Validate = ValidateMachine,
             Build = values => One("machine",
-                FormatMachine(machine, V(values, "type"), V(values, "version"), V(values, "viommu")))
+                FormatMachine(machine, V(values, "type"), V(values, "version"), V(values, "viommu"), isArm ? "virt" : "pc"))
         };
     }
 
@@ -134,12 +137,18 @@ internal static partial class SystemEditors
     }
 
     /// <summary>주소 폭(aw-bits)은 vIOMMU 종류에 딸린 값이라 종류가 그대로일 때만 남긴다.</summary>
-    internal static string FormatMachine(PropertyString original, string type, string version, string viommu)
+    /// <param name="basic">기본 종류의 이름 — 다른 설정이 있으면 적어야 한다.</param>
+    internal static string FormatMachine(PropertyString original, string type, string version, string viommu, string basic = "pc")
     {
         var rest = original.With("type", null).With("viommu", viommu)
             .With("aw-bits", viommu.Length > 0 && viommu == original.Get("viommu") ? original.Get("aw-bits") : null);
-        var kind = version.Length > 0 ? version : type.Length > 0 ? type : rest.Items.Count > 0 ? "pc" : string.Empty;
+        var kind = version.Length > 0 ? version : type.Length > 0 ? type : rest.Items.Count > 0 ? basic : string.Empty;
         return string.Join(',', new[] { kind, rest.Format() }.Where(part => part.Length > 0));
+    }
+
+    private static bool IsArm(HardwareContext ctx)
+    {
+        return ctx.Get("arch") == "aarch64";
     }
 
     private static bool IsQ35(string machine)
@@ -168,9 +177,8 @@ internal static partial class SystemEditors
         try
         {
             var rows = await ctx.Api.Guests.MachinesAsync(ctx.Guest.Node, ctx.Get("arch"));
-            var isArm = ctx.Get("arch") == "aarch64";
             return rows.Select(r => FormHelpers.Value(r, "id"))
-                .Where(id => id.Length > 0 && id.StartsWith(isArm ? "virt" : "pc", StringComparison.Ordinal))
+                .Where(id => id.Length > 0 && id.StartsWith(IsArm(ctx) ? "virt" : "pc", StringComparison.Ordinal))
                 .OrderByDescending(IsQ35).ThenByDescending(VersionOf).ThenByDescending(id => id, StringComparer.Ordinal)
                 .Select(id => (id, id)).ToList();
         }

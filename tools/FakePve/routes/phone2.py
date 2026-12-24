@@ -1,14 +1,6 @@
 # 휴대폰·계정 검사(check:mobile)용.
-#   /__fake/phone?offline=pve2 로 끈 노드는 실서버처럼 상태·그래프를 답하지 않는다.
 #   /__fake/set?cards=1        휴대폰 카드 검사용 줄을 더한다(만료된 사용자, 두 노드 매핑, 보안 그룹 규칙 등)
 import time
-
-
-@front('GET', r'/nodes/([^/]+)/(status|rrddata)')
-def offline_node(m, query, body):
-    if any(n['node'] == m[1] and n['status'] == 'offline' for n in STATE.NODES):
-        raise STATE.PveError(595, 'No route to host')
-    return answer('GET', m.string, query, body)
 
 
 def _cards(path):

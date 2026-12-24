@@ -46,7 +46,7 @@ public static class Ask
         return AppServices.Dialogs.ConfirmAsync(title ?? Loc.T("TableTab_ConfirmTitle"), text, null, destructive);
     }
 
-    /// <summary>저장하지 않은 글을 버릴지.</summary>
+    /// <summary>저장하지 않은 것을 버릴지.</summary>
     public static Task<bool> DiscardAsync(string title)
     {
         return AppServices.Dialogs.ConfirmAsync(title, Loc.T("Nh_DiscardText"), Loc.T("Guest2_Discard"), destructive: true);

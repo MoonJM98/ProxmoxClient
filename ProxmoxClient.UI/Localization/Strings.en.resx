@@ -806,6 +806,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="FormChange_Empty" xml:space="preserve">
     <value>(empty)</value>
   </data>
+  <data name="FormChange_Gone" xml:space="preserve">
+    <value>not applicable</value>
+  </data>
   <data name="FormChange_Changed" xml:space="preserve">
     <value>changed</value>
   </data>

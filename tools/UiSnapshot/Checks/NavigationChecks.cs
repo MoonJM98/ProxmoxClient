@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -5,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -36,9 +38,11 @@ public static class NavigationChecks
         var home = c.Nav.CurrentPage;
         await UnknownDiskAsync(c, home);
         await LockedAsync(c, home);
+        await UnsavedAsync(c, home);
         if (c.Main is null)
         {
             await PhoneFindAsync(c, home);
+            await PhoneSameGuestAsync(c, home);
             await PhoneQuickActionsAsync(c, home);
             await DirectOpenAsync(c, home);
             await SettingsAsync(c, home);
@@ -61,6 +65,8 @@ public static class NavigationChecks
         {
             await TasksAsync(c, c.Main, store);
             await TargetsAsync(c, c.Main);
+            await MovedAsync(c, home);
+            await OfflineNodeAsync(c, home);
             await FindAsync(c, home);
             await QuickActionsAsync(c, c.Main, home);
             if (PlatformInfo.IsTouch) HeldMenu(c, c.Main);
@@ -183,6 +189,93 @@ public static class NavigationChecks
         c.Fake("vmid=102&status=stopped", "guest");
         foreach (var vmid in new[] { 100, 101, 102 }) c.Fake($"vmid={vmid}", "main2");
         Reload(c);
+    }
+
+    /// <summary>저장하지 않은 것이 있는 화면을 떠날 때 — 한 번 묻고, 버리면 다시 묻지 않는다. 글 편집은 check:node 가 본다.</summary>
+    private static async Task UnsavedAsync(CheckContext c, object? home)
+    {
+        var asked = new List<int>();
+        foreach (var vmid in new[] { 100, 101, 200 })
+        {
+            await OpenQuickAsync(vmid);
+            PressBack(c);
+            if (AppServices.Dialogs.IsDialogOpen) asked.Add(vmid);
+            await HomeAsync(c, home);
+        }
+
+        c.Check("고치지 않은 간편 설정", "뒤로 가도 묻지 않는다", asked.Count == 0 ? "묻지 않음" : $"물음 {string.Join(",", asked)}", asked.Count == 0);
+
+        await EditMemoryAsync();
+        if (c.Desktop) // 탭만 바꾸면 묻지 않는다
+        {
+            OpenTab(c, "GuestTab_Summary");
+            OpenTab(c, "GuestTab_Hardware");
+        }
+
+        Click(c, "GuestHardware_All");
+        Leave(L.T("GuestHardware_Quick"), () =>
+        {
+            Click(c, "GuestHardware_Quick");
+            return Field(c, "CreateGuestWindow_09").Text;
+        });
+        await HomeAsync(c, home);
+
+        var texts = new SubTabsView([("GuestTab_Summary", () => new TextBlock()),
+            ("NodeTab_Hosts", () => new TextEditTab(() => Task.FromResult(("127.0.0.1", "")), (_, _) => Task.CompletedTask, "NodeHosts_Hint", "NodeTab_Hosts"))]);
+        await c.Wait(AppServices.Navigator.PushViewAsync("하위 탭", texts));
+        texts.Open("NodeTab_Hosts");
+        c.Pump(500);
+        Type(c, Visible<TextBox>(c).Single(), "9999");
+        texts.Open("GuestTab_Summary");
+        Leave("다른 하위 탭의 글", () => texts.HasUnsavedChanges ? "9999" : "없어짐");
+        await HomeAsync(c, home);
+
+        if (!c.Desktop) return;
+
+        await EditMemoryAsync();
+        Press(c, Key.Down, KeyModifiers.Alt);
+        var askedOnce = AppServices.Dialogs.IsDialogOpen;
+        Confirm(c);
+        c.Pump(800);
+        var moved = $"{Place(c)} · 다시 물음 {AppServices.Dialogs.IsDialogOpen}";
+        Click(c, "GuestHardware_All"); // 고른 탭을 기억한다 — 다음 검사가 처음처럼 시작하게 되돌린다
+        OpenTab(c, "GuestTab_Summary");
+        PressBack(c);
+        c.Check("버리고 다른 게스트로", "한 번 묻고 옮기며, 거기서 뒤로 갈 때는 묻지 않는다", $"물음 {askedOnce} · {moved} · 나감 {c.Nav.CurrentPage == home}",
+            askedOnce && moved == "101 db-01 hardware · 다시 물음 False" && c.Nav.CurrentPage == home);
+        await HomeAsync(c, home);
+
+        async Task OpenQuickAsync(int vmid)
+        {
+            await OpenAsync(c, vmid, "hardware");
+            Click(c, "GuestHardware_Quick");
+            c.WaitFor(() => FieldOrNull(c, "CreateGuestWindow_09") is { Text.Length: > 0 });
+        }
+
+        async Task EditMemoryAsync()
+        {
+            await OpenQuickAsync(100);
+            Type(c, Field(c, "CreateGuestWindow_09"), "9999");
+        }
+
+        void Leave(string name, Func<string?> value)
+        {
+            var page = c.Nav.CurrentPage;
+            PressBack(c);
+            c.Shot("nav-unsaved");
+            var question = AppServices.Dialogs.Current?.Message;
+            AppServices.Dialogs.Current?.CancelCommand.Execute(null);
+            c.Pump(500);
+            var kept = c.Nav.CurrentPage == page ? value() : "나감";
+            c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent)); // 이번에는 기기의 뒤로 가기로
+            c.Pump(500);
+            var again = AppServices.Dialogs.IsDialogOpen;
+            if (again) Confirm(c);
+            c.Pump(500);
+            c.Check($"저장하지 않은 {name}", "뒤로 가면 묻고, 취소하면 그대로, 버리면 더 묻지 않고 나간다",
+                $"{question ?? "묻지 않음"} · 취소 뒤 {kept} · 기기의 뒤로 물음 {again} · 나감 {c.Nav.CurrentPage != page} · 다시 물음 {AppServices.Dialogs.IsDialogOpen}",
+                question == L.T("Nh_DiscardText") && kept == "9999" && again && c.Nav.CurrentPage != page && !AppServices.Dialogs.IsDialogOpen);
+        }
     }
 
     /// <summary>도는 작업과 실패를 메인 화면과 관리 창에서 알고, 그 자리에서 목록과 로그를 본다.</summary>
@@ -329,6 +422,86 @@ public static class NavigationChecks
         main.SelectedGuest = null;
     }
 
+    /// <summary>관리 창을 연 사이 다른 노드로 옮겨 간 게스트 — 그리로 옮겨 가도, 열어 둔 탭을 다시 읽어도 새 노드에 묻는다.</summary>
+    private static async Task MovedAsync(CheckContext c, object? home)
+    {
+        await OpenAsync(c, 100, "tasks");
+        c.Fake("vmid=101&node=pve2", "main2");
+        c.Pump(5200); // 5초 안에 읽은 현황은 다시 읽지 않는다
+        var asked = NewRequests(c, "/qemu/101/", "vmid=101");
+        Press(c, Key.Down, KeyModifiers.Alt);
+        c.WaitFor(() => asked().Any(path => path.Contains("/tasks")));
+        c.Pump(500);
+        c.Check("옮겨 간 게스트로 Alt+↓", "101 의 작업 기록까지 pve2 에만 묻는다", $"{Place(c)} · {string.Join(" ", asked())}",
+            Place(c) == "101 db-01 tasks" && asked().Any(path => path.Contains("/tasks")) && asked().All(path => path.StartsWith("/nodes/pve2/", StringComparison.Ordinal)));
+        await HomeAsync(c, home);
+        Move(c, 101, "pve1");
+
+        await OpenAsync(c, 100, "firewall");
+        c.WaitFor(() => Visible<DataGridRow>(c).Any());
+        OpenTab(c, "DcTab_Replication");
+        c.WaitFor(() => Visible<DataGridRow>(c).Any());
+        c.Fake("vmid=100&node=pve2", "main2");
+        ComeBack(c);
+        asked = NewRequests(c, "/qemu/100/firewall/", "/replication?");
+        foreach (var tab in new[] { "DcTab_Replication", "GuestTab_Firewall" })
+        {
+            OpenTab(c, tab);
+            Press(c, Key.F5);
+            c.WaitFor(() => Visible<DataGridRow>(c).Any());
+        }
+
+        var rows = Visible<DataGridRow>(c).Count();
+        OpenTab(c, "DcTab_Replication");
+        c.Check("창을 연 채 옮겨 간 게스트", "방화벽과 복제를 pve2 에만 묻고 줄이 그대로 있다",
+            $"규칙 {rows}줄 · 복제 {Visible<DataGridRow>(c).Count()}줄 · {string.Join(" ", asked().Distinct())}",
+            rows > 0 && Visible<DataGridRow>(c).Any() && asked().Any(path => path.Contains("firewall")) && asked().Any(path => path.Contains("replication"))
+            && asked().All(path => path.Contains("/nodes/pve2/")));
+        await HomeAsync(c, home);
+        Move(c, 100, "pve1");
+    }
+
+    /// <summary>관리 창을 연 채 노드가 꺼진다 — 누른 것이 실패하면 까닭을 알리고, 머리글은 옛 상태로 남지 않는다.</summary>
+    private static async Task OfflineNodeAsync(CheckContext c, object? home)
+    {
+        Move(c, 100, "pve2"); // pve1 은 접속한 노드
+        FakeConfig(c, 100, "agent=0");
+        c.Fake("guest_agent=0");
+        await OpenAsync(c, 100, "summary");
+        c.WaitFor(() => HasTextExact(c, L.T("Gs_TurnAgentOn")));
+        var before = Header();
+        c.Fake("offline=pve2", "phone");
+        Click(c, "Gs_TurnAgentOn");
+        c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
+        var refused = AppServices.Dialogs.Current?.Message ?? "알리지 않음";
+        if (AppServices.Dialogs.IsDialogOpen) Confirm(c);
+        c.Check("꺼진 노드에 누른 링크", "까닭을 알린다", refused.ReplaceLineEndings(" "), refused.Contains("No route to host"));
+
+        ComeBack(c);
+        c.Shot("nav-offline-window");
+        var offline = Header();
+        var cpu = TextBlocks(c).Select(t => t.Text).FirstOrDefault(t => t?.Contains("% · ") == true);
+        c.Check("꺼진 노드의 게스트 요약", "마지막 CPU·메모리가 지금 값처럼 남지 않는다", cpu ?? "없음", cpu == L.T("SummaryTab_CpuUsage", 0d, 0));
+        c.Fake("online=pve2", "phone");
+        ComeBack(c);
+        c.Check("관리 창의 머리글", "노드가 꺼지면 '알 수 없음'이고 전원 단추가 없다, 켜지면 처음대로", $"{before} → {offline} → {Header()}",
+            before.StartsWith("실행 중 · VM · pve2 [종료", StringComparison.Ordinal) && offline.StartsWith("알 수 없음 · VM · pve2", StringComparison.Ordinal)
+            && !offline.Contains("종료") && !offline.Contains("정지") && Header() == before);
+
+        await HomeAsync(c, home);
+        FakeConfig(c, 100, "agent=1");
+        c.Fake("guest_agent=1");
+        Move(c, 100, "pve1");
+
+        string Header()
+        {
+            var header = Visible<GuestHeader>(c).Single();
+            return string.Join(" · ", header.GetVisualDescendants().OfType<TextBlock>()
+                       .Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0 && t.FindAncestorOfType<Button>() is null).Select(t => t.Text))
+                   + $" [{string.Join(" ", header.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(LabelOf))}]";
+        }
+    }
+
     /// <summary>어느 화면에서나 단축키로 찾아 연다 — 게스트·노드·저장소·풀·메뉴, 콘솔과 전원까지.</summary>
     private static async Task FindAsync(CheckContext c, object? home)
     {
@@ -447,15 +620,7 @@ public static class NavigationChecks
     /// <summary>휴대폰은 첫 화면 위의 돋보기로 — 노드도 메뉴도 찾아 연다.</summary>
     private static async Task PhoneFindAsync(CheckContext c, object? home)
     {
-        void Open()
-        {
-            ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible
-                && ToolTip.GetTip(b) as string == L.T("Shell_Find")));
-            c.WaitFor(() => Picker(c) is { Count: > 0 });
-            c.Pump(300);
-        }
-
-        Open();
+        OpenPhoneFinder(c);
         c.Shot("nav-find");
         var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
         shell.ApplyKeyboardInset(330);
@@ -474,7 +639,7 @@ public static class NavigationChecks
             (c.Nav.CurrentPage?.DataContext as NodeDetailViewModel)?.Node.Node == "pve2");
         await HomeAsync(c, home);
 
-        Open();
+        OpenPhoneFinder(c);
         Type(c, Visible<TextBox>(c).First(t => t.Name == "Query"), "pve1 dns");
         c.Pump(300);
         ClickAt(c, TextBlocks(c).First(t => t.Text == "DNS"));
@@ -483,6 +648,70 @@ public static class NavigationChecks
         c.Check("메뉴를 고르면", "메뉴 목록을 거치지 않고 그 화면", $"{(c.Nav.CurrentPage as ContentPage)?.Header}",
             (c.Nav.CurrentPage as ContentPage)?.Header as string == "DNS · pve1");
         await HomeAsync(c, home);
+    }
+
+    private static void OpenPhoneFinder(CheckContext c)
+    {
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible
+            && ToolTip.GetTip(b) as string == L.T("Shell_Find")));
+        c.WaitFor(() => Picker(c) is { Count: > 0 });
+        c.Pump(300);
+    }
+
+    /// <summary>휴대폰에서 어디로 열든 목록의 그 게스트다 — 도는 작업과 즐겨찾기가 함께 보인다.</summary>
+    private static async Task PhoneSameGuestAsync(CheckContext c, object? home)
+    {
+        c.Fake("running=200", "main2");
+        Reload(c);
+        c.WaitFor(() => Guest(c, 200).RunningTask is not null);
+        GuestTasks.ToggleFavorite(c.Session, Guest(c, 200));
+
+        var opened = new List<string>();
+        OpenPhoneFinder(c);
+        Type(c, Visible<TextBox>(c).First(t => t.Name == "Query"), "200");
+        c.Pump(300);
+        ClickAt(c, TextBlocks(c).First(t => t.Text == "200 dns"));
+        Opened("찾기");
+        c.Shot("nav-same-guest");
+        ((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!).ToggleFavoriteCommand.Execute(null);
+        var favorites = GuestListStore.Load(c.Session.Profile.Id).Favorites;
+        c.Check("찾아 연 게스트의 즐겨찾기", "한 번 누르면 풀리고, 목록에서도 풀린다", $"저장된 것 {favorites.Count}개 · 목록 {Guest(c, 200).IsFavorite}",
+            favorites.Count == 0 && !Guest(c, 200).IsFavorite);
+        await HomeAsync(c, home);
+
+        await OpenDatacenterAsync(c, "DcTab_Search");
+        c.WaitFor(() => HasTextExact(c, "dns"));
+        ClickAt(c, TextBlocks(c).First(t => t.Text == "dns"));
+        Opened("데이터센터 검색");
+        await HomeAsync(c, home);
+
+        OpenPhoneFinder(c);
+        Type(c, Visible<TextBox>(c).First(t => t.Name == "Query"), "pve2");
+        c.Pump(300);
+        ClickAt(c, TextBlocks(c).First(t => t.Text == "pve2"));
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is NodeDetailViewModel);
+        var node = (NodeDetailViewModel)c.Nav.CurrentPage!.DataContext!;
+        c.Fake("vmid=101&node=pve2", "main2");
+        await c.Wait(node.ReloadCommand.ExecuteAsync(null));
+        c.Pump(500);
+        var moved = node.Guests.FirstOrDefault(g => g.VmId == 101);
+        opened.Add($"노드에 새로 온 101 {(ReferenceEquals(moved, Guest(c, 101)) ? "같음" : "다름")}");
+        node.OpenGuestCommand.Execute(node.Guests.First(g => g.VmId == 200));
+        Opened("노드 상세");
+        c.Check("찾기·검색·노드에서 연 게스트", "모두 목록의 그 게스트이고 도는 백업이 보인다", string.Join(" / ", opened),
+            opened.SequenceEqual(["찾기 vzdump 같음", "데이터센터 검색 vzdump 같음", "노드에 새로 온 101 같음", "노드 상세 vzdump 같음"]));
+        await HomeAsync(c, home);
+        c.Fake("vmid=101&node=pve1", "main2");
+        c.Fake("running=", "main2");
+        Reload(c);
+
+        void Opened(string from)
+        {
+            c.WaitFor(() => c.Nav.CurrentPage?.DataContext is GuestDetailViewModel);
+            c.Pump(500);
+            var guest = (c.Nav.CurrentPage?.DataContext as GuestDetailViewModel)?.Guest;
+            opened.Add($"{from} {guest?.RunningTask?.Type ?? "작업 없음"} {(ReferenceEquals(guest, Guest(c, 200)) ? "같음" : "다름")}");
+        }
     }
 
     /// <summary>목록의 오른쪽 클릭 메뉴에서 바로 스냅숏을 찍고 백업한다 — 목록은 그대로 있다.</summary>
@@ -1258,6 +1487,47 @@ public static class NavigationChecks
         c.Window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         c.Window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         c.Pump(500);
+    }
+
+    /// <summary>게스트가 다른 노드에 있는 것으로 — 목록까지 다시 읽는다.</summary>
+    private static void Move(CheckContext c, int vmid, string node)
+    {
+        c.Fake($"vmid={vmid}&node={node}", "main2");
+        Reload(c);
+        var read = c.Cluster.RefreshAsync(false); // PC 의 검사는 이 목록에서 게스트를 연다
+        c.WaitFor(() => read.IsCompleted);
+    }
+
+    private static void PressBack(CheckContext c)
+    {
+        c.Pump(500); // 화면이 넘어가는 동안에는 눌리지 않는다
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_BackButton" && b.IsEffectivelyVisible));
+    }
+
+    /// <summary>앱으로 돌아온 것처럼 — 화면이 스스로 다시 읽는다(화면 없는 환경은 타이머가 돌지 않는다).</summary>
+    private static void ComeBack(CheckContext c)
+    {
+        c.Pump(4200); // 막 읽은 게스트 상태는 다시 읽지 않는다
+        var set = typeof(AppLifecycle).GetMethod("SetForeground", BindingFlags.NonPublic | BindingFlags.Static)!;
+        set.Invoke(null, [false]);
+        set.Invoke(null, [true]);
+        c.Pump(1000);
+    }
+
+    /// <summary>지금부터 서버가 받은 요청 가운데 그 글이 든 경로.</summary>
+    private static Func<List<string>> NewRequests(CheckContext c, params string[] parts)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var path = args[Array.IndexOf(args, "--serverlog") + 1];
+        List<string> Read()
+        {
+            using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            return [.. reader.ReadToEnd().Split('\n').Where(line => line.StartsWith("REQ", StringComparison.Ordinal) && parts.Any(line.Contains))
+                .Select(line => line.Split(' ')[3].Replace("/api2/json", ""))];
+        }
+
+        var seen = Read().Count;
+        return () => Read()[seen..];
     }
 
     /// <summary>보이는 작업 칩의 글 — "진행 중 2 · 실패 1".</summary>

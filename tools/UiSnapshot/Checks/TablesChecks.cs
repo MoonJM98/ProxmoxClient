@@ -153,7 +153,7 @@ public static class TablesChecks
         c.Pump(300);
         c.Shot("tasklog-running");
         c.Check("아직 비어 있는 로그", "서버의 'no content' 대신 안내를 보이고, 적히면 첫 줄부터", $"{empty} → {string.Join(" / ", model.Lines)}",
-            empty == $"{L.T("Task_LogEmpty")} · 0줄" && model.Lines.FirstOrDefault() == "starting task" && model.Lines.Count == 3);
+            empty == $"{L.T("Task_LogEmpty")} · 0줄" && model.Lines.SequenceEqual(["starting task", "doing things..."])); // TASK OK 는 끝나야 적힌다
 
         Click(c, ButtonOf(c, "Tables_StopTask")!);
         c.WaitFor(() => dialogs.Current is not null);

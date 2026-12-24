@@ -446,6 +446,8 @@ public static class ConsoleWindowChecks
         var ran = ServerLog("TERM termproxy");
         _c.Check("Ceph 설치에서 다른 저장소를 고름", "새 창에서 고른 것으로 실행, 같은 것을 또 고르면 그 창", $"창 {ConsoleWindows.All.Count}개 · {string.Join(" / ", ran)}",
             ConsoleWindows.All.Count == 2 && ran.Count == 2 && ran[0].Contains("enterprise") && ran[1].Contains("no-subscription"));
+        var titles = string.Join(" / ", ConsoleWindows.All.Select(w => w.Title));
+        _c.Check("Ceph 설치 창의 제목", "고른 저장소로 구별됨", titles, titles.Contains("(enterprise)") && titles.Contains("(no-subscription)"));
         ConsoleWindows.CloseAll();
         _c.Pump(300);
     }

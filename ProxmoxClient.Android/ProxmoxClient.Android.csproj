@@ -38,12 +38,13 @@
     <!--
         배포(Release) APK 는 arm64 만 — 하나에 arm64·x64 를 다 넣으면 어셈블리(글꼴 내장 포함)·네이티브 라이브러리가
         ABI 마다 들어가 크기가 두 배가 된다(.NET 10 Android 는 ABI 별 APK 나누기(AndroidCreatePackagePerAbi)를 지원하지 않는다).
-        에뮬레이터·x64 기기용 배포 APK 가 필요하면 -p:RuntimeIdentifiers=android-x64 로 따로 만든다.
+        에뮬레이터·x64 기기용 배포 APK 가 필요하면 -p:ApkAbi=x64 로 따로 만든다.
         스토어용 AAB(-p:AndroidPackageFormat=aab)는 두 ABI 를 다 넣는다 — 스토어가 기기에 맞는 것만 내려 준다.
         디버그는 그대로 둘 다(실기기 + 에뮬레이터).
     -->
     <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(AndroidPackageFormat)' == 'apk'">
         <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+        <RuntimeIdentifiers Condition="'$(ApkAbi)' == 'x64'">android-x64</RuntimeIdentifiers>
     </PropertyGroup>
 
     <!--

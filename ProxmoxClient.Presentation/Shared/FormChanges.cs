@@ -7,8 +7,9 @@ public static class FormChanges
     private const int MaxNames = 10;
 
     /// <param name="changedOnly">고칠 때 — 바뀐 칸만. 아니면(새로 만들 때) 적힌 칸 모두.</param>
+    /// <param name="hidden">다른 것을 골라 사라진 칸 — 적혀 있던 값은 이제 해당하지 않는다(서버에서 지우거나, 남아도 쓰지 않는다).</param>
     public static IReadOnlyList<string> Lines(IReadOnlyList<FormField> fields,
-        IReadOnlyDictionary<string, string> values, bool changedOnly)
+        IReadOnlyDictionary<string, string> values, bool changedOnly, IReadOnlyCollection<FormField>? hidden = null)
     {
         var lines = new List<string>();
         foreach (var field in fields)
@@ -19,7 +20,8 @@ public static class FormChanges
             var value = values.GetValueOrDefault(field.Key, string.Empty);
             var changed = field is { Kind: FormFieldKind.MultiChoice, IsOrdered: false } ? !SameItems(value, Before(field)) : value != Before(field);
             var blank = value.Length == 0 || field.Kind == FormFieldKind.Bool && value == "0";
-            if (changed || !changedOnly && !blank) lines.Add($"{UiText.T(field.LabelKey)}: {Describe(field, value, changed)}");
+            if (changed || !changedOnly && !blank)
+                lines.Add($"{UiText.T(field.LabelKey)}: {(hidden?.Contains(field) == true ? Gone(field) : Describe(field, value, changed))}");
         }
 
         return lines;
@@ -41,10 +43,18 @@ public static class FormChanges
             [.. list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 
+    private static string Gone(FormField field)
+    {
+        var gone = UiText.T("FormChange_Gone");
+        return IsPrivate(field) ? gone : $"{Text(field, Before(field))} → {gone}";
+    }
+
+    /// <summary>비밀번호·키와 긴 글은 값을 보이지 않는다.</summary>
+    private static bool IsPrivate(FormField field) => field.Kind is FormFieldKind.Password or FormFieldKind.Multiline;
+
     private static string Describe(FormField field, string value, bool changed)
     {
-        // 비밀번호·키와 긴 글은 값을 보이지 않는다
-        if (field.Kind is FormFieldKind.Password or FormFieldKind.Multiline)
+        if (IsPrivate(field))
             return UiText.T(value.Length == 0 ? "FormChange_Empty" : field.Initial.Length > 0 ? "FormChange_Changed" : "FormChange_Entered");
 
         var before = Before(field);

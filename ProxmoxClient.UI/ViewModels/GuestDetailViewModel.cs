@@ -296,10 +296,13 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     {
         try
         {
+            var started = false;
+            TaskTracker.Following = _ => started = true;
             var result = await ActionRunner.RunAsync(action, null, AppServices.Navigator.CurrentPage) ?? string.Empty;
             if (result.Length == 0) return;
 
-            _ = _refresher.RefreshNowAsync(); // 작업 없이 바로 바뀌는 것도 있다(CT 템플릿 변환)
+            // 작업 없이 바로 바뀌는 것(CT 템플릿 변환) — 작업이면 끝난 뒤 OnTaskEnded 가 다시 읽는다
+            if (!started) _ = _refresher.RefreshNowAsync();
             // 옮길 수 없는 까닭처럼 긴 결과는 잠깐 뜨는 알림으로는 다 읽지 못한다
             if (result.Length > LongResult) await AppServices.Dialogs.AlertAsync(L.T(action.LabelKey), result);
             else AppServices.Dialogs.Toast(result);

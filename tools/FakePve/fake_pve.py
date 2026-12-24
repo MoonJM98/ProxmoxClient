@@ -140,7 +140,9 @@ class H(BaseHTTPRequestHandler):
         if m: return self.send(dict(cpu=0.18,cpuinfo=dict(cores=8,sockets=2,cpus=16,model='AMD EPYC 7302P 16-Core Processor'),kversion='Linux 6.14.8-2-pve #1 SMP PREEMPT_DYNAMIC',uptime=86400*12,loadavg=['0.52','0.61','0.70'],memory=dict(used=40_000_000_000,total=68_719_476_736,free=1),swap=dict(used=100_000_000,total=8_589_934_592,free=1),rootfs=dict(used=20_000_000_000,total=100_000_000_000,avail=80_000_000_000)))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/status/current',path)
         if m:
-            g=[x for x in GUESTS if x['vmid']==int(m.group(3))][0]; return self.send(dict(status='stopped' if g['status']=='stopped' else 'running',qmpstatus=g.get('qmp',g['status'])))
+            node,kind,vmid=m.groups(); g=next((x for x in GUESTS if (x['node'],x['type'],x['vmid'])==(node,kind,int(vmid))),None)
+            if not g: return self.send_error_json(500,f"Configuration file 'nodes/{node}/{'qemu-server' if kind=='qemu' else 'lxc'}/{vmid}.conf' does not exist\n") # 지웠거나 다른 노드로 옮긴 게스트
+            return self.send(dict(status='stopped' if g['status']=='stopped' else 'running',qmpstatus=g.get('qmp',g['status'])))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/snapshot$',path)
         if m: return self.send(SNAPS.get(int(m.group(3)),[dict(name='current',description='You are here!')]))
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/config',path)

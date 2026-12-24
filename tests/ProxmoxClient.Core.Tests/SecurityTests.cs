@@ -176,10 +176,9 @@ public class SecurityTests
         Assert.Equal(new TokenPolicy(0, true, false, true, true),
             TokenPolicy.Parse("require-expiry=1,disallow-expiry-extension=1,allow-extension-on-regenerate=1"));
 
-        var now = new DateTime(2027, 1, 1, 12, 0, 0);
-        Assert.True(new TokenPolicy(3600).HasNoDate(now)); // 오늘 0시는 이미 지났다
-        Assert.False(new TokenPolicy(86400).HasNoDate(now));
-        Assert.False(new TokenPolicy().HasNoDate(now));
+        Assert.True(new TokenPolicy(3600).UnderADay);
+        Assert.False(new TokenPolicy(86400).UnderADay);
+        Assert.False(new TokenPolicy().UnderADay);
     }
 
     [Theory]

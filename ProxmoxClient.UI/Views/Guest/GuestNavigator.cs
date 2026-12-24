@@ -76,9 +76,17 @@ public static class GuestNavigator
         // 휴대폰에는 관리 창 머리글이 없다 — 걸린 작업(백업·이전 등)을 탭 위에 보인다
         var task = new GuestTaskRow(session, guest) { Margin = new Avalonia.Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(task, Dock.Top);
-        var page = new DockPanel { Children = { task, view } };
+        var page = new TabPage { Children = { task, view } };
         LeaveWhenDeleted(page, session, guest);
         return page;
+    }
+
+    /// <summary>휴대폰의 탭 화면 — 떠날 때 담은 탭에 고친 것이 있는지 본다.</summary>
+    private sealed class TabPage : DockPanel, IUnsavedChanges
+    {
+        public bool HasUnsavedChanges => UnsavedChanges.Any(Children);
+
+        public void DiscardChanges() => UnsavedChanges.Discard(Children);
     }
 
     /// <summary>설정 하나만 고친다(휴대폰 상세의 메모) — 옵션 탭과 같은 창·같은 저장이다. 취소하면 null.</summary>

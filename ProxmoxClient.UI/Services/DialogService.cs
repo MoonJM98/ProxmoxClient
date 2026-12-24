@@ -31,6 +31,9 @@ public sealed partial class DialogService : ObservableObject
     /// <summary>열린 시트들 — 맨 뒤가 보이는 것. 보내는 중인 입력 창 위에만 겹친다.</summary>
     private readonly List<(Avalonia.Controls.Control Content, TaskCompletionSource Closed)> _sheets = [];
 
+    /// <summary>모두 닫은 횟수 — 기다리는 사이 바뀌면 띄우지 않는다.</summary>
+    private int _closedAll;
+
     /// <summary>먼저 열린 대화상자가 닫히기를 기다리게 됐다.</summary>
     public event Action? Waiting;
 
@@ -46,10 +49,12 @@ public sealed partial class DialogService : ObservableObject
     /// </summary>
     public async Task ShowSheetAsync(Avalonia.Controls.Control content)
     {
+        var closedAll = _closedAll;
         while (_sheets.Count > 0 && _sheets[^1].Content is not IBusySheet { IsBusy: true })
         {
             Waiting?.Invoke();
             await _sheets[^1].Closed.Task;
+            if (closedAll != _closedAll) return;
         }
 
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,6 +73,13 @@ public sealed partial class DialogService : ObservableObject
         _sheets.RemoveAt(index);
         Sheet = _sheets.Count > 0 ? _sheets[^1].Content : null;
         closed.TrySetResult();
+    }
+
+    /// <summary>열린 시트를 모두 닫는다 — 차례를 기다리던 것도 띄우지 않는다.</summary>
+    public void CloseSheets()
+    {
+        _closedAll++;
+        while (IsSheetOpen) CloseSheet();
     }
 
     [ObservableProperty] public partial string? BusyText { get; private set; }

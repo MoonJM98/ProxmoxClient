@@ -90,7 +90,15 @@ public static class ConsoleLauncher
     /// <param name="options">명령의 인자(<see cref="ConsoleTarget.CommandOptions" />).</param>
     public static Task OpenNodeShellAsync(ProxmoxApiClient api, string node, string? command = null, string? options = null)
     {
-        var title = command is null ? L.T("Console_NodeShellTitle", node) : $"{node} · {command}";
+        var title = command switch
+        {
+            null => L.T("Console_NodeShellTitle", node),
+            "upgrade" => $"{node} · {L.T("NodeApt_Upgrade")}",
+            "ceph_install" => $"{node} · {L.T("CephTab_Install")}",
+            _ => $"{node} · {command}"
+        };
+        if (options is not null) // 고른 값이 다른 창을 구별한다 — 예: (squid, no-subscription)
+            title += $" ({string.Join(", ", options.Split('\0').Where(part => !part.StartsWith("--", StringComparison.Ordinal)))})";
         return AppServices.Navigator.PushAsync(
             new TerminalViewModel(api, ConsoleTarget.ForNode(node, command, options), title));
     }

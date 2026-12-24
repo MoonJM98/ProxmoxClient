@@ -93,6 +93,14 @@ public sealed class HardwareTests
         Assert.Equal(expected, SystemEditors.FormatMachine(machine, type, version, viommu));
     }
 
+    [Fact]
+    public void ArmMachineStaysVirt()
+    {
+        var machine = PropertyString.Parse("virt,viommu=virtio", "type");
+        Assert.Equal("virt,viommu=virtio", SystemEditors.FormatMachine(machine, "", "", "virtio", "virt"));
+        Assert.Equal("", SystemEditors.FormatMachine(machine, "", "", "", "virt"));
+    }
+
     [Theory]
     [InlineData("mode", "raw", "0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom")]
     [InlineData("rombar", "0", "0000:01:00,pcie=1,driver=keep,legacy-igd=1,romfile=gpu.rom,rombar=0")]

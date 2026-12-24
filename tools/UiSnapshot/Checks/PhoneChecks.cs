@@ -453,6 +453,9 @@ public static class PhoneChecks
         Answer(c); // 켜져 있으면 끄고 지울지 먼저 묻는다
         c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
         c.Shot("detail-delete");
+        var detail = (GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!;
+        var errors = new List<string>(); // 지운 게스트를 다시 읽으면 나가기 전에 오류가 깜빡인다
+        detail.PropertyChanged += (_, _) => { if (detail.ErrorMessage is { } error && !errors.Contains(error)) errors.Add(error); };
         AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<TextBox>().Last().Text = "win11-test";
         c.Pump(100);
         Tap(c, Find(c, L.T("Common_Ok"))!);
@@ -460,9 +463,9 @@ public static class PhoneChecks
         c.WaitFor(() => c.Cluster.Guests.All(g => g.VmId != 102));
         c.Pump(500);
         c.Shot("list-after-delete");
-        c.Check("게스트 삭제", "지운 뒤 목록으로 돌아오고 줄이 사라짐",
-            $"{c.Nav.CurrentPage?.DataContext?.GetType().Name}, 남은 게스트 {string.Join(",", c.Cluster.Guests.Select(g => g.VmId))}",
-            c.Nav.CurrentPage?.DataContext is ClusterViewModel && c.Cluster.Guests.All(g => g.VmId != 102));
+        c.Check("게스트 삭제", "지운 뒤 오류 없이 목록으로 돌아오고 줄이 사라짐",
+            $"{c.Nav.CurrentPage?.DataContext?.GetType().Name}, 남은 게스트 {string.Join(",", c.Cluster.Guests.Select(g => g.VmId))}, 오류 {string.Join(" / ", errors)}",
+            c.Nav.CurrentPage?.DataContext is ClusterViewModel && c.Cluster.Guests.All(g => g.VmId != 102) && errors.Count == 0);
     }
 
     private static PveResource Guest(CheckContext c, int vmid) => c.Cluster.Guests.First(g => g.VmId == vmid);

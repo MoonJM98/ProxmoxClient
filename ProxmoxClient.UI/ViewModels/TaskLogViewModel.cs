@@ -125,10 +125,11 @@ public sealed partial class TaskLogViewModel : ViewModelBase
         _refreshing = true;
         try
         {
+            var wasRunning = TaskItem.IsRunning; // 로그를 받는 사이 TaskTracker 가 끝난 것으로 바꾸기도 한다
             await ReadNewLinesAsync();
-            if (TaskItem.IsRunning)
+            if (wasRunning)
             {
-                TaskItem.CopyFrom(await Api.GetTaskStatusAsync(TaskItem.Upid, _lifetime.Token));
+                if (TaskItem.IsRunning) TaskItem.CopyFrom(await Api.GetTaskStatusAsync(TaskItem.Upid, _lifetime.Token));
                 if (!TaskItem.IsRunning) await ReadNewLinesAsync(); // 그사이 적힌 마지막 줄
             }
 

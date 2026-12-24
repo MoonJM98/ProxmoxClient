@@ -42,15 +42,19 @@ internal static class BackupJobDetail
     }
 
     /// <summary>늘 보이는 설정과, 정해 둔 것만 보이는 고급 설정.</summary>
-    private static List<IReadOnlyDictionary<string, string>> Settings(IReadOnlyDictionary<string, string> job)
+    internal static List<IReadOnlyDictionary<string, string>> Settings(IReadOnlyDictionary<string, string> job)
     {
         string V(string key) => Value(job, key);
         string Property(string key, string name) => PropertyString.Parse(PropertyString.FromJsonObject(V(key))).Get(name);
         string YesNo(bool on) => UiText.T(on ? "GuestOptions_Yes" : "GuestOptions_No");
 
         var notify = NameOf(BackupJobEditor.NotifyModes, V("notification-mode"));
-        if (V("mailto").Length > 0) notify += $" · {V("mailto")}";
-        if (V("mailnotification").Length > 0) notify += $" · {NameOf(BackupJobEditor.MailWhen, V("mailnotification"))}";
+        if (BackupJobEditor.SendsMail(job)) // 알림 시스템만 쓰면 남아 있는 메일 설정은 쓰이지 않는다
+        {
+            if (V("mailto").Length > 0) notify += $" · {V("mailto")}";
+            if (V("mailnotification").Length > 0) notify += $" · {NameOf(BackupJobEditor.MailWhen, V("mailnotification"))}";
+        }
+
         List<(string LabelKey, string Value)> rows =
         [
             ("Table_Enabled", YesNo(V("enabled") is not "0")),

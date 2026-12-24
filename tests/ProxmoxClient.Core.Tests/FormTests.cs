@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Core.Tests;
@@ -57,6 +58,32 @@ public sealed class FormTests
         var lines = FormChanges.Lines(Fields, Values(("password", "S3cret"), ("confirm", "S3cret")), changedOnly: true);
         Assert.StartsWith("Password: ", Assert.Single(lines));
         Assert.DoesNotContain("S3cret", lines[0]);
+    }
+
+    [Fact]
+    public void HiddenFieldNoLongerApplies()
+    {
+        FormField[] hidden =
+        [
+            new() { Key = "mailto", LabelKey = "Mail", Initial = "ops@example.com" },
+            new() { Key = "verify", LabelKey = "Verify", Kind = FormFieldKind.Bool, Initial = "1" },
+            new() { Key = "cert", LabelKey = "Cert", Kind = FormFieldKind.Multiline, Initial = "S3cret" },
+            new() { Key = "note", LabelKey = "Note" }
+        ];
+        var values = hidden.ToDictionary(f => f.Key, f => f.Kind == FormFieldKind.Bool ? "0" : "");
+        Assert.Equal(["Mail: ops@example.com → FormChange_Gone", "Verify: FormChange_On → FormChange_Gone", "Cert: FormChange_Gone"],
+            FormChanges.Lines(hidden, values, changedOnly: true, hidden));
+    }
+
+    /// <summary>알림 시스템으로 바꿔도 받는 주소는 서버에 남는다 — 쓰이지 않으므로 작업 상세에 보이지 않는다.</summary>
+    [Theory]
+    [InlineData("notification-system", "DcBackup_NotifySystem")]
+    [InlineData("legacy-sendmail", "DcBackup_NotifyEmail · ops@example.com")]
+    [InlineData("", "DcBackup_NotifyAuto · ops@example.com")]
+    public void JobDetailShowsMailInUse(string mode, string expected)
+    {
+        var job = new Dictionary<string, string> { ["notification-mode"] = mode, ["mailto"] = "ops@example.com" };
+        Assert.Contains(BackupJobDetail.Settings(job), row => row["name"] == "DcBackup_NotifySection" && row["value"] == expected);
     }
 
     [Theory]

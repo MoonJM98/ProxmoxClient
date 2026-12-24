@@ -46,7 +46,7 @@ internal static class ResourceOpener
     }
 
     /// <summary>휴대폰 첫 화면의 목록에 있는 같은 게스트 — 진행 중 작업과 즐겨찾기가 그 객체에 붙는다.</summary>
-    private static PveResource Listed(PveResource guest)
+    internal static PveResource Listed(PveResource guest)
     {
         return (AppServices.Navigator.Home as ClusterViewModel)?.Listed(guest) ?? guest;
     }

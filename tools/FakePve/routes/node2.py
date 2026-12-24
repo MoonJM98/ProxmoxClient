@@ -401,8 +401,9 @@ def fake_replication(m, query, body):
 
 @front('GET', r'/nodes/([^/]+)/replication')
 def replication_states(m, query, body):
+    here = [g['vmid'] for g in STATE.GUESTS if g['node'] == m[1]]  # 지금 이 노드에 있는 게스트의 것만
     return [config | JOB_STATES[id] for id, config in JOBS.items()
-            if config['source'] == m[1] and query.get('guest') in (None, str(config['guest']))]
+            if int(config['guest']) in here and query.get('guest') in (None, str(config['guest']))]
 
 
 # ---------------------------------------------------------------- 서버 버전

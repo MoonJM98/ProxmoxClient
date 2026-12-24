@@ -137,7 +137,7 @@ internal static partial class SystemEditors
         var host = await ctx.HostAsync();
         var models = await CpuModelsAsync(ctx);
         var cpu = PropertyString.Parse(ctx.Get("cpu"), "cputype");
-        var isArm = ctx.Get("arch") == "aarch64";
+        var isArm = IsArm(ctx);
         var limit = host is null ? null : UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1));
         // cpu 가 없으면 서버 기본은 kvm64(ARM 은 host), x86-64-v2-AES 는 "기본값" 항목으로 보인다
         var type = !ctx.Effective.ContainsKey("cpu") ? isArm ? "host" : "kvm64"

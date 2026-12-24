@@ -23,6 +23,9 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 
     private readonly Grid _layout;
     private readonly StackPanel _list = new();
+    private readonly StackPanel _scrolled;
+    private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0) };
+    private TopLevel? _screen;
 
     public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
         IReadOnlyList<(string Key, string Value)> extra, IReadOnlyList<SheetAction> actions)
@@ -62,18 +65,17 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             });
         }
 
-        var scrolled = new StackPanel { Children = { _list } };
+        _scrolled = new StackPanel { Children = { _list } };
         var body = new ScrollViewer
         {
-            Content = scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            Content = _scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         };
 
         // 작업 단추: 열기(강조)는 한 줄 전체, 나머지는 두 칸씩(단추가 많아도 정보 칸이 좁아지지 않게),
         // 지우기처럼 되돌릴 수 없는 작업은 맨 아래 한 줄 전체·빨간 글자
-        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(0, 12, 0, 0) };
         var normal = actions.Where(a => !a.Primary && !a.Danger).ToList();
         var pairs = new Avalonia.Controls.Primitives.UniformGrid { Columns = normal.Count > 1 ? 2 : 1 };
-        foreach (var action in actions.Where(a => a.Primary)) buttons.Children.Add(ActionButton(action));
+        foreach (var action in actions.Where(a => a.Primary)) _buttons.Children.Add(ActionButton(action));
         for (var i = 0; i < normal.Count; i++)
         {
             var button = ActionButton(normal[i]);
@@ -82,8 +84,8 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             pairs.Children.Add(button);
         }
 
-        if (normal.Count > 0) buttons.Children.Add(pairs);
-        foreach (var action in actions.Where(a => a.Danger && !a.Primary)) buttons.Children.Add(ActionButton(action));
+        if (normal.Count > 0) _buttons.Children.Add(pairs);
+        foreach (var action in actions.Where(a => a.Danger && !a.Primary)) _buttons.Children.Add(ActionButton(action));
 
         var close = new Button
         {
@@ -99,24 +101,41 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         };
         Grid.SetRow(header, 1);
         Grid.SetRow(body, 2);
-        Grid.SetRow(buttons, 3);
+        Grid.SetRow(_buttons, 3);
         Grid.SetRow(close, 4);
         _layout.Children.Add(handle);
         _layout.Children.Add(header);
         _layout.Children.Add(body);
-        _layout.Children.Add(buttons);
+        _layout.Children.Add(_buttons);
         _layout.Children.Add(close);
         Content = _layout;
+    }
 
-        AttachedToVisualTree += (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(this) is not { } top) return;
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _screen = TopLevel.GetTopLevel(this)!;
+        _screen.SizeChanged += OnScreenSizeChanged; // 시트를 연 채 눕히기도 한다
+        Fit(_screen.Bounds.Height);
+    }
 
-            _layout.MaxHeight = top.Bounds.Height * MaxSheetFraction;
-            if (top.Bounds.Height >= LowScreen || !_layout.Children.Remove(buttons)) return;
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _screen!.SizeChanged -= OnScreenSizeChanged;
+    }
 
-            scrolled.Children.Add(buttons); // 정보와 함께 민다
-        };
+    private void OnScreenSizeChanged(object? sender, SizeChangedEventArgs e) => Fit(e.NewSize.Height);
+
+    /// <summary>화면이 낮으면 작업 단추도 정보와 함께 민다 — [닫기]는 늘 보인다.</summary>
+    private void Fit(double screenHeight)
+    {
+        _layout.MaxHeight = screenHeight * MaxSheetFraction;
+        Panel place = screenHeight < LowScreen ? _scrolled : _layout;
+        if (_buttons.Parent == place) return;
+
+        ((Panel)_buttons.Parent!).Children.Remove(_buttons);
+        place.Children.Add(_buttons);
     }
 
     private Button ActionButton(SheetAction action)

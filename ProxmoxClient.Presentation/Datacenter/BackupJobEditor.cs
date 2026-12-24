@@ -178,7 +178,7 @@ internal static partial class BackupJobEditor
     }
 
     /// <summary>알림 시스템만 쓰면 서버는 메일 설정을 보지 않는다.</summary>
-    private static bool SendsMail(IReadOnlyDictionary<string, string> values)
+    internal static bool SendsMail(IReadOnlyDictionary<string, string> values)
     {
         return values.GetValueOrDefault("notification-mode") != "notification-system";
     }

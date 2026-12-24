@@ -69,7 +69,7 @@ internal static class TokenActions
         fields.Add(policy.RequiresPrivsep
             ? FixedPrivsep()
             : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = "1" });
-        fields.Add(policy.HasNoDate(now)
+        fields.Add(policy.UnderADay
             ? SecondsField(policy, null, now)
             : UserActions.ExpireField("", policy.RequiresExpiry, policy.Latest(now)?.ToString(ExpireDate.Format, CultureInfo.InvariantCulture),
                 Rules(policy, "", now)));
@@ -100,7 +100,7 @@ internal static class TokenActions
             policy.RequiresPrivsep && privsep == "1"
                 ? FixedPrivsep()
                 : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = privsep },
-            policy.HasNoDate(now)
+            policy.UnderADay
                 ? SecondsField(policy, epoch, now)
                 : UserActions.ExpireField(epoch, end is not null && (policy.RequiresExpiry || policy.NoExtension), rules: Rules(policy, epoch, now))
         ];

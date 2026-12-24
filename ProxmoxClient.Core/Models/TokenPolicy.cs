@@ -27,9 +27,6 @@ public sealed record TokenPolicy(
         return now.ToUnixTimeSeconds() + Math.Max(1, Math.Min(seconds, MaxLifetime - 60));
     }
 
-    /// <summary>만료는 그날 0시라서, 최대 시간이 짧으면 고를 수 있는 날짜가 없다.</summary>
-    public bool HasNoDate(DateTime now)
-    {
-        return Latest(now) is { } latest && latest.Date <= now.Date;
-    }
+    /// <summary>최대 시간이 하루보다 짧다 — 만료 날짜는 그날 0시라서 고를 날짜가 없을 수 있다.</summary>
+    public bool UnderADay => MaxLifetime is > 0 and < 86400;
 }

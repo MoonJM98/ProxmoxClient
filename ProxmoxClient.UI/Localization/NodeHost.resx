@@ -324,7 +324,7 @@
     <value>OVS {0}</value>
   </data>
   <data name="Nh_DiscardText" xml:space="preserve">
-    <value>저장하지 않은 글이 있습니다. 버릴까요?</value>
+    <value>저장하지 않은 내용이 있습니다. 버릴까요?</value>
   </data>
   <data name="Nh_SaveNamed" xml:space="preserve">
     <value>{0} 저장</value>

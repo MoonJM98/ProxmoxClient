@@ -271,7 +271,6 @@ public sealed class SummaryTab : UserControl
         try
         {
             await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
-            Apply();
             _status.Text = string.Empty;
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
@@ -280,7 +279,10 @@ public sealed class SummaryTab : UserControl
         }
         catch (OperationCanceledException)
         {
+            return;
         }
+
+        Apply(); // 게스트에 묻지 못해도 목록의 새 값은 들어와 있다
     }
 
     private async Task LoadNotesAsync()

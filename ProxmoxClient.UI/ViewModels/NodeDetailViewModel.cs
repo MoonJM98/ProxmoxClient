@@ -120,8 +120,8 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
             Status = Node.IsOnline ? await Session.Api.GetNodeStatusAsync(Node.Node, _lifetime.Token) : null; // 꺼진 노드에는 물을 수 없다
             ErrorMessage = null;
 
-            var guests = (await resourcesTask).Where(g => g.Node == Node.Node).OrderBy(g => g.VmId).ToList();
-            CollectionSync.Sync(Guests, guests, g => g.Id, (current, incoming) => current.CopyFrom(incoming));
+            var guests = (await resourcesTask).Where(g => g.Node == Node.Node).OrderBy(g => g.VmId).Select(Listed).ToList();
+            CollectionSync.Arrange(Guests, guests);
         }
         catch (Exception) when (_lifetime.IsCancellationRequested)
         {
@@ -130,6 +130,14 @@ public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
         {
             ErrorMessage = ErrorText.Describe(ex);
         }
+    }
+
+    /// <summary>첫 화면 목록의 그 게스트에 새 값을 넣는다 — 새로 온 게스트도 도는 작업과 즐겨찾기가 이어지게.</summary>
+    private static PveResource Listed(PveResource fresh)
+    {
+        var guest = ResourceOpener.Listed(fresh);
+        guest.CopyFrom(fresh);
+        return guest;
     }
 
     /// <summary>켜지거나 꺼졌으면 할 수 있는 일도 달라진다.</summary>

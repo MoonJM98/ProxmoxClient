@@ -48,11 +48,13 @@ _FIXED = ['starting task', 'doing things...', 'TASK OK']
 
 @route('GET', r'/nodes/(\w+)/tasks/([^/]+)/log')
 def task_log(m, query, body):
+    task = STATE.PENDING.get(m[2])
+    fixed = _FIXED[:-1] if task and time.time() < task['done'] else _FIXED  # 마지막 줄은 끝날 때 적힌다
     delay = int(FLAGS.get('tasklog_delay_ms', '0'))
     if delay:
         time.sleep(delay / 1000)
     count = int(FLAGS.get('tasklog_lines', '3'))
-    lines = _FIXED if count == 3 else [f'line {n:05d}' for n in range(1, count + 1)] or ['no content']  # 실서버도 한 줄도 없으면 이렇게 준다
+    lines = fixed if count == 3 else [f'line {n:05d}' for n in range(1, count + 1)] or ['no content']  # 실서버도 한 줄도 없으면 이렇게 준다
     start = int(query.get('start', '0'))
     limit = int(query.get('limit', '50'))
     return [dict(n=start + i + 1, t=t) for i, t in enumerate(lines[start:start + limit])]

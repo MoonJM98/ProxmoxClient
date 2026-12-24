@@ -62,6 +62,14 @@ def main2(m, query, body):
     return True
 
 
+# 다른 곳에서 시작한 백업도 끝나기 전에는 도는 중이라고 답한다
+@route('GET', r'/nodes/[^/]+/tasks/([^/]+:backup@pve:)/status')
+def running_status(m, query, body):
+    running = any(t['upid'] == m[1] for t in _RUNNING)
+    return dict(dict(status='running') if running else dict(status='stopped', exitstatus='OK'),
+                upid=m[1], starttime=int(m[1].split(':')[4], 16))
+
+
 def _powered(vmid, action):
     if action == 'start' and _guest(vmid).get('lock') == 'suspended': del _guest(vmid)['lock']
 

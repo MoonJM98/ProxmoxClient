@@ -169,7 +169,7 @@ public static class GuestChecks
         var sent = Text(Requests(c).Single());
         var closed = !Save().IsEnabled;
         ReadAgain();
-        c.Check("저장한 뒤 읽지 못함", "바꾼 것만 보내고(비운 칸은 delete), 다시 읽을 때까지 [저장]이 꺼짐", $"{sent} · 코어 {Cores().Text}",
+        c.Check("저장한 뒤 읽지 못함", "바꾼 것만 보내고(비운 칸은 delete), 다시 읽을 때까지 [저장]이 꺼짐", $"{sent} · 읽기 전 [저장] 꺼짐 {closed} · 코어 {Cores().Text}",
             closed && sent.EndsWith("/101/config cores=6 delete=memory digest=aaa") && Cores().Text == "8" && Save().IsEnabled);
         await BackAsync(c);
     }

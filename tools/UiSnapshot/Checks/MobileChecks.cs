@@ -42,6 +42,7 @@ public static class MobileChecks
             await Cards(c, home);
             await SnapshotList(c, home);
             await NoticeRoom(c, home);
+            await LowSheet(c);
             await Halted(c, home);
             await Titles(c, home);
         }
@@ -269,14 +270,7 @@ public static class MobileChecks
     private static async Task TaskLog(CheckContext c)
     {
         c.Fake("power_ms=3000");
-        var guest = Guest(c, 100);
-        Task<string> reboot;
-        using (WriteConfirmation.Begin("test", confirmed: true))
-            reboot = c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
-        await c.Wait(reboot);
-        c.WaitFor(() => c.Session.Tasks.HasRunning);
-        var model = new TaskLogViewModel(c.Session.Api, c.Session.Tasks.Items[0]);
-        await c.Wait(AppServices.Navigator.PushAsync(model));
+        var model = await RebootAsync();
         c.WaitFor(() => model.IsLoaded);
         c.Pump(300);
         var running = model.Times;
@@ -295,6 +289,28 @@ public static class MobileChecks
             HasText(c, pid) && copied == model.TaskItem.Upid);
         c.Fake("power_ms=1500");
         await BackAsync(c);
+
+        c.Fake("tasklog_delay_ms=2000"); // 끝나기 전에 읽은 로그가 끝난 뒤에 온다
+        model = await RebootAsync();
+        c.WaitFor(() => model.IsLoaded, 12000);
+        c.Pump(300);
+        c.Check("작업 로그의 마지막 줄", "로그를 받는 사이 끝나도 TASK OK 까지", string.Join(" / ", model.Lines),
+            model.Lines.SequenceEqual(["starting task", "doing things...", "TASK OK"]));
+        c.Fake("tasklog_delay_ms=0");
+        await BackAsync(c);
+
+        async Task<TaskLogViewModel> RebootAsync()
+        {
+            var guest = Guest(c, 100);
+            Task<string> reboot;
+            using (WriteConfirmation.Begin("test", confirmed: true))
+                reboot = c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId);
+            await c.Wait(reboot);
+            c.WaitFor(() => c.Session.Tasks.HasRunning);
+            var log = new TaskLogViewModel(c.Session.Api, c.Session.Tasks.Items[0]);
+            await c.Wait(AppServices.Navigator.PushAsync(log));
+            return log;
+        }
     }
 
     /// <summary>꺼진 작업의 다음 실행, '보호됨'(PC 도 글로), 휴대폰 카드의 '연결 끊김' 칩(PC 는 열의 체크 표시 그대로).</summary>
@@ -541,6 +557,42 @@ public static class MobileChecks
         double Edge(Control control, int bottom) => control.TranslatePoint(new Point(0, control.Bounds.Height * bottom), c.Window)!.Value.Y;
 
         string Shown() => string.Join(" / ", notices.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FontWeight == FontWeight.SemiBold && t.FindAncestorOfType<Button>() is null).Select(t => t.Text));
+    }
+
+    /// <summary>눕힌 휴대폰 — 단추가 많은 시트도 [닫기]는 늘 보이고 나머지는 밀어서 누른다. 시트를 연 채 눕혀도 같다.</summary>
+    private static async Task LowSheet(CheckContext c)
+    {
+        var (width, height) = (c.Window.Width, c.Window.Height);
+        foreach (var turned in new[] { false, true })
+        {
+            if (!turned) Turn(780, 360);
+            var sheet = GuestTasks.ShowMenuAsync(c.Session, Guest(c, 100));
+            c.Pump(800);
+            if (turned) Turn(780, 360);
+            c.Shot(turned ? "sheet-low-turned" : "sheet-low");
+            var close = Button("Common_Close");
+            var end = Bottom(close);
+            var stop = Button("GuestPower_Stop");
+            stop.BringIntoView();
+            c.Pump(300);
+            var reached = Bottom(stop) <= close.TranslatePoint(default, c.Window)!.Value.Y;
+            ClickAt(c, close);
+            c.Check(turned ? "시트를 연 채 눕힌 화면" : "낮은 화면의 시트", "[닫기]가 화면 안에 있어 눌리고, 맨 아래 작업까지 밀어서 보인다",
+                $"[닫기] 끝 {end:0} / {c.Window.Height:0} · 닫힘 {sheet.IsCompleted} · 강제 정지 {reached}", end <= 360 && sheet.IsCompleted && reached);
+            if (!sheet.IsCompleted) AppServices.Dialogs.CloseSheet();
+            await c.Wait(sheet);
+            Turn(width, height);
+        }
+
+        Button Button(string key) => Visible<Button>(c).First(b => LabelOf(b) == L.T(key));
+
+        double Bottom(Control control) => control.TranslatePoint(new Point(0, control.Bounds.Height), c.Window)!.Value.Y;
+
+        void Turn(double toWidth, double toHeight)
+        {
+            (c.Window.Width, c.Window.Height) = (toWidth, toHeight);
+            c.Pump(500);
+        }
     }
 
     /// <summary>디스크 오류로 멈춘 VM — 목록과 문제 띠에서 알아보고, 상세에서 [시작]이 아니라 [재개]로 이어서 켠다.</summary>
