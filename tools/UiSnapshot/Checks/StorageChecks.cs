@@ -1141,11 +1141,11 @@ public static class StorageChecks
         c.WaitFor(() => Dialogs.Sheet is not null);
         Click(c, "Common_Cancel");
         c.WaitFor(() => HasText(c, "Guest2_FilesNotConnected"));
-        ClickAt(c, Tip(c, "GuestFiles_ShowHidden"));
+        ToggleHidden(c);
         c.Shot("files-disconnected");
         c.Check("연결을 끊고 [숨김 파일]", "앞에서 읽은 목록이 되살아나지 않음", $"옛 목록 {Listed(c)}",
             !Listed(c) && HasText(c, "Guest2_FilesNotConnected"));
-        ClickAt(c, Tip(c, "GuestFiles_ShowHidden"));
+        ToggleHidden(c);
         if (c.Desktop)
         {
             c.Window.KeyPressQwerty(PhysicalKey.L, RawInputModifiers.Control);
@@ -1170,6 +1170,12 @@ public static class StorageChecks
     }
 
     private static bool Listed(CheckContext c) => TextBlocks(c).Any(t => t.Text == "etc");
+
+    private static void ToggleHidden(CheckContext c)
+    {
+        if (c.Desktop) ClickAt(c, Tip(c, "GuestFiles_ShowHidden"));
+        else ClickMenuItem(c, Tip(c, "Common_More"), L.T("GuestFiles_ShowHidden"));
+    }
 
     private static void FileKeys(CheckContext c)
     {
@@ -1226,7 +1232,8 @@ public static class StorageChecks
         var before = c.Nav.CurrentPage;
         var key = Path.Combine(AppServices.ProfilesDirectory!, "id_check"); // 검사가 끝나면 함께 지우는 폴더
         var chosen = OpenSettings();
-        OpenEditorTab("Sftp_Accounts");
+        ClickAt(c, SubTab(c, "Sftp_Accounts"));
+        Click(c, "Sftp_Add");
         Fill("Sftp_ProfileName", "배포 계정");
         Fill("Sftp_User", "deploy");
         Click(c, "Sftp_KeySetup");
@@ -1236,12 +1243,13 @@ public static class StorageChecks
         // 작업 알림에서 연 로그처럼 위에 다른 화면이 떴다 가도 닫힌 것이 아니다
         await c.Wait(AppServices.Navigator.PushViewAsync("다른 화면", new Border()));
         await BackAsync(c);
-        OpenEditorTab("SshSetup_GenerationTab");
+        ClickAt(c, SubTab(c, "SshSetup_GenerationTab"));
         Type(c, Visible<TextBox>(c).First(box => box.Text?.Contains("id_") == true), key);
         Click(c, "SshSetup_Generate");
         c.WaitFor(() => HasText(c, "SshSetup_Generated", key), 30000);
         c.Shot("sftp-key-made");
-        Click(c, "Sftp_Close");
+        if (c.Desktop) Click(c, "Sftp_Close");
+        else await BackAsync(c);
         c.WaitFor(() => HasText(c, "Sftp_UseForGuest"));
         c.Pump(500);
         c.Shot("sftp-key-back");
@@ -1251,7 +1259,8 @@ public static class StorageChecks
 
         Click(c, "Sftp_SaveProfile");
         c.WaitFor(() => HasText(c, "Sftp_Saved"));
-        OpenEditorTab("Sftp_Connections");
+        ClickAt(c, SubTab(c, "Sftp_Connections"));
+        Click(c, "Sftp_Add");
         Fill("Sftp_ProfileName", "web-01");
         Fill("Sftp_Host", "192.168.10.21");
         c.Shot("sftp-connection");
@@ -1263,9 +1272,11 @@ public static class StorageChecks
         c.Check("[이 게스트에 연결]", "새 키로 저장한 계정의 접속을 돌려주고 닫힘", $"{result} · {saved.UserName} {saved.PrivateKeyPath}",
             c.Nav.CurrentPage == before && result.Contains("배포 계정") && saved.PrivateKeyPath == key);
 
+        if (!c.Desktop) return; // 휴대폰은 [닫기]가 없다 — 뒤로 가기로 닫는다
+
         // 키 설정의 [닫기]를 두 번 누르면 두 번째는 넘어오는 화면의 [닫기]에 닿는다
         chosen = OpenSettings();
-        OpenEditorTab("Sftp_Accounts");
+        ClickAt(c, SubTab(c, "Sftp_Accounts"));
         var close = CloseButton();
         Click(c, "Sftp_KeySetup");
         c.WaitFor(() => HasText(c, "SshSetup_GenerationTab"));
@@ -1288,12 +1299,6 @@ public static class StorageChecks
         }
 
         Button CloseButton() => Visible<Button>(c).First(b => LabelOf(b) == L.T("Sftp_Close"));
-
-        void OpenEditorTab(string tab)
-        {
-            ClickAt(c, Visible<TabItem>(c).First(item => item.Header as string == L.T(tab)));
-            c.Pump(300);
-        }
 
         // 이름표와 칸이 한 줄로 놓여 있다 — 이름표 바로 다음 칸
         void Fill(string label, string text)
@@ -1361,8 +1366,8 @@ public static class StorageChecks
 
     private static void OpenSubTab(CheckContext c, string tabKey)
     {
-        c.WaitFor(() => Visible<RadioButton>(c).Any(b => b.Content as string == L.T(tabKey)));
-        Click(c, tabKey);
+        c.WaitFor(() => SubTabs(c).Any(tab => LabelOf(tab) == L.T(tabKey)));
+        ClickAt(c, SubTab(c, tabKey));
         c.Pump(800);
     }
 }

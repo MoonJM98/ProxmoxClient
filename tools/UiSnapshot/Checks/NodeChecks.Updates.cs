@@ -40,8 +40,8 @@ public static partial class NodeChecks
         c.WaitFor(() => HasText(c, "Nh_RepoNeedsSubscription"));
         c.Pump(300);
         c.Shot("repositories");
-        c.Check("[저장소 보기]", "저장소 하위 탭으로 · 그 줄에 까닭", $"{Notice(c)} · {OnChip(c)}",
-            OnChip(c) == L.T("NodeApt_Repositories") && HasText(c, "Nh_RepoNeedsSubscription"));
+        c.Check("[저장소 보기]", "저장소 하위 탭으로 · 그 줄에 까닭", $"{Notice(c)} · {OnSubTab(c)}",
+            OnSubTab(c) == L.T("NodeApt_Repositories") && HasText(c, "Nh_RepoNeedsSubscription"));
 
         RowAction(c, "enterprise.proxmox.com", "NodeApt_Toggle");
         Confirm(c);
@@ -68,7 +68,7 @@ public static partial class NodeChecks
         c.Shot("repositories-free");
         c.Check("무구독 저장소를 쓰면", "저장소 화면에서만 권하지 않는다고 알림", $"{sent[..60]} · {Notice(c)}",
             sent.StartsWith("PUT /nodes/pve1/apt/repositories handle=no-subscription digest=") && Notice(c) == L.T("Nh_AptFree", ""));
-        ClickAt(c, Visible<RadioButton>(c).First(r => LabelOf(r) == L.T("NodeTab_Updates")));
+        ClickAt(c, SubTab(c, "NodeTab_Updates"));
         await c.Wait(Visible<TableTab>(c).First().ReloadAsync());
         c.Pump(500);
         c.Check("업데이트 화면", "받고 있으므로 안내가 사라짐", Notice(c), Notice(c).Length == 0);
@@ -86,7 +86,7 @@ public static partial class NodeChecks
         c.WaitFor(() => HasText(c, "Nh_RepoCheck"));
         c.Pump(300);
         c.Shot("repositories-problems");
-        c.Check("요약의 [저장소 보기]", "업데이트 탭의 저장소로", OnChip(c), OnChip(c) == L.T("NodeApt_Repositories") && HasText(c, "Nh_RepoCheck"));
+        c.Check("요약의 [저장소 보기]", "업데이트 탭의 저장소로", OnSubTab(c), OnSubTab(c) == L.T("NodeApt_Repositories") && HasText(c, "Nh_RepoCheck"));
         c.Fake("apt_error=0&apt_old_suite=0&no_subscription=0");
 
         // 권한
@@ -95,8 +95,8 @@ public static partial class NodeChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("deb.debian.org") == true));
         c.Pump(300);
         c.Shot("updates-reader");
-        c.Check("9.0 에서 볼 권한만", "저장소만 보이고 바꾸는 단추는 없음", $"{string.Join(" ", Chips(c))} · 추가 {HasButton(c, "NodeApt_AddStandard")}",
-            Chips(c).SequenceEqual([L.T("NodeApt_Repositories")]) && !HasButton(c, "NodeApt_AddStandard") && !HasButton(c, "NodeApt_Toggle"));
+        c.Check("9.0 에서 볼 권한만", "저장소만 보이고 바꾸는 단추는 없음", $"{string.Join(" ", SubTabNames(c))} · 추가 {HasButton(c, "NodeApt_AddStandard")}",
+            SubTabNames(c).SequenceEqual([L.T("NodeApt_Repositories")]) && !HasButton(c, "NodeApt_AddStandard") && !HasButton(c, "NodeApt_Toggle"));
 
         await HomeAsync(c, home);
         await SetVersionAsync(c, "9.3.1");
@@ -104,8 +104,8 @@ public static partial class NodeChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "libc6"));
         c.Pump(300);
         c.Shot("updates-reader-9.3");
-        c.Check("9.3 에서 볼 권한만", "업데이트 목록·버전·이력은 보이고 새로 받기·업그레이드는 없음", string.Join(" ", Chips(c)),
-            Chips(c).Count == 3 && HasButton(c, "NodeApt_Versions") && !HasButton(c, "NodeUpdates_RefreshRepo")
+        c.Check("9.3 에서 볼 권한만", "업데이트 목록·버전·이력은 보이고 새로 받기·업그레이드는 없음", string.Join(" ", SubTabNames(c)),
+            SubTabNames(c).Count == 3 && HasButton(c, "NodeApt_Versions") && !HasButton(c, "NodeUpdates_RefreshRepo")
             && !HasButton(c, "NodeApt_Changelog") && !HasButton(c, "NodeApt_Upgrade"));
         await SetVersionAsync(c, "9.0.10");
 
@@ -145,9 +145,9 @@ public static partial class NodeChecks
 
     internal static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? "";
 
-    internal static List<string> Chips(CheckContext c) => Visible<RadioButton>(c).Select(LabelOf).ToList();
+    internal static List<string> SubTabNames(CheckContext c) => SubTabs(c).Select(LabelOf).ToList();
 
-    private static string OnChip(CheckContext c) => LabelOf(Visible<RadioButton>(c).First(r => r.IsChecked == true));
+    private static string OnSubTab(CheckContext c) => LabelOf(SubTabs(c).First(tab => tab.IsSelected));
 
     /// <summary>글이 든 줄을 골라 작업을 누른다 — 휴대폰은 카드를 누르면 뜨는 시트에서.</summary>
     private static void RowAction(CheckContext c, string text, string actionKey)

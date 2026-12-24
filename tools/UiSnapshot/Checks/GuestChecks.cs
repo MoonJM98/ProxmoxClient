@@ -370,7 +370,7 @@ public static class GuestChecks
             Tip(c, "Guest2_FilesMethod").IsEnabled && Tip(c, "GuestFiles_Refresh").IsEnabled);
         // SFTP 설정은 화면이 위에 뜬다 — 돌아와도 이 화면은 그대로 쓸 수 있어야 한다
         ClickMenuItem(c, Tip(c, "Guest2_FilesMethod"), "SFTP");
-        c.WaitFor(() => c.Nav.CurrentPage?.Header as string == L.T("Sftp_Settings"));
+        c.WaitFor(() => c.Nav.CurrentPage?.Header as string == L.T("Sftp_Connect"));
         c.Shot("files-sftp");
         await BackAsync(c);
         c.Check("SFTP 설정에서 돌아옴", "방식은 SFTP, 연결하지 않음", LabelOf(Tip(c, "Guest2_FilesMethod")),

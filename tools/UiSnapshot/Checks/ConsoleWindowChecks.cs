@@ -777,6 +777,8 @@ public class SavePicker : DispatchProxy
     {
         switch (method!.Name)
         {
+            case "get_" + nameof(IStorageProvider.CanSave):
+                return true;
             case nameof(IStorageProvider.SaveFilePickerAsync):
                 var folder = Environment.GetCommandLineArgs().SkipWhile(a => a != "--out").ElementAt(1);
                 Saved = Path.Combine(folder, ((FilePickerSaveOptions)args![0]!).SuggestedFileName!);

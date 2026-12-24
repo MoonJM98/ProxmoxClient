@@ -36,13 +36,6 @@ public partial class GuestFilesPanel
         }
     }
 
-    private async Task DownloadSelectedAsync()
-    {
-        if (_files is null || SelectedRows is not { Count: > 0 } rows) return;
-
-        await DownloadAsync(rows);
-    }
-
     private async Task OpenRowAsync(GuestFileRow row)
     {
         if (_files is not { } files) return;
@@ -84,7 +77,7 @@ public partial class GuestFilesPanel
     private async Task DownloadAsync(IReadOnlyList<GuestFileRow> rows)
     {
         var files = _files;
-        if (files is null || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider) return;
+        if (files is null || rows.Count == 0 || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider) return;
 
         var directory = _current; // 작업 중에 폴더가 바뀌어도 고른 곳에서 받는다
         var targets = new List<DownloadTarget>();
@@ -92,7 +85,7 @@ public partial class GuestFilesPanel
         if (rows.Count == 1)
         {
             var entry = rows[0].Entry;
-            if (await StorageFiles.PickSaveAsync(this, LocalName(entry), zip: entry.OpensAsFolder) is not { } file) return;
+            if (await StorageFiles.PickSaveAsync(this, LocalName(entry), zip: false) is not { } file) return;
 
             targets.Add(new DownloadTarget(entry, temp => SaveToFileAsync(temp, file)));
         }
@@ -322,13 +315,14 @@ public partial class GuestFilesPanel
         }, confirmed: true);
     }
 
-    private async Task RenameSelectedAsync()
+    private async Task RenameAsync(GuestFileRow? row)
     {
-        if (_files is not { } files || SelectedRow is not { } row) return;
+        if (_files is not { } files || row is null) return;
+
+        var directory = _current; // 묻는 동안 폴더가 바뀌어도(읽다 실패하면 앞 폴더로 돌아간다) 고른 것의 이름을 바꾼다
         if (await AskNameAsync(Loc.T("GuestFiles_Rename"), row.Entry.Name) is not { } name || name == row.Entry.Name) return;
         if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_RenameConfirm", row.Entry.Name, name), FlowName)) return;
 
-        var directory = _current;
         await RunAsync(Loc.T("GuestFiles_Working"), async ct =>
         {
             await files.RenameAsync(directory, row.Entry.Name, name, ct);
@@ -336,16 +330,15 @@ public partial class GuestFilesPanel
         }, confirmed: true);
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteAsync(IReadOnlyList<GuestFileRow> rows)
     {
-        if (_files is not { } files || SelectedRows is not { Count: > 0 } rows) return;
+        if (_files is not { } files || rows.Count == 0) return;
 
+        var directory = _current; // 묻거나 지우는 동안 폴더가 바뀌어도 고른 폴더의 항목만 지운다
         var names = string.Join(", ", rows.Take(5).Select(r => r.Entry.IsDirectory ? r.Name + "/" : r.Name));
-        if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_DeleteConfirm", names, rows.Count, _current), FlowName, destructive: true))
+        if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_DeleteConfirm", names, rows.Count, directory), FlowName, destructive: true))
             return;
 
-        // 지우는 동안 폴더가 바뀌어도 고른 폴더의 항목만 지운다
-        var directory = _current;
         await RunAsync(Loc.T("GuestFiles_Working"), async ct =>
         {
             foreach (var row in rows) await files.DeleteAsync(directory, row.Entry, ct);
@@ -365,12 +358,11 @@ public partial class GuestFilesPanel
         return result?["name"];
     }
 
-    /// <summary>경로 복사 — 고른 항목들의 게스트 경로(줄마다 하나), 없으면 지금 폴더.</summary>
-    private async Task CopyPathAsync()
+    /// <summary>경로 복사 — 항목들의 게스트 경로(줄마다 하나), 없으면 지금 폴더.</summary>
+    private async Task CopyPathAsync(IReadOnlyList<GuestFileRow> rows)
     {
         if (_files is not { } files) return;
 
-        var rows = SelectedRows;
         var text = rows.Count == 0
             ? _current
             : string.Join(Environment.NewLine, rows.Select(r => files.Combine(_current, r.Entry.Name)));

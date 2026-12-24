@@ -3485,10 +3485,10 @@ void WalkSubTabs(string name)
     var subTabs = current?.GetVisualDescendants().OfType<SubTabsView>().FirstOrDefault();
     if (subTabs is null) return;
 
-    var chips = subTabs.GetVisualDescendants().OfType<RadioButton>().ToList();
-    for (var i = 1; i < chips.Count; i++)
+    var tabs = subTabs.GetVisualDescendants().OfType<ListBox>().First();
+    for (var i = 1; i < tabs.ItemCount; i++)
     {
-        chips[i].IsChecked = true;
+        tabs.SelectedIndex = i;
         Pump(1000);
         Shot($"{name}-sub{i}");
         CheckStatus($"{name}/sub{i}");

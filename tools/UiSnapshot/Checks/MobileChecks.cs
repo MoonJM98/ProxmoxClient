@@ -71,7 +71,7 @@ public static class MobileChecks
 
         await c.Wait(AppServices.Navigator.PushViewAsync(L.T("MainWindow_04"), new AppSettingsPage(c.Session.Settings)));
         c.Pump(500);
-        ClickAt(c, Visible<Control>(c).First(x => x is ListBoxItem or TabItem or RadioButton && LabelOf(x) == L.T("Settings_Sftp")));
+        ClickAt(c, Visible<ListBoxItem>(c).First(x => LabelOf(x) == L.T("Settings_Sftp")));
         c.Pump(500);
         Button Delete() => Visible<Button>(c).First(b => b.Content as string == L.T("Sftp_Delete"));
 
@@ -86,7 +86,7 @@ public static class MobileChecks
         c.Pump(300);
         var kept = Saved().SftpConnections.Count == 1;
 
-        ClickAt(c, Visible<TabItem>(c).First(t => t.Header as string == L.T("Sftp_Accounts")));
+        ClickAt(c, SubTab(c, "Sftp_Accounts"));
         ClickAt(c, Visible<ListBoxItem>(c).First(i => i.Content is SftpAccountProfile { Name: "웹 서버 계정" }));
         ClickAt(c, Delete());
         c.Pump(300);
@@ -99,7 +99,7 @@ public static class MobileChecks
         Confirm(c);
         c.WaitFor(() => Saved().SftpAccounts.Count == 1);
 
-        ClickAt(c, Visible<TabItem>(c).First(t => t.Header as string == L.T("Sftp_Connections")));
+        ClickAt(c, SubTab(c, "Sftp_Connections"));
         ClickAt(c, Visible<ListBoxItem>(c).First(i => i.Content is SftpConnectionProfile));
         ClickAt(c, Delete());
         Confirm(c);
@@ -107,13 +107,13 @@ public static class MobileChecks
         c.Pump(300);
         c.Shot("sftp-deleted");
         var after = Saved();
-        c.Check("SFTP 접속·계정 삭제", "새 항목은 못 누름, 묻고 취소하면 남음, 쓰는 계정은 까닭, 지우면 비밀번호도",
+        c.Check("SFTP 접속·계정 삭제", "새 항목은 못 누름, 묻고 취소하면 남음, 쓰는 계정은 까닭, 지우면 비밀번호도, 다 지우면 안내",
             $"잠김 {blocked}, 취소 {kept}, 쓰는 계정 {inUse}, '{question?.ReplaceLineEndings(" ")}' / '{accountQuestion}'",
             blocked && kept && inUse && question?.Contains(L.T("Mb_SftpDeleteConnectionGuests", 1)) == true
             && accountQuestion == L.T("Mb_SftpDeleteAccountSecret", old.Name, old.UserName)
             && after.SftpAccounts.Keys.Single() == web.Id && after.GuestFileConnections["pve:100"].SftpProfileId is null
             && AppServices.SecretStore.Get(old.CredentialTarget) is null && AppServices.SecretStore.Get(web.CredentialTarget) is not null
-            && !Delete().IsEffectivelyEnabled);
+            && HasText(c, "Files_NoSftpConnections"));
         await BackAsync(c);
     }
 

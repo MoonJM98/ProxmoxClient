@@ -249,12 +249,12 @@ public static partial class NodeChecks
 
         await HomeAsync(c, home);
         await OpenNodeAsAsync(c, "pve1", "GuestTab_Firewall", "Sys.Audit");
-        c.Check("로그 권한이 없는 사용자", "방화벽 로그 탭이 없음", string.Join(" · ", Visible<RadioButton>(c).Select(LabelOf)),
-            HasRadio(c, "GuestTab_Options") && !HasRadio(c, "DcFirewall_Log"));
+        c.Check("로그 권한이 없는 사용자", "방화벽 로그 탭이 없음", string.Join(" · ", SubTabNames(c)),
+            SubTabNames(c).Contains(L.T("GuestTab_Options")) && !SubTabNames(c).Contains(L.T("DcFirewall_Log")));
         await HomeAsync(c, home);
         await OpenNodeAsAsync(c, "pve1", "DcTab_Ceph", "Sys.Audit");
-        c.WaitFor(() => HasRadio(c, "CephTab_Osd"));
-        c.Check("Ceph 로그도", "탭이 없음", $"{HasRadio(c, "DcFirewall_Log")}", !HasRadio(c, "DcFirewall_Log"));
+        c.WaitFor(() => SubTabNames(c).Contains(L.T("CephTab_Osd")));
+        c.Check("Ceph 로그도", "탭이 없음", string.Join(" · ", SubTabNames(c)), !SubTabNames(c).Contains(L.T("DcFirewall_Log")));
         await HomeAsync(c, home);
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Network", "Sys.Audit");
         await HomeAsync(c, home);

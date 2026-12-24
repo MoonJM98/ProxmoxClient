@@ -382,13 +382,28 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     }
 }
 
-/// <summary>위쪽 칩 모양 하위 탭 — WPF SubTabsView 와 같은 생성자.</summary>
+/// <summary>밑줄 탭 한 줄.</summary>
+internal sealed class SubTabBar : ListBox
+{
+    public SubTabBar()
+    {
+        Classes.AddRange(["SubTabs", "body"]);
+    }
+
+    protected override Type StyleKeyOverride => typeof(ListBox);
+
+    /// <summary>고른 탭을 Ctrl 과 함께 누르면 선택이 풀린다 — 탭은 늘 하나가 골라져 있어야 한다.</summary>
+    public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs e) =>
+        container is not ListBoxItem { IsSelected: true } && base.UpdateSelectionFromEvent(container, e);
+}
+
+/// <summary>위쪽의 밑줄 하위 탭 — WPF SubTabsView 와 같은 생성자. 내용은 처음 고를 때 만든다.</summary>
 public sealed class SubTabsView : UserControl, IUnsavedChanges
 {
     private readonly Dictionary<int, Control> _built = [];
     private readonly IReadOnlyList<(string LabelKey, Func<Control> Create)> _tabs;
     private readonly ContentControl _body = new();
-    private readonly StackPanel _bar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 10, 12, 0) };
+    private readonly SubTabBar _bar = new();
 
     public SubTabsView(IReadOnlyList<SubTab> tabs)
         : this(tabs.Where(t => t.Requires is not { IsAvailable: false }).Select(t => (t.LabelKey, t.Create)).ToList())
@@ -398,42 +413,27 @@ public sealed class SubTabsView : UserControl, IUnsavedChanges
     public SubTabsView(IReadOnlyList<(string LabelKey, Func<Control> Create)> tabs)
     {
         _tabs = tabs;
-        var group = "sub" + Guid.NewGuid().ToString("N");
-        for (var i = 0; i < tabs.Count; i++)
+        // 글자로 넣는다 — ListBoxItem 을 넣으면 안 보이는 동안(다른 메뉴) 바꾼 선택이 다시 보일 때 옛 것으로 돌아간다
+        _bar.ItemsSource = tabs.Select(tab => L.T(tab.LabelKey)).ToList();
+        _bar.SelectionChanged += (_, _) =>
         {
-            var index = i;
-            var chip = new RadioButton { Content = L.T(tabs[i].LabelKey), GroupName = group, Classes = { "chip" } };
-            chip.IsCheckedChanged += (_, _) =>
-            {
-                if (chip.IsChecked != true) return;
-
-                chip.BringIntoView(); // 좁은 화면은 칩 줄이 옆으로 밀린다
-                _body.Content = Get(index);
-            };
-            _bar.Children.Add(chip);
-        }
-
-        Content = new DockPanel
-        {
-            Children =
-            {
-                Top(new ScrollViewer
-                {
-                    Classes = { "body" },
-                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                    Content = _bar
-                }),
-                _body
-            }
+            _body.Content = Get(_bar.SelectedIndex);
+            Changed?.Invoke();
         };
-        if (tabs.Count > 0) Open(tabs[0].LabelKey);
+        DockPanel.SetDock(_bar, Dock.Top);
+        Content = new DockPanel { Children = { _bar, _body } };
+        if (tabs.Count > 0) _bar.SelectedIndex = 0;
     }
 
-    /// <summary>하위 탭을 연다 — 칩을 누른 것과 같다.</summary>
+    /// <summary>다른 탭을 골랐다.</summary>
+    public event Action? Changed;
+
+    public int SelectedIndex => _bar.SelectedIndex;
+
+    /// <summary>하위 탭을 연다 — 탭을 누른 것과 같다.</summary>
     public void Open(string labelKey)
     {
-        ((RadioButton)_bar.Children[_tabs.TakeWhile(tab => tab.LabelKey != labelKey).Count()]).IsChecked = true;
+        _bar.SelectedIndex = _tabs.TakeWhile(tab => tab.LabelKey != labelKey).Count();
     }
 
     public bool HasUnsavedChanges => UnsavedChanges.Any(_built.Values);
@@ -443,12 +443,6 @@ public sealed class SubTabsView : UserControl, IUnsavedChanges
     public IReadOnlyList<Control> BuildAll()
     {
         return Enumerable.Range(0, _tabs.Count).Select(Get).ToList();
-    }
-
-    private static T Top<T>(T control) where T : Control
-    {
-        DockPanel.SetDock(control, Dock.Top);
-        return control;
     }
 
     private Control Get(int index)

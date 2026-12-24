@@ -1,6 +1,7 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -9,7 +10,6 @@ using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
 
@@ -29,19 +29,21 @@ internal sealed class SshKeySetupWindow : UserControl
         public override string ToString() => Label;
     }
 
+    private const int FormWidth = 680;
+
     private readonly TaskCompletionSource<SshKeySetupResult> _done =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationTokenSource _cancel = new();
     private readonly bool _certificateMode;
-    private readonly TabControl _tabs = new();
+    private readonly SubTabsView _tabs;
     private readonly SuggestBox _existingKey = new();
     private readonly TextBox _publicKey = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, [!HeightProperty] = TextScale.Size(85), FontFamily = Mono };
-    private readonly Button _copyPublicKey = new() { Content = null, IsEnabled = false };
-    private readonly Button _savePublicKey = new() { IsEnabled = false };
+    private readonly Button _copyPublicKey;
+    private readonly Button _savePublicKey;
     private readonly TextBlock _registrationDescription = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" } };
     private readonly StackPanel _registrationCommands = new();
     private readonly TextBox _commandBox = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, [!HeightProperty] = TextScale.Size(205), FontFamily = Mono };
-    private readonly Button _copyCommand = new() { IsEnabled = false };
+    private readonly Button _copyCommand;
     private readonly TextBlock _certificateDescription = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, IsVisible = false };
     private readonly ComboBox _keyType = new() { MinWidth = 200 };
     private readonly TextBox _newKeyPath = new();
@@ -68,7 +70,6 @@ internal sealed class SshKeySetupWindow : UserControl
     {
         _certificateMode = certificateMode;
         _passphrase = passphrase;
-        _generate = new Button { Content = Loc.T("SshSetup_Generate"), Classes = { "accent" } };
 
         _keyType.ItemsSource = new[]
         {
@@ -88,8 +89,24 @@ internal sealed class SshKeySetupWindow : UserControl
         _certificateDescription.Text = Loc.T("SshSetup_CertificateNote");
 
         _existingKey.TextChanged += InvalidatePublicKey;
-        Content = BuildLayout();
-        _tabs.SelectedIndex = _existingKey.Text.Length == 0 ? 1 : 0;
+
+        _copyPublicKey = IconButton("SshSetup_CopyPublicKey", "IconCopy");
+        _savePublicKey = IconButton("SshSetup_SavePublicKey", "IconSave");
+        _copyCommand = IconButton("SshSetup_CopyCommand", "IconCopy");
+        _generate = IconButton("SshSetup_Generate", "IconKey");
+        _generate.Classes.Add("accent");
+        _generate.IsDefault = true;
+        _generate.Click += async (_, _) => await GenerateAsync();
+        var close = IconButton("Sftp_Close", "IconX");
+        close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
+        _tabs = new SubTabsView([("SshSetup_RegistrationTab", RegistrationTab), ("SshSetup_GenerationTab", GenerationTab)]);
+        _tabs.Changed += OnTabChanged;
+        ClearPublicKey();
+        OnTabChanged();
+        if (_existingKey.Text.Length == 0) _tabs.Open("SshSetup_GenerationTab");
+        var footer = new FormFooter(_status, FormWidth, close, _generate);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        Content = new DockPanel { Children = { footer, _tabs } };
 
         Navigator.OnClosed(this, () =>
         {
@@ -116,44 +133,25 @@ internal sealed class SshKeySetupWindow : UserControl
 
     private SshKeySetupResult CurrentResult() => new(_generatedPath, _generatedPassphrase);
 
-    private Control BuildLayout()
+    private Button IconButton(string labelKey, string iconKey) => ActionBar.IconButton(Loc.T(labelKey), iconKey, this, keepLabel: true);
+
+    private void OnTabChanged()
     {
-        _tabs.Items.Add(new TabItem { Header = Loc.T("SshSetup_RegistrationTab"), Content = RegistrationTab() });
-        _tabs.Items.Add(new TabItem { Header = Loc.T("SshSetup_GenerationTab"), Content = GenerationTab() });
-
-        var close = new Button { Content = Loc.T("Sftp_Close"), Classes = { "DialogButton" }, MinWidth = 88, MinHeight = 40 };
-        close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
-        var footer = new DockPanel
-        {
-            Margin = new Thickness(20, 10),
-            Children = { close, _status }
-        };
-        DockPanel.SetDock(close, Dock.Right);
-        var border = new Border { Classes = { "DialogFooter" }, Child = footer };
-
-        var grid = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto") };
-        grid.Children.Add(new Border { Classes = { "body" }, Margin = new Thickness(16), Child = _tabs });
-        Grid.SetRow(border, 1);
-        grid.Children.Add(border);
-        return grid;
+        _status.Text = string.Empty;
+        _generate.IsVisible = _tabs.SelectedIndex == 1;
     }
 
     private Control RegistrationTab()
     {
-        _copyPublicKey.Content = Loc.T("SshSetup_CopyPublicKey");
-        IconAssist.SetIcon(_copyPublicKey, StorageFiles.Icon("IconCopy"));
         _copyPublicKey.Click += async (_, _) => await CopyAsync(_publicKey.Text);
-        _savePublicKey.Content = Loc.T("SshSetup_SavePublicKey");
         _savePublicKey.Click += async (_, _) => await SavePublicKeyAsync();
-        _copyCommand.Content = Loc.T("SshSetup_CopyCommand");
-        IconAssist.SetIcon(_copyCommand, StorageFiles.Icon("IconCopy"));
         _copyCommand.Click += async (_, _) =>
         {
             if (_pasteCommand.Length > 0) await CopyAsync(_pasteCommand);
         };
-        var readKey = new Button { Content = Loc.T("SshSetup_ReadPublicKey"), HorizontalAlignment = HorizontalAlignment.Left };
+        var readKey = IconButton("SshSetup_ReadPublicKey", "IconKey");
         readKey.Click += async (_, _) => await ReadPublicKeyAsync();
-        var docs = new Button { Content = Loc.T("SshSetup_OpenDocs"), HorizontalAlignment = HorizontalAlignment.Left };
+        var docs = IconButton("SshSetup_OpenDocs", "IconExternal");
         docs.Click += async (_, _) => await OpenDocsAsync();
 
         _registrationCommands.Children.Add(_commandBox);
@@ -165,28 +163,21 @@ internal sealed class SshKeySetupWindow : UserControl
         _registrationCommands.Children.Add(Subtle(Loc.T("SshSetup_PasteCommandHint"), 0, 0, 8));
         _registrationCommands.Children.Add(Subtle(Loc.T("SshSetup_RegistrationNote")));
 
-        var panel = new StackPanel { Margin = new Thickness(16), Spacing = 6 };
+        var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(Label(Loc.T("SshSetup_PrivateKey")));
-        var browseKey = new Button { Content = Loc.T("Sftp_Browse") };
+        var browseKey = IconButton("Sftp_Browse", "IconFolder");
         browseKey.Click += async (_, _) => await BrowseKeyAsync();
         panel.Children.Add(Row(browseKey, _existingKey));
         panel.Children.Add(Subtle(Loc.T("SshSetup_ExistingKeyHint"), 0, 0, 10));
         panel.Children.Add(readKey);
         panel.Children.Add(Label(Loc.T("SshSetup_PublicKey")));
         panel.Children.Add(_publicKey);
-        panel.Children.Add(new WrapPanel
-        {
-            Margin = new Thickness(0, 8, 0, 12),
-            Children =
-            {
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _copyPublicKey, _savePublicKey } }
-            }
-        });
+        panel.Children.Add(new WrapPanel { Margin = new Thickness(0, 2, 0, 8), Children = { _copyPublicKey, _savePublicKey } });
         panel.Children.Add(_registrationDescription);
         panel.Children.Add(_registrationCommands);
         panel.Children.Add(_certificateDescription);
         panel.Children.Add(docs);
-        return new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = panel };
+        return Page(panel);
     }
 
     private Control GenerationTab()
@@ -200,9 +191,8 @@ internal sealed class SshKeySetupWindow : UserControl
         _passphrasePanel.Children.Add(Label(Loc.T("SshSetup_ConfirmPassphrase")));
         _passphrasePanel.Children.Add(_confirmPassphrase);
         _passphrasePanel.Children.Add(Subtle(Loc.T("SshSetup_PassphraseHint"), 0, 0, 8));
-        _generate.Click += async (_, _) => await GenerateAsync();
 
-        var panel = new StackPanel { Margin = new Thickness(16), Spacing = 6 };
+        var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(Subtle(Loc.T("SshSetup_GenerationHint"), 0, 0, 12));
         panel.Children.Add(Label(Loc.T("SshSetup_KeyType")));
         panel.Children.Add(_keyType);
@@ -212,15 +202,19 @@ internal sealed class SshKeySetupWindow : UserControl
         panel.Children.Add(_ed25519Hint);
         panel.Children.Add(Label(Loc.T("SshSetup_Comment")));
         panel.Children.Add(_comment);
-        panel.Children.Add(new StackPanel { Margin = new Thickness(0, 12, 0, 0), Children = { _generate } });
-        _generate.HorizontalAlignment = HorizontalAlignment.Left;
         OnKeyTypeChanged();
-        return new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = panel };
+        return Page(panel);
     }
+
+    private static ScrollViewer Page(Control form) => new()
+    {
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        Content = new LeftColumn(form, FormWidth) { Classes = { "body" }, Margin = new Thickness(PlatformInfo.IsDesktop ? 20 : 12, 12) }
+    };
 
     private Button BrowseNewPathButton()
     {
-        var button = new Button { Content = Loc.T("Sftp_Browse") };
+        var button = IconButton("Sftp_Browse", "IconFolder");
         button.Click += async (_, _) => await ChooseNewPathAsync();
         return button;
     }
@@ -274,14 +268,14 @@ internal sealed class SshKeySetupWindow : UserControl
     {
         if (_busy) return;
         _busy = true;
-        _tabs.IsEnabled = false;
+        _tabs.IsEnabled = _generate.IsEnabled = false;
         _status.Show(Loc.T("SshSetup_Working"));
         try { await action(); }
         catch (OperationCanceledException) { if (!_closed) _status.Show(Loc.T("GuestFiles_Cancelled")); }
         catch (Exception ex) { if (!_closed) _status.Show(Loc.T(ex.Message), StatusLevel.Error); }
         finally
         {
-            _tabs.IsEnabled = true;
+            _tabs.IsEnabled = _generate.IsEnabled = true;
             _busy = false;
         }
     }
@@ -407,7 +401,7 @@ internal sealed class SshKeySetupWindow : UserControl
         SetPublicKey(key.PrivateKeyPath, key.PublicKey);
         _newPassphrase.Text = string.Empty;
         _confirmPassphrase.Text = string.Empty;
-        _tabs.SelectedIndex = 0;
+        _tabs.Open("SshSetup_RegistrationTab");
         _status.Show(Loc.T("SshSetup_Generated", key.PrivateKeyPath), StatusLevel.Good);
     });
 

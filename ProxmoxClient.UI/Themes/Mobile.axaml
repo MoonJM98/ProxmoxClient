@@ -28,6 +28,19 @@
     <Style Selector="MenuItem, ComboBoxItem">
         <Setter Property="MinHeight" Value="44" />
     </Style>
+    <!-- 밑줄 탭 — 한 줄을 옆으로 민다 -->
+    <Style Selector="ListBox.SubTabs">
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.SubTabs > ListBoxItem">
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="DataGridCell">
         <Setter Property="MinHeight" Value="{DynamicResource RowHeight}" />
     </Style>

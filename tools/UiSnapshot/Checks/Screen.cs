@@ -63,6 +63,11 @@ public static class Screen
         c.Pump(500);
     }
 
+    /// <summary>보이는 밑줄 하위 탭들 — 왼쪽부터.</summary>
+    public static IEnumerable<ListBoxItem> SubTabs(CheckContext c) => Visible<ListBoxItem>(c).Where(tab => tab.Parent is ListBox bar && bar.Classes.Contains("SubTabs"));
+
+    public static ListBoxItem SubTab(CheckContext c, string key) => SubTabs(c).First(tab => LabelOf(tab) == L.T(key));
+
     /// <summary>뒤로 — 화면이 넘어가는 동안 누르면 무시되므로 앞뒤로 기다린다.</summary>
     public static async Task BackAsync(CheckContext c)
     {
@@ -130,6 +135,31 @@ public static class Screen
         c.Window.MouseUp(at, MouseButton.Left);
         c.Pump(400);
     }
+
+    /// <summary>손가락으로 눌렀다 뗀다.</summary>
+    public static void Tap(CheckContext c, Control target)
+    {
+        var at = CenterOf(c, target);
+        var finger = c.Window.TouchBegin(at, RawInputModifiers.None);
+        c.Pump(50);
+        c.Window.TouchEnd(finger, at, RawInputModifiers.None);
+        c.Pump(400);
+    }
+
+    /// <summary>손가락으로 길게 누른다 — 누른 채 <paramref name="shake" /> 만큼 흔들렸다 뗀다.</summary>
+    public static void Hold(CheckContext c, Control target, Vector shake = default)
+    {
+        var at = CenterOf(c, target);
+        var finger = c.Window.TouchBegin(at, RawInputModifiers.None);
+        TablesChecks.RunTimers(c, 900);
+        if (shake != default) c.Window.TouchMove(finger, at + shake, RawInputModifiers.None);
+        c.Pump(100);
+        c.Window.TouchEnd(finger, at + shake, RawInputModifiers.None);
+        TablesChecks.RunTimers(c, 400);
+    }
+
+    public static Point CenterOf(CheckContext c, Control target) =>
+        target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), c.Window)!.Value;
 
     /// <summary>펼침 단추([더보기 ▾] 등)의 메뉴에서 고른다 — 메뉴는 다른 창이라 누르기 이벤트로 대신한다.</summary>
     public static void ClickMenu(CheckContext c, string menuKey, string itemKey)

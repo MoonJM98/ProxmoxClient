@@ -1,16 +1,20 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
 using static ProxmoxClient.Presentation.Files.SftpProfileRules;
@@ -19,7 +23,7 @@ namespace ProxmoxClient.UI.Views.Files;
 
 /// <summary>
 ///     SFTP 접속·계정 편집 — WPF SftpProfilesEditor 와 같은 두 탭(접속 · 계정)과 같은 칸·문구·저장 규칙.
-///     데스크톱은 WPF 와 같이 목록(왼쪽 230) + 입력(오른쪽), 휴대폰은 목록을 위에 두고 입력을 아래에 쌓는다.
+///     데스크톱은 WPF 와 같이 목록(왼쪽) + 입력(오른쪽), 휴대폰은 목록을 위에 두고 입력을 아래에 쌓는다. 저장·닫기는 스크롤 밖 아래에 있다.
 ///     키 파일은 데스크톱에서 그 경로를 그대로, 안드로이드에서는 앱 폴더로 복사해 둔 경로를 쓴다(<see cref="KeyFiles" />).
 /// </summary>
 internal sealed class SftpProfilesEditor : UserControl
@@ -31,10 +35,15 @@ internal sealed class SftpProfilesEditor : UserControl
 
     private sealed record SessionSecret(SftpAccountProfile Account, string Value);
 
+    private const int ListWidth = 250;
+    private const int FormWidth = 480;
+
     private readonly SftpProfileStore _store = new();
-    private readonly TabControl _tabs = new();
-    private readonly ListBox _connectionList = new();
-    private readonly ListBox _accountList = new();
+    private readonly SubTabsView _tabs;
+    private readonly ProfilePage _connections;
+    private readonly ProfilePage _accounts;
+    private readonly ListBox _connectionList = new() { ItemTemplate = Named<SftpConnectionProfile>(profile => $"{profile.Host}:{profile.Port}") };
+    private readonly ListBox _accountList = new() { ItemTemplate = Named<SftpAccountProfile>(account => account.UserName) };
     private readonly TextBox _connectionName = new();
     private readonly TextBox _hostBox = new();
     private readonly TextBox _portBox = new() { Text = "22" };
@@ -47,29 +56,28 @@ internal sealed class SftpProfilesEditor : UserControl
     private readonly TextBlock _defaultKeysHint = new() { Text = Loc.T("Sftp_DefaultKeysHint"), IsVisible = false, TextWrapping = TextWrapping.Wrap, Classes = { "subtle" } };
     private readonly StackPanel _privateKeyPanel = new();
     private readonly StackPanel _certificatePanel = new();
-    private readonly TextBlock _secretLabel = new() { Classes = { "label" } };
+    private readonly TextBlock _secretLabel = Label("Sftp_Password");
     private readonly TextBox _passwordBox = new() { PasswordChar = '•' };
     private readonly TextBlock _secretHint = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" } };
     private readonly CheckBox _rememberBox = new();
     private readonly TextBlock _passwordState = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
-    private readonly Button _forgetSecret = new();
-    private readonly Button _deleteConnection = new() { Content = Loc.T("Sftp_Delete"), Classes = { "danger" } };
-    private readonly Button _deleteAccount = new() { Content = Loc.T("Sftp_Delete"), Classes = { "danger" } };
-    private readonly Button _useConnection = new() { Classes = { "accent" } };
-    private readonly Button _keySetup = new();
+    private readonly Button _forgetSecret;
+    private readonly Button _save;
+    private readonly Button _useConnection;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<Guid, SessionSecret> _sessionSecrets = [];
     private readonly AuthenticationOption[] _authOptions;
+    private readonly bool _allowConnect;
     private ConsoleSettings _settings = new();
-    private Guid _connectionId;
+    private Guid _connectionId; // 새로 적는 것이면 아직 저장되지 않은 ID, 고른 것이 없으면 Empty
     private Guid _accountId;
     private bool _loading;
     private bool _busy;
 
     public SftpProfilesEditor(Guid? selectedProfileId, bool allowConnect)
     {
-        _connectionId = selectedProfileId ?? Guid.NewGuid();
-        _accountId = Guid.NewGuid();
+        _allowConnect = allowConnect;
+        _connectionId = selectedProfileId ?? Guid.Empty;
         _authOptions =
         [
             new AuthenticationOption(SftpAuthenticationMode.Password, Loc.T("Sftp_AuthPassword")),
@@ -81,29 +89,33 @@ internal sealed class SftpProfilesEditor : UserControl
         _authentication.ItemsSource = _authOptions;
         _authentication.SelectedIndex = 0;
 
-        _tabs.Items.Add(new TabItem { Header = Loc.T("Sftp_Connections"), Content = ConnectionsTab() });
-        _tabs.Items.Add(new TabItem { Header = Loc.T("Sftp_Accounts"), Content = AccountsTab() });
-        _tabs.SelectionChanged += (_, _) => UpdateUseButton();
-        _useConnection.Content = Loc.T("Sftp_UseForGuest");
-        _useConnection.IsVisible = allowConnect;
-        _useConnection.Click += async (_, _) => await UseConnectionAsync();
-        var close = new Button { Content = Loc.T("Sftp_Close"), Classes = { "DialogButton" }, MinWidth = 88, MinHeight = 40 };
-        close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
-
-        var footer = new StackPanel
+        _forgetSecret = ActionBar.IconButton(Loc.T("Sftp_ForgetPassword"), "IconTrash", this, keepLabel: true);
+        _connections = ConnectionsPage();
+        _accounts = AccountsPage();
+        _tabs = new SubTabsView([("Sftp_Connections", () => _connections), ("Sftp_Accounts", () => _accounts)]);
+        _tabs.Changed += () =>
         {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8,
-            Children = { _useConnection, close }
+            _status.Text = string.Empty;
+            UpdateButtons();
         };
-        var grid = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto,Auto") };
-        grid.Children.Add(new Border { Classes = { "body" }, Margin = new Thickness(PlatformInfo.IsTouch ? 8 : 16), Child = _tabs });
-        Grid.SetRow(_status, 1);
-        _status.Margin = new Thickness(20, 0, 20, 12);
-        grid.Children.Add(_status);
-        var border = new Border { Classes = { "DialogFooter" }, Child = new Panel { Children = { footer } } };
-        Grid.SetRow(border, 2);
-        grid.Children.Add(border);
-        Content = grid;
+
+        _save = ActionBar.IconButton(Loc.T("Sftp_SaveProfile"), "IconSave", this, keepLabel: true);
+        _save.Click += async (_, _) => await RunAsync(async () =>
+        {
+            if (_tabs.SelectedIndex == 0) await SaveConnectionAsync();
+            else await SaveAccountAsync();
+            _status.Show(Loc.T("Sftp_Saved"), StatusLevel.Good);
+        });
+        _useConnection = ActionBar.IconButton(Loc.T("Sftp_UseForGuest"), "IconLogIn", this, keepLabel: true);
+        _useConnection.IsDefault = true;
+        _useConnection.Classes.Add("accent");
+        _useConnection.Click += async (_, _) => await UseConnectionAsync();
+        var close = ActionBar.IconButton(Loc.T("Sftp_Close"), "IconX", this, keepLabel: true);
+        close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
+        var footer = new FormFooter(_status, ListWidth + FormWidth, close, _save, _useConnection);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        Content = new DockPanel { Children = { footer, _tabs } };
+        UpdateButtons();
 
         Loaded += OnFirstLoaded;
         Navigator.OnClosed(this, () =>
@@ -120,8 +132,8 @@ internal sealed class SftpProfilesEditor : UserControl
         await RunAsync(async () =>
         {
             await RefreshAsync();
-            if (!_settings.SftpConnections.ContainsKey(_connectionId) && _settings.SftpConnections.Count > 0)
-                _connectionId = _settings.SftpConnections.Values.First().Id;
+            if (!_settings.SftpConnections.ContainsKey(_connectionId)) _connectionId = FirstConnection;
+            _accountId = FirstAccount;
             FillConnection();
             FillAccount();
         });
@@ -139,26 +151,18 @@ internal sealed class SftpProfilesEditor : UserControl
 
     public SftpAccountProfile? SelectedAccount { get; private set; }
 
-    private Control ConnectionsTab()
+    private ProfilePage ConnectionsPage()
     {
-        var add = new Button { Content = Loc.T("Sftp_Add"), Margin = new Thickness(0, 0, 8, 0) };
-        add.Click += (_, _) => { _connectionId = Guid.NewGuid(); FillConnection(); };
-        _deleteConnection.Click += async (_, _) => await RunAsync(DeleteConnectionAsync);
         _connectionList.SelectionChanged += (_, _) =>
         {
             if (_loading || _connectionList.SelectedItem is not SftpConnectionProfile profile) return;
             _connectionId = profile.Id;
             FillConnection();
         };
-        var manage = new Button { Content = Loc.T("Sftp_ManageAccounts"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 16) };
-        manage.Click += (_, _) => ManageAccounts();
-        var save = new Button { Content = Loc.T("Sftp_SaveProfile"), HorizontalAlignment = HorizontalAlignment.Left };
-        save.Click += async (_, _) => await RunAsync(async () =>
-        {
-            await SaveConnectionAsync();
-            _status.Show(Loc.T("Sftp_Saved"), StatusLevel.Good);
-        });
+        _portBox.WidthOnPc(140).HorizontalAlignment = PlatformInfo.IsDesktop ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
         _accountChoice.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var manage = ActionBar.IconButton(Loc.T("Sftp_ManageAccounts"), "IconUsers", this, keepLabel: true);
+        manage.Click += (_, _) => ManageAccounts();
 
         var form = new StackPanel
         {
@@ -168,23 +172,14 @@ internal sealed class SftpProfilesEditor : UserControl
                 Label("Sftp_ProfileName"), _connectionName,
                 Label("Sftp_Host"), _hostBox,
                 Label("Sftp_Port"), _portBox,
-                Label("Sftp_Account"), _accountChoice,
-                manage, save
+                Label("Sftp_Account"), WithButton(_accountChoice, manage)
             }
         };
-        return Split(_connectionList, [add, _deleteConnection], form);
+        return new ProfilePage(_connectionList, form, "Files_NoSftpConnections", "IconServer", AddConnection, () => _ = RunAsync(DeleteConnectionAsync));
     }
 
-    private Control AccountsTab()
+    private ProfilePage AccountsPage()
     {
-        var add = new Button { Content = Loc.T("Sftp_Add"), Margin = new Thickness(0, 0, 8, 0) };
-        add.Click += (_, _) =>
-        {
-            _accountId = Guid.NewGuid();
-            _accountList.SelectedItem = null;
-            FillAccount();
-        };
-        _deleteAccount.Click += async (_, _) => await RunAsync(DeleteAccountAsync);
         _accountList.SelectionChanged += (_, _) =>
         {
             if (_loading || _accountList.SelectedItem is not SftpAccountProfile account) return;
@@ -194,20 +189,16 @@ internal sealed class SftpProfilesEditor : UserControl
 
         _authentication.HorizontalAlignment = HorizontalAlignment.Stretch;
         _authentication.SelectionChanged += (_, _) => OnAuthenticationChanged();
-        _keySetup.Content = Loc.T("Sftp_KeySetup");
-        _keySetup.HorizontalAlignment = HorizontalAlignment.Left;
-        _keySetup.Click += async (_, _) => await RunAsync(OpenKeySetupAsync);
+        var keySetup = ActionBar.IconButton(Loc.T("Sftp_KeySetup"), "IconKey", this, keepLabel: true);
+        keySetup.Margin = new Thickness(0, 4, 0, 0);
+        keySetup.Click += async (_, _) => await RunAsync(OpenKeySetupAsync);
 
         _privateKeyPanel.Children.Add(Label("Sftp_PrivateKeyPath"));
         _privateKeyPanel.Children.Add(PathRow(_privateKeyBox, false));
         _certificatePanel.Children.Add(Label("Sftp_CertificatePath"));
         _certificatePanel.Children.Add(PathRow(_certificateBox, true));
-        _certificatePanel.Children.Add(new TextBlock { Text = Loc.T("Sftp_CertificateHint"), TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, Margin = new Thickness(0, 0, 0, 10) });
-        _privateKeyPanel.IsVisible = false;
-        _certificatePanel.IsVisible = false;
+        _certificatePanel.Children.Add(new TextBlock { Text = Loc.T("Sftp_CertificateHint"), TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, Margin = new Thickness(0, 4, 0, 10) });
 
-        _rememberBox.Content = Loc.T("Sftp_Remember");
-        _forgetSecret.Content = Loc.T("Sftp_ForgetPassword");
         _forgetSecret.Click += async (_, _) => await RunAsync(async () =>
         {
             await _store.ForgetPasswordAsync(_accountId);
@@ -215,8 +206,6 @@ internal sealed class SftpProfilesEditor : UserControl
             await RefreshAsync();
             FillAccount();
         });
-        var save = new Button { Content = Loc.T("Sftp_SaveProfile"), Margin = new Thickness(0, 0, 8, 0) };
-        save.Click += async (_, _) => await RunAsync(SaveAccountAsync);
 
         var form = new StackPanel
         {
@@ -226,64 +215,57 @@ internal sealed class SftpProfilesEditor : UserControl
                 Label("Sftp_ProfileName"), _accountName,
                 Label("Sftp_User"), _userBox,
                 Label("Sftp_Authentication"), _authentication,
-                _keySetup,
+                keySetup,
                 _privateKeyPanel, _certificatePanel, _defaultKeysHint,
                 _secretLabel, _passwordBox,
                 _secretHint,
                 _rememberBox,
                 _passwordState,
-                new WrapPanel { Children = { save, _forgetSecret } }
+                _forgetSecret
             }
         };
-        return Split(_accountList, [add, _deleteAccount], form);
+        return new ProfilePage(_accountList, form, "Files_NoSftpAccounts", "IconUsers", AddAccount, () => _ = RunAsync(DeleteAccountAsync));
     }
 
-    /// <summary>목록 + 단추 + 입력 칸 — 데스크톱은 나란히(WPF 와 같이), 휴대폰은 위아래로.</summary>
-    private static Control Split(ListBox list, IReadOnlyList<Button> buttons, Control form)
+    /// <summary>목록의 줄 — 이름과 그 아래 흐린 글.</summary>
+    private static FuncDataTemplate<T> Named<T>(Func<T, string> about) => new((item, _) => item is null ? null : new StackPanel
     {
-        var bar = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var button in buttons) bar.Children.Add(button);
-        if (PlatformInfo.IsDesktop)
-        {
-            var left = new DockPanel();
-            DockPanel.SetDock(bar, Dock.Bottom);
-            left.Children.Add(bar);
-            left.Children.Add(list);
-            var side = new ColumnDefinition(2, GridUnitType.Star); // 좁으면 목록도 함께 줄어 입력 칸이 남게
-            var grid = new Grid { ColumnDefinitions = { side, new ColumnDefinition(20, GridUnitType.Pixel), new ColumnDefinition(3, GridUnitType.Star) }, Margin = new Thickness(10) };
-            TextScale.Watch(grid, _ => side.MaxWidth = TextScale.Of(230));
-            grid.Children.Add(left);
-            var fields = new LeftColumn(form, 480);
-            Grid.SetColumn(fields, 2);
-            grid.Children.Add(fields);
-            return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        }
-
-        list.MaxHeight = 170;
-        list.Classes.Add("cards");
-        return new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Margin = new Thickness(4), Spacing = 6, Children = { list, bar, form } }
-        };
-    }
+        Margin = new Thickness(0, 2), Spacing = 2,
+        Children = { new TextBlock { Text = $"{item}", FontWeight = FontWeight.SemiBold }, new TextBlock { Text = about(item), Classes = { "subtle" } } }
+    });
 
     private static TextBlock Label(string key) => new() { Text = Loc.T(key), Classes = { "label" }, Margin = new Thickness(2, 6, 0, 4) };
 
-    private Control PathRow(TextBox box, bool certificate)
+    private static DockPanel WithButton(Control input, Button button)
     {
-        var browse = new Button { Content = Loc.T("Sftp_Browse"), Margin = new Thickness(8, 0, 0, 0) };
-        DockPanel.SetDock(browse, Dock.Right);
-        browse.Click += async (_, _) => await BrowsePathAsync(box, certificate);
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        row.Children.Add(browse);
-        row.Children.Add(box);
-        return row;
+        button.Margin = new Thickness(8, 0, 0, 0);
+        input.VerticalAlignment = VerticalAlignment.Stretch; // 휴대폰은 단추가 칸보다 높다
+        DockPanel.SetDock(button, Dock.Right);
+        return new DockPanel { Children = { button, input } };
     }
 
-    private void UpdateUseButton()
+    private DockPanel PathRow(TextBox box, bool certificate)
     {
-        _useConnection.IsEnabled = _tabs.SelectedIndex == 0 && !_busy;
+        var browse = ActionBar.IconButton(Loc.T("Sftp_Browse"), "IconFolder", this, keepLabel: true);
+        browse.Click += async (_, _) => await BrowsePathAsync(box, certificate);
+        return WithButton(box, browse);
+    }
+
+    private void UpdateButtons()
+    {
+        var connections = _tabs.SelectedIndex == 0;
+        _useConnection.IsVisible = _allowConnect && connections;
+        _save.IsDefault = !_useConnection.IsVisible;
+        _save.Classes.Set("accent", _save.IsDefault);
+        _save.IsEnabled = _useConnection.IsEnabled = !_busy && (connections ? _connections : _accounts).IsEditing;
+    }
+
+    /// <summary>설정 화면은 탭 내용을 스크롤 안에 둔다 — 그 보이는 높이에 맞춰야 아래의 단추가 늘 보인다.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (this.FindAncestorOfType<ScrollViewer>() is { } outer)
+            Bind(HeightProperty, outer.GetObservable(ScrollViewer.ViewportProperty, viewport => viewport.Height));
     }
 
     private async Task RunAsync(Func<Task> action)
@@ -291,7 +273,7 @@ internal sealed class SftpProfilesEditor : UserControl
         if (_busy) return;
         _busy = true;
         _tabs.IsEnabled = false;
-        UpdateUseButton();
+        UpdateButtons();
         _status.Text = string.Empty;
         try { await action(); }
         catch (Exception ex) { _status.Show(Loc.T(ex.Message), StatusLevel.Error); }
@@ -299,10 +281,33 @@ internal sealed class SftpProfilesEditor : UserControl
         {
             _tabs.IsEnabled = true;
             _busy = false;
-            UpdateUseButton();
-            // 휴대폰은 상태 줄이 화면 아래로 밀려 있을 수 있다
-            if (_status.Text is { Length: > 0 }) Dispatcher.UIThread.Post(_status.BringIntoView, DispatcherPriority.Background);
+            UpdateButtons();
         }
+    }
+
+    private Guid FirstConnection => (_connectionList.Items.FirstOrDefault() as SftpConnectionProfile)?.Id ?? Guid.Empty;
+
+    private Guid FirstAccount => (_accountList.Items.FirstOrDefault() as SftpAccountProfile)?.Id ?? Guid.Empty;
+
+    private void AddConnection()
+    {
+        _connectionId = Guid.NewGuid();
+        FillConnection();
+        if (_settings.SftpAccounts.Count == 1) _accountChoice.SelectedItem = _settings.SftpAccounts.Values.Single();
+        FocusFirst(_connectionName);
+    }
+
+    private void AddAccount()
+    {
+        _accountId = Guid.NewGuid();
+        FillAccount();
+        FocusFirst(_accountName);
+    }
+
+    /// <summary>바로 적을 수 있게 첫 칸으로 — 손가락 화면은 키보드가 저절로 올라오므로 두지 않는다.</summary>
+    private static void FocusFirst(TextBox box)
+    {
+        if (!PlatformInfo.IsTouch) Dispatcher.UIThread.Post(() => box.Focus()); // 숨어 있던 칸은 배치된 뒤에야 초점을 받는다
     }
 
     private async Task RefreshAsync()
@@ -337,7 +342,9 @@ internal sealed class SftpProfilesEditor : UserControl
             _connectionList.SelectedItem = settings.SftpConnections.GetValueOrDefault(_connectionId);
         }
         finally { _loading = false; }
-        _deleteConnection.IsEnabled = settings.SftpConnections.ContainsKey(_connectionId);
+        _connections.Show(editing: _connectionId != Guid.Empty, saved: settings.SftpConnections.ContainsKey(_connectionId));
+        _status.Text = string.Empty;
+        UpdateButtons();
     }
 
     private void FillAccount()
@@ -346,6 +353,7 @@ internal sealed class SftpProfilesEditor : UserControl
         _loading = true;
         try
         {
+            _accountList.SelectedItem = _settings.SftpAccounts.GetValueOrDefault(_accountId);
             _accountName.Text = account.Name;
             _userBox.Text = account.UserName;
             SelectAuthentication(account.AuthenticationMode);
@@ -356,7 +364,9 @@ internal sealed class SftpProfilesEditor : UserControl
             UpdateAuthenticationControls(account);
         }
         finally { _loading = false; }
-        _deleteAccount.IsEnabled = _settings.SftpAccounts.ContainsKey(_accountId);
+        _accounts.Show(editing: _accountId != Guid.Empty, saved: _settings.SftpAccounts.ContainsKey(_accountId));
+        _status.Text = string.Empty;
+        UpdateButtons();
     }
 
     private async Task DeleteConnectionAsync()
@@ -368,8 +378,8 @@ internal sealed class SftpProfilesEditor : UserControl
         if (!await ConfirmDeleteAsync(text)) return;
 
         await _store.DeleteConnectionAsync(profile.Id);
-        _connectionId = Guid.NewGuid();
         await RefreshAsync();
+        _connectionId = FirstConnection;
         FillConnection();
     }
 
@@ -385,8 +395,8 @@ internal sealed class SftpProfilesEditor : UserControl
 
         await _store.DeleteAccountAsync(account.Id);
         _sessionSecrets.Remove(account.Id);
-        _accountId = Guid.NewGuid();
         await RefreshAsync();
+        _accountId = FirstAccount;
         FillAccount();
     }
 
@@ -415,12 +425,13 @@ internal sealed class SftpProfilesEditor : UserControl
         _secretHint.Text = Loc.T(usesKey ? "Sftp_PassphraseHint" : "Sftp_AccountPasswordHint");
         _rememberBox.Content = Loc.T(usesKey ? "Sftp_RememberPassphrase" : "Sftp_Remember");
         _forgetSecret.Content = Loc.T(usesKey ? "Sftp_ForgetPassphrase" : "Sftp_ForgetPassword");
+        ToolTip.SetTip(_forgetSecret, _forgetSecret.Content);
         var stored = account ?? _settings.SftpAccounts.GetValueOrDefault(_accountId);
         var saved = stored is not null && stored.AuthenticationMode == mode && GuestSecrets.Read(stored.SecretTarget) is not null;
         _passwordState.Text = Loc.T(usesKey
             ? saved ? "Sftp_HasSavedPassphrase" : "Sftp_NoSavedPassphrase"
             : saved ? "Sftp_HasSavedPassword" : "Sftp_NoSavedPassword");
-        _forgetSecret.IsEnabled = saved;
+        _forgetSecret.IsVisible = saved;
     }
 
     private void OnAuthenticationChanged()
@@ -435,13 +446,16 @@ internal sealed class SftpProfilesEditor : UserControl
 
     private void ManageAccounts()
     {
+        _tabs.Open("Sftp_Accounts");
         if (_accountChoice.SelectedItem is SftpAccountProfile account)
         {
             _accountId = account.Id;
-            _accountList.SelectedItem = account;
             FillAccount();
         }
-        _tabs.SelectedIndex = 1;
+        else if (!_accounts.IsEditing)
+        {
+            AddAccount();
+        }
     }
 
     private async Task BrowsePathAsync(TextBox target, bool certificate)
@@ -537,17 +551,10 @@ internal sealed class SftpProfilesEditor : UserControl
         }
         FillAccount();
         _accountChoice.SelectedItem ??= _settings.SftpAccounts.GetValueOrDefault(account.Id);
-        _status.Show(Loc.T("Sftp_Saved"), StatusLevel.Good);
     }
 
     private async Task UseConnectionAsync()
     {
-        if (_tabs.SelectedIndex != 0)
-        {
-            _tabs.SelectedIndex = 0;
-            return;
-        }
-
         await RunAsync(async () =>
         {
             await SaveConnectionAsync();
@@ -558,5 +565,64 @@ internal sealed class SftpProfilesEditor : UserControl
                 ? secret.Value : null;
             ConnectionSelected?.Invoke(this, EventArgs.Empty);
         });
+    }
+
+    /// <summary>탭 하나 — 저장한 것의 목록과 고른 것의 입력 칸. 저장한 것이 없으면 그 대신 안내와 [추가]를 보인다.</summary>
+    private sealed class ProfilePage : Panel
+    {
+        private readonly Control _editor;
+        private readonly EmptyNote _note;
+        private readonly Button _delete;
+
+        public ProfilePage(ListBox list, Control form, string emptyKey, string iconKey, Action add, Action delete)
+        {
+            var addButton = ActionBar.IconButton(Loc.T("Sftp_Add"), "IconPlus", this);
+            addButton.Click += (_, _) => add();
+            _delete = ActionBar.IconButton(Loc.T("Sftp_Delete"), "IconTrash", this, keepLabel: true);
+            ActionBar.MarkDanger(_delete, apart: true);
+            _delete.Click += (_, _) => delete();
+            var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 4), Children = { addButton, _delete } };
+
+            Control content;
+            if (PlatformInfo.IsDesktop)
+            {
+                DockPanel.SetDock(buttons, Dock.Top);
+                var side = new ColumnDefinition(2, GridUnitType.Star); // 좁으면 목록도 함께 줄어 입력 칸이 남게
+                var fields = new LeftColumn(form, FormWidth);
+                Grid.SetColumn(fields, 1);
+                var grid = new Grid
+                {
+                    Margin = new Thickness(20, 12),
+                    ColumnDefinitions = { side, new ColumnDefinition(3, GridUnitType.Star) },
+                    Children = { new DockPanel { Margin = new Thickness(0, 0, 20, 0), Children = { buttons, list } }, fields }
+                };
+                TextScale.Watch(grid, _ => side.MaxWidth = TextScale.Of(ListWidth));
+                content = grid;
+            }
+            else
+            {
+                list.MaxHeight = 170;
+                list.Classes.Add("cards");
+                content = new StackPanel { Classes = { "body" }, Margin = new Thickness(12), Spacing = 6, Children = { buttons, list, form } };
+            }
+
+            _editor = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = content, IsVisible = false };
+            _note = new EmptyNote
+            {
+                Icon = StorageFiles.Icon(iconKey), Text = Loc.T(emptyKey), ButtonText = Loc.T("Sftp_Add"), Command = new RelayCommand(add), IsVisible = false
+            };
+            Children.AddRange([_editor, new LeftColumn(_note, ListWidth + FormWidth)]);
+        }
+
+        public bool IsEditing => _editor.IsVisible;
+
+        /// <param name="editing">고르거나 새로 적는 것이 있다.</param>
+        /// <param name="saved">이미 저장한 것이다 — 지울 수 있다.</param>
+        public void Show(bool editing, bool saved)
+        {
+            _editor.IsVisible = editing;
+            _note.IsVisible = !editing;
+            _delete.IsEnabled = saved;
+        }
     }
 }

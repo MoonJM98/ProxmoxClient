@@ -225,7 +225,7 @@ public static class Node2Checks
         var copied = await Copied(c);
         c.Check("목록 복사", "패키지마다 지금 → 새 버전", copied.Replace("\n", " / "),
             copied == $"pve-manager 9.0.10 → 9.0.11\nqemu-server 9.0.2 → 9.0.3\nlibc6 2.41-1 → 2.41-2\nproxmox-kernel-6.17.4-1-pve-signed {L.T("Nh_NewPackage", "6.17.4-1")}");
-        c.Check("9.0 서버", "이력과 모든 변경 기록이 없다", string.Join(" · ", Chips(c)), !Chips(c).Contains(L.T("Nd_AptHistory")) && !Offers(c, "Nd_AllChangelogs"));
+        c.Check("9.0 서버", "이력과 모든 변경 기록이 없다", string.Join(" · ", SubTabNames(c)), !SubTabNames(c).Contains(L.T("Nd_AptHistory")) && !Offers(c, "Nd_AllChangelogs"));
         await BackAsync(c);
 
         await SetVersionAsync(c, "9.3.1");
@@ -249,7 +249,7 @@ public static class Node2Checks
             && Visible<LogLine>(c).Any(line => line.Text == log[0]));
         await BackAsync(c);
 
-        ClickAt(c, Visible<RadioButton>(c).First(r => LabelOf(r) == L.T("Nd_AptHistory")));
+        ClickAt(c, SubTab(c, "Nd_AptHistory"));
         c.WaitFor(() => Shows(c, "dist-upgrade"));
         c.Pump(300);
         c.Shot("history");
@@ -302,7 +302,7 @@ public static class Node2Checks
 
         // 로그를 볼 권한이 없으면 화면 출력을 볼 수 없다
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Updates", "Sys.Audit");
-        ClickAt(c, Visible<RadioButton>(c).First(r => LabelOf(r) == L.T("Nd_AptHistory")));
+        ClickAt(c, SubTab(c, "Nd_AptHistory"));
         c.WaitFor(() => Shows(c, "nut-client"));
         OpenRow(c, TextBlocks(c).Last(t => t.Text?.Contains("apt purge") == true).Text!);
         c.WaitFor(() => Offers(c, "NodeApt_Changelog"));

@@ -156,6 +156,7 @@ public partial class GuestFilesPanel
         var sorted = entries.Where(e => _showHidden || !e.IsHidden).Order(DefaultOrder).ToList();
         if (directory != _current || !ReferenceEquals(_grid.ItemsSource, _rows) || !TryMerge(sorted))
         {
+            _cardMenu?.Hide(); // 메뉴가 가리키던 줄이 없어진다 — 되돌아간 폴더의 같은 이름을 지우지 않게
             _rows = new ObservableCollection<GuestFileRow>(sorted.Select(e => new GuestFileRow(e)));
             _grid.ItemsSource = _rows;
             _cards.ItemsSource = _rows;
@@ -195,6 +196,8 @@ public partial class GuestFilesPanel
         var changes = _rows.Count(r => !fresh.TryGetValue(r.Entry.Name, out var e) || e != r.Entry)
                       + fresh.Keys.Count(n => !known.Contains(n));
         if (changes == 0) return true;
+
+        _cardMenu?.Hide(); // 줄이 밀려 메뉴를 연 카드가 다른 파일의 것이 될 수 있다
         if (changes > MaxMergeChanges) return false;
 
         var selected = SelectedRows.Select(r => r.Entry.Name).ToHashSet(StringComparer.Ordinal);

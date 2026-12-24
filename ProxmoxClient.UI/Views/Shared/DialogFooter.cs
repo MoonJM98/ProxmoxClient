@@ -15,7 +15,12 @@ namespace ProxmoxClient.UI.Views.Shared;
 public sealed class DialogFooter : Border
 {
     /// <summary>화면에 붙은 것들 — 남는 알림이 이 위로 비킨다.</summary>
-    private static readonly List<DialogFooter> Attached = [];
+    private static readonly List<Control> Attached = [];
+
+    public DialogFooter()
+    {
+        Track(this);
+    }
 
     public Button? Primary { get; set; }
 
@@ -38,6 +43,13 @@ public sealed class DialogFooter : Border
     public bool Centered { get; set; }
 
     protected override Type StyleKeyOverride => typeof(Border);
+
+    /// <summary>남는 알림이 이 줄 위로 비키게 한다.</summary>
+    internal static void Track(Control footer)
+    {
+        footer.AttachedToVisualTree += (_, _) => Attached.Add(footer);
+        footer.DetachedFromVisualTree += (_, _) => Attached.Remove(footer);
+    }
 
     /// <summary><paramref name="layer" /> 뒤의 화면에서 확인 줄이 차지한 높이(아래 끝부터). 없으면 0.</summary>
     internal static double HeightUnder(Visual layer)
@@ -100,17 +112,5 @@ public sealed class DialogFooter : Border
             DockPanel.SetDock(control, dock);
             row.Children.Add(control);
         }
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        Attached.Add(this);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        Attached.Remove(this);
-        base.OnDetachedFromVisualTree(e);
     }
 }

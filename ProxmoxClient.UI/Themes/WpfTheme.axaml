@@ -295,11 +295,15 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="16,8" />
     </Style>
-    <!-- 밑줄 탭(WPF SubTabItem) -->
+    <!-- 밑줄 탭(WPF SubTabItem) — 넘치면 다음 줄로 -->
     <Style Selector="ListBox.SubTabs">
+        <Setter Property="Margin" Value="20,10,20,0" />
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
+                <WrapPanel />
             </ItemsPanelTemplate>
         </Setter>
     </Style>

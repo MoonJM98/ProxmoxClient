@@ -119,7 +119,7 @@ public static class TablesChecks
         {
             OpenTab(c, tab);
             c.WaitFor(() => Find<SubTabsView>(c) is not null);
-            Click(c, Find<RadioButton>(c, chip => chip.Content as string == L.T(subTab))!);
+            Click(c, Screen.SubTab(c, subTab));
             c.WaitFor(() => Find<LogView>(c)?.Text.Contains(newest) == true);
             c.Pump(300);
             c.Shot("log-" + tab);

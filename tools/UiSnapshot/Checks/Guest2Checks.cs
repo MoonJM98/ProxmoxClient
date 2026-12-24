@@ -373,20 +373,25 @@ public static class Guest2Checks
         await OpenAsync(c, 100, "files");
         Confirm(c); // 에이전트로 읽기를 허락
         c.WaitFor(() => Shows(c, "etc"));
-        SelectRow(c, "etc");
-        Control list = c.Desktop ? Visible<DataGrid>(c).Single() : Visible<ListBox>(c).Single(l => l.Classes.Contains("cards"));
-        var menu = (MenuFlyout)list.ContextFlyout!;
-        list.RaiseEvent(new ContextRequestedEventArgs()); // 오른쪽 클릭·길게 누름
-        c.WaitFor(() => menu.IsOpen);
-        c.Pump(300);
+        var row = TextBlocks(c).First(t => t.Text == "etc");
+        if (PlatformInfo.IsTouch)
+        {
+            Hold(c, row);
+        }
+        else
+        {
+            c.Window.MouseDown(CenterOf(c, row), MouseButton.Right);
+            c.Window.MouseUp(CenterOf(c, row), MouseButton.Right);
+            c.Pump(400);
+        }
+
         c.Shot("files-menu");
-        var items = menu.Items.OfType<MenuItem>().ToList();
+        var items = c.Window.GetVisualDescendants().OfType<MenuItem>().Where(i => i.IsEffectivelyVisible).ToList();
         var shown = string.Join(" · ", items.Select(i => $"{i.Header}{(i.InputGesture is { } keys ? $" [{keys}]" : "")}"));
         c.Check("파일 메뉴", "이름에는 단축키가 없고, 휴대폰·태블릿에는 옆에도 없음", shown,
             !shown.Contains("(F2)") && !shown.Contains("(Delete)") && items.Any(i => i.InputGesture is not null) == !PlatformInfo.IsTouch);
 
-        menu.Hide();
-        items.First(i => i.Header as string == L.T("GuestFiles_Rename")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ClickAt(c, items.First(i => i.Header as string == L.T("GuestFiles_Rename")));
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
         c.Pump(300);
         c.Shot("files-rename");

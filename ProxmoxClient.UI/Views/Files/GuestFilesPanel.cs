@@ -39,8 +39,8 @@ public partial class GuestFilesPanel : UserControl
     private CachedGuestFileSystem? _files;
     private Func<CancellationToken, Task<IGuestFileSystem>>? _open;
     private Task? _opening;
-    private bool _readsApproved;
-    private bool _reapplyingSort; // 정렬을 다시 거는 동안의 Sorting 알림은 기억하지 않는다 // 에이전트 명령으로 읽는 것을 이 화면을 열 때 허락받았다(읽기는 쓰기 확인이 아니다)
+    private bool _readsApproved; // 에이전트 명령으로 읽는 것을 이 화면을 열 때 허락받았다(읽기는 쓰기 확인이 아니다)
+    private bool _reapplyingSort; // 정렬을 다시 거는 동안의 Sorting 알림은 기억하지 않는다
 
     private readonly Button _method; // 연결 방식 — 메뉴는 GuestFilesWindow 가 채운다
     private readonly Button _upButton = new();
@@ -60,7 +60,6 @@ public partial class GuestFilesPanel : UserControl
     private readonly TextBox _pathBox = new() { BorderThickness = new Thickness(0), IsVisible = false };
     private readonly Border _addressBar = new();
     private readonly DataGrid _grid = new();
-    private readonly ListBox _cards = new();
     private readonly Grid _body = new();
     private readonly ProgressBar _progress = new() { Maximum = 1, Width = 160, Height = 6, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.Wrap };
@@ -226,11 +225,11 @@ public partial class GuestFilesPanel : UserControl
                 break;
             case Key.Delete when modifiers == KeyModifiers.None && ready:
                 e.Handled = true;
-                await DeleteSelectedAsync();
+                await DeleteAsync(SelectedRows);
                 break;
             case Key.F2 when ready:
                 e.Handled = true;
-                await RenameSelectedAsync();
+                await RenameAsync(SelectedRow);
                 break;
             case Key.F5:
                 e.Handled = true;
@@ -238,7 +237,7 @@ public partial class GuestFilesPanel : UserControl
                 break;
             case Key.C when modifiers == (KeyModifiers.Control | KeyModifiers.Shift):
                 e.Handled = true;
-                await CopyPathAsync();
+                await CopyPathAsync(SelectedRows);
                 break;
         }
     }
@@ -315,8 +314,8 @@ public partial class GuestFilesPanel : UserControl
 
     private void SetButtons(bool enabled)
     {
-        foreach (var button in new[] { _upButton, _uploadButton, _downloadButton, _newFolderButton, _renameButton, _deleteButton })
-            button.IsEnabled = enabled;
+        _upButton.IsEnabled = _uploadButton.IsEnabled = _newFolderButton.IsEnabled = enabled;
+        UpdateButtons(); // 고른 것으로 하는 일은 고른 것이 있어야 켠다
         // 연결하지 못했어도 다시 해 보고 방식을 바꿀 수 있게 둔다
         _refreshButton.IsEnabled = enabled || _busy is null;
         _method.IsEnabled = enabled || _files is null;
@@ -352,17 +351,20 @@ public partial class GuestFilesPanel : UserControl
     private static string TipOf(string labelKey, string shortcut) =>
         PlatformInfo.IsTouch ? Loc.T(labelKey) : $"{Loc.T(labelKey)} ({shortcut})";
 
+    private static void Tool(Button button, string iconKey, string name, Func<Task> run)
+    {
+        IconAssist.SetIcon(button, Icon(iconKey));
+        ToolTip.SetTip(button, name);
+        CompactButton.Apply(button, name); // 휴대폰은 길게 누르면 이름을 알린다
+        button.Click += async (_, _) => await run();
+    }
+
     private void BuildControls()
     {
+        Tool(_upButton, "IconArrowUp", TipOf("GuestFiles_Up", "Backspace"), () => _files is { } files ? NavigateAsync(files.Parent(_current)) : Task.CompletedTask);
         _upButton.Margin = new Thickness(0);
-        IconAssist.SetIcon(_upButton, Icon("IconArrowUp"));
-        ToolTip.SetTip(_upButton, TipOf("GuestFiles_Up", "Backspace"));
-        _upButton.Click += async (_, _) => { if (_files is not null) await NavigateAsync(_files.Parent(_current)); };
-
-        IconAssist.SetIcon(_refreshButton, Icon("IconRefresh"));
-        ToolTip.SetTip(_refreshButton, Loc.T("GuestFiles_Refresh"));
+        Tool(_refreshButton, "IconRefresh", Loc.T("GuestFiles_Refresh"), RefreshAsync);
         _refreshButton.Margin = new Thickness(4, 0, 0, 0);
-        _refreshButton.Click += async (_, _) => await RefreshAsync();
 
         _hiddenButton.Content = new Avalonia.Controls.Shapes.Path
         {
@@ -373,31 +375,17 @@ public partial class GuestFilesPanel : UserControl
         ToolTip.SetTip(_hiddenButton, Loc.T("GuestFiles_ShowHidden"));
         _hiddenButton.IsCheckedChanged += (_, _) => OnToggleHidden();
 
-        _uploadButton.Margin = new Thickness(PlatformInfo.IsDesktop ? 6 : 0, 0, 0, 0);
-        IconAssist.SetIcon(_uploadButton, Icon("IconUpload"));
-        ToolTip.SetTip(_uploadButton, Loc.T("GuestFiles_Upload"));
-        _uploadButton.Click += async (_, _) => await UploadPickedAsync();
-
+        Tool(_uploadButton, "IconUpload", Loc.T("GuestFiles_Upload"), UploadPickedAsync);
+        _uploadButton.Margin = new Thickness(6, 0, 0, 0);
+        Tool(_downloadButton, "IconDownload", Loc.T("GuestFiles_Download"), () => DownloadAsync(SelectedRows));
         _downloadButton.Margin = new Thickness(4, 0, 0, 0);
-        IconAssist.SetIcon(_downloadButton, Icon("IconDownload"));
-        ToolTip.SetTip(_downloadButton, Loc.T("GuestFiles_Download"));
-        _downloadButton.Click += async (_, _) => await DownloadSelectedAsync();
-
+        Tool(_newFolderButton, "IconFolderPlus", Loc.T("GuestFiles_NewFolder"), NewFolderAsync);
         _newFolderButton.Margin = new Thickness(4, 0, 0, 0);
-        IconAssist.SetIcon(_newFolderButton, Icon("IconFolderPlus"));
-        ToolTip.SetTip(_newFolderButton, Loc.T("GuestFiles_NewFolder"));
-        _newFolderButton.Click += async (_, _) => await NewFolderAsync();
-
+        Tool(_renameButton, "IconPencil", TipOf("GuestFiles_Rename", "F2"), () => RenameAsync(SelectedRow));
         _renameButton.Margin = new Thickness(4, 0, 0, 0);
-        IconAssist.SetIcon(_renameButton, Icon("IconPencil"));
-        ToolTip.SetTip(_renameButton, TipOf("GuestFiles_Rename", "F2"));
-        _renameButton.Click += async (_, _) => await RenameSelectedAsync();
-
-        _deleteButton.Margin = new Thickness(4, 0, 0, 0);
-        IconAssist.SetIcon(_deleteButton, Icon("IconTrash"));
+        Tool(_deleteButton, "IconTrash", TipOf("GuestFiles_Delete", "Delete"), () => DeleteAsync(SelectedRows));
         IconAssist.SetBrush(_deleteButton, Brush("BrushErr"));
-        ToolTip.SetTip(_deleteButton, TipOf("GuestFiles_Delete", "Delete"));
-        _deleteButton.Click += async (_, _) => await DeleteSelectedAsync();
+        _deleteButton.Margin = new Thickness(4, 0, 0, 0);
 
         IconAssist.SetIcon(_cancelButton, Icon("IconX"));
         ToolTip.SetTip(_cancelButton, Loc.T("AppSettingsWindow_13"));
@@ -434,6 +422,7 @@ public partial class GuestFilesPanel : UserControl
         _grid[!FontSizeProperty] = TextScale.Font(13);
         _grid[!DataGrid.RowHeightProperty] = PlatformInfo.IsTouch ? TextScale.RowHeight : TextScale.Size(26); // WPF FileGrid 와 같은 줄 높이
         _grid.ContextFlyout = _menu;
+        _grid.AddHandler(ContextCanceledEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel); // 길게 누른 손가락이 조금 흔들려도 메뉴를 닫지 않는다
         _grid.SelectionChanged += (_, _) => UpdateButtons();
         // 머리글 정렬을 기억한다 — 목록을 통째로 바꿀 때(폴더를 옮길 때) 다시 건다. 처음 누르면 오름차순, 다시 누르면 내림차순
         _grid.Sorting += (_, e) =>
@@ -483,20 +472,6 @@ public partial class GuestFilesPanel : UserControl
             SortMemberPath = "OwnerText"
         });
         Tables.KeepFitted(_grid, () => [["SortModified"], ["OwnerText"], ["Entry.Mode"]]);
-    }
-
-    private void BuildCards()
-    {
-        _cards.Classes.Add("cards");
-        _cards.Margin = new Thickness(12, 0); // 휴대폰 양옆 여백(가이드: 16px 이내의 여백, 표 화면과 같은 12)
-        _cards.SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle;
-        _cards.ItemTemplate = new FuncDataTemplate<GuestFileRow>((row, _) => NameCell(row, true));
-        _cards.ContextFlyout = _menu;
-        _cards.SelectionChanged += (_, _) => UpdateButtons();
-        _cards.DoubleTapped += async (_, e) =>
-        {
-            if (SelectedRow is { } row) await OpenRowAsync(row);
-        };
     }
 
     /// <summary>파일 이름 칸 — 아이콘(링크면 작은 표시) + 이름. 휴대폰은 이름 아래에 크기·날짜 줄.</summary>
@@ -572,16 +547,16 @@ public partial class GuestFilesPanel : UserControl
         _menuOpen.Click += async (_, _) => { if (_files is not null && SelectedRow is { } row) await OpenRowAsync(row); };
         _menuDownload.Header = Loc.T("GuestFiles_Download");
         _menuDownload.Icon = Glyph("IconDownload");
-        _menuDownload.Click += async (_, _) => await DownloadSelectedAsync();
+        _menuDownload.Click += async (_, _) => await DownloadAsync(SelectedRows);
         _menuCopy.Header = Loc.T("GuestFiles_CopyPath");
         _menuCopy.Icon = Glyph("IconCopy");
-        _menuCopy.Click += async (_, _) => await CopyPathAsync();
+        _menuCopy.Click += async (_, _) => await CopyPathAsync(SelectedRows);
         _menuRename.Header = Loc.T("GuestFiles_Rename");
         _menuRename.Icon = Glyph("IconPencil");
-        _menuRename.Click += async (_, _) => await RenameSelectedAsync();
+        _menuRename.Click += async (_, _) => await RenameAsync(SelectedRow);
         _menuDelete.Header = Loc.T("GuestFiles_Delete");
         _menuDelete.Icon = Glyph("IconTrash");
-        _menuDelete.Click += async (_, _) => await DeleteSelectedAsync();
+        _menuDelete.Click += async (_, _) => await DeleteAsync(SelectedRows);
         _menuUpload.Header = Loc.T("GuestFiles_Upload");
         _menuUpload.Icon = Glyph("IconUpload");
         _menuUpload.Click += async (_, _) => await UploadPickedAsync();
@@ -609,6 +584,11 @@ public partial class GuestFilesPanel : UserControl
         if (PlatformInfo.IsTouch) return;
 
         _menuOpen.InputGesture = new KeyGesture(Key.Enter);
+        _menuOpen.TemplateApplied += (_, e) =>
+        {
+            var keys = e.NameScope.Get<TextBlock>("PART_InputGestureText");
+            keys.Text = keys.Text?.Replace("Return", "Enter"); // Key 에 값이 같은 이름이 둘이라 'Return' 으로 적힌다
+        };
         _menuCopy.InputGesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Shift);
         _menuRename.InputGesture = new KeyGesture(Key.F2);
         _menuDelete.InputGesture = new KeyGesture(Key.Delete);
@@ -621,18 +601,12 @@ public partial class GuestFilesPanel : UserControl
 
     private Control BuildLayout()
     {
-        var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(_uploadButton);
-        actions.Children.Add(_downloadButton);
-        actions.Children.Add(new Border { Width = 1, Background = Brush("BrushBorder"), Margin = new Thickness(8, 4) });
-        actions.Children.Add(_newFolderButton);
-        actions.Children.Add(_renameButton);
-        actions.Children.Add(_deleteButton);
-        var navigation = new StackPanel { Orientation = Orientation.Horizontal, Children = { _upButton, _refreshButton, _hiddenButton } };
-
         var addressGrid = new Grid();
         _crumbScroll.Content = _crumbs;
+        _crumbScroll.ScrollChanged += (_, e) =>
+        {
+            if (e.ExtentDelta.X != 0 || e.ViewportDelta.X != 0) _crumbScroll.Offset = new Vector(_crumbScroll.Extent.Width, 0); // 경로가 길면 지금 폴더(끝)를 보인다
+        };
         addressGrid.Children.Add(_crumbScroll);
         addressGrid.Children.Add(_pathBox);
         _addressBar.Child = addressGrid;
@@ -641,7 +615,16 @@ public partial class GuestFilesPanel : UserControl
         if (PlatformInfo.IsDesktop)
         {
             _method.Margin = new Thickness(0, 0, 8, 0);
-            navigation.Children.Insert(0, _method);
+            var navigation = new StackPanel { Orientation = Orientation.Horizontal, Children = { _method, _upButton, _refreshButton, _hiddenButton } };
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    _uploadButton, _downloadButton, new Border { Width = 1, Background = Brush("BrushBorder"), Margin = new Thickness(8, 4) },
+                    _newFolderButton, _renameButton, _deleteButton
+                }
+            };
             DockPanel.SetDock(navigation, Dock.Left);
             DockPanel.SetDock(actions, Dock.Right);
             var dock = new DockPanel { VerticalSpacing = 4, Margin = new Thickness(8, 5), Children = { navigation, actions, _addressBar } };
@@ -650,11 +633,8 @@ public partial class GuestFilesPanel : UserControl
         }
         else
         {
-            navigation.Children.Add(_method);
-            toolbar.Children.Add(navigation);
-            toolbar.Children.Add(actions);
-            var stack = new StackPanel { Classes = { "body" }, Spacing = 6, Children = { toolbar, _addressBar } };
-            top = new Border { Padding = new Thickness(8, 6), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"), BorderThickness = new Thickness(0, 0, 0, 1), Child = stack };
+            var stack = new StackPanel { Classes = { "body" }, Spacing = 6, Children = { PhoneToolbar(), _addressBar } };
+            top = new Border { Padding = new Thickness(12, 6), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"), BorderThickness = new Thickness(0, 0, 0, 1), Child = stack };
         }
 
         // 아래 줄: 취소 · 진행 막대 · 상태 줄
@@ -666,7 +646,7 @@ public partial class GuestFilesPanel : UserControl
         bottomDock.Children.Add(_status);
         var bottom = new Border
         {
-            Padding = new Thickness(8, 4), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"),
+            Padding = new Thickness(PlatformInfo.IsDesktop ? 8 : 12, 4), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"),
             BorderThickness = new Thickness(0, 1, 0, 0), Child = bottomDock
         };
         _status.Text = Loc.T(PlatformInfo.IsTouch ? "Mb_FilesUploadHint" : "GuestFiles_DropHint");
@@ -745,6 +725,9 @@ public partial class GuestFilesPanel : UserControl
         _renameButton.IsEnabled = ready && count == 1;
         _deleteButton.IsEnabled = ready && count > 0;
         _downloadButton.IsEnabled = ready && count > 0;
+        _tools.IsVisible = count == 0;
+        _pickedTools.IsVisible = count > 0;
+        _pickedCount.Text = L.T("Main2_SelectedCount", count);
     }
 
     private void UpdateMenu()

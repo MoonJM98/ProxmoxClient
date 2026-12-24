@@ -5,9 +5,19 @@
     <Style Selector=":is(Control).body, Border.DialogFooter > :is(Control), ListBox.cards ListBoxItem, ListBox.nav ListBoxItem">
         <Setter Property="MaxWidth" Value="720" />
     </Style>
-    <!-- 옆으로 미는 칩 줄은 여백(12)이 안에 있다 -->
-    <Style Selector="ScrollViewer.body">
+    <!-- 밑줄 탭은 화면 끝까지 밀리게 여백(12)이 안에 있다 -->
+    <Style Selector="ListBox.SubTabs">
+        <Setter Property="Margin" Value="0" />
         <Setter Property="MaxWidth" Value="744" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Margin="12,0" />
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <!-- 길게 눌러 연 메뉴가 가리키는 카드 -->
+    <Style Selector="ListBox.cards > ListBoxItem.held /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
     </Style>
     <Style Selector="Button.wide">
         <Setter Property="MaxWidth" Value="400" />

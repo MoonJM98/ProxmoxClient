@@ -9,7 +9,7 @@ namespace ProxmoxClient.UI.Views.Files;
 internal sealed record SftpSelection(Guid ProfileId, string? Password, SftpAccountProfile Account);
 
 /// <summary>
-///     SFTP 접속·계정 설정 화면 — WPF 의 SftpProfilesWindow(대화 창)를 화면 페이지로 연다. 제목 "SFTP 설정".
+///     SFTP 접속·계정 설정 화면 — WPF 의 SftpProfilesWindow(대화 창)를 화면 페이지로 연다.
 ///     <see cref="ShowAsync" /> 는 "게스트에 쓰기" 로 고르면 결과를, 닫으면 null 을 준다.
 /// </summary>
 internal sealed class SftpProfilesWindow : UserControl
@@ -36,7 +36,7 @@ internal sealed class SftpProfilesWindow : UserControl
     public static async Task<SftpSelection?> ShowAsync(Guid? selectedProfileId, Navigator navigator)
     {
         var view = new SftpProfilesWindow(selectedProfileId, navigator);
-        await navigator.PushViewAsync(Loc.T("Sftp_Settings"), view);
+        await navigator.PushViewAsync(Loc.T("Sftp_Connect"), view);
         return await view._done.Task;
     }
 

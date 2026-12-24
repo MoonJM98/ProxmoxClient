@@ -339,12 +339,12 @@ public static partial class CommonChecks
         c.Pump(500);
         c.Shot("ceph-tabs");
         var width = c.Window.ClientSize.Width;
-        var seen = Visible<RadioButton>(c).Where(tab => tab.TranslatePoint(new Point(tab.Bounds.Width, 0), c.Window) is { } end && end.X <= width)
+        var seen = SubTabs(c).Where(tab => tab.TranslatePoint(new Point(tab.Bounds.Width, 0), c.Window) is { } end && end.X <= width)
             .Select(tab => tab.Content as string ?? "").ToList();
         string[] first = [.. new[] { "DcHa_Status", "CephTab_Osd", "CephTab_Pools", "CephTab_Monitors", "DcFirewall_Log" }.Select(key => L.T(key))];
         c.Check("Ceph 탭", "상태·OSD·풀·모니터·로그가 밀지 않아도 다 보임", string.Join(" · ", seen), seen.Take(5).SequenceEqual(first));
 
-        ClickAt(c, Visible<RadioButton>(c).First(tab => tab.Content as string == L.T("CephTab_Monitors"))); // 상태 카드에도 '모니터'가 있다
+        ClickAt(c, SubTab(c, "CephTab_Monitors")); // 상태 카드에도 '모니터'가 있다
         c.WaitFor(() => HasText(c, "CephTab_CreateMon"));
         c.Pump(300);
         c.Shot("ceph-monitors");

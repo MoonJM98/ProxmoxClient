@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -16,15 +14,10 @@ public sealed class HardwareSubTabs : DockPanel, IUnsavedChanges
 
     private readonly Control?[] _views = new Control?[2];
     private readonly ContentControl _body = new();
-    private readonly ListBox _bar = new()
-    {
-        Classes = { "SubTabs", "body" }, Margin = new Thickness(PageMargin.Side, 10, PageMargin.Side, 4), BorderThickness = new Thickness(0, 0, 0, 1),
-        BorderBrush = HardwareInput.Brush("BrushBorder"), ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel())
-    };
+    private readonly SubTabBar _bar = new();
 
     public HardwareSubTabs(ServerSession session, PveResource guest)
     {
-        ScrollViewer.SetHorizontalScrollBarVisibility(_bar, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         _bar.Items.Add(new ListBoxItem { Content = L.T("GuestHardware_All") });
         _bar.Items.Add(new ListBoxItem { Content = L.T("GuestHardware_Quick") });
         _bar.SelectionChanged += (_, _) =>
