@@ -1784,7 +1784,7 @@ public sealed partial class TerminalBuffer
         _x = _y = 0;
     }
 
-    /// <summary>새 셸을 열기 전 — 앞 프로그램(vim·tmux)이 켜 둔 것을 모두 끄고, 남은 글 다음 줄에서 시작한다.</summary>
+    /// <summary>새 셸이 열렸다 — 앞 프로그램(vim·tmux)이 켜 둔 것을 모두 끄고, 남은 글 다음 줄에서 시작한다.</summary>
     public void StartOver()
     {
         lock (Gate)
@@ -1797,12 +1797,6 @@ public sealed partial class TerminalBuffer
             if (last >= 0) LineFeed();
             Version++;
         }
-    }
-
-    /// <summary>연결이 끊겼다 — 마우스를 받던 프로그램이 없으니 남은 글을 고를 수 있게.</summary>
-    public void ReleaseMouse()
-    {
-        lock (Gate) MouseTracking = MouseTracking.None;
     }
 
     /// <summary>프로그램이 바꾼 것을 모두 처음으로(대체 화면·마우스·색 등) — 글은 지우지 않는다.</summary>

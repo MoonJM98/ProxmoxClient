@@ -5,9 +5,8 @@ using ProxmoxClient.UI.Views.Terminal;
 /// <summary>입력 — 키·마우스 부호, 붙여넣기 거르기, 입력 나누기, 입력에 쓰는 버퍼 모드.</summary>
 public static class InputTests
 {
-    private static string? Key(Key key, KeyModifiers mods = KeyModifiers.None, string? symbol = null,
-        bool keypad = false, bool newLine = false, PhysicalKey physical = PhysicalKey.None) =>
-        TerminalKeys.Encode(key, mods, false, keypad, newLine, symbol, physical);
+    private static string? Key(Key key, KeyModifiers mods = KeyModifiers.None, string? symbol = null, bool newLine = false) =>
+        TerminalKeys.Encode(key, mods, false, newLine, symbol);
 
     public static void Keys(Checker c)
     {
@@ -44,16 +43,8 @@ public static class InputTests
 
     public static void Keypad(Checker c)
     {
-        c.Equal(null, Key(Avalonia.Input.Key.NumPad5), "키패드 5(보통) — 글자로");
-        c.Equal("\x1bOu", Key(Avalonia.Input.Key.NumPad5, keypad: true), "응용 키패드 5");
-        c.Equal("\x1bOp", Key(Avalonia.Input.Key.NumPad0, keypad: true), "응용 키패드 0");
-        c.Equal("\x1bOk", Key(Avalonia.Input.Key.Add, keypad: true), "응용 키패드 +");
-        c.Equal("\x1bOm", Key(Avalonia.Input.Key.Subtract, keypad: true), "응용 키패드 -");
-        c.Equal("\x1bOj", Key(Avalonia.Input.Key.Multiply, keypad: true), "응용 키패드 *");
-        c.Equal("\x1bOo", Key(Avalonia.Input.Key.Divide, keypad: true), "응용 키패드 /");
-        c.Equal("\x1bOn", Key(Avalonia.Input.Key.Decimal, keypad: true), "응용 키패드 .");
-        c.Equal("\x1bOM", Key(Avalonia.Input.Key.Enter, keypad: true, physical: PhysicalKey.NumPadEnter), "응용 키패드 Enter");
-        c.Equal("\r", Key(Avalonia.Input.Key.Enter, keypad: true, physical: PhysicalKey.Enter), "응용 키패드 모드의 보통 Enter");
+        foreach (var key in new[] { Avalonia.Input.Key.NumPad0, Avalonia.Input.Key.NumPad9, Avalonia.Input.Key.Add, Avalonia.Input.Key.Decimal })
+            c.Equal(null, Key(key), $"키패드 {key} — 글자로 들어온다");
     }
 
     public static void Mouse(Checker c)
@@ -81,7 +72,7 @@ public static class InputTests
 
     public static void Paste(Checker c)
     {
-        c.Equal("a[31mb\tc\rd", TerminalView.CleanPaste("a\x1b[31mb\x03\tc\x9b\rd\x85"), "괄호 붙여넣기 — C0·C1 제어 문자 빼기");
+        c.Equal("a[31mb\tc\rd", TerminalView.CleanPaste("a\x1b[31mb\x03\tc\x9b\rd\x85\x7f"), "붙여넣기 — 제어 문자 빼기");
         c.Equal("한글 😀", TerminalView.CleanPaste("한글 😀"), "보통 글자는 그대로");
     }
 

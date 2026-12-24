@@ -53,8 +53,6 @@ public static class ParserTests
         Checker.Feed(t, "$ vim");
         c.Equal("$ vim\n\n\n", Checker.Screen(t), "처음 여는 셸은 맨 위에서");
         Checker.Feed(t, "\x1b[?1049h\x1b[?1;1002;1004;1006;2004;2026h\x1b[?25l\x1b[4h\x1b[2;3r\x1b[H편집\x1b]0;잘린 제목");
-        t.ReleaseMouse();
-        c.Is(t.MouseTracking == MouseTracking.None && Checker.Line(t, 0) == "편집", "끊기면 마우스만 놓는다", $"{t.MouseTracking} {Checker.Screen(t)}");
         t.StartOver();
         t.StartOver(); // 연결을 여러 번 해 봐도 빈 줄이 늘지 않는다
         Checker.Feed(t, "$ ls");

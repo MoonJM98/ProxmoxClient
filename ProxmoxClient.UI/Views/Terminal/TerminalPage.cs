@@ -77,7 +77,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _terminal.DropPlace = () => _vm is { IsConnected: true } vm ? vm.Uploads.Place : null;
         _terminal.SelectionChanged += has => _copy!.IsEnabled = has;
         _terminal.Zoomed += SaveFontSizeSoon;
-        _terminal.MenuRequested += ShowMenu;
+        _terminal.Menu = BuildMenu;
         _terminal.DragTaken += TellShiftDrag;
         // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
         _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(() =>
@@ -274,8 +274,9 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         Header = vm.Title;
         _files.IsVisible = vm.Guest is not null;
         vm.Output = _terminal.Write;
-        // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만)
-        AttachHistory(new TerminalViewModelKey($"{vm.Api.Profile.Host}:{vm.Api.Profile.Port}|{vm.Target.BasePath}"));
+        vm.ShellReplaced = _terminal.StartOver;
+        // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만). [기록] 단추가 없는 PC 에는 남기지 않는다
+        _history = PlatformInfo.IsTouch ? new TerminalHistory($"{vm.Api.Profile.Host}:{vm.Api.Profile.Port}|{vm.Target.BasePath}") : null;
         vm.PropertyChanged += OnVmChanged;
         _ptyPending = false;
         _ptySizedSinceConnect = false;
@@ -356,10 +357,9 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             // 새로 연결됨 — 기다리던 크기는 바로 보내고, 다음 첫 크기 변경도 바로
             _ptySizedSinceConnect = false;
             if (_ptyPending) FlushPtySize();
-            if (_vm?.IsConnected == false) _terminal.Buffer.ReleaseMouse();
+            _terminal.IsLive = _vm?.IsConnected == true;
         }
 
-        if (e.PropertyName == nameof(TerminalViewModel.IsConnecting) && _vm?.IsConnecting == true) _terminal.StartOver();
         if (e.PropertyName is nameof(TerminalViewModel.IsConnected) or nameof(TerminalViewModel.IsConnecting))
             UpdateButtons();
         if (e.PropertyName == nameof(TerminalViewModel.IsConnected) && _vm?.IsConnected == true) _terminal.FocusInput();

@@ -12,17 +12,21 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
-/// <summary>오른쪽 단추 메뉴(설정에서 켠다)와 [더 보기]의 파일 관리자·조작 안내.</summary>
+/// <summary>오른쪽 단추(설정에서 켠다)와 메뉴 키의 메뉴, [더 보기]의 파일 관리자·조작 안내.</summary>
 public sealed partial class TerminalPage
 {
-    private void ShowMenu(TerminalBuffer.Link? link)
+    private MenuFlyout BuildMenu(TerminalBuffer.Link? link)
     {
         var copy = Item("TerminalWindow_02", "IconCopy", () => _terminal.CopyAsync(), Avalonia.Input.Key.C);
         copy.IsEnabled = _terminal.HasSelection;
         var paste = Item("TerminalWindow_04", "IconClipboard", _terminal.PasteOrTellAsync, Avalonia.Input.Key.V);
         var upload = Item("Transfer_Pick", "IconUpload", PickFilesAsync);
         paste.IsEnabled = upload.IsEnabled = _vm?.IsConnected == true;
-        var menu = new MenuFlyout { Items = { copy, paste, Item("Term_SelectAll", null, () => Run(_terminal.SelectAll), Avalonia.Input.Key.A) } };
+        var menu = new MenuFlyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            Items = { copy, paste, Item("Term_SelectAll", null, () => Run(_terminal.SelectAll), Avalonia.Input.Key.A) }
+        };
         if (link is not null)
         {
             menu.Items.Add(new Separator());
@@ -34,7 +38,7 @@ public sealed partial class TerminalPage
         menu.Items.Add(Item("Con_Find", "IconSearch", () => Run(OpenFind), Avalonia.Input.Key.F));
         menu.Items.Add(upload);
         menu.Closed += (_, _) => Dispatcher.UIThread.Post(FocusUnlessFinding);
-        menu.ShowAt(_terminal, true);
+        return menu;
 
         static MenuItem Item(string text, string? icon, Func<Task> run, Key? key = null)
         {

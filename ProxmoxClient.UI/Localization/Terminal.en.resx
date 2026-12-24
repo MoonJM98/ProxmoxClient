@@ -22,6 +22,12 @@
   <data name="Term_DragTold" xml:space="preserve">
     <value>This program is using the mouse. Hold Shift and drag to select text.</value>
   </data>
+  <data name="Term_HistoryShellOnly" xml:space="preserve">
+    <value>History works only at a shell prompt. Exit this program first.</value>
+  </data>
+  <data name="Term_NotConnected" xml:space="preserve">
+    <value>Not connected, so nothing was pasted. Connect and try again.</value>
+  </data>
   <data name="Term_NothingToPaste" xml:space="preserve">
     <value>There is nothing to paste.</value>
   </data>

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 
 namespace ProxmoxClient.UI.Views.Terminal;
@@ -22,20 +23,25 @@ public sealed partial class TerminalView
     /// <summary>오른쪽 단추로 메뉴를 연다 — 아니면 고른 글이 있을 때 복사, 없을 때 붙여넣기.</summary>
     public bool RightClickOpensMenu { get; set; }
 
-    /// <summary>오른쪽 단추 메뉴를 연다 — 그 자리의 링크(없으면 null).</summary>
-    public event Action<TerminalBuffer.Link?>? MenuRequested;
+    /// <summary>오른쪽 단추·메뉴 키로 여는 메뉴 — 그 자리의 링크(없으면 null)를 받아 만든다.</summary>
+    public Func<TerminalBuffer.Link?, MenuFlyout>? Menu { get; set; }
 
     /// <summary>프로그램이 마우스를 받는 화면에서 글을 고르려는 듯 끌었다.</summary>
     public event Action? DragTaken;
 
+    /// <summary>연결돼 있다 — 끊기면 마우스를 받을 프로그램이 없으니 남은 글을 고를 수 있다.</summary>
+    public bool IsLive { get; set; }
+
+    private MouseTracking Tracking => IsLive ? Buffer.MouseTracking : MouseTracking.None;
+
     private bool ProgramHasMouse(KeyModifiers modifiers)
     {
-        return Buffer.MouseTracking != MouseTracking.None && !modifiers.HasFlag(KeyModifiers.Shift);
+        return Tracking != MouseTracking.None && !modifiers.HasFlag(KeyModifiers.Shift);
     }
 
     private void ReportMouse(int button, (int Col, int Row) cell, bool released, KeyModifiers modifiers)
     {
-        if (Buffer.MouseTracking == MouseTracking.None) return; // 누른 사이 프로그램이 끝났다 — 셸에 글자로 찍힌다
+        if (Tracking == MouseTracking.None) return; // 누른 사이 프로그램이 끝났다 — 셸에 글자로 찍힌다
 
         Input?.Invoke(TerminalKeys.Mouse(button, cell.Col, cell.Row, released, Buffer.SgrMouse, modifiers));
     }
@@ -88,7 +94,7 @@ public sealed partial class TerminalView
         {
             case PointerUpdateKind.LeftButtonPressed:
                 // 프로그램이 마우스를 받는 화면에서 Shift 는 '고르기'라는 뜻이다 — 이어서 넓히지 않고 새로 고른다
-                StartSelection(pos, clicks, modifiers.HasFlag(KeyModifiers.Shift) && Buffer.MouseTracking == MouseTracking.None,
+                StartSelection(pos, clicks, modifiers.HasFlag(KeyModifiers.Shift) && Tracking == MouseTracking.None,
                     modifiers.HasFlag(KeyModifiers.Alt));
                 return true;
             case PointerUpdateKind.MiddleButtonPressed:
@@ -126,7 +132,7 @@ public sealed partial class TerminalView
 
         // ?1003 — 단추 없이 움직여도 알린다(35), 칸이 바뀔 때만
         var cell = ScreenCellAt(pos);
-        if (Buffer.MouseTracking != MouseTracking.Any || !ProgramHasMouse(modifiers) || cell == _lastMouseCell) return;
+        if (Tracking != MouseTracking.Any || !ProgramHasMouse(modifiers) || cell == _lastMouseCell) return;
 
         _lastMouseCell = cell;
         ReportMouse(35, cell, false, modifiers);
@@ -161,7 +167,7 @@ public sealed partial class TerminalView
         }
 
         // 끌기 보고(?1002·?1003) — 칸이 바뀔 때만. 단추가 여럿이면 번호가 낮은 것(xterm)
-        if (Buffer.MouseTracking is not (MouseTracking.Drag or MouseTracking.Any) || cell == _lastMouseCell) return;
+        if (Tracking is not (MouseTracking.Drag or MouseTracking.Any) || cell == _lastMouseCell) return;
 
         _lastMouseCell = cell;
         ReportMouse(BitOperations.TrailingZeroCount(_mouseButtons) + 32, cell, false, e.KeyModifiers);
@@ -194,7 +200,7 @@ public sealed partial class TerminalView
         var link = _pressedLink;
         e.Pointer.Capture(null); // 고르기와 스크롤 막대 끌기는 여기서 끝난다(OnPointerCaptureLost)
         // 메뉴는 뗄 때 연다 — 누를 때 열면 떼는 것이 메뉴 항목을 누른 것이 된다
-        if (e.InitialPressMouseButton == MouseButton.Right && RightClickOpensMenu) MenuRequested?.Invoke(LinkAt(pos));
+        if (e.InitialPressMouseButton == MouseButton.Right && RightClickOpensMenu) Menu?.Invoke(LinkAt(pos)).ShowAt(this, true);
         if (link is not null && LinkAt(pos) == link) _ = OpenLinkAsync(link);
     }
 
@@ -220,6 +226,7 @@ public sealed partial class TerminalView
         for (; _mouseButtons != 0; _mouseButtons &= _mouseButtons - 1) // 프로그램에는 뗐다고 알려야 끌기가 끝난다
             ReportMouse(BitOperations.TrailingZeroCount(_mouseButtons), _lastMouseCell, true, KeyModifiers.None);
         _barGrab = null;
+        if (HasSelection && string.IsNullOrWhiteSpace(GetSelectedText())) ClearSelection(); // 빈 곳은 골라도 보이지 않는다
         Refresh();
     }
 

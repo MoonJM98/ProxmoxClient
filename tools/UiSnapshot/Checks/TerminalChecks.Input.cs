@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -203,6 +204,17 @@ public static partial class TerminalChecks
         _c.Pump(100);
     }
 
+    /// <summary>누른 키를 앱이 처리했는지 — 처리하지 않은 것만 글자가 되거나 창(Alt+F4)으로 간다.</summary>
+    private static bool Handled(Key key, RawInputModifiers modifiers)
+    {
+        var handled = false;
+        EventHandler<KeyEventArgs> watch = (_, e) => handled = e.Handled;
+        _c.Window.AddHandler(InputElement.KeyDownEvent, watch, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        Key(key, modifiers);
+        _c.Window.RemoveHandler(InputElement.KeyDownEvent, watch);
+        return handled;
+    }
+
     /// <summary>터미널을 다시 누르지 않아도 치는 글이 셸로 가는지.</summary>
     private static void TypeOn(string name)
     {
@@ -259,6 +271,30 @@ public static partial class TerminalChecks
 
         _c.Window.TouchEnd(touch, to);
         _c.Pump(20);
+    }
+
+    /// <summary>늦게 답하는 클립보드.</summary>
+    private sealed class LateText(string text) : IAsyncDataTransfer, IAsyncDataTransferItem
+    {
+        public IReadOnlyList<DataFormat> Formats { get; } = [DataFormat.Text];
+
+        public IReadOnlyList<IAsyncDataTransferItem> Items => [this];
+
+        public async Task<object?> TryGetRawAsync(DataFormat format)
+        {
+            await Task.Delay(700);
+            return text;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>다른 프로그램이 잡고 있는 클립보드.</summary>
+    public class BusyClipboard : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => throw new TimeoutException();
     }
 
     private static string Log()

@@ -38,6 +38,8 @@ public static partial class TerminalChecks
 
     private static TerminalView Terminal => _page.Terminal;
 
+    private static TerminalViewModel Vm => (TerminalViewModel)_page.DataContext!;
+
     private static DialogService Dialogs => AppServices.Dialogs;
 
     private static IClipboard Clipboard => _c.Window.Clipboard!;
@@ -61,7 +63,11 @@ public static partial class TerminalChecks
             PickWithMouse();
             PickFlowing();
             await PickBlankAsync();
+            PickNothing();
             await PasteWithMouseAsync();
+            await TypeWhilePastingAsync();
+            CopyFromProgram();
+            UseKeys();
             await OpenLinksAsync();
             ScrollWithMouse();
             await UseMouseProgramAsync();
@@ -70,9 +76,11 @@ public static partial class TerminalChecks
 
         TypeEmoji();
         CopyRemotely();
-        await ReconnectAsync();
+        await ReadLostShellAsync();
         await ConfirmLinesAsync();
         await LeaveAsync();
+        KeepHistory();
+        await ReconnectAsync();
         await CloseBlinkingAsync();
         await OpenFilesAsync();
         await CheckFontSizeAsync();
@@ -199,6 +207,45 @@ public static partial class TerminalChecks
         ClearLine();
     }
 
+    /// <summary>빈 곳을 끈 것은 고른 것이 아니다 — 보이지도 않는데 Ctrl+C 가 복사가 되면 명령을 멈출 수 없다.</summary>
+    private static void PickNothing()
+    {
+        Terminal.Send("clear; sleep 60\r", false);
+        _c.Pump(500);
+        var cell = Terminal.CellSize;
+        Drag(OnTerminal(new Point(cell.Width * 30, cell.Height * 8)), OnTerminal(new Point(cell.Width * 45, cell.Height * 10)));
+        Key(Avalonia.Input.Key.C, RawInputModifiers.Control);
+        _c.WaitFor(() => Prompt().EndsWith('#'), 3000);
+        _c.Check("빈 곳을 끈 뒤 Ctrl+C", "하던 명령이 멈춘다", Prompt(), Prompt().EndsWith('#'));
+        Terminal.ClearSelection();
+        Key(Avalonia.Input.Key.C, RawInputModifiers.Control);
+        Until(() => Prompt().EndsWith('#'));
+    }
+
+    private static void UseKeys()
+    {
+        Run("clear; printf '\\e='"); // nano·less 가 켜는 응용 키패드 모드
+        foreach (var digit in "105")
+            if (!Handled(Avalonia.Input.Key.NumPad0 + (digit - '0'), RawInputModifiers.None)) _c.Window.KeyTextInput(digit.ToString());
+        _c.WaitFor(() => Prompt().EndsWith("# 105"), 2000);
+        _c.Check("응용 키패드 모드의 숫자 키패드", "숫자가 들어간다", Prompt(), Prompt().EndsWith("# 105"));
+        ClearLine();
+        Run("printf '\\e>'; clear");
+
+        var handled = Handled(Avalonia.Input.Key.F4, RawInputModifiers.Alt);
+        _c.Pump(300);
+        _c.Check("Alt+F4", "창에 넘긴다", $"{(handled ? "앱이 처리" : "넘김")} · {Prompt()}", !handled && Prompt().EndsWith('#'));
+
+        Key(Avalonia.Input.Key.Apps, RawInputModifiers.None);
+        _c.Pump(300);
+        _c.Shot("terminal-menu-key");
+        var menu = string.Join(" / ", MenuItems().Select(i => i.Header));
+        _c.Check("메뉴 키", "터미널의 메뉴", menu, menu.Contains(L.T("Term_SelectAll")));
+        Key(Avalonia.Input.Key.Escape, RawInputModifiers.None);
+        _c.Pump(300);
+        TypeOn("메뉴를 닫은 뒤");
+    }
+
     private static async Task PasteWithMouseAsync()
     {
         await Clipboard.SetTextAsync("echo 클립보드");
@@ -238,6 +285,36 @@ public static partial class TerminalChecks
         await Clipboard.ClearAsync();
         Press(At("one"), MouseButton.Right);
         NothingPasted("빈 클립보드 붙여넣기");
+    }
+
+    /// <summary>클립보드가 늦게 답해도(원격 데스크톱과 나눠 쓰는 PC 등) 이어 친 것은 붙여넣은 글 뒤에 간다.</summary>
+    private static async Task TypeWhilePastingAsync()
+    {
+        Run("clear");
+        await Clipboard.SetDataAsync(new LateText("echo 늦은"));
+        Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
+        _c.Window.KeyTextInput("글");
+        Key(Avalonia.Input.Key.V, RawInputModifiers.Control); // 아직 읽는 중 — 두 번 넣지 않는다
+        Key(Avalonia.Input.Key.Enter, RawInputModifiers.None);
+        Until(() => Lines().Contains("늦은글"));
+        _c.Pump(500);
+        _c.Check("늦게 답하는 클립보드", "붙여넣은 글, 이어 친 글, Enter 순서로 한 번", string.Join(" / ", Lines().Where(l => l.Length > 0)),
+            Lines().Contains("늦은글") && Prompt().EndsWith('#'));
+        ClearLine();
+    }
+
+    /// <summary>원격 프로그램의 복사(OSC 52) — 다른 프로그램이 클립보드를 잡고 있으면 넣었다고 하지 않는다.</summary>
+    private static void CopyFromProgram()
+    {
+        const string copy = "clear; printf '\\e]52;c;aGVsbG8=\\a'";
+        var inner = Clipboard.GetType().GetField("_clipboardImpl", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var real = inner.GetValue(Clipboard);
+        inner.SetValue(Clipboard, DispatchProxy.Create(inner.FieldType, typeof(BusyClipboard)));
+        Run(copy);
+        inner.SetValue(Clipboard, real);
+        _c.Check("클립보드가 잡혀 있을 때 원격 복사", L.T("Common_ClipboardBusy"), $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("Common_ClipboardBusy"));
+        Run(copy);
+        _c.Check("원격 복사", "hello", $"{Copied()} · {Dialogs.ToastText}", Copied() == "hello" && Dialogs.ToastText == L.T("Terminal_RemoteCopied", 5));
     }
 
     private static async Task OpenLinksAsync()
@@ -638,7 +715,7 @@ public static partial class TerminalChecks
     }
 
     /// <summary>마우스를 받는 전체 화면 프로그램을 쓰다 끊겼다 — 남은 글은 고를 수 있고, 새 셸은 그 상태를 물려받지 않는다.</summary>
-    private static async Task ReconnectAsync()
+    private static async Task ReadLostShellAsync()
     {
         Run("clear; seq 200");
         Terminal.Send("printf '\\e[?1049h\\e[H\\e[?1;1002;1006h\\e[?25l남은 글 하나'; sleep 60\r", false);
@@ -708,6 +785,130 @@ public static partial class TerminalChecks
         Dialogs.Current!.ConfirmCommand.Execute(null);
         Until(() => Lines().Contains("둘"));
         _c.Check("붙여넣기", "두 줄이 차례로 실행됨", string.Join(" / ", Lines().Where(l => l is "하나" or "둘")), Lines().Contains("하나") && Lines().Contains("둘"));
+
+        // 엑셀 칸·메모장에서 복사한 한 줄 — 비밀번호일 수 있어 화면에 보이며 묻지 않는다
+        await PasteOneLineAsync("끝에 줄바꿈이 붙은 한 줄", "echo 셋\r\n");
+        await PasteOneLineAsync("제어 문자가 숨은 한 줄", "echo 셋\u000f"); // ^O 는 셸에서 Enter 와 같다
+    }
+
+    private static async Task PasteOneLineAsync(string name, string text)
+    {
+        Run("clear");
+        await Clipboard.SetTextAsync(text);
+        Click(_c, "TerminalWindow_04");
+        _c.Pump(500);
+        _c.Check(name, "묻지 않고 넣기만 한다", $"{Dialogs.Current?.Title ?? "묻지 않음"} · {string.Join(" / ", Lines().Where(l => l.Length > 0))}",
+            Dialogs.Current is null && Prompt().EndsWith("# echo 셋") && !Lines().Contains("셋"));
+        Dialogs.Current?.CancelCommand.Execute(null);
+        _c.Pump(200);
+        Terminal.FocusInput();
+        ClearLine();
+    }
+
+    /// <summary>최근 명령 — 앞에 빈칸을 둔 것은 남기지 않고, 편집기 안에서는 열지 않는다. [기록]이 없는 PC 는 아무것도 남기지 않는다.</summary>
+    private static void KeepHistory()
+    {
+        Run("clear");
+        foreach (var command in new[] { "echo 남길 것", " echo 비밀" })
+        {
+            Terminal.Send(command, false);
+            Until(() => Prompt().EndsWith(command));
+            Key(Avalonia.Input.Key.Enter, RawInputModifiers.None);
+            Until(() => Prompt().EndsWith('#'));
+        }
+
+        var profile = Vm.Api.Profile;
+        var kept = new TerminalHistory($"{profile.Host}:{profile.Port}|{Vm.Target.BasePath}").Items;
+        _c.Check("명령 기록", PlatformInfo.IsTouch ? "앞에 빈칸을 둔 것은 남기지 않는다" : "PC 는 남기지 않는다", string.Join(" / ", kept.Take(3)),
+            kept.Contains("echo 남길 것") == PlatformInfo.IsTouch && !kept.Contains("echo 비밀"));
+        if (!PlatformInfo.IsTouch) return;
+
+        Terminal.Send("less /etc/passwd\r", false);
+        Until(() => Terminal.Buffer.IsAlternateScreen);
+        _page.ShowHistory();
+        _c.Pump(200);
+        _c.Check("편집기 안의 [기록]", L.T("Term_HistoryShellOnly"), $"{Dialogs.ToastText} · 목록 {_page.AssistItems.Count}개",
+            Dialogs.ToastText == L.T("Term_HistoryShellOnly") && _page.AssistItems.Count == 0);
+        Terminal.Send("q", false);
+        Until(() => Prompt().EndsWith('#'));
+    }
+
+    /// <summary>다시 연결 — 새 셸에는 앞 프로그램이 켜 둔 것이 남지 않고, 게스트의 콘솔은 하던 프로그램으로 이어진다.</summary>
+    private static async Task ReconnectAsync()
+    {
+        const string clean = "대체 화면 False · 마우스 None · 포커스 알림 False · 커서 True";
+        Run("clear; echo 지난출력");
+        Terminal.Send("치던 줄", false);
+        Until(() => Prompt().EndsWith("치던 줄"));
+        Drop();
+        Reconnect();
+        Until(() => Prompt().EndsWith('#'));
+        var lines = Lines().Where(l => l.Length > 0).ToList();
+        _c.Check("노드 셸을 다시 연결", "지난 출력 아래 새 줄에서", string.Join(" / ", lines), lines is ["지난출력", "root@pve1:~# 치던 줄", "root@pve1:~#"]);
+
+        var left = ReconnectInProgram();
+        _c.Check("프로그램을 쓰다 끊긴 노드 셸", clean, left, left == clean);
+        Terminal.Send("seq 7\r", false);
+        _c.Pump(500);
+        _c.Check("새 셸의 출력", "지난 출력 아래로 차례로", string.Join(" / ", Lines().Where(l => l.Length > 0)), Text().Contains("지난출력") && Text().Contains("1\n2\n3\n4\n5\n6\n7\n"));
+        await LeaveAsync();
+
+        var guest = Guest(_c, 200);
+        await OpenAsync(ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), "200", guest);
+        left = ReconnectInProgram();
+        _c.Check("프로그램을 쓰다 끊긴 컨테이너 콘솔", "켜 둔 것이 그대로", left, left == "대체 화면 True · 마우스 Drag · 포커스 알림 True · 커서 False");
+        using (WriteConfirmation.Begin("test", confirmed: true))
+        {
+            await _c.Wait(_c.Session.Api.StopGuestAsync(guest.Node, guest.Kind, guest.VmId));
+            Until(() => Vm.IsGuestOff);
+            await _c.Wait(_c.Session.Api.StartGuestAsync(guest.Node, guest.Kind, guest.VmId));
+        }
+
+        Until(() => Vm.IsConnected);
+        _c.Pump(500);
+        _c.Check("껐다 켠 컨테이너의 콘솔", clean, Modes(), Modes() == clean);
+
+        // 게스트를 찾는 동안(2초까지) — 눌린 것을 알 수 있고, 화면을 닫으면 그만둔다
+        Drop();
+        _c.Pump(5500); // 방금 읽은 목록을 다시 쓰지 않게
+        _c.Fake("resources_delay_ms=1500");
+        Click(_c, "Console_Reconnect");
+        _c.Pump(200);
+        _c.Check("[다시 연결]을 누른 뒤", L.T("ConsoleWindow_06"), $"{Vm.Status}", Vm.IsConnecting && Vm.Status == L.T("ConsoleWindow_06"));
+        var log = Log().Length;
+        await LeaveAsync();
+        _c.Pump(3000);
+        _c.Fake("resources_delay_ms=0");
+        _c.Check("게스트를 찾는 사이 화면을 닫음", "셸을 열지 않는다", Log()[log..].Contains("TERM termproxy") ? "열었다" : "열지 않음", !Log()[log..].Contains("TERM termproxy"));
+    }
+
+    /// <summary>화면 전체를 쓰는 프로그램을 켜 둔 채 끊겼다가 다시 연결한다.</summary>
+    private static string ReconnectInProgram()
+    {
+        Terminal.Send("printf '\\e[?1049h\\e[?1002;1004h\\e[?25l\\e[2;3r\\e[31m'; sleep 100\r", false);
+        Until(() => Terminal.Buffer is { IsAlternateScreen: true, CursorVisible: false });
+        Drop();
+        Reconnect();
+        return Modes();
+    }
+
+    private static void Drop()
+    {
+        _c.Fake("console_drop=" + Environment.TickCount64);
+        Until(() => Vm.CanReconnect);
+    }
+
+    private static void Reconnect()
+    {
+        Click(_c, "Console_Reconnect");
+        Until(() => Vm.IsConnected);
+        _c.Pump(500);
+    }
+
+    private static string Modes()
+    {
+        var b = Terminal.Buffer;
+        return $"대체 화면 {b.IsAlternateScreen} · 마우스 {b.MouseTracking} · 포커스 알림 {b.FocusReporting} · 커서 {b.CursorVisible}";
     }
 
     private static async Task OpenFilesAsync()

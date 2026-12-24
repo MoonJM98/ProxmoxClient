@@ -463,4 +463,7 @@
   <data name="Connect_TlsFailed" xml:space="preserve">
     <value>Could not establish a secure connection. Check the port, and if the certificate is self-signed, that 'Allow self-signed certificate' is turned on.</value>
   </data>
+  <data name="Smb_OutsideShare" xml:space="preserve">
+    <value>Only paths inside this share can be used: {0}</value>
+  </data>
 </root>

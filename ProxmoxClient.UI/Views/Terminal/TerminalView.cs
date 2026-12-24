@@ -56,7 +56,7 @@ public sealed partial class TerminalView : Grid
             Width = 2, Height = 2, Opacity = 0.01, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
             BorderThickness = new Thickness(0), AcceptsReturn = false, AcceptsTab = true,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Text = string.Empty
+            Text = string.Empty, ContextFlyout = null
         };
         Controls.SoftKeyboard.Configure(_input); // Enter 로 키보드가 닫히지 않게
         _input.TextChanged += OnInputText;
@@ -70,7 +70,13 @@ public sealed partial class TerminalView : Grid
         Children.Add(_input);
         Children.Add(_toBottom);
         Children.Add(_overlay);
-        AcceptDrops();
+        var drop = new Files.DropHint();
+        drop.Attach(this, () => DropPlace?.Invoke(), SendFilesAsync, async text =>
+        {
+            await PasteAsync(text);
+            FocusInput();
+        });
+        Children.Add(drop);
 
         _longPress.Tick += (_, _) => OnLongPress();
     }
@@ -292,6 +298,12 @@ public sealed partial class TerminalView : Grid
                     sticky.HasFlag(KeyModifiers.Alt), sticky.HasFlag(KeyModifiers.Shift));
         }
 
+        if (_typed is not null)
+        {
+            _typed.Append(text);
+            return;
+        }
+
         _fling = null;
         ScrollOffset = 0;
         ClearSelection();
@@ -316,34 +328,37 @@ public sealed partial class TerminalView : Grid
         if (EncodeKey(key, modifiers) is { } text) Send(text, false);
     }
 
-    private string? EncodeKey(Key key, KeyModifiers modifiers, string? keySymbol = null,
-        PhysicalKey physical = PhysicalKey.None)
+    private string? EncodeKey(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
-        return TerminalKeys.Encode(key, modifiers, Buffer.ApplicationCursorKeys, Buffer.ApplicationKeypad,
-            Buffer.NewLineMode, keySymbol, physical);
+        return TerminalKeys.Encode(key, modifiers, Buffer.ApplicationCursorKeys, Buffer.NewLineMode, keySymbol);
     }
 
     /// <summary>
-    ///     붙여넣기 — 줄바꿈은 CR 로(셸이 빈 줄을 더 실행하지 않게). 괄호 붙여넣기 모드면 감싸고 제어 문자를 걸러
-    ///     붙여넣은 글이 명령으로 해석되지 않게 한다. 아니면 줄마다 바로 실행되므로 여러 줄은 먼저 묻는다.
+    ///     붙여넣기 — 줄바꿈은 CR 로(셸이 빈 줄을 더 실행하지 않게), 숨은 제어 문자는 뺀다. 괄호 붙여넣기 모드가 아니면
+    ///     줄마다 바로 실행되므로 여러 줄은 먼저 묻는다.
     /// </summary>
-    public async Task PasteAsync(string text)
+    /// <param name="typed">붙여넣기를 기다리는 동안 친 것. 묻게 되면 버린다.</param>
+    public async Task PasteAsync(string text, string typed = "")
     {
-        text = text.Replace("\r\n", "\r").Replace('\n', '\r');
+        text = CleanPaste(text.Replace("\r\n", "\r").Replace('\n', '\r'));
         if (text.Length == 0) return;
 
-        if (Buffer.BracketedPaste) text = "\x1b[200~" + CleanPaste(text) + "\x1b[201~";
-        else if (text.Contains('\r') && !await ConfirmPasteAsync(text)) return;
+        var line = text.TrimEnd('\r');
+        if (Buffer.BracketedPaste) text = "\x1b[200~" + text + "\x1b[201~";
+        else if (!line.Contains('\r')) text = line; // 끝의 줄바꿈은 떼고 묻지 않는다(엑셀 칸에서 복사한 비밀번호 등) — 실행은 Enter 로
+        else if (await ConfirmPasteAsync(text)) typed = "";
+        else return;
 
         Send(text, false);
+        Send(typed, false);
     }
 
-    /// <summary>괄호 붙여넣기 안의 글 — TAB·CR 말고 C0 제어 문자(ESC 포함)와 C1(0x80~0x9F)을 뺀다.</summary>
+    /// <summary>TAB·CR 말고 제어 문자(C0·DEL·C1)를 뺀다 — 셸이 명령으로 알아듣지 않게.</summary>
     public static string CleanPaste(string text)
     {
         var sb = new System.Text.StringBuilder(text.Length);
         foreach (var c in text)
-            if (c is '\t' or '\r' || c >= ' ' && c is not (>= '\x80' and <= '\x9f'))
+            if (c is '\t' or '\r' || !char.IsControl(c))
                 sb.Append(c);
         return sb.ToString();
     }
@@ -371,6 +386,15 @@ public sealed partial class TerminalView : Grid
             !string.IsNullOrEmpty(_preedit) && (mods & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
             return;
 
+        if (e.Key == Key.F4 && mods == KeyModifiers.Alt) return; // 창 닫기 — 앱이 처리하면 Windows 가 창을 닫지 않는다
+
+        if (e.Key == Key.Apps)
+        {
+            Menu?.Invoke(null).ShowAt(_input);
+            e.Handled = true;
+            return;
+        }
+
         // 고른 글이 있으면 Ctrl+C 는 복사 — 없으면 늘 하던 대로 중단(^C)
         var command = Platform.PlatformInfo.HasCommandKey;
         if (e.Key == Key.C && mods == KeyModifiers.Control && !command && GetSelectedText().Length > 0)
@@ -384,8 +408,7 @@ public sealed partial class TerminalView : Grid
         if (e.Key == Key.V && mods is KeyModifiers.Control or KeyModifiers.Alt && !PasteKeysToShell &&
             StickyModifiers?.Invoke() is null or KeyModifiers.None)
         {
-            _ = PasteOrSendAsync(mods == KeyModifiers.Control && !command ? PasteFromClipboardAsync() : PasteFromClipboardAsync(withText: false),
-                EncodeKey(e.Key, mods, e.KeySymbol, e.PhysicalKey));
+            _ = PasteFromClipboardAsync(mods == KeyModifiers.Control && !command, EncodeKey(e.Key, mods, e.KeySymbol));
             e.Handled = true;
             return;
         }
@@ -424,15 +447,10 @@ public sealed partial class TerminalView : Grid
 
         // 고정 키는 보기만 — 실제로 보낼 때(Send) 풀린다. Shift·Ctrl 만 누른 것은 아무것도 보내지 않으니 그대로 남는다
         mods |= StickyModifiers?.Invoke() ?? KeyModifiers.None;
-        if (EncodeKey(e.Key, mods, e.KeySymbol, e.PhysicalKey) is not { } text) return;
+        if (EncodeKey(e.Key, mods, e.KeySymbol) is not { } text) return;
 
         Send(text, false);
         e.Handled = true;
-    }
-
-    private async Task PasteOrSendAsync(Task<bool> paste, string? key)
-    {
-        if (!await paste && key is not null) Send(key, false);
     }
 
     /// <summary>한 번에 이보다 길게 들어온 글은 붙여넣기로 본다.</summary>

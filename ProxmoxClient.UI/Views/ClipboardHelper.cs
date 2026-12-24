@@ -46,9 +46,14 @@ public static class ClipboardHelper
         Copied? copied = null;
         await UseAsync(async () =>
         {
-            var files = await LocalFile.FromAsync(await clipboard.TryGetFilesAsync() ?? []);
-            var text = files.Count == 0 && withText ? await clipboard.TryGetTextAsync() : null;
-            if (files.Count > 0 || !string.IsNullOrEmpty(text)) copied = new Copied(files, text);
+            if (await clipboard.TryGetFilesAsync() is { Length: > 0 } items)
+            {
+                if (await LocalFile.FromAsync(items) is { Count: > 0 } files) copied = new Copied(files, null); // 없으면 까닭을 알린 뒤다
+                return;
+            }
+
+            var text = withText ? await clipboard.TryGetTextAsync() : null;
+            if (!string.IsNullOrEmpty(text)) copied = new Copied([], text);
             else if (await clipboard.TryGetBitmapAsync() is { } picture) copied = new Copied([await LocalFile.FromAsync(picture)], null);
             else if (!(await clipboard.GetDataFormatsAsync()).Contains(DataFormat.Bitmap)) copied = new Copied([], null);
             else AppServices.Dialogs.Toast(L.T("Common_PictureUnreadable")); // Android: 복사한 앱이 읽을 권한을 주지 않았다

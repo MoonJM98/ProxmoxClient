@@ -22,8 +22,15 @@
   <data name="Transfer_Folder" xml:space="preserve">
     <value>Folder</value>
   </data>
+  <data name="Transfer_FullPath" xml:space="preserve">
+    <value>Enter the full path, for example {0}</value>
+  </data>
   <data name="Transfer_Hint" xml:space="preserve">
     <value>The path on that machine is typed for you after the upload. Files on this device are kept.</value>
+  </data>
+  <data name="Transfer_NotTyped" xml:space="preserve">
+    <value>The connection was lost, so the path was not typed. Uploaded to:
+{0}</value>
   </data>
   <data name="Transfer_SkipAsking" xml:space="preserve">
     <value>Do not ask again until this screen is closed</value>
@@ -46,6 +53,9 @@
   </data>
   <data name="Transfer_DropText" xml:space="preserve">
     <value>Drop to paste the text</value>
+  </data>
+  <data name="Transfer_NoFolders" xml:space="preserve">
+    <value>Folders cannot be uploaded. Upload them as an archive file.</value>
   </data>
   <data name="Transfer_NeedsSftp" xml:space="preserve">
     <value>This account cannot send files through the shell of {0}, so SFTP is used. Choose the server and account first.</value>

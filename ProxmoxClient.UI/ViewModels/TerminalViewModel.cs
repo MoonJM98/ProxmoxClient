@@ -25,6 +25,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
     private ProxmoxTerminalSession? _session;
     private readonly ConsoleTarget _target;
     private bool _started;
+    private bool _opened;
     private int _columns = 80;
     private int _rows = 24;
 
@@ -50,6 +51,9 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
 
     /// <summary>터미널 화면 — 화면이 붙으면 출력을 넘긴다.</summary>
     public TerminalOutput? Output { get; set; }
+
+    /// <summary>다시 연결해 새 셸이 열렸다 — 첫 출력 앞에 부른다.</summary>
+    public Action? ShellReplaced { get; set; }
 
     /// <summary>아래 상태 줄 문구 — 연결돼 있으면 복사·붙여넣기 하는 법.</summary>
     public string StateText => Status ?? L.T(Platform.PlatformInfo.IsTouch ? "Term_StateTouch"
@@ -188,11 +192,18 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
         {
             if (IsCurrent() && IsConnecting && !IsRetrying) Status = text;
         });
-        session.Connected += () => Post(() =>
+        session.Connected += () =>
         {
-            if (IsCurrent()) OnConnected();
-            opened.TrySetResult(null);
-        });
+            // 게스트의 콘솔은 껐다 켜지 않았으면 하던 프로그램으로 이어진다
+            if (IsCurrent() && _opened && (Guest is null || GuestRestarted)) ShellReplaced?.Invoke();
+            _opened = true;
+            GuestRestarted = false;
+            Post(() =>
+            {
+                if (IsCurrent()) OnConnected();
+                opened.TrySetResult(null);
+            });
+        };
         session.Closed += ex => Post(() =>
         {
             var problem = Describe(ex, "ConsoleWindow_M05", "ConsoleWindow_M06");

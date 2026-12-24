@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Storage;
 
 namespace ProxmoxClient.UI.Views.Files;
@@ -32,15 +34,27 @@ internal sealed class LocalFile : IAsyncDisposable
     /// <summary>그림은 버리지 않는다 — 클립보드가 가진 것일 수 있다.</summary>
     public ValueTask DisposeAsync() => _source?.DisposeAsync() ?? ValueTask.CompletedTask;
 
-    /// <summary>파일들 — 폴더는 뺀다.</summary>
+    /// <summary>파일들 — 폴더와 읽지 못한 파일은 빼고 그렇다고 알린다.</summary>
     public static async Task<IReadOnlyList<LocalFile>> FromAsync(IEnumerable<IStorageItem> items)
     {
         var files = new List<LocalFile>();
-        foreach (var file in items.OfType<IStorageFile>())
-        {
-            var source = await UploadSource.OfAsync(file);
-            files.Add(new LocalFile(file.Name, source.Length, source.OpenAsync, source));
-        }
+        foreach (var item in items)
+            try
+            {
+                if (item is IStorageFile file)
+                {
+                    var source = await UploadSource.OfAsync(file);
+                    files.Add(new LocalFile(file.Name, source.Length, source.OpenAsync, source));
+                }
+                else
+                {
+                    AppServices.Dialogs.Toast(L.T("Transfer_NoFolders"));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppServices.Dialogs.Toast(L.T("FormDialog_FileReadFailed", ex.Message));
+            }
 
         return files;
     }

@@ -1,6 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Input.Platform;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -13,8 +10,6 @@ namespace ProxmoxClient.UI.Views.Console;
 public sealed partial class ConsolePage
 {
     private const int MaxListedPaths = 3;
-
-    private readonly DropHint _dropHint = new();
 
     private async Task PickFilesAsync()
     {
@@ -52,35 +47,5 @@ public sealed partial class ConsolePage
     {
         if (_vm is { IsConnected: true } vm && await vm.Clipboard == ClipboardLink.Linked) await SendToGuestAsync(path);
         await ClipboardHelper.SetTextAsync(path);
-    }
-
-    private void AcceptDrops(Control screen)
-    {
-        DragDrop.SetAllowDrop(screen, true);
-        DragDrop.AddDragOverHandler(screen, OnDragOver);
-        DragDrop.AddDragLeaveHandler(screen, (_, _) => _dropHint.Show(null));
-        DragDrop.AddDropHandler(screen, OnDrop);
-    }
-
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        var data = e.DataTransfer;
-        var isFile = data.Contains(DataFormat.File) || !data.Contains(DataFormat.Text) && data.Contains(DataFormat.Bitmap);
-        var accepts = _vm is { IsConnected: true } && !IsTyping && (isFile || data.Contains(DataFormat.Text));
-        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
-        e.Handled = true;
-        _dropHint.Show(!accepts ? null : isFile ? L.T("Transfer_Drop", _vm!.Uploads.Place) : L.T("Transfer_DropText"));
-    }
-
-    private async void OnDrop(object? sender, DragEventArgs e)
-    {
-        e.Handled = true;
-        _dropHint.Show(null);
-        if (_vm is not { IsConnected: true } || IsTyping) return;
-
-        if (e.DataTransfer.TryGetFiles() is { Length: > 0 } items) await UploadAsync(await LocalFile.FromAsync(items));
-        else if (e.DataTransfer.TryGetText() is { Length: > 0 } text) await PasteTextAsync(text);
-        else if (e.DataTransfer.TryGetBitmap() is { } picture) await UploadAsync([await LocalFile.FromAsync(picture)]);
-        FocusScreen();
     }
 }

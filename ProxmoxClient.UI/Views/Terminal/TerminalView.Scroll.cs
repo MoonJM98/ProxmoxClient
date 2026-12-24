@@ -54,7 +54,7 @@ public sealed partial class TerminalView
     }
 
     /// <summary>지난 출력은 여기서 굴리지 않는다 — 프로그램이 휠이나 방향키를 받아 스스로 한다.</summary>
-    private bool ProgramScrolls => Buffer.IsAlternateScreen || Buffer.MouseTracking != MouseTracking.None;
+    private bool ProgramScrolls => Buffer.IsAlternateScreen || Tracking != MouseTracking.None;
 
     private Button BuildToBottom()
     {

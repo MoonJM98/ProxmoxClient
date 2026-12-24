@@ -30,6 +30,28 @@ public sealed class GuestPathsTests
         Assert.Equal(expected, GuestPaths.FreeName(name, taken));
     }
 
+    [Theory]
+    [InlineData("/tmp", true)]
+    [InlineData(@"C:\Users\Public", true)]
+    [InlineData("D:/자료", true)]
+    [InlineData(@"\\192.168.0.5\공유", true)]
+    [InlineData("~", false)]
+    [InlineData("tmp", false)]
+    [InlineData("C:", false)]
+    public void IsFull(string path, bool expected)
+    {
+        Assert.Equal(expected, GuestPaths.IsFull(path));
+    }
+
+    [Theory]
+    [InlineData("/C:/Users/kim/a b.png", @"C:\Users\kim\a b.png")]
+    [InlineData("/tmp/a.png", "/tmp/a.png")]
+    [InlineData(@"C:\a.png", @"C:\a.png")]
+    public void Native(string path, string expected)
+    {
+        Assert.Equal(expected, GuestPaths.Native(path));
+    }
+
     [Fact]
     public void NodeFilesUseItsOwnRoot()
     {

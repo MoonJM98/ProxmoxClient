@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -27,7 +28,8 @@ internal sealed class SendFilesSheet : FormSheet
         _total = files.Sum(f => f.Length);
         _folder = new FormInput(new FormField
         {
-            Key = "folder", LabelKey = "Transfer_Folder", Initial = folder, Required = true
+            Key = "folder", LabelKey = "Transfer_Folder", Initial = folder, Required = true,
+            Check = path => GuestPaths.IsFull(path) ? null : L.T("Transfer_FullPath", folder)
         }, () => new Dictionary<string, string>());
 
         if (files is [{ Picture: { } picture }])

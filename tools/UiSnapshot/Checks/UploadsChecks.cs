@@ -8,7 +8,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
@@ -36,8 +38,10 @@ public static class UploadsChecks
         _log = args[Array.IndexOf(args, "--serverlog") + 1];
         c.Fake("real_shell=1");
         await NodeAsync();
+        await OfflineAsync();
         await ContainerAsync();
         await VirtualMachineAsync();
+        await SharedFolderAsync();
         c.Fake("real_shell=0");
     }
 
@@ -74,6 +78,11 @@ public static class UploadsChecks
         _c.Shot("uploads-node-sheet");
         _c.Check("Ctrl+V 그림", "받는 곳과 폴더를 묻는다", string.Join(" / ", TextBlocks(_c).Select(t => t.Text).Take(4)),
             Shows(_c, L.T("Transfer_To", L.T("Transfer_Node", "pve1"))) && Field(_c, "Transfer_Folder").Text == "/tmp");
+        Type(_c, Field(_c, "Transfer_Folder"), "~/그림");
+        Click(_c, "Transfer_Send");
+        Until(() => SheetErrors(_c).Count > 0);
+        _c.Shot("uploads-node-folder");
+        _c.Check("셸에서 하듯 적은 폴더", "전체 경로를 적으라고 알린다", SheetError(_c), SheetError(_c) == L.T("Transfer_FullPath", "/tmp"));
         Type(_c, Field(_c, "Transfer_Folder"), folder);
         CheckBoxOf(_c, "Transfer_SkipAsking").IsChecked = true;
         Click(_c, "Transfer_Send");
@@ -99,37 +108,97 @@ public static class UploadsChecks
         _c.Check("그림 없이 Alt+V", "ESC v 그대로", Log()[before..].Trim(), Log()[before..].Contains(@"input '\x1bv'"));
 
         await DropAsync(folder);
+        await CancelAsync(folder);
         await LeaveAsync();
     }
 
     private static async Task DropAsync(string folder)
     {
         var source = Path.Combine(Path.GetTempPath(), $"fakepve-drop-{_c.Port}");
-        Directory.CreateDirectory(source);
+        var inner = Directory.CreateDirectory(Path.Combine(source, "dist")).FullName;
         string[] names = ["it's.txt", "보고서 1.pdf"];
-        var data = new DataTransfer();
-        foreach (var name in names)
-        {
-            File.WriteAllText(Path.Combine(source, name), name);
-            var file = _c.Window.StorageProvider.TryGetFileFromPathAsync(Path.Combine(source, name));
-            await _c.Wait(file);
-            data.Add(DataTransferItem.CreateFile(file.Result!));
-        }
+        foreach (var name in names) File.WriteAllText(Path.Combine(source, name), name);
 
-        var at = _page.Terminal.TranslatePoint(new Point(120, 80), _c.Window)!.Value;
-        _c.Window.DragDrop(at, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
-        _c.Window.DragDrop(at, RawDragEventType.DragOver, data, DragDropEffects.Copy);
-        _c.Pump(200);
         var hint = L.T("Transfer_Drop", L.T("Transfer_Node", "pve1"));
-        _c.Check("끌어온 동안", hint, "안내", Shows(_c, hint));
-        _c.Shot("uploads-drop");
-        _c.Window.DragDrop(at, RawDragEventType.Drop, data, DragDropEffects.Copy);
+        Drop(await DraggedAsync([.. names.Select(n => Path.Combine(source, n))]), () =>
+        {
+            _c.Check("끌어온 동안", hint, "안내", Shows(_c, hint));
+            _c.Shot("uploads-drop");
+        });
         Until(() => LastLine().Contains("pdf"));
         var expected = $"'{folder}/it'\\''s.txt' '{folder}/보고서 1.pdf'";
         _c.Check("끌어다 놓기", expected, Joined(), Joined().EndsWith(expected));
         _c.Check("놓은 파일", "두 파일이 그대로 올라감", string.Join(", ", names.Select(n => File.Exists($"{folder}/{n}"))),
             names.All(n => File.Exists($"{folder}/{n}") && File.ReadAllText($"{folder}/{n}") == n));
         ClearLine();
+
+        // 폴더는 올리지 못한다 — 말없이 빼지 않고 알린다
+        Dialogs.Toast("-");
+        Drop(await DraggedAsync(inner));
+        _c.Pump(500);
+        _c.Check("폴더 놓기", L.T("Transfer_NoFolders"), $"{Dialogs.ToastText} · {Joined()}", Dialogs.ToastText == L.T("Transfer_NoFolders") && Joined().EndsWith('#'));
+        Dialogs.Toast("-");
+        Drop(await DraggedAsync(inner, Path.Combine(source, names[1])));
+        Until(() => LastLine().Contains("pdf"));
+        _c.Check("폴더와 파일 놓기", "파일은 올리고, 폴더는 못 올린다고 알린다", $"{Dialogs.ToastText} · {Joined()}",
+            Dialogs.ToastText == L.T("Transfer_NoFolders") && Joined().EndsWith("-2.pdf'"));
+        ClearLine();
+
+        // 놓기 직전에 지워진 파일
+        var gone = Path.Combine(source, "지운 것.txt");
+        File.WriteAllText(gone, "1");
+        var data = await DraggedAsync(gone);
+        File.Delete(gone);
+        Dialogs.Toast("-");
+        Drop(data);
+        _c.Pump(500);
+        _c.Check("없어진 파일 놓기", "읽지 못했다고 알린다", $"{Dialogs.ToastText}", Dialogs.ToastText?.Contains("지운 것.txt") == true);
+    }
+
+    /// <summary>올리다 취소하면 서버에 받다 만 파일이 남지 않는다.</summary>
+    private static async Task CancelAsync(string folder)
+    {
+        var big = Path.Combine(Path.GetTempPath(), $"fakepve-drop-{_c.Port}", "big.bin");
+        File.WriteAllBytes(big, new byte[60_000_000]);
+        var before = Directory.GetFiles(folder).Length;
+        Drop(await DraggedAsync(big));
+        Until(() => Directory.GetFiles(folder).Any(f => f.Contains(".pvc-up.") && new FileInfo(f).Length > 1_000_000));
+        var receiving = Directory.GetFiles(folder).Length - before;
+        _c.Shot("uploads-cancel");
+        Dialogs.TryCancelBusy();
+        Until(() => Directory.GetFiles(folder).Length == before);
+        _c.Check("올리다 취소", "받다 만 파일이 남지 않음", $"받는 중 {receiving}개 → {Directory.GetFiles(folder).Length - before}개 · {Joined()}",
+            receiving == 1 && Directory.GetFiles(folder).Length == before && Joined().EndsWith('#'));
+        File.Delete(big);
+    }
+
+    /// <summary>묻는 창이 뜬 사이 터미널이 끊겼다 — 올린 곳을 알리고, 끊긴 화면에 붙여넣으면 끊겼다고 알린다.</summary>
+    private static async Task OfflineAsync()
+    {
+        await OpenAsync(ConsoleTarget.ForNode("pve1"), "pve1 · 셸");
+        var vm = (TerminalViewModel)_page.DataContext!;
+        await Clipboard.SetBitmapAsync(Picture());
+        Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
+        Until(() => Dialogs.Sheet is not null);
+        _c.Fake("console_drop=" + Environment.TickCount64);
+        Until(() => vm.CanReconnect);
+        Click(_c, "Transfer_Send");
+        Until(() => Dialogs.Sheet is null);
+        _c.Pump(500);
+        _c.Shot("uploads-offline");
+        var told = Dialogs.Current?.Message ?? "없음";
+        Dialogs.Current?.ConfirmCommand.Execute(null);
+        _c.Pump(300);
+        var copied = await Clipboard.TryGetTextAsync() ?? string.Empty;
+        _c.Check("끊긴 뒤 올리기", "올린 곳을 보이고 경로를 복사할 수 있다", $"{told.ReplaceLineEndings(" ")} · 복사 '{copied}'",
+            copied.StartsWith("/tmp/paste-") && told.Contains(copied) && Describe(copied) == "240x120");
+
+        await Clipboard.SetTextAsync("글");
+        Dialogs.Toast("-");
+        Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
+        _c.Pump(300);
+        _c.Check("끊긴 화면에 붙여넣기", L.T("Term_NotConnected"), $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("Term_NotConnected"));
+        await LeaveAsync();
     }
 
     /// <summary>CT — 컨테이너 안에서의 경로가 들어간다. 없는 폴더면 까닭을 보이고 고칠 수 있다.</summary>
@@ -173,9 +242,94 @@ public static class UploadsChecks
         await LeaveAsync();
     }
 
+    /// <summary>
+    ///     파일 화면에서 SMB 로 정해 둔 VM — 그 공유에 올리고, 공유 밖의 경로(이 컴퓨터의 폴더)는 받지 않는다. 리눅스에서는
+    ///     UNC 경로가 지금 폴더 안의 이름이라, 그 이름의 폴더를 만들어 공유로 쓴다.
+    /// </summary>
+    private static async Task SharedFolderAsync()
+    {
+        const string share = @"\\127.0.0.1\share";
+        const string local = @"C:\Users\Public\Downloads";
+        var guest = Guest(_c, 100);
+        var smb = GuestFileTransport.Smb;
+        await _c.Wait(new ConsoleSettingsStore().UpdateAsync(s => s with
+        {
+            GuestFileConnections = new Dictionary<string, GuestFileConnection>(s.GuestFileConnections)
+            {
+                [GuestFileConnection.GuestKey(_c.Session.Api.Profile.Id, guest.Kind.ToString(), guest.VmId)] = new GuestFileConnection()
+                    .WithTransport(smb).WithRemote(smb, new RemoteFileSettings { Host = "127.0.0.1", Share = "share" })
+            }
+        }));
+        var pc = Path.Combine(Path.GetTempPath(), $"fakepve-pc-{_c.Port}");
+        if (Directory.Exists(pc)) Directory.Delete(pc, recursive: true);
+        var old = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = Directory.CreateDirectory(pc).FullName;
+        Directory.CreateDirectory(share);
+        Directory.CreateDirectory(local);
+        try
+        {
+            await OpenAsync(ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), "100", guest);
+            await Clipboard.SetBitmapAsync(Picture());
+            Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
+            Until(() => Dialogs.Sheet is not null);
+            _c.Pump(300);
+            _c.Shot("uploads-share");
+            _c.Check("SMB 로 정한 VM", $"올릴 폴더가 {share}", $"{Field(_c, "Transfer_Folder").Text}", Field(_c, "Transfer_Folder").Text == share);
+            Type(_c, Field(_c, "Transfer_Folder"), local);
+            Click(_c, "Transfer_Send");
+            Until(() => Dialogs.Sheet is null || SheetErrors(_c).Count > 0);
+            var refused = Dialogs.Sheet is null ? "올려 버림" : SheetError(_c);
+            _c.Check("공유 밖의 폴더", "거절하고 이 컴퓨터에 쓰지 않는다", $"{refused} · {string.Join(", ", Directory.GetFiles(pc).Select(Path.GetFileName))}",
+                refused.Contains(share) && Directory.GetFiles(pc).Length == 0);
+            if (Dialogs.Sheet is not null)
+            {
+                Type(_c, Field(_c, "Transfer_Folder"), share);
+                Click(_c, "Transfer_Send");
+                Until(() => Dialogs.Sheet is null);
+            }
+
+            var files = Directory.GetFiles(pc).Select(Path.GetFileName).ToList();
+            _c.Check("SMB 로 올린 그림", "공유 안", string.Join(", ", files), files is [{ } file] && file.StartsWith(share + @"\paste-"));
+            ClearLine();
+            await LeaveAsync();
+        }
+        finally
+        {
+            Environment.CurrentDirectory = old;
+        }
+    }
+
     // ------------------------------------------------------------------ 도우미
 
+    private static DialogService Dialogs => AppServices.Dialogs;
+
     private static IClipboard Clipboard => _c.Window.Clipboard!;
+
+    /// <summary>끌어온 파일·폴더.</summary>
+    private static async Task<DataTransfer> DraggedAsync(params string[] paths)
+    {
+        var data = new DataTransfer();
+        foreach (var path in paths)
+        {
+            var folder = _c.Window.StorageProvider.TryGetFolderFromPathAsync(path);
+            await _c.Wait(folder);
+            var file = _c.Window.StorageProvider.TryGetFileFromPathAsync(path);
+            await _c.Wait(file);
+            data.Add(DataTransferItem.CreateFile((IStorageItem?)folder.Result ?? file.Result!));
+        }
+
+        return data;
+    }
+
+    private static void Drop(IDataTransfer data, Action? over = null)
+    {
+        var at = _page.Terminal.TranslatePoint(new Point(120, 80), _c.Window)!.Value;
+        _c.Window.DragDrop(at, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
+        _c.Window.DragDrop(at, RawDragEventType.DragOver, data, DragDropEffects.Copy);
+        _c.Pump(200);
+        over?.Invoke();
+        _c.Window.DragDrop(at, RawDragEventType.Drop, data, DragDropEffects.Copy);
+    }
 
     private static async Task OpenAsync(ConsoleTarget target, string title, PveResource? guest = null)
     {

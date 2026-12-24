@@ -102,8 +102,13 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
             IsHitTestVisible = false, IsVisible = false
         };
         // 첫 줄은 창의 도구 막대(화면을 밀어 내린다), 나머지는 모두 화면 위에 겹친다. 띠는 아래쪽 막대 위에 놓인다
-        var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input, _dropHint } };
-        AcceptDrops(screen);
+        var drop = new Files.DropHint();
+        var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input, drop } };
+        drop.Attach(screen, () => _vm is { IsConnected: true } vm && !IsTyping ? vm.Uploads.Place : null, UploadAsync, async text =>
+        {
+            await PasteTextAsync(text);
+            FocusScreen();
+        });
         _note.VerticalAlignment = VerticalAlignment.Bottom;
         if (inWindow) _note.HorizontalAlignment = HorizontalAlignment.Right; // 원격 화면의 아래쪽 글(셸의 입력 줄)을 덜 가린다
         foreach (var control in new Control[] { screen, _bubble, _note }) Grid.SetRow(control, 1);

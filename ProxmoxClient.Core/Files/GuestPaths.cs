@@ -41,6 +41,18 @@ public static class GuestPaths
         return "/" + string.Join('/', parts);
     }
 
+    /// <summary>/폴더 · C:\폴더 · \\서버\공유 — 셸에서 쓰는 ~ 나 지금 폴더 기준의 이름은 파일을 다루는 쪽이 모른다.</summary>
+    public static bool IsFull(string path)
+    {
+        return path.StartsWith('/') || path.StartsWith(@"\\") || path is [_, ':', '\\' or '/', ..];
+    }
+
+    /// <summary>그 기기에서 쓰는 모양 — Windows 의 SFTP 는 C:\폴더 를 /C:/폴더 로 쓴다.</summary>
+    public static string Native(string path)
+    {
+        return path is ['/', _, ':', '/', ..] ? path[1..].Replace('/', '\\') : path;
+    }
+
     /// <summary>
     ///     셸 명령 줄에 그대로 넣을 수 있는 절대 경로 — 빈칸 같은 글자가 있으면 따옴표로 감싼다(Windows 경로는 큰따옴표).
     /// </summary>

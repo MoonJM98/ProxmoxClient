@@ -89,20 +89,20 @@ internal static class ContainerScripts
     /// <summary>
     ///     올리기 — 입력('#' + base64 줄)을 바로 풀어 CT 안 임시 파일(600)로 받고, 덮어쓰면 기존 권한·소유자를,
     ///     새 파일이면 644·담긴 폴더 소유자를 준 뒤 제자리로 옮긴다(mv -T: 같은 이름의 링크는 따라가지 않고 바꾼다).
-    ///     앞 단계에서 실패하면 남은 입력 줄은 '#' 로 시작해 셸에서 주석이 된다.
+    ///     앞 단계에서 실패하면 남은 입력 줄은 '#' 로 시작해 셸에서 주석이 된다. 끊기거나 취소하면 셸이 HUP 으로
+    ///     죽으므로 임시 파일은 trap 으로 지운다(HUP 은 거듭 와서, 지우는 동안은 무시한다).
     /// </summary>
     public static string Upload(int vmid, string directory, string name, long length, string id)
     {
         var dst = "\"$R$d/\"" + Q(name);
         var op = Dir(directory)
-                 + $"t=\"$R$d/.pvc-up.{id}\"; "
+                 + $"t=\"$R$d/.pvc-up.{id}\"; trap 'rm -f -- \"$t\"' EXIT; trap 'trap \"\" HUP; exit 129' HUP INT TERM PIPE; "
                  + $"if [ -d {dst} ] && [ ! -L {dst} ]; then echo \"a folder with that name exists\" >&2; exit 3; fi; "
-                 + $"( umask 077; head -c {HiddenShell.EncodedLength(length)} | tr -d '#' | base64 -d > \"$t\" ) "
-                 + "|| { rm -f -- \"$t\"; exit 1; }; "
+                 + $"( umask 077; head -c {HiddenShell.EncodedLength(length)} | tr -d '#' | base64 -d > \"$t\" ) || exit 1; "
                  + $"if [ -f {dst} ] && [ ! -L {dst} ]; then chmod --reference={dst} -- \"$t\"; "
                  + $"chown --reference={dst} -- \"$t\"; "
                  + "else chmod 644 -- \"$t\"; chown --reference=\"$R$d\" -- \"$t\"; fi; "
-                 + $"mv -fT -- \"$t\" {dst} || {{ rm -f -- \"$t\"; exit 1; }}";
+                 + $"mv -fT -- \"$t\" {dst}";
         return With(vmid, op);
     }
 

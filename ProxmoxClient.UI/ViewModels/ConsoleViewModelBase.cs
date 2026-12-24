@@ -73,6 +73,9 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
     [NotifyPropertyChangedFor(nameof(CanStart))]
     public partial bool IsGuestOff { get; private set; }
 
+    /// <summary>끊긴 뒤 게스트가 꺼졌다 켜졌다 — 콘솔에 하던 프로그램은 없다.</summary>
+    protected bool GuestRestarted { get; set; }
+
     /// <summary>꺼져 있던 게스트를 켜는(재부팅하는) 작업이 진행 중이다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStart))]
@@ -147,12 +150,19 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
         var flow = _flow = new CancellationTokenSource();
         var token = flow.Token;
         CanReconnect = problem is not null;
+        if (problem is null) // 게스트를 찾는 동안에도 눌린 것을 알 수 있게
+        {
+            IsConnecting = true;
+            Status = L.T("ConsoleWindow_06");
+        }
+
         if (problem is null || Environment.TickCount64 - _connectedAt > StableMs) _retries = 0;
         try
         {
             while (true)
             {
                 if (_tried) await FollowGuestAsync();
+                token.ThrowIfCancellationRequested();
                 _tried = true;
 
                 // 목록에서 꺼져 있으면 연결해 보기 전에, 연결이 안 됐으면 그때 — 정말 꺼졌는지 서버에 묻는다
@@ -235,8 +245,8 @@ public abstract partial class ConsoleViewModelBase(ServerSession? session) : Vie
     {
         if (Session is not { } session || await IsOffAsync(token) != true) return false;
 
-        IsRetrying = CanReconnect = false;
-        IsGuestOff = true;
+        IsConnecting = IsRetrying = CanReconnect = false;
+        IsGuestOff = GuestRestarted = true;
         session.Tasks.Changed += OnTaskChanged;
         try
         {

@@ -1,5 +1,5 @@
+using System.Text;
 using Avalonia.Controls;
-using Avalonia.Input;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -13,24 +13,51 @@ namespace ProxmoxClient.UI.Views.Terminal;
 /// </summary>
 public sealed partial class TerminalView
 {
-    private readonly DropHint _dropHint = new();
-
     /// <summary>파일들을 원격에 올리고 그곳의 경로를 돌려준다(그만뒀거나 실패했으면 빈 목록).</summary>
     internal Func<IReadOnlyList<LocalFile>, Task<IReadOnlyList<string>>>? Upload { get; set; }
 
-    /// <summary>끌어온 파일을 놓으면 올라갈 곳. 지금 보낼 수 없으면 null.</summary>
+    /// <summary>파일이 올라갈 곳. 지금 보낼 수 없으면 null.</summary>
     internal Func<string?>? DropPlace { get; set; }
 
-    /// <summary>붙여넣기 — 글은 넣고 그림·파일은 올린다. 붙여넣을 것이 없으면 false(읽지 못했으면 이미 알렸으므로 true).</summary>
-    /// <param name="withText">Claude Code 의 그림 붙여넣기 키(Alt+V)는 글을 넣지 않는다.</param>
-    public async Task<bool> PasteFromClipboardAsync(bool withText = true)
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
-        if (await ClipboardHelper.ReadAsync(clipboard, withText) is not { } copied) return true;
+    /// <summary>클립보드를 읽는 동안 친 것(읽는 중이 아니면 null) — 먼저 보내면 붙여넣은 글과 차례가 바뀐다.</summary>
+    private StringBuilder? _typed;
 
-        if (copied.Files.Count > 0) await SendFilesAsync(copied.Files);
-        else if (copied.Text is { Length: > 0 } text) await PasteAsync(text);
-        else return false;
+    /// <summary>붙여넣기 — 글은 넣고 그림·파일은 올린다. 붙여넣을 것이 없으면 false(하지 못해 알렸으면 true).</summary>
+    /// <param name="withText">Claude Code 의 그림 붙여넣기 키(Alt+V)는 글을 넣지 않는다.</param>
+    /// <param name="key">붙여넣을 것이 없으면 보낼 키.</param>
+    public async Task<bool> PasteFromClipboardAsync(bool withText = true, string? key = null)
+    {
+        if (_typed is not null) return true; // 아직 읽는 중이다 — 키를 누르고 있으면 되풀이된다
+        if (DropPlace?.Invoke() is null)
+        {
+            AppServices.Dialogs.Toast(L.T("Term_NotConnected"));
+            return true;
+        }
+
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
+
+        Copied? copied;
+        var typed = _typed = new StringBuilder();
+        try
+        {
+            copied = await ClipboardHelper.ReadAsync(clipboard, withText);
+        }
+        finally
+        {
+            _typed = null;
+        }
+
+        if (copied is null) return true;
+
+        if (copied.Files.Count > 0) await SendFilesAsync(copied.Files); // 창이 뜨므로 이어 친 것은 버린다
+        else if (copied.Text is { Length: > 0 } text) await PasteAsync(text, typed.ToString());
+        else
+        {
+            if (key is not null) Send(key, false);
+            Send(typed.ToString(), false);
+            return key is not null;
+        }
+
         return true;
     }
 
@@ -45,39 +72,15 @@ public sealed partial class TerminalView
     internal async Task SendFilesAsync(IReadOnlyList<LocalFile> files)
     {
         var paths = Upload is null ? [] : await Upload(files);
-        if (paths.Count > 0) await PasteAsync(string.Join(' ', paths.Select(GuestPaths.Quote)) + " ");
-        FocusInput();
-    }
+        if (paths.Count > 0)
+        {
+            var text = string.Join(' ', paths.Select(GuestPaths.Quote));
+            if (DropPlace?.Invoke() is not null) await PasteAsync(text + " ");
+            else if (await AppServices.Dialogs.ConfirmAsync(L.T("Transfer_Title"), // 올리는 사이 끊겼다
+                         L.T("Transfer_NotTyped", string.Join('\n', paths)), L.T("GuestFiles_CopyPath")))
+                await ClipboardHelper.SetTextAsync(text);
+        }
 
-    private void AcceptDrops()
-    {
-        Children.Add(_dropHint);
-        DragDrop.SetAllowDrop(this, true);
-        DragDrop.AddDragOverHandler(this, OnDragOver);
-        DragDrop.AddDragLeaveHandler(this, (_, _) => _dropHint.Show(null));
-        DragDrop.AddDropHandler(this, OnDrop);
-    }
-
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        var place = DropPlace?.Invoke();
-        var data = e.DataTransfer;
-        var isFile = data.Contains(DataFormat.File) || !data.Contains(DataFormat.Text) && data.Contains(DataFormat.Bitmap);
-        var accepts = place is not null && (isFile || data.Contains(DataFormat.Text));
-        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
-        e.Handled = true;
-        _dropHint.Show(!accepts ? null : isFile ? L.T("Transfer_Drop", place!) : L.T("Transfer_DropText"));
-    }
-
-    private async void OnDrop(object? sender, DragEventArgs e)
-    {
-        e.Handled = true;
-        _dropHint.Show(null);
-        if (DropPlace?.Invoke() is null) return;
-
-        if (e.DataTransfer.TryGetFiles() is { Length: > 0 } items) await SendFilesAsync(await LocalFile.FromAsync(items));
-        else if (e.DataTransfer.TryGetText() is { Length: > 0 } text) await PasteAsync(text);
-        else if (e.DataTransfer.TryGetBitmap() is { } picture) await SendFilesAsync([await LocalFile.FromAsync(picture)]);
         FocusInput();
     }
 }

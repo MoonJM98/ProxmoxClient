@@ -53,9 +53,16 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
         try
         {
             if (files.Count == 0 || !await PrepareAsync()) return [];
-            if (_skipAsking && files.Sum(f => f.Length) <= AlwaysAskBytes) return await SendNowAsync(files);
+            if (_skipAsking && files.Sum(f => f.Length) <= AlwaysAskBytes)
+            {
+                var sent = await RunAsync(L.T("Transfer_Sending", Place), ct => UploadAsync(files, Folder!, null, ct));
+                _skipAsking = sent is not null; // 안 됐으면 다음에는 묻는다 — 폴더를 고칠 수 있게
+                return sent ?? [];
+            }
 
-            var sheet = new SendFilesSheet(this, files, Folder ?? await DefaultFolderAsync());
+            if ((Folder ?? await DefaultFolderAsync()) is not { } folder) return [];
+
+            var sheet = new SendFilesSheet(this, files, folder);
             await sheet.ShowAsync();
             if (sheet.Paths.Count > 0) (Folder, _skipAsking) = (sheet.Folder, sheet.SkipAsking);
             return sheet.Paths;
@@ -74,22 +81,23 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
                && await _connections.SelectAsync(GuestFileTransport.Sftp, configure: true);
     }
 
-    private async Task<IReadOnlyList<string>> SendNowAsync(IReadOnlyList<LocalFile> files)
+    /// <summary>진행을 보이며 한다. 취소했거나 실패했으면 null(실패는 알린 뒤다).</summary>
+    private async Task<T?> RunAsync<T>(string doing, Func<CancellationToken, Task<T>> work) where T : class
     {
         using var cancel = new CancellationTokenSource();
-        using var busy = AppServices.Dialogs.ShowBusy(L.T("Transfer_Sending", Place), cancel.Cancel);
+        using var busy = AppServices.Dialogs.ShowBusy(doing, cancel.Cancel);
         try
         {
-            return await UploadAsync(files, Folder!, null, cancel.Token);
+            return await work(cancel.Token);
         }
         catch (OperationCanceledException)
         {
-            return [];
+            return null;
         }
         catch (Exception ex) when (GuestFilesPanel.IsExpected(ex))
         {
             await Ask.ErrorAsync(L.T("Transfer_Failed", Place, ErrorText.Describe(ex)));
-            return [];
+            return null;
         }
     }
 
@@ -97,12 +105,10 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
     internal async Task<IReadOnlyList<string>> UploadAsync(IReadOnlyList<LocalFile> files, string folder,
         IProgress<long>? progress, CancellationToken ct)
     {
-        _uses++;
         using var flow = WriteConfirmation.Begin(L.T("Transfer_Title"), confirmed: true);
         try
         {
-            var remote = _remote ??= await _connections.OpenAsync(ct);
-            if (_disposed) throw new OperationCanceledException(); // 연결하는 사이 화면을 닫았다
+            var remote = await ConnectAsync(ct);
             var taken = (await remote.ListAsync(folder, ct)).Select(e => e.Name).ToHashSet(remote.NameComparer);
             var paths = new List<string>();
             long sent = 0;
@@ -115,7 +121,7 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
                 await remote.UploadAsync(folder, name, stream, file.Length,
                     progress is null ? null : new Progress<long>(bytes => progress.Report(before + bytes)), ct);
                 sent += file.Length;
-                paths.Add(remote.Combine(folder, name));
+                paths.Add(GuestPaths.Native(remote.Combine(folder, name)));
             }
 
             CloseWhenIdle();
@@ -128,19 +134,46 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
         }
     }
 
-    private async Task<string> DefaultFolderAsync()
+    private async Task<IGuestFileSystem> ConnectAsync(CancellationToken ct)
     {
-        if (guest is not { Kind: ResourceKind.Qemu }) return "/tmp";
+        _uses++;
+        _remote ??= await _connections.OpenAsync(ct);
+        if (!_disposed) return _remote;
+
+        Close(); // 연결하는 사이 화면을 닫았다
+        throw new OperationCanceledException();
+    }
+
+    /// <summary>처음 올릴 폴더 — 연결해 봐야 아는 곳에 연결하지 못했으면 null.</summary>
+    private async Task<string?> DefaultFolderAsync()
+    {
+        var windows = await IsWindowsAsync();
+        var transport = (await _connections.LoadAsync()).EffectiveTransport;
+        // 게스트에서 쓰는 경로와 다르다 — SMB 는 \\서버\공유, FTP 는 계정마다 다른 뿌리, Windows 의 SFTP 는 /C:/…
+        if (transport is GuestFileTransport.Smb or GuestFileTransport.Ftp || transport == GuestFileTransport.Sftp && windows)
+            return await RunAsync(L.T("GuestFiles_Connecting"), async ct =>
+            {
+                var home = (await ConnectAsync(ct)).HomePath;
+                CloseWhenIdle();
+                return home;
+            });
+
+        return windows ? @"C:\Users\Public\Downloads" : "/tmp"; // Windows 의 임시 폴더는 쓰는 사람이 열어 볼 수 없다
+    }
+
+    /// <summary>모르면 아니라고 보고, 틀리면 묻는 창에서 고친다.</summary>
+    private async Task<bool> IsWindowsAsync()
+    {
+        if (guest is not { Kind: ResourceKind.Qemu }) return false;
 
         try
         {
             var config = await api.GetGuestConfigAsync(guest.Node, guest.Kind, guest.VmId);
-            // Windows 의 임시 폴더는 쓰는 사람이 열어 볼 수 없다
-            return config.GetValueOrDefault("ostype")?.StartsWith('w') == true ? @"C:\Users\Public\Downloads" : "/tmp";
+            return config.GetValueOrDefault("ostype")?.StartsWith('w') == true;
         }
         catch (Exception ex) when (GuestFilesPanel.IsExpected(ex))
         {
-            return "/tmp"; // 모르면 Linux 로 보고, 틀리면 묻는 창에서 고친다
+            return false;
         }
     }
 
