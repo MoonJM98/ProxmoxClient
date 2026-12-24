@@ -73,7 +73,7 @@ public static class TextScale
         var side = Math.Min(screen.Width, screen.Height);
         _screen = PlatformInfo.IsTouch
             ? side switch { < 600 => 1.08, < 720 => 1.15, _ => 1.2 }
-            : side switch { < 1300 => 1, < 2000 => 1.15, _ => 1.35 };
+            : side switch { < 1000 => 1, < 1300 => 1.08, < 2000 => 1.15, _ => 1.35 };
         Update();
     }
 
