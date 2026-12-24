@@ -54,6 +54,7 @@ public sealed class ConsoleSettingsPage : UserControl
     private Slider _qualitySlider = null!;
     private Slider _compressionSlider = null!;
     private CheckBox _extendedKeys = null!;
+    private CheckBox _autoClipboard = null!;
     private CheckBox _rdpDynamic = null!;
     private CheckBox _rdpClipboard = null!;
     private ComboBox _font = null!;
@@ -112,7 +113,7 @@ public sealed class ConsoleSettingsPage : UserControl
         OnTabChanged(_tabs.SelectedIndex);
     }
 
-    /// <summary>VNC 탭 — 인코딩·화질·압축·키 입력.</summary>
+    /// <summary>VNC 탭 — 인코딩·화질·압축·키 입력·클립보드.</summary>
     private Control BuildVnc(ConsoleSettings s, out Control quality, out Control compression)
     {
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
@@ -135,6 +136,10 @@ public sealed class ConsoleSettingsPage : UserControl
         _extendedKeys = Check(s.UseQemuExtendedKeys, Loc.T("ConsoleSettingsWindow_11"));
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_09"), _extendedKeys,
             Loc.T("ConsoleSettingsWindow_10")));
+
+        _autoClipboard = Check(s.AutoClipboardSync, Loc.T("Rem_AutoClipboard"));
+        if (!PlatformInfo.IsTouch) // 콘솔 창을 오갈 때 맞춘다 — 휴대폰·태블릿은 메뉴로만
+            panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _autoClipboard, Loc.T("Rem_AutoClipboardHint")));
         return panel;
     }
 
@@ -203,8 +208,13 @@ public sealed class ConsoleSettingsPage : UserControl
         {
             if (e.Property == RangeBase.ValueProperty) number.Text = ((int)Math.Round(slider.Value)).ToString();
         };
-        view = new DockPanel { Children = { number, slider } };
-        DockPanel.SetDock(number, Dock.Right);
+        // 눈금이 열 개뿐이라 넓은 창에서도 끝까지 늘이지 않는다
+        view = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(1, GridUnitType.Star) { MaxWidth = 400 }, new ColumnDefinition(GridLength.Auto) },
+            Children = { slider, number }
+        };
+        Grid.SetColumn(number, 1);
         return slider;
     }
 
@@ -251,6 +261,7 @@ public sealed class ConsoleSettingsPage : UserControl
         var quality = (int)Math.Round(_qualitySlider.Value);
         var compression = (int)Math.Round(_compressionSlider.Value);
         var extendedKeys = _extendedKeys.IsChecked == true;
+        var autoClipboard = _autoClipboard.IsChecked == true;
         var rdpDynamic = _rdpDynamic.IsChecked == true;
         var rdpClipboard = _rdpClipboard.IsChecked == true;
         var font = _font.Text?.Trim() ?? string.Empty;
@@ -267,6 +278,7 @@ public sealed class ConsoleSettingsPage : UserControl
                 QualityLevel = quality,
                 CompressionLevel = compression,
                 UseQemuExtendedKeys = extendedKeys,
+                AutoClipboardSync = autoClipboard,
                 RdpDynamicResolution = rdpDynamic,
                 RdpClipboard = rdpClipboard,
                 TerminalFontFamily = font,

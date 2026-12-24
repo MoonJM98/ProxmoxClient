@@ -104,22 +104,24 @@ public sealed partial class ConsolePage
     }
 
     /// <summary>
-    ///     버블 메뉴의 아래쪽 막대 — 화면 위에 반투명하게 겹친다. 첫 줄은 자주 쓰는 것과 메뉴, 둘째 줄은 특수키(넘치면 옆으로 민다).
-    ///     ⋯ 를 누르면 F1~F12 등이 그 사이에 펼쳐진다.
+    ///     버블 메뉴의 아래쪽 막대 — 화면 위에 반투명하게 겹친다. 첫 줄은 메뉴와 마우스 단추(좁으면 두 줄), 둘째 줄은
+    ///     특수키(넘치면 옆으로 민다). ⋯ 를 누르면 F1~F12 등이 그 사이에 펼쳐진다.
     /// </summary>
     private Border BuildTouchKeys()
     {
         var power = KeyButton(L.T("Con_Power")).WithMenu(ConsoleToolbar.PowerMenu(() => _vm), Nothing);
         power.Bind(IsVisibleProperty, new Avalonia.Data.Binding(nameof(ViewModels.ConsoleViewModel.CanPower)));
-        var commands = new StackPanel
+        var commands = new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
             Children =
             {
                 KeyButton("Ctrl+Alt+Del", async (_, _) => await SendCtrlAltDelAsync()),
                 KeyButton(L.T("Con_SendKeys")).WithMenu(KeysMenu(), Nothing),
                 KeyButton(L.T("Con_Clipboard")).WithMenu(ClipboardMenu(), Nothing),
-                power
+                power,
+                MouseButton("Rem_Hold", GestureInterpreter.Left),
+                MouseButton("Rem_MiddleClick", GestureInterpreter.Middle),
+                MouseButton("Rem_RightClick", GestureInterpreter.Right)
             }
         };
 
@@ -154,7 +156,7 @@ public sealed partial class ConsolePage
         {
             Background = new SolidColorBrush(Color.Parse("#66000000")), Padding = new Thickness(4, 4, 4, 6),
             VerticalAlignment = VerticalAlignment.Bottom, IsVisible = false,
-            Child = new StackPanel { Spacing = 2, Children = { Row(commands), more, Row(main) } }
+            Child = new StackPanel { Spacing = 2, Children = { commands, more, Row(main) } }
         };
     }
 
@@ -207,28 +209,55 @@ public sealed partial class ConsolePage
     {
         return ConsoleToolbar.Item(label, () =>
         {
-            foreach (var (xt, keysym) in keys) _vm?.SendScanKey(xt, keysym, true);
-            foreach (var (xt, keysym) in keys.Reverse()) _vm?.SendScanKey(xt, keysym, false);
+            PressTogether(keys);
             return Task.CompletedTask;
         });
     }
 
+    /// <summary>차례로 누르고 거꾸로 뗀다.</summary>
+    private void PressTogether((int Xt, int Keysym)[] keys)
+    {
+        foreach (var (xt, keysym) in keys) SendKey(xt, keysym, true);
+        foreach (var (xt, keysym) in keys.Reverse()) SendKey(xt, keysym, false);
+    }
+
     private async Task SendCtrlAltDelAsync()
     {
+        _typing?.Cancel(); // 넣던 글과 섞이지 않게
         if (_vm is { } vm && await AppServices.Dialogs.ConfirmAsync(L.T("Console_CadTitle"), L.T("Console_CadText"),
                 L.T("Console_CadSend")))
             await vm.Vnc.SendCtrlAltDelAsync();
         FocusScreen();
     }
 
-    /// <summary>클립보드 — 기기 → 게스트(클립보드로 / 키 입력으로), 게스트 → 기기. RDP 는 키 입력만(나머지는 저절로 이어진다).</summary>
+    /// <summary>
+    ///     클립보드와 파일 — 맨 위에 게스트와 이어져 있는지 보인다. RDP 는 클립보드를 저절로 나눠 쓰므로 붙여넣기·복사가 없다.
+    /// </summary>
     private MenuFlyout ClipboardMenu()
     {
-        var send = ConsoleToolbar.Item(L.T("Console_PasteToGuest"), PasteToGuestAsync, "IconUpload", L.T("Console_PasteToGuestTip"));
-        var type = ConsoleToolbar.Item(L.T("Console_TypeClipboard"), TypeClipboardAsync, "IconKeyboard", L.T("Console_TypeClipboardTip"));
-        var fetch = ConsoleToolbar.Item(L.T("Console_CopyFromGuest"), CopyFromGuestAsync, "IconDownload", L.T("Console_CopyFromGuestTip"));
-        var menu = new MenuFlyout { Items = { send, type, fetch } };
-        menu.Opening += (_, _) => send.IsVisible = fetch.IsVisible = _vm?.Protocol == ConsoleProtocol.Vnc;
+        var state = ConsoleToolbar.Item(string.Empty, async () =>
+        {
+            if (await ClipboardProblemAsync() is { } problem) await AppServices.Dialogs.AlertAsync(L.T("Con_Clipboard"), problem);
+        }, "IconInfo");
+        var paste = ConsoleToolbar.Item(L.T("Console_PasteToGuest"), () => UseClipboardAsync(PasteToGuestAsync), "IconClipboard", L.T("Console_PasteToGuestTip"));
+        var type = ConsoleToolbar.Item(L.T("Console_TypeClipboard"), () => UseClipboardAsync(TypeClipboardAsync), "IconKeyboard", L.T("Console_TypeClipboardTip"));
+        var copy = ConsoleToolbar.Item(L.T("Console_CopyFromGuest"), () => UseClipboardAsync(CopyFromGuestAsync), "IconCopy", L.T("Console_CopyFromGuestTip"));
+        var pick = ConsoleToolbar.Item(L.T("Transfer_Pick"), PickFilesAsync, "IconUpload");
+        var copied = ConsoleToolbar.Item(L.T("Rem_UploadCopied"), () => UseClipboardAsync(UploadCopiedAsync), "IconUpload");
+        var menu = new MenuFlyout { Items = { state, paste, type, copy, new Separator(), pick, copied } };
+        menu.Opening += async (_, _) =>
+        {
+            paste.IsVisible = copy.IsVisible = _vm?.Protocol == ConsoleProtocol.Vnc;
+            foreach (var item in new[] { paste, type, copy, pick, copied })
+                item.IsEnabled = _vm?.IsConnected == true && !IsTyping;
+
+            state.IsVisible = false; // 아직 확인하는 중일 수 있다
+            var problem = await ClipboardProblemAsync();
+            var shared = problem is null && (_vm?.Protocol == ConsoleProtocol.Rdp || await SyncsClipboardAsync());
+            state.Header = L.T(shared ? "Rem_ClipShared" : "Rem_ClipNotLinked");
+            state.IsEnabled = !shared;
+            state.IsVisible = _vm?.IsConnected == true && (shared || problem is not null);
+        };
         return menu;
     }
 
@@ -261,10 +290,11 @@ public sealed partial class ConsolePage
     {
         var button = new Button
         {
-            Content = label, MinWidth = 44, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(10, 6),
+            Content = label, Margin = new Thickness(2), Padding = new Thickness(10, 6),
             Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#B03A3A3A")),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
         };
+        button.Scaled(b => (b.MinWidth, b.MinHeight) = (TextScale.Of(44), TextScale.Of(40)));
         if (tip is not null) ToolTip.SetTip(button, tip);
         if (click is not null) button.Click += click;
         return button;
@@ -276,14 +306,59 @@ public sealed partial class ConsolePage
     /// </summary>
     private ToggleButton Toggle(string label, int xt, int keysym)
     {
+        var toggle = StickyButton(label, L.T("Con_StickyTip"));
+        toggle.IsThreeState = true;
+        toggle.Tag = (xt, keysym);
+        toggle.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != ToggleButton.IsCheckedProperty) return;
+
+            if (e.NewValue is null) SendModifier(toggle, true);
+            else if (e.OldValue is null) SendModifier(toggle, false);
+        };
+        return toggle;
+    }
+
+    /// <summary>마우스 단추 — 손짓 없이 쓴다. 터치 모드는 다음에 누르는 자리에서, 마우스 모드는 커서 자리에서.</summary>
+    private ToggleButton MouseButton(string labelKey, int button)
+    {
+        var gestures = _surface.Gestures;
+        var toggle = StickyButton(L.T(labelKey), L.T(labelKey + "Tip"));
+        toggle.Click += (_, _) =>
+        {
+            gestures.UseButton(button);
+            Update(); // 누르면 저절로 바뀐 표시를 실제 상태로
+            if (gestures.IsHolding) HintOnce("Rem_HoldStarted");
+            else if (gestures.NextButton != 0) HintOnce(button == GestureInterpreter.Left ? "Rem_HoldNext" : "Rem_ClickNext");
+        };
+        gestures.ButtonsChanged += Update;
+        return toggle;
+
+        void Update() => toggle.IsChecked = button == GestureInterpreter.Left && gestures.IsHolding ? null : gestures.NextButton == button;
+    }
+
+    /// <summary>띠를 보이는 시간 — 누를 단추가 있는 것과 알리기만 하는 것.</summary>
+    private const int NoteSeconds = 10, HintSeconds = 4;
+
+    private readonly HashSet<string> _hinted = [];
+
+    /// <summary>이 콘솔에서 처음 한 번만 알린다 — 띠에 다른 것이 떠 있으면 다음 기회에.</summary>
+    private void HintOnce(string key, params (string Label, Func<Task> Run)[] actions)
+    {
+        if (!_note.IsVisible && _hinted.Add(key)) _note.Show(L.T(key), actions.Length > 0 ? NoteSeconds : HintSeconds, actions);
+    }
+
+    /// <summary>눌러 두는 단추 — 다음 한 번에 쓸 것은 강조색, 계속 누르고 있는 것(<c>IsChecked</c> 가 null)은 주황.</summary>
+    private static ToggleButton StickyButton(string label, string tip)
+    {
         var toggle = new ToggleButton
         {
-            Content = label, MinWidth = 48, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(10, 6),
-            Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#B03A3A3A")), IsThreeState = true,
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Focusable = false, Tag = (xt, keysym)
+            Content = label, Margin = new Thickness(2), Padding = new Thickness(10, 6), Foreground = Brushes.White,
+            Background = new SolidColorBrush(Color.Parse("#B03A3A3A")), Focusable = false,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
         };
-        ToolTip.SetTip(toggle, L.T("Con_StickyTip"));
+        toggle.Scaled(t => (t.MinWidth, t.MinHeight) = (TextScale.Of(48), TextScale.Of(40)));
+        ToolTip.SetTip(toggle, tip);
         toggle.Styles.Add(new Style(x => x.OfType<ToggleButton>().Class(":indeterminate").Template().OfType<ContentPresenter>())
         {
             Setters =
@@ -292,13 +367,6 @@ public sealed partial class ConsolePage
                 new Setter(ContentPresenter.ForegroundProperty, Brushes.White)
             }
         });
-        toggle.PropertyChanged += (_, e) =>
-        {
-            if (e.Property != ToggleButton.IsCheckedProperty) return;
-
-            if (e.NewValue is null) SendModifier(toggle, true);
-            else if (e.OldValue is null) SendModifier(toggle, false);
-        };
         return toggle;
     }
 }

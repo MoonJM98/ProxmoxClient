@@ -31,6 +31,9 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
     /// <summary>받는 곳.</summary>
     public string Place { get; } = guest is null ? L.T("Transfer_Node", node) : $"{guest.VmId} · {guest.Name}";
 
+    /// <summary>올린 뒤 어떻게 되는지 — 묻는 창에 보인다. 처음 값은 터미널의 것.</summary>
+    public string Hint { get; init; } = L.T("Transfer_Hint");
+
     /// <summary>올릴 폴더 — 묻는 창에서 바꾸면 이어서 쓴다. 처음에는 null.</summary>
     public string? Folder { get; private set; }
 

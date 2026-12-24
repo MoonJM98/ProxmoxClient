@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Threading;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
@@ -47,10 +48,9 @@ internal static class ConsoleToolbar
     {
         var button = new Button
         {
-            Content = label, MinWidth = PlatformInfo.IsDesktop && iconKey is not null ? 84 : 0,
-            Margin = new Thickness(0, 0, 6, 0), Focusable = false
+            Content = label, Margin = new Thickness(0, 0, 6, 0), Focusable = false
         };
-        if (!PlatformInfo.IsTouch) button.MinHeight = 31; // 한글이 없는 단추도 같은 높이로
+        if (!PlatformInfo.IsTouch) button.Scaled(b => b.MinHeight = TextScale.Of(31)); // 한글이 없는 단추도 같은 높이로
         if (iconKey is not null)
         {
             IconAssist.SetIcon(button, RowDetailSheet.Icon(iconKey));
@@ -60,6 +60,19 @@ internal static class ConsoleToolbar
         if (tip is not null) ToolTip.SetTip(button, tip);
         if (run is not null) button.Click += async (_, _) => await run();
         return button;
+    }
+
+    /// <summary>글자와 함께 커지는 크기를 정한다 — 화면에 있는 동안 글자 배율이 바뀌면 다시 정한다.</summary>
+    public static T Scaled<T>(this T control, Action<T> size) where T : Control
+    {
+        void Update() => size(control);
+        control.AttachedToVisualTree += (_, _) =>
+        {
+            Update();
+            TextScale.Changed += Update;
+        };
+        control.DetachedFromVisualTree += (_, _) => TextScale.Changed -= Update;
+        return control;
     }
 
     /// <summary>누르면 메뉴가 열리는 단추로 만든다. 닫히면 <paramref name="closed" />(원격 화면으로 포커스).</summary>

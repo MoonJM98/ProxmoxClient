@@ -47,7 +47,7 @@ Reconnecting in {1}s ({2}/{3}).</value>
     <value>Send keys</value>
   </data>
   <data name="Con_Clipboard" xml:space="preserve">
-    <value>Clipboard</value>
+    <value>Clipboard &amp; files</value>
   </data>
   <data name="Con_View" xml:space="preserve">
     <value>View: {0}</value>
@@ -104,7 +104,7 @@ Reconnecting in {1}s ({2}/{3}).</value>
     <value>Floating button</value>
   </data>
   <data name="Con_GuideMenuDo" xml:space="preserve">
-    <value>Opens the menu: keyboard, send keys, clipboard, power. Drag to move it.</value>
+    <value>Opens the menu: keyboard, send keys, clipboard, files, mouse buttons, power. Drag to move it.</value>
   </data>
   <data name="Con_GuideTap" xml:space="preserve">
     <value>Tap</value>

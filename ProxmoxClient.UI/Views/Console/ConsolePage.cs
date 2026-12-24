@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Console;
@@ -16,7 +17,8 @@ namespace ProxmoxClient.UI.Views.Console;
 ///     VM 콘솔 화면 — 원격 화면을 가득 채우고, 페이지 위쪽 막대·특수키 막대는 숨긴 채 떠 있는 버블만 보인다(사용자 요청).
 ///     버블을 누르면 위쪽 막대(뒤로 · 제목 · 화면 · 더 보기)와 아래쪽 막대(Ctrl+Alt+Del · 메뉴들, 특수키)가 열리고, 다시 누르면
 ///     닫힌다. 버블은 끌어서 옮길 수 있다. PC 콘솔 창은 버블 대신 늘 보이는 도구 막대를 두고 물리 키보드·마우스를 그대로 쓴다.
-///     단추와 메뉴는 ConsolePage.Menus.cs, 화면 저장·조작 안내는 ConsolePage.Tools.cs.
+///     단추와 메뉴는 ConsolePage.Menus.cs, 화면 저장·조작 안내는 Tools.cs, 클립보드는 Clipboard.cs, 키 입력으로 넣기는 Typing.cs,
+///     파일 올리기는 Files.cs.
 /// </summary>
 public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 {
@@ -33,6 +35,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     private readonly Border? _bar;
     private readonly TextBlock _title;
     private readonly Controls.FloatingBubble _bubble;
+    private readonly ConsoleNote _note = new();
 
     /// <summary>게스트 벨 — 화면 가장자리를 잠깐 밝게 테두리(진동 API 가 플랫폼 공통이 아니다).</summary>
     private readonly Border _bellFlash;
@@ -64,6 +67,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         _viewMode = inWindow
             ? ConsoleToolbar.Button(string.Empty, "IconMonitor", tip: L.T("Console_ViewModeTip"))
             : KeyButton(string.Empty, tip: L.T("Console_ViewModeTip"));
+        if (inWindow) _viewMode.Scaled(b => b.MinWidth = TextScale.Of(118)); // 배율이 바뀔 때마다 옆 단추가 움직이지 않게
         _viewMode.Click += (_, _) => NextViewMode();
         UpdateViewModeLabel();
         _surface.Viewport.Changed += UpdateViewModeLabel; // 손가락으로 확대하면 배율 표시
@@ -91,34 +95,37 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         {
             if (TopLevel.GetTopLevel(e.RootVisual)?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         };
-        _surface.KeySink = (keysym, down) => _vm?.SendKey(keysym, down);
-        _surface.ScanKeySink = (xt, keysym, down) => _vm?.SendScanKey(xt, keysym, down); // 물리 키보드: 키 위치 + keysym
+        _surface.KeySink = (keysym, down) => SendKey(0, keysym, down);
+        _surface.ScanKeySink = SendKey; // 물리 키보드: 키 위치 + keysym
         _bellFlash = new Border
         {
             BorderBrush = new SolidColorBrush(Color.Parse("#D0FFD24A")), BorderThickness = new Thickness(6),
             IsHitTestVisible = false, IsVisible = false
         };
         // 첫 줄은 창의 도구 막대(화면을 밀어 내린다), 나머지는 모두 화면 위에 겹친다
-        var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input } };
-        Grid.SetRow(screen, 1);
+        var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input, _dropHint } };
+        AcceptDrops(screen);
+        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { _note } };
+        if (_bar is not null) bottom.Children.Add(_bar);
+        if (inWindow) _note.HorizontalAlignment = HorizontalAlignment.Right; // 원격 화면의 아래쪽 글(셸의 입력 줄)을 덜 가린다
+        foreach (var control in new Control[] { screen, bottom, _bubble }) Grid.SetRow(control, 1);
         Grid.SetRow(_top, inWindow ? 0 : 1);
-        Grid.SetRow(_bubble, 1);
-        var layers = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { screen, _top } };
-        if (_bar is not null)
-        {
-            Grid.SetRow(_bar, 1);
-            layers.Children.Add(_bar);
-        }
-
-        layers.Children.Add(_bubble);
-        Content = layers;
+        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { screen, _top, bottom, _bubble } };
         Background = Brushes.Black;
         DataContextChanged += (_, _) => AttachViewModel(DataContext as ConsoleViewModel);
         // 앱이 배경으로 가거나 화면을 떠나면 눌린 키를 모두 뗀다(게스트에 Alt 등이 눌린 채 남지 않게)
         AttachedToVisualTree += (_, _) => Services.AppLifecycle.ForegroundChanged += OnForegroundChanged;
         DetachedFromVisualTree += (_, _) => Services.AppLifecycle.ForegroundChanged -= OnForegroundChanged;
         NavigatedFrom += (_, _) => ReleaseInput();
-        if (inWindow) Loaded += (_, _) => _surface.Focus(); // 창을 열면 바로 칠 수 있게
+        if (inWindow)
+        {
+            Loaded += (_, _) => _surface.Focus(); // 창을 열면 바로 칠 수 있게
+            AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (e is { Key: Avalonia.Input.Key.V, KeyModifiers: KeyModifiers.Control or KeyModifiers.Meta }) _ = HintPasteAsync();
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        }
+
         // RDP: 화면 크기가 바뀌면(회전·창 크기) 잠시 뒤 게스트 해상도를 맞춘다
         _surface.SizeChanged += (_, _) => ScheduleRdpResize();
     }
@@ -130,7 +137,9 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
     private void ReleaseInput()
     {
+        _typing?.Cancel();
         _surface.Gestures.Cancel();
+        _surface.ReleaseMouse();
         _surface.ReleaseAllKeys();
         ReleaseModifiers();
         CancelRdpResize();
@@ -218,9 +227,11 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     {
         bool Current() => _vm?.Vnc == session;
 
-        _guestClipboard = null;
+        _guestClipboard = _synced = null;
         Interlocked.Exchange(ref _resizePending, 0);
-        ReleaseModifiers(); // 새 연결에는 아무 키도 눌려 있지 않다
+        // 새 연결에는 아무 키도, 마우스 단추도 눌려 있지 않다
+        ReleaseModifiers();
+        _surface.Gestures.Cancel();
         session.Connected += (w, h) => Dispatcher.UIThread.Post(() =>
         {
             if (!Current()) return;
@@ -259,7 +270,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         });
         session.ClipboardReceived += text => Dispatcher.UIThread.Post(() =>
         {
-            if (Current()) OnGuestClipboard(text);
+            if (Current()) _ = OnGuestClipboardAsync(text);
         });
         if (session is ProxmoxVncSession vnc)
             vnc.Bell += () => Dispatcher.UIThread.Post(() =>
@@ -279,6 +290,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     {
         await LoadSettingsAsync(); // 설정 화면에서 바꿨을 수 있다
         ScheduleRdpResize();
+        _ = SyncToGuestAsync();
         if (PlatformInfo.IsTouch && !_settings.TouchGuideShown) await ShowGuideAsync();
     }
 
@@ -376,86 +388,6 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         return TopLevel.GetTopLevel(this)?.InputPane?.State == Avalonia.Controls.Platform.InputPaneState.Open;
     }
 
-    // ------------------------------------------------------------- 클립보드
-
-    /// <summary>클립보드 입력으로 한 번에 보낼 최대 글자 수(게스트 입력 폭주 방지).</summary>
-    public const int MaxTypedChars = 4000;
-
-    /// <summary>
-    ///     마지막으로 받은 게스트 클립보드. 받을 때마다 기기 클립보드에 넣지 않고 [복사(게스트에서)]를 누를 때 넣는다 —
-    ///     게스트에서 복사할 때마다 기기 클립보드가 몰래 바뀌면(Android 13+ 는 그때마다 알림) 당황스럽다.
-    /// </summary>
-    private string? _guestClipboard;
-
-    private TaskCompletionSource<string>? _clipboardWait;
-
-    private void OnGuestClipboard(string text)
-    {
-        _guestClipboard = text;
-        _clipboardWait?.TrySetResult(text);
-    }
-
-    private async Task<string?> ReadDeviceClipboardAsync()
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return null;
-
-        return await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
-    }
-
-    /// <summary>기기 클립보드 → 게스트 클립보드(VM 디스플레이 clipboard=vnc + 게스트 에이전트일 때 게스트에서 붙여넣기).</summary>
-    private async Task PasteToGuestAsync()
-    {
-        if (_vm is not { } vm) return;
-
-        var text = await ReadDeviceClipboardAsync();
-        if (string.IsNullOrEmpty(text))
-        {
-            Services.AppServices.Dialogs.Toast(L.T("Console_ClipboardEmpty"));
-            return;
-        }
-
-        await vm.Vnc.SendClipboardAsync(text);
-        Services.AppServices.Dialogs.Toast(L.T("Console_PastedToGuest"));
-    }
-
-    /// <summary>기기 클립보드 글을 키 입력으로 — 게스트 클립보드가 이어져 있지 않아도(로그인 화면 등) 들어간다.</summary>
-    private async Task TypeClipboardAsync()
-    {
-        var text = await ReadDeviceClipboardAsync();
-        if (string.IsNullOrEmpty(text))
-        {
-            Services.AppServices.Dialogs.Toast(L.T("Console_ClipboardEmpty"));
-            return;
-        }
-
-        text = text.ReplaceLineEndings("\n");
-        TypeText(text.Length > MaxTypedChars ? text[..MaxTypedChars] : text);
-    }
-
-    /// <summary>게스트 클립보드 → 기기 클립보드. 지금 것을 달라고 요청하고 잠깐 기다린다(못 받으면 마지막으로 받은 것).</summary>
-    private async Task CopyFromGuestAsync()
-    {
-        if (_vm is not { } vm) return;
-
-        var wait = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _clipboardWait = wait;
-        if (vm.IsConnected)
-        {
-            await vm.Vnc.RequestClipboardAsync();
-            await Task.WhenAny(wait.Task, Task.Delay(700));
-        }
-
-        _clipboardWait = null;
-        var text = wait.Task.IsCompletedSuccessfully ? wait.Task.Result : _guestClipboard;
-        if (string.IsNullOrEmpty(text))
-        {
-            Services.AppServices.Dialogs.Toast(L.T("Console_GuestClipboardEmpty"));
-            return;
-        }
-
-        await ClipboardHelper.SetTextAsync(text);
-    }
-
     private string ModeLabel()
     {
         return _surface.Gestures.Mode == TouchInputMode.Mouse ? L.T("Console_ModeMouse") : L.T("Console_ModeTouch");
@@ -463,6 +395,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
     private void ToggleMode()
     {
+        _surface.Gestures.Cancel(); // 막대에서 고른 마우스 단추는 방식마다 뜻이 다르다
         _surface.Gestures.Mode = _surface.Gestures.Mode == TouchInputMode.Mouse
             ? TouchInputMode.Touch
             : TouchInputMode.Mouse;
@@ -521,7 +454,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
 
         var once = new[] { _ctrl, _alt, _shift, _super }.Where(t => t.IsChecked == true).ToList();
         foreach (var toggle in once) SendModifier(toggle, true);
-        foreach (var (xt, keysym, down) in events) _vm.SendScanKey(xt, keysym, down);
+        foreach (var (xt, keysym, down) in events) SendKey(xt, keysym, down);
         for (var i = once.Count - 1; i >= 0; i--)
         {
             SendModifier(once[i], false);
@@ -532,7 +465,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     private void SendModifier(ToggleButton toggle, bool down)
     {
         var (xt, keysym) = ((int, int))toggle.Tag!;
-        _vm?.SendScanKey(xt, keysym, down);
+        SendKey(xt, keysym, down);
     }
 
     /// <summary>고정한 키를 모두 푼다 — 게스트에 눌러 둔 키도 뗀다.</summary>
@@ -542,31 +475,31 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     }
 
     /// <summary>
-    ///     글을 키 입력으로 보낸다 — 글자마다 미국 배열 키 + Shift, 한글은 두벌식 키(<see cref="SoftKeys" />).
+    ///     화면 키보드로 친 글을 보낸다 — 글자마다 미국 배열 키 + Shift, 한글은 두벌식 키(<see cref="SoftKeys" />).
     ///     고정 키는 첫 글자에만. 키로 바꿀 수 없는 글자는 알림으로 알려 클립보드 붙여넣기를 권한다.
     /// </summary>
     private void TypeText(string text)
     {
-        if (_vm is null) return;
+        if (_vm is not { } vm) return;
 
-        var events = new List<(int Xt, int Keysym, bool Down)>();
         var unsent = new List<int>();
-        var first = true;
-        foreach (var rune in text.EnumerateRunes())
+        var letters = text.EnumerateRunes().Select(rune =>
         {
-            events.Clear();
-            SoftKeys.CharEvents(rune.Value, _vm.GuestCapsLock, events, unsent, _vm.Protocol == ConsoleProtocol.Rdp);
-            if (first)
-                SendWithModifiers(events);
-            else
-                foreach (var (xt, keysym, down) in events)
-                    _vm.SendScanKey(xt, keysym, down);
-            first = false;
+            var events = new List<(int Xt, int Keysym, bool Down)>();
+            SoftKeys.CharEvents(rune.Value, vm.GuestCapsLock, events, unsent, vm.Protocol == ConsoleProtocol.Rdp);
+            return events;
+        }).ToList();
+        if (letters.Sum(l => l.Count) > BurstKeys)
+        {
+            _ = SendPacedAsync(letters); // 키보드 앱의 붙여넣기·받아쓰기처럼 길게 들어온 글
+        }
+        else
+        {
+            SendWithModifiers(letters[0]);
+            foreach (var (xt, keysym, down) in letters.Skip(1).SelectMany(l => l)) SendKey(xt, keysym, down);
         }
 
-        if (unsent.Count > 0)
-            Services.AppServices.Dialogs.Toast(L.T("Console_CharNotSent",
-                string.Concat(unsent.Distinct().Take(8).Select(char.ConvertFromUtf32))));
+        if (unsent.Count > 0) AppServices.Dialogs.Toast(L.T("Console_CharNotSent", Names(unsent)));
     }
 
     private void OnInputText(object? sender, TextChangedEventArgs e)

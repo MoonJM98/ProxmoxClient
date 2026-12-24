@@ -646,13 +646,13 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Paste to guest</value>
   </data>
   <data name="Console_PasteToGuestTip" xml:space="preserve">
-    <value>Send the device clipboard to the guest clipboard (needs VM display clipboard = VNC and a guest agent).</value>
+    <value>Sends text to the guest clipboard (needs the VM display clipboard set to VNC and spice-vdagent in the guest) and uploads pictures and files.</value>
   </data>
   <data name="Console_TypeClipboard" xml:space="preserve">
-    <value>Type clipboard</value>
+    <value>Type as keystrokes</value>
   </data>
   <data name="Console_TypeClipboardTip" xml:space="preserve">
-    <value>Type the device clipboard text as key presses (works without a guest clipboard).</value>
+    <value>Types the copied text key by key. Works where there is no guest clipboard, such as a login screen.</value>
   </data>
   <data name="Console_CopyFromGuest" xml:space="preserve">
     <value>Copy from guest</value>
@@ -667,7 +667,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Sent to the guest clipboard. Paste it in the guest (Ctrl+V).</value>
   </data>
   <data name="Console_GuestClipboardEmpty" xml:space="preserve">
-    <value>Could not get the guest clipboard. Check that the VM display clipboard is set to VNC.</value>
+    <value>Nothing came from the guest. Copy text in the guest first (needs spice-vdagent in the guest).</value>
   </data>
   <data name="Console_CharNotSent" xml:space="preserve">
     <value>Cannot send these characters as keys: {0} — use [Paste to guest] in the menu.</value>

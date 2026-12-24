@@ -27,8 +27,8 @@ public sealed class ConsoleWindow : Window
         Console = console;
         Target = target;
         Title = console is ConsoleViewModel vm ? $"{vm.Title} · {vm.Protocol.ToString().ToUpperInvariant()}" : console.Title;
-        Width = 1100;
-        Height = 760;
+        Width = TextScale.Of(1100); // 큰 모니터에서는 글자와 함께 커진다
+        Height = TextScale.Of(760);
         MinWidth = 480;
         MinHeight = 320;
         Navigator.Attach(_navigation);
@@ -87,6 +87,7 @@ public sealed class ConsoleWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsActiveProperty) (_page as ConsolePage)?.OnWindowActive(IsActive);
         if (change.Property != WindowStateProperty || _page is null) return;
 
         var (before, now) = change.GetOldAndNewValue<WindowState>();

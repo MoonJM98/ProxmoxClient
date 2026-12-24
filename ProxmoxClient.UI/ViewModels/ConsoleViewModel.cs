@@ -1,11 +1,27 @@
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Vnc;
+using ProxmoxClient.Presentation;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.ViewModels;
+
+/// <summary>VNC 콘솔에서 게스트 클립보드가 이어져 있나.</summary>
+public enum ClipboardLink
+{
+    /// <summary>VM 설정을 볼 수 없다 — 보내 보는 수밖에 없다.</summary>
+    Unknown,
+    Linked,
+
+    /// <summary>디스플레이의 클립보드가 VNC 가 아니다.</summary>
+    Off,
+
+    /// <summary>VNC 로 바꿨지만 VM 을 껐다 켜야 적용된다.</summary>
+    NeedsRestart
+}
 
 /// <summary>
 ///     VM 화면 콘솔 — VNC(noVNC 와 같은 vncproxy + 웹소켓) 또는 RDP(IronRDP, 게스트에 RDP 가 켜진 Windows VM).
@@ -57,7 +73,10 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         });
         session.Connected += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (session == Vnc && !IsRemoved) OnConnected();
+            if (session != Vnc || IsRemoved) return;
+
+            if (Protocol == ConsoleProtocol.Vnc) Clipboard = CheckClipboardAsync();
+            OnConnected();
         });
         session.LedState += leds => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
@@ -184,7 +203,38 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         Vnc.Dispose();
     }
 
-    private protected override RemoteUploads CreateUploads() => new(Session!.Api, Guest.Node, Guest);
+    private protected override RemoteUploads CreateUploads() => new(Session!.Api, Guest.Node, Guest) { Hint = L.T("Rem_UploadHint") };
+
+    /// <summary>게스트 클립보드가 이어져 있나(VNC) — 연결할 때마다 한 번 확인한다.</summary>
+    public Task<ClipboardLink> Clipboard { get; private set; } = Task.FromResult(ClipboardLink.Unknown);
+
+    private bool _isWindows;
+
+    private async Task<ClipboardLink> CheckClipboardAsync()
+    {
+        try
+        {
+            var config = await Session!.Api.GetGuestPendingAsync(Guest.Node, Guest.Kind, Guest.VmId);
+            _isWindows = config.Current.GetValueOrDefault("ostype", string.Empty).StartsWith('w');
+            return Shares(config.Current) ? ClipboardLink.Linked
+                : Shares(config.Effective) ? ClipboardLink.NeedsRestart
+                : ClipboardLink.Off;
+        }
+        catch (Exception ex) when (GuestFilesPanel.IsExpected(ex) || ex is OperationCanceledException or CertificateTrustException)
+        {
+            PresentationLog.Warn($"[콘솔 {Guest.VmId}] 디스플레이 설정 읽기 실패: {ex.Message}");
+            return ClipboardLink.Unknown;
+        }
+
+        static bool Shares(IReadOnlyDictionary<string, string> config) =>
+            config.GetValueOrDefault("vga", string.Empty).Split(',').Contains("clipboard=vnc");
+    }
+
+    /// <summary>글을 게스트 클립보드로 — 줄바꿈은 게스트에 맞춘다(Linux 셸에 CR 이 섞이면 줄마다 ^M 이 붙는다).</summary>
+    public Task SendClipboardAsync(string text)
+    {
+        return Vnc.SendClipboardAsync(text.ReplaceLineEndings(_isWindows ? "\r\n" : "\n"));
+    }
 
     public override void OnDisappearing(bool removed)
     {
@@ -202,12 +252,7 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         Vnc.Dispose();
     }
 
-    public void SendKey(int keysym, bool down)
-    {
-        _ = Vnc.SendKeyAsync(0, down, keysym);
-    }
-
-    /// <summary>물리 키 — 서버가 QEMU 확장 키를 알면 스캔코드로, 아니면 keysym 으로(Core 가 고른다).</summary>
+    /// <summary>키 — 서버가 QEMU 확장 키를 알면 스캔코드로, 아니거나 스캔코드가 0 이면 keysym 으로(Core 가 고른다).</summary>
     public void SendScanKey(int xtScanCode, int keysym, bool down)
     {
         _ = Vnc.SendKeyAsync(xtScanCode, down, keysym);

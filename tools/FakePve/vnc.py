@@ -1,6 +1,7 @@
 """가짜 VNC 콘솔 — vncwebsocket 웹소켓 위에서 RFB 3.8(보안 None)로 800x600 화면을 보내고,
-받은 포인터·키 이벤트를 'RFB ...' 줄로 로그에 남긴다(모바일 조작성 검사에서 제스처 → 이벤트를 확인)."""
-import base64, hashlib, struct, sys, threading, time
+받은 포인터·키 이벤트를 'RFB ...' 줄로 로그에 남긴다(모바일 조작성 검사에서 제스처 → 이벤트를 확인).
+게스트(VM 마다 하나)의 클립보드와 받은 글자는 routes/remote.py 의 /__fake/vnc-guest 로 본다."""
+import base64, hashlib, re, struct, sys, threading, time, zlib
 
 W, H = 800, 600
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -50,6 +51,81 @@ def cursor_shape():
                 pixels[(y * CW + x) * 4:(y * CW + x) * 4 + 4] = bytes((v, v, v, 0))
                 mask[y * ((CW + 7) // 8) + x // 8] |= 0x80 >> (x % 8)
     return bytes(pixels) + bytes(mask)
+
+
+# 확장 클립보드(Extended Clipboard) — 글만
+EXT_CLIPBOARD = 0xC0A1E5CE - (1 << 32)
+TEXT, CAPS, REQUEST, PEEK, NOTIFY, PROVIDE = 1, 1 << 24, 1 << 25, 1 << 26, 1 << 27, 1 << 28
+
+US_KEYS = {xt: pair for row, first in ((['`~'], 0x29), ('1! 2@ 3# 4$ 5% 6^ 7& 8* 9( 0) -_ =+'.split(), 0x02),
+                                       ('qQ wW eE rR tT yY uU iI oO pP [{ ]}'.split(), 0x10), (['\\|'], 0x2B),
+                                       ('aA sS dD fF gG hH jJ kK lL ;: \'"'.split(), 0x1E),
+                                       ('zZ xX cC vV bB nN mM ,< .> /?'.split(), 0x2C))
+           for xt, pair in enumerate(row, first)}
+US_KEYS.update({0x39: '  ', 0x1C: '\n\n', 0x0F: '\t\t', 0xF2: '[한/영]'})
+
+
+class Guest:
+    """게스트 하나 — vdagent 가 다루는 클립보드와 PS/2 키보드."""
+    QUEUE = 16  # PS/2 큐 크기(바이트). 넘치면 QEMU 처럼 그 키를 버린다
+
+    def __init__(self, vmid):
+        self.vmid = vmid
+        self.sessions = []
+        self.clip = None  # 게스트에서 복사한 글(기기가 준 것이면 None)
+        self.got = []     # 기기가 보낸 글
+        self.typed, self.dropped, self.held = '', 0, []
+        self.queue, self.last = 0.0, 0.0
+
+    def linked(self, node):
+        """지금 켜진 VM 의 디스플레이가 clipboard=vnc 여야 vdagent 가 붙는다(바꾼 설정은 껐다 켜야 적용된다)."""
+        pve = sys.modules['__main__']
+        try:
+            rows = pve.answer('GET', f'/nodes/{node}/qemu/{self.vmid}/pending')
+        except Exception:
+            return False  # 설정을 볼 권한이 없는 게스트
+        return any(row['key'] == 'vga' and 'clipboard=vnc' in row.get('value', '') for row in rows)
+
+    def receive(self, data):
+        self.clip = None
+        self.got.append(data.decode('utf-8', 'replace'))
+        log('cut %r' % data)
+
+    def copy(self, text):
+        """게스트에서 복사했다 — 붙어 있는 기기에 알린다."""
+        self.clip = text
+        for ws in list(self.sessions):
+            ws.send(clipboard_message(NOTIFY | TEXT))
+
+    def key(self, down, xt):
+        now = time.monotonic()
+        self.queue = max(0.0, self.queue - (now - self.last) * 1000)  # 게스트는 1ms 에 한 바이트 읽는다
+        self.last = now
+        size = (1 if down else 2) + (xt > 0x7F)  # 확장 키는 0x80 을 더한 한 바이트로 온다
+        if self.queue + size > self.QUEUE:
+            self.dropped += 1
+            return
+        self.queue += size
+        if not down:
+            self.held = [k for k in self.held if k != xt]
+            return
+        shift = 0x2A in self.held or 0x36 in self.held
+        shortcut = 0x1D in self.held or 0x38 in self.held  # Ctrl·Alt 와 함께 누른 것은 글자가 아니다
+        self.held.append(xt)
+        pair = US_KEYS.get(xt)
+        if pair and not shortcut:
+            self.typed += pair if len(pair) > 2 else pair[shift]
+
+
+GUESTS = {}
+
+
+def guest(vmid):
+    return GUESTS.setdefault(int(vmid), Guest(int(vmid)))
+
+
+def clipboard_message(flags, payload=b''):
+    return struct.pack('>B3xiI', 3, -(4 + len(payload)), flags) + payload
 
 
 class WebSocket:
@@ -131,6 +207,9 @@ def serve(handler):
     handler.wfile.flush()
     ws = WebSocket(handler.connection)
     stream = Stream(ws)
+    node, vmid = re.search(r'/nodes/([^/]+)/qemu/(\d+)/', handler.path).groups()
+    vm = guest(vmid)
+    linked = vm.linked(node)
     log('connected')
     try:
         ws.send(b'RFB 003.008\n')
@@ -156,6 +235,10 @@ def serve(handler):
                 if -258 in encs:  # QEMU 확장 키 이벤트를 안다고 알린다(의사 영역 -258)
                     ws.send(struct.pack('>BBH', 0, 0, 1) + struct.pack('>HHHHi', 0, 0, 0, 0, -258))
                     log('qemu-ext-key on')
+                if EXT_CLIPBOARD in encs:  # QEMU 는 게스트에 이어져 있지 않아도 클립보드를 안다고 알린다
+                    ws.send(clipboard_message(CAPS | REQUEST | PEEK | NOTIFY | PROVIDE | TEXT, struct.pack('>I', 1 << 20)))
+                    if linked:
+                        vm.sessions.append(ws)
             elif t == 3:  # FramebufferUpdateRequest
                 inc, x, y, w, h = struct.unpack('>BHHHH', stream.read(9))
                 log('update inc=%d' % inc)
@@ -172,18 +255,29 @@ def serve(handler):
                 mask, x, y = struct.unpack('>BHH', stream.read(5))
                 log('pointer mask=%d x=%d y=%d t=%.4f' % (mask, x, y, time.monotonic()))
             elif t == 6:  # ClientCutText
-                _, n = struct.unpack('>3sI', stream.read(7))
-                data = stream.read(n)
-                log('cut %r' % data)
-                # 게스트가 붙여넣은 글을 클립보드에 두고 벨을 울린 것처럼 — 게스트 → 기기 복사·벨 검사용
-                ws.send(struct.pack('>B3xI', 3, len(data)) + data)
-                ws.send(bytes([2]))
+                n, = struct.unpack('>3xi', stream.read(7))
+                data = stream.read(abs(n))
+                flags = 0 if n >= 0 else struct.unpack('>I', data[:4])[0]
+                if not linked or flags & CAPS:
+                    pass  # 받을 곳이 없거나, 기기가 할 줄 아는 일을 알린 것이다
+                elif n >= 0 or flags & PROVIDE:
+                    vm.receive(data if n >= 0 else zlib.decompress(data[4:])[4:].rstrip(b'\0'))
+                    ws.send(bytes([2]))  # 게스트가 벨을 울렸다(벨 검사용)
+                elif flags & NOTIFY and flags & TEXT:
+                    ws.send(clipboard_message(REQUEST | TEXT))
+                elif flags & REQUEST and vm.clip is not None:  # QEMU 처럼 기기가 준 글은 돌려주지 않는다
+                    body = vm.clip.encode() + b'\0'
+                    ws.send(clipboard_message(PROVIDE | TEXT, zlib.compress(struct.pack('>I', len(body)) + body)))
             elif t == 255:  # QEMU 확장 키 이벤트
                 sub, down, keysym, keycode = struct.unpack('>BHII', stream.read(11))
                 log('qkey down=%d keysym=0x%x keycode=0x%x' % (down, keysym, keycode))
+                vm.key(down, keycode)
             else:
                 log('unknown message %d' % t)
                 break
     except (EOFError, ConnectionError, OSError):
         pass
+    if ws in vm.sessions:
+        vm.sessions.remove(ws)
+    vm.held = []  # QEMU 는 기기가 떠나면 눌린 키를 모두 뗀다
     log('closed')

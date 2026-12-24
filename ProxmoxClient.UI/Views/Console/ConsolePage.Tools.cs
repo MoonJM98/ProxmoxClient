@@ -63,11 +63,13 @@ public sealed partial class ConsolePage
             (L.T("Con_GuideMenu"), L.T("Con_GuideMenuDo")),
             (L.T("Con_GuideTap"), L.T("Con_GuideTapDo")),
             (L.T("Con_GuideDrag"), L.T("Con_GuideDragDo")),
+            (L.T("Rem_GuideTapDrag"), L.T("Rem_GuideTapDragDo")),
             (L.T("Con_GuideTwoTap"), L.T("Con_GuideTwoTapDo")),
             (L.T("Con_GuideHold"), L.T("Con_GuideHoldDo")),
             (L.T("Con_GuideTwoDrag"), L.T("Con_GuideTwoDragDo")),
             (L.T("Con_GuidePinch"), L.T("Con_GuidePinchDo")),
-            (L.T("Con_GuideThreeTap"), L.T("Con_GuideThreeTapDo"))
+            (L.T("Con_GuideThreeTap"), L.T("Con_GuideThreeTapDo")),
+            (L.T("Rem_Hold"), L.T("Rem_HoldTip"))
         ], [], []));
     }
 }

@@ -2422,6 +2422,8 @@ async Task ConsoleUsabilityCheck()
     var logPath = options.GetValueOrDefault("serverlog", "");
     var guest = cluster.Guests.First(g => g.VmId == 100);
     if (!guest.IsRunning) Console.WriteLine("WARN guest 100 not running");
+    Task Fake(string path) => Wait(cluster.Session.Api.GetTableAsync("__fake/" + path));
+    await Fake("config?vmid=100&vga=qxl%2Cclipboard%3Dvnc"); // 게스트 클립보드를 잇는다
     await Wait(AppServices.Navigator.PushAsync(new ConsoleViewModel(cluster.Session, guest)));
     var page = (ProxmoxClient.UI.Views.Console.ConsolePage)nav.CurrentPage!;
     var vm = (ConsoleViewModel)page.DataContext!;
@@ -2837,22 +2839,23 @@ async Task ConsoleUsabilityCheck()
         ClickClipboard("Console_PasteToGuest");
         Pump(300);
         soft = Events();
-        Pump(300); // 가짜 게스트가 같은 글을 클립보드로 돌려주고 벨을 울린다
+        Pump(300); // 가짜 게스트가 벨을 울린다
         Check("붙여넣기(게스트로)", "기기 클립보드 'ping-42' 를 게스트 클립보드로, 게스트 벨 → 화면 테두리 깜빡임",
             $"{string.Join(", ", soft)}, 벨 {page.BellCount - bellsBefore}번",
             soft.Any(e => e.Contains("cut b'ping-42'")) && page.BellCount > bellsBefore);
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "other");
+        await Fake("vnc-guest?vmid=100&copy=pong-42");
         ClickClipboard("Console_CopyFromGuest");
         Pump(1200);
         var copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(deviceClipboard);
-        Check("복사(게스트에서)", "게스트 클립보드 'ping-42' → 기기 클립보드", copied ?? "(없음)", copied == "ping-42");
+        Check("복사(게스트에서)", "게스트 클립보드 'pong-42' → 기기 클립보드", copied ?? "(없음)", copied == "pong-42");
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "aB\r\n");
         Events();
         ClickClipboard("Console_TypeClipboard");
         soft = Events();
-        Check("클립보드 입력(키로)", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
+        Check("키 입력으로 넣기", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
             SoftCodes(soft) == "↓0x1e ↑0x1e ↓0x2a ↓0x30 ↑0x30 ↑0x2a ↓0x1c ↑0x1c");
 
         // 떨어진 두 영역은 하나로 감싸지 않고 따로 올린다

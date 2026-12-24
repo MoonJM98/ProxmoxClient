@@ -47,7 +47,7 @@
     <value>키 보내기</value>
   </data>
   <data name="Con_Clipboard" xml:space="preserve">
-    <value>클립보드</value>
+    <value>클립보드·파일</value>
   </data>
   <data name="Con_View" xml:space="preserve">
     <value>화면: {0}</value>
@@ -104,7 +104,7 @@
     <value>떠 있는 단추</value>
   </data>
   <data name="Con_GuideMenuDo" xml:space="preserve">
-    <value>메뉴 열기 — 키보드·키 보내기·클립보드·전원. 끌어서 옮길 수 있습니다.</value>
+    <value>메뉴 열기 — 키보드·키 보내기·클립보드·파일·마우스 단추·전원. 끌어서 옮길 수 있습니다.</value>
   </data>
   <data name="Con_GuideTap" xml:space="preserve">
     <value>한 번 탭</value>
@@ -128,7 +128,7 @@
     <value>길게 누르기</value>
   </data>
   <data name="Con_GuideHoldDo" xml:space="preserve">
-    <value>오른쪽 클릭. 누른 채 끌면 왼쪽 버튼으로 끌기</value>
+    <value>오른쪽 클릭. 누른 채 끌면 왼쪽 단추로 끌기</value>
   </data>
   <data name="Con_GuideTwoDrag" xml:space="preserve">
     <value>두 손가락 끌기</value>

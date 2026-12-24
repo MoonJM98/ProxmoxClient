@@ -75,7 +75,6 @@ public sealed class VncSurface : Control, IRemotePointer
         InvalidateVisual(); // 커서 표시
     }
 
-    /// <summary>원격 화면 크기가 정해졌다(연결·해상도 변경).</summary>
     /// <summary>
     ///     원격 화면 크기가 정해졌다(연결·해상도 변경). 다시 연결해 크기가 같으면 확대·이동·커서를 그대로 둔다.
     /// </summary>
@@ -174,6 +173,8 @@ public sealed class VncSurface : Control, IRemotePointer
         if (Gestures.LongPressArmed)
             context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#B0FFFFFF")), 3),
                 vp.ToView(Gestures.Cursor), 26, 26);
+        else if (Gestures.IsHolding) // 단추를 누르고 있다 — 막대의 [끌기 고정]과 같은 색
+            context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#C87A1E")), 3), vp.ToView(Gestures.Cursor), 14, 14);
     }
 
     /// <summary>게스트가 보낸 커서 모양(없으면 null — 대체 화살표). 크기 0 이면 게스트가 커서를 숨긴 것.</summary>
@@ -250,10 +251,6 @@ public sealed class VncSurface : Control, IRemotePointer
 
     public bool HasCursorShape => _shape is not null;
 
-    /// <summary>
-    ///     게스트 커서 모양(RichCursor) — UI 스레드에서. 마우스는 이 모양으로 운영체제 커서를 만들어 지연 없이 움직이고,
-    ///     터치는 손가락·가상 커서 자리에 그린다. 서버는 커서를 화면 그림에 넣지 않으므로 화면 갱신을 기다릴 필요가 없다.
-    /// </summary>
     /// <summary>게스트가 기본 커서로 돌아갔다(RDP) — 받은 모양을 버리고 대체 화살표·운영체제 기본 커서를 쓴다.</summary>
     public void ClearCursorShape()
     {
@@ -262,6 +259,10 @@ public sealed class VncSurface : Control, IRemotePointer
         InvalidateVisual();
     }
 
+    /// <summary>
+    ///     게스트 커서 모양(RichCursor) — UI 스레드에서. 마우스는 이 모양으로 운영체제 커서를 만들어 지연 없이 움직이고,
+    ///     터치는 손가락·가상 커서 자리에 그린다. 서버는 커서를 화면 그림에 넣지 않으므로 화면 갱신을 기다릴 필요가 없다.
+    /// </summary>
     public void SetCursorShape(Core.Vnc.RfbCursor cursor)
     {
         if (cursor.IsEmpty)
@@ -366,7 +367,8 @@ public sealed class VncSurface : Control, IRemotePointer
         else
         {
             SetMouseActive(true);
-            _mouseButtons = Buttons(e.GetCurrentPoint(this).Properties);
+            // 다른 곳에서 누른 채 들어왔거나 누르던 중에 캡처를 잃었으면 누른 것으로 치지 않는다
+            _mouseButtons = e.Pointer.Captured == this ? Buttons(e.GetCurrentPoint(this).Properties) : 0;
             _mouseView = p;
             SendMouse(p);
             UpdateMouseEdge();
@@ -378,8 +380,24 @@ public sealed class VncSurface : Control, IRemotePointer
         base.OnPointerExited(e);
         if (e.Pointer.Type == PointerType.Touch || _mouseButtons != 0) return; // 누른 채 밖으로 끌면 계속 옮긴다
 
+        ForgetMouse();
+    }
+
+    /// <summary>마우스가 원격 화면 밖에 있다 — 가장자리 이동도 멈춘다.</summary>
+    private void ForgetMouse()
+    {
         _mouseView = null;
         _mouseEdgeTimer.Stop();
+    }
+
+    /// <summary>눌린 마우스 단추를 뗀다 — 게스트에 끌던 채로 남지 않게.</summary>
+    public void ReleaseMouse()
+    {
+        if (_mouseButtons == 0) return;
+
+        _mouseButtons = 0;
+        SendMouse(_mouseView!.Value);
+        ForgetMouse();
     }
 
     private void SetMouseActive(bool active)
@@ -404,6 +422,7 @@ public sealed class VncSurface : Control, IRemotePointer
         {
             _mouseButtons = Buttons(e.GetCurrentPoint(this).Properties);
             SendMouse(p);
+            if (_mouseButtons == 0 && !new Rect(Bounds.Size).Contains(p)) ForgetMouse(); // 화면 밖에서 놓았다
             e.Handled = true;
         }
     }
@@ -413,7 +432,8 @@ public sealed class VncSurface : Control, IRemotePointer
         base.OnPointerCaptureLost(e);
         // 손을 뗀 뒤에도 캡처 해제가 따로 온다(Android) — 그때 지우면 두 번 탭 뒤 기다리던 클릭이 사라진다(실기기 보고).
         // 손가락이 아직 닿아 있는데 캡처를 잃었을 때만(다른 컨트롤이 가져감) 손짓을 거둔다
-        if (e.Pointer.Type == PointerType.Touch && Gestures.HasFingers) Gestures.Cancel();
+        if (e.Pointer.Type != PointerType.Touch) ReleaseMouse();
+        else if (Gestures.HasFingers) Gestures.Cancel();
     }
 
     /// <summary>아직 한 칸이 안 된 휠 움직임(터치패드·고해상도 휠은 소수로 온다).</summary>
@@ -460,6 +480,7 @@ public sealed class VncSurface : Control, IRemotePointer
 
     private void SendMouse(Point view)
     {
+        if (Gestures.IsHolding) Gestures.Cancel(); // 진짜 마우스를 쓴다 — 막대의 끌기 고정은 거둔다
         var remote = Viewport.ToRemote(view);
         Gestures.ResetCursor(remote);
         PointerSink?.Invoke(_mouseButtons, (int)remote.X, (int)remote.Y);

@@ -168,6 +168,47 @@ public static class SoftKeys
     }
 
     /// <summary>
+    ///     붙여넣을 글 → 글자마다 보낼 이벤트. 키로 칠 수 없는 글자는 빼고 <paramref name="unsent" /> 에 남긴다.
+    ///     VNC 의 한글은 두벌식 키라, 게스트 입력기가 영문 상태라고 보고 한글과 로마자가 바뀌는 곳마다 한/영 키를 누른다.
+    ///     다 넣으면 영문 상태로 되돌린다. RDP(<paramref name="unicode" />)는 글자 그대로 들어가 그럴 필요가 없다.
+    /// </summary>
+    public static List<List<(int Xt, int Keysym, bool Down)>> TextEvents(string text, bool capsLock, bool unicode,
+        List<int> unsent, out bool togglesHangul)
+    {
+        var letters = new List<List<(int Xt, int Keysym, bool Down)>>();
+        var inHangul = togglesHangul = false;
+        // 맥에서 복사한 한글은 자모로 풀려 있을 수 있다. 짝이 깨진 글자가 있으면 Normalize 가 실패하므로 먼저 바꿔 둔다
+        var whole = string.Concat(text.EnumerateRunes()).Normalize().ReplaceLineEndings("\n");
+        foreach (var rune in whole.EnumerateRunes())
+        {
+            var code = rune.Value == 0xA0 ? ' ' : rune.Value; // 웹에서 복사한 명령에 섞이는 줄바꿈 없는 빈칸
+            var glyph = unicode && code >= 0x80;
+            if (!glyph && !TryStrokes(code, []))
+            {
+                unsent.Add(code);
+                continue;
+            }
+
+            var events = new List<(int Xt, int Keysym, bool Down)>(4);
+            var isHangul = !glyph && code >= 0x80;
+            if (isHangul != inHangul && (isHangul || char.IsAsciiLetter((char)code)))
+            {
+                inHangul = isHangul;
+                togglesHangul = true;
+                AddEvents(HangulStroke, false, events);
+            }
+
+            CharEvents(code, capsLock, events, null, unicode);
+            letters.Add(events);
+        }
+
+        if (inHangul) AddEvents(HangulStroke, false, letters[^1]);
+        return letters;
+    }
+
+    private static readonly Stroke HangulStroke = new(XtHangul, false, KeySyms.Hangul, false);
+
+    /// <summary>
     ///     키 누름을 게스트에 보낼 이벤트 순서로(스캔코드, keysym, 누름). Shift 가 필요하면 왼쪽 Shift 로 감싼다.
     ///     게스트 CapsLock 이 켜져 있으면 라틴 글자의 Shift 를 뒤집는다(켜진 채 'A' = Shift 없이 a 키).
     /// </summary>

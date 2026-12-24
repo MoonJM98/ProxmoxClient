@@ -29,6 +29,7 @@ public interface IRemotePointer
 ///         <item>길게 누르기 = 오른쪽 클릭, 길게 누른 뒤 끌기 = 왼쪽 버튼 끌기(선택·창 이동)</item>
 ///         <item>한 손가락 끌기 = 커서 이동(마우스 모드) / 왼쪽 버튼 끌기(터치 모드)</item>
 ///         <item>두 손가락 끌기 = 스크롤(세로·가로), 확대한 상태에서는 화면 이동 · 벌리기·오므리기 = 확대·축소(+ 이동)</item>
+///         <item>막대의 마우스 단추(<see cref="UseButton" />) — [끌기 고정]은 손을 떼도 왼쪽 단추를 누르고 있다가 탭하면 놓는다</item>
 ///     </list>
 /// </summary>
 public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
@@ -45,7 +46,9 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
     /// <summary>가장자리 자동 이동 최고 속도(보기 px/ms) — 손가락이 가장자리에 닿았을 때. 안쪽일수록 느리다.</summary>
     public const double EdgeSpeed = 0.25;
 
-    private const int Left = 1, Middle = 2, Right = 4, WheelUp = 8, WheelDown = 16, WheelLeft = 32, WheelRight = 64;
+    public const int Left = 1, Middle = 2, Right = 4;
+
+    private const int WheelUp = 8, WheelDown = 16, WheelLeft = 32, WheelRight = 64;
 
     private readonly Dictionary<long, Finger> _fingers = [];
     private int _buttons;
@@ -93,6 +96,56 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
         Cursor = remote;
     }
 
+    // ---- 막대의 마우스 단추
+
+    /// <summary>왼쪽 단추를 누르고 있다(끌기 고정) — 손을 떼도 끌기가 이어진다.</summary>
+    public bool IsHolding { get; private set; }
+
+    /// <summary>다음에 누르는 자리에서 쓸 단추(터치 모드) — 없으면 0.</summary>
+    public int NextButton { get; private set; }
+
+    /// <summary><see cref="IsHolding" />·<see cref="NextButton" /> 이 바뀌었다.</summary>
+    public event Action? ButtonsChanged;
+
+    /// <summary>
+    ///     막대의 단추를 눌렀다 — 왼쪽은 누르고 있기(끌기 고정), 가운데·오른쪽은 클릭. 마우스 모드는 커서 자리에서 바로,
+    ///     터치 모드는 다음에 누르는 자리에서 한다. 이미 고른 단추면 거둔다.
+    /// </summary>
+    public void UseButton(int button)
+    {
+        var chosen = IsHolding ? Left : NextButton;
+        ResolvePendingClick();
+        Cancel();
+        if (button == chosen) return;
+
+        if (Mode == TouchInputMode.Touch)
+        {
+            NextButton = button;
+        }
+        else if (button == Left)
+        {
+            IsHolding = true;
+            Press(Left);
+        }
+        else
+        {
+            Click(Cursor, button);
+        }
+
+        ButtonsChanged?.Invoke();
+    }
+
+    /// <summary>막대에서 고른 단추를 손가락이 닿은 자리에서 누른다.</summary>
+    private void PressNext(Point view)
+    {
+        var button = NextButton;
+        NextButton = 0;
+        IsHolding = button == Left;
+        Point(view, 0);
+        Press(button);
+        ButtonsChanged?.Invoke();
+    }
+
     public void Down(long id, Point view, long ms)
     {
         _fingers[id] = new Finger(view, view, ms);
@@ -119,7 +172,7 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
             ResolvePendingClick();
         }
 
-        if (_buttons != 0) Release();
+        if (_buttons != 0 && !IsHolding) Release();
         if (_gesture is Gesture.Pending or Gesture.CursorMove or Gesture.Drag or Gesture.None)
             _gesture = Gesture.Pending;
         _lastCentroid = Centroid();
@@ -143,6 +196,13 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
         var moved = Length(view - finger.Start) > TapSlop;
         switch (_gesture)
         {
+            case Gesture.Pending when moved && (IsHolding || NextButton != 0):
+                // 막대에서 고른 단추로 끈다 — 이미 누르고 있으면 그대로 잇는다
+                if (!IsHolding) PressNext(finger.Start);
+                _gesture = Gesture.Drag;
+                if (Mode == TouchInputMode.Touch) Point(view, _buttons);
+                else MoveCursor(delta, ms - finger.Time);
+                break;
             case Gesture.Pending when moved && _doubleTapDrag:
                 // 이어진 터치를 누른 채 끌기 = 왼쪽 버튼 끌기(앞선 탭이 더 있으면 그만큼 클릭한 뒤).
                 // 가만히 길게 누른 뒤라면 오른쪽 버튼 — 보통은 Tick 이 먼저 잡는다
@@ -209,6 +269,17 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
         var duration = ms - _gestureStart;
         switch (_gesture)
         {
+            case Gesture.Pending when NextButton != 0 && _maxFingers == 1:
+                PressNext(finger.Start);
+                if (!IsHolding) Release();
+                break;
+            case Gesture.Pending when IsHolding:
+                if (_maxFingers > 1) break;
+
+                // 탭하면 놓는다 — 터치 모드는 탭한 자리에서
+                if (Mode == TouchInputMode.Touch) Point(finger.Start, _buttons);
+                Cancel();
+                break;
             case Gesture.Pending when _doubleTapDrag:
                 _doubleTapDrag = false;
                 if (duration < LongPressMs)
@@ -239,7 +310,7 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
                 Tap(finger, ms);
                 break;
             case Gesture.Drag:
-                Release();
+                if (!IsHolding) Release();
                 break;
             case Gesture.Pinch or Gesture.Pan:
                 KeepCursorInView(); // 확대·이동으로 커서가 가장자리 밖에 남지 않게
@@ -267,6 +338,7 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
         if (EdgeScroll(ms)) return true;
 
         if (_gesture != Gesture.Pending || _fingers.Count != 1 || _longPressFired || _maxFingers != 1) return false;
+        if (IsHolding || NextButton != 0) return false; // 단추를 이미 골랐다
 
         var finger = _fingers.Values.First();
         if (ms - _gestureStart < LongPressMs || Length(finger.Last - finger.Start) > TapSlop) return false;
@@ -346,6 +418,11 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
         _fingers.Clear();
         _gesture = Gesture.None;
         _maxFingers = 0;
+        if (!IsHolding && NextButton == 0) return;
+
+        IsHolding = false;
+        NextButton = 0;
+        ButtonsChanged?.Invoke();
     }
 
     private void MoveMulti()
@@ -371,7 +448,7 @@ public sealed class GestureInterpreter(Viewport viewport, IRemotePointer remote)
                 break;
             case Gesture.Scroll:
                 _scrollRemainder += centroid - _lastCentroid;
-                var at = Mode == TouchInputMode.Mouse ? Cursor : viewport.ToRemote(centroid);
+                var at = Mode == TouchInputMode.Mouse || IsHolding ? Cursor : viewport.ToRemote(centroid);
                 // 손가락을 올리면(위로 밀면) 내용이 위로 = 아래로 스크롤(휴대폰과 같은 방향)
                 while (_scrollRemainder.Y <= -ScrollStep) { Wheel(WheelDown, at); _scrollRemainder += new Vector(0, ScrollStep); }
                 while (_scrollRemainder.Y >= ScrollStep) { Wheel(WheelUp, at); _scrollRemainder -= new Vector(0, ScrollStep); }

@@ -535,12 +535,11 @@ public static class ConsoleWindowChecks
         await ClipboardExtensions.SetTextAsync(web.Clipboard!, "ab");
         Pick(web, L.T("Con_Clipboard"), L.T("Console_TypeClipboard"), "window-menu-clipboard");
         keys = ServerLog("RFB qkey");
-        _c.Check("클립보드 입력", "a b 를 키로", string.Join(" ", keys.Select(KeyCode)), keys.Count == 4 && KeyCode(keys[2]) == "↓0x30");
+        _c.Check("키 입력으로 넣기", "a b 를 키로", string.Join(" ", keys.Select(KeyCode)), keys.Count == 4 && KeyCode(keys[2]) == "↓0x30");
         Pick(web, L.T("Con_SendKeys"), "Alt+Tab", "window-menu-keys");
         keys = ServerLog("RFB qkey");
         _c.Check("키 보내기 Alt+Tab", "Alt↓ Tab↓ Tab↑ Alt↑", string.Join(" ", keys.Select(KeyCode)),
             string.Join(" ", keys.Select(KeyCode)) == "↓0x38 ↓0xf ↑0xf ↑0x38");
-        Pick(web, L.T("Con_Clipboard"), L.T("Console_CopyFromGuest"));
 
         var screen = (ConsoleViewModel)web.Console;
         CheckScreenFile(screen, () => Pick(web, L.T("Con_SaveScreen"), L.T("Con_SaveToFile")), web);

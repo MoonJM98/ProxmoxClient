@@ -42,7 +42,7 @@ internal sealed class SendFilesSheet : FormSheet
             Text = L.T("Transfer_To", uploads.Place), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap
         });
         Body.Add(_folder);
-        Body.Add(new TextBlock { Text = L.T("Transfer_Hint"), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap });
+        Body.Add(new TextBlock { Text = uploads.Hint, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap });
         Body.Add(_skip);
     }
 

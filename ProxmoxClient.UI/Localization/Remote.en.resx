@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Rem_ClipShared" xml:space="preserve">
+    <value>Sharing the PC clipboard</value>
+  </data>
+  <data name="Rem_ClipNotLinked" xml:space="preserve">
+    <value>Not linked to the guest clipboard — details…</value>
+  </data>
+  <data name="Rem_ClipNeedsRestart" xml:space="preserve">
+    <value>The display clipboard is set to VNC but not applied yet. Shut the VM down and start it again to link it (needs spice-vdagent in the guest).</value>
+  </data>
+  <data name="Rem_ClipRdpWindows" xml:space="preserve">
+    <value>The RDP clipboard is linked only on Windows. Send text with [Type as keystrokes], and pictures or files by uploading them.</value>
+  </data>
+  <data name="Rem_SentUnknown" xml:space="preserve">
+    <value>Sent to the guest clipboard, but it could not be checked whether the guest is linked. If it does not paste, type it instead.</value>
+  </data>
+  <data name="Rem_TooLarge" xml:space="preserve">
+    <value>The text is too large ({0}). Save it to a file and upload it.</value>
+  </data>
+  <data name="Rem_ClipboardBusy" xml:space="preserve">
+    <value>Another program is using the clipboard. Try again in a moment.</value>
+  </data>
+  <data name="Rem_PressPaste" xml:space="preserve">
+    <value>Press Ctrl+V</value>
+  </data>
+  <data name="Rem_PasteNotLinked" xml:space="preserve">
+    <value>This guest is not linked to the PC clipboard, so Ctrl+V does not paste what you copied on the PC.</value>
+  </data>
+  <data name="Rem_GuestCopied" xml:space="preserve">
+    <value>Text was copied in the guest.</value>
+  </data>
+  <data name="Rem_CopyHere" xml:space="preserve">
+    <value>Copy to this device</value>
+  </data>
+  <data name="Rem_AutoClipboard" xml:space="preserve">
+    <value>Keep the PC and guest clipboards in sync</value>
+  </data>
+  <data name="Rem_AutoClipboardHint" xml:space="preserve">
+    <value>While you use the console window, text copied on one side can be pasted on the other right away. Needs the VM display clipboard set to VNC and spice-vdagent in the guest.</value>
+  </data>
+  <data name="Rem_Typing" xml:space="preserve">
+    <value>Typing — {0} of {1} characters</value>
+  </data>
+  <data name="Rem_TypeStopped" xml:space="preserve">
+    <value>Stopped after {0} of {1} characters.</value>
+  </data>
+  <data name="Rem_TypeInstead" xml:space="preserve">
+    <value>The text can be typed key by key instead. You will not be asked again in this console.</value>
+  </data>
+  <data name="Rem_TypeLong" xml:space="preserve">
+    <value>{0} characters — this takes about {1}.</value>
+  </data>
+  <data name="Rem_TypeHangul" xml:space="preserve">
+    <value>Korean text is typed as Dubeolsik keys. Leave the Korean IME of the guest in English mode — the Hangul/English key is pressed wherever the text switches.</value>
+  </data>
+  <data name="Rem_TypeSkips" xml:space="preserve">
+    <value>These characters cannot be typed and are left out: {0}</value>
+  </data>
+  <data name="Rem_TypeNothing" xml:space="preserve">
+    <value>None of these characters can be typed: {0}</value>
+  </data>
+  <data name="Rem_UploadCopied" xml:space="preserve">
+    <value>Upload copied picture or file</value>
+  </data>
+  <data name="Rem_NothingToUpload" xml:space="preserve">
+    <value>No picture or file on the clipboard.</value>
+  </data>
+  <data name="Rem_UploadHint" xml:space="preserve">
+    <value>After the upload you are shown where it is on the guest. Files on this device are kept.</value>
+  </data>
+  <data name="Rem_Uploaded" xml:space="preserve">
+    <value>Uploaded to the guest.</value>
+  </data>
+  <data name="Rem_TypePath" xml:space="preserve">
+    <value>Type path</value>
+  </data>
+  <data name="Rem_Hold" xml:space="preserve">
+    <value>Hold drag</value>
+  </data>
+  <data name="Rem_HoldTip" xml:space="preserve">
+    <value>Keeps the left button down — the drag goes on when you lift your finger, and a tap lets go.</value>
+  </data>
+  <data name="Rem_HoldStarted" xml:space="preserve">
+    <value>The left button is held. Slide on the screen to drag, tap to let go.</value>
+  </data>
+  <data name="Rem_HoldNext" xml:space="preserve">
+    <value>The drag starts where you touch and goes on when you lift. Tap where it should end.</value>
+  </data>
+  <data name="Rem_MiddleClick" xml:space="preserve">
+    <value>Middle click</value>
+  </data>
+  <data name="Rem_MiddleClickTip" xml:space="preserve">
+    <value>Click with the middle button</value>
+  </data>
+  <data name="Rem_RightClick" xml:space="preserve">
+    <value>Right click</value>
+  </data>
+  <data name="Rem_RightClickTip" xml:space="preserve">
+    <value>Click with the right button</value>
+  </data>
+  <data name="Rem_ClickNext" xml:space="preserve">
+    <value>The next place you touch is clicked with this button.</value>
+  </data>
+  <data name="Rem_GuideTapDrag" xml:space="preserve">
+    <value>Tap, then drag</value>
+  </data>
+  <data name="Rem_GuideTapDragDo" xml:space="preserve">
+    <value>Drag with the left button — select text, move windows</value>
+  </data>
+</root>

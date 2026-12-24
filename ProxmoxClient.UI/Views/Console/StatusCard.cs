@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Console;
@@ -24,8 +25,9 @@ public sealed class StatusCard : Border
 
         var text = new TextBlock
         {
-            Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 360
+            Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center
         };
+        text.Scaled(t => t.MaxWidth = TextScale.Of(360));
         text.Bind(TextBlock.TextProperty, new Binding(nameof(ConsoleViewModelBase.Status)));
         Child = new StackPanel
         {
@@ -55,8 +57,9 @@ public sealed class StatusCard : Border
     {
         var button = new Button
         {
-            Content = L.T(labelKey), MinWidth = 100, Margin = new Thickness(4, 12, 4, 0), Focusable = false
+            Content = L.T(labelKey), Margin = new Thickness(4, 12, 4, 0), Focusable = false
         };
+        button.Scaled(b => b.MinWidth = TextScale.Of(100));
         if (accent) button.Classes.Add("AccentButton");
         button.Bind(IsVisibleProperty, new Binding(visible));
         button.Click += async (_, _) =>
