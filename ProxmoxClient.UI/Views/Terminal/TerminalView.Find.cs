@@ -1,4 +1,3 @@
-using System.Text;
 using Avalonia.Media;
 
 namespace ProxmoxClient.UI.Views.Terminal;
@@ -55,35 +54,12 @@ public sealed partial class TerminalView
         var matches = new List<((long, int), (long, int))>();
         if (_find.Length == 0) return matches;
 
-        while (Buffer.GetAbsoluteLine(first - 1) is { Wrapped: true }) first--;
-        var text = new StringBuilder();
-        var cells = new List<(long Row, int Col, int Width)>(); // 글자마다 놓인 칸
-        for (var row = first; Buffer.GetAbsoluteLine(row) is { } line; row++)
+        while (first <= last && Buffer.GetAbsoluteLine(first) is not null)
         {
-            for (var col = 0; col < line.Cells.Length; col++)
-            {
-                var cell = line.Cells[col];
-                if (cell.Width == 0) continue;
-
-                var glyph = cell.Rune == 0 ? " " : char.ConvertFromUtf32(cell.Rune);
-                if (line.GetExtra(col) is { } extra) glyph = (glyph + extra).Normalize();
-                text.Append(glyph);
-                while (cells.Count < text.Length) cells.Add((row, col, cell.Width));
-            }
-
-            if (line.Wrapped && Buffer.GetAbsoluteLine(row + 1) is not null) continue;
-
-            var joined = text.ToString();
-            for (var at = 0; (at = joined.IndexOf(_find, at, StringComparison.OrdinalIgnoreCase)) >= 0; at += _find.Length)
-            {
-                var (start, end) = (cells[at], cells[at + _find.Length - 1]);
-                matches.Add(((start.Row, start.Col), (end.Row, end.Col + end.Width - 1)));
-            }
-
-            if (row >= last) break;
-
-            text.Clear();
-            cells.Clear();
+            var line = Buffer.Join(first);
+            for (var at = 0; (at = line.Text.IndexOf(_find, at, StringComparison.OrdinalIgnoreCase)) >= 0; at += _find.Length)
+                matches.Add(line.RangeOf(at, _find.Length));
+            first = line.LastRow + 1;
         }
 
         return matches;
@@ -94,7 +70,7 @@ public sealed partial class TerminalView
         if (_find.Length == 0) return;
 
         var top = Buffer.AbsoluteRow(0, offset);
-        foreach (var (start, end) in FindIn(top, top + Buffer.Rows - 1))
-            FillCells(context, start, end, offset, start == _found ? _renderer.Brush(0xFF8C1A, 0xB0) : _renderer.Brush(0xFFD24A, 0x55));
+        foreach (var match in FindIn(top, top + Buffer.Rows - 1))
+            FillCells(context, match, offset, match.Start == _found ? _renderer.Brush(0xFF8C1A, 0xB0) : _renderer.Brush(0xFFD24A, 0x55));
     }
 }

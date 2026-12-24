@@ -39,6 +39,7 @@ public sealed record ConsoleSettings
     public const int MinFontSize = 8;
     public const int MaxFontSize = 32;
     public const string DefaultFontFamily = "Cascadia Mono";
+    public const int DefaultTerminalFontSize = 13;
 
     /// <summary>선호 인코딩 (기본: Tight).</summary>
     public VncEncoding Encoding { get; init; } = VncEncoding.Tight;
@@ -87,10 +88,22 @@ public sealed record ConsoleSettings
     public string TerminalFontFamily { get; init; } = DefaultFontFamily;
 
     /// <summary>CT 터미널 글자 크기(pt).</summary>
-    public int TerminalFontSize { get; init; } = 13;
+    public int TerminalFontSize { get; init; } = DefaultTerminalFontSize;
+
+    /// <summary>기본값과 같은 크기를 사용자가 직접 골랐다 — 아니면 기본값은 화면에 맞춰 키운다.</summary>
+    public bool TerminalFontChosen { get; init; }
 
     /// <summary>휴대폰 터미널 글자 크기(px) — 바꾼 적이 없으면 null(화면에 맞춘 기본값).</summary>
     public int? PhoneTerminalFontSize { get; init; }
+
+    /// <summary>터미널에서 Ctrl+V·Alt+V 를 붙여넣기로 쓰지 않고 셸로 보낸다(vim·emacs).</summary>
+    public bool TerminalPasteKeysToShell { get; init; }
+
+    /// <summary>터미널의 오른쪽 단추로 메뉴를 연다 — 아니면 고른 글을 복사하고, 없으면 붙여넣는다.</summary>
+    public bool TerminalRightClickMenu { get; init; }
+
+    /// <summary>마우스를 쓰는 프로그램에서는 Shift 를 누른 채 끌어야 고른다는 안내를 보였다 — 처음 한 번만.</summary>
+    public bool TerminalDragGuideShown { get; init; }
 
     /// <summary>콘솔의 손가락 조작 안내를 보였다 — 처음 한 번만 저절로 보인다.</summary>
     public bool TouchGuideShown { get; init; }

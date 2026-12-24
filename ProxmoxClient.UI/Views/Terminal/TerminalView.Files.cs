@@ -44,7 +44,7 @@ public sealed partial class TerminalView
 
         if (await clipboard.TryGetTextAsync() is { Length: > 0 } text)
         {
-            Paste(text);
+            await PasteAsync(text);
             return true;
         }
 
@@ -52,6 +52,13 @@ public sealed partial class TerminalView
 
         await SendFilesAsync(picture);
         return true;
+    }
+
+    /// <summary>단추·메뉴·단축키로 붙여넣기 — 붙여넣을 것이 없으면 그렇다고 알린다.</summary>
+    public async Task PasteOrTellAsync()
+    {
+        if (!await PasteFromClipboardAsync()) AppServices.Dialogs.Toast(L.T("Term_NothingToPaste"));
+        FocusInput();
     }
 
     /// <summary>Claude Code 의 그림 붙여넣기 키(Alt+V) — 클립보드에 그림이나 파일이 없으면 false.</summary>
@@ -71,7 +78,7 @@ public sealed partial class TerminalView
     internal async Task SendFilesAsync(IReadOnlyList<LocalFile> files)
     {
         var paths = Upload is null ? [] : await Upload(files);
-        if (paths.Count > 0) Paste(string.Join(' ', paths.Select(GuestPaths.Quote)) + " ");
+        if (paths.Count > 0) await PasteAsync(string.Join(' ', paths.Select(GuestPaths.Quote)) + " ");
         FocusInput();
     }
 
@@ -101,7 +108,7 @@ public sealed partial class TerminalView
         if (DropPlace?.Invoke() is null) return;
 
         if (e.DataTransfer.TryGetFiles() is { Length: > 0 } items) await SendFilesAsync(await LocalFile.FromAsync(items));
-        else if (e.DataTransfer.TryGetText() is { Length: > 0 } text) Paste(text);
+        else if (e.DataTransfer.TryGetText() is { Length: > 0 } text) await PasteAsync(text);
         else if (e.DataTransfer.TryGetBitmap() is { } picture) await SendFilesAsync([await LocalFile.FromAsync(picture)]);
         FocusInput();
     }

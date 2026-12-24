@@ -1,0 +1,76 @@
+using ProxmoxClient.UI.Views.Terminal;
+
+/// <summary>고르는 단위(단어·줄·네모·모두)와 고른 글 — 저절로 접힌 줄은 이어진 한 줄이다.</summary>
+public static class SelectionTests
+{
+    private static string Word(TerminalBuffer t, int row, int col)
+    {
+        return t.WordAt((t.AbsoluteRow(row, 0), col)) is { } word ? t.GetText([word]) : "";
+    }
+
+    public static void Words(Checker c)
+    {
+        var t = Checker.Term(60);
+        Checker.Feed(t, "root@pve1:~# cat /etc/pve/qemu-server/100.conf | grep 'net0'\r\n");
+        c.Equal("root@pve1:~", Word(t, 0, 3), "프롬프트");
+        c.Equal("/etc/pve/qemu-server/100.conf", Word(t, 0, 30), "경로는 통째로");
+        c.Equal("|", Word(t, 0, 47), "기호는 그 글자만");
+        c.Equal("net0", Word(t, 0, 56), "따옴표는 뺀다");
+        c.Equal("", Word(t, 0, 12), "빈칸은 고르지 않는다");
+        Checker.Feed(t, "├─a.txt│한글 이름│ /etc/hosts. src/a.cs:12: 끝");
+        c.Equal("a.txt", Word(t, 1, 3), "표의 선은 단어가 아니다");
+        c.Equal("한글", Word(t, 1, 9), "넓은 글자의 뒤 칸을 눌러도");
+        c.Equal("/etc/hosts", Word(t, 1, 22), "문장 끝의 마침표는 뺀다");
+        c.Equal("src/a.cs:12", Word(t, 1, 34), "grep 의 '파일:줄:'");
+    }
+
+    public static void WrappedWord(Checker c)
+    {
+        var t = Checker.Term(10);
+        Checker.Feed(t, "cd /var/lib/vz/images/100 ok\r\n다음");
+        c.Equal("/var/lib/vz/images/100", Word(t, 1, 4), "접힌 경로를 통째로, 줄바꿈 없이");
+        c.Equal("/var/lib/vz/images/100", Word(t, 0, 3), "첫 줄에서 눌러도");
+        c.Equal("ok", Word(t, 2, 7), "이어서 온 단어");
+        Checker.Feed(t, "\r\nhttps://a.b/c?d=1&e=2#f 뒤");
+        c.Equal("https://a.b/c?d=1&e=2#f", Word(t, 4, 1), "접힌 주소를 통째로");
+    }
+
+    public static void Lines(Checker c)
+    {
+        var t = Checker.Term(10);
+        Checker.Feed(t, "앞\r\nabcdefghijklmno\r\n뒤");
+        var line = t.LineAt(t.AbsoluteRow(2, 0));
+        c.Equal("abcdefghijklmno", t.GetText([line]), "접힌 줄은 한 줄");
+        c.Equal((t.AbsoluteRow(1, 0), t.AbsoluteRow(2, 0)), (line.Start.Row, line.End.Row), "두 행에 걸친다");
+    }
+
+    /// <summary>넓은 글자가 줄 끝에 들어가지 않으면 한 칸을 비우고 다음 줄로 간다 — 그 칸은 글이 아니다.</summary>
+    public static void WideWrap(Checker c)
+    {
+        var t = Checker.Term(5, 4);
+        Checker.Feed(t, "한글한글한글 a b");
+        c.Equal("한글한글한글 a b", t.GetText([t.LineAt(t.AbsoluteRow(0, 0))]), "접힌 곳에 빈칸이 끼지 않는다");
+        c.Equal("한글한글한글", Word(t, 0, 0), "단어도 이어진다");
+        c.Equal("한글한글한글 a b", TerminalAssist.CursorLine(t).Text, "명령 기록");
+        c.Is(t.WordAt((t.AbsoluteRow(0, 0), 4)) is null, "비운 칸은 빈칸");
+    }
+
+    public static void Block(Checker c)
+    {
+        var t = Checker.Term(12, 4);
+        Checker.Feed(t, "NAME  STATE\r\nweb   run\r\n한글명 stop\r\ndb");
+        var top = t.AbsoluteRow(0, 0);
+        c.Equal("STATE\nrun\n stop\n", t.GetText(t.Block((top, 6), (top + 3, 11))), "열만 — 짧은 줄은 빈 줄");
+        c.Equal("STATE\nrun\n stop\n", t.GetText(t.Block((top + 3, 11), (top, 6))), "아래에서 위로 끌어도");
+        c.Equal("AM\neb\n한글", t.GetText(t.Block((top, 1), (top + 2, 2))), "반쪽만 걸친 넓은 글자는 온전히");
+    }
+
+    public static void Everything(Checker c)
+    {
+        var t = Checker.Term(10, 3);
+        for (var i = 1; i <= 5; i++) Checker.Feed(t, $"{i}\r\n");
+        c.Equal("1\n2\n3\n4\n5", t.GetText([t.Everything()]), "지난 출력부터 글이 있는 마지막 줄까지");
+        Checker.Feed(t, "\x1b[?1049h\x1b[Hvim");
+        c.Equal("vim", t.GetText([t.Everything()]), "대체 화면은 보이는 것만");
+    }
+}

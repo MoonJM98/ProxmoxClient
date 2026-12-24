@@ -51,6 +51,10 @@ public struct TerminalCell
 {
     public int Rune;
     public byte Width;
+
+    /// <summary>글에 건 주소(OSC 8)의 번호 — 0 이면 없음.</summary>
+    public ushort Link;
+
     public CellFlags Flags;
     public uint Foreground;
     public uint Background;

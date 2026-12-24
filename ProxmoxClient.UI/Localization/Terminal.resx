@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Term_SelectAll" xml:space="preserve">
+    <value>모두 선택</value>
+  </data>
+  <data name="Term_NewOutput" xml:space="preserve">
+    <value>새 출력</value>
+  </data>
+  <data name="Term_LinkTip" xml:space="preserve">
+    <value>Ctrl을 누르고 클릭하면 열립니다</value>
+  </data>
+  <data name="Term_LinkTip_Mac" xml:space="preserve">
+    <value>⌘을 누르고 클릭하면 열립니다</value>
+  </data>
+  <data name="Term_CopyLink" xml:space="preserve">
+    <value>링크 주소 복사</value>
+  </data>
+  <data name="Term_DragTold" xml:space="preserve">
+    <value>마우스는 이 프로그램이 쓰고 있습니다. Shift를 누른 채 끌면 글을 고릅니다.</value>
+  </data>
+  <data name="Term_NothingToPaste" xml:space="preserve">
+    <value>붙여넣을 것이 없습니다.</value>
+  </data>
+  <data name="Term_PasteKeys" xml:space="preserve">
+    <value>Ctrl+V·Alt+V는 셸로 보내기</value>
+  </data>
+  <data name="Term_PasteKeys_Mac" xml:space="preserve">
+    <value>⌃V·⌥V는 셸로 보내기</value>
+  </data>
+  <data name="Term_PasteKeysHint" xml:space="preserve">
+    <value>vim·emacs를 쓸 때 켭니다. 그림·파일까지 붙여넣기는 {0}나 [붙여넣기] 단추로 합니다.</value>
+  </data>
+  <data name="Term_RightClick" xml:space="preserve">
+    <value>오른쪽 단추</value>
+  </data>
+  <data name="Term_RightClickPaste" xml:space="preserve">
+    <value>고른 글 복사 · 없으면 붙여넣기</value>
+  </data>
+  <data name="Term_RightClickMenu" xml:space="preserve">
+    <value>메뉴 열기</value>
+  </data>
+  <data name="Term_RightClickHint" xml:space="preserve">
+    <value>끄면 고른 글을 복사하고, 고른 글이 없으면 붙여넣습니다.</value>
+  </data>
+  <data name="Term_FontDefault" xml:space="preserve">
+    <value>이 화면의 기본값 {0}</value>
+  </data>
+  <data name="Term_StateShellKeys" xml:space="preserve">
+    <value>연결됨 · 글을 고르고 Ctrl+C로 복사 · Ctrl+Shift+V로 붙여넣기(그림·파일도)</value>
+  </data>
+  <data name="Term_StateTouch" xml:space="preserve">
+    <value>연결됨 · 글을 길게 눌러 고르기 · 빈 곳을 길게 눌러 붙여넣기</value>
+  </data>
+  <data name="Term_Files" xml:space="preserve">
+    <value>파일 관리자</value>
+  </data>
+  <data name="Term_Guide" xml:space="preserve">
+    <value>조작 안내</value>
+  </data>
+  <data name="Term_GuideDrag" xml:space="preserve">
+    <value>끌기</value>
+  </data>
+  <data name="Term_GuideDragDo" xml:space="preserve">
+    <value>글 고르기. 두 번 눌러 끌면 단어, 세 번 눌러 끌면 줄 단위로 넓어집니다</value>
+  </data>
+  <data name="Term_GuideBlock" xml:space="preserve">
+    <value>Alt+끌기</value>
+  </data>
+  <data name="Term_GuideBlock_Mac" xml:space="preserve">
+    <value>⌥+끌기</value>
+  </data>
+  <data name="Term_GuideBlockDo" xml:space="preserve">
+    <value>네모로 고르기</value>
+  </data>
+  <data name="Term_GuideShift" xml:space="preserve">
+    <value>Shift+끌기</value>
+  </data>
+  <data name="Term_GuideShiftDo" xml:space="preserve">
+    <value>마우스를 쓰는 프로그램(tmux·htop)에서 글 고르기</value>
+  </data>
+  <data name="Term_GuideExtend" xml:space="preserve">
+    <value>Shift+클릭</value>
+  </data>
+  <data name="Term_GuideExtendDo" xml:space="preserve">
+    <value>고른 글을 그곳까지 넓히기</value>
+  </data>
+  <data name="Term_GuideCopyDo" xml:space="preserve">
+    <value>고른 글 복사</value>
+  </data>
+  <data name="Term_GuidePasteDo" xml:space="preserve">
+    <value>붙여넣기. 그림·파일은 올린 뒤 그 경로를 넣습니다</value>
+  </data>
+  <data name="Term_GuideMiddle" xml:space="preserve">
+    <value>가운데 단추</value>
+  </data>
+  <data name="Term_GuideMiddleDo" xml:space="preserve">
+    <value>고른 글 붙여넣기 · 없으면 클립보드</value>
+  </data>
+  <data name="Term_GuideLink" xml:space="preserve">
+    <value>Ctrl+클릭</value>
+  </data>
+  <data name="Term_GuideLink_Mac" xml:space="preserve">
+    <value>⌘+클릭</value>
+  </data>
+  <data name="Term_GuideDrop" xml:space="preserve">
+    <value>끌어다 놓기</value>
+  </data>
+  <data name="Term_GuideDropDo" xml:space="preserve">
+    <value>글은 붙여넣고 그림·파일은 올립니다</value>
+  </data>
+  <data name="Term_GuideWheel" xml:space="preserve">
+    <value>Ctrl+휠</value>
+  </data>
+  <data name="Term_GuideScrollDo" xml:space="preserve">
+    <value>지난 출력 보기</value>
+  </data>
+  <data name="Term_GuideHoldDo" xml:space="preserve">
+    <value>단어 고르기 · 손잡이를 끌어 넓히기. 빈 곳에서는 붙여넣기</value>
+  </data>
+  <data name="Term_GuideTapDo" xml:space="preserve">
+    <value>키보드 열기</value>
+  </data>
+</root>

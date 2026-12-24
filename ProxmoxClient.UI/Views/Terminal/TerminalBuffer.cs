@@ -276,44 +276,6 @@ public sealed partial class TerminalBuffer
         return DroppedLines + _scrollback.Count - scrollOffset + row;
     }
 
-    /// <summary>
-    ///     두 위치 사이 글자(끝 포함). 자동 줄바꿈으로 이어진 줄은 붙이고, 줄 끝 공백은 지운다.
-    /// </summary>
-    public string GetText(long startRow, int startCol, long endRow, int endCol)
-    {
-        if (startRow > endRow || startRow == endRow && startCol > endCol)
-            (startRow, startCol, endRow, endCol) = (endRow, endCol, startRow, startCol);
-
-        var sb = new StringBuilder();
-        lock (Gate)
-        {
-            for (var r = startRow; r <= endRow; r++)
-            {
-                if (GetAbsoluteLine(r) is not { } line) continue;
-
-                var from = r == startRow ? startCol : 0;
-                var to = r == endRow ? endCol : line.Cells.Length - 1;
-                var text = new StringBuilder();
-                for (var c = Math.Max(0, from); c <= to && c < line.Cells.Length; c++)
-                {
-                    var cell = line.Cells[c];
-                    if (cell.Width == 0) continue;
-
-                    text.Append(cell.Rune == 0 ? " " : char.ConvertFromUtf32(cell.Rune));
-                    // 붙은 글자는 받은 그대로(정규화하지 않는다 — 파일 이름 등을 원래 코드 포인트로 붙여 넣게)
-                    if (line.GetExtra(c) is { } extra) text.Append(extra);
-                }
-
-                var s = text.ToString();
-                if (!line.Wrapped || r == endRow) s = s.TrimEnd(' ');
-                sb.Append(s);
-                if (r != endRow && !line.Wrapped) sb.Append('\n');
-            }
-        }
-
-        return sb.ToString();
-    }
-
     // ------------------------------------------------------------ 해석기
 
     private enum State
@@ -617,6 +579,7 @@ public sealed partial class TerminalBuffer
 
         if (code is "0" or "2") Title = text[(sep + 1)..];
         if (code == "52") ClipboardOsc(text[(sep + 1)..]);
+        if (code == "8") SetLink(text[(sep + 1)..]);
     }
 
     /// <summary>
@@ -1086,10 +1049,10 @@ public sealed partial class TerminalBuffer
         if (width == 2) ClearCell(row, _x + 1);
         row.Cells[_x] = new TerminalCell
         {
-            Rune = cp, Width = (byte)width, Flags = _flags, Foreground = _fg, Background = _bg
+            Rune = cp, Width = (byte)width, Link = _link, Flags = _flags, Foreground = _fg, Background = _bg
         };
         if (width == 2)
-            row.Cells[_x + 1] = new TerminalCell { Rune = 0, Width = 0, Flags = _flags, Foreground = _fg, Background = _bg };
+            row.Cells[_x + 1] = row.Cells[_x] with { Rune = 0, Width = 0 };
 
         _x += width;
         if (_x >= Columns)
@@ -1146,7 +1109,7 @@ public sealed partial class TerminalBuffer
         row.AppendExtra(_x - 1, cp);
         row.Cells[_x] = new TerminalCell
         {
-            Rune = 0, Width = 0, Flags = _flags, Foreground = row.Cells[_x - 1].Foreground, Background = row.Cells[_x - 1].Background
+            Rune = 0, Width = 0, Link = prev.Link, Flags = _flags, Foreground = row.Cells[_x - 1].Foreground, Background = row.Cells[_x - 1].Background
         };
         _x++;
         if (_x >= Columns)
@@ -1807,6 +1770,7 @@ public sealed partial class TerminalBuffer
         _bottom = Rows - 1;
         Array.Fill(_g, false);
         _gl = 0;
+        _link = 0;
         ResetStyle();
         _savedMain = _savedAlt = default;
     }

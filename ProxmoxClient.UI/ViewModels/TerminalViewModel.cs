@@ -51,8 +51,20 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
     /// <summary>터미널 화면 — 화면이 붙으면 출력을 넘긴다.</summary>
     public TerminalOutput? Output { get; set; }
 
-    /// <summary>아래 상태 줄 문구 — 연결돼 있으면 단축키 안내.</summary>
-    public string StateText => Status ?? L.T("Con_TerminalState");
+    /// <summary>아래 상태 줄 문구 — 연결돼 있으면 복사·붙여넣기 하는 법.</summary>
+    public string StateText => Status ?? L.T(Platform.PlatformInfo.IsTouch ? "Term_StateTouch"
+        : PasteKeysToShell && !Platform.PlatformInfo.HasCommandKey ? "Term_StateShellKeys" : "Con_TerminalState");
+
+    /// <summary>Ctrl+V 를 셸로 보내는 설정 — 붙여넣는 키가 달라진다.</summary>
+    public bool PasteKeysToShell
+    {
+        private get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(StateText));
+        }
+    }
 
     private bool _paused;
 

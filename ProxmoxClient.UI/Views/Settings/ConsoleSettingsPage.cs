@@ -11,6 +11,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
+using ProxmoxClient.UI.Views.Terminal;
 
 namespace ProxmoxClient.UI.Views.Settings;
 
@@ -57,6 +58,8 @@ public sealed class ConsoleSettingsPage : UserControl
     private CheckBox _rdpClipboard = null!;
     private ComboBox _font = null!;
     private TextBox _fontSize = null!;
+    private CheckBox _pasteKeys = null!;
+    private CheckBox _rightClickMenu = null!;
 
     private bool _showingError;
 
@@ -170,13 +173,21 @@ public sealed class ConsoleSettingsPage : UserControl
             Loc.T("ConsoleSettingsWindow_16")));
 
         _fontSize = HardwareInput.Numeric(false, PlatformInfo.IsDesktop ? 140 : 0);
-        _fontSize.Text = (PlatformInfo.IsDesktop
-            ? s.TerminalFontSize
-            : s.PhoneTerminalFontSize ?? Terminal.TerminalPage.PhoneFontSize).ToString();
+        _fontSize.Text = (TerminalPage.FontSizeOf(s) - FontOffset).ToString();
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_17"), _fontSize,
-            $"{ConsoleSettings.MinFontSize}–{ConsoleSettings.MaxFontSize}"));
+            $"{ConsoleSettings.MinFontSize}–{ConsoleSettings.MaxFontSize} · {Loc.T("Term_FontDefault", TerminalView.DefaultFontSize - FontOffset)}"));
+
+        _rightClickMenu = Check(s.TerminalRightClickMenu, Loc.T("Term_RightClickMenu"));
+        panel.Children.Add(HardwareInput.Form(Loc.T("Term_RightClick"), _rightClickMenu, Loc.T("Term_RightClickHint")));
+
+        _pasteKeys = Check(s.TerminalPasteKeysToShell, Loc.T("Term_PasteKeys"));
+        panel.Children.Add(HardwareInput.Form(Loc.T("TerminalWindow_04"), _pasteKeys,
+            Loc.T("Term_PasteKeysHint", PlatformInfo.Shortcut("Ctrl+Shift+V"))));
         return panel;
     }
+
+    /// <summary>PC 의 글자 크기는 pt 로 적는다 — 화면(px)보다 1 작다.</summary>
+    private static int FontOffset => PlatformInfo.IsDesktop ? 1 : 0;
 
     /// <summary>JPEG 품질·압축 레벨 칸 — 0~9 눈금 슬라이더와 옆의 숫자.</summary>
     private static Slider Level(int value, out Control view)
@@ -244,11 +255,13 @@ public sealed class ConsoleSettingsPage : UserControl
         var rdpClipboard = _rdpClipboard.IsChecked == true;
         var font = _font.Text?.Trim() ?? string.Empty;
         if (font == AppFont) font = ConsoleSettings.DefaultFontFamily;
+        var pasteKeys = _pasteKeys.IsChecked == true;
+        var rightClickMenu = _rightClickMenu.IsChecked == true;
 
         _save.IsEnabled = false;
         try
         {
-            var settings = await _store.UpdateAsync(current => current with
+            var settings = await _store.UpdateAsync(current => TerminalPage.WithFontSize(current, fontSize + FontOffset) with
             {
                 Encoding = encoding,
                 QualityLevel = quality,
@@ -257,8 +270,8 @@ public sealed class ConsoleSettingsPage : UserControl
                 RdpDynamicResolution = rdpDynamic,
                 RdpClipboard = rdpClipboard,
                 TerminalFontFamily = font,
-                TerminalFontSize = PlatformInfo.IsDesktop ? fontSize : current.TerminalFontSize,
-                PhoneTerminalFontSize = PlatformInfo.IsDesktop ? current.PhoneTerminalFontSize : fontSize
+                TerminalPasteKeysToShell = pasteKeys,
+                TerminalRightClickMenu = rightClickMenu
             });
             _saved?.Invoke(settings);
             return true;

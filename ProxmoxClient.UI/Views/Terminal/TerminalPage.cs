@@ -15,7 +15,6 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;
-using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -33,6 +32,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private readonly Button _copy;
     private readonly Button _paste;
     private readonly MenuItem _send;
+    private readonly MenuItem _files;
     private readonly ToggleButton _ctrl;
     private readonly ToggleButton _alt;
     private readonly ToggleButton _shift;
@@ -40,9 +40,6 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private readonly Button? _fullScreen;
     private TerminalViewModel? _vm;
     private (int Columns, int Rows) _pendingSize;
-
-    /// <summary>휴대폰의 처음 글자 크기(px) — 좁은 화면에 한 줄이 들어가게.</summary>
-    public const int PhoneFontSize = 12;
 
     /// <summary>PTY 크기를 보내기 전 기다리는 시간 — 크기 변경이 이만큼 멈추면 보낸다.</summary>
     private const int PtyResizeDelayMs = 120;
@@ -55,8 +52,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     public TerminalPage(bool inWindow = false)
     {
         NavigationPage.SetHasNavigationBar(this, !inWindow);
-        _terminal = new TerminalView(PlatformInfo.IsDesktop ? 14 : PhoneFontSize);
-        _terminal.Input = text => _vm?.Send(text);
+        _terminal = new TerminalView { Input = text => _vm?.Send(text) };
         _terminal.SizeChanged2 += (columns, rows) =>
         {
             // 화면은 바로 바뀐다. 서버 PTY 크기는 창을 끄는 동안(창 끌기·키보드 애니메이션) 멈춘 뒤 한 번만 보낸다 — 크기마다
@@ -81,6 +77,8 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _terminal.DropPlace = () => _vm is { IsConnected: true } vm ? vm.Uploads.Place : null;
         _terminal.SelectionChanged += has => _copy!.IsEnabled = has;
         _terminal.Zoomed += SaveFontSizeSoon;
+        _terminal.MenuRequested += ShowMenu;
+        _terminal.DragTaken += TellShiftDrag;
         // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
         _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(async () =>
         {
@@ -113,20 +111,17 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             _terminal.FocusInput();
         }, Tip(L.T("TerminalWindow_02"), "Ctrl+Shift+C"));
         _copy.IsEnabled = false;
-        _paste = ConsoleToolbar.Button(L.T("TerminalWindow_04"), "IconClipboard", async () =>
-        {
-            await _terminal.PasteFromClipboardAsync();
-            _terminal.FocusInput();
-        }, Tip(L.T("TerminalWindow_04"), "Ctrl+Shift+V"));
+        _paste = ConsoleToolbar.Button(L.T("TerminalWindow_04"), "IconClipboard", _terminal.PasteOrTellAsync, Tip(L.T("TerminalWindow_04"), "Ctrl+Shift+V"));
         var find = ConsoleToolbar.Button(L.T("Con_Find"), "IconSearch", () => Run(OpenFind), Tip(L.T("Con_FindHint"), "Ctrl+Shift+F"));
-        _send = ConsoleToolbar.Item(L.T("Transfer_Pick"), async () =>
-            await _terminal.SendFilesAsync(await LocalFile.PickAsync(this, L.T("Transfer_Title"))), "IconUpload");
+        _send = ConsoleToolbar.Item(L.T("Transfer_Pick"), PickFilesAsync, "IconUpload");
+        _files = ConsoleToolbar.Item(L.T("Term_Files"), OpenFilesAsync, "IconFolder");
         var more = new MenuFlyout
         {
             Items =
             {
-                _send,
+                _send, _files,
                 new Separator(),
+                ConsoleToolbar.Item(L.T("Term_SelectAll"), () => Run(_terminal.SelectAll)),
                 ConsoleToolbar.Item(L.T("Con_CopyAll"), () => ClipboardHelper.SetTextAsync(_terminal.GetAllText()), "IconCopy"),
                 ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload")
             }
@@ -138,18 +133,20 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             buttons.Add(ConsoleToolbar.Separator());
             buttons.Add(ConsoleToolbar.Button("A−", null, () => Run(() => Zoom(-1)), Tip(L.T("Terminal_FontSmaller"), "Ctrl+-")));
             buttons.Add(ConsoleToolbar.Button("A+", null, () => Run(() => Zoom(1)), Tip(L.T("Terminal_FontLarger"), "Ctrl+=")));
-            more.Items.Add(new Separator()); // 휴대폰에는 터미널 설정이 없다
-            more.Items.Add(ConsoleToolbar.Item(L.T("ConsoleSettingsWindow_01"), OpenSettingsAsync, "IconSettings"));
+            more.Items.Add(new Separator());
+            more.Items.Add(ConsoleToolbar.Item(L.T("ConsoleSettingsWindow_01"), OpenSettingsAsync, "IconSettings")); // 휴대폰에는 터미널 설정이 없다
         }
         else
         {
             // 휴대폰은 한 줄에 들어가게 메뉴로 — 두 손가락을 벌려도 바뀐다
             IconAssist.SetDropdown(moreButton, false);
-            more.Items.Insert(2, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
-            more.Items.Insert(3, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));
-            more.Items.Insert(4, new Separator());
+            more.Items.Insert(3, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
+            more.Items.Insert(4, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));
+            more.Items.Insert(5, new Separator());
+            more.Items.Add(new Separator());
         }
 
+        more.Items.Add(ConsoleToolbar.Item(GuideTitle, ShowGuideAsync, "IconCircleHelp"));
         buttons.Add(moreButton);
         if (inWindow)
             _fullScreen = ConsoleToolbar.Button(L.T("Con_FullScreen"), "IconMaximize",
@@ -278,6 +275,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         if (vm is null) return;
 
         Header = vm.Title;
+        _files.IsVisible = vm.Guest is not null;
         vm.Output = _terminal.Write;
         // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만)
         AttachHistory(new TerminalViewModelKey($"{vm.Api.Profile.Host}:{vm.Api.Profile.Port}|{vm.Target.BasePath}"));
@@ -295,9 +293,29 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     {
         var settings = await new ConsoleSettingsStore().LoadAsync();
         _terminal.SetFontFamily(settings.TerminalFontFamily);
-        _terminal.SetFontSize(PlatformInfo.IsDesktop
-            ? settings.TerminalFontSize + 1 // 설정은 pt, 화면은 px
-            : settings.PhoneTerminalFontSize ?? PhoneFontSize);
+        _terminal.SetFontSize(FontSizeOf(settings));
+        _terminal.RightClickOpensMenu = settings.TerminalRightClickMenu;
+        _terminal.PasteKeysToShell = settings.TerminalPasteKeysToShell;
+        if (_vm is not null) _vm.PasteKeysToShell = settings.TerminalPasteKeysToShell;
+    }
+
+    /// <summary>설정의 글자 크기(px). 고른 적이 없으면 화면에 맞춘 크기.</summary>
+    internal static int FontSizeOf(ConsoleSettings s)
+    {
+        if (!PlatformInfo.IsDesktop) return s.PhoneTerminalFontSize ?? TerminalView.DefaultFontSize;
+
+        return s.TerminalFontChosen || s.TerminalFontSize != ConsoleSettings.DefaultTerminalFontSize
+            ? s.TerminalFontSize + 1 // 설정은 pt, 화면은 px
+            : TerminalView.DefaultFontSize;
+    }
+
+    /// <summary>글자 크기(px)를 설정에 적는다. 화면에 맞춘 크기로 되돌렸으면 고르지 않은 것이다.</summary>
+    internal static ConsoleSettings WithFontSize(ConsoleSettings s, int size)
+    {
+        var chosen = size != TerminalView.DefaultFontSize;
+        if (!PlatformInfo.IsDesktop) return s with { PhoneTerminalFontSize = chosen ? size : null };
+
+        return s with { TerminalFontSize = chosen ? size - 1 : ConsoleSettings.DefaultTerminalFontSize, TerminalFontChosen = chosen };
     }
 
     private const int FontSaveDelayMs = 500;
@@ -311,9 +329,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         if (generation != _fontGeneration) return;
 
         var size = (int)Math.Round(_terminal.TerminalFontSize);
-        await ConsoleMemory.SaveAsync(s => PlatformInfo.IsDesktop
-            ? s with { TerminalFontSize = size - 1 }
-            : s with { PhoneTerminalFontSize = size });
+        await ConsoleMemory.SaveAsync(s => WithFontSize(s, size));
     }
 
     private async Task OpenSettingsAsync()
@@ -411,7 +427,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     {
         var button = new Button
         {
-            Content = label, MinWidth = 40, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(8, 4),
+            Content = label, MinWidth = TextScale.Of(40), MinHeight = TextScale.Of(40), Margin = new Thickness(2), Padding = new Thickness(8, 4),
             Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#3A3A3A")),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
         };
@@ -424,7 +440,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     {
         return new ToggleButton
         {
-            Content = label, MinWidth = 46, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(8, 4),
+            Content = label, MinWidth = TextScale.Of(46), MinHeight = TextScale.Of(40), Margin = new Thickness(2), Padding = new Thickness(8, 4),
             Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#3A3A3A")),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
         };

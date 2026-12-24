@@ -26,7 +26,7 @@ public static partial class TerminalAssist
             var sb = new StringBuilder();
             for (var r = start; r <= cursorRow; r++)
                 if (buffer.GetAbsoluteLine(r) is { } line)
-                    foreach (var cell in line.Cells)
+                    foreach (var cell in line.Cells.Take(buffer.UsedColumns(r)))
                         if (cell.Width != 0)
                             sb.Append(cell.Rune == 0 ? " " : char.ConvertFromUtf32(cell.Rune));
             return (sb.ToString().TrimEnd(), start);
