@@ -458,6 +458,18 @@ public static class GuestChecks
         var raw = TextBlocks(c).Select(t => t.Text ?? "").FirstOrDefault(t => Regex.IsMatch(t, @"\b1\d{9}\b"));
         c.Check("스냅숏의 생성 시각", "유닉스 초가 아니라 날짜", raw ?? "날짜", raw is null);
 
+        SelectRow(c, "weekly-2026-10");
+        NodeChecks.TableAction(c, "Gs_SnapshotConfig");
+        c.WaitFor(() => Shows(c, L.T("Hw_Usb", "usb0")));
+        c.Pump(400);
+        c.Shot("snapshots-config");
+        var then = c.Desktop ? NodeChecks.RowTexts(c, L.T("Hw_Memory"), L.T("Hw_Usb", "usb0")).Select(row => string.Join(" | ", row)).ToList()
+            : [NodeChecks.CardText(c, L.T("Hw_Memory")), NodeChecks.CardText(c, L.T("Hw_Usb", "usb0"))];
+        c.Check("당시 설정", "지금과 다른 것에는 지금 값도 — 메모리 · 나중에 붙인 USB, 스냅숏의 정보는 뺌", string.Join(" / ", then),
+            then[0].Contains("2.00 GiB") && then.Count == 2 && then[0].Contains(L.T("Gs_SnapshotNow", "").Trim()) && then[1].Contains(L.T("Common_None")) && then[1].Contains("host=1234:5678")
+            && !Shows(c, "runningmachine") && !Shows(c, "snaptime"));
+        await BackAsync(c);
+
         ClearRequests(c);
         SelectRow(c, "weekly-2026-10");
         Click(c, "Snapshot_Rollback");

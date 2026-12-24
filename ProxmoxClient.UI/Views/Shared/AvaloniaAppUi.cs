@@ -98,7 +98,10 @@ internal sealed class AvaloniaAppUi : IAppUi
         task.Status = "running";
         var page = PageFactory.Create(new TaskLogViewModel(api, task));
         var closed = new TaskCompletionSource<bool>();
-        page.NavigatedFrom += (_, e) => closed.TrySetResult(e.NavigationType == NavigationType.Pop);
+        page.NavigatedFrom += (_, e) =>
+        {
+            if (e.NavigationType != NavigationType.Push) closed.TrySetResult(e.NavigationType == NavigationType.Pop); // 위에 다른 화면이 열린 것은 닫힌 게 아니다
+        };
         await AppServices.Navigator.PushPageAsync(page);
         return await closed.Task;
     }

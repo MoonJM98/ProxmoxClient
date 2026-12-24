@@ -36,8 +36,7 @@ public static class StorageTabs
         Action<PveResource>? openGuest = null)
     {
         var kinds = content.Split(',', StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
-        var canTemplate = permissions.Has("Datastore.AllocateTemplate");
-        var canDelete = permissions.Has("Datastore.Allocate") || canTemplate;
+        var canDelete = permissions.Has("Datastore.Allocate"); // 올리기 권한(AllocateTemplate)으로는 지울 수 없다
         var tabs = new List<NavTabSpec>(AppParts.Current.StorageSummary(api, node, storage));
 
         void Add(string id, string labelKey, string iconKey, bool visible, Func<ViewSpec> create)

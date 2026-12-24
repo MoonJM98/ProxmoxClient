@@ -61,6 +61,12 @@ public sealed class SnapshotsTab : UserControl
             },
             new TableAction
             {
+                LabelKey = "Gs_SnapshotConfig", IconKey = "IconList", NeedsSelection = true,
+                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, Loc.T("Gs_SnapshotConfigTitle", row!["_name"]),
+                    SnapshotConfig.View(_api, _guest, row["_name"])))
+            },
+            new TableAction
+            {
                 LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true,
                 Confirm = row => Loc.T("Snapshot_DeleteText", row!["_name"]),
                 Run = async (row, _) => await WaitAsync(

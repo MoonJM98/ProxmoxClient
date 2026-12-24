@@ -112,6 +112,21 @@
   <data name="Gs_NoSnapshot" xml:space="preserve">
     <value>A disk or device does not support snapshots (for example, plain LVM or a raw file), so you cannot take a new one.</value>
   </data>
+  <data name="Gs_SnapshotConfig" xml:space="preserve">
+    <value>Settings then</value>
+  </data>
+  <data name="Gs_SnapshotConfigTitle" xml:space="preserve">
+    <value>Settings in snapshot {0}</value>
+  </data>
+  <data name="Gs_SnapshotThen" xml:space="preserve">
+    <value>Value then</value>
+  </data>
+  <data name="Gs_SnapshotNow" xml:space="preserve">
+    <value>Now {0}</value>
+  </data>
+  <data name="Gs_SnapshotConfigHint" xml:space="preserve">
+    <value>The settings when the snapshot was made. Items that differ from now come first. Rolling back brings these values back.</value>
+  </data>
   <data name="Gs_SnapshotRam" xml:space="preserve">
     <value>Also saves the memory contents (about {0}), which takes more time and space.</value>
   </data>

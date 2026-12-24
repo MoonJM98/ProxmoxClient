@@ -1702,7 +1702,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
       <comment>Views/Guest/Tabs/HardwareTab</comment>
     </data>
     <data name="Digest_Changed" xml:space="preserve">
-      <value>그 사이 다른 곳에서 설정이 바뀌어 저장하지 않았습니다. 최신 내용을 다시 불러왔으니 확인한 뒤 다시 하세요.</value>
+      <value>그사이 다른 곳에서 설정이 바뀌어 저장하지 않았습니다. 최신 내용을 다시 불러왔으니 확인한 뒤 다시 하세요.</value>
       <comment>Views/Guest/Tabs/GuestTabHelpers</comment>
     </data>
     <data name="ProfileRegister_AuthUnknown" xml:space="preserve">

@@ -220,6 +220,7 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
         var step = Window.CurrentStepKey;
         var before = data.Files(content);
         Window.SetStatus(Loc.T("Guest2_GettingFile"));
+        Window.FollowTasks();
         try
         {
             var result = await ActionRunner.RunAsync(action, null, Window) ?? string.Empty;

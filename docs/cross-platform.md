@@ -87,7 +87,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 질의 응답 | 창 크기(CSI 18t)·배경색(OSC 10/11)·터미널 이름(XTGETTCAP)·모드(DECRQM)·커서 위치에 바로 답한다 — systemd 는 콘솔을 열 때 0.33초씩만 기다려, 답이 없거나 늦으면 로그인 칸에 `^[[24;80R` 이 찍힌다 | `Views/Terminal/TerminalBuffer.cs` |
 | 터미널 동기화 출력 | DEC 2026(Claude Code·neovim 등이 다시 그릴 때 켜고 끈다) 동안 그리지 않고, 끄는 신호가 0.2초 안에 안 오면 그냥 그린다. 모드 질의(DECRQM)에 답한다 | `Views/Terminal/TerminalView.cs` `Redraw`, `TerminalBuffer.cs` `ReportMode` |
 | 터미널 손가락 선택 | 길게 눌러 단어 선택 → 양 끝 손잡이(맨 아랫줄이면 위로)를 끌어 넓히기·줄이기, 끄는 동안 손가락 위 확대경. 프로그램이 마우스를 받으면(Claude Code 전체 화면·htop) 손가락 끌기는 휠로 보낸다 | `Views/Terminal/TerminalView.cs` |
-| 목록 새로 고침 | 로그인 직후 첫 화면 데이터 미리 요청, gzip 응답, 같은 요청은 동시에 | `ViewModels/ProfilesViewModel.cs`, `Core/Api` |
+| 목록 새로고침 | 로그인 직후 첫 화면 데이터 미리 요청, gzip 응답, 같은 요청은 동시에 | `ViewModels/ProfilesViewModel.cs`, `Core/Api` |
 
 렌더링 방식은 첫 화면(로그인·서버 목록) 아래에 작게 보인다(예: `Vulkan · Android · Mobile · 1.0.3`). 데스크톱은
 `PROXMOXCLIENT_LOG=1` 로 실행하면 각 GPU 경로를 시도한 결과가 표준 오류에 남는다.
@@ -115,12 +115,12 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | 공용 UI·데스크톱/Android 헤드·OS 분기 · 프로필/로그인/인증서 · 게스트·노드·스토리지·작업 목록 · 게스트 전원·스냅숏·IP·설정 보기 · 노드 상태 · 작업 로그 | 완료 |
+| 1 | 공용 UI·데스크톱/Android 헤드·OS 분기 · 프로필/로그인/인증서 · 게스트·노드·저장소·작업 목록 · 게스트 전원·스냅숏·IP·설정 보기 · 노드 상태 · 작업 로그 | 완료 |
 | 2 | 게스트 창: 탭·하드웨어·옵션·백업·방화벽·클라우드 이니트·에이전트 도구, 복제·마이그레이션 | 완료 |
 | 3 | 콘솔: VNC(타일 업로드), 터미널(자체 VT 에뮬레이터 — 노드 셸·CT 콘솔·VM 직렬), RDP, SPICE 실행(OS별) | 완료 |
 | 4 | 노드: 셸·시스템 로그·디스크·네트워크·서비스·업데이트(업그레이드 셸)·인증서·Ceph(설치 셸) | 완료 |
 | 5 | 데이터센터: 권한·사용자·영역·2단계 인증·HA·SDN·알림·백업 작업·옵션·풀 | 완료 |
-| 6 | 스토리지 탐색·업로드·가져오기, VM/CT 생성 마법사 | 완료 |
+| 6 | 저장소 탐색·업로드·가져오기, VM/CT 생성 마법사 | 완료 |
 | 7 | 게스트 파일(에이전트·SFTP·SMB·FTP), SSH 키, 앱·콘솔 설정, OpenID 로그인, VPN(OpenVPN, 데스크톱) | 완료 |
 | 8 | 실기기 확인(Android 기기·Windows·macOS), 설치 관리자 교체, WPF 앱 제거 | 예정 |
 

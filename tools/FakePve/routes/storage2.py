@@ -83,7 +83,12 @@ def pending(m, query, body):
 
 @front('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/snapshot/([^/]+)/config')
 def snapshot_config(m, query, body):
+    """그때는 메모리가 적었고 USB 장치와 미사용 디스크가 없었다."""
     config = {'scsi0': 'local-lvm:vm-100-disk-0,size=32G'}
+    if m.group(3) == '100':
+        now = shared('GET', '/__fake/requests', 'CONFIGS')[100][0]
+        config = {**{key: value for key, value in now.items() if key not in ('usb0', 'unused0')}, 'memory': '2048', 'digest': 'snap',
+                  'snaptime': 1759276800, 'description': '주간 백업 전', 'runningmachine': 'pc-q35-9.2+pve1'}
     return {**config, 'vmstate': 'local-lvm:vm-100-state-weekly-2026-10'} if m.group(4) == 'weekly-2026-10' else config
 
 

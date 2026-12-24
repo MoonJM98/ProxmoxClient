@@ -50,6 +50,14 @@ public sealed class GuestPendingConfig
         return new GuestPendingConfig(config, config, new HashSet<string>(), new HashSet<string>());
     }
 
+    /// <summary>두 설정을 견준다 — 앞의 것이 <see cref="Current" />, 다른 값이 대기 중 변경이 된다(스냅숏의 설정과 지금 설정).</summary>
+    public static GuestPendingConfig Between(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
+    {
+        return new GuestPendingConfig(before, after,
+            before.Keys.Union(after.Keys).Where(key => before.GetValueOrDefault(key) != after.GetValueOrDefault(key)).ToHashSet(),
+            before.Keys.Except(after.Keys).ToHashSet());
+    }
+
     /// <summary>pending 응답 행들로 만든다.</summary>
     public static GuestPendingConfig FromRows(IEnumerable<IReadOnlyDictionary<string, string>> rows)
     {

@@ -207,10 +207,19 @@ internal sealed class WizardView : UserControl
         else _status.ClearValue(TextBlock.ForegroundProperty);
     }
 
+    /// <summary>지금 흐름에서 시작하는 작업을 따라간다 — 다른 화면이 시작한 것은 보이지 않는다.</summary>
+    internal void FollowTasks()
+    {
+        TaskTracker.Following = task =>
+        {
+            _started = task;
+            ShowTask(task);
+        };
+    }
+
     /// <summary>이 화면에서 시작한 작업을 단추 위에 보인다. 잘 끝난 것은 작업 알림이 알리므로 줄을 거둔다.</summary>
     private void ShowTask(PveTask task)
     {
-        if (task.IsRunning) _started = task;
         if (task != _started) return;
 
         _task.Show(task);
@@ -366,6 +375,7 @@ internal sealed class WizardView : UserControl
         {
             // 이름만 알린다 — 확인 창은 POST 직전에 WriteConfirmation 이 띄운다(여기서 미리 확인으로 넘기지 않는다)
             using var flow = WriteConfirmation.Begin(_title);
+            FollowTasks();
             _created = await _finish();
         }
         catch (Exception ex)

@@ -140,12 +140,17 @@ internal static class UpdateTabs
         });
     }
 
-    /// <summary>커널과 pve-manager 는 새로 설치해도 다시 시작하기 전에는 옛 버전이 돈다.</summary>
+    /// <summary>
+    ///     커널과 pve-manager 는 새로 설치해도 다시 시작하기 전에는 옛 버전이 돈다. 설치하다 멈춘 패키지는 warning 으로 시작해 표가 노랗게 그린다.
+    /// </summary>
     private static async Task<IReadOnlyList<Row>> PackagesAsync(ProxmoxApiClient api, string node)
     {
         return (await api.Nodes.PackageVersionsAsync(node)).Select(package => new Dictionary<string, string>(package, StringComparer.Ordinal)
         {
-            ["running"] = Value(package, "RunningKernel") + Value(package, "ManagerVersion")
+            ["running"] = Value(package, "RunningKernel") + Value(package, "ManagerVersion"),
+            ["CurrentState"] = Value(package, "CurrentState") is var state and ("Installed" or "NotInstalled" or "ConfigFiles")
+                ? state
+                : "warning-" + Value(package, "CurrentState")
         }).ToList();
     }
 

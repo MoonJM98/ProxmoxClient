@@ -18,7 +18,7 @@ internal static class AcmeTabs
     private static readonly IReadOnlyList<TableColumn> PluginColumns =
     [
         new() { Key = "plugin", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Format = type => type.ToUpperInvariant() },
         new() { Key = "api", HeaderKey = "DcAcme_Api", Width = 120 },
         new() { Key = "validation-delay", HeaderKey = "DcAcme_Delay", Width = 100 },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },

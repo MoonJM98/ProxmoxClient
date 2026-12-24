@@ -682,6 +682,11 @@ public static class BackupChecks
         c.Shot("leave-creating");
         c.Check("만드는 동안", "작업 줄과 [뒤에서 계속]", string.Join(" · ", Visible<Button>(c).Where(b => b.IsEffectivelyEnabled).Select(LabelOf)),
             HasText(c, "Guest2_TaskRunning", TaskTypes.Name("qmcreate")) && Leave(c) is { IsEffectivelyEnabled: true });
+        using (WriteConfirmation.Begin("test", confirmed: true)) await c.Wait(c.Session.Api.RebootGuestAsync("pve1", ResourceKind.Qemu, 100));
+        c.WaitFor(() => c.Session.Tasks.Items.Any(task => task.Type == "qmreboot"));
+        c.Pump(400);
+        c.Check("그 사이 다른 게스트에서 시작한 작업", "이 화면의 작업 줄은 그대로", "",
+            HasText(c, "Guest2_TaskRunning", TaskTypes.Name("qmcreate")) && !HasText(c, "Guest2_TaskRunning", TaskTypes.Name("qmreboot")));
         Click(c, "Guest2_TaskLog");
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel);
         c.WaitFor(() => !c.Session.Tasks.HasRunning, 15000);
