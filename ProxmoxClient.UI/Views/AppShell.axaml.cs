@@ -18,6 +18,7 @@ public partial class AppShell : UserControl
 
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
+    private Page? _untitled; // 제목 줄을 잠깐 감춘 화면
 
     static AppShell()
     {
@@ -75,6 +76,7 @@ public partial class AppShell : UserControl
         _topLevel = TopLevel.GetTopLevel(this);
         if (_topLevel is not null) _topLevel.BackRequested += OnBackRequested;
         _topLevel?.AddHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.AddHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets)
@@ -98,6 +100,7 @@ public partial class AppShell : UserControl
         }
 
         _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.RemoveHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
@@ -154,7 +157,16 @@ public partial class AppShell : UserControl
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
         Overlay.OnKeyboardChanged(inset > 0);
+        HideTitle(inset > 0 && Bounds.Height - inset < 240);
         if (inset > 0) RevealFocused();
+    }
+
+    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄을 감춰 적는 칸이 다 보이게 한다.</summary>
+    private void HideTitle(bool hide)
+    {
+        if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
+        _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
+        if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
     }
 
     public double KeyboardInset { get; private set; }

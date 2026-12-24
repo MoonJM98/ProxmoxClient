@@ -32,6 +32,7 @@ internal static class GuestLifecycleActions
 
     /// <summary>게스트 에이전트 작업을 모으는 드롭다운 버튼 라벨.</summary>
     private const string AgentMenu = "GuestLife_AgentMenu";
+    private const string AgentIcon = "IconLink"; // 휴대폰은 단추에 아이콘만 있어 [더 보기]와 달라야 한다
 
     /// <summary>자주 쓰지 않거나 되돌릴 수 없는 작업(HA·템플릿 변환·디스크 정리·삭제)을 모으는 드롭다운 버튼 라벨.</summary>
     private const string MoreMenu = "GuestLife_MoreMenu";
@@ -46,7 +47,7 @@ internal static class GuestLifecycleActions
         if (!guest.IsTemplate)
         {
             if (guest.Kind == ResourceKind.Qemu && permissions.CanUseAgent("Audit")) actions.Add(AgentInfo(api, guest)); // 게스트 안의 IP·OS
-            actions.AddRange(GuestAgentActions.Create(api, guest, permissions).Select(action => action with { MenuKey = AgentMenu }));
+            actions.AddRange(GuestAgentActions.Create(api, guest, permissions).Select(action => action with { MenuKey = AgentMenu, MenuIconKey = AgentIcon }));
         }
 
         var more = new List<TableAction>();
@@ -63,7 +64,7 @@ internal static class GuestLifecycleActions
         var vmid = guest.VmId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return new TableAction
         {
-            LabelKey = "GuestLife_AgentInfo", IconKey = "IconMonitor", MenuKey = AgentMenu,
+            LabelKey = "GuestLife_AgentInfo", IconKey = "IconMonitor", MenuKey = AgentMenu, MenuIconKey = AgentIcon,
             Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
                 UiText.T("GuestLife_AgentInfoTitle", vmid), new TableSpec(async () =>
                     (await api.GetAgentSummaryAsync(guest.Node, guest.VmId))

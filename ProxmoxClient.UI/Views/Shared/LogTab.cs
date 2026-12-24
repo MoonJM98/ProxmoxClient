@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -54,6 +55,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
         DockPanel.SetDock(_status, Dock.Bottom);
         body.Children.AddRange([_status, _log]);
         Content = body;
+        if (_conditions is not null) LowScreen.Watch(this, low => Lay(body, low));
 
         if (refreshEvery is { } interval)
             _refresher = new PeriodicRefresher(interval, () => IsLive ? ReloadAsync() : Task.CompletedTask);
@@ -74,6 +76,25 @@ public sealed class LogTab : UserControl, IShortcutTarget
 
     /// <summary>새 줄을 따라가는지 — 기간을 골랐으면 아니다.</summary>
     private bool IsLive => _conditions is not { HasPeriod: true };
+
+    /// <summary>눕힌 휴대폰에서는 조건과 함께 밀고, 밀어 올리면 로그가 화면을 채운다(키보드가 떠 있어도 찾기 칸은 들어가게).</summary>
+    private void Lay(DockPanel body, bool low)
+    {
+        DockPanel.SetDock(_status, low ? Dock.Top : Dock.Bottom); // 읽지 못한 까닭이 화면 밖으로 밀리지 않게
+        if (low)
+        {
+            Content = null;
+            var page = new ScrollViewer { Content = body };
+            page.SizeChanged += (_, _) => _log.Height = Math.Max(TextScale.Of(160), page.Bounds.Height - body.Margin.Top - body.Margin.Bottom);
+            Content = page;
+        }
+        else
+        {
+            ((ScrollViewer)Content!).Content = null;
+            _log.Height = double.NaN;
+            Content = body;
+        }
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

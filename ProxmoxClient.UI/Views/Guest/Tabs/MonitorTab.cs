@@ -49,7 +49,7 @@ public sealed class MonitorTab : UserControl
         _command.KeyDown += (_, e) => OnCommandKeyDown(e);
 
         _run = ActionBar.IconButton(Loc.T("MonitorTab_Run"), "IconPlay", this);
-        _run.MinWidth = 96;
+        _run[!MinWidthProperty] = TextScale.Size(96);
         _run.Margin = new Thickness(8, 0, 0, 0);
         _run.VerticalAlignment = VerticalAlignment.Stretch;
         _run.Click += async (_, _) => await RunAsync();

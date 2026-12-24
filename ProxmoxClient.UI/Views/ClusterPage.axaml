@@ -24,9 +24,9 @@
     <!-- 게스트 -->
     <ContentPage Header="{l:Tr Cluster_TabGuests}" Icon="IconMonitor" IconTemplate="{StaticResource TabIconTemplate}">
         <DockPanel>
-            <!-- 눕힌 휴대폰에 키보드가 뜨면 여기만으로 꽉 찬다 — 검색 칸이 보이게 밀 수 있다 -->
-            <ScrollViewer DockPanel.Dock="Top">
-                <StackPanel>
+            <!-- 눕히면 여기만으로 꽉 차서 목록과 함께 민다 -->
+            <Decorator x:Name="GuestTopPlace" DockPanel.Dock="Top">
+                <StackPanel x:Name="GuestTop">
                     <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
                         <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
                     </Border>
@@ -36,7 +36,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Path Classes="icon" Data="{StaticResource IconAlertTriangle}" />
                             <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding ProblemText}" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
+                                       TextWrapping="Wrap" />
                             <Path Grid.Column="2" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconChevronRight}" />
                         </Grid>
                     </Button>
@@ -91,10 +91,11 @@
                         </ItemsControl>
                     </StackPanel>
                 </StackPanel>
-            </ScrollViewer>
+            </Decorator>
             <RefreshContainer RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
                     <StackPanel Classes="body" Margin="16,8,16,24">
+                        <Decorator x:Name="GuestTopInList" Margin="-16,-8,-16,8" />
                         <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
                                       v:RowMenu.Command="{Binding ShowGuestMenuCommand}"
                                       ItemsPanel="{StaticResource CardListPanel}">

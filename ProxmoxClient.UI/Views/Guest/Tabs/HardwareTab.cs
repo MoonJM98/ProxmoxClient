@@ -143,7 +143,11 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
     private Control BuildLayout()
     {
-        var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = PlatformInfo.IsDesktop ? 0 : 10 };
+        _waiting.Margin = new Thickness(0, 0, 0, PlatformInfo.IsDesktop ? 12 : 0);
+        var body = new StackPanel
+        {
+            Classes = { "body" }, Margin = PageMargin.All, Spacing = PlatformInfo.IsDesktop ? 0 : 10, Children = { _waiting }
+        };
         if (_lacking.Count > 0 && PlatformInfo.IsTouch) body.Children.Add(PrivilegeTip.Line(string.Join(", ", _lacking)));
         body.Children.Add(Section(Loc.T("CreateGuestWindow_07")));
         body.Children.Add(_rowSockets);
@@ -165,15 +169,12 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         });
 
         var footer = new DialogFooter { Primary = _save, Status = _status };
-        _waiting.Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 0);
-        var waiting = new LeftColumn(_waiting);
-        DockPanel.SetDock(waiting, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
         return new DockPanel
         {
             Children =
             {
-                waiting, footer,
+                footer,
                 new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,

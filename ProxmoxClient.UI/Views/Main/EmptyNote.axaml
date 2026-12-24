@@ -5,12 +5,15 @@
              x:Class="ProxmoxClient.UI.Views.Main.EmptyNote"
              x:Name="Root"
              HorizontalAlignment="Center" VerticalAlignment="Center">
-    <StackPanel Spacing="10" MaxWidth="520" Margin="20">
-        <Path Classes="icon" Data="{Binding #Root.Icon}" Width="28" Height="28"
-              Stroke="{StaticResource BrushDim}" HorizontalAlignment="Center" />
-        <TextBlock Text="{Binding #Root.Text}" Foreground="{StaticResource BrushDim}" TextWrapping="Wrap"
-                   TextAlignment="Center" HorizontalAlignment="Center" />
-        <Button HorizontalAlignment="Center" Content="{Binding #Root.ButtonText}" Command="{Binding #Root.Command}"
-                IsVisible="{Binding #Root.Command, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    </StackPanel>
+    <!-- 눕힌 휴대폰에서는 단추까지 다 들어가지 않는다 -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="10" MaxWidth="520" Margin="20">
+            <Path Classes="icon" Data="{Binding #Root.Icon}" Width="28" Height="28"
+                  Stroke="{StaticResource BrushDim}" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding #Root.Text}" Foreground="{StaticResource BrushDim}" TextWrapping="Wrap"
+                       TextAlignment="Center" HorizontalAlignment="Center" />
+            <Button HorizontalAlignment="Center" Content="{Binding #Root.ButtonText}" Command="{Binding #Root.Command}"
+                    IsVisible="{Binding #Root.Command, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

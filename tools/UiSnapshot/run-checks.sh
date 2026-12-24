@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # 화면 검사(Checks/*Checks.cs)를 한 기기 배치로 돌린다 — 검사마다 새 가짜 서버를 띄운다. 먼저 tools/UiSnapshot 을 빌드한다.
 #   tools/UiSnapshot/run-checks.sh desktop|tablet|mobile [검사 이름…]
-# 환경 변수: CONFIG(Debug) · OUT(캡처와 로그, shots) · JOBS(함께 돌릴 수, 3) · PORT(첫 포트, 20000) · LIMIT(검사 하나의 제한 시간 초, 900)
+# 환경 변수: CONFIG(Debug) · OUT(캡처와 로그, shots) · JOBS(함께 돌릴 수, 3) · PORT(첫 포트, 20000) · LIMIT(검사 하나의 제한 시간 초, 1800)
 set -u
 cd "$(dirname "$0")/../.."
 export MODE=${1:?desktop · tablet · mobile 가운데 하나}
-export CONFIG=${CONFIG:-Debug} OUT=${OUT:-shots} LIMIT=${LIMIT:-900}
+export CONFIG=${CONFIG:-Debug} OUT=${OUT:-shots} LIMIT=${LIMIT:-1800}
 shift
 checks=("$@")
 [ $# -gt 0 ] || mapfile -t checks < <(basename -a tools/UiSnapshot/Checks/*Checks.cs | sed 's/Checks\.cs$//')

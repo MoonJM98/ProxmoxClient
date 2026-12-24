@@ -319,7 +319,20 @@
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     </Style>
 
-    <!-- 카드 목록(휴대폰의 표) — 항목마다 테두리로 경계를 분명히, 고른 항목은 강조색 -->
+    <!-- 카드 목록(휴대폰의 표) — 항목마다 테두리로 경계를 분명히, 고른 항목은 강조색. 눕힌 화면에서는 머리말도 함께 민다 -->
+    <Style Selector="ListBox.cards">
+        <Setter Property="Template">
+            <ControlTemplate TargetType="ListBox">
+                <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled">
+                    <!-- 줄은 남은 높이를 채운다 — 제 높이만큼만 놓이면 그만큼만 그려, 거른 것을 풀어도 나머지가 나오지 않는다 -->
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Top" Content="{TemplateBinding (c:LowScreen.Header)}" />
+                        <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </DockPanel>
+                </ScrollViewer>
+            </ControlTemplate>
+        </Setter>
+    </Style>
     <Style Selector="ListBox.cards > ListBoxItem">
         <Setter Property="Background" Value="{StaticResource BrushPanel}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />

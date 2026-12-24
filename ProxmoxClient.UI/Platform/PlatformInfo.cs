@@ -29,11 +29,15 @@ public static class PlatformInfo
     /// <summary>기기 설정의 글자 크기를 이만큼까지만 따른다 — 더 크면 단추 이름과 표가 잘린다.</summary>
     public const double MaxDeviceText = 1.3;
 
-    /// <summary>터치 기기에서 짧은 변이 이만한 화면의 배치 — 560~600 은 지금 것을 두어 경계에서 오락가락하지 않는다.</summary>
-    public static FormFactor LayoutFor(double shortSide)
+    /// <summary>
+    ///     터치 기기에서 짧은 변이 이만한 화면의 배치 — 560~600 은 지금 것을 두어 경계에서 오락가락하지 않는다.
+    ///     글자가 <paramref name="text" /> 배면 그만큼 좁은 화면이다: 작은 태블릿에서 글자를 키우면 옆 메뉴에 밀린 입력 칸이 잘려 휴대폰 배치가 낫다.
+    /// </summary>
+    public static FormFactor LayoutFor(double shortSide, double text)
     {
         return shortSide switch
         {
+            > 0 when shortSide / text < 480 => FormFactor.Mobile,
             >= 600 => FormFactor.Tablet,
             > 0 and < 560 => FormFactor.Mobile,
             _ => FormFactor

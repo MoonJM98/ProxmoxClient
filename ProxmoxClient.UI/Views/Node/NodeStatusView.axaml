@@ -18,9 +18,9 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="n:NodeUsageLine">
                             <StackPanel Spacing="5">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                     <TextBlock Text="{Binding Label}" />
-                                    <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding Text}" />
+                                    <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Right" />
                                 </Grid>
                                 <ProgressBar Classes="usage level" Value="{Binding Percent}" />
                             </StackPanel>

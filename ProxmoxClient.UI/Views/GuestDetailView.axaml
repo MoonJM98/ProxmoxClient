@@ -95,10 +95,10 @@
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <WrapPanel ItemSpacing="8">
                                     <TextBlock Text="CPU" />
                                     <TextBlock Classes="subtle" Text="{Binding Guest.NodeCpuPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
-                                </StackPanel>
+                                </WrapPanel>
                                 <TextBlock Grid.Column="1" Classes="subtle">
                                     <Run Text="{Binding Guest.CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
                                     <Run Text="·" />
@@ -110,10 +110,10 @@
                         </StackPanel>
                         <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
                             <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <WrapPanel ItemSpacing="8">
                                     <TextBlock Text="{l:Tr Common_Memory}" />
                                     <TextBlock Classes="subtle" Text="{Binding Guest.NodeMemPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
-                                </StackPanel>
+                                </WrapPanel>
                                 <TextBlock Grid.Column="1" Classes="subtle">
                                     <TextBlock.Text>
                                         <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
@@ -141,17 +141,21 @@
                             <ProgressBar Classes="usage level" Value="{Binding DiskBar.Percent, TargetNullValue=0}"
                                          IsVisible="{Binding DiskBar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
                         </StackPanel>
-                        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Guest.IsRunning}">
+                        <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding Guest.IsRunning}">
                             <TextBlock Text="{l:Tr Common_Network}" />
                             <!-- 위아래로 넓게 눌리되 줄은 높아지지 않게 -->
-                            <Button Grid.Column="1" Classes="link" MinHeight="44" Margin="0,-14" Content="{l:Tr Gs_NetworkDetails}"
+                            <Button Grid.Column="1" Classes="link" MinHeight="44" Margin="0,-12,0,-16" VerticalAlignment="Top" Content="{l:Tr Gs_NetworkDetails}"
                                     Command="{Binding ShowNetworkCommand}" IsVisible="{Binding HasNetworkCards}" />
-                            <TextBlock Grid.Column="2" Classes="subtle">
-                                <Run Text="↓" />
-                                <Run Text="{Binding Guest.NetInBytes, Converter={x:Static c:Conv.Bytes}}" />
-                                <Run Text="  ↑" />
-                                <Run Text="{Binding Guest.NetOutBytes, Converter={x:Static c:Conv.Bytes}}" />
-                            </TextBlock>
+                            <WrapPanel Grid.Column="2" ItemSpacing="12" HorizontalAlignment="Right">
+                                <TextBlock Classes="subtle">
+                                    <Run Text="↓" />
+                                    <Run Text="{Binding Guest.NetInBytes, Converter={x:Static c:Conv.Bytes}}" />
+                                </TextBlock>
+                                <TextBlock Classes="subtle">
+                                    <Run Text="↑" />
+                                    <Run Text="{Binding Guest.NetOutBytes, Converter={x:Static c:Conv.Bytes}}" />
+                                </TextBlock>
+                            </WrapPanel>
                         </Grid>
                         <!-- 한 줄로 두어, 늦게 와도 아래 전원 단추가 밀리지 않는다 -->
                         <Grid ColumnDefinitions="Auto,*">
@@ -179,7 +183,10 @@
                                 Command="{Binding Command}" CommandParameter="{Binding Parameter}">
                             <StackPanel Spacing="6">
                                 <Path Classes="icon" Width="{v:Size 20}" Height="{v:Size 20}" Data="{Binding IconKey, Converter={x:Static c:Conv.Icon}}" />
-                                <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" />
+                                <!-- 칸보다 긴 이름은 줄여서 한 줄로 — 줄을 바꾸면 '강제 정 / 지'가 된다 -->
+                                <Viewbox StretchDirection="DownOnly">
+                                    <TextBlock Text="{Binding Label}" TextTrimming="None" />
+                                </Viewbox>
                             </StackPanel>
                         </Button>
                     </DataTemplate>

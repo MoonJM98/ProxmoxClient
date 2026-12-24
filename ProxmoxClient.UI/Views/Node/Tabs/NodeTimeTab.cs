@@ -26,8 +26,8 @@ public sealed class NodeTimeTab : UserControl
     private readonly ProgressBar _loading = new() { IsIndeterminate = true };
     private readonly TextBlock _error = new()
         { TextWrapping = TextWrapping.Wrap, Foreground = StatusChip.BrushOf(StatusLevel.Error), IsVisible = false };
-    private readonly TextBlock _server = new() { FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _device = new();
+    private readonly TextBlock _server = new() { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _device = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _difference = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _zone = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly Border _card = new() { Classes = { "card" }, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
@@ -46,7 +46,10 @@ public sealed class NodeTimeTab : UserControl
         var edit = ActionBar.IconButton(L.T("Nd_ChangeTimezone"), "IconPencil", this);
         edit.DisableWithout(lacking);
         edit.Click += async (_, _) => await ChangeZoneAsync();
-        var zone = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _zone, edit } };
+        var zone = new WrapPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap, Children = { _zone, edit }
+        };
         if (lacking is not null && PlatformInfo.IsTouch) zone.Children.Add(PrivilegeTip.Line(lacking));
 
         _card.Child = NodeUi.Facts([("Nd_ServerTime", _server), ("Nd_DeviceTime", _device), ("Nd_TimeDifference", _difference), ("NodeTime_Timezone", zone)]);

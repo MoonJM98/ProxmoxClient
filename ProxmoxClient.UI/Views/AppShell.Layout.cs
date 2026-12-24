@@ -8,7 +8,7 @@ using ProxmoxClient.UI.ViewModels;
 namespace ProxmoxClient.UI.Views;
 
 /// <summary>
-///     접고 펴거나 창을 나눠 화면 크기가 달라지면 휴대폰·태블릿 배치를 바꾼다. 이미 만든 화면은 바뀌지 않으므로 첫 화면과
+///     접고 펴거나 창을 나눠 화면 크기가 달라지거나 글자를 키우면 휴대폰·태블릿 배치를 바꾼다. 이미 만든 화면은 바뀌지 않으므로 첫 화면과
 ///     서버 홈을 새로 만들어 끼우고, 다른 화면이나 시트가 열려 있으면 그대로 두었다가 홈으로 돌아올 때 바꾼다.
 /// </summary>
 public partial class AppShell
@@ -46,10 +46,19 @@ public partial class AppShell
     private void MeasureLayout(TopLevel top)
     {
         var window = top.ClientSize;
-        _fitting = PlatformInfo.LayoutFor(PlatformInfo.ShortSide ?? Math.Min(window.Width, window.Height));
+        _fitting = PlatformInfo.LayoutFor(PlatformInfo.ShortSide ?? Math.Min(window.Width, window.Height), TextScale.Current);
         // 홈으로 돌아올 때 앞 배치의 홈이 미끄러져 들어온 뒤에 바뀌지 않게
         if (IsWaiting) _navigation.PageTransition = null;
         else _navigation.ClearValue(NavigationPage.PageTransitionProperty);
+    }
+
+    /// <summary>설정에서 글자 크기를 저장하지 않고 나가면 홈으로 돌아오기 전에 되돌아오므로 기다리지 않고 잰다.</summary>
+    private void OnTextScaled()
+    {
+        if (!FollowsLayout) return;
+
+        MeasureLayout(_topLevel!);
+        FitLayout();
     }
 
     /// <summary>첫 화면부터 맞는 배치로 연다.</summary>

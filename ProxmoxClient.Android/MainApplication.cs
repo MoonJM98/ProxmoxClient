@@ -27,7 +27,7 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         // 짧은 변이 600dp 이상(7인치 이상 태블릿)이면 PC 와 같은 배치, 아니면 휴대폰 배치 — 접거나 펴면 셸이 바꾼다
         MainActivity.ApplyDisplay(Resources!.Configuration!);
         ProxmoxClient.UI.Platform.PlatformInfo.FormFactor =
-            ProxmoxClient.UI.Platform.PlatformInfo.LayoutFor(ProxmoxClient.UI.Platform.PlatformInfo.ShortSide!.Value);
+            ProxmoxClient.UI.Platform.PlatformInfo.LayoutFor(ProxmoxClient.UI.Platform.PlatformInfo.ShortSide!.Value, TextScale.Current);
         AppServices.SecretStore = new KeystoreSecretStore(this);
         // SPICE 콘솔 — .vv 파일을 SPICE 앱(aSPICE·Opaque 등)에 ACTION_VIEW 로 넘긴다(데스크톱의 remote-viewer 대신)
         ProxmoxClient.UI.Platform.SpiceLaunchers.Current = new AndroidSpiceLauncher(this);

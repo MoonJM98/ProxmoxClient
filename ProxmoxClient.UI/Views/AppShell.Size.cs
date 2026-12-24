@@ -1,8 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
+using ProxmoxClient.Core.Settings;
+using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Settings;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
@@ -19,6 +24,7 @@ public partial class AppShell
         TextScale.Follow(ScreenOf(top));
         if (_navigation.CurrentPage is null) StartLayout(top);
         else FitLayout();
+        TextScale.Changed += OnTextScaled;
     }
 
     private void UnfollowSize(TopLevel top)
@@ -26,6 +32,7 @@ public partial class AppShell
         top.PropertyChanged -= OnTopLevelChanged;
         if (top is WindowBase window) window.PositionChanged -= OnWindowMoved;
         AppServices.Dialogs.PropertyChanged -= OnDialogsChanged;
+        TextScale.Changed -= OnTextScaled;
     }
 
     private void OnTopLevelChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -59,5 +66,35 @@ public partial class AppShell
 
         var monitor = screen.Bounds.Size.ToSize(screen.Scaling);
         return new Size(Math.Max(monitor.Width, window.Width), Math.Max(monitor.Height, window.Height));
+    }
+
+    /// <summary>글자 크기 — Ctrl+= 크게 · Ctrl+- 작게 · Ctrl+0 보통. 설정 화면에서는 그 화면의 칸으로, 콘솔에서는 그 화면이 바꾼다.</summary>
+    private async void OnTextSizeKey(object? sender, KeyEventArgs e)
+    {
+        if ((e.KeyModifiers & ~KeyModifiers.Shift) != AppKeys.Command // "Ctrl++" 는 Shift 와 함께 눌린다
+            || _navigation.CurrentPage is IOwnsTouchDrag or ContentPage { Content: AppSettingsPage })
+            return;
+
+        var percent = e.Key switch
+        {
+            Key.OemPlus or Key.Add => TextScale.UserPercent + AppSettings.TextPercentStep,
+            Key.OemMinus or Key.Subtract => TextScale.UserPercent - AppSettings.TextPercentStep,
+            Key.D0 or Key.NumPad0 => AppSettings.DefaultTextPercent,
+            _ => 0
+        };
+        if (percent == 0) return;
+
+        e.Handled = true;
+        percent = Math.Clamp(percent, AppSettings.MinTextPercent, AppSettings.MaxTextPercent);
+        TextScale.UserPercent = percent;
+        AppServices.Dialogs.Toast(L.T("Disp_TextPercent", percent));
+        try
+        {
+            await new AppSettingsStore().UpdateAsync(settings => settings with { TextPercent = percent });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"text size not saved: {ex.Message}");
+        }
     }
 }

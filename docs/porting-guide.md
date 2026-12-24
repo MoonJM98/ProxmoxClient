@@ -82,7 +82,7 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
 
 ## 화면 형태(데스크톱 · 태블릿 · 휴대폰)
 
-- `PlatformInfo.IsDesktop` = PC 형 배치(DataGrid 표, 왼쪽 탭 + 내용, 메인 창) — **데스크톱과 태블릿**(짧은 변 600dp 이상).
+- `PlatformInfo.IsDesktop` = PC 형 배치(DataGrid 표, 왼쪽 탭 + 내용, 메인 창) — **데스크톱과 태블릿**(짧은 변 600dp 이상, 글자를 키우면 더 넓어야 한다 — `PlatformInfo.LayoutFor`).
 - `PlatformInfo.IsTouch` = 손가락 크기(버튼·행·입력칸을 크게) — 휴대폰과 태블릿.
 - 휴대폰(`!IsDesktop`): 표는 테두리 있는 카드(`ListBox Classes="cards"`), 입력칸은 화면 폭을 꽉 채우고(칸 안 돋보기·지우기),
   새로고침은 목록을 당겨서, 도구 모음은 폭 600dp 미만이면 아이콘만(`CompactButton`, 길게 누르면 이름 알림).
@@ -112,6 +112,8 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
   글을 줄 바꿈 없이 보는 화면(로그·모니터·그래프)은 끝까지 쓴다.
 - PC·태블릿의 입력 화면은 `LeftColumn` 으로 왼쪽에 모은다 — 넓은 창에서 칸이 늘어지지 않는다. 좁으면 `FormRow` 가 이름을 칸 위로 올린다.
 - 창의 폭으로 배치를 가를 때도 `TextScale.Of(960)` 과 견준다 — 작은 태블릿(짧은 변 600)과 글자를 키운 PC 는 자리가 똑같이 모자란다.
+- 눕힌 휴대폰은 높이가 360 남짓이다 — 목록 위에 단추나 안내를 두는 화면은 `LowScreen.Watch` 로 그것을 목록 안에 넣는다
+  (`TableTab` 은 스스로 한다).
 - 글의 길이(언어·글자 크기)에 따라 넘칠 수 있는 줄은 `FitPanel` 로 감싼다 — 다 들어가지 않으면 `cramped` 가 붙어 스타일이 아이콘을 빼거나
   줄을 나눈다. 단추를 늘어놓은 줄은 `WrapPanel`.
 - 검사: `AUDIT=1` 은 화면마다 `넓음`(글 폭의 3배이면서 240px 보다 넓은 단추, 520px 보다 넓은 한 줄 입력 칸 — 배율이 1일 때의 폭)·`작은 글자`·`대비`·

@@ -37,6 +37,8 @@ public partial class DialogLayer : UserControl
         DataContext = _dialogs;
         SheetOverlay.PointerPressed += OnSheetScrimPressed;
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();
+        // 최소 크기인 단추는 글이 커져도 바깥 크기가 그대로라 Avalonia 가 안의 글을 다시 놓지 않는다 — 배율이 바뀌면 창을 통째로 다시 잰다
+        TextScale.Watch(this, _ => LayoutHelper.InvalidateSelfAndChildrenMeasure(_top!));
         LayoutUpdated += (_, _) =>
         {
             if (_footerHeight == DialogFooter.HeightUnder(this)) return;

@@ -130,7 +130,7 @@ public sealed record TableAction
     /// </summary>
     public string? MenuKey { get; init; }
 
-    /// <summary>모은 버튼의 아이콘(없으면 ⋯) — 표만 본다.</summary>
+    /// <summary>모은 버튼의 아이콘(없으면 ⋯) — WPF 앱은 보지 않는다.</summary>
     public string? MenuIconKey { get; init; }
 
     /// <summary>글자 없이 아이콘만 두고 이름은 툴팁으로(위로·아래로처럼 아이콘만으로 뜻이 분명한 버튼).</summary>

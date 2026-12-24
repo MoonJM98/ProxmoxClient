@@ -115,7 +115,7 @@ public static class ActionBar
     private static Button CreateMenuButton(string menuKey, IReadOnlyList<TableAction> actions, Control host,
         TextBlock status)
     {
-        var button = IconButton(Loc.T(menuKey), "IconMore", host);
+        var button = IconButton(Loc.T(menuKey), actions[0].MenuIconKey ?? "IconMore", host);
         Controls.IconAssist.SetDropdown(button, true);
         var menu = new MenuFlyout();
         foreach (var action in actions)

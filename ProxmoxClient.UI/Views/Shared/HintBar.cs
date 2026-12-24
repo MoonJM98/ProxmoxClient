@@ -4,7 +4,7 @@ using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
-/// <summary>단추 줄과 그 옆의 설명 — 남은 폭이 좁아 설명이 여러 줄로 길어지면 단추 아래로 내린다.</summary>
+/// <summary>단추 줄과 그 옆의 설명 — 한 줄로 들어가지 않고 남은 폭도 좁으면 단추 아래로 내린다.</summary>
 internal sealed class HintBar : Panel
 {
     private const double MinHintWidth = 130; // 이보다 좁으면 낱말마다 줄이 바뀐다
@@ -24,12 +24,14 @@ internal sealed class HintBar : Panel
     {
         _buttons.Measure(availableSize);
         var (width, height) = (_buttons.DesiredSize.Width, _buttons.DesiredSize.Height);
+        _hint.Measure(Size.Infinity);
+        var oneLine = _hint.DesiredSize.Width;
         _hint.Measure(availableSize);
         var below = _hint.DesiredSize;
         var room = Math.Max(0, availableSize.Width - width);
         _hint.Measure(availableSize.WithWidth(room));
         var beside = _hint.DesiredSize;
-        _isBelow = height + below.Height < beside.Height || room < TextScale.Of(MinHintWidth) && below.Height < beside.Height;
+        _isBelow = oneLine > room && (room < TextScale.Of(MinHintWidth) || height + below.Height < beside.Height);
         if (!_isBelow) return new Size(width + beside.Width, Math.Max(height, beside.Height));
 
         _hint.Measure(availableSize);

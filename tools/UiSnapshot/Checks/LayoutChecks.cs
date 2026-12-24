@@ -50,6 +50,7 @@ public static class LayoutChecks
         Fold(c);
         await Shapes(c);
         Sizes(c);
+        await BigText(c);
         Keeps(c);
         Filters(c);
         Narrow(c);
@@ -148,6 +149,45 @@ public static class LayoutChecks
         c.Check("키보드", "아래를 비워도, 창 높이를 줄여도 태블릿 그대로이고 글자 크기도 같음", $"{padded}·{shrunk}, 글자 {sameText}",
             padded == FormFactor.Tablet && shrunk == FormFactor.Tablet && sameText);
         Fold(c);
+    }
+
+    /// <summary>작은 태블릿에서 글자를 키우면 옆 메뉴가 절반을 차지한다 — 휴대폰 배치로 바뀌고, 그 배치에서도 되돌릴 수 있다.</summary>
+    private static async Task BigText(CheckContext c)
+    {
+        Resize(c, 600, 960);
+        c.Pump(700);
+        var home = c.Nav.CurrentPage;
+        await c.Wait(Tablet(c).OpenAppSettingsCommand.ExecuteAsync(null));
+        c.Pump(600);
+        TextScale.UserPercent = 130; // 고르기만 하고 저장하지 않는다
+        c.Pump(700);
+        await BackAsync(c);
+        c.Pump(700);
+        var kept = c.Nav.CurrentPage == home;
+
+        for (var i = 0; i < 3; i++) Press(Key.OemPlus);
+        c.Pump(700);
+        c.Shot("shape-big-text");
+        var big = $"{TextScale.UserPercent}% {PlatformInfo.FormFactor}";
+        Press(Key.D0);
+        c.Pump(700);
+        var back = $"{TextScale.UserPercent}% {PlatformInfo.FormFactor}";
+        Resize(c, 884, 1104);
+        for (var i = 0; i < 3; i++) Press(Key.OemPlus);
+        c.Pump(700);
+        var wide = $"{TextScale.UserPercent}% {PlatformInfo.FormFactor}";
+        Press(Key.D0);
+        c.Pump(700);
+        c.Check("글자를 키운 태블릿", "저장하지 않고 나가면 그대로, 600 폭은 130%에서 휴대폰 배치이고 100%로 돌아오면 태블릿, 884 폭은 그대로",
+            $"그대로 {kept}, 600: {big} → {back}, 884: {wide}", kept && (big, back, wide) == ("130% Mobile", "100% Tablet", "130% Tablet"));
+        Fold(c);
+
+        void Press(Key key)
+        {
+            c.Window.KeyPress(key, RawInputModifiers.Control, PhysicalKey.None, null);
+            c.Window.KeyRelease(key, RawInputModifiers.Control, PhysicalKey.None, null);
+            c.Pump(100);
+        }
     }
 
     // ---- 그대로인 것
@@ -261,11 +301,11 @@ public static class LayoutChecks
         }
 
         // 켜 둔 채 기기의 글자 크기를 바꾼다
-        Resize(c, 690, 829);
+        Resize(c, 884, 1104);
         TextScale.Device = PlatformInfo.MaxDeviceText;
         c.Pump(700);
-        c.Shot("narrow-690-big-text");
-        bad.AddRange(Cramped(c, 690).Distinct().Select(b => $"큰 글자 690: {b}"));
+        c.Shot("narrow-884-big-text");
+        bad.AddRange(Cramped(c, 884).Distinct().Select(b => $"큰 글자 884: {b}"));
         TextScale.Device = 1;
         c.Pump(400);
 
@@ -314,13 +354,14 @@ public static class LayoutChecks
 
     private static IEnumerable<string> Overlaps(CheckContext c)
     {
-        var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<ScrollBar>() is null).ToList();
+        // 휴대폰의 게스트 줄(row)은 통째로 단추이고 그 위에 ⋯ 를 얹었다
+        var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<ScrollBar>() is null && !b.Classes.Contains("row")).ToList();
         return buttons.SelectMany((a, i) => buttons.Skip(i + 1)
             .Where(b => !a.IsVisualAncestorOf(b) && !b.IsVisualAncestorOf(a) && Box(c, a).Deflate(1).Intersects(Box(c, b)))
             .Select(b => $"{LabelOf(a)}·{LabelOf(b)} 겹침"));
     }
 
-    private static IEnumerable<string> Cramped(CheckContext c, double width)
+    internal static IEnumerable<string> Cramped(CheckContext c, double width)
     {
         var buttons = Visible<Button>(c).ToList();
         foreach (var button in buttons.Where(b => Box(c, b).Right > width)) yield return $"{LabelOf(button)} 밖";
@@ -603,7 +644,8 @@ public static class LayoutChecks
     }
 
     /// <summary>
-    ///     지나간 화면은 버려진다 — 구독이나 타이머가 붙잡고 있지 않다. 마지막 메뉴와 마지막 포커스가 잡고 있는 것은 다음 것이 생길 때 놓는다.
+    ///     지나간 화면은 버려진다 — 구독이나 타이머가 붙잡고 있지 않다. 마지막 포커스와, Avalonia 의 Grid 들이 돌려 쓰는 배열이
+    ///     잡고 있는 것은 다음 것이 생길 때 놓는다.
     /// </summary>
     private static void Collected(CheckContext c)
     {

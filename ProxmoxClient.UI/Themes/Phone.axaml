@@ -33,4 +33,8 @@
     <Style Selector="TabbedPage /template/ TabControl#PART_TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
         <Setter Property="MaxWidth" Value="560" />
     </Style>
+    <!-- 좁은 화면에 큰 글자여도 다섯 이름이 잘리지 않고, 아이콘이 고른 탭의 줄에 닿지 않게 -->
+    <Style Selector="TabbedPage TabItem">
+        <Setter Property="Padding" Value="2,8,2,4" />
+    </Style>
 </Styles>

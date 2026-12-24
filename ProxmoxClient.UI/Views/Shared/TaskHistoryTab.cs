@@ -96,15 +96,12 @@ public sealed class TaskHistoryTab : UserControl
             new() { Key = "user", HeaderKey = "MainWindow_60", Width = 0, Mobile = MobileColumn.Summary }
         ];
         _table = new TableTab(LoadAsync, columns.Where(c => node is null && guest is null || c.Key != "node").ToList(), "Tables_TasksHint",
-            [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true, Footer = _more }.Embedded();
-        DialogFooter.Track(_more);
-
-        var top = new StackPanel { Classes = { "body" }, Children = { Conditions(), _missing } };
-        DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel
+            [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10))
         {
-            Margin = PageMargin.All, Children = { top, _table }
+            TapOpens = true, Footer = _more, Above = new StackPanel { Children = { Conditions(), _missing } }
         };
+        DialogFooter.Track(_more);
+        Content = _table;
 
         _type.SelectionChanged += (_, _) => Changed();
         _period.SelectionChanged += (_, _) => Changed();

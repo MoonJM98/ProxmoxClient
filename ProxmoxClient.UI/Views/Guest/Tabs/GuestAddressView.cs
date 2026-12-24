@@ -21,7 +21,7 @@ internal sealed class GuestAddressView : UserControl
     private readonly PveResource _guest;
     private readonly OptionsTab? _options;
     private readonly PeriodicRefresher _refresher;
-    private readonly WrapPanel _row = new() { ItemSpacing = 10 };
+    private readonly WrapPanel _row = new() { ItemSpacing = 10, LineSpacing = PlatformInfo.IsTouch ? 22 : 0 }; // 줄마다 있는 단추가 위아래로 겹치지 않게
     private string? _shown;
 
     /// <param name="options">꺼진 에이전트를 켤 때 쓴다. 고칠 권한이 없으면 null.</param>

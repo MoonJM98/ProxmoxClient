@@ -484,7 +484,8 @@ public static class AccessChecks
         second.Close();
         here.Focus();
         Press(c, PhysicalKey.Enter);
-        c.Check("다른 창의 확인란에서 Enter", "이 창의 주 단추를 누르지 않음", $"다른 창에서 {elsewhere}번 · 이 창에서 {saved}번", elsewhere == 0 && saved == 1);
+        c.Check("다른 창의 확인란에서 Enter", "이 창의 주 단추를 누르지 않음 · 이 창에서는 누름(휴대폰은 아님)", $"다른 창에서 {elsewhere}번 · 이 창에서 {saved}번",
+            elsewhere == 0 && saved == (c.Desktop ? 1 : 0));
         await c.Wait(AppServices.Navigator.PopAsync());
         c.Pump(300);
 

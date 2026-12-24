@@ -65,6 +65,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         Margin = new Thickness(PlatformInfo.IsDesktop ? 4 : 0, 0, 0, 4)
     };
     private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
+    private readonly TextBlock _blocked = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 0, 0, 0) };
+    private readonly StackPanel _top;
+    private readonly Panel _body;
     private readonly Grid _root;
 
     /// <summary>고른 행에 하는 작업 — 휴대폰은 상세 시트에, PC 는 오른쪽 클릭 메뉴에도 나온다.</summary>
@@ -137,20 +140,21 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => ShowStatus());
         _clock.Stop();
 
-        var body = new Panel { Children = { list, _dropLine, _notice, _loading } };
-        var status = new WrapPanel { Children = { _status, _retry, _log }, VerticalAlignment = VerticalAlignment.Center };
-        DockPanel.SetDock(_footer, Dock.Right);
-        DockPanel.SetDock(_showHidden, Dock.Right);
-        var bottom = new DockPanel { Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _showHidden, status } };
-        if (PlatformInfo.IsDesktop) bottom.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 [더 보기]가 개수 옆에
-        Grid.SetRow(body, 1);
+        _top = new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } };
+        _body = new Panel { Children = { list, _dropLine, _loading, _notice } };
+        var bottom = new WrapPanel
+        {
+            Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _status, _retry, _log, _showHidden, _footer, _blocked }
+        };
+        Grid.SetRow(_body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PageMargin.All,
-            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } }, body, bottom }
+            Children = { _top, _body, bottom }
         };
+        if (list is RefreshContainer { Content: ListBox cards }) LowScreen.Watch(this, low => Lay(cards, low));
         UpdateActionState();
 
         AttachedToVisualTree += (_, _) =>
@@ -217,6 +221,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             field = value;
             ApplyFilter(Selected);
         }
+    }
+
+    /// <summary>표의 단추 위에 둘 것(조건 고르기 등).</summary>
+    public Control Above
+    {
+        init => _top.Children.Insert(0, value);
     }
 
     /// <summary>상태 글 뒤에 둘 것(더 보기 단추 등).</summary>
@@ -295,7 +305,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>PC: [작업 단추 · 새로고침 · 필터] 설명(좁으면 아래로) / 휴대폰: 작업 단추, 필터(한 줄 전체), 설명을 아래로.</summary>
     private Control TopBar()
     {
-        ShowHint(null);
+        _hint.Text = _about;
+        _hint.IsVisible = _about.Length > 0;
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
         {
             _actionPanel.IsVisible = _actionPanel.Children.Count > 0;
@@ -310,10 +321,22 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         return new HintBar(_actionPanel, _hint) { Margin = new Thickness(0, 0, 0, 6) };
     }
 
-    private void ShowHint(string? blocked)
+    /// <summary>눕힌 휴대폰에서는 단추와 안내를 목록 안으로 옮겨 함께 민다.</summary>
+    private void Lay(ListBox list, bool low)
     {
-        _hint.Text = blocked ?? _about;
-        _hint.IsVisible = _hint.Text.Length > 0;
+        if (low)
+        {
+            _root.Children.Remove(_top);
+            _body.Children.Remove(_notice);
+            LowScreen.SetHeader(list, new StackPanel { Children = { _top, _notice } });
+        }
+        else
+        {
+            ((Panel)_top.Parent!).Children.Clear();
+            LowScreen.SetHeader(list, null);
+            _root.Children.Insert(0, _top);
+            _body.Children.Add(_notice);
+        }
     }
 
     private TextBox FilterBox()
@@ -511,7 +534,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     }
 
     /// <summary>
-    ///     손가락으로는 꺼진 단추의 툴팁을 볼 수 없어 글로 보인다 — 안내에 붙은 단추도. 고른 행의 까닭은 표가 밀리지 않게 설명 자리에 보인다.
+    ///     손가락으로는 꺼진 단추의 툴팁을 볼 수 없어 글로 보인다 — 안내에 붙은 단추도. 고른 행의 까닭은 표 아래에 — 위에 두면
+    ///     표가 밀려 두 번 누를 때 옆 행이 눌린다.
     /// </summary>
     private void ShowLacking()
     {
@@ -522,7 +546,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _lacking.IsVisible = _lacking.Text is not null;
 
         var lacking = LackOf(blocked, Selected);
-        ShowHint(Lines(BlockedNow(blocked).Prepend(lacking == LackOf(blocked, null) ? null : lacking)));
+        _blocked.Text = Lines(BlockedNow(blocked).Prepend(lacking == LackOf(blocked, null) ? null : lacking));
+        _blocked.IsVisible = _blocked.Text is not null;
     }
 
     // ------------------------------------------------------------ 읽기 · 거르기

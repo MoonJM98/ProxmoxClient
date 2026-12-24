@@ -3375,8 +3375,7 @@ void SelfTestWrites()
     form.Dismiss();
     Pump(300);
 
-    var list = table.GetVisualDescendants().OfType<ListBox>().First();
-    list.SelectedIndex = 0;
+    table.GetVisualDescendants().OfType<DataGrid>().First().SelectedIndex = 0;
     Pump(200);
     RowActions(table).GetVisualDescendants().OfType<Button>()
         .First(b => ToolTip.GetTip(b) as string == L.T("Action_Delete")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

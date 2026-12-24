@@ -16,10 +16,10 @@ internal static class CopyBox
         copy.Classes.Add("icon");
         copy.Margin = new Thickness(0, -10); // 누르는 넓이는 두고 줄 높이만 글자에 맞춘다
         copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(value);
-        return new StackPanel
+        DockPanel.SetDock(copy, Dock.Right);
+        return new DockPanel
         {
-            Orientation = Orientation.Horizontal,
-            Children = { new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center }, copy }
+            Children = { copy, new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } }
         };
     }
 

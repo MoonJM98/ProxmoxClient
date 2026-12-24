@@ -31,7 +31,8 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 - 화면 배치: 같은 뷰모델을 `PageFactory` 가 형태(`PlatformInfo.FormFactor`)에 따라 다른 페이지로 보여 준다.
   상세 화면(게스트·노드·작업 로그)은 UserControl 하나를 모바일 페이지와 데스크톱 상세 창이 함께 쓴다.
 - 접고 펴기 · 화면 나누기: 터치 기기는 쓰는 중에도 짧은 변이 600 이상이면 태블릿, 560 미만이면 휴대폰 배치로 바꾼다(그 사이는
-  지금 것). 크기 변화가 0.3초 멈춘 뒤, 서버 목록·로그인·서버 홈이 보이고 시트나 대화상자가 없을 때만 그 화면을 새로 만들어
+  지금 것). 글자를 키우면 그만큼 좁은 화면으로 본다 — 짧은 변을 글자 배율(`TextScale.Current`)로 나눈 값이 480 보다 작으면
+  휴대폰 배치다(폭 600 은 110%, 800 은 140% 부터). 크기 변화가 0.3초 멈춘 뒤, 서버 목록·로그인·서버 홈이 보이고 시트나 대화상자가 없을 때만 그 화면을 새로 만들어
   끼운다(`Views/AppShell.Layout.cs`). 상세·콘솔·관리 창이 열려 있으면 그대로 두었다가 홈으로 돌아올 때 바꾼다. 새 홈은 연결과 보던
   목록을 이어받아(`IServerHome.HandOff` → `HomeState`) 로그인·도는 작업·알림·검색어가 그대로다. 짧은 변은 Android 는
   `SmallestScreenWidthDp`(키보드가 창을 줄여도, 화면을 돌려도 같은 값), 그 밖에는 앱 창으로 안다. 화면은 만들 때 `PlatformInfo` 를
@@ -61,9 +62,11 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 - 닫을 때까지 남는 알림(작업 실패 등): 데스크톱은 오른쪽 아래에 겹쳐 보이고, 휴대폰은 맨 아래에 하나씩 자리를 내어 화면을
   그만큼 줄인다(아래쪽 입력 칸을 가리지 않게). 키보드가 떠 있는 동안은 감춘다(`DialogLayer.PlaceNotices`).
 - 글자 크기(`Services/TextScale.cs`): 배율 = 화면(터치 기기는 앱 창의 짧은 변 1.08·1.15·1.2, PC 는 모니터의 짧은 변 1·1.08·1.15·1.35)
-  × 설정의 [글자 크기] × 기기의 글자 크기(Android), 1.8 까지. PC 는 메인 창의 어느 화면에서나 Ctrl+= · Ctrl+- · Ctrl+0(맥 ⌘)으로도
-  바꾼다(`MainView`). 터미널의 글자 크기는 따로다. 쓰는 법은 [porting-guide](porting-guide.md)의 '글자 크기와 폭'.
+  × 설정의 [글자 크기] × 기기의 글자 크기(Android·iOS), 1.8 까지. 키보드가 있으면 Ctrl+= · Ctrl+- · Ctrl+0(맥 ⌘)으로도
+  바꾼다(`Views/AppShell.Size.cs`). 터미널의 글자 크기는 따로다. 쓰는 법은 [porting-guide](porting-guide.md)의 '글자 크기와 폭'.
 - 휴대폰 배치를 넓게 쓸 때(펼친 폴더블·가로): 본문은 가운데 720px, 하단 탭은 560px, 주 단추는 400px, 전원 타일은 140px 까지(`Themes/Phone.axaml`).
+- 눕힌 휴대폰(높이 480 미만): 목록 위의 단추·안내를 목록 안으로 옮겨 함께 민다(`Views/Controls/LowScreen.cs`) — 그대로 두면
+  목록이 한 줄도 보이지 않는다. 키보드가 떠 남는 높이가 240 이 안 되면 적는 동안 제목 줄도 감춘다(`AppShell.HideTitle`).
 - 기기마다 다른 안내: 키 뒤에 `_Mobile`(휴대폰)·`_Mac` 을 붙인 문구가 있으면 `L.T` 가 그것을 먼저 쓴다. 단축키 글은
   XAML 에서 `{l:Keys Ctrl+1}` 로 적는다(맥은 ⌘).
 - 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·
@@ -151,7 +154,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | VNC 콘솔 조작(제스처·물리 키·화면 키보드 Shift/두벌식·클립보드) | `--target console` | 모바일·데스크톱 통과 |
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
 | 셸·원격 화면 조작(고르기·복사·붙여넣기·끌기·그림 올리기·화면 키보드의 한글) | `--target check:terminal`·`check:remote`·`check:uploads` | 데스크톱·태블릿·모바일 통과 |
-| 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look` | 데스크톱·태블릿·모바일 통과 |
+| 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look`·`check:room` | 데스크톱·태블릿·모바일 통과 |
 | 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 모두 통과 |
 | Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 모두 통과 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |
