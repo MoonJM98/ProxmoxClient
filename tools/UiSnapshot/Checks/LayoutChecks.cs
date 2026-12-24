@@ -590,10 +590,16 @@ public static class LayoutChecks
         c.Pump(500);
         var tablet = c.Nav.CurrentPage?.DataContext;
 
-        // 태블릿에서 틀린 비밀번호로 로그인하다 접기 — 까닭이 보이고, 고쳐 넣으면 들어간다
+        // 태블릿에서 적다가 접었다 펴기
         LogOut(c);
         c.WaitFor(() => First(c).Realms.Count > 0);
         Type(c, Visible<TextBox>(c).First(b => b.Name == "SecretBox"), "wrong");
+        Fold(c);
+        var kept = c.Nav.CurrentPage is LoginPage && First(c).LoginPassword == "wrong";
+        Unfold(c);
+        c.Check("로그인 화면에 적다가 접기", "적던 비밀번호가 그대로", $"접음 {kept}, 폄 {First(c).LoginPassword == "wrong"}", kept && First(c).LoginPassword == "wrong");
+
+        // 태블릿에서 틀린 비밀번호로 로그인하다 접기 — 까닭이 보이고, 고쳐 넣으면 들어간다
         Touch(c, Visible<Button>(c).First(b => b.Name == "SignInButton"));
         Fold(c);
         var tabletWaits = c.Nav.CurrentPage is LoginPage && First(c).IsSigningIn;

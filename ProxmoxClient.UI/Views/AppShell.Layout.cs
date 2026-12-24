@@ -27,7 +27,7 @@ public partial class AppShell
 
     private bool IsWaiting => FollowsLayout && _fitting != PlatformInfo.FormFactor;
 
-    private bool IsAtHome => _navigation.CurrentPage?.DataContext is IServerHome or ProfilesViewModel { IsSigningIn: false }
+    private bool IsAtHome => _navigation.CurrentPage?.DataContext is IServerHome or ProfilesViewModel { IsSigningIn: false, HasTyped: false }
                              && AppServices.Dialogs is { IsDialogOpen: false, IsSheetOpen: false, IsBusyVisible: false };
 
     /// <summary>크기가 잇달아 바뀌는 동안은 기다렸다가, 멈춘 뒤 한 번만 본다.</summary>

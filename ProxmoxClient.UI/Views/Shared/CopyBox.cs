@@ -9,17 +9,18 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>고칠 수 없는 값과 [복사]. 웹 주소면 [열기]도 있다.</summary>
 internal static class CopyBox
 {
-    /// <summary>한 줄짜리 값과 작은 [복사] 단추.</summary>
+    /// <summary>짧은 값과 작은 [복사] 단추.</summary>
     public static Control Inline(string value, Control owner)
     {
         var copy = ActionBar.IconButton(L.T("Common_Copy"), "IconCopy", owner, iconOnly: true);
         copy.Classes.Add("icon");
         copy.Margin = new Thickness(0, -10); // 누르는 넓이는 두고 줄 높이만 글자에 맞춘다
         copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(value);
-        DockPanel.SetDock(copy, Dock.Right);
+        DockPanel.SetDock(copy, Dock.Right); // 좁으면 단추가 잘리지 않고 값이 줄을 바꾼다
         return new DockPanel
         {
-            Children = { copy, new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } }
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { copy, new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap } }
         };
     }
 

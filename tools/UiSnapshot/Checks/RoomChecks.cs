@@ -306,12 +306,13 @@ public static class RoomChecks
         foreach (var row in Visible<DataGridRow>(c).Take(6).ToList())
         {
             Tap(c, row);
-            c.Pump(300);
+            c.Pump(700);
             if (Math.Abs(Top(grid) - top) > 1) moved.Add($"{Top(grid) - top:+0;-0}");
             reasons.UnionWith(TextBlocks(c).Select(t => t.Text ?? "").Where(t => t.Contains(L.T("Nh_ServiceNoStart"))));
         }
 
         c.Shot("room-rows");
+        await LastRowAsync(grid);
         c.Check("줄 고르기", "까닭이 나와도 표는 제자리", $"까닭 {reasons.Count}가지, 밀린 것 {(moved.Count == 0 ? "없음" : string.Join(" ", moved))}", reasons.Count > 0 && moved.Count == 0);
         await HomeAsync(c, home);
 
@@ -320,13 +321,7 @@ public static class RoomChecks
         var wrong = new List<string>();
         foreach (var name in Visible<DataGridRow>(c).Select(NameOf).Take(5).ToList())
         {
-            var at = CenterOf(c, Visible<DataGridRow>(c).First(row => NameOf(row) == name));
-            for (var tap = 0; tap < 2; tap++)
-            {
-                c.Window.TouchEnd(c.Window.TouchBegin(at, RawInputModifiers.None), at, RawInputModifiers.None);
-                c.Pump(80);
-            }
-
+            DoubleTap(CenterOf(c, Visible<DataGridRow>(c).First(row => NameOf(row) == name)));
             c.WaitFor(() => AppServices.Dialogs.IsSheetOpen, 3000);
             if (!Shows(c, L.T("DcUsers_EditTitle", name))) wrong.Add(name);
             AppServices.Dialogs.HandleBack();
@@ -335,6 +330,47 @@ public static class RoomChecks
 
         c.Check("두 번 두드리기", "두드린 사용자의 편집 창", wrong.Count == 0 ? "모두" : string.Join(", ", wrong), wrong.Count == 0);
         await HomeAsync(c, home);
+
+        // 맨 아래 줄 — 까닭이 나오면 표가 줄지만, 두 번 두드리는 동안은 그대로 있고 그 뒤에도 보인다
+        async Task LastRowAsync(DataGrid table)
+        {
+            var (width, height) = (c.Window.Width, c.Window.Height);
+            Turn(c, 960, 600);
+            var row = Last();
+            var service = NameOf(row);
+            DoubleTap(CenterOf(c, row));
+            c.WaitFor(() => Visible<LogView>(c).Any(), 3000);
+            var opened = Visible<LogView>(c).Any() && Shows(c, service);
+            await BackAsync(c);
+
+            row = Last();
+            service = NameOf(row);
+            var full = table.Bounds.Height;
+            Tap(c, row);
+            c.Pump(700);
+            c.Shot("room-rows-last");
+            var shrunk = full - table.Bounds.Height;
+            var stays = Visible<DataGridRow>(c).Any(x => NameOf(x) == service && IsWhole(x));
+            c.Check("맨 아래 줄", "두 번 두드리면 그 서비스의 로그가 열리고, 한 번 누르면 까닭이 나와도 그 줄이 보임",
+                $"로그 {opened} · 표가 {shrunk:0} 줄어듦 · {service} 보임 {stays}", opened && shrunk > 0 && stays);
+            Turn(c, width, height);
+
+            DataGridRow Last()
+            {
+                table.SelectedItem = null;
+                c.Pump(700);
+                return Visible<DataGridRow>(c).Where(x => CenterOf(c, x).Y < Top(table) + table.Bounds.Height - 4).MaxBy(Top)!;
+            }
+        }
+
+        void DoubleTap(Point at)
+        {
+            for (var tap = 0; tap < 2; tap++)
+            {
+                c.Window.TouchEnd(c.Window.TouchBegin(at, RawInputModifiers.None), at, RawInputModifiers.None);
+                c.Pump(80);
+            }
+        }
 
         double Top(Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
         static string NameOf(DataGridRow row) => row.GetVisualDescendants().OfType<TextBlock>().First(t => !string.IsNullOrWhiteSpace(t.Text)).Text!;

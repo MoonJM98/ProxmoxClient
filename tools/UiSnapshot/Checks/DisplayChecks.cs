@@ -189,14 +189,15 @@ public static class DisplayChecks
         void Fits(string screen)
         {
             c.Pump(800);
+            bad.AddRange(Visible<Control>(c).Where(x => x is Button or TextBox or ComboBox or CalendarDatePicker && x.FindAncestorOfType<DataGrid>() is null)
+                .Select(x => (Label: x is TextBox box ? box.PlaceholderText : LabelOf(x) is { Length: > 0 } label ? label : ToolTip.GetTip(x) as string ?? x.GetType().Name,
+                    Right: x.TranslatePoint(new Point(x.Bounds.Width, 0), c.Window)!.Value.X,
+                    Edge: x.GetTransformedBounds() is { Clip.Width: > 0 } shown ? shown.Clip.Right : c.Window.Width)) // 저를 담은 카드의 끝
+                .Where(x => x.Right > x.Edge + 1).Select(x => $"{screen} '{x.Label}' {x.Right:0}px({x.Edge:0} 에서 잘림)"));
             var periods = Visible<ListBoxItem>(c).Where(i => i.Parent is ListBox list && list.Classes.Contains("timeframes"));
             var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<DataGrid>() is null).Concat<Control>(periods)
-                .Select(b => (Label: LabelOf(b) is { Length: > 0 } label ? label : ToolTip.GetTip(b) as string ?? b.Name, Right: b.TranslatePoint(new Point(b.Bounds.Width, 0), c.Window)!.Value.X, Area: DisplayAudit.VisibleRect(b)?.Deflate(1) ?? default))
+                .Select(b => (Label: LabelOf(b) is { Length: > 0 } label ? label : ToolTip.GetTip(b) as string ?? b.Name, Area: DisplayAudit.VisibleRect(b)?.Deflate(1) ?? default))
                 .ToList();
-            bad.AddRange(buttons.Where(b => b.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Right:0}px"));
-            bad.AddRange(Visible<Control>(c).Where(x => x is TextBox or ComboBox or CalendarDatePicker && x.FindAncestorOfType<DataGrid>() is null)
-                .Select(x => (Label: (x as TextBox)?.PlaceholderText ?? x.GetType().Name, Right: x.TranslatePoint(new Point(x.Bounds.Width, 0), c.Window)!.Value.X))
-                .Where(x => x.Right > c.Window.Width).Select(x => $"{screen} '{x.Label}' {x.Right:0}px"));
             bad.AddRange(buttons.SelectMany((a, i) => buttons.Skip(i + 1).Where(b => a.Area.Intersects(b.Area)).Select(b => $"{screen} '{a.Label}'·'{b.Label}' 겹침")));
             bad.AddRange(TextBlocks(c).Where(t => t.Classes.Contains("figure") && t.TextLayout.TextLines.Any(l => l.HasCollapsed))
                 .Select(t => $"{screen} '{t.Text}' 잘림"));
@@ -238,6 +239,10 @@ public static class DisplayChecks
             await OpenAsync(c, 200, "options");
             Look($"{percent}% CT 관리 창");
             c.Shot($"display-small-{percent}-guest");
+            await HomeAsync(c, home);
+            await OpenAsync(c, 100, "summary");
+            Look($"{percent}% VM 요약");
+            c.Shot($"display-small-{percent}-summary");
             await HomeAsync(c, home);
 
             // 골라야 나오는 날짜 칸과 로그 찾기의 ↑ ↓

@@ -93,6 +93,8 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
   - 입력 칸은 **오른쪽 끝까지** — PC 고정 폭은 `.WidthOnPc(폭)`·`HardwareInput.PcAlign`(휴대폰이면 남은 폭), 숫자 칸은
     `HardwareInput.Numeric` 이 휴대폰에서 폭을 무시한다.
   - 단추 글자는 한 줄 — 좁으면 아이콘만(`CompactButton`).
+  - 다만 창·시트의 단추와 상태 칩은 글자를 키워 자리가 모자라면 줄을 바꾼다 — 잘리거나 다른 단추를 덮지 않게.
+    눕힌 화면에 키보드가 뜨는 창은 `LowScreenScroll` 로 감싼다.
   - 검사: `AUDIT=1 dotnet tools/UiSnapshot/... --mode mobile --target <화면>` → `AUDIT` 줄(두 줄 글자·잘림·화면 밖·
     두 줄 단추 줄·좁은 입력)이 없어야 한다.
 - 데스크톱 표는 WPF TableTab 과 같이 행 사이 가로선.
@@ -112,6 +114,7 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
   글을 줄 바꿈 없이 보는 화면(로그·모니터·그래프)은 끝까지 쓴다.
 - PC·태블릿의 입력 화면은 `LeftColumn` 으로 왼쪽에 모은다 — 넓은 창에서 칸이 늘어지지 않는다. 좁으면 `FormRow` 가 이름을 칸 위로 올린다.
 - 창의 폭으로 배치를 가를 때도 `TextScale.Of(960)` 과 견준다 — 작은 태블릿(짧은 변 600)과 글자를 키운 PC 는 자리가 똑같이 모자란다.
+  폭을 정해 둔 칸이 늘어선 줄은 `FitWrapPanel` — 줄을 바꾸고, 칸 하나가 창보다 넓어지지 않는다.
 - 눕힌 휴대폰은 높이가 360 남짓이다 — 목록 위에 단추나 안내를 두는 화면은 `LowScreen.Watch` 로 그것을 목록 안에 넣는다
   (`TableTab` 은 스스로 한다).
 - 글의 길이(언어·글자 크기)에 따라 넘칠 수 있는 줄은 `FitPanel` 로 감싼다 — 다 들어가지 않으면 `cramped` 가 붙어 스타일이 아이콘을 빼거나

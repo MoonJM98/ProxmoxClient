@@ -124,7 +124,7 @@ public static class BackupChecks
         Type(c, notes, "업그레이드 전 백업");
         c.Shot("late-defaults");
         var early = notes.Text;
-        c.WaitFor(() => CanPrune(c), 10000);
+        c.WaitFor(() => CanPrune(c) && notes.IsEffectivelyEnabled, 10000);
         c.Fake("bk_defaults_delay=0");
         var late = notes.Text;
         Type(c, notes, "업그레이드 전 백업");

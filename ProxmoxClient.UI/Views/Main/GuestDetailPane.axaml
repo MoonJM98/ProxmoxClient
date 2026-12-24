@@ -197,7 +197,7 @@
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding SelectedGuest.UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
                                 <TextBlock Classes="dim" Text="IP" />
                                 <TextBlock x:Name="AddressText" Grid.Column="1" Text="{Binding GuestAddressText}"
                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" />

@@ -89,6 +89,11 @@ public sealed partial class ProfilesViewModel
     /// <summary>비밀번호 또는 토큰 비밀값.</summary>
     [ObservableProperty] public partial string LoginPassword { get; set; } = string.Empty;
 
+    /// <summary>저장된 것과 다르게 적어 둔 것이 있다 — 화면을 새로 만들면 사라진다.</summary>
+    public bool HasTyped => SelectedServer is { Profile: var profile }
+                            && (LoginPassword != (_savedSecret ?? string.Empty) || UserText != UserId.Split(profile.UserName).Name
+                                                                               || TokenIdText != (profile.ApiTokenId ?? string.Empty));
+
     public string SecretLabel => IsTokenLogin ? L.T("Profile_TokenSecret") : L.T("LoginWindow_06");
 
     /// <summary>로그인에 성공하면 비밀값을 보안 저장소에 둔다 — 사용자가 켤 때만(기본 꺼짐).</summary>

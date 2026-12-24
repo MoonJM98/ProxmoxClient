@@ -7,6 +7,7 @@ using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -66,7 +67,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         Margin = new Thickness(PlatformInfo.IsDesktop ? 4 : 0, 0, 0, 4)
     };
     private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
-    private readonly TextBlock _blocked = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 0, 0, 0) };
+    private readonly TextBlock _blocked = new()
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private int _picks;
     private readonly StackPanel _top;
     private readonly Panel _body;
     private readonly Grid _root;
@@ -554,8 +557,24 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _lacking.IsVisible = _lacking.Text is not null;
 
         var lacking = LackOf(blocked, Selected);
-        _blocked.Text = Lines(BlockedNow(blocked).Prepend(lacking == LackOf(blocked, null) ? null : lacking));
-        _blocked.IsVisible = _blocked.Text is not null;
+        _ = ShowBlockedAsync(Lines(BlockedNow(blocked).Prepend(lacking == LackOf(blocked, null) ? null : lacking)));
+    }
+
+    /// <summary>고른 행의 까닭 — 두 번째 두드림이 지난 뒤에 바꾼다. 그 전에 표가 줄면 누른 맨 아래 행이 까닭에 가려 열리지 않는다.</summary>
+    private async Task ShowBlockedAsync(string? reason)
+    {
+        var pick = ++_picks;
+        await Task.Delay(500);
+        if (pick != _picks || reason == _blocked.Text) return;
+
+        // 표가 줄어도 고른 행은 보이게 — 다른 곳을 보고 있었으면 그대로 둔다
+        var picked = _grid?.GetVisualDescendants().OfType<DataGridRow>().FirstOrDefault(row => row is { IsSelected: true, IsVisible: true });
+        _blocked.Text = reason;
+        _blocked.IsVisible = reason is not null;
+        if (picked is null) return;
+
+        _grid!.UpdateLayout();
+        _grid.ScrollIntoView(picked.DataContext, null);
     }
 
     // ------------------------------------------------------------ 읽기 · 거르기
