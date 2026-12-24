@@ -836,15 +836,18 @@ public static class GuestChecks
         ClearRequests(c);
         Click(c, "GuestLife_Migrate");
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
-        Click(c, "Common_Ok");
-        Confirm(c);
+        c.Pump(300);
+        var label = LabelOf(SubmitButton());
+        if (c.Desktop) c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); // 고르는 칸에 있어도 Enter 는 주 단추
+        else Submit(c);
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == L.T("Guest2_TaskRunning", TaskTypes.Name("vzmigrate"))));
+        c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         c.Shot("migrate-running");
         c.WaitFor(() => HasText(c, "Hw_TaskDone"), 15000);
         c.WaitFor(() => Guest(c, 200).Node == "pve1", 15000);
         c.Shot("migrate-done");
-        c.Check("이전", "끝까지 기다려 결과를 보이고 새 노드로 바뀜", Text(Requests(c).Single()) + $" → {Guest(c, 200).Node}",
-            Requests(c).Single()["target"] == "pve1" && Guest(c, 200).Node == "pve1");
+        c.Check("이전", "[이전]을 누르면 다시 묻지 않고 보내며, 끝까지 기다려 결과를 보이고 새 노드로 바뀜", $"[{label}] {Text(Requests(c).Single())} → {Guest(c, 200).Node}",
+            label == L.T("GuestLife_Migrate") && Requests(c).Single()["target"] == "pve1" && Guest(c, 200).Node == "pve1");
         if (c.Desktop) // 이전하기 전에 연 탭
         {
             c.Fake("source=pve1&target=pve2", "replication/101-0"); // 서버는 이전한 뒤 방향을 뒤집는다
@@ -1091,15 +1094,12 @@ public static class GuestChecks
 
             c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             c.Shot("wizard-held-enter");
-            c.Check("Enter 를 누르고 있기", "남은 단계를 지나도 확인 창에서 멈추고 보내지 않음", $"{Step(c)} · {AppServices.Dialogs.Current?.Title} · 보낸 것 {Requests(c).Count}",
-                Step(c) == L.T("Wz_Confirm") && AppServices.Dialogs.Current is not null && Requests(c).Count == 0);
-            AppServices.Dialogs.HandleBack();
-            c.Pump(500);
+            c.Check("Enter 를 누르고 있기", "남은 단계를 지나 확인 단계에서 멈추고 보내지 않음", $"{Step(c)} · 보낸 것 {Requests(c).Count}",
+                Step(c) == L.T("Wz_Confirm") && Requests(c).Count == 0);
         }
 
         NextTo(c, "Wz_Confirm");
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => c.Nav.CurrentPage?.Header as string == "120 · web-03", 15000);
         c.Pump(1000);
         c.Shot("wizard-created");
@@ -1156,14 +1156,12 @@ public static class GuestChecks
         // 서버가 실패로 끝내면 입력이 남고, 다시 만들 수 있다
         c.Fake("guest_task_fail=vzcreate");
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true), 15000);
         c.Shot("wizard-failed");
         c.Check("만들기 실패", "까닭을 보이고 입력은 남음", Step(c), Step(c) == L.T("Wz_Confirm") && TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true));
         c.Fake("guest_task_fail=none");
         ClearRequests(c);
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => c.Nav.CurrentPage?.Header as string == "121 · ct-01", 15000);
         sent = Requests(c).Single();
         c.Check("CT 만들기", "입력한 값을 보내고 만든 게스트를 엶", $"net0={sent["net0"]} nameserver={sent["nameserver"]} → {c.Nav.CurrentPage?.Header}",

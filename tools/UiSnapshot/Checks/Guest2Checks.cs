@@ -581,7 +581,6 @@ public static class Guest2Checks
         c.Check("확인 단계", "HA 에 넣는 것도 보임", "", TextBlocks(c).Any(t => t.Text?.EndsWith("150 · " + L.T("Bk_AddToHa")) == true));
         ClearRequests(c);
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => Requests(c).Count > 0);
         var sent = Requests(c).Single();
         c.Check("HA 에 넣으며 만들기", "ha-managed=1 과 고른 ISO", Text(sent),
@@ -611,7 +610,6 @@ public static class Guest2Checks
         GuestChecks.NextTo(c, "Wz_Confirm");
         ClearRequests(c);
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => Requests(c).Count > 0);
         sent = Requests(c).Single();
         c.Check("CT 만들기", "두 키를 보내고, 켜지 않은 HA 는 보내지 않음", Text(sent),

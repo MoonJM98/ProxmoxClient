@@ -86,7 +86,7 @@ internal static class UserActions
             },
             new FormField
             {
-                Key = "realm", LabelKey = "DcTab_Realms", Kind = FormFieldKind.Choice, Choices = realms,
+                Key = "realm", LabelKey = "Realm_Label", Kind = FormFieldKind.Choice, Choices = realms,
                 Initial = realms.Any(r => r.Item1 == "pve") ? "pve" : realms.FirstOrDefault().Item1 ?? ""
             },
             new FormField { Key = "password", LabelKey = "DcUsers_InitialPassword", Kind = FormFieldKind.Password,

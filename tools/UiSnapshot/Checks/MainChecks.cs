@@ -899,7 +899,7 @@ public static class MainChecks
         _c.WaitFor(() => Dialogs.IsSheetOpen);
         _c.Pump(300);
         Screen.Type(_c, Dialogs.Sheet!.GetVisualDescendants().OfType<TextBox>().Last(b => b.IsEffectivelyVisible), "win11-test");
-        Screen.Click(_c, "Common_Ok");
+        Screen.Submit(_c);
         _c.WaitFor(() => Dialogs.Notices.Count > 0, 15000);
         _c.Pump(800);
         _c.Shot("main-delete-failed");

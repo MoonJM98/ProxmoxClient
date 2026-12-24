@@ -9,6 +9,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
@@ -27,8 +28,10 @@ public partial class DialogLayer
     /// <summary>마지막 포커스 — 누른 단추는 작업하는 동안 꺼져서, 대화상자가 뜰 때는 이미 포커스를 잃었을 수 있다.</summary>
     private InputElement? _lastFocused;
 
-    private Key _pressed;
-    private bool _ignoreHeld;
+    /// <summary>누르고 있는 키 — 창마다 두면, 누른 키가 새 창을 열었을 때 떼는 것을 그 창이 받아 다음에 누른 것을 놓친다.</summary>
+    private static Key _pressed;
+
+    private static bool _ignoreHeld;
     private bool _byKeyboard;
 
     private object? TopModal => (object?)_dialog ?? (object?)_sheet ?? (_busy ? BusyOverlay : null);
@@ -45,7 +48,10 @@ public partial class DialogLayer
         top.AddHandler(PointerPressedEvent, OnPreviewPointer, RoutingStrategies.Tunnel, true);
         top.AddHandler(GettingFocusEvent, OnGettingFocus);
         top.AddHandler(GotFocusEvent, OnFocused);
-        if (top is Window window) window.Activated += OnWindowActivated;
+        if (top is not Window window) return;
+
+        window.Activated += OnWindowActivated;
+        window.Deactivated += OnWindowDeactivated;
     }
 
     private void UnwatchKeys(TopLevel top)
@@ -56,7 +62,10 @@ public partial class DialogLayer
         top.RemoveHandler(PointerPressedEvent, OnPreviewPointer);
         top.RemoveHandler(GettingFocusEvent, OnGettingFocus);
         top.RemoveHandler(GotFocusEvent, OnFocused);
-        if (top is Window window) window.Activated -= OnWindowActivated;
+        if (top is not Window window) return;
+
+        window.Activated -= OnWindowActivated;
+        window.Deactivated -= OnWindowDeactivated;
     }
 
     private void OnWindowActivated(object? sender, EventArgs e)
@@ -64,6 +73,12 @@ public partial class DialogLayer
         Layers.Remove(this);
         Layers.Add(this);
         Dispatcher.UIThread.Post(UpdateFocus, DispatcherPriority.Input); // 창이 자기 포커스를 되살린 다음
+    }
+
+    /// <summary>떼는 것은 다른 프로그램(파일 고르기 창 등)이 받는다.</summary>
+    private static void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        _pressed = Key.None;
     }
 
     /// <summary>키·마우스가 들어왔으면 지금 쓰는 창이다 — Linux 는 창이 포커스를 받아도 Activated 가 오지 않기도 한다.</summary>
@@ -199,12 +214,8 @@ public partial class DialogLayer
             e.Handled = true;
         }
 
-        // 확인란은 스페이스로 켜고 끈다 — Enter 는 어디서나 확인
-        if (_modal is not null && e is { Handled: false, Key: Key.Enter, Source: CheckBox })
-        {
-            PressDefault();
-            e.Handled = true;
-        }
+        // 확인란은 스페이스로 켜고 끄고, 고르는 칸은 스페이스로 편다 — Enter 는 어디서나 확인
+        if (e is { Handled: false, Key: Key.Enter, Source: CheckBox or ComboBox { IsDropDownOpen: false } } && PressDefault()) e.Handled = true;
     }
 
     private void OnPreviewKeyUp(object? sender, KeyEventArgs e)
@@ -227,14 +238,17 @@ public partial class DialogLayer
         e.Handled = true;
     }
 
-    /// <summary>Enter — 대화상자는 확인(위험한 작업은 취소), 시트는 강조 단추.</summary>
-    private void PressDefault()
+    /// <summary>Enter — 대화상자는 확인(위험한 작업은 취소), 시트는 강조 단추, 화면은 확인 줄의 주 단추.</summary>
+    /// <returns>누를 단추가 있는가.</returns>
+    private bool PressDefault()
     {
         var button = _dialog is not null
             ? DefaultButton
-            : _sheet?.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(b => b.Classes.Contains("accent") && b.IsEffectivelyVisible);
+            : _sheet is not null
+                ? _sheet.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("accent") && b.IsEffectivelyVisible)
+                : _busy ? null : DialogFooter.DefaultUnder(this);
         if (button is { IsEffectivelyEnabled: true })
             ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(button)).Invoke();
+        return button is not null;
     }
 }

@@ -50,7 +50,7 @@ internal static class GuestMigrateAction
             new() { Key = "mode", LabelKey = "Bk_MigrateMode", Kind = FormFieldKind.Section, Hint = Summary(check, guest.Kind) },
             new()
             {
-                Key = "target", LabelKey = "CloneWindow_08", Kind = FormFieldKind.Choice, Choices = targets, Required = true,
+                Key = "target", LabelKey = "CloneWindow_08", Kind = FormFieldKind.Choice, Choices = targets, Required = true, SubmitKey = "GuestLife_Migrate",
                 Hint = reasons.Count > 0 ? UiText.T("Migrate_Blocked", string.Join("\n", reasons)) : null
             }
         };
@@ -75,8 +75,10 @@ internal static class GuestMigrateAction
         });
 
         var byHa = false;
-        var done = await SubmitTaskAsync(api, owner, UiText.T("GuestLife_MigrateTitle", guest.VmId, guest.Name), fields, async values =>
+        var title = UiText.T("GuestLife_MigrateTitle", guest.VmId, guest.Name);
+        var done = await SubmitTaskAsync(api, owner, title, fields, async values =>
             {
+                using var flow = AppUi.BeginWrite(title, confirmed: true); // 창의 [이전]이 확인이다
                 var upid = await api.Guests.MigrateAsync(guest, Request(values, check, guest.Kind));
                 byHa = ProxmoxApiClient.ParseUpid(upid).Type == "hamigrate";
                 return upid;

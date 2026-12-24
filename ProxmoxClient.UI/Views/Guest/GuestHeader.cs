@@ -34,7 +34,7 @@ public sealed class GuestHeader : UserControl
     private readonly TextBlock _where = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _ha = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _line;
-    private readonly UniformGrid _buttons = new() { Columns = 2, ColumnSpacing = 8, RowSpacing = 8 };
+    private readonly UniformGrid _buttons = new() { Columns = 2, ColumnSpacing = 8, RowSpacing = 8, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private PeriodicRefresher? _refresher;
     private string? _shown;
 
@@ -163,6 +163,7 @@ public sealed class GuestHeader : UserControl
         button.Padding = new Thickness(6);
         button[!FontSizeProperty] = TextScale.Font(12); // 좁은 칸에 영어 "Shut down" 까지 들어가게
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.VerticalAlignment = VerticalAlignment.Stretch;
         return button;
     }
 }

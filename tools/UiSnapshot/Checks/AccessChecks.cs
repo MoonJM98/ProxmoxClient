@@ -449,6 +449,22 @@ public static class AccessChecks
         (Dialogs.Sheet as IDismissible)?.Dismiss();
         await c.Wait(form);
         c.Check("시트가 뜬 창을 닫으면", "남은 창이 이어받는다", $"둘째 창 {inSecond} · 이어받음 {handedOver}", inSecond && handedOver);
+
+        // 누른 Enter 가 새 창을 열면 떼는 것은 그 창이 받는다
+        c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        var opened = new Window { Width = 500, Height = 400, Content = new DialogLayer() };
+        opened.Show();
+        c.Pump(300);
+        opened.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        opened.Close();
+        c.Pump(200);
+        asked = Dialogs.ConfirmAsync("정지", "정지할까요?");
+        c.Pump(150);
+        Press(c, PhysicalKey.Enter);
+        var heard = asked.IsCompleted;
+        Dialogs.Current?.CancelCommand.Execute(null);
+        await c.Wait(asked);
+        c.Check("새 창을 연 Enter", "돌아와 다시 누른 Enter 를 놓치지 않는다", $"확인됨 {heard}", heard && asked.Result);
     }
 
     // ---- F62·F79·F81 설정 ----
@@ -547,7 +563,7 @@ public static class AccessChecks
         var autoStart = VisibleTexts(app).Contains(L.T("AppSettingsWindow_03"));
         var language = Screen.Combo(c, "AppSettingsWindow_05");
         language.Focus();
-        Press(c, PhysicalKey.Enter);
+        Press(c, PhysicalKey.Space); // Enter 는 [저장]이다
         Press(c, PhysicalKey.End);
         Press(c, PhysicalKey.Enter);
         ClickText(c, app, L.T("AppSettingsWindow_12"));

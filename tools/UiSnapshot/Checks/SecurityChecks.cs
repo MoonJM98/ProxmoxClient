@@ -25,7 +25,7 @@ public static class SecurityChecks
         var only = Environment.GetEnvironmentVariable("ONLY")?.Split(',');
         (string Name, Func<Task> Run)[] groups =
         [
-            ("realm", () => RealmEditAsync(c)), ("sync", () => RealmSyncAsync(c)), ("syncjob", () => SyncJobAsync(c)),
+            ("realm", () => RealmEditAsync(c)), ("openid", () => RealmAddAsync(c)), ("sync", () => RealmSyncAsync(c)), ("syncjob", () => SyncJobAsync(c)),
             ("user", () => AddUserAsync(c)), ("expiry", () => ExpiryAsync(c)), ("token", () => TokenAsync(c)),
             ("permissions", () => PermissionsAsync(c, home)), ("blocked", () => BlockedAsync(c, home)), ("who", () => WhoAsync(c)),
             ("lock", () => MyLockAsync(c, home)), ("tfa", () => TfaPasswordAsync(c, home)), ("acme", () => AcmePluginsAsync(c)),
@@ -163,7 +163,7 @@ public static class SecurityChecks
         Click(c, "Action_Add");
         c.WaitFor(() => Dialogs.Sheet is FormSheet);
         Type(c, Field(c, "DcUsers_UserName"), "kim@example.com");
-        Combo(c, "DcTab_Realms").SelectedItem = "corp-ad";
+        Combo(c, "Realm_Label").SelectedItem = "corp-ad";
         c.Pump(200);
         c.Shot("user-add-email");
         var shown = HasRow(c, "kim@example.com@corp-ad");
@@ -704,6 +704,32 @@ public static class SecurityChecks
         c.Fake("old_realm=0");
     }
 
+    /// <summary>추가 — 고른 유형에 맞는 칸만 있다.</summary>
+    private static async Task RealmAddAsync(CheckContext c)
+    {
+        c.Fake("version=9.2.31"); // audiences 는 9.2 부터
+        await c.Wait(c.Session.Api.GetVersionAsync());
+        await OpenDatacenterAsync(c, "DcTab_Realms");
+        c.WaitFor(() => HasRow(c, "sso"));
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(300);
+        PickItem(c, "Table_Type", "OpenID");
+        Click(c, "Common_Ok");
+        c.WaitFor(() => HasText(c, "DcRealms_IssuerUrl"));
+        CheckBoxOf(c, "FormDialog_Advanced").IsChecked = true;
+        c.Pump(300);
+        var labels = Fields().Select(field => field.LabelKey).ToList();
+        if (labels.Contains("Sec_Audiences")) Field(c, "Sec_Audiences").BringIntoView();
+        c.Pump(300);
+        c.Shot("realm-add-openid");
+        c.Check("OpenID 영역 추가", "제목이 유형의 이름이고, 2단계 인증 칸은 없고 audiences·userinfo 칸이 있음", string.Join(", ", labels),
+            HasText(c, "DcRealms_AddTypeTitle", "OpenID Connect") && !labels.Contains("DcRealms_TfaType") && labels.Contains("Sec_Audiences") && labels.Contains("Sec_QueryUserInfo"));
+        Dialogs.HandleBack();
+        c.Fake("version=0");
+        await c.Wait(c.Session.Api.GetVersionAsync());
+    }
+
     /// <summary>동기화 — 지울 것을 끄면 none 을 보내고, 미리 보기는 로그를 보인 뒤 넣은 값 그대로 돌아온다.</summary>
     private static async Task RealmSyncAsync(CheckContext c)
     {
@@ -758,6 +784,7 @@ public static class SecurityChecks
         Click(c, "DcRealmJob_Tab");
         c.WaitFor(() => HasRow(c, "corp-ldap"));
         SelectRow(c, "corp-ldap");
+        c.Check("동기화 작업의 대상", "서버의 값(both)이 아니라 뜻으로 보임", "", HasText(c, "DcRealms_SyncBoth"));
         if (WhyNot(c, "DcBackup_RunNow") is { } missing)
         {
             c.Check("동기화 작업 지금 실행", "단추가 있음", $"'{missing}'", false);

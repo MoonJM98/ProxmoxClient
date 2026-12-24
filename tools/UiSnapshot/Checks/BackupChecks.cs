@@ -909,7 +909,6 @@ public static class BackupChecks
         PickFrom(c, "DeviceTable_Iso", AllOf(c, "DeviceTable_Iso")[0]);
         GuestChecks.NextTo(c, "Wz_Confirm");
         Click(c, "Wizard_Finish");
-        Confirm(c);
         c.WaitFor(() => Leave(c) is not null);
     }
 
@@ -1059,7 +1058,7 @@ public static class BackupChecks
 
         PickTarget(c, "pve3");
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Pump(300);
         c.Shot("migrate-vm-storage");
         c.Check("저장소가 없는 노드", "골라야 보내고, 연결이 끊길 수 있음을 알림", $"요청 {Requests(c).Count}건",
@@ -1093,7 +1092,7 @@ public static class BackupChecks
         await OpenMigrateAsync(c, 102);
         PickTarget(c, "pve1");
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Pump(300);
         c.Shot("migrate-off");
         c.Check("꺼진 VM 의 로컬 자원", "강제로 옮기기를 켜야 보냄", $"{Targets(c)} · {SheetError(c)}",
@@ -1154,8 +1153,7 @@ public static class BackupChecks
     private static string Migrated(CheckContext c, int vmid, string doneKey = "Hw_TaskDone")
     {
         ClearRequests(c);
-        Click(c, "Common_Ok");
-        Confirm(c);
+        Submit(c);
         c.WaitFor(() => HasText(c, doneKey), 15000);
         c.Shot($"migrate-done-{vmid}");
         AppServices.Navigator.PopAsync();

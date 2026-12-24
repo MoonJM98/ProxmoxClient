@@ -161,8 +161,8 @@ public sealed class FormField
     /// <summary>대상 이름을 그대로 적어 확인하는 칸 — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
     public bool IsConfirmation { get; init; }
 
-    /// <summary>확인 칸(<see cref="IsConfirmation" />)이 보일 때 [확인] 대신 보일 붉은 단추의 이름. WPF 는 [확인] 그대로다.</summary>
-    public string SubmitKey { get; init; } = "Action_Delete";
+    /// <summary>이 칸이 있을 때 [확인] 대신 보일 단추의 이름 — 확인 칸(<see cref="IsConfirmation" />)이면 붉은 단추다. WPF 는 [확인] 그대로다.</summary>
+    public string? SubmitKey { get => field ?? (IsConfirmation ? "Action_Delete" : null); init; }
 }
 
 /// <summary>

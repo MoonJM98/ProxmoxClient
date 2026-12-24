@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
@@ -143,7 +144,7 @@ internal sealed class LogConditions : UserControl
 
     private Control Layout()
     {
-        var levels = new WrapPanel { IsVisible = _source.Levels.Count > 0 };
+        var levels = new WrapPanel { IsVisible = _source.Levels.Count > 0, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
         foreach (var (value, labelKey) in _source.Levels)
         {
             var chip = new RadioButton { Content = L.T(labelKey), Classes = { "chip" }, IsChecked = value == _level };

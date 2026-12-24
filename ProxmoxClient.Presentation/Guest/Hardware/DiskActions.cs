@@ -131,14 +131,18 @@ internal static class DiskActions
     /// <summary>크기 늘리기 — resize disk·size=+NG (소수 셋째 자리까지).</summary>
     public static DiskDialog Resize(HardwareContext ctx, string key)
     {
+        var now = Gib(PropertyString.Parse(ctx.Get(key), ctx.IsCt ? "volume" : "file").Get("size"));
+        var hint = UiText.T("HwDisk_SizeIncrementHint");
         var edit = new HardwareEdit
         {
             Title = UiText.T("DeviceTable_ResizeTitle", key),
             Fields =
             [
                 new FormField { Key = "size", LabelKey = "HwDisk_SizeIncrement", Initial = "0", Required = true,
-                    Hint = UiText.T("HwDisk_SizeIncrementHint"), Number = new NumberRange(0, MaxResizeGib, Decimals: true) }
+                    Hint = hint, Number = new NumberRange(0, MaxResizeGib, Decimals: true),
+                    LiveHint = now is null ? null : values => $"{Sizes(values)}\n{hint}" }
             ],
+            Summary = now is null ? null : Sizes,
             // 받는 숫자 형식은 앱마다 다르다(IAppParts.ResizeSize)
             Validate = values => AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib) is not null
                 ? null
@@ -150,6 +154,27 @@ internal static class DiskActions
             {
                 ["disk"] = key, ["size"] = AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib)!
             }))));
+
+        string Sizes(IReadOnlyDictionary<string, string> values)
+        {
+            return Gib(AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib)) is { } added
+                ? UiText.T("HwDisk_SizeAfter", now, Math.Round(now!.Value + added, 3))
+                : UiText.T("HwDisk_SizeNow", now);
+        }
+    }
+
+    /// <summary>설정의 크기("32G" · "528K" · "+8G")를 GiB 로 — 읽을 수 없으면 null.</summary>
+    private static double? Gib(string? size)
+    {
+        if (size is not { Length: > 1 } || !double.TryParse(size[..^1], CultureInfo.InvariantCulture, out var value)) return null;
+        return size[^1] switch
+        {
+            'K' => Math.Round(value / 1024 / 1024, 3),
+            'M' => Math.Round(value / 1024, 3),
+            'G' => value,
+            'T' => value * 1024,
+            _ => null
+        };
     }
 
     /// <summary>EFI 디스크에 새 인증서(Microsoft 2023)를 넣을 수 있는가 — 미리 등록된 키가 있고 아직 2023k 가 아닐 때(PVE 9).</summary>

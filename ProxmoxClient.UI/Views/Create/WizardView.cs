@@ -43,7 +43,7 @@ internal sealed class WizardStep
 ///     아래 이전·다음·만들기. 폭 412px 에서도 한 열로 쌓여 잘리지 않는다.
 ///     마지막 단계에서 <c>finish</c> 를 실행하고, 성공하면 만든 게스트의 화면을 연다(실패하면 까닭을 보이고 입력은 남는다).
 ///     만드는 동안 로그를 보거나 나갈 수 있다 — 작업은 서버에서 계속된다.
-///     만들기 요청은 평소 통신 경로(WriteConfirmation)를 거치므로 서버로 보내기 전에 사용자 확인을 받는다.
+///     마지막 단계가 고른 것을 모두 보이는 확인이라 [만들기]는 다시 묻지 않는다.
 /// </summary>
 internal sealed class WizardView : UserControl
 {
@@ -359,8 +359,7 @@ internal sealed class WizardView : UserControl
         SetStatus(Loc.T("Wizard_Creating"));
         try
         {
-            // 이름만 알린다 — 확인 창은 POST 직전에 WriteConfirmation 이 띄운다(여기서 미리 확인으로 넘기지 않는다)
-            using var flow = WriteConfirmation.Begin(_title);
+            using var flow = WriteConfirmation.Begin(_title, confirmed: true);
             FollowTasks();
             _created = await _finish();
         }

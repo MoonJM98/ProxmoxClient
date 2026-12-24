@@ -113,7 +113,7 @@ internal static partial class BackupJobEditor
                 VisibleWhen = HasGuestElsewhere },
             Guests("vmid", "DcBackup_Guests", V("vmid").Split(',', StringSplitOptions.RemoveEmptyEntries).Union(added)),
             Guests("exclude", "DcBackup_Exclude", [V("exclude")]),
-            new FormField { Key = "pool", LabelKey = "DcTab_Pools", Kind = FormFieldKind.Choice, Initial = V("pool"),
+            new FormField { Key = "pool", LabelKey = "Table_Pool", Kind = FormFieldKind.Choice, Initial = V("pool"),
                 Choices = pools, Required = true, VisibleWhen = values => values["selection"] == "pool" },
             new FormField { Key = "mode", LabelKey = "Table_Mode", Kind = FormFieldKind.Choice,
                 Choices = ClusterActions.BackupModes,

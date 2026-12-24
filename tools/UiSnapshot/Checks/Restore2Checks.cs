@@ -292,7 +292,7 @@ public static partial class Restore2Checks
 
         var allowed = await AtDatacenter("Sys.Audit,VM.Replicate");
         var refused = await AtDatacenter("Sys.Audit,Sys.Modify");
-        c.Check("데이터센터 탭", "복제 권한이 있어야 추가할 수 있고, 없으면 까닭", $"VM.Replicate {allowed} | Sys.Modify {refused}", allowed == "켜짐" && refused == why);
+        c.Check("데이터센터 탭", "복제 권한이 없으면 [추가]가 꺼지고 필요한 권한 이름", $"VM.Replicate {allowed} | Sys.Modify {refused}", allowed == "켜짐" && refused == why);
         await UsePrivilegesAsync(c, "0");
 
         async Task<string> AtDatacenter(string privileges)

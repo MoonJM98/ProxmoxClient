@@ -89,7 +89,7 @@ public static partial class DatacenterChecks
         OpenEditor(c, "sat 02:00");
         c.Shot("backup-edit-exclude");
         c.Check("백업 작업 — 일부만 빼고 모두", "빼는 게스트가 체크된 채 보이고 풀·대상 칸은 없음", Guests(c).Picked,
-            Guests(c).Picked == "9000" && HasText(c, "DcBackup_Exclude") && !HasText(c, "DcBackup_Guests") && !HasText(c, "DcTab_Pools"));
+            Guests(c).Picked == "9000" && HasText(c, "DcBackup_Exclude") && !HasText(c, "DcBackup_Guests") && !HasText(c, "Table_Pool"));
         AppServices.Dialogs.CloseSheet();
         c.Pump(300);
 

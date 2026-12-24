@@ -435,10 +435,10 @@ public static class FormChecks
         }
     }
 
-    /// <summary>좁은 휴대폰에서 글자를 키운 확인 창 — 단추가 창 밖으로 나가면 답할 수 없다.</summary>
+    /// <summary>좁은 휴대폰에서 글자를 키운 확인 창과 작업 시트 — 단추가 창 밖으로 나가면 답할 수 없고, 글자가 끊기면 켜기와 끄기가 같아 보인다.</summary>
     private static async Task NarrowAsync(CheckContext c)
     {
-        var width = c.Window.Width;
+        var (home, width) = (c.Nav.CurrentPage!, c.Window.Width);
         c.Window.Width = 360;
         var cut = new List<string>();
         var asked = Dialogs.ConfirmAsync(L.T("Cert_NewTitle"), "pve1", L.T("Cert_Trust"));
@@ -450,11 +450,41 @@ public static class FormChecks
         }
 
         c.Shot("ask-large-text");
-        TextScale.UserPercent = 100;
-        c.Window.Width = width;
         Dialogs.HandleBack();
         await c.Wait(asked);
         c.Check("좁은 화면의 확인 창", "글자를 키워도 두 단추가 다 보임", $"잘린 단추 [{string.Join(", ", cut)}]", cut.Count == 0);
+
+        cut.Clear();
+        await OpenAsync(c, 100, "backup");
+        LookAt("web-01 주간");
+        await HomeAsync(c, home);
+        await OpenDatacenterAsync(c, "DcTab_Users");
+        LookAt("root@pam");
+        await HomeAsync(c, home);
+        await OpenAsync(c, 100, "firewall");
+        Click(c, "DcFirewall_Log");
+        LookAt(null);
+        await HomeAsync(c, home);
+        TextScale.UserPercent = 100;
+        c.Window.Width = width;
+        c.Check("좁은 화면의 작업 시트와 로그", "글자를 키워도 단추의 이름이 다 보임", $"끊긴 글자 [{string.Join(", ", cut)}]", cut.Count == 0);
+
+        void LookAt(string? row)
+        {
+            TextScale.UserPercent = 100;
+            c.Pump(300);
+            if (row is not null) SelectRow(c, row);
+            foreach (var percent in new[] { 100, 130, 170 })
+            {
+                TextScale.UserPercent = percent;
+                c.Pump(300);
+                cut.AddRange(DisplayAudit.CutLabels(c.Window).Select(x => $"{x} {percent}%"));
+                c.Shot($"large-text-{percent}");
+            }
+
+            if (row is not null) Dialogs.HandleBack();
+            c.Pump(300);
+        }
     }
 
     private static DialogService Dialogs => AppServices.Dialogs;

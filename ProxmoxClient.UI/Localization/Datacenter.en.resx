@@ -633,7 +633,7 @@ Write it like '10.0.0.100 - 10.0.0.200'.</value>
   <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>Allow a later date when the secret is regenerated</value></data>
   <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>Privilege separation required</value></data>
   <data name="Dc2_LogRate" xml:space="preserve"><value>Allowed log entries</value></data>
-  <data name="Dc2_LogRateUnit" xml:space="preserve"><value>Per</value></data>
+  <data name="Dc2_LogRateUnit" xml:space="preserve"><value>Period</value></data>
   <data name="Dc2_LogBurst" xml:space="preserve"><value>Burst</value></data>
   <data name="Dc2_LogRateText" xml:space="preserve"><value>{0} {1}, up to {2} at once</value></data>
   <data name="Dc2_Per_second" xml:space="preserve"><value>per second</value></data>
@@ -647,9 +647,9 @@ Write it like '10.0.0.100 - 10.0.0.200'.</value>
   <data name="Dc2_MapPickDirHint" xml:space="preserve"><value>This adds a line for the node under 'Per-node mapping'. Type the path at the end of it.</value></data>
   <data name="Dc2_FabricPick" xml:space="preserve"><value>Choose an interface</value></data>
   <data name="Dc2_FabricPickHint" xml:space="preserve"><value>Your choice is added as a line below.</value></data>
-  <data name="Dc2_RoutePickMatch" xml:space="preserve"><value>Choose a condition</value></data>
-  <data name="Dc2_RoutePickSet" xml:space="preserve"><value>Choose a setting</value></data>
+  <data name="Dc2_RoutePickMatch" xml:space="preserve"><value>Choose a match condition</value></data>
+  <data name="Dc2_RoutePickSet" xml:space="preserve"><value>Choose what to set</value></data>
   <data name="Dc2_RoutePickHint" xml:space="preserve"><value>Your choice is added as a line below. Type the value at the end of it.</value></data>
-  <data name="Dc2_RouteTarget" xml:space="preserve"><value>Order to go to</value></data>
+  <data name="Dc2_RouteTarget" xml:space="preserve"><value>Go to order</value></data>
   <data name="Dc2_NoValue" xml:space="preserve"><value>Missing value: {0}</value></data>
 </root>

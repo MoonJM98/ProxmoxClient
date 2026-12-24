@@ -183,4 +183,10 @@
   <data name="HwEd_StorageUnread" xml:space="preserve">
     <value>저장소 '{0}'의 목록을 읽지 못했습니다: {1}</value>
   </data>
+  <data name="HwDisk_SizeNow" xml:space="preserve">
+    <value>지금 크기는 {0} GiB 입니다.</value>
+  </data>
+  <data name="HwDisk_SizeAfter" xml:space="preserve">
+    <value>지금 {0} GiB → 늘린 뒤 {1} GiB</value>
+  </data>
 </root>

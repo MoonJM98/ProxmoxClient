@@ -8,7 +8,7 @@ namespace ProxmoxClient.UI.Views.Create;
 /// <summary>
 ///     VM·CT 만들기 마법사의 진입점(클러스터 "관리" 목록)과 검증용 미리보기(tools/UiSnapshot, target "preview:create").
 ///     WPF 의 "만들기" 메뉴와 같은 순서(VM 10 · CT 20)·같은 문구 키를 쓴다.
-///     실제 만들기는 화면 안의 "만들기"가 보내며, 그 POST 는 평소 확인 절차(WriteConfirmation)를 거친다.
+///     실제 만들기는 화면의 마지막 단계(확인)에 있는 "만들기"가 보낸다.
 /// </summary>
 internal static class CreateModule
 {

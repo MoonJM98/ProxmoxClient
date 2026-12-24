@@ -53,6 +53,12 @@ public static class DisplayAudit
     public static IEnumerable<string> TooSmall(Window window) =>
         PlatformInfo.IsTouch ? Shown<TextBlock>(window).Where(t => t.FontSize < 12 && !string.IsNullOrEmpty(TextOf(t))).Select(t => $"{t.FontSize}px '{TextOf(t)}'") : [];
 
+    /// <summary>말줄임도 없이 끊긴 단추 글자.</summary>
+    public static IEnumerable<string> CutLabels(Window window) =>
+        Shown<Button>(window).SelectMany(b => b.GetVisualDescendants().OfType<TextBlock>())
+            .Where(t => t.IsEffectivelyVisible && t.TextLayout.TextLines.Any(line => !line.HasCollapsed && line.WidthIncludingTrailingWhitespace > t.Bounds.Width + 1))
+            .Select(t => $"'{TextOf(t)}' {t.TextLayout.WidthIncludingTrailingWhitespace - t.Bounds.Width:0}px");
+
     /// <summary>글자 크기 설정을 바꿔도 그대로인 글.</summary>
     public static IReadOnlyList<string> NotScaled(Window window, Action<int> pump)
     {

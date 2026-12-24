@@ -6853,7 +6853,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_DiskResize" xml:space="preserve">
-    <value>크기 조정</value>
+    <value>크기 늘리기</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Hw_DiskEnroll" xml:space="preserve">

@@ -57,9 +57,20 @@ public sealed class DialogFooter : Border
     /// <summary><paramref name="layer" /> 뒤의 화면에서 확인 줄이 차지한 높이(아래 끝부터). 없으면 0.</summary>
     internal static double HeightUnder(Visual layer)
     {
-        return Attached.Where(footer => footer.IsEffectivelyVisible && !layer.IsVisualAncestorOf(footer)) // 시트는 알림을 덮는다
-            .Select(footer => footer.TranslatePoint(default, layer)).OfType<Point>()
+        return Under(layer).Select(footer => footer.TranslatePoint(default, layer)).OfType<Point>()
             .Select(corner => layer.Bounds.Height - corner.Y).DefaultIfEmpty().Max();
+    }
+
+    /// <summary><paramref name="layer" /> 뒤의 화면에서 Enter 가 누르는 단추.</summary>
+    internal static Button? DefaultUnder(Visual layer)
+    {
+        return Under(layer).OfType<DialogFooter>().Select(footer => footer.Primary).FirstOrDefault(button => button is { IsDefault: true });
+    }
+
+    /// <summary>시트는 알림을 덮으므로 그 안의 것은 뺀다.</summary>
+    private static IEnumerable<Control> Under(Visual layer)
+    {
+        return Attached.Where(footer => footer.IsEffectivelyVisible && !layer.IsVisualAncestorOf(footer));
     }
 
     /// <summary>확인 단추의 크기 — 입력 시트와 함께 쓴다. 손가락 화면의 높이(48 이상)는 테마가 정한다.</summary>

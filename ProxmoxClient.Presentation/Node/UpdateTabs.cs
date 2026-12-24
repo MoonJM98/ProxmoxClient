@@ -170,8 +170,11 @@ internal static class UpdateTabs
             new TableAction
             {
                 LabelKey = "NodeUpdates_RefreshRepo", IconKey = "IconDownload",
-                Run = async (_, _) => await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node),
-                    "NodeUpdates_Refreshed")
+                Run = async (_, _) =>
+                {
+                    using var flow = AppUi.BeginWrite(UiText.T("NodeUpdates_RefreshRepo"), confirmed: true); // 목록만 새로 받는다 — 묻지 않는다
+                    return await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node), "NodeUpdates_Refreshed");
+                }
             }.NeedingModify(canEdit),
             // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
             AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => permissions.Missing("Sys.Console") },

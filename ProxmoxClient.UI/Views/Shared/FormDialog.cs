@@ -176,10 +176,9 @@ public sealed class FormDialog : FormSheet
         CanSend = !_inputs.Exists(i => i.IsNeeded && i.Field.IsBlocking);
         if (_submits.Count > 0) return;
 
-        // 이름을 적어 확인하는 일은 되돌릴 수 없다 — 단추에 하는 일을 적고 붉게
-        var confirm = _inputs.Find(i => i.IsNeeded && i.Field.IsConfirmation)?.Field;
-        Submit.Content = L.T(confirm?.SubmitKey ?? "Common_Ok");
-        Submit.Classes.Set("destructive", confirm is not null);
+        var named = _inputs.Find(i => i.IsNeeded && i.Field.SubmitKey is not null)?.Field;
+        Submit.Content = L.T(named?.SubmitKey ?? "Common_Ok");
+        Submit.Classes.Set("destructive", named is { IsConfirmation: true }); // 이름을 적어 확인하는 일은 되돌릴 수 없다
     }
 
     private void Reveal(FormInput input)

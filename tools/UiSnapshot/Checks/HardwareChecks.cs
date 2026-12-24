@@ -1082,12 +1082,13 @@ public static class HardwareChecks
         PickRow(c, L.T("Hw_Disk", "scsi0"));
         RunRow(c, "Hw_DiskResize", "Hw_DiskMenu");
         WaitForm(c);
+        var size = TextBlocks(c).Any(t => t.Text?.StartsWith(L.T("HwDisk_SizeNow", 32)) == true);
         Type(c, Field(c, "HwDisk_SizeIncrement"), "8");
-        ClearRequests(c);
-        SaveSheet(c);
+        c.Shot("disk-resize");
+        var (asked, grown) = SaveAndRead(c);
         c.WaitFor(() => HasText(c, "Hw_TaskDone"));
-        c.Check("늘리기", "읽은 뒤 그 자리의 디스크가 바뀌었으면 서버가 거절하도록 digest 와 함께", Text(Requests(c).Single()),
-            Requests(c).Single() is var grown && grown["disk"] == "scsi0" && grown["size"] == "+8G" && grown.GetValueOrDefault("digest") == "abc");
+        c.Check("늘리기", "지금 크기와 늘린 뒤 크기를 보이고, 그 자리의 디스크가 바뀌었으면 서버가 거절하도록 digest 와 함께", $"{asked} · {Text(grown)}",
+            size && asked.EndsWith(L.T("HwDisk_SizeAfter", 32, 40)) && grown["disk"] == "scsi0" && grown["size"] == "+8G" && grown.GetValueOrDefault("digest") == "abc");
 
         await BackAsync(c);
         await c.Wait(FeatureRegistry.ClusterFeatures.First(f => f.Id == "create-vm").Run(c.Session));

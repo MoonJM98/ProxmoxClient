@@ -483,8 +483,7 @@ public static class PhoneChecks
         c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
         c.Pump(300);
         c.Shot("detail-migrate");
-        Tap(c, Find(c, L.T("Common_Ok"))!);
-        Answer(c);
+        Tap(c, Screen.SubmitButton());
         c.WaitFor(() => db.RunningTask is not null);
         c.WaitFor(() => db is { Node: "pve2", RunningTask: null }, 5000);
         c.Pump(800);
@@ -511,8 +510,7 @@ public static class PhoneChecks
         detail.PropertyChanged += (_, _) => { if (detail.ErrorMessage is { } error && !errors.Contains(error)) errors.Add(error); };
         AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<TextBox>().Last().Text = "win11-test";
         c.Pump(100);
-        Tap(c, Find(c, L.T("Common_Ok"))!);
-        Answer(c);
+        Tap(c, Screen.SubmitButton());
         c.WaitFor(() => c.Cluster.Guests.All(g => g.VmId != 102));
         c.Pump(500);
         c.Shot("list-after-delete");

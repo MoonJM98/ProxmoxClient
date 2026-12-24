@@ -24,7 +24,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     private readonly Grid _layout;
     private readonly StackPanel _list = new();
     private readonly StackPanel _scrolled;
-    private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0), [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private TopLevel? _screen;
 
     public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
@@ -142,7 +142,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     {
         var button = new Button
         {
-            Content = action.Label, HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = action.Label, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 48, Padding = new Thickness(14, 8)
         };
         if (action.Primary) button.Classes.Add("accent");

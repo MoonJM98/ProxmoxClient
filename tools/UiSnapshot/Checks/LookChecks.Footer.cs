@@ -163,6 +163,22 @@ public static partial class LookChecks
 
         c.Check("설정의 Esc·Enter", "Esc 는 저장하지 않고, Enter 는 저장하고 닫음", string.Join(" · ", seen), seen is ["Escape 닫힘 1초", "Enter 닫힘 9초"]);
 
+        // 고르는 칸에 있어도 Enter 는 주 단추 — 목록은 스페이스로 편다
+        await PushAsync(c, new BackupTab(c.Session.Api, Guest(c, 100), () => _ = AppServices.Navigator.PopAsync()));
+        c.WaitFor(() => Combo(c, "BackupWindow_03").Items.Count > 0);
+        c.Pump(400);
+        ClearRequests(c);
+        var storages = Combo(c, "BackupWindow_03");
+        storages.Focus();
+        Press(PhysicalKey.Space);
+        var spread = storages.IsDropDownOpen;
+        Press(PhysicalKey.Escape);
+        Press(PhysicalKey.Enter);
+        c.WaitFor(() => Requests(c).Count > 0);
+        c.Check("고르는 칸의 스페이스·Enter", "스페이스는 목록을 펴고, Enter 는 백업을 시작", $"펼침 {spread} · {Text(Requests(c).Single())}",
+            spread && Requests(c).Single()["path"].EndsWith("/vzdump"));
+        await HomeAsync(c, home);
+
         // SFTP 탭은 설정의 확인 줄을 감춘다
         await PushAsync(c, new AppSettingsPage(new AppSettings()));
         c.Pump(400);

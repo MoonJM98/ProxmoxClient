@@ -183,4 +183,10 @@
   <data name="HwEd_StorageUnread" xml:space="preserve">
     <value>Could not read the files on storage '{0}': {1}</value>
   </data>
+  <data name="HwDisk_SizeNow" xml:space="preserve">
+    <value>The current size is {0} GiB.</value>
+  </data>
+  <data name="HwDisk_SizeAfter" xml:space="preserve">
+    <value>{0} GiB now → {1} GiB after</value>
+  </data>
 </root>

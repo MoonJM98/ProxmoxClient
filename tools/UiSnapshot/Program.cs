@@ -43,6 +43,7 @@ AppBuilder.Configure<App>().UseSkia()
 
 
 var failures = 0;
+var checks = 0;
 Dispatcher.UIThread.UnhandledException += (_, e) =>
 {
     failures++;
@@ -483,6 +484,11 @@ if (target.StartsWith("check:", StringComparison.Ordinal))
             Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
             Cluster = cluster, Desktop = desktop, Port = port, Save = Shot, Check = Check0, Pump = Pump, Wait = Wait
         }])!;
+        if (checks == 0)
+        {
+            failures++;
+            Console.WriteLine($"FAIL {target}: 돌린 것이 없음 — ONLY 의 묶음 이름을 볼 것");
+        }
     }
 }
 
@@ -1610,6 +1616,7 @@ async Task RealPveCheck()
 void Check0(string name, string expect, string got, bool pass)
 {
     Console.WriteLine($"| {name} | {expect} | {got} | {(pass ? "통과" : "실패")} |");
+    checks++;
     if (!pass) failures++;
 }
 

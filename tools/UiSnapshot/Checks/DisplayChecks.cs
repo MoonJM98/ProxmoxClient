@@ -198,6 +198,7 @@ public static class DisplayChecks
                 .Select(t => $"{screen} '{t.Text}' 잘림"));
             bad.AddRange(Visible<CheckBox>(c).SelectMany(box => box.GetVisualDescendants().OfType<TextBlock>()).Where(t => t.TextLayout.TextLines.Count > 1)
                 .Select(t => $"{screen} '{t.Text}' {t.TextLayout.TextLines.Count}줄"));
+            bad.AddRange(DisplayAudit.CutLabels(c.Window).Select(x => $"{screen} {x} 끊김"));
         }
 
         foreach (var percent in PlatformInfo.IsTouch ? new[] { 100, 130 } : [150])
@@ -224,6 +225,10 @@ public static class DisplayChecks
             c.Shot($"display-small-{percent}-files");
             var address = Visible<Border>(c).First(b => ToolTip.GetTip(b) as string == L.T("GuestFiles_BreadcrumbHint")).Bounds.Width;
             if (address < 170) bad.Add($"{percent}% 파일의 주소 칸 {address:0}px");
+            await HomeAsync(c, home);
+            await OpenAsync(c, 200, "options");
+            Look($"{percent}% CT 관리 창");
+            c.Shot($"display-small-{percent}-guest");
             await HomeAsync(c, home);
         }
 

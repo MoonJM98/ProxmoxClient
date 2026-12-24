@@ -22,7 +22,7 @@ internal static partial class RealmSyncJobs
         new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary },
         new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
             MobileText = CardText.NextRun },
-        new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 80 },
+        new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 110, Format = ScopeName },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
@@ -40,6 +40,11 @@ internal static partial class RealmSyncJobs
         ("none", "DcRealmJob_VanishedNone"), ("acl", "DcRealms_VanishedAcl"), ("entry", "DcRealms_VanishedEntry"),
         ("properties", "DcRealms_VanishedProps")
     ];
+
+    private static string ScopeName(string scope)
+    {
+        return Scopes.FirstOrDefault(s => s.Item1 == scope) is { Item2: { } label } ? UiText.T(label) : scope;
+    }
 
     /// <summary>인증 영역 화면 — 영역 목록과 동기화 작업(8.0+, 낮은 서버엔 탭이 없다)을 하위 탭으로 나눈다.</summary>
     public static SubTabsSpec View(ProxmoxApiClient api, PermissionsInfo permissions)
