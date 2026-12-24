@@ -257,7 +257,7 @@ internal sealed class VmWizard(ServerSession session, string? preferredNode)
     {
         page.Number("HwEd_Sockets", () => _d.Sockets, v => _d.Sockets = v);
         page.Number("HwEd_Cores", () => _d.Cores, v => _d.Cores = v,
-            _data.HostCpus > 0 ? Loc.T("HostLimit_Cores", _data.HostCpus, 1) : null, check: ValidateCpu);
+            _data.HostCpus > 0 ? Loc.T("HostLimit_Cores", _data.HostCpus, _data.HostSockets) : null, check: ValidateCpu);
         page.Live(() => int.TryParse(_d.Sockets, out var sockets) && int.TryParse(_d.Cores, out var cores) ? Loc.T("Gs_TotalCores", (long)sockets * cores) : null);
         page.Choice("HwEd_CpuType", [("", Loc.T("HwEd_CpuDefault", VmDraft.DefaultCpuType)), .. _data.CpuModels],
             () => _d.CpuType, v => _d.CpuType = v);

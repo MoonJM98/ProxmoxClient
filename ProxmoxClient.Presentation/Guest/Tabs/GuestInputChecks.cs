@@ -37,6 +37,12 @@ public static partial class GuestInputChecks
         return cores.Length == 0 || int.TryParse(cores, out var value) && value is >= 1 and <= 8192;
     }
 
+    /// <summary>서버 설정에 적히는 이름(pve-configid) — 글자로 시작, 글자·숫자·_·- 만, 2자 이상.</summary>
+    public static bool IsConfigId(string name)
+    {
+        return ConfigId().IsMatch(name);
+    }
+
     /// <summary>스냅숏 이름 — 글자로 시작, 글자·숫자·_·- 만, 2~40자.</summary>
     public static bool IsSnapshotName(string name)
     {

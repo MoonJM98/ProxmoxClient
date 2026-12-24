@@ -13,13 +13,16 @@ internal static class DiskChoices
         return disks.Select(disk => (Value(disk, "devpath"), Label(disk))).ToList();
     }
 
-    /// <summary>"/dev/sdb · 3.64 TiB · WDC WD40EFRX · S/N WD-WCC7K0000001" — 모르는 값은 뺀다.</summary>
+    public static bool IsPartition(Row disk) => Value(disk, "parent").Length > 0;
+
+    /// <summary>"/dev/sdb · 3.64 TiB · WDC WD40EFRX · S/N WD-WCC7K0000001", "/dev/sda4 · 100 GiB · 파티션" — 모르는 값은 뺀다.</summary>
     public static string Label(Row disk)
     {
         var serial = Known(disk, "serial");
         return string.Join(" · ", new[]
         {
-            Value(disk, "devpath"), TableFormats.Bytes(Value(disk, "size")), Known(disk, "model"), serial.Length > 0 ? "S/N " + serial : ""
+            Value(disk, "devpath"), TableFormats.Bytes(Value(disk, "size")), Known(disk, "model"), serial.Length > 0 ? "S/N " + serial : "",
+            IsPartition(disk) ? UiText.T("Nd_Partition") : ""
         }.Where(part => part.Length > 0));
     }
 
@@ -33,22 +36,36 @@ internal static class DiskChoices
         }.Where(line => line.Item2.Length > 0).Select(line => $"{UiText.T(line.Item1)}: {line.Item2}"));
     }
 
-    /// <summary>쓰는 곳 — "LVM · osd.3". 아무도 쓰지 않으면 "사용 안 함".</summary>
+    /// <summary>쓰는 곳 — "LVM · osd.3", "ext4 · 마운트됨", "파티션 (EFI, LVM)". 아무도 쓰지 않으면 "사용 안 함".</summary>
     public static string Usage(Row disk)
     {
-        var usage = Value(disk, "used") switch
-        {
-            "" => UiText.T("Nh_DiskUnused"),
-            "partitions" => UiText.T("Nh_DiskPartitions"),
-            "mounted" => UiText.T("Nh_DiskMounted"),
-            var used => used
-        };
-        return int.TryParse(Value(disk, "osdid"), out var osd) && osd >= 0 ? $"{usage} · osd.{osd}" : usage; // 없으면 -1
+        var used = Value(disk, "used");
+        var osds = Value(disk, "osdid-list") is { Length: > 0 } several ? several : Value(disk, "osdid"); // 없으면 -1
+        IEnumerable<string> parts =
+        [
+            used switch
+            {
+                "" => UiText.T("Nh_DiskUnused"),
+                "partitions" when Value(disk, "_partitions") is { Length: > 0 } uses => $"{UiText.T("Nh_DiskPartitions")} ({uses})",
+                "partitions" => UiText.T("Nh_DiskPartitions"),
+                "mounted" => UiText.T("Nh_DiskMounted"),
+                _ => used
+            },
+            used != "mounted" && Value(disk, "mounted") == "1" ? UiText.T("Nh_DiskMounted") : "",
+            ..osds.Split(", ").Where(osd => osd is not ("" or "-1")).Select(osd => $"osd.{osd}"),
+            ..new[] { "db", "wal" }.Where(kind => Value(disk, kind) is not ("" or "0")).Select(kind => kind.ToUpperInvariant()) // OSD 의 DB·WAL 이 있다
+        ];
+        return string.Join(" · ", parts.Where(part => part.Length > 0));
     }
 
     public static string TypeName(string type)
     {
-        return type == "nvme" ? "NVMe" : type.ToUpperInvariant();
+        return type switch
+        {
+            "nvme" => "NVMe",
+            "partition" => UiText.T("Nd_Partition"),
+            _ => type.ToUpperInvariant()
+        };
     }
 
     /// <summary>고른 디스크(쉼표로 이은 경로)의 크기가 서로 다른가.</summary>

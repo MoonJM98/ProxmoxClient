@@ -1,8 +1,11 @@
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Node;
@@ -56,6 +59,11 @@ internal sealed class AvaloniaAppUi : IAppUi
     public string? ShowDiff(object? owner, string title, string diff)
     {
         return TextViewWindow.ShowDiff(title, diff);
+    }
+
+    public Task CopyAsync(object? owner, string title, string text)
+    {
+        return ClipboardHelper.SetTextAsync(text);
     }
 
     public Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
@@ -117,12 +125,15 @@ public static class ViewSpecs
 
     public static TableTab Build(TableSpec spec)
     {
-        return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
+        var tab = new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
             spec.Open is { } open ? (row, owner) => open(row, owner) : null,
             spec.IsLive ? TimeSpan.FromSeconds(10) : null)
         {
-            OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder, RowFilters = spec.RowFilters, Hidden = spec.Hidden
+            OpenableIf = spec.CanOpen, Banner = spec.Banner, Reorder = spec.Reorder, RowFilters = spec.RowFilters, Hidden = spec.Hidden,
+            Nested = spec.Nested
         };
+        if (spec.TapOpens) tab.TapOpens = true;
+        return tab;
     }
 
     public static Control Build(ViewSpec spec)
@@ -132,9 +143,11 @@ public static class ViewSpecs
             TableSpec t => Build(t),
             CephStatusSpec c => new Datacenter.CephStatusTab(c),
             CardsSpec c => new CardsView(c),
-            TextSpec { LogName: { } name } t => new LogTab(async () => (await t.Load()).Text.Split('\n'), t.HintKey, name),
+            ZfsPoolSpec z => new ZfsPoolView(z),
+            TextSpec { LogName: { } name } t => new LogTab(async () => (await t.Load()).Text.Split('\n'), t.HintKey, name, !t.FromTop),
             TextSpec { TopAligned: true } t => NodeUi.TopAligned(new TextEditTab(t.Load, t.Save, t.HintKey, t.TitleKey)),
             TextSpec t => new TextEditTab(t.Load, t.Save, t.HintKey, t.TitleKey),
+            StackedSpec s => Stacked(s),
             SubTabsSpec s => new SubTabsView(s.Tabs.Select(t => new SubTab(t.LabelKey, () => Build(t.Create()),
                 t.Requires)).ToList()),
             OptionsSpec o => new Guest.Tabs.OptionsTab(o.Options, o.Load, o.Save, o.Target),
@@ -142,6 +155,32 @@ public static class ViewSpecs
             NativeView n => (Control)n.Create(),
             _ => throw new ArgumentOutOfRangeException(nameof(spec), spec.GetType().Name, null)
         };
+    }
+
+    /// <summary>한 표에서 한 작업이 다른 표도 바꾸므로 함께 새로 읽는다.</summary>
+    private static Control Stacked(StackedSpec spec)
+    {
+        var parts = spec.Tabs.Select(tab => (tab.LabelKey, View: Build(tab.Create()))).ToList();
+        var tables = parts.Select(part => part.View).OfType<TableTab>().ToList();
+        foreach (var table in tables)
+            table.Changed += () =>
+            {
+                foreach (var other in tables.Where(other => other != table)) _ = other.RefreshAsync();
+            };
+        if (!PlatformInfo.IsDesktop) return new SubTabsView(parts.Select(part => (part.LabelKey, (Func<Control>)(() => part.View))).ToList());
+
+        var grid = new Grid();
+        foreach (var (labelKey, view) in parts)
+        {
+            var title = new TextBlock
+            {
+                Text = L.T(labelKey), Classes = { "FormSection" }, Margin = new Thickness(20, 16, 20, 0), [DockPanel.DockProperty] = Dock.Top
+            };
+            grid.Children.Add(new DockPanel { [Grid.RowProperty] = grid.RowDefinitions.Count, Children = { title, view } });
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        }
+
+        return grid;
     }
 
     private static ContentControl Deferred(DeferredSpec spec)

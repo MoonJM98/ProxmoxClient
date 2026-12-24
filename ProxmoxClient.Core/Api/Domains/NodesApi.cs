@@ -359,6 +359,38 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
                                 + $"&version={Uri.EscapeDataString(version)}", ct);
     }
 
+    /// <summary>대기 중인 업데이트 모두의 변경 기록 — 원본 패키지마다 packages·entries. 처음에는 받아 오느라 오래 걸린다.</summary>
+    [PveApi("GET", "/nodes/{node}/apt/update-changelogs", Since = "9.3")]
+    public Task<IReadOnlyList<Row>> UpdateChangelogsAsync(string node, CancellationToken ct = default)
+    {
+        return Api.GetTableAsync($"{N(node)}/apt/update-changelogs", LongRequestTimeout, ct);
+    }
+
+    /// <summary>apt 를 실행한 기록 — 새것부터. 바뀐 패키지는 packages 에 있다.</summary>
+    [PveApi("GET", "/nodes/{node}/apt/history", Since = "9.3")]
+    public Task<IReadOnlyList<Row>> AptHistoryAsync(string node, int limit, CancellationToken ct = default)
+    {
+        return Api.GetTableAsync($"{N(node)}/apt/history?limit={limit}", ct);
+    }
+
+    /// <param name="run"><see cref="AptHistoryAsync" /> 의 한 줄.</param>
+    [PveApi("GET", "/nodes/{node}/apt/transaction-changelogs", Since = "9.3")]
+    public Task<IReadOnlyList<Row>> AptRunChangelogsAsync(string node, Row run, CancellationToken ct = default)
+    {
+        return Api.GetTableAsync($"{N(node)}/apt/transaction-changelogs{RunQuery(run)}", LongRequestTimeout, ct);
+    }
+
+    /// <summary>그때 화면에 나온 글.</summary>
+    /// <param name="run"><see cref="AptHistoryAsync" /> 의 한 줄.</param>
+    [PveApi("GET", "/nodes/{node}/apt/termlog", Since = "9.3")]
+    public Task<string> AptRunOutputAsync(string node, Row run, CancellationToken ct = default)
+    {
+        return Api.GetTextAsync($"{N(node)}/apt/termlog{RunQuery(run)}", ct);
+    }
+
+    /// <summary>같은 초에 시작한 것이 여럿이면 순번으로 가린다.</summary>
+    private static string RunQuery(Row run) => $"?start-time={run["start-time"]}&start-index={run.GetValueOrDefault("start-index", "0")}";
+
     /// <summary>저장소 줄 켜기·끄기 — path·index·enabled·digest.</summary>
     [PveApi("POST", "/nodes/{node}/apt/repositories")]
     public Task<string> ChangeRepositoryAsync(string node, IReadOnlyDictionary<string, string> form,

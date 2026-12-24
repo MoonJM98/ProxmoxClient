@@ -2642,9 +2642,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcAcme_Directory" xml:space="preserve">
     <value>Certificate authority</value>
   </data>
-  <data name="DcAcme_TosTitle" xml:space="preserve">
-    <value>Terms of service: {0}</value>
-  </data>
   <data name="DcAcme_AcceptTos" xml:space="preserve">
     <value>I accept the terms of service at the address above</value>
   </data>

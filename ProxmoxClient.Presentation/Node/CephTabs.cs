@@ -23,7 +23,7 @@ internal static class CephTabs
                 return (string.Join('\n', lines.Select(l => Value(l, "t"))), string.Empty);
             }, null, "CephTab_LogHint") { LogName = $"ceph-{node}" }),
             new("CephTab_Managers", () => CephManage.Service(api, node, "mgr", "CephTab_ManagersHint", canEdit)),
-            new("CephTab_CephFs", () => CephManage.FileSystems(api, node, canEdit)),
+            new("CephTab_CephFs", () => CephManage.CephFs(api, node, canEdit)),
             new("CephFlags_Tab", () => CephExtras.Flags(api, node, canEdit)),
             CephMaintenance.MutesTab(api, canEdit),
             new("CephTab_Config", () => new TextSpec(async () => (await Guard(() => api.Ceph.ConfigTextAsync(node)),

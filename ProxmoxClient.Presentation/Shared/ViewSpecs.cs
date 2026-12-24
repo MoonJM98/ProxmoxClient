@@ -34,6 +34,15 @@ public sealed class TableSpec(
     /// <summary>열 수 있는 행인지(없으면 모두) — 못 여는 행은 휴대폰에서 상세 시트가 뜬다. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? CanOpen { get; init; }
 
+    /// <summary>휴대폰에서 카드를 누르면 상세 시트 대신 바로 연다(시트는 길게 눌러). WPF 는 보지 않는다.</summary>
+    public bool TapOpens { get; init; }
+
+    /// <summary>
+    ///     다른 행에 딸린 행이 있는 표(디스크와 파티션) — 정렬해도 딸린 행은 제 행 바로 아래에 붙어 다닌다.
+    ///     행의 이름이 든 필드와, 딸린 행이 그 이름을 적은 필드. WPF 는 보지 않는다.
+    /// </summary>
+    public (string NameKey, string ParentKey)? Nested { get; init; }
+
     /// <summary>상태를 지켜보는 표 — 보이는 동안 저절로 새로 읽는다. WPF 는 보지 않는다.</summary>
     public bool IsLive { get; init; }
 
@@ -88,6 +97,9 @@ public class TextSpec(
     ///     WPF 는 보지 않는다.
     /// </summary>
     public string? LogName { get; init; }
+
+    /// <summary>위에서부터 읽는 긴 글(변경 기록 등) — 로그 화면을 맨 위부터 보인다. WPF 는 보지 않는다.</summary>
+    public bool FromTop { get; init; }
 }
 
 /// <summary>Ceph 상태(ceph status JSON) — Avalonia 는 상태·경고·용량으로 풀어 보이고, WPF 는 글 그대로 보인다.</summary>
@@ -116,6 +128,9 @@ public sealed class CardsSpec(Func<Task<IReadOnlyList<InfoCard>>> loadCards)
 /// <summary>카드 하나 — 제목과 (이름의 리소스 키, 값)들. 값이 빈 줄은 보이지 않는다.</summary>
 public sealed record InfoCard(string TitleKey, IReadOnlyList<(string LabelKey, string Value)> Lines)
 {
+    /// <summary>누르면 브라우저로 여는 줄(이름의 키) — 약관·웹사이트처럼 사람이 읽는 주소만. WPF 는 보지 않는다.</summary>
+    public IReadOnlyList<string> Links { get; init; } = [];
+
     internal static string Text(IReadOnlyList<InfoCard> cards)
     {
         return string.Join("\n\n", cards.Select(card => string.Join('\n', card.Lines.Where(line => line.Value.Length > 0)
@@ -131,7 +146,7 @@ public sealed record NavTabSpec(string Id, string LabelKey, string IconKey, Func
 public sealed record SubTabSpec(string LabelKey, Func<ViewSpec> Create, ApiFeature? Requires = null);
 
 /// <summary>하위 탭 묶음 — 앱의 SubTabsView 생성자와 같다.</summary>
-public sealed class SubTabsSpec : ViewSpec
+public class SubTabsSpec : ViewSpec
 {
     public SubTabsSpec(IReadOnlyList<SubTabSpec> tabs)
     {
@@ -145,6 +160,9 @@ public sealed class SubTabsSpec : ViewSpec
 
     public IReadOnlyList<SubTabSpec> Tabs { get; }
 }
+
+/// <summary>함께 보는 화면들 — PC 는 위아래로 나란히, 휴대폰(과 WPF)은 하위 탭으로.</summary>
+public sealed class StackedSpec(IReadOnlyList<(string LabelKey, Func<ViewSpec> Create)> parts) : SubTabsSpec(parts);
 
 /// <summary>
 ///     옵션 목록(이름 · 값, 한 줄을 눌러 고친다) — 앱의 OptionsTab 생성자(지금 값만 읽는 쪽)와 같다.

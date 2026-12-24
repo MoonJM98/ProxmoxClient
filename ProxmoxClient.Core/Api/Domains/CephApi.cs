@@ -47,13 +47,13 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync($"{C(node)}/{Service(kind)}", ct);
     }
 
-    /// <summary>이 노드에 서비스를 만든다(작업 UPID) — 이름은 노드 이름.</summary>
+    /// <summary>이 노드에 서비스를 만든다(작업 UPID) — 이름을 정하지 않으면 노드 이름.</summary>
     [PveApi("POST", "/nodes/{node}/ceph/mon/{monid}")]
     [PveApi("POST", "/nodes/{node}/ceph/mgr/{id}")]
     [PveApi("POST", "/nodes/{node}/ceph/mds/{name}")]
-    public Task<string> CreateServiceAsync(string node, string kind, CancellationToken ct = default)
+    public Task<string> CreateServiceAsync(string node, string kind, string? name = null, CancellationToken ct = default)
     {
-        return Api.PostActionAsync($"{C(node)}/{Service(kind)}/{Seg(node)}", null, ct);
+        return Api.PostActionAsync($"{C(node)}/{Service(kind)}/{Seg(name ?? node)}", null, ct);
     }
 
     /// <param name="host">서비스가 도는 노드 — 그 노드에 요청해야 서비스까지 정리된다.</param>

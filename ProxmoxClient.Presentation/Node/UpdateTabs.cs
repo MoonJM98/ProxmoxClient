@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -20,12 +21,11 @@ internal static class UpdateTabs
         {
             Key = "OldVersion", HeaderKey = "Table_CurrentVersion", Width = 140, Mobile = MobileColumn.Summary,
             // 새로 딸려 오는 패키지(새 커널 등)는 지금 버전이 없다
-            MobileText = row => Value(row, "OldVersion") is { Length: > 0 } old
-                ? $"{old} → {Value(row, "Version")}"
-                : UiText.T("Nh_NewPackage", Value(row, "Version"))
+            MobileText = Versions
         },
         new() { Key = "Version", HeaderKey = "Table_NewVersion", Width = 140 },
-        new() { Key = "Title", HeaderKey = "Table_Description", Width = 0 }
+        new() { Key = "Title", HeaderKey = "Table_Description", Width = 0 },
+        new() { Key = "Origin", HeaderKey = "DcNotify_Origin", Width = 90, Mobile = MobileColumn.Detail }
     ];
 
     private static readonly IReadOnlyList<TableColumn> RepositoryColumns =
@@ -55,11 +55,16 @@ internal static class UpdateTabs
     /// <param name="openRepositories">저장소 하위 탭으로 옮긴다.</param>
     public static SubTabsSpec Create(ProxmoxApiClient api, string node, PermissionsInfo permissions, Action? openRepositories = null)
     {
-        var tabs = new List<(string, Func<ViewSpec>)>();
+        var tabs = new List<SubTabSpec>();
         if (permissions.CanSysModify || !api.Nodes.UpdatesNeedModify)
-            tabs.Add(("NodeTab_Updates", () => Updates(api, node, permissions, openRepositories)));
+            tabs.Add(new SubTabSpec("NodeTab_Updates", () => Updates(api, node, permissions, openRepositories)));
         if (permissions.CanSysAudit)
-            tabs.Add((RepositoriesKey, () => Repositories(api, node, permissions.CanSysModify)));
+        {
+            tabs.Add(new SubTabSpec(RepositoriesKey, () => Repositories(api, node, permissions.CanSysModify)));
+            tabs.Add(new SubTabSpec("Nd_AptHistory", () => AptHistory.Tab(api, node, permissions.CanSyslog),
+                api.Nodes.Feature(nameof(NodesApi.AptHistoryAsync))));
+        }
+
         return new SubTabsSpec(tabs);
     }
 
@@ -74,8 +79,9 @@ internal static class UpdateTabs
                 return Task.FromResult<string?>(null);
             }
         };
-        return new TableSpec(() => api.Nodes.ListUpdatesAsync(node), UpdateColumns,
-            permissions.CanSysModify ? "NodeUpdates_Hint" : "Nh_UpdatesReadOnly", UpdateActions(api, node, permissions))
+        IReadOnlyList<Row> updates = [];
+        return new TableSpec(async () => updates = await api.Nodes.ListUpdatesAsync(node), UpdateColumns,
+            permissions.CanSysModify ? "NodeUpdates_Hint" : "Nh_UpdatesReadOnly", UpdateActions(api, node, permissions, () => updates))
         {
             Banner = async () => (await AptStatus.ReadAsync(api, node)).Banner(withAdvice: false, show)
         };
@@ -143,7 +149,15 @@ internal static class UpdateTabs
         }).ToList();
     }
 
-    private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions)
+    /// <summary>"9.0.10 → 9.0.11" — 처음 설치되는 것은 새 버전만.</summary>
+    private static string Versions(Row update)
+    {
+        return Value(update, "OldVersion") is { Length: > 0 } old
+            ? $"{old} → {Value(update, "Version")}"
+            : UiText.T("Nh_NewPackage", Value(update, "Version"));
+    }
+
+    private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions, Func<IReadOnlyList<Row>> updates)
     {
         var actions = new List<TableAction>();
         if (permissions.CanSysModify)
@@ -154,6 +168,13 @@ internal static class UpdateTabs
                 Run = async (_, _) => await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node),
                     "NodeUpdates_Refreshed")
             });
+        }
+
+        // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
+        if (permissions.CanSysConsole) actions.Add(AppParts.Current.AptUpgrade(api, node));
+
+        if (permissions.CanSysModify)
+        {
             actions.Add(new TableAction
             {
                 LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
@@ -164,17 +185,21 @@ internal static class UpdateTabs
                     return AppUi.ShowText(owner, UiText.T("NodeApt_ChangelogTitle", package), text);
                 }
             });
+            actions.Add(new TableAction
+            {
+                LabelKey = "Nd_AllChangelogs", IconKey = "IconList", Enabled = () => updates().Count > 0,
+                Requires = api.Nodes.Feature(nameof(NodesApi.UpdateChangelogsAsync)),
+                Run = (_, owner) => Task.FromResult(AptHistory.ShowPending(api, node, owner))
+            });
         }
 
+        actions.Add(AptHistory.CopyList(updates, update => $"{update["Package"]} {Versions(update)}"));
         actions.Add(new TableAction
         {
             LabelKey = "NodeApt_Versions", IconKey = "IconBox",
             Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("NodeApt_VersionsTitle", node),
                 new TableSpec(() => PackagesAsync(api, node), PackageVersionColumns, "NodeApt_VersionsHint")))
         });
-
-        // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
-        if (permissions.CanSysConsole) actions.Add(AppParts.Current.AptUpgrade(api, node));
 
         return actions;
     }

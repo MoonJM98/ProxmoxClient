@@ -19,9 +19,9 @@ internal static class CephExtras
     ///     Ceph 데몬 시작·중지·재시작 — 고른 행의 데몬(mon.이름·mgr.이름·osd.번호)을 그 데몬이 있는 노드에 요청한다.
     ///     중지는 안전한지 먼저 알아보고 한 번만 묻는다.
     /// </summary>
-    /// <param name="isUp">돌고 있는가 — 주면 상태에 맞는 단추만 켠다.</param>
+    /// <param name="isUp">돌고 있는가(모르면 null) — 상태에 맞는 단추만 켠다.</param>
     public static IReadOnlyList<TableAction> DaemonControls(ProxmoxApiClient api, string node,
-        Func<IReadOnlyDictionary<string, string>, string> serviceOf, Func<IReadOnlyDictionary<string, string>, bool>? isUp = null)
+        Func<IReadOnlyDictionary<string, string>, string> serviceOf, Func<IReadOnlyDictionary<string, string>, bool?> isUp)
     {
         string Question(IReadOnlyDictionary<string, string> row, string labelKey) =>
             UiText.T("CephDaemon_Confirm", UiText.T(labelKey), serviceOf(row));
@@ -29,7 +29,7 @@ internal static class CephExtras
         TableAction Control(string verb, string labelKey, string iconKey) => new()
         {
             LabelKey = labelKey, IconKey = iconKey, NeedsSelection = true,
-            AppliesTo = isUp is null ? null : row => isUp(row) == (verb != "start"),
+            AppliesTo = row => isUp(row) is not { } up || up == (verb != "start"),
             Confirm = verb == "restart" ? row => Question(row!, labelKey) : null,
             Run = async (row, owner) =>
             {

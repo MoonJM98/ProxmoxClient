@@ -520,9 +520,13 @@ public sealed record UsageBar(double? Percent, string Text)
 {
     public static UsageBar Empty { get; } = new(null, "-");
 
-    /// <summary>"1.2 GiB / 4 GiB". 사용량을 모르면 크기만 보인다 — 0 으로 그리면 비어 있는 것처럼 보인다.</summary>
+    /// <summary>
+    ///     "1.2 GiB / 4 GiB". 사용량을 모르면 크기만 보인다 — 0 으로 그리면 비어 있는 것처럼 보인다. 꺼진 노드의 게스트는 크기도 모른다.
+    /// </summary>
     public static UsageBar Of(long used, long total, bool known = true)
     {
+        if (total <= 0) return Empty;
+
         return known
             ? new UsageBar(Format.Ratio(used, total), $"{ByteFormatter.Format(used)} / {ByteFormatter.Format(total)}")
             : new UsageBar(null, ByteFormatter.Format(total));

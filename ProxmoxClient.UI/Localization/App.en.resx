@@ -980,7 +980,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>The rule was added.</value>
   </data>
     <data name="FirewallWindow_M07" xml:space="preserve">
-    <value>Delete rule #{0} ({1} {2} {3})?</value>
+    <value>Delete rule #{0} ({1})?</value>
   </data>
     <data name="FirewallWindow_M08" xml:space="preserve">
     <value>Confirm deletion</value>
@@ -2453,9 +2453,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcAcme_Directory" xml:space="preserve">
     <value>Certificate authority</value>
   </data>
-  <data name="DcAcme_TosTitle" xml:space="preserve">
-    <value>Terms of service: {0}</value>
-  </data>
   <data name="DcAcme_AcceptTos" xml:space="preserve">
     <value>I accept the terms of service at the address above</value>
   </data>
@@ -2757,7 +2754,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Two factor</value>
   </data>
   <data name="DcMetrics_Hint" xml:space="preserve">
-    <value>Send node and guest metrics to external monitoring (InfluxDB, Graphite).</value>
+    <value>Send node and guest metrics to external monitoring (InfluxDB, Graphite, OpenTelemetry).</value>
   </data>
   <data name="DcMetrics_AddTitle" xml:space="preserve">
     <value>Add metric server</value>
@@ -5132,7 +5129,7 @@ Overwrite them?</value>
     <value>CephFS</value>
   </data>
   <data name="CephTab_FsHint" xml:space="preserve">
-    <value>CephFS file systems. At least one MDS is required before creating one.</value>
+    <value>CephFS file systems.</value>
   </data>
   <data name="CephTab_MetadataPool" xml:space="preserve">
     <value>Metadata pool</value>
@@ -5561,7 +5558,7 @@ Overwrite them?</value>
     <value>Processors</value>
   </data>
   <data name="Hw_ProcessorsValue" xml:space="preserve">
-    <value>{0} ({1} sockets, {2} cores)</value>
+    <value>{0} (sockets: {1}, cores: {2})</value>
   </data>
   <data name="Hw_Display" xml:space="preserve">
     <value>Display</value>

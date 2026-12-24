@@ -11,6 +11,6 @@
     <value>들여쓴 스냅숏은 위 스냅숏에서 이어진 것입니다. '지금' 이 붙은 스냅숏 뒤로 바뀐 내용이 현재 상태입니다.</value>
   </data>
   <data name="OptionsTab_Hint_Mobile" xml:space="preserve">
-    <value>항목을 누르면 바로 고칩니다. 길게 누르면 전체 값과 되돌리기 등 다른 작업이 나옵니다. 바꾼 항목만 서버에 저장됩니다.</value>
+    <value>항목을 누르면 바로 고칩니다. 길게 누르면 전체 값과 다른 작업이 나옵니다. 바꾼 항목만 서버에 저장됩니다.</value>
   </data>
 </root>

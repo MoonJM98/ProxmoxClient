@@ -24,7 +24,8 @@ public static partial class NodeChecks
             c.Check("SSD 마모도", "닳은 비율(남은 98·모름·97·4)", string.Join(" / ", wear), wear.SequenceEqual(["2.0 %", "", "3.0 %", "96.0 %"]));
             for (var i = 0; i < 2; i++) ClickAt(c, Visible<DataGridColumnHeader>(c).First(h => h.Content as string == L.T("Table_Wearout")));
             c.Shot("disks-sorted");
-            var order = Visible<DataGridRow>(c).OrderBy(r => r.TranslatePoint(default, c.Window)!.Value.Y).Select(r => Texts(r)[0]).ToList();
+            var order = Visible<DataGridRow>(c).OrderBy(r => r.TranslatePoint(default, c.Window)!.Value.Y).Select(r => Texts(r)[0])
+                .Where(device => !device.StartsWith("└ ")).ToList(); // 파티션은 제 디스크를 따라다닌다
             c.Check("마모도로 정렬", "많이 닳은 디스크가 맨 위, 모르는 디스크가 맨 아래", string.Join(", ", order),
                 order.Take(3).SequenceEqual(["/dev/sdc", "/dev/nvme0n1", "/dev/sda"]));
             await DiskChoicesAsync(c);
@@ -162,13 +163,13 @@ public static partial class NodeChecks
     }
 
     /// <summary>표에서 첫 칸이 이 글자인 줄들의 칸 글자.</summary>
-    private static List<List<string>> RowTexts(CheckContext c, params string[] names)
+    internal static List<List<string>> RowTexts(CheckContext c, params string[] names)
     {
         var rows = Visible<DataGridRow>(c).Select(row => row.GetVisualDescendants().OfType<DataGridCell>()
             .Select(cell => string.Join(" ", Texts(cell))).ToList()).ToList();
         return [.. names.Select(name => rows.First(row => row[0] == name))];
     }
 
-    private static List<string> Texts(Control control) =>
+    internal static List<string> Texts(Control control) =>
         [.. control.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text!)];
 }

@@ -144,12 +144,14 @@ public static class UploadsChecks
         Click(_c, "Transfer_Send");
         Until(() => SheetErrors(_c).Count > 0);
         _c.Check("없는 폴더", "창을 둔 채 까닭을 보임", SheetError(_c), SheetError(_c).Contains("no-such-dir"));
-        Type(_c, Field(_c, "Transfer_Folder"), "/srv/www");
+        var folder = $"/srv/www/{_c.Port}"; // 함께 도는 다른 기기의 검사와 같은 초의 이름이 겹치지 않게
+        Directory.CreateDirectory(ContainerRoot + folder);
+        Type(_c, Field(_c, "Transfer_Folder"), folder);
         Click(_c, "Transfer_Send");
-        Until(() => LastLine().Contains("/srv/www/paste-"));
+        Until(() => LastLine().Contains($"{folder}/paste-"));
         var path = LastLine().Split("# ")[^1];
         _c.Check("CT 에 그림", "CT 안의 경로와 파일", $"{path} · {Describe(ContainerRoot + path)}", Describe(ContainerRoot + path) == "240x120");
-        File.Delete(ContainerRoot + path);
+        Directory.Delete(ContainerRoot + folder, true);
         ClearLine();
         await LeaveAsync();
     }

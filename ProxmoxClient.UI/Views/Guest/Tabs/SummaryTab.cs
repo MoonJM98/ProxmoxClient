@@ -333,21 +333,22 @@ public sealed class SummaryTab : UserControl
     /// <summary>진행 막대와 글자는 값 두 개(사용량·전체)를 함께 써야 해서 바인딩 대신 코드로 채운다.</summary>
     private void Apply()
     {
-        _dot.Fill = StatusBrush(_guest.Status);
+        _dot.Fill = Main.MainConv.StatusBrush.Convert(_guest.Status, typeof(IBrush), null, CultureInfo.CurrentCulture) as IBrush;
         _statusName.Text = StatusNames.Guest(_guest.Status, _guest.Lock);
         _node.Text = _guest.Node;
-        _cores.Text = _guest.CpuCount.ToString(CultureInfo.InvariantCulture);
+        var known = _guest.CpuCount > 0; // 꺼진 노드의 게스트는 서버가 크기를 알려 주지 않는다
+        _cores.Text = known ? _guest.CpuCount.ToString(CultureInfo.InvariantCulture) : "-";
         _uptime.Text = Format.Uptime(_guest.UptimeDisplaySeconds);
         _pool.Text = string.IsNullOrEmpty(_guest.Pool) ? "-" : _guest.Pool;
         _tags.Tags = _guest.Tags;
         _noTags.IsVisible = _guest.Tags.Length == 0;
 
         _cpuBar.Value = Math.Clamp(_guest.CpuUsagePercent, 0, 100);
-        _cpuText.Text = Loc.T("SummaryTab_CpuUsage", _guest.CpuUsagePercent, _guest.CpuCount);
+        _cpuText.Text = known ? Loc.T("SummaryTab_CpuUsage", _guest.CpuUsagePercent, _guest.CpuCount) : "-";
         SetUsage(_memBar, _memText, _guest.MemBytes, _guest.MaxMemBytes);
         _diskBar.IsVisible = Main.UsageBar.KnowsDisk(_guest.Kind, _guest.IsRunning);
         if (_diskBar.IsVisible) SetUsage(_diskBar, _diskText, _guest.DiskBytes, _guest.MaxDiskBytes);
-        else _diskText.Text = Format.Bytes(_guest.MaxDiskBytes);
+        else _diskText.Text = SizeText(_guest.MaxDiskBytes);
     }
 
     private static void SetUsage(ProgressBar bar, TextBlock text, long used, long total)
@@ -355,16 +356,8 @@ public sealed class SummaryTab : UserControl
         bar.Value = total > 0 ? Math.Clamp(used * 100.0 / total, 0, 100) : 0;
         text.Text = total > 0
             ? Loc.T("SummaryTab_Usage", Format.Bytes(used), Format.Bytes(total), bar.Value)
-            : Format.Bytes(used);
+            : "-";
     }
 
-    private static IBrush StatusBrush(string status)
-    {
-        return status switch
-        {
-            "running" => new SolidColorBrush(Color.Parse("#3FB96E")),
-            "paused" or "suspended" => new SolidColorBrush(Color.Parse("#F0B43E")),
-            _ => new SolidColorBrush(Color.Parse("#8A8A8A"))
-        };
-    }
+    private static string SizeText(long size) => size > 0 ? Format.Bytes(size) : "-";
 }

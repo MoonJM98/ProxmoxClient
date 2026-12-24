@@ -354,7 +354,8 @@ def disk_task(m, query, body):
         'zfs': ['name', 'devices', 'add_storage', 'raidlevel', 'compression', 'ashift', 'draid-config'],
         'initgpt': ['disk', 'uuid'], 'wipedisk': ['disk'],
     }[m[2]])
-    return start_task(m[1], {'initgpt': 'diskinit', 'wipedisk': 'wipedisk'}.get(m[2], m[2] + 'create'), body.get('disk', body.get('name', '')))
+    target = body.get('disk', body.get('name', '')).split('/')[-1]  # 작업 이름에는 /dev/ 를 뺀다
+    return start_task(m[1], {'initgpt': 'diskinit', 'wipedisk': 'wipedisk'}.get(m[2], m[2] + 'create'), target)
 
 
 # ---- 복제 작업: 목록에는 digest 가 없고 하나를 읽을 때만 있다. 꺼 둔 작업에도 다음 실행 시각을 준다 ----

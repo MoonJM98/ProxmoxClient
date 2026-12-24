@@ -3480,10 +3480,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>인증 기관</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
-  <data name="DcAcme_TosTitle" xml:space="preserve">
-    <value>이용 약관: {0}</value>
-    <comment>DatacenterAcmeOptions</comment>
-  </data>
   <data name="DcAcme_AcceptTos" xml:space="preserve">
     <value>위 주소의 이용 약관에 동의합니다</value>
     <comment>DatacenterAcmeOptions</comment>

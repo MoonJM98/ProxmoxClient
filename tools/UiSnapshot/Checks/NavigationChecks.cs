@@ -479,8 +479,8 @@ public static class NavigationChecks
         ComeBack(c);
         c.Shot("nav-offline-window");
         var offline = Header();
-        var cpu = TextBlocks(c).Select(t => t.Text).FirstOrDefault(t => t?.Contains("% · ") == true);
-        c.Check("꺼진 노드의 게스트 요약", "마지막 CPU·메모리가 지금 값처럼 남지 않는다", cpu ?? "없음", cpu == L.T("SummaryTab_CpuUsage", 0d, 0));
+        var cpu = TextBlocks(c).Select(t => t.Text).FirstOrDefault(t => t?.Contains("% · ") == true || t?.StartsWith("0 ", StringComparison.Ordinal) == true);
+        c.Check("꺼진 노드의 게스트 요약", "마지막 값도, 모르는 값의 0 도 보이지 않는다", cpu ?? "없음", cpu is null);
         c.Fake("online=pve2", "phone");
         ComeBack(c);
         c.Check("관리 창의 머리글", "노드가 꺼지면 '알 수 없음'이고 전원 단추가 없다, 켜지면 처음대로", $"{before} → {offline} → {Header()}",

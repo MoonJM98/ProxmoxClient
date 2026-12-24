@@ -113,7 +113,7 @@ public static partial class NodeChecks
     private static string CountText(CheckContext c) =>
         Visible<TextBlock>(c).LastOrDefault(t => t.Classes.Contains("DialogStatus"))?.Text ?? "";
 
-    private static string CardText(CheckContext c, string title) =>
+    internal static string CardText(CheckContext c, string title) =>
         string.Join(" ", Visible<ListBoxItem>(c).Select(Texts).First(texts => texts.Contains(title)));
 
     /// <summary>고른 서비스에 누를 수 있는 작업 — PC 는 표 위의 단추, 휴대폰은 상세 시트.</summary>

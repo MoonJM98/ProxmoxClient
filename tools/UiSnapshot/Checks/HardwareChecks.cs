@@ -127,6 +127,7 @@ public static class HardwareChecks
         FakeConfig(c, 100, "scsi0=local-lvm:vm-100-disk-0,discard=on,iothread=1,size=32G,ssd=1");
         FakeConfig(c, 100, "unused0=local-lvm:vm-100-disk-3");
         Tick(c); // 누르는 사이에 표가 다시 만들어지지 않게
+        c.WaitFor(() => FindRow(c, L.T("Hw_Unused", "0")) is not null);
 
         PickRow(c, L.T("Hw_Memory"));
         ClearRequests(c);
@@ -965,6 +966,7 @@ public static class HardwareChecks
         c.Shot("disk-virtio");
         c.Check("새 디스크 옵션", "고른 버스가 쓰는 것만(IO 스레드/SSD/읽기 전용)", string.Join(" | ", shown),
             shown.SequenceEqual(["scsi1 True/True/True", "sata0 False/True/False", "virtio0 True/False/True"]));
+        ShowAdvanced(c, false); // 앱이 기억한다
         CloseSheet(c);
     }
 

@@ -61,6 +61,9 @@ public sealed class FormField
     /// <summary>처음 채워 둘 값. Bool 은 "1"/"0".</summary>
     public string Initial { get; init; } = string.Empty;
 
+    /// <summary>고칠 수 없는 값(<see cref="Initial" />) — [복사]와, 웹 주소면 [열기]를 둔다. WPF 는 글 칸이다.</summary>
+    public bool IsReadOnly { get; init; }
+
     /// <summary>비웠을 때 쓰이는 값 — Text 칸 안에 흐리게 보인다. WPF 는 보지 않는다.</summary>
     public string Placeholder { get; init; } = string.Empty;
 

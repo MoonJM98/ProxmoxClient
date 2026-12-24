@@ -189,7 +189,7 @@ Set in the web interface. Saving here leaves them unchanged.</value>
     <value>Mounted</value>
   </data>
   <data name="Nh_DiskInUse" xml:space="preserve">
-    <value>This disk is in use. Only empty disks can be initialized.</value>
+    <value>Only empty disks can be initialized, not partitions or disks in use.</value>
   </data>
   <data name="Nh_DiskSizesDiffer" xml:space="preserve">
     <value>The selected disks differ in size</value>

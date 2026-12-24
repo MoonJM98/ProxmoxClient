@@ -66,6 +66,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>행을 여는 화면이 따로 없을 때 두 번 누르면 할 작업.</summary>
     private readonly TableAction? _default;
     private readonly List<TableRow> _rows = [];
+    private readonly Dictionary<TableRow, TableRow> _owners = []; // 딸린 행 → 제 행
     private readonly DispatcherTimer _clock; // 도는 작업의 걸린 시간
     private bool _running; // 작업 실행 중
     private bool _reading;
@@ -152,6 +153,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         DetachedFromVisualTree += (_, _) => _refresher.Stop();
     }
 
+    /// <summary>작업이 끝나 목록을 새로 읽었다.</summary>
+    public event Action? Changed;
+
     /// <summary>
     ///     휴대폰: 카드를 누르면 상세 시트 대신 바로 연다(설정 목록처럼 여는 것이 곧 편집인 경우).
     ///     상세 시트(모든 값·다른 작업)는 길게 눌러 연다.
@@ -160,6 +164,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     /// <summary>이 항목을 열 수 있는지(파일 목록의 파일처럼 못 여는 항목은 누르면 상세 시트).</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? OpenableIf { get; set; }
+
+    /// <summary>다른 행에 딸린 행이 있는 표 — <see cref="TableSpec.Nested" />.</summary>
+    public (string NameKey, string ParentKey)? Nested { get; init; }
 
     /// <summary>표 위의 안내 — 목록과 함께 읽는다. 알릴 것이 없으면 null.</summary>
     public Func<Task<TableBanner?>>? Banner { get; init; }
@@ -224,9 +231,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private static string LabelOf(TableAction action, TableRow? row) =>
         L.T((row is null ? null : action.LabelFor?.Invoke(row.Source)) ?? action.LabelKey);
 
-    /// <summary>고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
+    /// <summary>지금, 또는 고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
     private string? WhyBlocked(TableAction action) =>
-        action.BlockedKey is { } key && Selected is { } row && !Applies(action, row) ? L.T(key) : null;
+        action.BlockedKey is { } key && (action.Enabled?.Invoke() == false || Selected is { } row && !Applies(action, row)) ? L.T(key) : null;
 
     /// <summary>지금, 고른 행으로 이 작업을 할 수 있는지.</summary>
     private bool CanRun(TableAction action) =>
@@ -565,6 +572,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var selected = Selected is { } old ? FindAgain(old, fresh) : null;
         _rows.Clear();
         _rows.AddRange(fresh);
+        _owners.Clear();
+        if (Nested is var (name, parent))
+            foreach (var row in _rows)
+                if (_rows.Find(other => other.Source[name] == row.Source.GetValueOrDefault(parent)) is { } owner) _owners[row] = owner;
         FitColumns();
         _filter.IsVisible = _filterable || _rows.Count > FilterOverRows || Query.Length > 0;
         if (Hidden is { } hidden)
@@ -715,6 +726,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         await ReloadAsync(); // 실패해도 일부는 바뀌었을 수 있다
         ShowResult(outcome.Text, outcome.Level);
+        Changed?.Invoke();
     }
 
     /// <summary>시작만 한 작업은 잘된 것으로 본다 — 끝난 결과는 따로 알린다.</summary>

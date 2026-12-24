@@ -52,6 +52,7 @@ internal sealed class FormInput : StackPanel
             FormFieldKind.Password => AddPassword(),
             _ when field.HasPriorities => AddPriorities(),
             FormFieldKind.TagColors => AddTagColors(),
+            _ when field.IsReadOnly => AddReadOnly(),
             _ when field.Suggest is not null || field.Choices is { Count: > 0 } => AddSuggest(),
             _ when field.Lookup is not null => AddLookup(field.Lookup),
             _ => AddText()
@@ -344,6 +345,12 @@ internal sealed class FormInput : StackPanel
         AddLabeled(colors);
         _editor = null; // 줄 안의 칸을 오가는 동안에는 문제를 알리지 않는다
         return () => colors.Value;
+    }
+
+    private Func<string> AddReadOnly()
+    {
+        Children.Add(CopyBox.Create(Field.LabelKey, Field.Initial));
+        return () => Field.Initial;
     }
 
     private Func<string> AddText()

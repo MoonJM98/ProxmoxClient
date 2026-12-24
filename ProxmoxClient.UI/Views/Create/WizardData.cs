@@ -38,6 +38,7 @@ internal sealed class WizardData(ServerSession session, string node)
     public IReadOnlyList<(string Value, string Label)> Pools { get; private init; } = [];
     public IReadOnlyList<(string Value, string Label)> CpuModels { get; private init; } = [];
     public int HostCpus { get; private init; }
+    public int HostSockets { get; private init; }
     public long HostMemoryMiB { get; private init; }
 
     /// <summary>목록 하나를 기다리는 한도 — 응답 없는 저장소(끊긴 NFS 등) 하나가 마법사 전체를 붙잡지 않게.</summary>
@@ -86,6 +87,7 @@ internal sealed class WizardData(ServerSession session, string node)
             CpuModels = cpus.Result.Select(r => FormHelpers.Value(r, "name")).Where(n => n.Length > 0)
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).Select(n => (n, n)).ToList(),
             HostCpus = host.Result?.CpuCores ?? 0,
+            HostSockets = Math.Max(host.Result?.CpuSockets ?? 1, 1),
             HostMemoryMiB = (host.Result?.MemTotalBytes ?? 0) / (1024 * 1024)
         };
         _ = data.LoadContentAsync();

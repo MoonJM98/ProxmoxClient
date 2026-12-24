@@ -103,21 +103,7 @@ internal static class CephManage
                     Run = async (_, _) => await RunTaskAsync(api,
                         api.Ceph.CreateServiceAsync(node, kind), "CephTab_ServiceCreated")
                 },
-                ..CephExtras.DaemonControls(api, node, row => $"{kind}.{Value(row, "name")}"),
-                new TableAction
-                {
-                    LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                    Run = async (row, owner) =>
-                    {
-                        var name = Value(row!, "name");
-                        var host = HostOf(row!, node);
-                        if (!await CephExtras.ConfirmSafeAsync(api, host, $"{kind}.{name}", "destroy", owner)) return null;
-                        return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
-                            [TypeToConfirmField()],
-                            _ => api.Ceph.DeleteServiceAsync(host, kind, name),
-                            "CephTab_ServiceDeleted", TypedMatches(name));
-                    }
-                }
+                ..ServiceControls(api, node, kind)
             ]
             : null)
         {
@@ -126,6 +112,30 @@ internal static class CephManage
                 ? new TableBanner(UiText.T("Cm_CephNoMonitor"), false, CephSetup.Action(api, node))
                 : null)
         };
+    }
+
+    /// <summary>고른 서비스(mon·mgr·mds)의 시작·중지·재시작·삭제.</summary>
+    internal static IReadOnlyList<TableAction> ServiceControls(ProxmoxApiClient api, string node, string kind)
+    {
+        return
+        [
+            ..CephExtras.DaemonControls(api, node, row => $"{kind}.{Value(row, "name")}",
+                row => Value(row, "state") switch { "stopped" => false, "unknown" or "" => null, _ => true }),
+            new TableAction
+            {
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                Run = async (row, owner) =>
+                {
+                    var name = Value(row!, "name");
+                    var host = HostOf(row!, node);
+                    if (!await CephExtras.ConfirmSafeAsync(api, host, $"{kind}.{name}", "destroy", owner)) return null;
+                    return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
+                        [TypeToConfirmField()],
+                        _ => api.Ceph.DeleteServiceAsync(host, kind, name),
+                        "CephTab_ServiceDeleted", TypedMatches(name));
+                }
+            }
+        ];
     }
 
     /// <summary>
@@ -138,23 +148,31 @@ internal static class CephManage
         return host.Length > 0 ? host : node;
     }
 
-    /// <summary>CephFS — 파일 시스템 목록과 만들기. 먼저 MDS(메타데이터 서버)가 있어야 한다.</summary>
-    public static TableSpec FileSystems(ProxmoxApiClient api, string node, bool canEdit)
+    /// <summary>CephFS — 파일 시스템과, 그것을 돌리는 MDS(메타데이터 서버).</summary>
+    public static StackedSpec CephFs(ProxmoxApiClient api, string node, bool canEdit)
     {
-        return new TableSpec(() => CephTabs.Guard(() => api.Ceph.ListFileSystemsAsync(node)),
+        return new StackedSpec(
+        [
+            ("NodeDisks_FileSystem", () => FileSystems(api, node, canEdit)),
+            ("Nd_Mds", () => CephMds.Table(api, node, canEdit))
+        ]);
+    }
+
+    private static TableSpec FileSystems(ProxmoxApiClient api, string node, bool canEdit)
+    {
+        var lacksMds = false;
+        return new TableSpec(async () =>
+            {
+                var systems = await CephTabs.Guard(() => api.Ceph.ListFileSystemsAsync(node));
+                lacksMds = canEdit && await CephMds.HasNoStandbyAsync(api, node);
+                return systems;
+            },
             FsColumns, "CephTab_FsHint", canEdit
             ?
             [
                 new TableAction
                 {
-                    LabelKey = "CephTab_CreateMds", IconKey = "IconServer",
-                    Confirm = _ => UiText.T("CephTab_CreateServiceConfirm", node),
-                    Run = async (_, _) => await RunTaskAsync(api,
-                        api.Ceph.CreateServiceAsync(node, "mds"), "CephTab_ServiceCreated")
-                },
-                new TableAction
-                {
-                    LabelKey = "CephTab_CreateFs", IconKey = "IconPlus",
+                    LabelKey = "CephTab_CreateFs", IconKey = "IconPlus", Enabled = () => !lacksMds, BlockedKey = "Nd_MdsNeeded",
                     Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("CephTab_CreateFs"),
                     [
                         new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Initial = "cephfs" },
@@ -174,6 +192,10 @@ internal static class CephManage
                 },
                 CephMaintenance.DeleteFileSystem(api, node)
             ]
-            : null);
+            : null)
+        {
+            IsLive = true,
+            Banner = () => Task.FromResult(lacksMds ? new TableBanner(UiText.T("Nd_MdsNeeded"), false, CephMds.Create(api, node)) : null)
+        };
     }
 }

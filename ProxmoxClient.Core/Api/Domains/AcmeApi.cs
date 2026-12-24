@@ -14,11 +14,11 @@ public sealed class AcmeApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/acme/account", ct);
     }
 
-    /// <summary>계정 정보(보기 좋게 들여쓴 JSON).</summary>
+    /// <summary>계정 정보 — directory·location·tos 와, 인증 기관이 답한 account(status·contact·createdAt 등).</summary>
     [PveApi("GET", "/cluster/acme/account/{name}")]
-    public Task<string> AccountJsonAsync(string name, CancellationToken ct = default)
+    public Task<Row> AccountAsync(string name, CancellationToken ct = default)
     {
-        return Api.GetPrettyJsonAsync($"cluster/acme/account/{Seg(name)}", ct);
+        return Api.GetObjectAsync($"cluster/acme/account/{Seg(name)}", ct);
     }
 
     /// <summary>계정 등록(작업 UPID) — name·contact·directory·tos_url.</summary>
@@ -51,11 +51,15 @@ public sealed class AcmeApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/acme/directories", ct);
     }
 
-    /// <summary>디렉터리의 약관 주소.</summary>
-    [PveApi("GET", "/cluster/acme/tos")]
-    public Task<string> TermsOfServiceAsync(string directory, CancellationToken ct = default)
+    /// <summary>인증 기관 정보 — termsOfService·externalAccountRequired·website·caaIdentities. 8.1 보다 낮은 서버는 약관 주소만 알려 준다.</summary>
+    [PveApi("GET", "/cluster/acme/meta", Since = "8.1")]
+    [PveApi("GET", "/cluster/acme/tos", Until = "8.1", Legacy = true)]
+    public async Task<Row> DirectoryMetaAsync(string directory, CancellationToken ct = default)
     {
-        return Api.GetTextAsync($"cluster/acme/tos?directory={Uri.EscapeDataString(directory)}", ct);
+        var query = $"directory={Uri.EscapeDataString(directory)}";
+        return await SupportsAsync("8.1", ct).ConfigureAwait(false)
+            ? await Api.GetObjectAsync($"cluster/acme/meta?{query}", ct).ConfigureAwait(false)
+            : new Dictionary<string, string> { ["termsOfService"] = await Api.GetTextAsync($"cluster/acme/tos?{query}", ct).ConfigureAwait(false) };
     }
 
     [PveApi("GET", "/cluster/acme/plugins")]
@@ -88,14 +92,5 @@ public sealed class AcmeApi(ProxmoxApiClient api) : PveDomainApi(api)
     public Task<IReadOnlyList<Row>> ChallengeSchemaAsync(CancellationToken ct = default)
     {
         return Api.GetTableAsync("cluster/acme/challenge-schema", ct);
-    }
-
-    /// <summary>인증 기관 정보(8.1+, 보기 좋게 들여쓴 JSON) — 약관 주소·웹사이트·CAA 이름·외부 계정(EAB) 필요 여부.</summary>
-    [PveApi("GET", "/cluster/acme/meta", Since = "8.1")]
-    public async Task<string> DirectoryMetaJsonAsync(string directory, CancellationToken ct = default)
-    {
-        await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetPrettyJsonAsync($"cluster/acme/meta?directory={Uri.EscapeDataString(directory)}", ct)
-            .ConfigureAwait(false);
     }
 }

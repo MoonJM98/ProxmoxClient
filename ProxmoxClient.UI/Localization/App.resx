@@ -1276,7 +1276,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
         <comment>FirewallWindow.cs · 메시지</comment>
   </data>
     <data name="FirewallWindow_M07" xml:space="preserve">
-    <value>규칙 #{0} ({1} {2} {3})을(를) 삭제할까요?</value>
+    <value>규칙 #{0} ({1})을(를) 삭제할까요?</value>
         <comment>FirewallWindow.cs · 메시지</comment>
   </data>
     <data name="FirewallWindow_M08" xml:space="preserve">
@@ -3233,10 +3233,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>인증 기관</value>
     <comment>DatacenterAcmeOptions</comment>
   </data>
-  <data name="DcAcme_TosTitle" xml:space="preserve">
-    <value>이용 약관: {0}</value>
-    <comment>DatacenterAcmeOptions</comment>
-  </data>
   <data name="DcAcme_AcceptTos" xml:space="preserve">
     <value>위 주소의 이용 약관에 동의합니다</value>
     <comment>DatacenterAcmeOptions</comment>
@@ -3636,7 +3632,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcMetrics_Hint" xml:space="preserve">
-    <value>노드·게스트 수치를 외부 모니터링(InfluxDB·Graphite)으로 보냅니다.</value>
+    <value>노드·게스트 수치를 외부 모니터링(InfluxDB·Graphite·OpenTelemetry)으로 보냅니다.</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcMetrics_AddTitle" xml:space="preserve">
@@ -6340,7 +6336,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_FsHint" xml:space="preserve">
-    <value>CephFS 파일 시스템입니다. 만들기 전에 MDS 가 하나 이상 있어야 합니다.</value>
+    <value>CephFS 파일 시스템입니다.</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_MetadataPool" xml:space="preserve">

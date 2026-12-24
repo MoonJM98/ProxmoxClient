@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Presentation.Shared;
@@ -17,9 +16,9 @@ internal static class DiskTabs
 {
     private static readonly IReadOnlyList<TableColumn> DiskColumns =
     [
-        new() { Key = "devpath", HeaderKey = "Table_Device", Width = 110 },
+        new() { Key = "_device", HeaderKey = "Table_Device", Width = 110, Full = disk => disk["devpath"] },
         new() { Key = "type", HeaderKey = "Table_Type", Width = 60, Format = DiskChoices.TypeName },
-        new() { Key = "_usage", HeaderKey = "Table_Usage", Width = 90, Mobile = MobileColumn.Summary },
+        new() { Key = "_usage", HeaderKey = "Table_Usage", Width = 90, Mobile = MobileColumn.Summary, Full = DiskChoices.Usage },
         new() { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
         new() { Key = "gpt", HeaderKey = "Table_Gpt", Width = 50, Format = TableFormats.Flag },
         new() { Key = "model", HeaderKey = "Table_Model", Width = 0, Mobile = MobileColumn.Summary },
@@ -74,7 +73,7 @@ internal static class DiskTabs
         UsedShare("Nh_Usage", "size"),
         new() { Key = "frag", HeaderKey = "NodeDisks_Fragmentation", Width = 70, Format = percent => percent.Length == 0 ? percent : percent + " %" },
         new() { Key = "dedup", HeaderKey = "NodeDisks_Dedup", Width = 70, Format = ratio => ratio.Length == 0 ? ratio : ratio + "×" },
-        new() { Key = "health", HeaderKey = "Table_State", Width = 90 }
+        new() { Key = "health", HeaderKey = "Table_State", Width = 90, Format = ZfsPoolSpec.StateName }
     ];
 
     private static readonly IReadOnlyList<TableColumn> SmartColumns =
@@ -101,8 +100,8 @@ internal static class DiskTabs
     {
         return new SubTabsSpec(
         [
-            ("NodeDisks_TabDisks", () => new TableSpec(async () => (await api.Disks.ListAsync(node)).Select(ToDiskRow).ToList(),
-                DiskColumns, "NodeDisks_Hint", DiskActions(api, node, canEdit))),
+            ("NodeDisks_TabDisks", () => new TableSpec(async () => ToDiskRows(await api.Disks.ListAsync(node)),
+                DiskColumns, "NodeDisks_Hint", DiskActions(api, node, canEdit)) { Nested = ("devpath", "parent") }),
             ("NodeDisks_TabLvm", () => new TableSpec(async () => (await api.Disks.VolumeGroupsAsync(node)).Select(ToGroupRow).ToList(),
                 VolumeGroupColumns, "NodeDisks_LvmHint",
                 canEdit ? StorageActions(api, node, "lvm", "name") : null)),
@@ -114,8 +113,35 @@ internal static class DiskTabs
                 canEdit ? StorageActions(api, node, "directory", "path") : null)),
             ("NodeDisks_TabZfs", () => new TableSpec(
                 async () => (await api.Disks.ListStorageAsync(node, "zfs")).Select(pool => WithUsed(pool, Number(pool, "alloc"), "size")).ToList(), ZfsColumns,
-                "NodeDisks_ZfsHint", canEdit ? StorageActions(api, node, "zfs", "name") : null))
+                "NodeDisks_ZfsHint", [PoolDetails(api, node), ..canEdit ? StorageActions(api, node, "zfs", "name") : []]) { TapOpens = true })
         ]);
+    }
+
+    private static TableAction PoolDetails(ProxmoxApiClient api, string node)
+    {
+        return new TableAction
+        {
+            LabelKey = "Nh_Details", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
+            Run = (row, owner) =>
+            {
+                var name = row!["name"];
+                return Task.FromResult(AppUi.ShowView(owner, UiText.T("Nd_ZfsTitle", name), new ZfsPoolSpec(() => api.Disks.ZfsPoolAsync(node, name))));
+            }
+        };
+    }
+
+    /// <summary>디스크마다 그 파티션을 번호 순서로 바로 아래에 둔다.</summary>
+    internal static IReadOnlyList<Row> ToDiskRows(IReadOnlyList<Row> disks)
+    {
+        var partitions = disks.Where(DiskChoices.IsPartition).OrderBy(part => part["devpath"].Length).ThenBy(part => part["devpath"], StringComparer.Ordinal)
+            .ToLookup(part => part["parent"]);
+        return disks.Where(disk => !DiskChoices.IsPartition(disk)).SelectMany(disk =>
+        {
+            var parts = partitions[disk["devpath"]].ToList();
+            // 지울 때 무엇이 함께 사라지는지 보이려고 파티션의 용도를 디스크에도 적어 둔다
+            var row = new Dictionary<string, string>(ToDiskRow(disk)) { ["_partitions"] = string.Join(", ", parts.Select(DiskChoices.Usage)) };
+            return parts.Select(ToDiskRow).Prepend(row);
+        }).ToList();
     }
 
     /// <summary>모르는 값은 비우고, 쓰는 곳의 이름과 닳은 비율(0~1)을 더한다 — 서버의 wearout 은 남은 수명(%)이고 모르면 N/A 다.</summary>
@@ -123,6 +149,7 @@ internal static class DiskTabs
     {
         return new Dictionary<string, string>(disk)
         {
+            ["_device"] = DiskChoices.IsPartition(disk) ? $"└ {Value(disk, "devpath").Split('/')[^1]}" : Value(disk, "devpath"),
             ["model"] = DiskChoices.Known(disk, "model"), ["serial"] = DiskChoices.Known(disk, "serial"), ["_usage"] = DiskChoices.Usage(disk),
             ["_wear"] = Number(disk, "wearout") is { } left ? ((100 - Math.Clamp(left, 0, 100)) / 100).ToString(CultureInfo.InvariantCulture) : string.Empty
         };
@@ -143,9 +170,7 @@ internal static class DiskTabs
 
     internal static Row ToGroupRow(Row group)
     {
-        using var volumes = JsonDocument.Parse($"[{Value(group, "children")}]"); // 표의 행은 안쪽 목록을 쉼표로 이은 글로 갖는다
-        var disks = volumes.RootElement.EnumerateArray()
-            .Select(volume => $"{volume.GetProperty("name")} ({TableFormats.Bytes($"{volume.GetProperty("size")}")})");
+        var disks = ProxmoxApiClient.NestedRows(Value(group, "children")).Select(volume => $"{volume["name"]} ({TableFormats.Bytes(volume["size"])})");
         return new Dictionary<string, string>(WithUsed(group, Number(group, "size") - Number(group, "free"), "size"))
         {
             ["_disks"] = string.Join(", ", disks)
@@ -191,6 +216,7 @@ internal static class DiskTabs
         var smart = new TableAction
         {
             LabelKey = "NodeDisks_Smart", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
+            AppliesTo = disk => !DiskChoices.IsPartition(disk), BlockedKey = "Nd_SmartOfDisk",
             Run = (row, owner) => ShowSmartAsync(api, node, row!["devpath"], owner)
         };
         if (!canEdit) return [smart];
@@ -201,7 +227,7 @@ internal static class DiskTabs
             new TableAction
             {
                 LabelKey = "NodeDisks_InitGpt", IconKey = "IconPlus", NeedsSelection = true,
-                AppliesTo = disk => Value(disk, "used").Length == 0, BlockedKey = "Nh_DiskInUse",
+                AppliesTo = disk => Value(disk, "used").Length == 0 && !DiskChoices.IsPartition(disk), BlockedKey = "Nh_DiskInUse",
                 Confirm = row => UiText.T("NodeDisks_InitGptConfirm", row!["devpath"], node) + "\n\n" + DiskChoices.Describe(row),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Disks.InitGptAsync(node, row!["devpath"]), "NodeDisks_InitGptDone")

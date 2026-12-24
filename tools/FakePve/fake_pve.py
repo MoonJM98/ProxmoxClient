@@ -93,7 +93,7 @@ class H(BaseHTTPRequestHandler):
         if path=='/__fake/termdrop':
             STATE_FLAGS['termdrop']=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('on',['1'])[0]=='1'
             self.send(STATE_FLAGS['termdrop']); return True
-        if STATE_FLAGS.get('expired'):
+        if STATE_FLAGS.get('expired') and path!='/access/domains': # 인증 영역 목록은 로그인 전에도 답한다
             sys.stderr.write("EXPIRED %s\n"%path); self.send(None,401); return True
         return False
     # 열린 콘솔·터미널을 서버가 끊는 경우 — 게스트가 꺼져 있으면 정상으로 닫고, /__fake/set?console_drop=값 이 바뀌면 그냥 끊는다.

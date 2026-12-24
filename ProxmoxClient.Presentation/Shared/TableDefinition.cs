@@ -101,7 +101,7 @@ public sealed record TableAction
     /// <summary>고르지 않고 하는 작업을 지금 할 수 있는지(없으면 늘) — 빈 자리가 없는 추가 등.</summary>
     public Func<bool>? Enabled { get; init; }
 
-    /// <summary><see cref="AppliesTo" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>
+    /// <summary><see cref="AppliesTo" />·<see cref="Enabled" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>
     public string? BlockedKey { get; init; }
 
     /// <summary>되돌리기 어려운 작업 — 빨간 글자로 다른 단추와 떼어 둔다. 삭제·제거는 정하지 않아도 그렇다.</summary>

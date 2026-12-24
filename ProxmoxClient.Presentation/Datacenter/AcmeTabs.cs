@@ -48,7 +48,7 @@ internal static class AcmeTabs
         [
             new TableAction
             {
-                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Run = (_, owner) => RegisterAsync(api, owner)
+                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Run = (_, owner) => AcmeAccounts.RegisterAsync(api, owner)
             },
             new TableAction
             {
@@ -68,74 +68,15 @@ internal static class AcmeTabs
             new TableAction
             {
                 LabelKey = "DcAcme_DirectoryMeta", IconKey = "IconSearch",
-                Requires = api.Acme.Feature(nameof(Core.Api.Domains.AcmeApi.DirectoryMetaJsonAsync)),
-                Run = async (_, owner) =>
-                {
-                    var directories = (await api.Acme.DirectoriesAsync())
-                        .Select(d => (Value(d, "url"), Value(d, "name"))).ToList();
-                    string? json = null;
-                    var picked = await SubmitAsync(owner, "DcAcme_DirectoryMeta",
-                    [
-                        new FormField { Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice,
-                            Choices = directories, Required = true, Initial = directories.FirstOrDefault().Item1 ?? string.Empty }
-                    ], async values =>
-                    {
-                        json = await api.Acme.DirectoryMetaJsonAsync(values["directory"]);
-                        return string.Empty;
-                    }, "DcAcme_DirectoryMeta");
-                    return picked is null || json is null
-                        ? null
-                        : AppUi.ShowText(owner, UiText.T("DcAcme_DirectoryMeta"), json);
-                }
+                Run = (_, owner) => AcmeAccounts.ShowDirectoryAsync(api, owner)
             },
             // 계정 정보 보기(연락처·상태·약관 등) — 웹 UI 의 View 버튼
             new TableAction
             {
                 LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
-                Run = async (row, owner) => AppUi.ShowText(owner, UiText.T("DcAcme_ViewAccount"),
-                    await api.Acme.AccountJsonAsync(row!["name"]))
+                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("DcAcme_ViewAccount"), AcmeAccounts.Account(api, row!["name"])))
             }
         ];
-    }
-
-    /// <summary>
-    ///     계정 등록 — 인증 기관(디렉터리)을 고르고, 그 기관의 이용 약관 주소를 보여 준 뒤 사용자가 직접 동의해야 등록한다.
-    /// </summary>
-    private static async Task<string?> RegisterAsync(ProxmoxApiClient api, object? owner)
-    {
-        var directories = (await api.Acme.DirectoriesAsync())
-            .Select(d => (Value(d, "url"), Value(d, "name")))
-            .ToList();
-
-        var tos = string.Empty;
-        var account = await AppUi.SubmitFormAsync(owner, UiText.T("DcAcme_Register"),
-        [
-            new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Initial = "default" },
-            new FormField { Key = "contact", LabelKey = "Table_Email", Required = true },
-            new FormField
-            {
-                Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice, Choices = directories,
-                Required = true, Initial = directories.FirstOrDefault().Item1 ?? string.Empty
-            }
-        ], async values => tos = await api.Acme.TermsOfServiceAsync(values["directory"]));
-        if (account is null) return null;
-
-        var fields = new List<FormField>();
-        if (tos.Length > 0)
-            fields.Add(new FormField
-            {
-                Key = "accept", LabelKey = "DcAcme_AcceptTos", Kind = FormFieldKind.Bool, Initial = "0"
-            });
-
-        return await SubmitTaskAsync(api, owner, UiText.T("DcAcme_TosTitle", tos.Length > 0 ? tos : "-"), fields,
-            _ =>
-            {
-                var form = new Dictionary<string, string>(account, StringComparer.Ordinal);
-                if (tos.Length > 0) form["tos_url"] = tos;
-                return api.Acme.RegisterAccountAsync(form);
-            },
-            "DcAcme_Registered",
-            values => tos.Length == 0 || values["accept"] == "1" ? null : UiText.T("DcAcme_TosRequired"));
     }
 
     private static IReadOnlyList<TableAction> PluginActions(ProxmoxApiClient api)

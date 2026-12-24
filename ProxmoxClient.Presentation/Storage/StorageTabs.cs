@@ -8,7 +8,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Storage;
 
 /// <summary>
-///     저장소 창의 탭 — 웹 UI 에서 노드 아래 저장소를 골랐을 때의 요약·백업·ISO·CT 템플릿·디스크 이미지 화면.
+///     저장소 창의 탭 — 웹 UI 에서 노드 아래 저장소를 골랐을 때의 요약·백업·ISO·CT 템플릿·스니펫·디스크 이미지 화면.
 ///     저장소가 담을 수 있는 콘텐츠 종류의 탭만 보인다. 창은 앱마다(StorageNavigator), 요약·파일 복원·올리기는
 ///     앱이 만든다(<see cref="IAppParts" />).
 /// </summary>
@@ -71,6 +71,9 @@ public static class StorageTabs
                 // ESXi 저장소의 게스트는 ESXi 에 있다 — 올리거나 지울 수 없다
                 ..pluginType is null or "esxi" ? [] : FileActions(api, node, storage, "import", permissions, canDelete) ?? []
             ]));
+        Add("snippets", "StorageContent_snippets", "IconFile", kinds.Contains("snippets"),
+            () => Content(api, node, storage, "snippets", [.. FileColumns.Where(column => column.Key != "format")], "Nd_SnippetsHint", // 형식은 늘 snippet
+                permissions.Has("Datastore.Allocate") ? DeleteActions(api, node, storage, "Nd_DeleteSnippet") : null));
         Add("images", "StorageContent_Images", "IconDatabase", kinds.Contains("images") || kinds.Contains("rootdir"),
             () => DiskImages.Create(api, node, storage, canDelete, openGuest));
         Add("permissions", "DcTab_Permissions", "IconLockOpen", permissions.CanAuditPermissions,

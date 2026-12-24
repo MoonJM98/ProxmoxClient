@@ -24,7 +24,7 @@ internal static class SdnRouting
     [
         new() { Key = "seq", HeaderKey = "SdnRoute_Seq", Width = 70 },
         new() { Key = "action", HeaderKey = "FirewallWindow_08", Width = 80 },
-        new() { Key = "prefix", HeaderKey = "SdnRoute_Prefix", Width = 0 },
+        new() { Key = "prefix", HeaderKey = "SdnRoute_Prefix", Width = 0, Mobile = MobileColumn.Title },
         new() { Key = "ge", HeaderKey = "SdnRoute_Ge", Width = 60 },
         new() { Key = "le", HeaderKey = "SdnRoute_Le", Width = 60 }
     ];

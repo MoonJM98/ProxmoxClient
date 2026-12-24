@@ -104,8 +104,8 @@ public static partial class NodeChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "libc6"));
         c.Pump(300);
         c.Shot("updates-reader-9.3");
-        c.Check("9.3 에서 볼 권한만", "업데이트 목록과 버전은 보이고 새로 받기·업그레이드는 없음", string.Join(" ", Chips(c)),
-            Chips(c).Count == 2 && HasButton(c, "NodeApt_Versions") && !HasButton(c, "NodeUpdates_RefreshRepo")
+        c.Check("9.3 에서 볼 권한만", "업데이트 목록·버전·이력은 보이고 새로 받기·업그레이드는 없음", string.Join(" ", Chips(c)),
+            Chips(c).Count == 3 && HasButton(c, "NodeApt_Versions") && !HasButton(c, "NodeUpdates_RefreshRepo")
             && !HasButton(c, "NodeApt_Changelog") && !HasButton(c, "NodeApt_Upgrade"));
         await SetVersionAsync(c, "9.0.10");
 
@@ -143,9 +143,9 @@ public static partial class NodeChecks
         await BackAsync(c);
     }
 
-    private static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? "";
+    internal static string Notice(CheckContext c) => Visible<NoticeBar>(c).FirstOrDefault()?.Text ?? "";
 
-    private static List<string> Chips(CheckContext c) => Visible<RadioButton>(c).Select(LabelOf).ToList();
+    internal static List<string> Chips(CheckContext c) => Visible<RadioButton>(c).Select(LabelOf).ToList();
 
     private static string OnChip(CheckContext c) => LabelOf(Visible<RadioButton>(c).First(r => r.IsChecked == true));
 

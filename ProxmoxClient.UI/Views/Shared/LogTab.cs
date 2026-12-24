@@ -34,12 +34,13 @@ public sealed class LogTab : UserControl, IShortcutTarget
 
     /// <param name="fileName">저장할 때 권하는 파일 이름.</param>
     /// <param name="refreshEvery">주면 보이는 동안 그 간격으로 새 줄을 이어 붙인다(가볍게 읽을 수 있는 로그만).</param>
-    public LogTab(LogSource source, string hintKey, string fileName, TimeSpan? refreshEvery = null)
+    /// <param name="startAtEnd">맨 아래(최신)부터 보인다.</param>
+    public LogTab(LogSource source, string hintKey, string fileName, TimeSpan? refreshEvery = null, bool startAtEnd = true)
     {
         _source = source;
         var refresh = ActionBar.IconButton(L.T("MainWindow_03"), "IconRefresh", this, !PlatformInfo.IsDesktop);
         refresh.Click += async (_, _) => await ReloadAsync();
-        _log = new LogView(_lines, fileName, hintKey, buttons: refresh);
+        _log = new LogView(_lines, fileName, hintKey, startAtEnd, refresh);
         _log.NearTop += async () => await ReadOlderAsync();
         var body = new DockPanel { Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12) };
         if (source.HasPeriod || source.Levels.Count > 0 || source.HasServices)
@@ -65,8 +66,9 @@ public sealed class LogTab : UserControl, IShortcutTarget
     }
 
     /// <summary>글자 줄만 주는 로그.</summary>
-    public LogTab(Func<Task<IReadOnlyList<string>>> load, string hintKey, string fileName)
-        : this(new LogSource { Read = async _ => new LogPage((await load()).Select(line => new LogText(line)).ToList()) }, hintKey, fileName)
+    public LogTab(Func<Task<IReadOnlyList<string>>> load, string hintKey, string fileName, bool startAtEnd = true)
+        : this(new LogSource { Read = async _ => new LogPage((await load()).Select(line => new LogText(line)).ToList()) }, hintKey, fileName,
+            startAtEnd: startAtEnd)
     {
     }
 
@@ -130,6 +132,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
     {
         var reading = ++_reading;
         _busy = true;
+        if (_lines.Count == 0) _log.Notice = L.T("StorageGraph_Loading"); // 변경 기록처럼 몇십 초 걸리는 글도 있다
         try
         {
             var page = await _source.Read(query);

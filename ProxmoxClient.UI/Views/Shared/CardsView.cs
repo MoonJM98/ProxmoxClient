@@ -15,7 +15,7 @@ public sealed class CardsView : UserControl
     private readonly CardsSpec _spec;
     private readonly ProgressBar _busy = new() { IsIndeterminate = true };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Conv.ErrorBrush, IsVisible = false };
-    private readonly TilePanel _cards = new() { MinTileWidth = 380 };
+    private readonly TilePanel _cards = new() { MinTileWidth = 380, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _raw;
 
     public CardsView(CardsSpec spec)
@@ -42,11 +42,13 @@ public sealed class CardsView : UserControl
         {
             var cards = await _spec.LoadCards();
             _cards.Children.Clear();
+            // 하나뿐이면 이름과 값이 화면 양 끝으로 벌어지지 않게
+            _cards.MaxWidth = cards.Count == 1 ? TextScale.Of(640) : double.PositiveInfinity;
             foreach (var card in cards)
             {
                 var lines = StatCard.Create(card.TitleKey);
                 foreach (var (labelKey, value) in card.Lines.Where(line => line.Value.Length > 0))
-                    lines.Children.Add(StatCard.Line(L.T(labelKey), value));
+                    lines.Children.Add(card.Links.Contains(labelKey) ? StatCard.Link(L.T(labelKey), value) : StatCard.Line(L.T(labelKey), value));
                 _cards.Children.Add(new Border { Classes = { "card" }, Child = lines });
             }
 

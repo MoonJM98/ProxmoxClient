@@ -264,7 +264,7 @@ public static partial class NodeChecks
 
     // ------------------------------------------------------------ 도우미
 
-    private static string[] LogText(CheckContext c) =>
+    internal static string[] LogText(CheckContext c) =>
         Visible<LogView>(c).FirstOrDefault()?.Text is { Length: > 0 } text ? text.ReplaceLineEndings("\n").Split('\n') : [];
 
     /// <summary>서버가 마지막으로 받은 로그 조건.</summary>
@@ -329,7 +329,7 @@ public static partial class NodeChecks
             Visible<LogLine>(c).Select(l => (l.Text, l.TranslatePoint(default, scroll)!.Value.Y)).Where(l => l.Y >= 0).MinBy(l => l.Y);
     }
 
-    private static async Task SetVersionAsync(CheckContext c, string version)
+    internal static async Task SetVersionAsync(CheckContext c, string version)
     {
         c.Fake("pve_version=" + version);
         await c.Wait(c.Session.Api.GetVersionAsync());

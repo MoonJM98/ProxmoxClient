@@ -20,6 +20,21 @@ internal static class StatCard
         return card;
     }
 
+    /// <summary>값(웹 주소)을 누르면 열린다.</summary>
+    public static Grid Link(string name, string value)
+    {
+        var line = Line(name, value);
+        if (WebLink.Parse(value) is not { } address) return line;
+
+        line.Children[0].VerticalAlignment = VerticalAlignment.Center;
+        var text = line.Children[1];
+        line.Children.Remove(text);
+        var link = new Button { Classes = { "link" }, Content = text, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -8, 0) };
+        Grid.SetColumn(link, 1);
+        line.Children.Add(link.Opens(address));
+        return line;
+    }
+
     public static Grid Line(string name, string value, StatusLevel? level = null)
     {
         var label = new TextBlock { Text = name };

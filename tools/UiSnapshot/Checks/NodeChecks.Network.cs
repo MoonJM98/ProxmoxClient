@@ -175,7 +175,7 @@ public static partial class NodeChecks
             line.Text!.StartsWith(start) && ReferenceEquals(line.Foreground, Application.Current!.FindResource(brush));
     }
 
-    private static bool HasButton(CheckContext c, string key) => Visible<Button>(c).Any(b => LabelOf(b) == L.T(key));
+    internal static bool HasButton(CheckContext c, string key) => Visible<Button>(c).Any(b => LabelOf(b) == L.T(key));
 
     private static void EditInterface(CheckContext c, string name)
     {

@@ -92,7 +92,7 @@ public sealed class SpiceSetupPage : UserControl
         body.Children.Add(buttons);
 
         Content = new ScrollViewer { Content = body };
-        Unloaded += (_, _) => _closed.TrySetResult(); // 뒤로 가기로 떠나도 기다리는 흐름이 풀린다
+        Navigator.OnClosed(this, () => _closed.TrySetResult()); // 뒤로 가기로 떠나도 기다리는 흐름이 풀린다
         Refresh();
     }
 

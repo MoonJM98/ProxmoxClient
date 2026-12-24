@@ -139,7 +139,7 @@ public sealed partial class TableTab
         created.IsVisible = IsShown(column, []); // 읽기 전에도 쓰지 않을 열을 보이지 않는다
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
         created.MinWidth = fill ? MinFillColumnWidth : 0;
-        created.CustomSortComparer = new RowComparer(column);
+        created.CustomSortComparer = new RowComparer(column, _owners);
         created.CanUserSort = true; // 정하지 않으면 그려서 보이는 열(상태·체크·막대)은 눌러도 정렬되지 않는다
         return created;
     }
@@ -334,12 +334,13 @@ public sealed partial class TableTab
     /// <summary>
     ///     보이는 글이 아니라 서버 값으로 견준다 — "488 MiB"·"3.2 GiB", 날짜, 비율이 크기 순이 되게.
     ///     숫자가 아닌 값(빈칸)은 숫자 앞에, 글 속 숫자는 자릿수를 맞춰(pve2 → pve10) 견준다.
+    ///     딸린 행은 제 행의 값으로 견준다 — 같으면 원래 순서가 남아 제 행 바로 아래에 붙어 다닌다.
     /// </summary>
-    private sealed partial class RowComparer(TableColumn column) : IComparer
+    private sealed partial class RowComparer(TableColumn column, IReadOnlyDictionary<TableRow, TableRow> owners) : IComparer
     {
         public int Compare(object? x, object? y)
         {
-            var (a, b) = ((TableRow)x!, (TableRow)y!);
+            var (a, b) = (OwnerOf((TableRow)x!), OwnerOf((TableRow)y!));
             if (!TableFormats.IsCheck(column.Format))
             {
                 var (first, second) = (Number(a), Number(b));
@@ -348,6 +349,8 @@ public sealed partial class TableTab
 
             return string.Compare(Padded(a[column.Key]), Padded(b[column.Key]), StringComparison.CurrentCultureIgnoreCase);
         }
+
+        private TableRow OwnerOf(TableRow row) => owners.GetValueOrDefault(row, row);
 
         private double? Number(TableRow row)
         {

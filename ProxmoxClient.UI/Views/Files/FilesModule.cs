@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest;
@@ -23,7 +22,7 @@ internal static class FilesModule
     {
         FeatureRegistry.GuestFeatures.Add(new GuestFeature("files", "GuestFiles_Toggle", "IconFolder", 80,
             (session, guest) => PlatformInfo.IsDesktop ? GuestNavigator.Create(session, guest, "files") : Create(session, guest),
-            guest => !guest.IsTemplate));
+            (_, guest) => !guest.IsTemplate));
 
         const string area = "files";
         // 미리보기는 에이전트 읽기 허락 대화상자를 건너뛴다(검증 도구가 대화상자를 닫아 목록이 비므로)
@@ -44,12 +43,5 @@ internal static class FilesModule
     ///     VM 은 게스트 에이전트가 기본.
     /// </summary>
     internal static bool DefaultSftp(ProxmoxApiClient api, PveResource guest) =>
-        guest.Kind == ResourceKind.Lxc && !IsRootPam(api);
-
-    private static bool IsRootPam(ProxmoxApiClient api)
-    {
-        var user = api.AuthenticatedUser ?? api.Profile.UserName;
-        return api.Profile.AuthMode != AuthMode.ApiToken && api.AuthTicket is not null
-               && string.Equals(user, "root@pam", StringComparison.OrdinalIgnoreCase);
-    }
+        guest.Kind == ResourceKind.Lxc && !api.IsRoot;
 }

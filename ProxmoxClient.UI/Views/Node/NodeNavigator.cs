@@ -6,25 +6,14 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Datacenter;
-using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Node.Tabs;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Node;
 
-/// <summary>
-///     노드 탐색 화면을 만든다. 설정 탭(시간)은 게스트 옵션과 같은 '한 줄씩 보고 고치기' 화면을 쓴다.
-/// </summary>
+/// <summary>노드 탐색 화면을 만든다.</summary>
 public static class NodeNavigator
 {
-    /// <summary>노드 설정 묶음 — 서버 경로(nodes/{node}/{Section})와 그 안의 항목.</summary>
-    private sealed record Section(string Path, IReadOnlyList<GuestOption> Options);
-
-    private static readonly Section Time = new("time",
-    [
-        new GuestOption { Key = "timezone", LabelKey = "NodeTime_Timezone", Kind = OptionKind.Text }
-    ]);
-
     public static NavWindow Create(ServerSession session, string node, string? initialTabId = null)
     {
         NavWindow? window = null;
@@ -83,7 +72,7 @@ public static class NodeNavigator
                 permissions.CanSyslog ? service => NodeLogs.ShowService(api, node, service) : null));
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", audit || permissions.CanSysModify,
             () => Updates(api, node, permissions));
-        tabs.Add("time", "NodeTab_Time", "IconClock", audit, () => CreateSectionTab(api, node, Time));
+        tabs.Add("time", "NodeTab_Time", "IconClock", audit, () => new NodeTimeTab(api, node, permissions.CanSysModify));
         tabs.Add("certificates", "NodeTab_Certificates", "IconIdCard", audit,
             () => Certificates(api, node, permissions.CanSysModify));
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
@@ -143,13 +132,5 @@ public static class NodeNavigator
             Run = async (_, owner) => TextViewWindow.ShowModal(owner, Loc.T("NodeReport_Title", node),
                 await api.Nodes.ReportAsync(node))
         };
-    }
-
-    private static OptionsTab CreateSectionTab(ProxmoxApiClient api, string node, Section section)
-    {
-        return new OptionsTab(
-            section.Options,
-            () => api.GetNodeSectionAsync(node, section.Path),
-            async changes => await api.UpdateNodeSectionAsync(node, section.Path, FormHelpers.UpdateForm(changes)));
     }
 }

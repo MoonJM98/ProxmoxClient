@@ -28,6 +28,13 @@ public sealed partial class ProxmoxApiClient
         return Rows(await GetJsonAsync(relativePath, ct, timeout).ConfigureAwait(false));
     }
 
+    /// <summary>행의 한 칸에 글로 든 목록("{…}, {…}")을 다시 행으로.</summary>
+    public static IReadOnlyList<IReadOnlyDictionary<string, string>> NestedRows(string field)
+    {
+        using var list = JsonDocument.Parse($"[{field}]");
+        return Rows(list.RootElement);
+    }
+
     private static List<IReadOnlyDictionary<string, string>> Rows(in JsonElement data)
     {
         if (data.ValueKind != JsonValueKind.Array) return [];

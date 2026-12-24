@@ -1087,7 +1087,7 @@ public static class TablesChecks
     }
 
     /// <summary>기다리는 동안 타이머(주기 새로 고침·툴팁)도 돌게 한다 — Pump 는 타이머를 돌리지 않는다.</summary>
-    private static void RunTimers(CheckContext c, int ms)
+    internal static void RunTimers(CheckContext c, int ms)
     {
         var frame = new DispatcherFrame();
         using var end = new Timer(_ => frame.Continue = false, null, ms, Timeout.Infinite);

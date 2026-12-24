@@ -113,14 +113,14 @@ public static partial class NodeChecks
         NodeNavigator.Tabs(c.Session, "pve1", new PermissionsInfo { Privileges = privileges.ToHashSet() }).Select(tab => tab.Id).ToList();
 
     /// <summary>권한이 적은 사용자가 보는 노드 관리 창.</summary>
-    private static Task OpenNodeAsAsync(CheckContext c, string node, string tabKey, params string[] privileges)
+    internal static Task OpenNodeAsAsync(CheckContext c, string node, string tabKey, params string[] privileges)
     {
         var tabs = NodeNavigator.Tabs(c.Session, node, new PermissionsInfo { Privileges = privileges.ToHashSet() });
         return OpenWindowAsync(c, new NavWindow(node, tabs, null, "node"), tabKey);
     }
 
     /// <summary>표 위의 작업 — 넘치는 것은 [더 보기] 안에 있다.</summary>
-    private static void TableAction(CheckContext c, string key)
+    internal static void TableAction(CheckContext c, string key)
     {
         var label = L.T(key);
         var menu = Visible<Button>(c).FirstOrDefault(b => b.Flyout is MenuFlyout flyout
@@ -130,7 +130,7 @@ public static partial class NodeChecks
     }
 
     /// <summary>줄을 연다 — PC 는 두 번 누르기, 휴대폰은 카드 누르기.</summary>
-    private static void OpenRow(CheckContext c, string text)
+    internal static void OpenRow(CheckContext c, string text)
     {
         var cell = TextBlocks(c).First(t => t.Text == text);
         ClickAt(c, cell);
@@ -148,7 +148,7 @@ public static partial class NodeChecks
 
     /// <summary>입력 창의 [확인]과 쓰기 확인을 거쳐 서버가 받은 요청 하나.</summary>
     /// <param name="typed">창에서 이름을 적어 이미 확인한 작업 — 다시 묻지 않는다.</param>
-    private static IReadOnlyDictionary<string, string> Send(CheckContext c, bool typed = false)
+    internal static IReadOnlyDictionary<string, string> Send(CheckContext c, bool typed = false)
     {
         ClearRequests(c);
         Click(c, "Common_Ok");

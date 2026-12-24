@@ -68,8 +68,7 @@ internal static partial class FirewallRules
                     : EditAsync(api, scope, row, owner, copy: false)
             },
             // 규칙은 자리 번호로 가리킨다 — 목록을 읽을 때 받은 digest 를 보내, 그 사이 목록이 바뀌었으면 서버가 거절하게 한다
-            DeleteAction(row => UiText.T("FirewallWindow_M07", Value(row, "pos"), Value(row, "action"),
-                    Value(row, "type"), Value(row, "dport")),
+            DeleteAction(row => UiText.T("FirewallWindow_M07", Pos(row), DescribeWithComment(row)),
                 row => api.Firewall.DeleteRuleAsync(scope, Value(row, "pos"), DigestGuard.Of(row)),
                 "FirewallWindow_M09"),
             new TableAction

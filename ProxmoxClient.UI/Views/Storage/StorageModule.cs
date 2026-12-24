@@ -13,7 +13,7 @@ namespace ProxmoxClient.UI.Views.Storage;
 internal static class StorageModule
 {
     /// <summary>미리보기에서 모든 콘텐츠 탭을 보이게 하는 목록(실제 창은 저장소가 가진 콘텐츠만 보인다).</summary>
-    private const string PreviewContent = "backup,iso,vztmpl,import,images,rootdir";
+    private const string PreviewContent = "backup,iso,vztmpl,import,snippets,images,rootdir";
 
     // 가이드가 정한 등록 방식(진입점·검증 등록부)이라 라이브러리 경고(CA2255)는 의도적으로 끈다
     [ModuleInitializer]
@@ -28,6 +28,7 @@ internal static class StorageModule
         PreviewRegistry.Add(area, new PreviewTab("iso", "StorageContent_Iso", "IconDownload", ctx => Preview(ctx, "iso")));
         PreviewRegistry.Add(area, new PreviewTab("vztmpl", "StorageContent_Templates", "IconBox", ctx => Preview(ctx, "vztmpl")));
         PreviewRegistry.Add(area, new PreviewTab("import", "StorageContent_ImportTab", "IconDownload", ctx => Preview(ctx, "import")));
+        PreviewRegistry.Add(area, new PreviewTab("snippets", "StorageContent_snippets", "IconFile", ctx => Preview(ctx, "snippets")));
         PreviewRegistry.Add(area, new PreviewTab("images", "StorageContent_Images", "IconDatabase", ctx => Preview(ctx, "images")));
     }
 

@@ -244,7 +244,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     /// <summary>등록된 게스트 기능(하드웨어·옵션·백업·방화벽 등) — "관리" 목록.</summary>
     public IReadOnlyList<MenuEntry> ManagementEntries => _managementEntries ??= FeatureRegistry.GuestFeatures
-        .Where(f => f.IsAvailable?.Invoke(Guest) ?? true)
+        .Where(f => f.IsAvailable(Session, Guest))
         .OrderBy(f => f.Order)
         .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, OpenFeatureCommand, f))
         .ToList();

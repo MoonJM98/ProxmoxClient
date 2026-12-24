@@ -19,8 +19,6 @@ namespace ProxmoxClient.UI.Views.Node;
 /// </summary>
 internal static class CephGate
 {
-    private const string RootUser = "root@pam";
-
     /// <param name="canEdit">첫 설정을 할 수 있는가.</param>
     /// <param name="probe">설치 여부를 확인할 가벼운 조회(설치 안 됐으면 500 "not installed").</param>
     public static Control Wrap(ProxmoxApiClient api, string node, bool canEdit, Func<Task> probe, Func<Control> content)
@@ -44,7 +42,7 @@ internal static class CephGate
             catch (ProxmoxApiException ex) when (CephTabs.IsNotInstalled(ex))
             {
                 // 설치 마법사는 노드 셸(터미널)에서 돈다 — 확인을 받고 연다
-                Show(string.Equals(api.Profile.UserName, RootUser, StringComparison.OrdinalIgnoreCase)
+                Show(api.IsRoot
                     ? Notice("CephGate_NotInstalledRoot", "CephTab_Install", "IconTerminal",
                         () => AvaloniaAppParts.OpenCephInstallerAsync(api, node), CheckAsync)
                     : Notice("CephGate_NotInstalledUser"));

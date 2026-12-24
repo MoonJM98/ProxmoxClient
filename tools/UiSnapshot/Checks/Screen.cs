@@ -162,12 +162,13 @@ public static class Screen
 
     /// <summary>
     ///     표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다). 위 단추에도 같은 글이 있을 수 있어
-    ///     줄부터 찾는다.
+    ///     줄부터 찾고, 그 글이 든 줄이 여럿이면 똑같은 것을 고른다.
     /// </summary>
     public static void SelectRow(CheckContext c, string text)
     {
         ClickAt(c, TextBlocks(c).Where(t => t.Text?.Contains(text) == true)
-            .OrderByDescending(t => t.FindAncestorOfType<DataGridRow>() is not null || t.FindAncestorOfType<ListBoxItem>() is not null).First());
+            .OrderByDescending(t => t.FindAncestorOfType<DataGridRow>() is not null || t.FindAncestorOfType<ListBoxItem>() is not null)
+            .ThenByDescending(t => t.Text == text).First());
         c.Pump(300);
     }
 

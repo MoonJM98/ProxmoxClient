@@ -60,7 +60,7 @@ public sealed partial class MainViewModel
 
     public UsageBar GuestCpuBar => SelectedGuest is { IsRunning: true } g
         ? new UsageBar(g.CpuUsagePercent, L.T("Main2_CpuOf", g.CpuUsagePercent, g.CpuCount))
-        : new UsageBar(null, L.T("Main2_Cores", SelectedGuest?.CpuCount ?? 0));
+        : SelectedGuest is { CpuCount: > 0 and var cores } ? new UsageBar(null, L.T("Main2_Cores", cores)) : UsageBar.Empty;
 
     public UsageBar GuestMemBar => SelectedGuest is { } g
         ? UsageBar.Of(g.MemBytes, g.MaxMemBytes, g.IsRunning)
@@ -254,10 +254,9 @@ public sealed partial class MainViewModel
         return SelectedGuest is { } guest && FindGuestFeature(id, guest) is not null;
     }
 
-    private static GuestFeature? FindGuestFeature(string id, PveResource guest)
+    private GuestFeature? FindGuestFeature(string id, PveResource guest)
     {
-        return FeatureRegistry.GuestFeatures.FirstOrDefault(f =>
-            f.Id == id && (f.IsAvailable?.Invoke(guest) ?? true));
+        return FeatureRegistry.GuestFeatures.FirstOrDefault(f => f.Id == id && f.IsAvailable(Session, guest));
     }
 
     /// <summary>이전·템플릿 변환·삭제 — 게스트 요약 화면의 작업(<see cref="GuestLifecycleActions" />)을 그대로 쓴다.</summary>

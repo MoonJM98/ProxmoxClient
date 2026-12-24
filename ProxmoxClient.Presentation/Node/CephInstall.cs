@@ -23,7 +23,7 @@ internal static class CephInstall
     public static async Task<string?> AskAsync(ProxmoxApiClient api, string node, object? owner)
     {
         // 서버는 root@pam 이 아니면 설치 대신 로그인 화면을 띄운다
-        if (api.Profile.UserName != "root@pam") throw new InvalidOperationException(UiText.T("St_CephInstallRoot"));
+        if (!api.IsRoot) throw new InvalidOperationException(UiText.T("St_CephInstallRoot"));
 
         var releases = api.Ceph.Feature(nameof(CephApi.ReleasesAsync)).IsAvailable
             ? (await api.Ceph.ReleasesAsync(node)).Where(r => IsOn(r, "available")).ToList()

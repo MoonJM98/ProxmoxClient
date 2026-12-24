@@ -131,7 +131,7 @@ public static class SecurityChecks
     }
 
     /// <summary>고른 줄에 그 작업을 할 수 없는 까닭(할 수 있으면 null, 단추가 없으면 빈 글).</summary>
-    private static string? WhyNot(CheckContext c, string key)
+    internal static string? WhyNot(CheckContext c, string key)
     {
         if (Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T(key)) is { } button)
             return button.IsEffectivelyEnabled ? null : ToolTip.GetTip(button) as string;
@@ -297,6 +297,13 @@ public static class SecurityChecks
             extended == $"PUT /access/users/alice@pve/token/monitor expire={new DateTimeOffset(latest.AddDays(-30)).ToUnixTimeSeconds()} regenerate=1");
         c.Fake("version=0");
         await c.Wait(c.Session.Api.GetVersionAsync());
+
+        // 자정 앞 한 시간은 내일 0시가 정책 안이라 날짜로 정하는 것이 맞다
+        if (DateTime.Now.Hour == 23)
+        {
+            c.Fake("token_policy=0");
+            return;
+        }
 
         c.Fake("token_policy=short");
         var brief = AddToken(c, "brief", null);

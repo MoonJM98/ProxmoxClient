@@ -6,7 +6,7 @@ using ProxmoxClient.UI.Localization;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
-/// <summary>고칠 수 없는 값과 [복사].</summary>
+/// <summary>고칠 수 없는 값과 [복사]. 웹 주소면 [열기]도 있다.</summary>
 internal static class CopyBox
 {
     /// <summary>한 줄짜리 값과 작은 [복사] 단추.</summary>
@@ -26,13 +26,19 @@ internal static class CopyBox
     /// <param name="copied">복사한 뒤 할 일.</param>
     public static Control Create(string labelKey, string value, Action? copied = null)
     {
-        var copy = new Button { Content = L.T("Common_Copy"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0) };
+        var copy = new Button { Content = L.T("Common_Copy") };
         copy.Click += async (_, _) =>
         {
             await ClipboardHelper.SetTextAsync(value);
             copied?.Invoke();
         };
-        Grid.SetColumn(copy, 1);
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0),
+            Children = { copy }
+        };
+        if (WebLink.Parse(value) is { } address) buttons.Children.Insert(0, new Button { Content = L.T("TableTab_Open") }.Opens(address));
+        Grid.SetColumn(buttons, 1);
         return new StackPanel
         {
             Spacing = 4,
@@ -45,7 +51,7 @@ internal static class CopyBox
                     Children =
                     {
                         new TextBox { Text = value, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = AppFonts.MonoText },
-                        copy
+                        buttons
                     }
                 }
             }

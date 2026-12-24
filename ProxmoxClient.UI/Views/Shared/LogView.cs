@@ -106,7 +106,7 @@ public sealed class LogView : UserControl
         var hint = new TextBlock
         {
             Text = hintKey is null ? null : L.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
-            IsVisible = hintKey is not null, VerticalAlignment = VerticalAlignment.Center
+            IsVisible = !string.IsNullOrEmpty(hintKey), VerticalAlignment = VerticalAlignment.Center
         };
         buttons = [.. buttons, copy, save];
         Panel top = PlatformInfo.IsDesktop ? DesktopBar(buttons, hint) : MobileBar(buttons, hint);

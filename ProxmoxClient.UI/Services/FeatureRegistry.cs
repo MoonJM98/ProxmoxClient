@@ -27,14 +27,14 @@ public static class FeatureRegistry
 }
 
 /// <param name="Order">목록 순서(작을수록 위).</param>
-/// <param name="IsAvailable">이 게스트에서 쓸 수 있는지(없으면 항상).</param>
+/// <param name="IsAvailable">이 사용자가 이 게스트에서 쓸 수 있는지.</param>
 public sealed record GuestFeature(
     string Id,
     string LabelKey,
     string IconKey,
     int Order,
     Func<ServerSession, PveResource, Control> Create,
-    Func<PveResource, bool>? IsAvailable = null);
+    Func<ServerSession, PveResource, bool> IsAvailable);
 
 /// <summary>클러스터 화면의 실행 항목 — 화면을 열지 않고 흐름(마법사 등)을 직접 실행한다.</summary>
 public sealed record ClusterFeature(string Id, string LabelKey, string IconKey, int Order, ClusterAction Run);

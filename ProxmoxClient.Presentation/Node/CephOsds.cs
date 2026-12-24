@@ -35,7 +35,7 @@ internal static class CephOsds
                 ?
                 [
                     ..CephManage.OsdLifecycle(api, node), ..Commands(api, node),
-                    ..CephExtras.DaemonControls(api, node, row => $"osd.{Value(row, "id")}", IsUp),
+                    ..CephExtras.DaemonControls(api, node, row => $"osd.{Value(row, "id")}", row => IsUp(row)),
                     Details(api, node), CephRestart.NodeOsds(api, node)
                 ]
                 : [Details(api, node)]) { IsLive = true };
