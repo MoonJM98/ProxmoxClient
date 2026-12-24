@@ -30,8 +30,8 @@ internal static class GuestMigrateAction
         var online = PlaceChoices.OnlineNodes(await api.GetNodesAsync(), except: guest.Node);
         var check = await checking ?? MigrationCheck.Unknown(guest.IsRunning);
         if (Obstacles(check, api.IsRoot).ToList() is { Count: > 0 } obstacles)
-            return UiText.T("Bk_MigrateBlocked", string.Join("\n", obstacles));
-        if (online.Count == 0) return UiText.T("Bk_NoOtherNode");
+            throw new InvalidOperationException(UiText.T("Bk_MigrateBlocked", string.Join("\n", obstacles)));
+        if (online.Count == 0) throw new InvalidOperationException(UiText.T("Bk_NoOtherNode"));
 
         // 켜진 VM 은 로컬 디스크를 옮기면서 저장소를 바꿀 수 있어, 저장소만 없는 노드로도 갈 수 있다
         var movable = check.LocalDisks.Select(disk => disk.Storage).Distinct().ToList();
@@ -44,7 +44,7 @@ internal static class GuestMigrateAction
         var refused = online.Where(node => !CanGo(node.Value)).Select(node => (Name: node.Value, Why: check.Obstacles[node.Value])).ToList();
         var reasons = refused.SelectMany(node => Reasons(node.Why).Select(why => $"{node.Name} · {why}")).ToList();
         if (!check.Running && refused.Exists(node => OnlyStorages(node.Why))) reasons.Add(UiText.T("Bk_MoveOnline"));
-        if (targets.Count == 0) return UiText.T("Migrate_NoTarget", string.Join("\n", reasons));
+        if (targets.Count == 0) throw new InvalidOperationException(UiText.T("Migrate_NoTarget", string.Join("\n", reasons)));
 
         var fields = new List<FormField>
         {

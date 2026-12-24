@@ -12,6 +12,7 @@ public static class ErrorText
     {
         return ex switch
         {
+            ProxmoxApiException { IsDigestMismatch: true } => L.T("Digest_Changed"),
             ProxmoxApiException api => api.Message,
             CertificateTrustException trust => trust.Message,
             HttpRequestException { InnerException: SocketException socket } =>

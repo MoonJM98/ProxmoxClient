@@ -123,7 +123,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         if (ended is null || Guest.RunningTask is not null) return;
 
         // 지운 게스트의 화면은 더 보일 것이 없다
-        if (ended is { Type: "qmdestroy" or "vzdestroy", IsOk: true } && AppServices.Navigator.CurrentPage?.DataContext == this)
+        if (ended is { Type: "qmdestroy" or "vzdestroy", Succeeded: true } && AppServices.Navigator.CurrentPage?.DataContext == this)
             _ = AppServices.Navigator.PopAsync();
         else
             _ = Reload(); // 주소·스냅숏·설정이 바뀌었을 수 있다
@@ -262,8 +262,6 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         var actions = GuestLifecycleActions.Create(Session.Api, Guest, Session.Permissions)
             .Where(action => action.Requires is not { IsAvailable: false }).ToList();
-        // 템플릿은 켤 수 없어 에이전트가 답하지 않는다
-        if (Guest.IsTemplate) actions.RemoveAll(action => action.MenuKey == AgentMenu || action.LabelKey == "GuestLife_Template");
         var agent = actions.Where(action => action.MenuKey == AgentMenu).ToList();
         var entries = new List<MenuEntry>();
         if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconArchive", BackUpNowCommand));
@@ -307,7 +305,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
             // 작업 없이 바로 바뀌는 것(CT 템플릿 변환) — 작업이면 끝난 뒤 OnTaskEnded 가 다시 읽는다
             if (!started) _ = _refresher.RefreshNowAsync();
-            // 옮길 수 없는 까닭처럼 긴 결과는 잠깐 뜨는 알림으로는 다 읽지 못한다
+            // 게스트 안의 IP·OS 처럼 긴 결과는 잠깐 뜨는 알림으로는 다 읽지 못한다
             if (result.Length > LongResult) await AppServices.Dialogs.AlertAsync(L.T(action.LabelKey), result);
             else AppServices.Dialogs.Toast(result);
         }
@@ -596,8 +594,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         };
     }
 
-    // 서버 상태를 바꾸는 작업은 모두 GuestTasks 를 거친다 — 확인 없이 실행되는 경로가 없도록
-    // 확인 문구(Confirmation)를 필수 인자로 받는다. 끝나면 OnTaskEnded 가 다시 읽는다.
+    // 서버 상태를 바꾸는 작업은 모두 먼저 묻는다(찍기·되돌리기·백업은 그 창에서). 끝나면 OnTaskEnded 가 다시 읽는다.
 
     [RelayCommand]
     private Task CreateSnapshot()
@@ -614,24 +611,15 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanRollbackSnapshot))]
     private Task RollbackSnapshot(PveSnapshot snapshot)
     {
-        return RunSnapshotAsync("rollback",
-            new Confirmation(L.T("Snapshot_RollbackTitle"), L.T("Snapshot_RollbackText", snapshot.Name, Title),
-                L.T("Snapshot_Rollback"), true),
-            () => Session.Api.RollbackSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, snapshot.Name));
+        return TryAsync(() => SnapshotForm.RollbackAsync(Session.Api, Guest, snapshot.Name, snapshot.HasRam));
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteSnapshot))]
     private Task DeleteSnapshot(PveSnapshot snapshot)
     {
-        return RunSnapshotAsync("delsnapshot",
-            new Confirmation(L.T("Snapshot_DeleteTitle"), L.T("Snapshot_DeleteText", snapshot.Name),
-                L.T("Common_Delete"), true),
+        return GuestTasks.RunAsync(Session, Guest, GuestTasks.TaskType(Guest, "delsnapshot"),
+            new Confirmation(L.T("Snapshot_DeleteTitle"), L.T("Snapshot_DeleteText", snapshot.Name), L.T("Common_Delete"), true),
             () => Session.Api.DeleteSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, snapshot.Name));
-    }
-
-    private Task RunSnapshotAsync(string type, Confirmation confirmation, Func<Task<string>> start)
-    {
-        return GuestTasks.RunAsync(Session, Guest, GuestTasks.TaskType(Guest, type), confirmation, start);
     }
 
     [RelayCommand]

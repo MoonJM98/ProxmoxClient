@@ -1,13 +1,16 @@
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Create;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Hardware;
 using ProxmoxClient.Presentation.Guest.Tabs;
+using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Core.Tests;
 
-/// <summary>부팅 장치 없음, 만든 때, 재부팅하면 적용될 변경의 이름, 만들기의 SSH 키와 HA, root@pam 만 되는 장치, CT 기능.</summary>
+/// <summary>부팅 장치 없음, 만든 때, 재부팅하면 적용될 변경의 이름, 만들기의 SSH 키와 HA, root@pam 만 되는 장치, 게스트 에이전트의 권한, 템플릿의 작업, CT 기능.</summary>
 public sealed class Guest2Tests
 {
     private static readonly GuestOption Boot = GuestOptions.All.First(option => option.Key == "boot");
@@ -87,9 +90,44 @@ public sealed class Guest2Tests
     [InlineData(HardwareItem.Serial, "/dev/ttyS0", true)]
     [InlineData(HardwareItem.Serial, "socket", false)]
     [InlineData(HardwareItem.Disk, "local-lvm:vm-100-disk-0", false)]
+    [InlineData(HardwareItem.MountPoint, "/mnt/host,mp=/srv/logs", true)]
+    [InlineData(HardwareItem.MountPoint, "volume=/dev/sdb1,mp=/srv/logs", true)]
+    [InlineData(HardwareItem.MountPoint, "local-lvm:vm-200-disk-2,mp=/srv/logs", false)]
     public void OnlyRootChangesRealDevices(HardwareItem item, string value, bool rootOnly)
     {
         Assert.Equal(rootOnly, HardwareRows.IsRootOnly(item, value));
+    }
+
+    [Theory]
+    [InlineData("VM.Console")]
+    [InlineData("VM.GuestAgent.Audit", "GuestLife_AgentInfo", "GuestAgent_Details", "GuestAgent_Ping", "AgentTool_FreezeStatus")]
+    [InlineData("VM.GuestAgent.FileSystemMgmt", "GuestAgent_FsTrim", "AgentTool_Freeze", "AgentTool_Thaw", "AgentTool_FreezeStatus")]
+    [InlineData("VM.GuestAgent.Unrestricted", "GuestLife_AgentInfo", "GuestAgent_Details", "GuestAgent_Ping", "GuestAgent_FsTrim", "GuestAgent_SetPassword",
+        "AgentTool_Exec", "AgentTool_Read", "AgentTool_Write", "AgentTool_Freeze", "AgentTool_Thaw", "AgentTool_FreezeStatus")]
+    public void AgentMenuFollowsTheServersPrivileges(string privilege, params string[] labels)
+    {
+        Assert.Equal(labels, Actions(false, privilege).Where(action => action.MenuKey == "GuestLife_AgentMenu").Select(action => action.LabelKey));
+    }
+
+    [Fact]
+    public void OlderServersAllowTheWholeAgentWithOnePrivilege()
+    {
+        Assert.Equal(Actions(false, "VM.GuestAgent.Unrestricted").Select(action => action.LabelKey), Actions(false, "VM.Monitor").Select(action => action.LabelKey));
+    }
+
+    [Fact]
+    public void TemplatesHaveNoAgentAndAreNotConvertedAgain()
+    {
+        string[] privileges = ["VM.Allocate", "VM.Config.Disk", "VM.GuestAgent.Unrestricted"];
+        Assert.Contains("GuestLife_Template", Actions(false, privileges).Select(action => action.LabelKey));
+        Assert.Equal(["GuestLife_UnlinkUnused", "GuestLife_Delete"], Actions(true, privileges).Select(action => action.LabelKey));
+    }
+
+    private static IReadOnlyList<TableAction> Actions(bool isTemplate, params string[] privileges)
+    {
+        using var api = new ProxmoxApiClient(new ConnectionProfile { Host = "127.0.0.1" });
+        return GuestLifecycleActions.Create(api, new PveResource { Kind = ResourceKind.Qemu, VmId = 100, IsTemplate = isTemplate },
+            new PermissionsInfo { Privileges = privileges.ToHashSet() });
     }
 
     [Theory]

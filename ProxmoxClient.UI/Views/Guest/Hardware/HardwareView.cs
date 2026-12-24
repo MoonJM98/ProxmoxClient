@@ -74,7 +74,7 @@ public sealed partial class HardwareView : UserControl
         }).ToList();
     }
 
-    /// <summary>이 계정으로는 서버가 고치거나 지우게 하지 않는 장치.</summary>
+    /// <summary>이 계정으로는 서버가 고치거나 지우게 하지 않는 장치 — 마운트는 분리할 수 있다.</summary>
     private bool IsLocked(HardwareRow row) => !_api.IsRoot && HardwareRows.IsRootOnly(row.Item, _ctx!.Get(row.Key));
 
     private static string IconOf(HardwareItem item) => item switch

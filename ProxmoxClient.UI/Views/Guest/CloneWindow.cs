@@ -27,7 +27,6 @@ public sealed class CloneWindow : UserControl
 
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
-    private readonly string? _from; // 스냅숏 목록에서 열었으면 그 스냅숏
     private readonly TextBox _newId = HardwareInput.Numeric(decimals: false, width: PlatformInfo.IsDesktop ? 140 : 0);
     private readonly TextBox _name = new();
     private readonly RadioButton _full;
@@ -52,12 +51,11 @@ public sealed class CloneWindow : UserControl
     private IReadOnlyList<(string Value, string Label)> _online = [];
     private IReadOnlyList<StorageInfo> _storages = [];
 
+    /// <param name="from">스냅숏 목록에서 열었으면 그 스냅숏.</param>
     public CloneWindow(ProxmoxApiClient api, PveResource guest, string? from = null)
     {
         _api = api;
         _guest = guest;
-        _from = from;
-        _newId.Text = (guest.VmId + 1).ToString();
 
         var group = "clone-mode-" + Guid.NewGuid().ToString("N");
         // 템플릿은 연결 복제가 기본이다
@@ -69,7 +67,9 @@ public sealed class CloneWindow : UserControl
         _rowMode.IsVisible = guest.IsTemplate;
         var stopFirst = guest is { Kind: ResourceKind.Lxc, IsPoweredOn: true };
         _rowSnapshot = HardwareInput.Form(Loc.T("Bk_CloneFrom"), _snapshot, stopFirst ? Loc.T("Bk_CloneRunningCt") : null);
-        _rowSnapshot.IsVisible = stopFirst;
+        _rowSnapshot.IsVisible = stopFirst || from is not null;
+        // 목록이 늦거나 오지 않아도 고른 시점으로 — 모르는 채 지금 상태를 복제하지 않게
+        if (from is not null) Fill(_snapshot, Loc.T("Bk_CloneNow"), [(from, from)], from);
         _rowTarget = HardwareInput.Form(Loc.T("CloneWindow_08"), _targetNode);
         _rowPool = HardwareInput.Form(Loc.T("Table_Pool"), _pool);
         _rowFormat = HardwareInput.Form(Loc.T("HwEd_Format"), _format);
@@ -123,43 +123,54 @@ public sealed class CloneWindow : UserControl
 
     private bool _loaded;
 
-    /// <summary>고를 것들과 다음 빈 VMID.</summary>
+    /// <summary>고를 것들과 다음 빈 VMID — 하나를 읽지 못해도 나머지는 고를 수 있게 따로 읽는다.</summary>
     private async Task LoadChoicesOnceAsync()
     {
         if (_loaded) return;
 
         _loaded = true;
-        try
+        await Task.WhenAll(new[] { SuggestIdAsync, LoadPointsAsync, LoadPoolsAsync }.Select(async load =>
         {
-            var snapshots = _guest.IsTemplate
-                ? Task.FromResult<IReadOnlyList<PveSnapshot>>([])
-                : _api.GetSnapshotsAsync(_guest.Node, _guest.Kind, _guest.VmId);
-            var nodes = _api.GetNodesAsync();
-            var pools = _api.Pools.ListAsync();
-            await Task.WhenAll(snapshots, nodes, pools);
+            try
+            {
+                await load();
+            }
+            catch (Exception ex)
+            {
+                _status.Show(ex.Message, StatusLevel.Error);
+            }
+        }));
+    }
 
-            _online = PlaceChoices.OnlineNodes(await nodes, except: _guest.Node);
-            Fill(_pool, Loc.T("Common_None"), (await pools).Select(pool => (pool["poolid"], pool["poolid"])));
-            UpdateRows();
+    private async Task SuggestIdAsync()
+    {
+        var next = await _api.GetNextVmIdAsync();
+        if (string.IsNullOrEmpty(_newId.Text)) _newId.Text = $"{next}"; // 기다리는 사이 적은 번호는 그대로 둔다
+    }
 
-            var points = (await snapshots).Where(s => s.Name != "current").OrderByDescending(s => s.SnapTimeUtc).ToList();
-            _rowSnapshot.IsVisible |= points.Count > 0;
-            // 시점이 정해지면 노드가, 노드가 정해지면 저장소가 이어서 채워진다
-            Fill(_snapshot, Loc.T("Bk_CloneNow"), points.Select(s => (s.Name, s.SnapTimeUtc is { } time ? $"{s.Name} · {TimeFormatter.Minutes(time)}" : s.Name)), _from);
-        }
-        catch (Exception ex)
-        {
-            _status.Show(ex.Message, StatusLevel.Error);
-        }
+    /// <summary>복제할 시점과 노드.</summary>
+    private async Task LoadPointsAsync()
+    {
+        var snapshots = _guest.IsTemplate
+            ? Task.FromResult<IReadOnlyList<PveSnapshot>>([])
+            : _api.GetSnapshotsAsync(_guest.Node, _guest.Kind, _guest.VmId);
+        var nodes = _api.GetNodesAsync();
+        await Task.WhenAll(snapshots, nodes);
 
-        try
-        {
-            if (await _api.GetNextVmIdAsync() is { } next) _newId.Text = next.ToString();
-        }
-        catch (Exception ex)
-        {
-            PresentationLog.Warn($"[복제] 다음 VMID 조회 실패: {ex.Message}");
-        }
+        _online = PlaceChoices.OnlineNodes(await nodes, except: _guest.Node);
+        var points = (await snapshots).Where(s => s.Name != "current").OrderByDescending(s => s.SnapTimeUtc)
+            .Select(s => (s.Name, Label: s.SnapTimeUtc is { } time ? $"{s.Name} · {TimeFormatter.Minutes(time)}" : s.Name)).ToList();
+        // 고른 스냅숏이 그사이 지워졌어도 남긴다 — 보내면 서버가 없다고 알린다
+        if (Value(_snapshot) is { Length: > 0 } picked && !points.Exists(p => p.Name == picked)) points.Insert(0, (picked, picked));
+        _rowSnapshot.IsVisible |= points.Count > 0;
+        // 시점이 정해지면 노드가, 노드가 정해지면 저장소가 이어서 채워진다
+        Fill(_snapshot, Loc.T("Bk_CloneNow"), points);
+    }
+
+    private async Task LoadPoolsAsync()
+    {
+        Fill(_pool, Loc.T("Common_None"), (await _api.Pools.ListAsync()).Select(pool => (pool["poolid"], pool["poolid"])));
+        UpdateRows();
     }
 
     /// <summary>켜진 노드 가운데 서버가 이 복제를 받을 수 있다고 한 곳만 — 방식과 시점에 따라 다르다.</summary>
@@ -245,7 +256,9 @@ public sealed class CloneWindow : UserControl
                 return;
             }
 
-            using var flow = WriteConfirmation.Begin(Loc.T("CloneWindow_11"));
+            List<string> chosen = [$"{Loc.T("CloneWindow_03")}: {newId}"];
+            if (_rowSnapshot.IsVisible) chosen.Add($"{Loc.T("Bk_CloneFrom")}: {_snapshot.SelectedItem ?? Loc.T("Bk_CloneNow")}");
+            using var flow = WriteConfirmation.Begin(Loc.T("CloneWindow_11"), changes: _ => chosen);
             var upid = await _api.CloneGuestAsync(_guest.Node, _guest.Kind, _guest.VmId, newId, _name.Text?.Trim(), IsFull,
                 Value(_targetNode), IsFull ? Value(_storage) : null, Value(_snapshot), Value(_pool), Value(_format));
             var task = ProxmoxApiClient.ParseUpid(upid);
@@ -256,8 +269,8 @@ public sealed class CloneWindow : UserControl
 
             task = await AppUi.Current.WaitTaskAsync(_api, upid);
             _task.Show(task);
-            _done = !task.IsFailed;
-            _status.Show(_done ? Loc.T("Guest2_Cloned", newId) : string.Empty, StatusLevel.Good);
+            _done = task.Succeeded;
+            _status.Show(_done ? FormHelpers.DoneText(task, Loc.T("Guest2_Cloned", newId)) : string.Empty, StatusNames.TaskLevel(task.Status));
         }
         catch (WriteCancelledException)
         {

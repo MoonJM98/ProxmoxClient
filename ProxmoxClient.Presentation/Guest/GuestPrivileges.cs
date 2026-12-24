@@ -10,6 +10,11 @@ namespace ProxmoxClient.Presentation.Guest;
 /// </summary>
 internal static class GuestPrivileges
 {
+    /// <summary>게스트 에이전트를 쓸 수 있는가 — 9.x 는 VM.GuestAgent.* 세분 권한, 그 전은 VM.Monitor 하나로 모두 허용했다.</summary>
+    /// <param name="any">이 가운데 하나(VM.GuestAgent. 뒤의 이름). 비우면 무엇이든 되는 Unrestricted 만.</param>
+    public static bool CanUseAgent(this PermissionsInfo has, params string[] any) =>
+        has.HasAny([.. any.Select(name => "VM.GuestAgent." + name), "VM.GuestAgent.Unrestricted", "VM.Monitor"]);
+
     /// <summary>하드웨어 목록의 장치를 더하고 고치고 빼는 데.</summary>
     public static string? Lacking(this PermissionsInfo has, HardwareItem item) => item switch
     {

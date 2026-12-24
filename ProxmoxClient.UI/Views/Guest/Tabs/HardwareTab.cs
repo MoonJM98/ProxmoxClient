@@ -390,8 +390,8 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         if (!IsVm && !GuestInputChecks.IsCtIpv4(_ip.Text ?? string.Empty))
             return Loc.T("GuestSettings_CtIpInvalid");
 
-        // 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 Proxmox 가 시작을 거부한다
-        if (IsVm && _host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores)
+        // 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 Proxmox 가 시작을 거부한다. 이미 넘던 게스트의 다른 칸은 저장하게 둔다
+        if (IsVm && _host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores && Changes().Keys.Any(key => key is "cores" or "sockets"))
             return Loc.T("HostLimit_TooManyCores", TotalVcpus(), host.CpuCores);
 
         return null;

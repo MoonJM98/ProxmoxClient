@@ -502,6 +502,11 @@ public static class HardwareChecks
         SaveSheet(c);
         c.WaitFor(() => Requests(c).Count > 0);
         c.Check("맞는 주소", "그대로 보냄", Text(Requests(c).Single()), Requests(c).Single()["ipconfig0"] == "ip=192.168.0.10/24,gw=192.168.0.1");
+        NodeChecks.TableAction(c, "CloudInit_ShowPending");
+        c.WaitFor(() => HasText(c, "CloudInit_PendingHint"));
+        c.Shot("cloudinit-pending");
+        c.Check("대기 값 안내", "화면의 단추 이름을 가리킴", L.T("CloudInit_PendingHint"),
+            HasText(c, "CloudInit_PendingHint") && L.T("CloudInit_PendingHint").Contains($"'{L.T("CloudInit_Regenerate")}'"));
     }
 
     private static string IpShown(CheckContext c) =>
@@ -1071,8 +1076,18 @@ public static class HardwareChecks
             SaveSheet(c);
             c.WaitFor(() => HasText(c, "Hw_TaskDone"));
             c.Check("옮기기", sent is null ? "그대로면 형식을 적지 않음" : "고른 형식으로", Text(Requests(c).Single()),
-                Requests(c).Single() is var r && r["storage"] == "nas-vm" && r.GetValueOrDefault("format") == sent);
+                Requests(c).Single() is var r && r["storage"] == "nas-vm" && r.GetValueOrDefault("format") == sent && r.GetValueOrDefault("digest") == "abc");
         }
+
+        PickRow(c, L.T("Hw_Disk", "scsi0"));
+        RunRow(c, "Hw_DiskResize", "Hw_DiskMenu");
+        WaitForm(c);
+        Type(c, Field(c, "HwDisk_SizeIncrement"), "8");
+        ClearRequests(c);
+        SaveSheet(c);
+        c.WaitFor(() => HasText(c, "Hw_TaskDone"));
+        c.Check("늘리기", "읽은 뒤 그 자리의 디스크가 바뀌었으면 서버가 거절하도록 digest 와 함께", Text(Requests(c).Single()),
+            Requests(c).Single() is var grown && grown["disk"] == "scsi0" && grown["size"] == "+8G" && grown.GetValueOrDefault("digest") == "abc");
 
         await BackAsync(c);
         await c.Wait(FeatureRegistry.ClusterFeatures.First(f => f.Id == "create-vm").Run(c.Session));

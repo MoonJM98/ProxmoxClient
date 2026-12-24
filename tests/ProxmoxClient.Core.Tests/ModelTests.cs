@@ -122,6 +122,17 @@ public class UpidTests
     }
 
     [Theory]
+    [InlineData("OK", true, "")]
+    [InlineData("WARNINGS: 2", true, "2")]
+    [InlineData("ERROR: unexpected status", false, "")]
+    [InlineData("running", false, "")]
+    public void WarningsStillMeanSuccess(string status, bool succeeded, string warnings)
+    {
+        var task = new PveTask { Status = status };
+        Assert.Equal((succeeded, warnings), (task.Succeeded, task.Warnings));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("not-a-upid")]
     [InlineData("UPID:pve1:1:2")]

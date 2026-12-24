@@ -139,7 +139,7 @@ public static partial class LookChecks
     }
 
     /// <summary>색이 있는 결과 글(뜻:글) — 표의 칩과 단추 글자는 빼고.</summary>
-    private static List<string> Results(CheckContext c)
+    internal static List<string> Results(CheckContext c)
     {
         return
         [

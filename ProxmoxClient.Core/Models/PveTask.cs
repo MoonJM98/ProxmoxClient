@@ -68,6 +68,12 @@ public sealed class PveTask : ObservableModel
     public bool IsOk => string.Equals(Status, "OK", StringComparison.OrdinalIgnoreCase);
     public bool IsFailed => !IsRunning && !IsOk;
 
+    /// <summary>할 일을 마쳤다 — "WARNINGS: n" 도 끝까지 한 작업이다.</summary>
+    public bool Succeeded => IsOk || Warnings.Length > 0;
+
+    /// <summary>경고와 함께 끝났으면 그 수("WARNINGS: 2" 의 2), 아니면 빈 문자열.</summary>
+    public string Warnings => Status.StartsWith("WARNINGS:", StringComparison.OrdinalIgnoreCase) ? Status[9..].Trim() : string.Empty;
+
     /// <summary>작업을 돌린 프로세스 번호(UPID 에는 16진수) — 서버의 로그에서 찾을 때 쓴다. 모르면 null.</summary>
     public int? Pid => int.TryParse(UpidPart(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var pid) ? pid : null;
 

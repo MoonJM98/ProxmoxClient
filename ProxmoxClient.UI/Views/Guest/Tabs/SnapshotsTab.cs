@@ -50,7 +50,9 @@ public sealed class SnapshotsTab : UserControl
             {
                 LabelKey = "Snapshot_Rollback", IconKey = "IconUndo", NeedsSelection = true,
                 Lacks = _ => permissions.Missing("VM.Snapshot", "VM.Snapshot.Rollback"),
-                Run = RollbackAsync
+                Run = async (row, _) => await SnapshotForm.RollbackAsync(_api, _guest, row!["_name"], row["ram"].Length > 0) is { } upid
+                    ? await WaitAsync(upid, Loc.T("Snapshot_RollingBack", row["_name"]))
+                    : null
             },
             new TableAction
             {
@@ -144,50 +146,6 @@ public sealed class SnapshotsTab : UserControl
         await _table.RefreshAsync();
     }
 
-    /// <summary>
-    ///     스냅숏으로 되돌린다 — 경고와 함께 "되돌린 뒤 시작" 을 고르게 한다(start=1, 7.2+). 켜져 있던 게스트는 다시 켜는 것이 기본이다.
-    ///     RAM 을 담은 VM 스냅숏은 서버가 알아서 켜므로 그 칸을 두지 않는다.
-    /// </summary>
-    private async Task<string?> RollbackAsync(IReadOnlyDictionary<string, string>? row, object? owner)
-    {
-        if (row is null) return null;
-
-        var name = row["_name"];
-        var warning = Loc.T("Snapshot_RollbackText", name, $"{_guest.VmId} {_guest.Name}");
-        var canStart = _api.Supports(Core.Api.Versioning.PveApiVersion.Parse(ProxmoxApiClient.RollbackStartSince))
-                       && row["ram"].Length == 0;
-        var label = Loc.T("Snapshot_RollingBack", name);
-        var upid = string.Empty;
-        // 창에서 경고를 읽고 눌렀다 — 다시 묻지 않는다
-        async Task SendAsync(bool start)
-        {
-            using var flow = WriteConfirmation.Begin(label, confirmed: true);
-            upid = await _api.RollbackSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, name, start);
-        }
-
-        if (canStart)
-        {
-            await GuestStatus.TryRefreshAsync(_api, _guest); // 지금 켜져 있는지가 처음 값이다
-            var values = await FormDialog.SubmitAsync(Loc.T("Snapshot_RollbackTitle"),
-            [
-                new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Notice, Hint = warning },
-                new FormField
-                {
-                    Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = _guest.IsRunning ? "1" : "0"
-                }
-            ], form => SendAsync(form["start"] == "1"));
-            if (values is null) return null;
-        }
-        else
-        {
-            if (!await Ask.ConfirmAsync(warning, Loc.T("Snapshot_RollbackTitle"), destructive: true)) return null;
-
-            await SendAsync(false);
-        }
-
-        return await WaitAsync(upid, label);
-    }
-
     /// <summary>설명(메모)만 바꾼다 — 스냅숏 내용은 그대로라 작업 없이 바로 끝난다.</summary>
     private async Task<string?> EditNoteAsync(IReadOnlyDictionary<string, string>? row, object? owner)
     {
@@ -208,12 +166,9 @@ public sealed class SnapshotsTab : UserControl
         }, Loc.T("SnapshotDialog_NoteSaved", name), titleIsKey: false);
     }
 
-    /// <summary>작업이 끝날 때까지 기다린 뒤 결과 문구를 돌려준다(실패도 문구로 — 목록의 상태 줄에 보인다).</summary>
-    private async Task<string?> WaitAsync(string upid, string label)
-    {
-        var task = await _api.WaitTaskAsync(upid);
-        return task.IsOk ? Loc.T("SnapshotDialog_Done", label) : Loc.T("SnapshotDialog_Failed", label, task.Status);
-    }
+    /// <summary>작업이 끝날 때까지 기다린 뒤 결과 문구를 돌려준다 — 실패는 예외로 알려 색이 맞는다.</summary>
+    private Task<string> WaitAsync(string upid, string label) =>
+        FormHelpers.RunTaskAsync(_api, Task.FromResult(upid), Loc.T("SnapshotDialog_Done", label));
 
     /// <summary>이름·설명·메모리 포함을 창으로 받아 만든다.</summary>
     private async Task<string?> CreateAsync()

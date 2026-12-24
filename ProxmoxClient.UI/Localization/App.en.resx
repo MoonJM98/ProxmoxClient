@@ -1314,9 +1314,6 @@ Try again, or install it yourself with [Open download page].</value>
     <data name="SnapshotDialog_Done" xml:space="preserve">
     <value>{0} finished</value>
   </data>
-    <data name="SnapshotDialog_Failed" xml:space="preserve">
-    <value>{0} failed: {1}</value>
-  </data>
     <data name="TerminalWindow_Header" xml:space="preserve">
     <value>Terminal - {0}</value>
   </data>
@@ -3755,7 +3752,7 @@ Continue?</value>
     <value>VM {0} Cloud-Init pending values</value>
   </data>
   <data name="CloudInit_PendingHint" xml:space="preserve">
-    <value>Pending values reach the drive after regenerating the Cloud-Init image.</value>
+    <value>Pending values reach the drive after 'Regenerate Image'.</value>
   </data>
   <data name="CloudInit_Current" xml:space="preserve">
     <value>Current</value>

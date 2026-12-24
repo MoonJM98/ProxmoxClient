@@ -929,9 +929,11 @@ public static class BackupChecks
         FakeCheck(c, 101, """{"local_disks": [{"volid": "local:iso/debian-12.iso", "cdrom": 1}]}""");
         await OpenSummaryAsync(c, 101);
         Click(c, "GuestLife_Migrate");
-        c.WaitFor(() => HasText(c, "Bk_MigrateBlocked", L.T("Bk_MigrateLocalCd", "local:iso/debian-12.iso")));
+        var blocked = L.T("Bk_MigrateBlocked", L.T("Bk_MigrateLocalCd", "local:iso/debian-12.iso"));
+        c.WaitFor(() => Shows(c, blocked));
         c.Shot("migrate-blocked");
-        c.Check("로컬 CD", "창을 열지 않고 무엇을 할지 알림", "", !AppServices.Dialogs.IsSheetOpen && HasText(c, "Bk_MigrateBlocked", L.T("Bk_MigrateLocalCd", "local:iso/debian-12.iso")));
+        var why = string.Join(" ", LookChecks.Results(c));
+        c.Check("로컬 CD", "창을 열지 않고 무엇을 할지 실패 색으로 알림", why.Replace("\n", " / "), !AppServices.Dialogs.IsSheetOpen && why.StartsWith("Error:") && why.Contains(blocked));
 
         // 꺼진 VM — 저장소를 바꿀 수 없다
         FakeCheck(c, 102, """{"not_allowed_nodes": {"pve1": {}, "pve3": {"unavailable_storages": ["local-lvm"]}, "pve4": {}, "pve5": {}}, "local_resources": ["hostpci0"]}""");

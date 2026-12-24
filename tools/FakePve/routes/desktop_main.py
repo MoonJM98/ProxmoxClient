@@ -79,11 +79,12 @@ def stop_guest(m, query, body):
     kind = 'qmstop' if m[2] == 'qemu' else 'vzstop'
     upid = STATE.upid(m[1], kind, m[3])
     result = f"can't lock file '/var/lock/qemu-server/lock-{m[3]}.conf' - got timeout" if running(m[3]) \
-        else 'ERROR: stop failed' if m[3] in STATE.STATE_FLAGS.get('power_fail', '').split(',') else 'OK'
+        else 'ERROR: stop failed' if m[3] in STATE.STATE_FLAGS.get('power_fail', '').split(',') \
+        else 'WARNINGS: 1' if m[3] == STATE.STATE_FLAGS.get('stop_warn') else 'OK'
     row = dict(upid=upid, node=m[1], type=kind, id=m[3], user='root@pam', starttime=int(time.time()), status=None)
 
     def apply():
-        if result == 'OK':
+        if result in ('OK', 'WARNINGS: 1'):
             guest.update(status='stopped', qmp='stopped', uptime=0, cpu=0, mem=0)
         row.update(status=result, endtime=int(time.time()))
 

@@ -146,10 +146,9 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/resize")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/resize")]
-    public Task<string> ResizeDiskAsync(PveResource guest, string disk, string size, CancellationToken ct = default)
+    public Task<string> ResizeDiskAsync(PveResource guest, IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/resize",
-            new Dictionary<string, string> { ["disk"] = disk, ["size"] = size }, ct);
+        return Api.PutActionAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/resize", form, ct);
     }
 
     /// <summary>Cloud-Init 드라이브를 바뀐 설정으로 다시 만든다(7.2+).</summary>
@@ -306,16 +305,5 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     {
         return Api.SendForObjectAsync(HttpMethod.Post, $"{G(node, ResourceKind.Qemu, vmid)}/agent/ping",
             new Dictionary<string, string>(), ct);
-    }
-
-    /// <summary>
-    ///     VM 의 안 쓰는 디스크(unusedN)를 설정에서 빼고 저장소에서도 지운다 — idlist 예: unused0,unused1. 되돌릴 수 없다.
-    /// </summary>
-    [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/unlink")]
-    public Task<string> UnlinkDisksAsync(string node, int vmid, IReadOnlyList<string> keys,
-        CancellationToken ct = default)
-    {
-        return Api.PutActionAsync($"{G(node, ResourceKind.Qemu, vmid)}/unlink",
-            new Dictionary<string, string> { ["idlist"] = string.Join(',', keys), ["force"] = "1" }, ct);
     }
 }

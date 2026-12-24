@@ -1721,10 +1721,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>{0} 완료</value>
         <comment>SnapshotDialog.xaml.cs</comment>
   </data>
-    <data name="SnapshotDialog_Failed" xml:space="preserve">
-    <value>{0} 실패: {1}</value>
-        <comment>SnapshotDialog.xaml.cs</comment>
-  </data>
     <data name="TerminalWindow_Header" xml:space="preserve">
     <value>터미널 - {0}</value>
         <comment>TerminalWindow.xaml.cs</comment>
@@ -4900,7 +4896,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>VM {0} Cloud-Init 대기 값</value>
   </data>
   <data name="CloudInit_PendingHint" xml:space="preserve">
-    <value>대기 값은 'Cloud-Init 다시 만들기' 뒤에 드라이브에 반영됩니다.</value>
+    <value>대기 값은 '이미지 다시 만들기' 뒤에 드라이브에 반영됩니다.</value>
   </data>
   <data name="CloudInit_Current" xml:space="preserve">
     <value>지금 값</value>

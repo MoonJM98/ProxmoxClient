@@ -3,8 +3,11 @@
 #   /__fake/requests?clear=1   받은 쓰기 요청(메서드·경로·보낸 값). 되돌릴 수 없는 작업의 내용을 검사한다
 #   guest_task_ms              이 파일의 작업이 걸리는 시간(ms, 기본 600)
 #   guest_task_fail=유형       그 유형(qmrestore 등)의 작업을 실패로 끝낸다
+#   guest_task_warn=유형       그 유형의 작업을 경고 하나와 함께 끝낸다(할 일은 한다)
 #   guest_storage_down=이름    그 저장소의 파일 목록을 읽을 수 없다
 #   guest_content_ms=1500     저장소의 파일 목록이 늦게 온다
+#   guest_pools_down=1        풀 목록을 읽을 수 없다
+#   guest_snapshots_ms=3000   VM 의 스냅숏 목록이 늦게 온다. guest_nextid_ms=1500 이면 다음 빈 번호가 늦게 온다
 #   fw_datacenter=0           데이터센터 방화벽이 꺼진 상태로 답한다
 #   tag_ordering=alphabetical  태그의 순서를 정한 데이터센터(config 면 적은 순서대로)
 #   guest_no_files=1          ISO·CT 템플릿이 아직 없는 노드(여기서 받은 파일만 보인다)
@@ -45,7 +48,8 @@ def start_task(node, kind, vmid, apply=lambda: None):
     upid = STATE.upid(node, kind, str(vmid))
     row = dict(upid=upid, node=node, type=kind, id=str(vmid), user='root@pam', starttime=int(time.time()), status=None)
     failed = STATE.STATE_FLAGS.get('guest_task_fail') == kind
-    result = 'ERROR: unexpected status' if failed else 'OK'
+    warned = STATE.STATE_FLAGS.get('guest_task_warn') == kind
+    result = 'ERROR: unexpected status' if failed else 'WARNINGS: 1' if warned else 'OK'
 
     def finish():
         if not failed:
@@ -70,10 +74,24 @@ def next_id(m, query, body):
         if _guest(query['vmid']):
             raise STATE.PveError(400, 'Parameter verification failed.')
         return int(query['vmid'])
+    time.sleep(int(STATE.STATE_FLAGS.get('guest_nextid_ms', '0')) / 1000)
     vmid = 105
     while _guest(vmid):
         vmid += 1
     return vmid
+
+
+@front('GET', r'/pools')
+def pools(m, query, body):
+    if STATE.STATE_FLAGS.get('guest_pools_down') == '1':
+        raise STATE.PveError(500, 'cluster not ready - no quorum?')
+    return answer('GET', m.string, query, body)
+
+
+@front('GET', r'/nodes/[^/]+/qemu/\d+/snapshot')
+def snapshots(m, query, body):
+    time.sleep(int(STATE.STATE_FLAGS.get('guest_snapshots_ms', '0')) / 1000)
+    return answer('GET', m.string, query, body)
 
 
 @front('POST', r'/nodes/([^/]+)/(qemu|lxc)')

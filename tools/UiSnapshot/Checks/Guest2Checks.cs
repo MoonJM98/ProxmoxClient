@@ -19,7 +19,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>게스트 — 스냅숏 만들기 창, 요약의 만든 날, 재부팅 확인, 부팅 순서, HA 관리, 하드웨어의 미사용 디스크와 root@pam 만 되는 장치, CT 기능, 파일 화면의 메뉴, 인증 앱 등록, 만들기 마법사. 환경 변수 ONLY=snapshot 처럼 쉼표로 일부만 돌릴 수 있다.</summary>
+/// <summary>게스트 — 스냅숏 만들기 창, 요약의 만든 날, 재부팅 확인, 부팅 순서, HA 관리, 하드웨어의 미사용 디스크와 root@pam 만 되는 장치, 게스트 에이전트 메뉴의 권한, CT 기능, 파일 화면의 메뉴, 인증 앱 등록, 만들기 마법사. 환경 변수 ONLY=snapshot 처럼 쉼표로 일부만 돌릴 수 있다.</summary>
 public static class Guest2Checks
 {
     public static async Task RunAsync(CheckContext c)
@@ -29,7 +29,7 @@ public static class Guest2Checks
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
                      ("snapshot", SnapshotAsync), ("summary", SummaryAsync), ("boot", BootAsync), ("ha", HaAsync),
-                     ("hardware", HardwareAsync), ("features", FeaturesAsync), ("files", FilesAsync), ("totp", TotpAsync), ("create", CreateAsync)
+                     ("hardware", HardwareAsync), ("agent", AgentAsync), ("features", FeaturesAsync), ("files", FilesAsync), ("totp", TotpAsync), ("create", CreateAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -326,6 +326,12 @@ public static class Guest2Checks
         CheckLocked(c, "Ct_Device", "dev0");
         await BackAsync(c);
 
+        FakeConfig(c, 200, "mp1=/mnt/host,mp=/srv/logs");
+        await HardwareChecks.OpenHardwareAsync(c, 200);
+        CheckLocked(c, "Ct_MountPoint", "mp1", detach: true);
+        FakeConfig(c, 200, "mp1=local-lvm:vm-200-disk-2,mp=/srv/logs,size=4G,mountoptions=noatime;nodev,ro=1");
+        await BackAsync(c);
+
         await LoginAsAsync(c, "root@pam");
         await HardwareChecks.OpenHardwareAsync(c, 200);
         ClearRequests(c);
@@ -337,15 +343,47 @@ public static class Guest2Checks
         await BackAsync(c);
     }
 
-    /// <summary>고칠 수 없는 줄 — 까닭이 보이고 [편집]·[제거]를 할 수 없다.</summary>
-    private static void CheckLocked(CheckContext c, string labelKey, string device)
+    /// <summary>고칠 수 없는 줄 — 까닭이 보이고 [편집]·[제거]를 할 수 없다. 호스트 폴더를 붙인 마운트는 [분리]할 수 있다.</summary>
+    private static void CheckLocked(CheckContext c, string labelKey, string device, bool detach = false)
     {
         var row = L.T(labelKey, device);
         HardwareChecks.PickRow(c, row);
         c.Shot("hardware-locked-" + device);
-        var able = Visible<Button>(c).Where(b => b.IsEffectivelyEnabled).Select(LabelOf).Where(l => l == L.T("Action_Edit") || l == L.T("Hw_Remove")).ToList();
-        c.Check("다른 계정 — " + row, "까닭을 보이고 편집·제거를 막음", $"{string.Join(" · ", able)} / {Shows(c, L.T("Gs_RootOnly"))}", able.Count == 0 && Shows(c, L.T("Gs_RootOnly")));
+        var able = Visible<Button>(c).Where(b => b.IsEffectivelyEnabled).Select(LabelOf)
+            .Where(l => l == L.T("Action_Edit") || l == L.T("Hw_Remove") || l == L.T("Hw_Detach")).ToList();
+        c.Check("다른 계정 — " + row, "까닭을 보이고 편집·제거를 막음", $"{string.Join(" · ", able)} / {Shows(c, L.T("Gs_RootOnly"))}",
+            able.SequenceEqual(detach ? [L.T("Hw_Detach")] : []) && Shows(c, L.T("Gs_RootOnly")));
         if (!c.Desktop) HardwareChecks.CloseSheet(c);
+    }
+
+    // ---------------------------------------------------------------- 게스트 에이전트 메뉴 — 서버가 보는 권한과 같게
+
+    private static async Task AgentAsync(CheckContext c)
+    {
+        foreach (var (privileges, trim, password) in new[]
+                 {
+                     ("VM.Console", false, false), ("VM.GuestAgent.FileSystemMgmt", true, false), ("VM.GuestAgent.Unrestricted", true, true)
+                 })
+        {
+            c.Fake("privs=VM.Audit," + privileges);
+            await SecurityChecks.UsePermissionsAsync(c);
+            await OpenGuestAsync(c, 100);
+            var button = Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T("GuestLife_AgentMenu"));
+            button?.BringIntoView();
+            c.Pump(200);
+            if (button is not null) ClickAt(c, button);
+            c.Shot("agent-" + privileges.Split('.')[^1]);
+            var items = button?.Flyout is MenuFlyout menu ? [.. menu.Items.OfType<MenuItem>().Select(i => i.Header as string)]
+                : AppServices.Dialogs.Sheet is null ? [] : Visible<Button>(c).Select(LabelOf).ToList<string?>();
+            c.Check(privileges, $"TRIM {trim} · 암호 변경 {password}", string.Join(" · ", items),
+                items.Contains(L.T("GuestAgent_FsTrim")) == trim && items.Contains(L.T("GuestAgent_SetPassword")) == password);
+            button?.Flyout?.Hide();
+            while (AppServices.Dialogs.HandleBack()) c.Pump(200);
+            await BackAsync(c);
+        }
+
+        c.Fake("privs=0");
+        await SecurityChecks.UsePermissionsAsync(c);
     }
 
     // ---------------------------------------------------------------- CT 기능

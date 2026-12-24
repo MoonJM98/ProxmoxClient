@@ -8,6 +8,7 @@ namespace ProxmoxClient.Presentation.Guest.Hardware;
 /// <summary>
 ///     디스크 작업 메뉴(웹 UI HardwareView 의 Disk Action) — 저장소 이동·소유자 변경·크기 늘리기·EFI 인증서 갱신.
 ///     편집 창과 같은 형식(<see cref="HardwareEdit" />)으로 만들고, 보낼 곳·방식은 <see cref="DiskRequest" /> 가 정한다.
+///     요청에는 자리(scsi0) 이름만 들어가므로, 읽은 뒤 그 자리의 디스크가 바뀌었으면 서버가 거절하도록 digest 를 함께 보낸다.
 /// </summary>
 internal static class DiskActions
 {
@@ -55,6 +56,7 @@ internal static class DiskActions
             };
             if (V(values, "format") is { Length: > 0 } chosen && chosen != format) form["format"] = chosen;
             if (V(values, "delete") == "1") form["delete"] = "1";
+            ctx.Config.AddDigest(form);
             return new DiskRequest(api => api.Guests.MoveDiskAsync(ctx.Guest, form));
         });
     }
@@ -143,8 +145,11 @@ internal static class DiskActions
                 : UiText.T("DeviceTable_SizeInvalid"),
             Build = _ => new Dictionary<string, string>()
         };
-        return new DiskDialog(edit, values => new DiskRequest(api => api.Guests.ResizeDiskAsync(ctx.Guest, key,
-            AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib)!)));
+        return new DiskDialog(edit, values => new DiskRequest(api => api.Guests.ResizeDiskAsync(ctx.Guest,
+            ctx.Config.AddDigest(new Dictionary<string, string>
+            {
+                ["disk"] = key, ["size"] = AppParts.Current.ResizeSize(V(values, "size"), MaxResizeGib)!
+            }))));
     }
 
     /// <summary>EFI 디스크에 새 인증서(Microsoft 2023)를 넣을 수 있는가 — 미리 등록된 키가 있고 아직 2023k 가 아닐 때(PVE 9).</summary>

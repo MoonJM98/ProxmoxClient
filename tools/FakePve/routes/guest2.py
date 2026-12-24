@@ -76,6 +76,11 @@ def move_disk(m, query, body):
     return zz('start_task')(m.group(1), 'qmmove' if m.group(2) == 'qemu' else 'move_volume', m.group(3))
 
 
+@route('PUT', r'/nodes/([^/]+)/(?:qemu|lxc)/(\d+)/resize')
+def resize_disk(m, query, body):
+    return zz('start_task')(m.group(1), 'resize', m.group(2))
+
+
 @route('GET', r'/nodes/([^/]+)/rrddata')
 def node_usage(m, query, body):
     """노드에는 디스크 IO 가 없고 메모리 항목 이름이 다르다."""

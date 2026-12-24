@@ -6,6 +6,7 @@
 #   extra_guests      게스트 N 개를 더한다(긴 목록 가상화 검사)
 #   power_fail        이 VMID(쉼표로 여러 개)의 전원 작업을 실패로 끝낸다(fake_pve.py 가 읽는다)
 #   stop_answer_ms    강제 정지 요청의 답이 늦는 시간(ms) — 작업 번호를 받기 전에 떠나는 검사
+#   stop_warn         이 VMID 의 강제 정지를 경고 하나와 함께 끝낸다(꺼지기는 한다)
 #   power_ms          전원 작업이 걸리는 시간(ms, 기본 1500 — fake_pve.py 가 읽는다)
 import time
 

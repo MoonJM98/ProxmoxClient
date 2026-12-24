@@ -95,7 +95,7 @@ public static class GuestNavigator
     {
         GuestTasks.Watch(view, session.Tasks, guest, async task =>
         {
-            if (task is not { IsOk: true, Type: "qmdestroy" or "vzdestroy" }) return;
+            if (task is not { Succeeded: true, Type: "qmdestroy" or "vzdestroy" }) return;
 
             var navigator = AppServices.Navigator;
             await navigator.PopAsync();

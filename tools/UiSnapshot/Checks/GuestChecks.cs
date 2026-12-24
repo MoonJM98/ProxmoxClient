@@ -34,7 +34,8 @@ public static class GuestChecks
                  {
                      ("settings", SettingsAsync), ("unread", UnreadAsync), ("options", OptionsAsync), ("header", HeaderAsync),
                      ("files", FilesAsync), ("summary", SummaryAsync), ("snapshots", SnapshotsAsync), ("backup", BackupAsync),
-                     ("clone", CloneAsync), ("template", TemplateAsync), ("migrate", MigrateAsync), ("restore", RestoreAsync),
+                     ("clone", CloneAsync), ("clonefrom", CloneFromAsync), ("unlink", UnlinkAsync), ("template", TemplateAsync),
+                     ("migrate", MigrateAsync), ("restore", RestoreAsync),
                      ("delete", DeleteAsync), ("wizard", WizardAsync)
                  })
         {
@@ -98,6 +99,29 @@ public static class GuestChecks
         c.WaitFor(() => Notice(c).Length == 0);
         c.Check("지금 재부팅", "끝나면 적용된 값을 다시 읽음", $"코어 {Field(c, "CreateGuestWindow_08").Text}, 안내 '{Notice(c)}'",
             Field(c, "CreateGuestWindow_08").Text == "6" && Notice(c).Length == 0);
+        await BackAsync(c);
+
+        // 노드의 논리 CPU(16)보다 코어가 많은 VM — 코어를 바꿀 때만 막는다
+        FakeConfig(c, 100, "cores=20");
+        await OpenAsync(c, 100, "hardware");
+        Click(c, "GuestHardware_Quick");
+        c.WaitFor(() => FieldOrNull(c, "CreateGuestWindow_08")?.Text == "20");
+        ClearRequests(c);
+        Type(c, Field(c, "CreateGuestWindow_09"), "6144");
+        Click(c, "AppSettingsWindow_12");
+        c.WaitFor(() => AppServices.Dialogs.Current is not null || HasText(c, "HostLimit_TooManyCores", 20, 16));
+        c.Shot("settings-many-cores");
+        AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
+        c.WaitFor(() => Requests(c).Count > 0, 3000);
+        c.Check("코어가 이미 많은 VM 의 메모리만", "막지 않고 메모리만 보냄", string.Join(" / ", Requests(c).Select(Text)),
+            Requests(c).Count == 1 && Requests(c)[0].GetValueOrDefault("memory") == "6144" && !Requests(c)[0].ContainsKey("cores"));
+        c.WaitFor(() => Notice(c).Length > 0);
+        ClearRequests(c);
+        Type(c, Field(c, "CreateGuestWindow_08"), "24");
+        Click(c, "AppSettingsWindow_12");
+        c.Check("코어를 더 늘리면", "시작하지 못한다고 막음", $"요청 {Requests(c).Count}건", HasText(c, "HostLimit_TooManyCores", 24, 16) && Requests(c).Count == 0);
+        Type(c, Field(c, "CreateGuestWindow_08"), "20");
+        FakeConfig(c, 100, "cores=6");
         await BackAsync(c);
 
         // 방화벽 — 켜 두어도 적용되지 않는 까닭
@@ -505,7 +529,42 @@ public static class GuestChecks
         Confirm(c);
         c.WaitFor(() => Tree(c).Count == 2, 15000);
         c.Check("스냅숏 삭제", "목록에서 빠짐", string.Join(" | ", Tree(c)), Tree(c).Count == 2);
+
+        c.Fake("guest_task_fail=qmsnapshot&guest_task_ms=1500"); // 작업을 묻는 때와 어긋나게 끝난다
+        var failed = Make();
+        c.Shot("snapshots-failed");
+        c.Check("스냅숏을 만들지 못함", "까닭이 실패 색으로", failed, failed == "Error:" + L.T("TableTab_ActionFailed", "ERROR: unexpected status"));
+        c.Fake("guest_task_fail=none&guest_task_warn=qmsnapshot&guest_task_ms=1500");
+        var warned = Make();
+        c.Shot("snapshots-warned");
+        c.Check("경고와 함께 만들어짐", "실패가 아니라 완료(경고 1개)", warned, warned.StartsWith("Warning:") && warned.EndsWith(L.T("Task_DoneWithWarnings", "", 1)));
+        c.Fake("guest_task_warn=none&guest_task_ms=600");
         await BackAsync(c);
+
+        if (!c.Desktop)
+        {
+            await OpenActionsAsync(c, 100);
+            c.WaitFor(() => Shows(c, "before-upgrade"));
+            ClearRequests(c);
+            ClickAt(c, Visible<Button>(c).First(b => b.DataContext is PveSnapshot { Name: "before-upgrade" } && ToolTip.GetTip(b) as string == L.T("Snapshot_Rollback")));
+            c.WaitFor(() => AppServices.Dialogs.IsSheetOpen || AppServices.Dialogs.Current is not null);
+            c.Shot("snapshots-card-rollback");
+            c.Check("상세 카드의 되돌리기", "스냅숏 화면과 같은 창 — 켜져 있으면 다시 켬", "",
+                AppServices.Dialogs.IsSheetOpen && CheckBoxOf(c, "Snapshot_RollbackStart").IsChecked == true);
+            Click(c, "Common_Ok");
+            c.WaitFor(() => Requests(c).Count > 0 && Guest(c, 100).RunningTask is null, 15000);
+            c.Check("카드에서 되돌림", "start=1", Text(Requests(c).Single()), Requests(c).Single()["start"] == "1");
+            await BackAsync(c);
+        }
+
+        string Make()
+        {
+            Click(c, "SnapshotDialog_08");
+            c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+            Click(c, "Common_Ok");
+            c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen && LookChecks.Results(c).Count > 0, 15000);
+            return string.Join(" ", LookChecks.Results(c));
+        }
 
         await OpenAsync(c, 102, "snapshots");
         c.WaitFor(() => Tree(c).Count > 0);
@@ -616,6 +675,89 @@ public static class GuestChecks
         c.Check("복제 완료", "결과를 보이고 [닫기]만 남음", "",
             HasText(c, "Guest2_Cloned", 105) && Visible<Button>(c).All(b => LabelOf(b) != L.T("CloneWindow_11")));
         await BackAsync(c);
+    }
+
+    /// <summary>스냅숏에서 연 복제 — 목록을 읽지 못하거나 늦어도 그 시점으로, 적은 번호 그대로.</summary>
+    private static async Task CloneFromAsync(CheckContext c)
+    {
+        c.Fake("guest_pools_down=1&guest_nextid_ms=1500&guest_task_warn=qmclone");
+        var (asked, sent) = await StartAsync(777, 3000);
+        c.Check("풀 목록을 읽지 못함", "고른 시점과 적은 번호로 복제하고, 보내기 전에 둘을 보임", $"{asked} → {sent}",
+            asked.Contains($"{L.T("CloneWindow_03")}: 777") && asked.Contains($"{L.T("Bk_CloneFrom")}: before-upgrade") && sent.Contains("newid=777") && sent.Contains("snapname=before-upgrade"));
+        var done = L.T("Task_DoneWithWarnings", L.T("Guest2_Cloned", 777), 1);
+        c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("Common_Close")) && (Shows(c, done) || Visible<Button>(c).Any(b => LabelOf(b) == L.T("CloneWindow_11") && b.IsEffectivelyEnabled)), 15000);
+        c.Shot("clone-warned");
+        c.Check("경고와 함께 끝난 복제", "됐다고 알리고 [닫기]만 남음", string.Join(" ", LookChecks.Results(c)),
+            Shows(c, done) && Visible<Button>(c).All(b => LabelOf(b) != L.T("CloneWindow_11")));
+        await BackAsync(c);
+
+        c.Fake("guest_pools_down=0&guest_snapshots_ms=3000&guest_nextid_ms=0&guest_task_warn=none");
+        (asked, sent) = await StartAsync(778, 0);
+        c.Check("스냅숏 목록이 오기 전에 시작", "고른 시점으로 복제", $"{asked} → {sent}",
+            asked.Contains($"{L.T("Bk_CloneFrom")}: before-upgrade") && sent.Contains("newid=778") && sent.Contains("snapname=before-upgrade"));
+        c.WaitFor(() => HasText(c, "Guest2_Cloned", 778), 15000);
+        c.Fake("guest_snapshots_ms=0");
+        await BackAsync(c);
+
+        async Task<(string Asked, string Sent)> StartAsync(int id, int wait)
+        {
+            await c.Wait(AppServices.Navigator.PushViewAsync(L.T("CloneWindow_01"), new CloneWindow(c.Session.Api, Guest(c, 100), "before-upgrade")));
+            Type(c, Field(c, "CloneWindow_03"), $"{id}");
+            c.Pump(wait);
+            ClearRequests(c);
+            Click(c, "CloneWindow_11");
+            c.WaitFor(() => AppServices.Dialogs.Current is not null);
+            c.Pump(300);
+            c.Shot("clone-from-" + id);
+            var asked = AppServices.Dialogs.Current!.Message.Replace("\n", " / ");
+            Confirm(c);
+            c.WaitFor(() => Requests(c).Count > 0);
+            return (asked, Text(Requests(c).Single()));
+        }
+    }
+
+    // ---------------------------------------------------------------- 안 쓰는 디스크 지우기
+
+    private static async Task UnlinkAsync(CheckContext c)
+    {
+        await OpenActionsAsync(c, 100);
+        Open();
+        FakeConfig(c, 100, "unused0=local-lvm:vm-100-disk-77"); // 다른 곳에서 붙이고 떼어 같은 번호에 다른 디스크가 들었다
+        FakeConfig(c, 100, "digest=abd");
+        Click(c, "Common_Ok");
+        c.WaitFor(() => SheetErrors(c).Count > 0 || !AppServices.Dialogs.IsSheetOpen);
+        c.Pump(300);
+        c.Shot("unlink-outdated");
+        c.Check("고른 뒤 바뀐 디스크", "이름은 받고, 지우지 않고 알림", $"{SheetError(c)} · {string.Join(" / ", Requests(c).Select(Text))}",
+            SheetError(c) == L.T("FormDialog_Outdated") && Requests(c).All(r => r.ContainsKey("digest")));
+        Click(c, "Common_Cancel");
+        c.WaitFor(() => Shows(c, L.T("Digest_Changed")) || AppServices.Dialogs.Current is not null);
+        c.Pump(300);
+        c.Shot("unlink-closed");
+        c.Check("닫은 뒤", "서버의 영어 대신, 바뀌어서 하지 않았다고 알림", AppServices.Dialogs.Current?.Message ?? string.Join(" ", LookChecks.Results(c)),
+            Shows(c, L.T("Digest_Changed")) || AppServices.Dialogs.Current?.Message == L.T("Digest_Changed"));
+        while (AppServices.Dialogs.HandleBack()) c.Pump(300);
+
+        Open();
+        Click(c, "Common_Ok");
+        c.WaitFor(() => Requests(c).Count > 0 && !AppServices.Dialogs.IsSheetOpen);
+        c.Pump(800);
+        c.Shot("unlink-done");
+        var sent = Requests(c).Single();
+        c.Check("지우기", "고른 것만, 창을 열 때 읽은 digest 와 함께", Text(sent),
+            sent["path"].EndsWith("/qemu/100/config") && sent.GetValueOrDefault("delete") == "unused0" && sent.GetValueOrDefault("digest") == "abd");
+        FakeConfig(c, 100, "unused0=local-lvm:vm-100-disk-3");
+        FakeConfig(c, 100, "digest=abc");
+        await BackAsync(c);
+
+        void Open()
+        {
+            Act(c, "GuestLife_UnlinkUnused");
+            c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+            ClickAt(c, Visible<CheckBox>(c).First(b => (b.Content as string)?.StartsWith("unused0") == true));
+            Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+            ClearRequests(c);
+        }
     }
 
     // ---------------------------------------------------------------- 템플릿 변환
@@ -740,9 +882,9 @@ public static class GuestChecks
         c.Shot("delete-stop-failed");
         c.Check("정지 실패", "까닭을 보이고 삭제는 보내지 않음", string.Join(" → ", Requests(c).Select(Text)),
             Requests(c).Single()["path"].EndsWith("/101/status/stop"));
-        c.Fake("power_fail=none");
+        c.Fake("power_fail=none&stop_warn=101");
 
-        // 창이 남아 있어 그대로 다시 누르면 된다
+        // 창이 남아 있어 그대로 다시 누르면 된다. 경고와 함께 꺼져도 이어서 지운다
         ClearRequests(c);
         Click(c, "Common_Ok");
         c.WaitFor(() => Requests(c).Count == 2, 15000);
@@ -751,8 +893,23 @@ public static class GuestChecks
             sent.Count == 2 && sent[0]["path"].EndsWith("/101/status/stop") && sent[1]["method"] == "DELETE" && sent[1]["path"].EndsWith("/qemu/101")
             && sent[1]["purge"] == "0" && sent[1]["destroy-unreferenced-disks"] == "0");
         c.WaitFor(() => c.Nav.NavigationStack.Count == pages, 15000);
+        c.Fake("stop_warn=none");
         c.Shot("delete-done");
         c.Check("삭제한 뒤", "그 게스트의 화면에서 나옴", $"쌓인 화면 {pages} → {c.Nav.NavigationStack.Count}", c.Nav.NavigationStack.Count == pages);
+
+        c.Fake("vmid=160&node=pve1&type=qemu&name=old", "add-guest");
+        await c.Wait(c.Cluster.RefreshAsync(false));
+        await OpenActionsAsync(c, 160);
+        c.Fake("guest_task_warn=qmdestroy");
+        Act(c, "GuestLife_Delete");
+        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        Type(c, Field(c, "Action_TypeToConfirm"), "old");
+        Click(c, "Common_Ok");
+        c.WaitFor(() => c.Nav.NavigationStack.Count == pages, 6000);
+        c.Shot("delete-warned");
+        c.Check("경고와 함께 지워지면", "그래도 그 게스트의 화면에서 나옴", $"쌓인 화면 {pages} → {c.Nav.NavigationStack.Count}", c.Nav.NavigationStack.Count == pages);
+        c.Fake("guest_task_warn=none");
+        if (c.Nav.NavigationStack.Count > pages) await BackAsync(c);
     }
 
     // ---------------------------------------------------------------- 백업에서 복원

@@ -279,7 +279,7 @@ public sealed partial class MainViewModel
             TaskTracker.Following = _ => started = true;
             if (await ActionRunner.RunAsync(action, null, null) is not { Length: > 0 } result) return;
 
-            // 시작한 작업의 결과는 작업 추적이 알린다 — 시작하지 못한 까닭(옮길 노드 없음 등)만 창으로 보인다
+            // 시작한 작업의 결과는 작업 추적이 알린다 — 작업 없이 끝난 것(CT 템플릿 변환)만 창으로 보인다
             if (started) StatusMessage = result;
             else await AppServices.Dialogs.AlertAsync(L.T(labelKey), result);
         });

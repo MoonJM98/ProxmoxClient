@@ -26,35 +26,32 @@ internal static class GuestAgentTools
     public static IEnumerable<TableAction> Create(ProxmoxApiClient api, PveResource guest,
         PermissionsInfo permissions)
     {
-        // 9.x 는 VM.GuestAgent.* 세분 권한, 그 전은 VM.Monitor 하나로 모두 허용했다
-        const string Legacy = "VM.Monitor";
-        const string Unrestricted = "VM.GuestAgent.Unrestricted";
-        if (permissions.HasAny(Unrestricted, Legacy))
+        if (permissions.CanUseAgent())
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Exec", IconKey = "IconTerminal",
                 Run = (_, owner) => ExecAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileRead", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileRead"))
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Read", IconKey = "IconList",
                 Run = (_, owner) => ReadAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileWrite", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileWrite"))
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Write", IconKey = "IconSave",
                 Run = (_, owner) => WriteAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileSystemMgmt", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileSystemMgmt"))
         {
             yield return Freeze(api, guest, "freeze", "AgentTool_Freeze", "IconPause",
                 UiText.T("AgentTool_FreezeConfirm", guest.VmId));
             yield return Freeze(api, guest, "thaw", "AgentTool_Thaw", "IconPlay", null);
         }
 
-        if (permissions.HasAny("VM.GuestAgent.Audit", "VM.GuestAgent.FileSystemMgmt", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("Audit", "FileSystemMgmt"))
             yield return Freeze(api, guest, "status", "AgentTool_FreezeStatus", "IconSearch", null);
     }
 

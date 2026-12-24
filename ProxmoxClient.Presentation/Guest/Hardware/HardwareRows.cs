@@ -80,10 +80,11 @@ internal static partial class HardwareRows
             .Select(r => r.Row).ToList();
     }
 
-    /// <summary>서버가 root@pam 에게만 바꾸게 하는 장치 — CT 장치, 매핑을 거치지 않고 붙인 USB·PCI·시리얼.</summary>
+    /// <summary>서버가 root@pam 에게만 바꾸게 하는 장치 — CT 장치, 호스트 경로를 붙인 마운트, 매핑을 거치지 않고 붙인 USB·PCI·시리얼.</summary>
     internal static bool IsRootOnly(HardwareItem item, string value) => item switch
     {
         HardwareItem.Device => true,
+        HardwareItem.MountPoint => PropertyString.Parse(value, "volume").Get("volume").StartsWith('/'),
         HardwareItem.Usb or HardwareItem.Pci => PropertyString.Parse(value, "host").Get("host") is not ("" or "spice"),
         HardwareItem.Serial => value is not ("" or "socket"),
         _ => false

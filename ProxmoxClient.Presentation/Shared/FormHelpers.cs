@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.Presentation.Shared;
 
@@ -11,14 +12,17 @@ public static class FormHelpers
     /// <summary>서버 작업을 시작하고 끝날 때까지 기다린다 — 끝나면 결과 문구, 실패하면 서버가 적은 까닭을 예외로 알린다.</summary>
     public static async Task<string> RunTaskAsync(ProxmoxApiClient api, Task<string> start, string doneKey)
     {
-        const string Warnings = "WARNINGS:";
         var upid = await start;
-        var task = upid.Length == 0 ? null : await AppUi.Current.WaitTaskAsync(api, upid);
-        if (task is null || task.IsOk) return UiText.T(doneKey);
-        if (task.Status.StartsWith(Warnings, StringComparison.OrdinalIgnoreCase))
-            return UiText.T("Task_DoneWithWarnings", UiText.T(doneKey), task.Status[Warnings.Length..].Trim());
+        if (upid.Length == 0) return UiText.T(doneKey);
 
-        throw new TaskFailedException(task.Status);
+        var task = await AppUi.Current.WaitTaskAsync(api, upid);
+        return task.Succeeded ? DoneText(task, UiText.T(doneKey)) : throw new TaskFailedException(task.Status);
+    }
+
+    /// <summary>마친 작업의 결과 문구 — 경고가 있었으면 그 수를 덧붙인다.</summary>
+    public static string DoneText(PveTask task, string done)
+    {
+        return task.Warnings.Length == 0 ? done : UiText.T("Task_DoneWithWarnings", done, task.Warnings);
     }
 
     /// <summary>확인하려고 한 번 더 적는 칸(대상 이름·비밀번호 다시)의 키.</summary>

@@ -42,15 +42,18 @@ internal static class GuestLifecycleActions
         var actions = new List<TableAction>();
         if (permissions.CanMigrate) actions.Add(GuestMigrateAction.Create(api, guest));
 
-        // 게스트 안의 IP·OS — QEMU 게스트 에이전트가 켜진 실행 중 VM 에서만 답이 온다
-        if (guest.Kind == ResourceKind.Qemu) actions.Add(AgentInfo(api, guest));
-        actions.AddRange(GuestAgentActions.Create(api, guest, permissions)
-            .Select(action => action with { MenuKey = AgentMenu }));
+        // 에이전트는 켜진 VM 에서만 답한다 — 템플릿은 켤 수 없다
+        if (!guest.IsTemplate)
+        {
+            if (guest.Kind == ResourceKind.Qemu && permissions.CanUseAgent("Audit")) actions.Add(AgentInfo(api, guest)); // 게스트 안의 IP·OS
+            actions.AddRange(GuestAgentActions.Create(api, guest, permissions).Select(action => action with { MenuKey = AgentMenu }));
+        }
 
         var more = new List<TableAction>();
         if (permissions.CanSysConsole && !guest.IsTemplate) more.Add(HaActions.ForGuest(api, guest));
         if (guest.Kind == ResourceKind.Qemu && permissions.Has("VM.Config.Disk")) more.Add(UnlinkUnusedDisks(api, guest));
-        if (permissions.CanAllocate) more.AddRange([ConvertToTemplate(api, guest), Delete(api, guest)]);
+        if (permissions.CanAllocate && !guest.IsTemplate) more.Add(ConvertToTemplate(api, guest));
+        if (permissions.CanAllocate) more.Add(Delete(api, guest));
         actions.AddRange(more.Select(action => action with { MenuKey = MoreMenu }));
         return actions;
     }
@@ -93,7 +96,7 @@ internal static class GuestLifecycleActions
     {
         var task = await api.WaitTaskAsync(await ForceStop.RequestAsync(api, guest));
         var status = task.Status;
-        for (var i = 0; task.IsOk && i < 30; i++)
+        for (var i = 0; task.Succeeded && i < 30; i++)
         {
             status = await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId);
             if (status == "stopped")
@@ -169,18 +172,15 @@ internal static class GuestLifecycleActions
                     .ToList();
                 if (unused.Count == 0) return UiText.T("GuestLife_NoUnused");
 
-                return await SubmitAsync(owner, UiText.T("GuestLife_UnlinkTitle", guest.VmId),
+                // unlink 요청은 digest 를 받지 않는다 — 창을 연 뒤 같은 번호에 다른 디스크가 들어오면 그것을 지우게 된다
+                return await SubmitTaskAsync(api, owner, UiText.T("GuestLife_UnlinkTitle", guest.VmId),
                 [
                     new FormField { Key = "disks", LabelKey = "GuestLife_UnlinkPick", Kind = FormFieldKind.MultiChoice,
                         Choices = unused, Required = true, Hint = UiText.T("GuestLife_UnlinkHint") },
                     TypeToConfirmField()
-                ], async values =>
-                {
-                    await api.Guests.UnlinkDisksAsync(guest.Node, guest.VmId,
-                        values["disks"].Split(',', StringSplitOptions.RemoveEmptyEntries));
-                    return string.Empty;
-                }, "GuestLife_Unlinked", titleIsKey: false,
-                    validate: TypedMatches(guest.VmId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                ], values => api.Guests.UpdateConfigAsync(guest, GuestPendingConfig.FromConfig(config).AddDigest(
+                    new Dictionary<string, string> { ["delete"] = values["disks"], ["background_delay"] = "5" })),
+                    "GuestLife_Unlinked", TypedMatches(guest.Name));
             }
         };
     }
