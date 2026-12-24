@@ -26,7 +26,8 @@ public static class BackupChecks
         var home = c.Nav.CurrentPage;
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
-                     ("lists", ListsAsync), ("now", NowAsync), ("kinds", OtherKindAsync), ("pbs", BackupToPbsAsync), ("restore", RestoreAsync), ("import", ImportAsync),
+                     ("lists", ListsAsync), ("now", NowAsync), ("late", LateDefaultsAsync), ("kinds", OtherKindAsync), ("pbs", BackupToPbsAsync), ("restore", RestoreAsync),
+                     ("stopped", StoppedAsync), ("limited", LimitedAsync), ("import", ImportAsync),
                      ("notes", NotesAsync), ("leave", LeaveAsync),
                      ("clone", CloneAsync), ("migrate", MigrateAsync), ("delete", DeleteAsync) // 게스트가 옮겨지거나 사라지므로 맨 뒤에
                  })
@@ -114,6 +115,25 @@ public static class BackupChecks
         c.Fake("bk_prune=0");
     }
 
+    /// <summary>느린 연결 — 늦게 온 기본값이 적어 둔 것을 덮지 않는다.</summary>
+    private static async Task LateDefaultsAsync(CheckContext c)
+    {
+        c.Fake("bk_defaults_delay=3");
+        await OpenBackupNowAsync(c, 100);
+        var notes = Field(c, "DcBackup_NotesTemplate");
+        Type(c, notes, "업그레이드 전 백업");
+        c.Shot("late-defaults");
+        var early = notes.Text;
+        c.WaitFor(() => CanPrune(c), 10000);
+        c.Fake("bk_defaults_delay=0");
+        var late = notes.Text;
+        Type(c, notes, "업그레이드 전 백업");
+        c.Shot("late-defaults-read");
+        c.Check("늦게 온 기본값", "적은 것이 저절로 바뀌지 않고, 다 읽으면 적을 수 있음", $"'{early}' → '{late}' → '{notes.Text}'",
+            early == late && notes.Text == "업그레이드 전 백업");
+        await BackAsync(c);
+    }
+
     /// <summary>지운 CT 의 번호를 VM 이 다시 씀 — 남아 있는 CT 의 백업은 이 VM 의 백업이 아니다.</summary>
     private static async Task OtherKindAsync(CheckContext c)
     {
@@ -134,6 +154,31 @@ public static class BackupChecks
         var full = Shows(c, L.T("Bk_BackupLimit", 2));
         c.Check("CT 의 백업과 보관 한도", "서버처럼 이 VM 의 백업만 세어, 다 찼다고 하지 않음", $"백업 1개, 한도 2개, 다 찼다고 알림 {full}", !full);
         c.Fake("bk_prune=0");
+        await BackAsync(c);
+
+        // 저장소의 목록에는 함께 나온다 — 지금 VM 의 이름을 붙이지 않고, 정리할 때도 섞지 않는다
+        c.Fake($"volid=local:backup/vzdump-lxc-101-2026_10_01-02_00_00.tar.zst&format=tar.zst&content=backup&vmid=101&size=324000000&ctime={DateTimeOffset.UtcNow.AddDays(-30).ToUnixTimeSeconds()}", "volume");
+        c.Fake($"volid=local:backup/vzdump-qemu-101-2026_10_01-02_00_00.vma.zst&format=vma.zst&content=backup&vmid=101&size=8000000000&ctime={DateTimeOffset.UtcNow.AddDays(-31).ToUnixTimeSeconds()}", "volume");
+        await OpenStorageAsync(c, "local", "GuestTab_Backup");
+        c.WaitFor(() => Shows(c, "old-ct"));
+        c.Shot("kinds-storage");
+        var guests = Rows(c).Select(row => row.Source).Where(row => row["vmid"] == "101").Select(row => $"{row["volid"].Split('-')[1]} {row["guest"]}").Order().ToList();
+        var gone = $"lxc 101 · {L.T("Bk_GuestNotListed")}";
+        c.Check("저장소 목록의 게스트", "VM 의 백업에만 지금 이름, 지운 CT 의 백업은 목록에 없는 게스트", string.Join(" / ", guests),
+            guests.SequenceEqual([gone, gone, "qemu 101 · db-01", "qemu 101 · db-01"]));
+        Act(c, "db 백업", "Prune_Action");
+        Type(c, Field(c, "StorageField_keep_last"), "1");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        c.Shot("kinds-prune");
+        var asked = AppServices.Dialogs.Current!.Message;
+        Confirm(c);
+        c.WaitFor(() => Requests(c).Count > 0);
+        var sent = Text(Requests(c).Single());
+        c.Check("정리", "고른 백업과 같은 종류만 지운다", $"{asked.Replace("\n", " / ")} · {sent}",
+            asked.Contains("vzdump-qemu-101-2026_10_01") && !asked.Contains("lxc") && sent.Contains(" vmid=101") && sent.Contains(" type=qemu"));
+        await BackAsync(c);
     }
 
     /// <summary>백업 서버(PBS)로 지금 백업하기와 알림.</summary>
@@ -495,8 +540,11 @@ public static class BackupChecks
         c.Check("CT 덮어쓰기", "지워질 마운트 지점을 보이고, 호스트 폴더는 뺌", warning.Replace("\n", " / "),
             warning.Contains(L.T("Bk_OverwriteMounts") + "\nmp0 · nas:200/vm-200-disk-1.raw · /mnt/data\nmp1 · local-lvm:vm-200-disk-2 · /srv/logs") && !warning.Contains("/bind"));
         c.Fake("bk_guest_config_fail=200");
-        warning = Overwrite(c, "restore-ct-overwrite-unread");
-        c.Check("CT 설정을 읽지 못함", "문장으로만 알림", warning.Replace("\n", " / "), warning.Contains(L.T("Bk_OverwriteMountsUnread")));
+        Click(c, "Common_Ok");
+        c.WaitFor(() => SheetError(c).Length > 0);
+        c.Shot("restore-ct-overwrite-unread");
+        c.Check("CT 설정을 읽지 못함", "무엇이 지워질지 몰라 묻지 않고 까닭을 알림", SheetError(c),
+            SheetError(c).Contains("Permission check failed") && FieldOrNull(c, "Action_TypeToConfirm") is null);
         c.Fake("bk_guest_config_fail=0");
 
         OpenOverwrite(c);
@@ -592,6 +640,110 @@ public static class BackupChecks
         Click(c, "Common_Cancel");
         c.WaitFor(() => FieldOrNull(c, "BackupList_TargetId") is not null);
         return warning;
+    }
+
+    // ---------------------------------------------------------------- 끄고 나서 거절
+
+    /// <summary>켜진 게스트를 덮어쓰거나 지울 때 — 보호됐으면 끄기 전에 알리고, 끈 뒤에 거절되면 꺼져 있다고 알린다.</summary>
+    private static async Task StoppedAsync(CheckContext c)
+    {
+        FakeConfig(c, 100, "protection=1");
+        var isProtected = L.T("Bk_GuestProtected", 100, "web-01");
+        await OpenAsync(c, 100, "backup");
+        Click(c, "BackupList_Tab");
+        OpenRestore(c, FirstLine);
+        Type(c, Field(c, "BackupList_TargetId"), "100");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => SheetError(c).Length > 0 || FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.Shot("protected-restore");
+        c.Check("보호된 게스트 덮어쓰기", "묻지도 끄지도 않고 까닭을 알림", $"{SheetError(c)} · 요청 {Requests(c).Count}건",
+            SheetError(c) == isProtected && Requests(c).Count == 0 && FieldOrNull(c, "Action_TypeToConfirm") is null);
+        while (AppServices.Dialogs.IsSheetOpen && AppServices.Dialogs.HandleBack()) c.Pump(300);
+        await BackAsync(c);
+
+        await OpenAsync(c, 100, "summary");
+        ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
+        c.Pump(500);
+        c.Shot("protected-delete");
+        c.Check("보호된 게스트 삭제", "끌지 묻지 않고 까닭을 알림", $"{AppServices.Dialogs.Current?.Message}", AppServices.Dialogs.Current is null && Shows(c, isProtected));
+        AppServices.Dialogs.HandleBack();
+        await BackAsync(c);
+        FakeConfig(c, 100, "protection=0");
+
+        c.Fake("bk_refuse=100");
+        await OpenDeleteAsync(c, 100);
+        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => SheetError(c).Length > 0, 15000);
+        c.Shot("stopped-refused");
+        c.Check("끈 뒤에 거절", "까닭과 함께 꺼져 있다고 알림", $"{SheetError(c).Replace("\n", " / ")} · {string.Join(" → ", Requests(c).Select(r => r["path"]))}",
+            SheetError(c).Contains("VM is locked (backup)") && SheetError(c).EndsWith(L.T("Bk_LeftStopped", 100, "web-01")) && Requests(c).Count == 2);
+        AppServices.Dialogs.HandleBack();
+        c.Fake("bk_refuse=0");
+        await BackAsync(c);
+        await DoAsync(c, api => api.StartGuestAsync("pve1", ResourceKind.Qemu, 100));
+    }
+
+    /// <summary>권한이 모자란 사용자 — 서버는 볼 수 없는 백업을 알리지 않고 뺀다. 새로 만들 수 없어도 원래 게스트에는 덮어쓸 수 있다.</summary>
+    private static async Task LimitedAsync(CheckContext c)
+    {
+        await Restore2Checks.UsePrivilegesAsync(c, "VM.Audit,VM.Backup,Datastore.Audit");
+        var unknown = $"{L.T("Common_Unknown")} · {L.T("Rs_NeedsPrivilege", "Datastore.AllocateSpace")}";
+        await OpenAsync(c, 100, "summary");
+        c.WaitFor(() => Shows(c, L.T("Common_Unknown")) || Shows(c, L.T("Common_None")));
+        c.Shot("limited-summary");
+        CheckUnknown("요약의 마지막 백업");
+        await BackAsync(c);
+        await OpenAsync(c, 100, "backup");
+        c.Pump(800);
+        c.Shot("limited-list");
+        CheckUnknown("백업 화면");
+        c.Check("백업 화면의 알림", "백업이 없다고 하지 않음", Notice(c), Notice(c).Length == 0);
+        await BackAsync(c);
+        if (!c.Desktop)
+        {
+            await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 100))));
+            c.WaitFor(() => Shows(c, L.T("Common_Unknown")) || Shows(c, L.T("Common_None")));
+            c.Shot("limited-detail");
+            c.Check("휴대폰 상세의 마지막 백업", "알 수 없음과 필요한 권한", "", HasText(c, "Common_Unknown") && HasText(c, "Rs_NeedsPrivilege", "Datastore.AllocateSpace"));
+            await BackAsync(c);
+        }
+
+        await Restore2Checks.UsePrivilegesAsync(c, "VM.Audit,VM.Backup,VM.PowerMgmt,Datastore.Audit,Datastore.AllocateSpace");
+        await OpenAsync(c, 100, "backup");
+        c.WaitFor(() => Shows(c, FirstLine));
+        Act(c, FirstLine, "BackupList_Restore");
+        c.WaitFor(() => HasText(c, "BackupList_TargetId"));
+        c.Shot("limited-restore");
+        c.Check("새로 만들 권한이 없음", "원래 게스트로만 복원하고 까닭을 보임", $"{Combo(c, "BackupList_TargetId").SelectedItem}",
+            $"{Combo(c, "BackupList_TargetId").SelectedItem}" == "100 · web-01" && HasText(c, "Bk_RestoreOverOnly"));
+        OpenOverwrite(c);
+        ClearRequests(c);
+        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        Click(c, "Common_Ok");
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
+        var sent = Text(Requests(c).Last());
+        c.Check("원래 게스트에 덮어쓰기", "끄고 나서 force", sent, Requests(c).Count == 2 && sent.Contains(" vmid=100") && sent.Contains(" force=1"));
+        await BackAsync(c);
+        await BackAsync(c);
+
+        await OpenStorageAsync(c, "local", "GuestTab_Backup");
+        c.WaitFor(() => Shows(c, "old-mail"));
+        Act(c, "old-mail", "BackupList_Restore");
+        c.WaitFor(() => Shows(c, L.T("Bk_RestoreNeedsAllocate", 150)));
+        c.Shot("limited-restore-gone");
+        c.Check("지워진 게스트", "되살릴 수 없는 까닭을 알림", "", Shows(c, L.T("Bk_RestoreNeedsAllocate", 150)) && !AppServices.Dialogs.IsSheetOpen);
+        await BackAsync(c);
+        await Restore2Checks.UsePrivilegesAsync(c, "0");
+
+        void CheckUnknown(string name)
+        {
+            var shown = TextBlocks(c).FirstOrDefault(t => t.Text?.Contains(unknown) == true);
+            c.Check(name, "알 수 없음과 필요한 권한을 경고색 없이", shown?.Text ?? "그런 글이 없음",
+                shown is not null && !ReferenceEquals(shown.Foreground, Application.Current!.FindResource("BrushWarn")));
+        }
     }
 
     // ---------------------------------------------------------------- 가져오기

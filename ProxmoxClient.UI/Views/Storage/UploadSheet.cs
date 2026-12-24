@@ -83,7 +83,7 @@ public sealed class UploadSheet : FormSheet
         try
         {
             _upid = await _target.Api.UploadToStorageAsync(_target.Node, _target.Storage, _target.Content, await _file.OpenAsync(),
-                _file.Length, _name.Value, checksum, new Progress<double>(sent => ShowSent(meter, sent)), cancel.Token);
+                _file.Length, TransferFields.SafeName(_name.Value), checksum, new Progress<double>(sent => ShowSent(meter, sent)), cancel.Token);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {

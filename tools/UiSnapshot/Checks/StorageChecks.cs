@@ -298,7 +298,7 @@ public static class StorageChecks
         c.WaitFor(() => HasText(c, "St_UploadOverwrite"));
         c.Shot("storage-upload");
         c.Check("같은 이름", "덮어쓴다고 알림", Notices(c), HasText(c, "St_UploadOverwrite"));
-        Type(c, Field(c, "StorageDownload_FileName"), "tools.iso");
+        Type(c, Field(c, "StorageDownload_FileName"), "우분투 24.iso");
         c.Check("다른 이름", "경고가 사라짐", Notices(c), Notices(c).Length == 0);
 
         ClearRequests(c);
@@ -321,8 +321,8 @@ public static class StorageChecks
 
         c.WaitFor(() => upload.IsCompleted, 15000);
         var sent = string.Join(" / ", Requests(c).Select(Text));
-        c.Check("올리기", "한 번, 바꾼 이름으로", $"{sent} → {upload.Result}",
-            sent == "POST /nodes/pve1/storage/local/upload content=iso filename=tools.iso size=2097152" && upload.Result == L.T("StorageUpload_Done"));
+        c.Check("올리기", "한 번, 바꾼 이름을 서버가 받는 글자로", $"{sent} → {upload.Result}",
+            sent == "POST /nodes/pve1/storage/local/upload content=iso filename=____24.iso size=2097152" && upload.Result == L.T("StorageUpload_Done"));
 
         var cancelled = UploadSheet.ShowAsync(target, new UploadFile("tools.iso", 2 << 20, () => Task.FromResult<Stream>(new SlowFile(2 << 20))));
         c.WaitFor(() => Dialogs.Sheet is not null);

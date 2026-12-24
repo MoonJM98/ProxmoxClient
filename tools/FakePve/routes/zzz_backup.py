@@ -2,7 +2,7 @@
 # 파일 이름이 맨 뒤라 다른 파일보다 먼저 답하고, 그 답을 조금 바꾼다.
 #   bk_prune=keep-last=1     vzdump/defaults 가 알리는 보관 규칙(모든 저장소). 0 이거나 안 넣으면 저장소 설정의 규칙
 #   /__fake/storage?node=pve1&storage=pbs-main&type=pbs&content=backup   노드에 저장소를 더한다
-#   bk_mailto=admin@example.com   vzdump/defaults 의 받을 주소
+#   bk_mailto=admin@example.com   vzdump/defaults 의 받을 주소 · bk_defaults_delay=3 답이 3초 늦다
 #   bk_config_storage=ssd    백업 당시 저장소 이름(안 넣으면 local-lvm) · bk_config_fail=1 백업 안의 설정을 읽지 못한다
 #   bk_guest_config_fail=200 그 게스트의 설정을 읽지 못한다
 #   bk_hidden_vmid=150       볼 권한이 없는 게스트가 쓰는 번호
@@ -13,8 +13,10 @@
 #   bk_guests_fail=1         게스트 목록을 읽지 못한다
 #   /__fake/uid?vmid=200&uid=…   게스트의 고유 ID(9.3). uid=fail 이면 읽지 못한다
 #   bk_shared_disks=100      그 게스트의 디스크가 모든 노드가 함께 쓰는 저장소에 있다(복제)
+#   bk_refuse=100            그 게스트의 삭제와 덮어쓰기를 거절한다(백업 중이라 잠김)
 import json
 import re
+import time
 
 start_task = shared('POST', '/nodes/pve1/qemu/100/migrate', 'start_task')
 SNAPSHOTS = shared('POST', '/nodes/pve1/qemu/100/snapshot', 'SNAPSHOTS')
@@ -27,6 +29,11 @@ def others(method, path, query=None, body=None):
 
 def flag(name, default=''):
     return STATE.STATE_FLAGS.get(name, default)
+
+
+def allowed(*privileges):
+    """로그인한 사용자에게 이 권한이 모두 있는가(privs 로 줄이지 않으면 관리자)."""
+    return not flag('privs') or set(privileges) <= set(flag('privs').split(','))
 
 
 # ---- 저장소 더하기 ----
@@ -84,6 +91,8 @@ def resources(m, query, body):
 
 @front('GET', r'/nodes/([^/]+)/storage/([^/]+)/content')
 def storage_content(m, query, body):
+    if query.get('content') == 'backup' and not allowed('Datastore.Allocate') and not allowed('Datastore.AllocateSpace', 'VM.Backup'):
+        return []  # 볼 수 없는 백업은 알리지 않고 뺀다
     rows = others('GET', m.string, query, body) + [v for v in VOLUMES if v['volid'].startswith(m.group(2) + ':') and v['content'] == query.get('content')
                                             and query.get('vmid') in (None, str(v.get('vmid')))]
     rows = [_with_edits(r) for r in rows if r['volid'] not in DELETED]
@@ -134,6 +143,27 @@ def delete_volume(m, query, body):
     return others('DELETE', m.string, query, body)
 
 
+# ---- 정리 — 게스트의 종류와 번호마다 최근 것만 남긴다. type 을 안 보내면 번호가 같은 다른 종류도 함께 정리한다 ----
+@front('GET', r'/nodes/([^/]+)/storage/([^/]+)/prunebackups')
+def prune_preview(m, query, body):
+    keep = int((re.findall(r'keep-last=(\d+)', query.get('prune-backups', '')) or [2])[0])
+    kept, marked = {}, []
+    for row in answer('GET', f'/nodes/{m.group(1)}/storage/{m.group(2)}/content', {'content': 'backup', 'vmid': query['vmid']}):
+        kind = 'lxc' if '/vzdump-lxc-' in row['volid'] or '/ct/' in row['volid'] else 'qemu'
+        if query.get('type') in (None, kind):
+            marked.append({**{k: row.get(k) for k in ('volid', 'vmid', 'ctime')}, 'type': kind, 'protected': row.get('protected')})
+    for row in sorted(marked, key=lambda r: -r['ctime']):
+        kept[row['type']] = kept.get(row['type'], 0) + 1
+        row['mark'] = 'protected' if row.pop('protected') else 'keep' if kept[row['type']] <= keep else 'remove'
+    return marked
+
+
+@front('DELETE', r'/nodes/([^/]+)/storage/([^/]+)/prunebackups')
+def prune(m, query, body):
+    gone = [row['volid'] for row in prune_preview(m, query, body) if row['mark'] == 'remove']
+    return start_task(m.group(1), 'prunebackups', m.group(2), lambda: DELETED.update(gone))
+
+
 # ---- 지금 백업 ----
 def _rules(storage):
     if flag('bk_prune', '0') != '0':
@@ -144,6 +174,7 @@ def _rules(storage):
 
 @front('GET', r'/nodes/([^/]+)/vzdump/defaults')
 def defaults(m, query, body):
+    time.sleep(float(flag('bk_defaults_delay', '0')))
     values = others('GET', m.string, query, body)
     storage = query.get('storage', values['storage'])
     mail = {'mailto': flag('bk_mailto')} if flag('bk_mailto') else {}
@@ -222,6 +253,20 @@ def fake_uid(m, query, body):
     return True
 
 
+def _check_changeable(vmid):
+    """실서버처럼 잠기거나 보호된 게스트는 지우거나 덮어쓰지 않는다."""
+    if flag('bk_refuse') == vmid:
+        raise STATE.PveError(500, 'VM is locked (backup)')
+    if any(str(g['vmid']) == vmid for g in STATE.GUESTS) and str(_config(vmid)[1].get('protection', 0)) == '1':
+        raise STATE.PveError(500, f"can't remove VM {vmid} - protection mode enabled")
+
+
+@front('DELETE', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)')
+def destroy(m, query, body):
+    _check_changeable(m.group(3))
+    return others('DELETE', m.string, query, body)
+
+
 RESTORE = {'vmid', 'storage', 'force', 'unique', 'start', 'bwlimit', 'cores', 'memory', 'ha-managed'}
 RESTORE_ONLY = {'qemu': {'archive', 'name', 'sockets', 'live-restore'}, 'lxc': {'ostemplate', 'restore', 'hostname', 'unprivileged'}}
 
@@ -229,6 +274,10 @@ RESTORE_ONLY = {'qemu': {'archive', 'name', 'sockets', 'live-restore'}, 'lxc': {
 @front('POST', r'/nodes/([^/]+)/(qemu|lxc)')
 def create(m, query, body):
     kind = m.group(2)
+    overwrites = body.get('force') == '1' and any(str(g['vmid']) == body['vmid'] for g in STATE.GUESTS)
+    if not allowed('VM.Allocate') and not (overwrites and allowed('VM.Backup')):
+        raise STATE.PveError(403, f"Permission check failed (/vms/{body['vmid']}, VM.Allocate)")
+    _check_changeable(body['vmid'])
     _check_import(m.group(1), body)
     if 'archive' in body or body.get('restore') == '1':
         unknown = set(body) - RESTORE - RESTORE_ONLY[kind] - ({'allow-identity-mismatch'} if flag('bk_version').startswith('9.3') else set())

@@ -490,7 +490,7 @@ internal sealed class FormInput : StackPanel
             if (stream.CanSeek && stream.Length > MaxLoadBytes) Problem = L.T("FormDialog_FileTooLarge");
             else Load(box, await new StreamReader(stream).ReadToEndAsync());
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
         {
             Problem = L.T("FormDialog_FileReadFailed", ex.Message);
         }

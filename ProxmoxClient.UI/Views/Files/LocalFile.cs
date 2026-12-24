@@ -51,7 +51,7 @@ internal sealed class LocalFile : IAsyncDisposable
                     AppServices.Dialogs.Toast(L.T("Transfer_NoFolders"));
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
             {
                 AppServices.Dialogs.Toast(L.T("FormDialog_FileReadFailed", ex.Message));
             }

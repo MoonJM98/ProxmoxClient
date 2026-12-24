@@ -101,8 +101,8 @@ def _edit(node, change):
     EDITED[node] = edited
 
 
-def _store(interface, body):
-    """보낸 값을 합친다. 실서버처럼 bridge_vlan_aware 는 0 이어도 값이 있기만 하면 켜진다."""
+def _store(name, interface, body):
+    """보낸 값을 합친다. 실서버처럼 bridge_vlan_aware 는 0 이어도 값이 있기만 하면 켜지고, VLAN 은 이름에서 정한 것이 이긴다."""
     refuse_unknown(body, _NETWORK_KEYS)
     if 'type' not in body:
         raise STATE.PveError(400, 'Parameter verification failed.', {'type': 'property is missing and it is not optional'})
@@ -115,6 +115,13 @@ def _store(interface, body):
         interface['bridge_vlan_aware'] = 1
     if not interface.get('autostart'):
         interface.pop('autostart', None)
+    if interface['type'] == 'vlan':
+        if named := re.fullmatch(r'(\S+)\.(\d+)|vlan(\d+)', name):
+            interface['vlan-id'] = named[2] or named[3]
+            interface['vlan-raw-device'] = named[1] or interface.get('vlan-raw-device')
+        for key in ('vlan-raw-device', 'vlan-id'):
+            if not interface.get(key):
+                raise STATE.PveError(500, f'missing {key} option')
 
 
 @front('GET', r'/nodes/([^/]+)/network')
@@ -140,7 +147,7 @@ def create_interface(m, query, body):
 
     def add(interfaces):
         interfaces[name] = dict(priority=99, **_MANUAL)
-        _store(interfaces[name], body)
+        _store(name, interfaces[name], body)
 
     _edit(m[1], add)
 
@@ -156,7 +163,7 @@ def interface(m, query, body):
 @front('GET', r'/__fake/network/([^/]+)/([^/]+)')
 def fake_interface(m, query, body):
     """다른 관리자가 고친 것처럼 — ?cidr=… 처럼 준 값을 바꾼다."""
-    _edit(m[1], lambda interfaces: _store(interfaces[m[2]], {'type': interfaces[m[2]]['type'], **query}))
+    _edit(m[1], lambda interfaces: _store(m[2], interfaces[m[2]], {'type': interfaces[m[2]]['type'], **query}))
     return True
 
 
@@ -173,7 +180,7 @@ def update_interface(m, query, body):
                 interface.pop('address', None)
                 interface.pop('netmask', None)
                 interface['method'] = 'manual'
-        _store(interface, body)
+        _store(m[2], interface, body)
 
     _edit(m[1], change)
 

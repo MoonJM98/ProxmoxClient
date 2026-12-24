@@ -92,7 +92,7 @@ internal static class GuestLifecycleActions
     }
 
     /// <summary>강제로 끄고 꺼질 때까지 기다린다 — HA 가 관리하는 게스트는 끄기 작업이 요청만 남기고 먼저 끝난다.</summary>
-    public static async Task StopAsync(ProxmoxApiClient api, PveResource guest)
+    private static async Task StopAsync(ProxmoxApiClient api, PveResource guest)
     {
         var task = await api.WaitTaskAsync(await ForceStop.RequestAsync(api, guest));
         var status = task.Status;
@@ -111,6 +111,26 @@ internal static class GuestLifecycleActions
         throw new InvalidOperationException(UiText.T("Guest2_StopFailed", guest.VmId, guest.Name, status));
     }
 
+    /// <summary>보호된 게스트는 서버가 지우거나 덮어쓰지 않는다 — 끄기 전에 알린다.</summary>
+    public static void EnsureUnprotected(PveResource guest, IReadOnlyDictionary<string, string> config)
+    {
+        if (Value(config, "protection") == "1") throw new InvalidOperationException(UiText.T("Bk_GuestProtected", guest.VmId, guest.Name));
+    }
+
+    /// <summary>끄고 나서 보낸다 — 거절되면 게스트는 꺼진 채 남으므로 까닭에 덧붙인다.</summary>
+    public static async Task<string> StopThenAsync(ProxmoxApiClient api, PveResource guest, Func<Task<string>> send)
+    {
+        await StopAsync(api, guest);
+        try
+        {
+            return await send();
+        }
+        catch (ProxmoxApiException ex)
+        {
+            throw new InvalidOperationException($"{ex.Message}\n{UiText.T("Bk_LeftStopped", guest.VmId, guest.Name)}", ex);
+        }
+    }
+
     private static TableAction Delete(ProxmoxApiClient api, PveResource guest)
     {
         return new TableAction
@@ -123,6 +143,7 @@ internal static class GuestLifecycleActions
     /// <summary>삭제 — 켜져 있으면 끄고 지울지 먼저 묻고, 게스트 이름을 그대로 입력해야 지운다.</summary>
     private static async Task<string?> DeleteAsync(ProxmoxApiClient api, PveResource guest, object? owner)
     {
+        EnsureUnprotected(guest, await api.GetGuestConfigAsync(guest.Node, guest.Kind, guest.VmId));
         var title = UiText.T("GuestLife_DeleteTitle", guest.VmId, guest.Name);
         var stop = guest.Status != "stopped";
         if (stop && !await AppUi.ConfirmAsync(owner, UiText.T("Guest2_StopAndDelete", guest.VmId, guest.Name),
@@ -147,8 +168,8 @@ internal static class GuestLifecycleActions
             if (leftovers && !await LeftoverDisks.ConfirmAsync(api, guest, owner))
                 throw new WriteCancelledException("DELETE", $"{guest.Kind.ApiSegment()}/{guest.VmId}");
 
-            if (stop && guest.Status != "stopped") await StopAsync(api, guest);
-            upid = await api.Guests.DestroyAsync(guest, values["purge"] == "1", leftovers);
+            Task<string> DestroyAsync() => api.Guests.DestroyAsync(guest, values["purge"] == "1", leftovers);
+            upid = stop && guest.Status != "stopped" ? await StopThenAsync(api, guest, DestroyAsync) : await DestroyAsync();
         }, TypedMatches(guest.Name));
         return sent is null ? null : await RunTaskAsync(api, Task.FromResult(upid), "GuestLife_Deleted");
     }

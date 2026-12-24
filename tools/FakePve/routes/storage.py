@@ -144,18 +144,6 @@ def storage_content(m, query, body):
     return list(CONTENT.get((storage, want), []))
 
 
-@front('GET', r'/nodes/([^/]+)/storage/([^/]+)/prunebackups')
-def prune_preview(m, query, body):
-    """정리 미리 보기 — 최근 3개와 주간 2개만 남기는 규칙처럼 나머지를 remove 로 표시한다."""
-    vmid = query.get('vmid')
-    rows = [r for r in CONTENT.get((m.group(2), 'backup'), [])
-            if vmid is None or str(r.get('vmid')) == vmid]
-    rows.sort(key=lambda r: r['ctime'], reverse=True)
-    return [dict(volid=r['volid'], vmid=r.get('vmid'), ctime=r['ctime'], type='qemu',
-                 mark=('keep' if i < 2 or r.get('protected') else 'remove'))
-            for i, r in enumerate(rows)]
-
-
 @front('GET', r'/storage/([^/]+)')
 def storage_config(m, query, body):
     return dict(CONFIG.get(m.group(1), CONFIG['local']))

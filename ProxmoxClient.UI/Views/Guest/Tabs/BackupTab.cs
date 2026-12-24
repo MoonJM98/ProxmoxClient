@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -56,9 +57,6 @@ public sealed class BackupTab : UserControl
     private bool _busy;
     private bool _loaded;
 
-    /// <summary>사용자가 저장소·모드·압축을 직접 골랐는지 — 그 뒤 도착한 기본값으로 덮지 않는다.</summary>
-    private bool _userPicked;
-
     /// <param name="close">따로 연 창이면 닫는 방법 — 백업이 시작되면 부른다. 무엇을 백업할지 보고 누르는 창이라 다시 묻지 않는다.</param>
     public BackupTab(ProxmoxApiClient api, PveResource guest, Action? close = null)
     {
@@ -76,8 +74,6 @@ public sealed class BackupTab : UserControl
         ComboChoices.Fill(_detection, [("", "StorageField_Default"), ("data", "data"), ("metadata", "metadata")]);
         _mode.SelectedIndex = _detection.SelectedIndex = 0;
 
-        foreach (var box in new[] { _storage, _mode, _compress })
-            box.DropDownOpened += (_, _) => _userPicked = true;
         _storage.SelectionChanged += (_, _) =>
         {
             _prune.IsChecked = false; // 저장소마다 규칙이 다르다
@@ -115,6 +111,7 @@ public sealed class BackupTab : UserControl
         {
             Classes = { "body" },
             Margin = PageMargin.All, Spacing = 12,
+            IsEnabled = _start.IsEnabled = false, // 기본값을 읽은 뒤에 켠다 — 늦게 온 기본값이 적어 둔 것을 덮지 않게
             Children =
             {
                 GuestFormRow.Create("BackupWindow_03", _storage, "BackupWindow_04"),
@@ -130,12 +127,13 @@ public sealed class BackupTab : UserControl
             }
         };
         var footer = new DialogFooter { Primary = _start, Cancel = cancel, Status = _status, FormWidth = LeftColumn.Narrow };
+        var loading = new ProgressBar { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top };
         Grid.SetRow(footer, 1);
         // 화면 순서 = Tab 순서
         Content = new Grid
         {
             RowDefinitions = new RowDefinitions("*,Auto"),
-            Children = { new ScrollViewer { Content = new LeftColumn(form, LeftColumn.Narrow) }, footer }
+            Children = { new ScrollViewer { Content = new LeftColumn(form, LeftColumn.Narrow) }, loading, footer }
         };
 
         AttachedToVisualTree += async (_, _) =>
@@ -143,9 +141,12 @@ public sealed class BackupTab : UserControl
             if (_loaded) return; // 탭을 다시 보일 때마다 저장소·선택을 되돌리지 않는다
 
             _loaded = true;
-            if (_close is not null && !PlatformInfo.IsTouch) Dispatcher.UIThread.Post(() => _storage.Focus()); // 맨 위 칸부터
             await ShowSupportedOptionsAsync();
             await LoadStoragesAsync();
+            loading.IsVisible = false;
+            form.IsEnabled = true;
+            _start.IsEnabled = _storages.Count > 0;
+            if (_close is not null && !PlatformInfo.IsTouch) _storage.Focus(); // 맨 위 칸부터
         };
     }
 
@@ -195,11 +196,7 @@ public sealed class BackupTab : UserControl
                 _storage.SelectedIndex = 0;
                 await ApplyDefaultsAsync();
             }
-            else
-            {
-                _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
-                _start.IsEnabled = false;
-            }
+            else _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
         }
         catch (Exception ex)
         {
@@ -213,8 +210,6 @@ public sealed class BackupTab : UserControl
         try
         {
             var defaults = await _api.Nodes.VzdumpDefaultsAsync(_guest.Node);
-            if (_userPicked) return;
-
             if (defaults.TryGetValue("storage", out var storage))
             {
                 var index = _storages.FindIndex(s => s.Storage == storage);
@@ -261,7 +256,7 @@ public sealed class BackupTab : UserControl
             var backups = await _api.Storage.ContentAsync(_guest.Node, storage.Storage, "backup", _guest.VmId);
             if (storage != Storage) return;
 
-            _unprotected = backups.Count(b => BackupList.IsOf(_guest, b) && Value(b, "protected") is not ("1" or "true"));
+            _unprotected = backups.Count(b => BackupRows.IsOf(_guest, b) && Value(b, "protected") is not ("1" or "true"));
             ShowRetention();
         }
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)

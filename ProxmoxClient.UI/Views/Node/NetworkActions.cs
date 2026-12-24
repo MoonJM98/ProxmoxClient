@@ -103,12 +103,17 @@ internal static class NetworkActions
         }
         else if (type == "vlan")
         {
-            // 이름이 eno1.10 처럼 "장치.번호" 면 서버가 알아서 정한다 — 다른 이름(vlan10 등)일 때만 채운다
+            // 서버가 이름에서 정하는 값은 적어도 버려진다
             fields.Add(new FormField
             {
-                Key = "vlan-raw-device", LabelKey = "NodeNetwork_VlanRawDevice", Initial = Initial("vlan-raw-device")
+                Key = "vlan-raw-device", LabelKey = "NodeNetwork_VlanRawDevice", Initial = Initial("vlan-raw-device"), Required = true,
+                VisibleWhen = values => NetworkForm.NeedsVlanDevice(name ?? values["iface"])
             });
-            fields.Add(new FormField { Key = "vlan-id", LabelKey = "NodeNetwork_VlanId", Initial = Initial("vlan-id"), Number = NumberRange.Vlan });
+            fields.Add(new FormField
+            {
+                Key = "vlan-id", LabelKey = "NodeNetwork_VlanId", Initial = Initial("vlan-id"), Number = NumberRange.Vlan, Required = true,
+                VisibleWhen = values => NetworkForm.NeedsVlanId(name ?? values["iface"])
+            });
         }
         else if (type == "bond")
         {
@@ -162,7 +167,7 @@ internal static class NetworkActions
             target: api.Nodes.Feature(nameof(NodesApi.UpdateInterfaceAsync)));
     }
 
-    /// <summary>주소 칸(IPv4·IPv6 CIDR·게이트웨이)과 VLAN 번호를 미리 검사한다.</summary>
+    /// <summary>주소 칸(IPv4·IPv6 CIDR·게이트웨이)을 미리 검사한다.</summary>
     internal static string? Validate(IReadOnlyDictionary<string, string> values)
     {
         string V(string key) => values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
@@ -176,8 +181,6 @@ internal static class NetworkActions
         if (V("gateway6").Length > 0
             && !(IPAddress.TryParse(V("gateway6"), out var gw6) && gw6.AddressFamily == AddressFamily.InterNetworkV6))
             return Loc.T("NodeNetwork_BadGateway", V("gateway6"));
-        if (V("vlan-id").Length > 0 && !(int.TryParse(V("vlan-id"), out var tag) && tag is >= 1 and <= 4094))
-            return Loc.T("GuestSettings_VlanRange");
         if (V("bond-primary").Length > 0 && !NetworkForm.List(V("slaves")).Contains(V("bond-primary")))
             return Loc.T("Lk_NetPrimaryBad", V("bond-primary"));
         return null;

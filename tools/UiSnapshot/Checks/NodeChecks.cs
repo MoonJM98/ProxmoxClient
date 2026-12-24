@@ -25,7 +25,7 @@ public static partial class NodeChecks
                  {
                      ("status", StatusAsync), ("actions", ActionsAsync), ("services", ServicesAsync), ("logs", LogsAsync),
                      ("journal", JournalAsync), ("firewall-log", FirewallLogAsync), ("updates", UpdatesAsync),
-                     ("network", NetworkAsync), ("pending", PendingAsync), ("dns", DnsAsync), ("hosts", HostsAsync),
+                     ("network", NetworkAsync), ("vlan", VlanAsync), ("pending", PendingAsync), ("dns", DnsAsync), ("hosts", HostsAsync),
                      ("acme", AcmeAsync), ("certificates", CertificatesAsync), ("disks", DisksAsync), ("pools", PoolsAsync),
                      ("options", OptionsAsync), ("replication", ReplicationAsync)
                  })

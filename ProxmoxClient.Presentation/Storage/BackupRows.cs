@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
@@ -68,6 +69,23 @@ public static class BackupRows
             return row;
         }).OrderByDescending(Created).ToList();
     }
+
+    /// <summary>백업한 게스트의 종류 — 웹 UI 와 같은 규칙(PBS 는 형식, 그 밖은 vzdump 파일 이름). 모르면 null.</summary>
+    internal static ResourceKind? KindOf(Row backup)
+    {
+        var volume = Value(backup, "volid");
+        return Value(backup, "format") switch
+        {
+            "pbs-vm" => ResourceKind.Qemu,
+            "pbs-ct" => ResourceKind.Lxc,
+            _ when volume.Contains(":backup/vzdump-qemu-") => ResourceKind.Qemu,
+            _ when volume.Contains(":backup/vzdump-lxc-") || volume.Contains(":backup/vzdump-openvz-") => ResourceKind.Lxc,
+            _ => null
+        };
+    }
+
+    /// <summary>번호만 같은 다른 종류의 백업이 아닌가 — 지운 CT 의 번호를 VM 이 다시 쓰면 옛 백업도 같은 번호로 나온다.</summary>
+    internal static bool IsOf(PveResource guest, Row backup) => KindOf(backup) is not { } kind || kind == guest.Kind;
 
     public static DateTimeOffset Created(Row backup)
     {

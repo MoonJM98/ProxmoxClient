@@ -159,6 +159,8 @@
                             <TextBlock Grid.Column="1" Classes="subtle" Classes.warn="{Binding IsBackupStale}" Margin="12,0,0,0" HorizontalAlignment="Right"
                                        TextWrapping="NoWrap" Text="{Binding LastBackup}" />
                         </Grid>
+                        <TextBlock Classes="subtle" Text="{Binding NoBackupReason}" TextWrapping="Wrap" TextTrimming="None"
+                                   IsVisible="{Binding NoBackupReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

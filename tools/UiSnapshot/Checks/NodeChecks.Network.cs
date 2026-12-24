@@ -61,6 +61,46 @@ public static partial class NodeChecks
         static bool? VlanAware(CheckContext c) => CheckBoxOf(c, "NodeNetwork_VlanAware").IsChecked;
     }
 
+    /// <summary>서버는 이름이 "장치.번호" 면 둘 다, "vlan번호" 면 번호를 이름에서 정한다 — 따로 적어도 버리므로 그 칸은 두지 않는다.</summary>
+    private static async Task VlanAsync(CheckContext c)
+    {
+        await OpenNodeAsync(c, "pve1", "NodeTab_Network");
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "vmbr0.40"));
+        if (HasButton(c, "NodeNetwork_AddVlan")) Click(c, "NodeNetwork_AddVlan");
+        else ClickMenu(c, "GuestLife_MoreMenu", "NodeNetwork_AddVlan");
+        c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
+        var asked = new List<string>();
+        foreach (var name in new[] { "vmbr0.20", "storage", "vlan20" })
+        {
+            Type(c, Field(c, "Table_Name"), name);
+            c.Pump(200);
+            c.Shot("vlan-" + name);
+            asked.Add($"{name}: {Asked(c)}");
+        }
+
+        c.Check("VLAN 이름과 칸", "이름에서 정해지지 않는 것만 묻는다", string.Join(" / ", asked),
+            asked.SequenceEqual(["vmbr0.20: ", $"storage: {L.T("NodeNetwork_VlanRawDevice")} {L.T("NodeNetwork_VlanId")}", $"vlan20: {L.T("NodeNetwork_VlanRawDevice")}"]));
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.Pump(500);
+        c.Check("원본 장치를 비움", "보내지 않고 알림", $"보낸 요청 {Requests(c).Count}건", Requests(c).Count == 0 && Shows(c, L.T("FormDialog_Required", L.T("NodeNetwork_VlanRawDevice"))));
+        Type(c, Field(c, "NodeNetwork_VlanRawDevice"), "eno4");
+        var sent = Send(c);
+        c.Check("새 VLAN", "이름과 원본 장치만 보냄", Text(sent), sent["iface"] == "vlan20" && sent["vlan-raw-device"] == "eno4" && !sent.ContainsKey("vlan-id"));
+
+        SelectRow(c, "vmbr0.40");
+        Click(c, "Action_Edit");
+        c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
+        c.Shot("vlan-edit");
+        c.Check("vmbr0.40 편집", "이름에서 정한 번호와 장치는 묻지 않음", Asked(c), Asked(c).Length == 0);
+        Type(c, Field(c, "Table_Comment"), "백업 전용");
+        sent = Send(c);
+        c.Check("설명만 고친 VLAN", "번호와 장치를 보내지 않음", Text(sent), sent["comments"] == "백업 전용" && !sent.ContainsKey("vlan-id") && !sent.ContainsKey("vlan-raw-device"));
+
+        static string Asked(CheckContext c) =>
+            string.Join(' ', new[] { "NodeNetwork_VlanRawDevice", "NodeNetwork_VlanId" }.Where(key => FieldOrNull(c, key) is not null).Select(key => L.T(key)));
+    }
+
     /// <summary>본드의 슬레이브, IPv6 만 쓰는 브리지, VLAN 번호까지 — 쓰지 않는 열은 두지 않는다.</summary>
     private static async Task NetworkTableAsync(CheckContext c)
     {

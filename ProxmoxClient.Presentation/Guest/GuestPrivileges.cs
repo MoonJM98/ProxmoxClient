@@ -51,6 +51,10 @@ internal static class GuestPrivileges
     /// <summary>대기 중인 변경을 되돌리는 데 — 서버는 설정 권한이 하나라도 있으면 받는다. 없으면 바꿀 때와 같은 이름을 알린다.</summary>
     public static string? LackingRevert(this PermissionsInfo has, string? toChange) => has.CanConfigure ? null : toChange;
 
+    /// <summary>게스트의 백업을 보는 데 — 모자라면 서버는 거절하지 않고 백업을 목록에서 뺀다.</summary>
+    public static string? LackingBackups(this PermissionsInfo has) =>
+        has.Has("Datastore.Allocate") ? null : Both(has, "Datastore.AllocateSpace", "VM.Backup");
+
     /// <summary>모두 같은 권한이 필요한 작업들 — 모자라면 까닭과 함께 끈다.</summary>
     public static IReadOnlyList<TableAction> Needing(this IReadOnlyList<TableAction> actions, string? lacking) =>
         lacking is null ? actions : actions.Select(action => action with { Lacks = _ => lacking }).ToList();

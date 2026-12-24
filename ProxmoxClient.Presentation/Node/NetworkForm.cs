@@ -31,6 +31,12 @@ internal static partial class NetworkForm
         return name.Length <= longest && DeviceName().IsMatch(name) ? null : UiText.T("Lk_NetName", longest);
     }
 
+    /// <summary>이름이 "장치.번호" 면 서버가 원본 장치와 번호를 모두 이름에서 정한다.</summary>
+    public static bool NeedsVlanDevice(string name) => !name.Contains('.');
+
+    /// <summary>"vlan번호" 면 번호만 이름에서 정한다.</summary>
+    public static bool NeedsVlanId(string name) => NeedsVlanDevice(name) && !VlanName().IsMatch(name);
+
     /// <summary>주소도 없고 다른 장치에 묶이지도 않은 네트워크 장치.</summary>
     public static IEnumerable<string> Free(IReadOnlyList<Row> devices)
     {
@@ -59,6 +65,9 @@ internal static partial class NetworkForm
 
     [GeneratedRegex(@"^bond[0-9]{1,4}$")]
     private static partial Regex BondName();
+
+    [GeneratedRegex("^vlan[0-9]+$")]
+    private static partial Regex VlanName();
 
     [GeneratedRegex(@"^[a-zA-Z][a-zA-Z0-9_]+(\.[0-9]+)?$")]
     private static partial Regex DeviceName();

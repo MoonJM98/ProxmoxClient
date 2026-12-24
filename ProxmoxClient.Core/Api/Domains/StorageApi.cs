@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Core.Api.Domains;
@@ -233,23 +234,23 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     // ------------------------------------------------------------ 백업 정리(prune)
 
     /// <summary>
-    ///     정리 미리 보기 — 백업마다 volid·vmid·ctime·type·mark(keep·remove·protected·renamed).
-    ///     pruneBackups 가 비면 저장소 설정의 보존 규칙, vmid 를 주면 그 게스트 백업만.
+    ///     한 게스트의 백업 정리 미리 보기 — 백업마다 volid·vmid·ctime·type·mark(keep·remove·protected·renamed).
+    ///     pruneBackups 가 비면 저장소 설정의 보존 규칙. 종류를 밝히지 않으면 번호가 같은 다른 종류의 백업도 정리된다.
     /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/prunebackups")]
     public Task<IReadOnlyList<Row>> PrunePreviewAsync(string node, string storage, string? pruneBackups,
-        int? vmid, CancellationToken ct = default)
+        ResourceKind kind, int vmid, CancellationToken ct = default)
     {
-        var query = Query(("prune-backups", pruneBackups), ("vmid", vmid?.ToString()));
+        var query = Query(("prune-backups", pruneBackups), ("type", kind.ApiSegment()), ("vmid", vmid.ToString()));
         return Api.GetTableAsync($"{S(node, storage)}/prunebackups{query}", ct);
     }
 
     /// <summary>미리 보기에서 remove 로 표시된 백업을 지운다(작업 UPID).</summary>
     [PveApi("DELETE", "/nodes/{node}/storage/{storage}/prunebackups")]
-    public Task<string> PruneAsync(string node, string storage, string? pruneBackups, int? vmid,
+    public Task<string> PruneAsync(string node, string storage, string? pruneBackups, ResourceKind kind, int vmid,
         CancellationToken ct = default)
     {
-        var query = Query(("prune-backups", pruneBackups), ("vmid", vmid?.ToString()));
+        var query = Query(("prune-backups", pruneBackups), ("type", kind.ApiSegment()), ("vmid", vmid.ToString()));
         return Api.DeleteActionAsync($"{S(node, storage)}/prunebackups{query}", ct);
     }
 

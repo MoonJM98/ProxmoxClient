@@ -24,6 +24,7 @@ public sealed class SummaryTab : UserControl
 {
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
+    private readonly PermissionsInfo _permissions;
     private readonly PeriodicRefresher _refresher;
     private readonly Ellipse _dot = new() { Classes = { "dot" } };
     private readonly TextBlock _statusName = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -51,10 +52,12 @@ public sealed class SummaryTab : UserControl
 
     /// <param name="actions">상단 작업 버튼(이전·템플릿 변환·삭제 등 — 권한에 맞게 호출자가 고른다).</param>
     /// <param name="options">태그·메모를 고칠 때 쓰는 게스트 옵션. 고칠 권한이 없으면 null.</param>
-    public SummaryTab(ProxmoxApiClient api, PveResource guest, IReadOnlyList<TableAction> actions, OptionsTab? options = null)
+    public SummaryTab(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions, IReadOnlyList<TableAction> actions,
+        OptionsTab? options = null)
     {
         _api = api;
         _guest = guest;
+        _permissions = permissions;
         _options = options;
         _refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, () => RefreshAsync());
 
@@ -320,7 +323,7 @@ public sealed class SummaryTab : UserControl
     {
         try
         {
-            var backups = await BackupList.FindAsync(_api, _guest);
+            var backups = await BackupList.FindAsync(_api, _guest, _permissions);
             _backup.Text = backups.LastText;
             if (backups.IsStale) _backup.Foreground = Hardware.HardwareInput.Brush("BrushWarn");
             else _backup.ClearValue(TextBlock.ForegroundProperty);

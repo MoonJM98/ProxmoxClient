@@ -17,7 +17,7 @@ internal static class GuestTabsModule
     {
         const string area = "guest-tabs";
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList",
-            context => new SummaryTab(context.Api, context.Vm, [])));
+            context => new SummaryTab(context.Api, context.Vm, context.Permissions, [])));
         PreviewRegistry.Add(area, new PreviewTab("monitor", "GuestTab_Monitor", "IconTerminal",
             context => new MonitorTab(context.Api, context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("options", "GuestTab_Options", "IconSettings",
@@ -25,7 +25,7 @@ internal static class GuestTabsModule
         PreviewRegistry.Add(area, new PreviewTab("snapshots", "GuestTab_Snapshots", "IconCamera",
             context => new SnapshotsTab(context.Api, context.Vm, context.Permissions)));
         PreviewRegistry.Add(area, new PreviewTab("backup", "GuestTab_Backup", "IconDatabase",
-            context => new BackupView(context.Api, context.Vm, context.Permissions.CanAllocate)));
+            context => new BackupView(context.Api, context.Vm, context.Permissions)));
         // 지금 백업은 위 "백업" 탭의 두 번째 칸 — 검증 캡처를 위해 따로도 연다
         PreviewRegistry.Add(area, new PreviewTab("backup-now", "BackupList_Now", "IconDatabase",
             context => new BackupTab(context.Api, context.Vm)));

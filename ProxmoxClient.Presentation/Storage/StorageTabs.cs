@@ -83,23 +83,29 @@ public static class StorageTabs
 
     private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> BackupsAsync(ProxmoxApiClient api, string node, string storage)
     {
-        var reading = GuestNamesAsync(api);
+        var reading = GuestsAsync(api);
         var backups = BackupRows.Sorted(await api.Storage.ContentAsync(node, storage, "backup"));
-        var names = await reading;
-        return backups.Select(backup => new Dictionary<string, string>(backup) { ["guest"] = Label(Value(backup, "vmid")) }).ToList();
+        var guests = await reading;
+        return backups.Select(backup => new Dictionary<string, string>(backup) { ["guest"] = Label(backup) }).ToList();
 
         // 지워졌거나 볼 권한이 없는 게스트는 목록에 없다
-        string Label(string vmid) => vmid.Length == 0 ? UiText.T("Common_Unknown")
-            : names is null ? vmid
-            : $"{vmid} · {names.GetValueOrDefault(vmid) ?? UiText.T("Bk_GuestNotListed")}";
+        string Label(IReadOnlyDictionary<string, string> backup)
+        {
+            var vmid = Value(backup, "vmid");
+            if (vmid.Length == 0) return UiText.T("Common_Unknown");
+            if (guests is null) return vmid;
+
+            var guest = guests.GetValueOrDefault(vmid);
+            return $"{vmid} · {(guest is not null && BackupRows.IsOf(guest, backup) ? guest.Name : UiText.T("Bk_GuestNotListed"))}";
+        }
     }
 
-    /// <summary>번호 → 이름. 읽지 못해도 백업 목록은 보여야 하므로 null 로 둔다.</summary>
-    private static async Task<IReadOnlyDictionary<string, string>?> GuestNamesAsync(ProxmoxApiClient api)
+    /// <summary>번호 → 게스트. 읽지 못해도 백업 목록은 보여야 하므로 null 로 둔다.</summary>
+    private static async Task<IReadOnlyDictionary<string, PveResource>?> GuestsAsync(ProxmoxApiClient api)
     {
         try
         {
-            return (await api.GetClusterResourcesAsync()).ToDictionary(guest => guest.VmId.ToString(), guest => guest.Name);
+            return (await api.GetClusterResourcesAsync()).ToDictionary(guest => guest.VmId.ToString());
         }
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
         {

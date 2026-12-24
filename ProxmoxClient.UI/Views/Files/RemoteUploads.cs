@@ -94,7 +94,7 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
         {
             return null;
         }
-        catch (Exception ex) when (GuestFilesPanel.IsExpected(ex))
+        catch (Exception ex) // 고른 파일의 오류까지 — 안드로이드에서는 IOException 이 아니다
         {
             await Ask.ErrorAsync(L.T("Transfer_Failed", Place, ErrorText.Describe(ex)));
             return null;

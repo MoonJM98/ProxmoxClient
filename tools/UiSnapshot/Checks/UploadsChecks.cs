@@ -119,6 +119,7 @@ public static class UploadsChecks
 
         await DropAsync(folder);
         await CancelAsync(folder);
+        BrokenFiles();
         await LeaveAsync();
     }
 
@@ -180,6 +181,32 @@ public static class UploadsChecks
         _c.Check("올리다 취소", "받다 만 파일이 남지 않음", $"받는 중 {receiving}개 → {Directory.GetFiles(folder).Length - before}개 · {Joined()}",
             receiving == 1 && Directory.GetFiles(folder).Length == before && Joined().EndsWith('#'));
         File.Delete(big);
+    }
+
+    /// <summary>고른 파일을 열거나 쓰지 못하면 까닭을 알린다 — 새면 앱이 꺼진다.</summary>
+    private static void BrokenFiles()
+    {
+        BrokenPicker.Use(_c.Window);
+        ClickMenu(_c, "Common_More", "Transfer_Pick");
+        _c.Check("열지 못하는 파일", "까닭을 알린다", $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("FormDialog_FileReadFailed", BrokenPicker.Reason));
+
+        ClickMenu(_c, "Common_More", "Con_SaveOutput");
+        _c.Check("쓰지 못하는 파일", "까닭을 알린다", $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("Con_SaveFailed", BrokenPicker.Reason));
+
+        // 다음부터 묻지 않기로 한 뒤, 크기까지 본 파일이 열리지 않게 됐다
+        BrokenPicker.Use(_c.Window, opens: 2);
+        ClickMenu(_c, "Common_More", "Transfer_Pick");
+        Until(() => Dialogs.Sheet is not null);
+        CheckBoxOf(_c, "Transfer_SkipAsking").IsChecked = true;
+        Click(_c, "Transfer_Send");
+        Until(() => LastLine().Contains("report"));
+        ClearLine();
+        BrokenPicker.Use(_c.Window, opens: 1);
+        ClickMenu(_c, "Common_More", "Transfer_Pick");
+        Until(() => Dialogs.Current is not null);
+        _c.Check("올리다 열지 못함", "올리지 못한 까닭을 알린다", $"{Dialogs.Current?.Message}", Dialogs.Current?.Message.Contains(BrokenPicker.Reason) == true);
+        Dialogs.HandleBack();
+        _c.Pump(300);
     }
 
     /// <summary>묻는 창이 뜬 사이 터미널이 끊겼다 — 올린 곳을 알리고, 끊긴 화면에 붙여넣으면 끊겼다고 알린다.</summary>

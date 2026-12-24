@@ -24,25 +24,30 @@ internal static partial class BackupRestore
     private const string AllowOtherGuest = "allow-identity-mismatch";
 
     /// <param name="node">백업을 읽을 수 있는 노드 — 새 게스트도 그 노드에 만든다.</param>
-    public static TableAction Action(ProxmoxApiClient api, Func<Row, string> node)
+    /// <param name="canAllocate">게스트를 새로 만들 수 있는지 — 아니면 서버는 이미 있는 게스트에 덮어쓰는 것만 받는다.</param>
+    public static TableAction Action(ProxmoxApiClient api, Func<Row, string> node, bool canAllocate)
     {
         return new TableAction
         {
             LabelKey = "BackupList_Restore", IconKey = "IconUndo", NeedsSelection = true,
-            Run = (row, owner) => RunAsync(api, node(row!), row!, owner)
+            Run = (row, owner) => RunAsync(api, node(row!), row!, canAllocate, owner)
         };
     }
 
-    private static async Task<string?> RunAsync(ProxmoxApiClient api, string node, Row backup, object? owner)
+    private static async Task<string?> RunAsync(ProxmoxApiClient api, string node, Row backup, bool canAllocate, object? owner)
     {
-        if (KindOf(backup) is not { } kind) throw new InvalidOperationException(Loc.T("Guest2_RestoreUnknown"));
+        if (BackupRows.KindOf(backup) is not { } kind) throw new InvalidOperationException(Loc.T("Guest2_RestoreUnknown"));
 
         var isVm = kind == ResourceKind.Qemu;
         var reading = ReadConfigAsync(api, node, backup);
         var guests = (await api.GetClusterResourcesAsync()).ToDictionary(g => g.VmId);
         var original = int.TryParse(Value(backup, "vmid"), out var id) ? id : 0;
+        var existing = guests.GetValueOrDefault(original);
+        if (!canAllocate && (existing is null || existing.Kind != kind || existing.Node != node))
+            throw new InvalidOperationException(Loc.T("Bk_RestoreNeedsAllocate", original));
+
         // 볼 권한이 없는 게스트가 쓰는 번호일 수도 있어 서버에 묻는다
-        var originalFree = original >= MinVmId && !guests.ContainsKey(original) && await api.IsVmIdFreeAsync(original);
+        var originalFree = original >= MinVmId && existing is null && await api.IsVmIdFreeAsync(original);
         var target = originalFree ? original : await api.GetNextVmIdAsync();
         var storages = (await StorageInfo.LoadAsync(api, node, isVm ? "images" : "rootdir")).Where(s => !s.IsExistingOnly).ToList();
         var config = await reading;
@@ -56,35 +61,43 @@ internal static partial class BackupRestore
             if (overwritten is null) await NewGuestId.EnsureFreeAsync(api, vmid);
             else
             {
+                var current = await api.GetGuestConfigAsync(overwritten.Node, overwritten.Kind, overwritten.VmId);
+                GuestLifecycleActions.EnsureUnprotected(overwritten, current);
                 // 덮어쓰기는 이름을 적어 따로 확인한다 — 취소하면 번호를 바꿀 수 있게 창이 그대로 남는다
-                var agreed = await ConfirmOverwriteAsync(api, overwritten, config) ?? throw new WriteCancelledException("POST", node);
+                var agreed = await ConfirmOverwriteAsync(api, overwritten, current, config) ?? throw new WriteCancelledException("POST", node);
                 if (Value(agreed, AllowOtherGuest) == "1") request[AllowOtherGuest] = "1";
             }
 
             using var flow = overwritten is null ? null : WriteConfirmation.Begin(title, confirmed: true);
-            if (overwritten is not null && overwritten.Status != "stopped")
+            Task<string> CreateAsync() => api.Guests.CreateAsync(node, kind, request);
+            if (overwritten is null || overwritten.Status == "stopped") upid = await CreateAsync();
+            else
                 using (AppServices.Dialogs.ShowBusy(Loc.T("Guest2_Stopping", overwritten.VmId, overwritten.Name)))
-                    await GuestLifecycleActions.StopAsync(api, overwritten);
-
-            upid = await api.Guests.CreateAsync(node, kind, request);
+                    upid = await GuestLifecycleActions.StopThenAsync(api, overwritten, CreateAsync);
         }
 
         var values = await FormDialog.SubmitAsync(title,
         [
             ..Value(backup, "verification") == "failed" ? new[] { VerifyWarning() } : [],
-            new FormField
-            {
-                Key = "vmid", LabelKey = "BackupList_TargetId", Required = true, Initial = target?.ToString() ?? string.Empty, Number = NumberRange.VmId,
-                Hint = originalFree ? Loc.T("Guest2_RestoreIdFree", original)
-                    : guests.TryGetValue(original, out var existing) ? Loc.T("Guest2_RestoreIdNew", original, existing.Name)
-                    : null
-            },
+            canAllocate
+                ? new FormField
+                {
+                    Key = "vmid", LabelKey = "BackupList_TargetId", Required = true, Initial = target?.ToString() ?? string.Empty, Number = NumberRange.VmId,
+                    Hint = originalFree ? Loc.T("Guest2_RestoreIdFree", original)
+                        : existing is not null ? Loc.T("Guest2_RestoreIdNew", original, existing.Name)
+                        : null
+                }
+                : new FormField
+                {
+                    Key = "vmid", LabelKey = "BackupList_TargetId", Kind = FormFieldKind.Choice, Initial = $"{original}",
+                    Choices = [($"{original}", $"{original} · {existing!.Name}")], Hint = Loc.T("Bk_RestoreOverOnly")
+                },
             isVm ? VmStorage(storages, config) : CtStorage(storages, config),
             // 원래 게스트가 남아 있으면 MAC 주소가 겹치지 않게 새로 만든다. 지워진 게스트는 원래 주소를 살린다
             new FormField
             {
                 Key = "unique", LabelKey = "BackupList_Unique", Kind = FormFieldKind.Bool, Initial = originalFree ? "0" : "1",
-                Hint = Loc.T("Guest2_RestoreUniqueHint")
+                Hint = Loc.T("Guest2_RestoreUniqueHint"), VisibleWhen = _ => canAllocate
             },
             new FormField { Key = "start", LabelKey = "BackupList_StartAfter", Kind = FormFieldKind.Bool },
             new FormField
@@ -108,20 +121,6 @@ internal static partial class BackupRestore
     {
         Key = "verify", LabelKey = "Bk_VerifyFailedTitle", Kind = FormFieldKind.Notice, Hint = Loc.T("Bk_VerifyFailedText")
     };
-
-    /// <summary>백업한 게스트의 종류 — 웹 UI 와 같은 규칙(PBS 는 형식, 그 밖은 vzdump 파일 이름). 모르면 null.</summary>
-    internal static ResourceKind? KindOf(Row backup)
-    {
-        var volume = Value(backup, "volid");
-        return Value(backup, "format") switch
-        {
-            "pbs-vm" => ResourceKind.Qemu,
-            "pbs-ct" => ResourceKind.Lxc,
-            _ when volume.Contains(":backup/vzdump-qemu-") => ResourceKind.Qemu,
-            _ when volume.Contains(":backup/vzdump-lxc-") || volume.Contains(":backup/vzdump-openvz-") => ResourceKind.Lxc,
-            _ => null
-        };
-    }
 
     /// <summary>백업 안의 설정 — 읽지 못해도(권한 없음 등) 복원은 할 수 있으므로 null 로 둔다.</summary>
     private static async Task<BackupConfig?> ReadConfigAsync(ProxmoxApiClient api, string node, Row backup)
@@ -167,11 +166,11 @@ internal static partial class BackupRestore
     }
 
     /// <summary>덮어쓸 게스트의 이름을 그대로 입력해야 진행한다. 취소하면 null.</summary>
-    private static async Task<Row?> ConfirmOverwriteAsync(ProxmoxApiClient api, PveResource guest, BackupConfig? config)
+    private static async Task<Row?> ConfirmOverwriteAsync(ProxmoxApiClient api, PveResource guest, Row current, BackupConfig? config)
     {
         var text = Loc.T("Guest2_OverwriteText");
         if (guest.Status != "stopped") text += "\n" + Loc.T("Guest2_OverwriteRunning");
-        if (guest.Kind == ResourceKind.Lxc) text += await MountPointsAsync(api, guest);
+        if (guest.Kind == ResourceKind.Lxc) text += MountPoints(current);
 
         var other = await IsOtherGuestAsync(api, guest, config);
         var typed = TypedMatches(guest.Name);
@@ -208,23 +207,14 @@ internal static partial class BackupRestore
     }
 
     /// <summary>CT 에 따로 붙인 볼륨도 함께 지워진다. 호스트의 폴더·장치('/'로 시작)를 붙인 것은 남는다.</summary>
-    private static async Task<string> MountPointsAsync(ProxmoxApiClient api, PveResource guest)
+    private static string MountPoints(Row config)
     {
-        try
-        {
-            var mounts = (await api.GetGuestConfigAsync(guest.Node, guest.Kind, guest.VmId))
-                .Where(item => MountPoint().IsMatch(item.Key))
-                .Select(item => (item.Key, Value: PropertyString.Parse(item.Value, "volume")))
-                .Where(item => !item.Value.Get("volume").StartsWith('/'))
-                .OrderBy(item => item.Key.Length).ThenBy(item => item.Key, StringComparer.Ordinal)
-                .Select(item => $"\n{item.Key} · {item.Value.Get("volume")} · {item.Value.Get("mp")}").ToList();
-            return mounts.Count == 0 ? string.Empty : "\n" + Loc.T("Bk_OverwriteMounts") + string.Concat(mounts);
-        }
-        catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
-        {
-            PresentationLog.Warn($"[복원] 게스트 {guest.VmId} 설정을 읽지 못함: {ex.Message}");
-            return "\n" + Loc.T("Bk_OverwriteMountsUnread");
-        }
+        var mounts = config.Where(item => MountPoint().IsMatch(item.Key))
+            .Select(item => (item.Key, Value: PropertyString.Parse(item.Value, "volume")))
+            .Where(item => !item.Value.Get("volume").StartsWith('/'))
+            .OrderBy(item => item.Key.Length).ThenBy(item => item.Key, StringComparer.Ordinal)
+            .Select(item => $"\n{item.Key} · {item.Value.Get("volume")} · {item.Value.Get("mp")}").ToList();
+        return mounts.Count == 0 ? string.Empty : "\n" + Loc.T("Bk_OverwriteMounts") + string.Concat(mounts);
     }
 
     [GeneratedRegex(@"^mp\d+$")]

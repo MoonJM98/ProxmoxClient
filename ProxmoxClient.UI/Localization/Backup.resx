@@ -65,11 +65,20 @@
   <data name="Bk_RestoreCtStorageHint" xml:space="preserve">
     <value>루트 디스크와 마운트 지점의 볼륨을 모두 이 저장소에 만듭니다.</value>
   </data>
+  <data name="Bk_GuestProtected" xml:space="preserve">
+    <value>{0} {1}은(는) 보호 모드가 켜져 있어 삭제하거나 덮어쓸 수 없습니다. 게스트의 옵션에서 보호 모드를 끈 뒤 다시 하세요.</value>
+  </data>
+  <data name="Bk_RestoreNeedsAllocate" xml:space="preserve">
+    <value>이 백업의 게스트({0})가 이 노드에 없어 새로 만들어야 합니다. 필요한 권한: VM.Allocate</value>
+  </data>
+  <data name="Bk_RestoreOverOnly" xml:space="preserve">
+    <value>원래 게스트에만 덮어쓸 수 있습니다. 다른 번호로 복원하려면 VM.Allocate 권한이 필요합니다.</value>
+  </data>
+  <data name="Bk_LeftStopped" xml:space="preserve">
+    <value>{0} {1}은(는) 꺼진 채로 있습니다.</value>
+  </data>
   <data name="Bk_OverwriteMounts" xml:space="preserve">
     <value>마운트 지점의 데이터도 지워집니다:</value>
-  </data>
-  <data name="Bk_OverwriteMountsUnread" xml:space="preserve">
-    <value>마운트 지점의 데이터도 지워집니다.</value>
   </data>
   <data name="Bk_ImportWarnings" xml:space="preserve">
     <value>확인할 점</value>

@@ -19,11 +19,11 @@ public sealed class BackupView : UserControl
     private readonly NoticeBar _notice = new() { Margin = new Thickness(0, 8, 0, 0) };
     private readonly TableTab _list;
 
-    public BackupView(ProxmoxApiClient api, PveResource guest, bool canRestore)
+    public BackupView(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
     {
         _api = api;
         _guest = guest;
-        _list = BackupList.Create(api, guest, canRestore, backups => _ = ShowAsync(backups));
+        _list = BackupList.Create(api, guest, permissions, backups => _ = ShowAsync(backups));
 
         var top = new StackPanel { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 16, PageMargin.Side, 0), Children = { _last, _notice } };
         DockPanel.SetDock(top, Dock.Top);
@@ -48,7 +48,7 @@ public sealed class BackupView : UserControl
         _last.Text = Loc.T("Guest2_LastBackup", backups.LastText);
         var lines = new List<string>();
         if (backups.Unread.Count > 0) lines.Add(Loc.T("Guest2_BackupUnread", string.Join(", ", backups.Unread)));
-        else if (backups.Last is null) lines.Add(Loc.T("Guest2_BackupMissing"));
+        else if (backups is { Last: null, Lacking: null }) lines.Add(Loc.T("Guest2_BackupMissing"));
         if (backups is { Age: { } days, IsStale: true }) lines.Add(Loc.T("Guest2_BackupStale", days));
         if (backups.IsStale && !await IsScheduledAsync()) lines.Add(Loc.T("Guest2_BackupNotScheduled"));
         _notice.Text = string.Join("\n", lines);

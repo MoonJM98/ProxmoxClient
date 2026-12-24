@@ -187,7 +187,7 @@ public sealed class AppSettingsPage : UserControl
                 await writer.WriteAsync(text);
             AppServices.Dialogs.Toast(Loc.T("Settings_LogSaved"));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
         {
             AppServices.Dialogs.Toast(Loc.T("Settings_LogSaveFailed", ex.Message));
         }

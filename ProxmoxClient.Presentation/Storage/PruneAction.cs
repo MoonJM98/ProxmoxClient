@@ -21,6 +21,7 @@ internal static class PruneAction
         return new TableAction
         {
             LabelKey = "Prune_Action", IconKey = "IconScissors", NeedsSelection = true, IsDanger = true,
+            AppliesTo = row => int.TryParse(Value(row, "vmid"), out _) && BackupRows.KindOf(row) is not null, BlockedKey = "Prune_NoGuest",
             Run = (row, owner) => RunAsync(api, node, storage, row!, owner)
         };
     }
@@ -28,8 +29,7 @@ internal static class PruneAction
     private static async Task<string?> RunAsync(ProxmoxApiClient api, string node, string storage,
         IReadOnlyDictionary<string, string> row, object? owner)
     {
-        if (!int.TryParse(Value(row, "vmid"), out var vmid)) return UiText.T("Prune_NoGuest");
-
+        var (kind, vmid) = (BackupRows.KindOf(row)!.Value, int.Parse(row["vmid"]));
         var current = await CurrentRulesAsync(api, storage);
         string? upid = null;
         var kept = 0;
@@ -38,7 +38,7 @@ internal static class PruneAction
         {
             var rules = StorageActions.PruneBackups(values);
             if (rules.Length == 0) rules = "keep-all=1"; // 칸을 모두 비우면 아무것도 지우지 않는다
-            var preview = await api.Storage.PrunePreviewAsync(node, storage, rules, vmid);
+            var preview = await api.Storage.PrunePreviewAsync(node, storage, rules, kind, vmid);
             var removed = preview.Where(p => Value(p, "mark") == "remove").Select(p => Value(p, "volid")).ToList();
             kept = preview.Count - removed.Count;
             if (removed.Count == 0) return;
@@ -51,7 +51,7 @@ internal static class PruneAction
                 throw new WriteCancelledException("DELETE", "prunebackups");
 
             using var flow = AppUi.BeginWrite(title, confirmed: true);
-            upid = await api.Storage.PruneAsync(node, storage, rules, vmid);
+            upid = await api.Storage.PruneAsync(node, storage, rules, kind, vmid);
         }, StorageActions.ValidateKeep);
         if (sent is null) return null;
 

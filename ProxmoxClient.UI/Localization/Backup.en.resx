@@ -65,11 +65,20 @@ Old backups that exceed them are deleted. Protected backups stay.</value>
   <data name="Bk_RestoreCtStorageHint" xml:space="preserve">
     <value>The root disk and all mount point volumes are created on this storage.</value>
   </data>
+  <data name="Bk_GuestProtected" xml:space="preserve">
+    <value>{0} {1} is protected, so it cannot be deleted or overwritten. Turn off Protection in the guest's Options, then try again.</value>
+  </data>
+  <data name="Bk_RestoreNeedsAllocate" xml:space="preserve">
+    <value>The guest of this backup ({0}) is not on this node, so it has to be created. Permission needed: VM.Allocate</value>
+  </data>
+  <data name="Bk_RestoreOverOnly" xml:space="preserve">
+    <value>You can only overwrite the original guest. Restoring to another ID needs the VM.Allocate permission.</value>
+  </data>
+  <data name="Bk_LeftStopped" xml:space="preserve">
+    <value>{0} {1} is left stopped.</value>
+  </data>
   <data name="Bk_OverwriteMounts" xml:space="preserve">
     <value>Data on these mount points is erased too:</value>
-  </data>
-  <data name="Bk_OverwriteMountsUnread" xml:space="preserve">
-    <value>Data on mount points is erased too.</value>
   </data>
   <data name="Bk_ImportWarnings" xml:space="preserve">
     <value>Things to check</value>

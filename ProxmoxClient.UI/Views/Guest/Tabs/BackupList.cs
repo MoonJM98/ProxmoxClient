@@ -1,6 +1,7 @@
 using System.Net.Http;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
@@ -12,7 +13,8 @@ namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>이 게스트의 백업 — 최신순.</summary>
 /// <param name="Unread">읽지 못한 저장소. 그 안의 백업은 빠져 있다.</param>
-internal sealed record GuestBackups(IReadOnlyList<Row> Items, IReadOnlyList<string> Unread)
+/// <param name="Lacking">백업을 볼 수 없는 사용자에게 모자란 권한.</param>
+internal sealed record GuestBackups(IReadOnlyList<Row> Items, IReadOnlyList<string> Unread, string? Lacking = null)
 {
     private const int StaleDays = 7;
 
@@ -21,17 +23,17 @@ internal sealed record GuestBackups(IReadOnlyList<Row> Items, IReadOnlyList<stri
     /// <summary>마지막 백업 뒤로 지난 날 — 백업이 없으면 null.</summary>
     public int? Age => Last is { } last ? (int)(DateTimeOffset.UtcNow - BackupRows.Created(last)).TotalDays : null;
 
-    public bool IsStale => Age is null or >= StaleDays;
+    public bool IsStale => Lacking is null && Age is null or >= StaleDays;
 
     /// <summary>"3일 전 (2026-12-20 03:00) · 3.2 GB · local"</summary>
     public string LastText => Last is { } last
         ? $"{Ago(last)} ({TableFormats.EpochDate(last["ctime"])}) · {TableFormats.Bytes(Value(last, "size"))} · {last["place"]}"
-        : NoneText;
+        : Lacking is null ? NoneText : $"{NoneText} · {Loc.T("Rs_NeedsPrivilege", Lacking)}";
 
     /// <summary>"3일 전 · local" — 한 줄에 다 적을 수 없는 휴대폰 상세에.</summary>
     public string ShortText => Last is { } last ? $"{Ago(last)} · {last["place"]}" : NoneText;
 
-    private string NoneText => Loc.T(Unread.Count == 0 ? "Common_None" : "Common_Unknown");
+    private string NoneText => Loc.T(Unread.Count == 0 && Lacking is null ? "Common_None" : "Common_Unknown");
 
     private string Ago(Row last)
     {
@@ -49,28 +51,27 @@ internal static class BackupList
         BackupRows.Columns(new TableColumn { Key = "place", HeaderKey = "Table_Storage", Width = 110, Mobile = MobileColumn.Summary });
 
     /// <param name="loaded">목록을 읽을 때마다 부른다.</param>
-    public static TableTab Create(ProxmoxApiClient api, PveResource guest, bool canRestore, Action<GuestBackups>? loaded = null)
+    public static TableTab Create(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions, Action<GuestBackups>? loaded = null)
     {
         var place = (Row row) => (row["node"], row["storage"]);
         List<TableAction> actions =
         [
-            ..canRestore ? new[] { BackupRestore.Action(api, row => row["node"]) } : [],
+            BackupRestore.Action(api, row => row["node"], permissions.CanAllocate),
             FileRestoreBrowser.Create(api, place), ..BackupActions.Create(api, place, canChange: true)
         ];
         return new TableTab(async () =>
         {
-            var backups = await FindAsync(api, guest);
+            var backups = await FindAsync(api, guest, permissions);
             loaded?.Invoke(backups);
             return backups.Items;
         }, Columns, "BackupList_Hint", actions);
     }
 
-    /// <summary>번호만 같은 다른 종류의 백업이 아닌가 — 지운 CT 의 번호를 VM 이 다시 쓰면 옛 백업도 같은 번호로 나온다.</summary>
-    public static bool IsOf(PveResource guest, Row backup) => BackupRestore.KindOf(backup) is not { } kind || kind == guest.Kind;
-
     /// <summary>백업 저장소를 한꺼번에 읽는다 — 하나를 못 읽어도 나머지는 보인다.</summary>
-    public static async Task<GuestBackups> FindAsync(ProxmoxApiClient api, PveResource guest)
+    public static async Task<GuestBackups> FindAsync(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
     {
+        if (permissions.LackingBackups() is { } lacking) return new GuestBackups([], [], lacking);
+
         // 여러 노드가 함께 쓰는 저장소는 한 번만, 되도록 이 게스트의 노드로 읽는다
         var storages = (await api.GetClusterStoragesAsync())
             .Where(s => s.Content.Split(',').Contains("backup"))
@@ -93,7 +94,7 @@ internal static class BackupList
             }
         }));
         return new GuestBackups(BackupRows.Sorted(files
-            .SelectMany(f => f.Files.Where(file => IsOf(guest, file)).Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
+            .SelectMany(f => f.Files.Where(file => BackupRows.IsOf(guest, file)).Select(file => new Dictionary<string, string>(file, StringComparer.Ordinal)
             {
                 ["storage"] = f.Storage.Storage, ["node"] = f.Storage.Node, ["place"] = f.Place
             }))), unread);

@@ -1,12 +1,16 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Node;
+using ProxmoxClient.UI.Views.Settings;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.NodeChecks;
 using static UiSnapshot.Checks.Screen;
@@ -14,7 +18,7 @@ using static UiSnapshot.Checks.Screen;
 namespace UiSnapshot.Checks;
 
 /// <summary>
-///     노드 관리에 더한 화면 — ZFS 풀 상세, 파티션, 업데이트 이력, 시간, CephFS 의 MDS, 스니펫, ACME 계정.
+///     노드 관리에 더한 화면 — ZFS 풀 상세, 파티션, 업데이트 이력, 시간, CephFS 의 MDS, 스니펫, ACME 계정, 열지 못하는 파일.
 ///     환경 변수 ONLY=zfs 처럼 쉼표로 일부만 돌릴 수 있다.
 /// </summary>
 public static class Node2Checks
@@ -26,7 +30,7 @@ public static class Node2Checks
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
                      ("zfs", ZfsAsync), ("partitions", PartitionsAsync), ("apt", AptAsync), ("time", TimeAsync), ("cephfs", CephFsAsync),
-                     ("snippets", SnippetsAsync), ("acme", AcmeAccountsAsync)
+                     ("snippets", SnippetsAsync), ("acme", AcmeAccountsAsync), ("files", BrokenFilesAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -695,6 +699,40 @@ public static class Node2Checks
         }
     }
 
+    // ---------------------------------------------------------------- 열지 못하는 파일
+
+    /// <summary>고른 파일을 열거나 쓰지 못하면 까닭을 알린다 — 안드로이드의 오류는 .NET 의 파일 예외가 아니라, 새면 앱이 꺼진다.</summary>
+    private static async Task BrokenFilesAsync(CheckContext c)
+    {
+        BrokenPicker.Use(c.Window);
+        await OpenNodeAsync(c, "pve1", "NodeTab_Certificates");
+        c.WaitFor(() => Shows(c, "pveproxy-ssl.pem"));
+        TableAction(c, "NodeCert_Upload");
+        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
+        Click(c, "FormDialog_LoadFile");
+        c.Shot("files-load");
+        c.Check("파일에서 불러오기", "그 칸 아래에 까닭", Problems(c), Problems(c) == L.T("FormDialog_FileReadFailed", BrokenPicker.Reason));
+        AppServices.Dialogs.HandleBack();
+        await BackAsync(c);
+
+        await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
+        c.WaitFor(() => Visible<LogView>(c).Any());
+        Told("Tables_SaveFile", "Tables_FileSaveFailed");
+        await BackAsync(c);
+
+        await c.Wait(AppServices.Navigator.PushViewAsync(L.T("MainWindow_04"), new AppSettingsPage(c.Session.Settings)));
+        AppLog.Error("검사", new InvalidOperationException("기록이 비지 않게"));
+        c.Pump(300);
+        Told("Settings_LogSave", "Settings_LogSaveFailed");
+
+        void Told(string button, string message)
+        {
+            AppServices.Dialogs.Toast("-");
+            Click(c, button);
+            c.Check(L.T(button), "저장하지 못한 까닭", $"{AppServices.Dialogs.ToastText}", AppServices.Dialogs.ToastText == L.T(message, BrokenPicker.Reason));
+        }
+    }
+
     /// <summary>복사한 글 — 앞선 것이 남아 있지 않게 비워 둔다.</summary>
     private static async Task<string> Copied(CheckContext c)
     {
@@ -727,4 +765,35 @@ public static class Node2Checks
     }
 
     private static string Problems(CheckContext c) => string.Join(" · ", SheetErrors(c));
+}
+
+/// <summary>고른 파일이 열리지 않는 파일 고르기 창 흉내 — 안드로이드처럼 경로가 없고, 오류도 .NET 의 파일 예외가 아니다.</summary>
+public class BrokenPicker : DispatchProxy
+{
+    public const string Reason = "ENOENT (No such file or directory)";
+
+    private static int _opens;
+
+    /// <param name="opens">열리지 않기 전에 열 수 있는 횟수.</param>
+    public static void Use(TopLevel top, int opens = 0)
+    {
+        _opens = opens;
+        typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(top, Create<IStorageProvider, BrokenPicker>());
+    }
+
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        return method!.Name switch
+        {
+            "get_CanOpen" or "get_CanSave" => true,
+            "get_Name" => "report.pdf",
+            "get_Path" => new Uri("content://documents/1"),
+            nameof(IStorageProvider.OpenFilePickerAsync) => Task.FromResult<IReadOnlyList<IStorageFile>>([Create<IStorageFile, BrokenPicker>()]),
+            nameof(IStorageProvider.SaveFilePickerAsync) => Task.FromResult<IStorageFile?>(Create<IStorageFile, BrokenPicker>()),
+            nameof(IStorageFile.OpenReadAsync) when _opens-- > 0 => Task.FromResult<Stream>(new MemoryStream([1])),
+            nameof(IStorageFile.OpenReadAsync) or nameof(IStorageFile.OpenWriteAsync) => Task.FromException<Stream>(new Exception(Reason)),
+            _ => null
+        };
+    }
 }

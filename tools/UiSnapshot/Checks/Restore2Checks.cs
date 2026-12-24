@@ -693,7 +693,7 @@ public static partial class Restore2Checks
         pairs.All(pair => request.GetValueOrDefault(pair.Split('=', 2)[0]) == pair.Split('=', 2)[1]);
 
     /// <summary>이 권한만 가진 사용자로 다시 로그인한 것처럼. "0" 이면 관리자로 돌아간다.</summary>
-    private static async Task UsePrivilegesAsync(CheckContext c, string privileges)
+    internal static async Task UsePrivilegesAsync(CheckContext c, string privileges)
     {
         c.Fake("privs=" + privileges);
         var read = c.Session.Api.GetPermissionsSummaryAsync();

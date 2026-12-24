@@ -34,7 +34,7 @@ internal static class TextFile
             AppServices.Dialogs.Toast(L.T("Tables_FileSaved"));
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
         {
             AppServices.Dialogs.Toast(L.T("Tables_FileSaveFailed", ex.Message));
             return false;

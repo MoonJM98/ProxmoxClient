@@ -2061,7 +2061,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>VLAN raw device</value>
   </data>
   <data name="NodeNetwork_VlanNameHint" xml:space="preserve">
-    <value>e.g. vmbr0.10, eno1.20 (device.tag) or vlan10 (fill in the two fields below)</value>
+    <value>e.g. vmbr0.10, eno1.20 (device.tag) or vlan10 (enter the raw device below)</value>
   </data>
   <data name="NodeNetwork_AddVlan" xml:space="preserve">
     <value>Add VLAN</value>
@@ -3610,7 +3610,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Prune backups - {0} ({1})</value>
   </data>
   <data name="Prune_NoGuest" xml:space="preserve">
-    <value>This backup has no guest ID, so it can't be pruned.</value>
+    <value>The guest of this backup is unknown, so it can't be pruned.</value>
   </data>
   <data name="Prune_NothingToRemove" xml:space="preserve">
     <value>Nothing to remove (all {0} backups are kept).</value>

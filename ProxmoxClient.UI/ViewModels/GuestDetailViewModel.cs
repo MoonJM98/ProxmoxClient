@@ -190,6 +190,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool IsBackupStale { get; private set; }
 
+    /// <summary>백업을 볼 수 없는 까닭(모자란 권한). 볼 수 있으면 null.</summary>
+    public string? NoBackupReason => Session.Permissions.LackingBackups() is { } lacking ? L.T("Rs_NeedsPrivilege", lacking) : null;
+
     /// <summary>메모 — 길면 앞부분만 보이고 눌러서 편다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNote))]
@@ -392,7 +395,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         try
         {
-            var backups = await BackupList.FindAsync(Session.Api, Guest);
+            var backups = await BackupList.FindAsync(Session.Api, Guest, Session.Permissions);
             (LastBackup, IsBackupStale) = (backups.ShortText, backups.IsStale);
         }
         catch (Exception ex)

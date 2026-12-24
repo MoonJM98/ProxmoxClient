@@ -25,7 +25,7 @@ internal static class FileSaver
             await using (var stream = await file.OpenWriteAsync()) write(stream);
             AppServices.Dialogs.Toast(L.T("Con_Saved"));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
         {
             AppServices.Dialogs.Toast(L.T("Con_SaveFailed", ex.Message));
         }

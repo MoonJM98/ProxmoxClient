@@ -110,7 +110,7 @@ public static class GuestNavigator
         var permissions = session.Permissions;
         return tabId switch
         {
-            "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions),
+            "summary" => new SummaryTab(api, guest, permissions, GuestLifecycleActions.Create(api, guest, permissions),
                 permissions.CanEditOptions ? GuestOptionsTab(session, guest, GuestOptions.All) : null),
             "hardware" => new HardwareSubTabs(session, guest),
             "network" => CtNetwork.Create(api, guest, permissions),
@@ -130,7 +130,7 @@ public static class GuestNavigator
 
     private static BackupView Backups(ServerSession session, PveResource guest)
     {
-        var view = new BackupView(session.Api, guest, session.Permissions.CanAllocate);
+        var view = new BackupView(session.Api, guest, session.Permissions);
         GuestTasks.Watch(view, session.Tasks, guest, view.OnTaskChanged);
         return view;
     }
