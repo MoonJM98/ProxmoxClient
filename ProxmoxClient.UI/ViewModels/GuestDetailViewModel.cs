@@ -16,7 +16,7 @@ using ProxmoxClient.UI.Views.Shared;
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>게스트(VM·CT) 상세 — 상태·IP·사용량, 전원, 콘솔, 스냅숏, 관리, 설정.</summary>
-public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
+public sealed partial class GuestDetailViewModel : ViewModelBase
 {
     private const int ShownAddresses = 2;
     private const int ShownSnapshots = 3;

@@ -19,7 +19,7 @@ public sealed record AppSettings
 {
     public const int MaxRefreshIntervalSeconds = 60;
 
-    /// <summary>고를 수 있는 가장 짧은 간격 — 휴대폰은 데이터·배터리를 아끼려고 앱 시작 때 늘린다.</summary>
+    /// <summary>고를 수 있는 가장 짧은 간격 — 휴대폰 배치에서는 데이터·배터리를 아끼려고 늘린다.</summary>
     public static int MinRefreshIntervalSeconds { get; set; } = 1;
 
     /// <summary>저장한 설정이 없을 때의 간격.</summary>

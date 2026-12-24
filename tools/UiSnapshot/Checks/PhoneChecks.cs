@@ -239,8 +239,8 @@ public static class PhoneChecks
         Tap(c, Find(c, c.Cluster.ProblemText)!);
         Tap(c, Find(c, c.Cluster.Problems.First(p => p.Target is null).Text)!);
         c.Shot("problem-tasks");
-        c.Check("문제 배너", "여러 문제면 목록이 열리고 누르면 그 노드·실패한 작업", $"{c.Cluster.ProblemText} → {opened?.Title}, 작업 탭 {c.Cluster.IsTasksSection}",
-            listed && opened?.Title == "pve2" && c.Cluster is { IsTasksSection: true, TaskFilterFailed: true });
+        c.Check("문제 배너", "여러 문제면 목록이 열리고 누르면 그 노드·실패한 작업", $"{c.Cluster.ProblemText} → {opened?.Title}, 작업 탭 {c.Cluster.SectionIndex}",
+            listed && opened?.Title == "pve2" && c.Cluster is { SectionIndex: 3, TaskFilterFailed: true });
         c.Cluster.TaskFilter = TaskFilter.All;
         Tap(c, Tab(c, L.T("Cluster_TabNodes")));
         c.Shot("nodes");

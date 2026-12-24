@@ -12,7 +12,7 @@ using ProxmoxClient.UI.Views.Datacenter;
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>노드 상세 — 사용량과 정보, 노드의 게스트 목록.</summary>
-public sealed partial class NodeDetailViewModel : ViewModelBase, IReloadable
+public sealed partial class NodeDetailViewModel : ViewModelBase
 {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;

@@ -51,20 +51,6 @@ public static class PageFactory
         return page;
     }
 
-    /// <summary>상세 창에 넣는 화면(모바일 페이지 안과 같은 UserControl). 상세 화면이 아니면 null.</summary>
-    public static Control? CreateDetailView(ViewModelBase viewModel)
-    {
-        Control? view = viewModel switch
-        {
-            GuestDetailViewModel => new GuestDetailView(),
-            NodeDetailViewModel => new NodeDetailView(),
-            TaskLogViewModel => new TaskLogView(),
-            _ => null
-        };
-        if (view is not null) view.DataContext = viewModel;
-        return view;
-    }
-
     private static bool IsRemoval(NavigationType type)
     {
         return type is NavigationType.Pop or NavigationType.PopToRoot or NavigationType.PopModal

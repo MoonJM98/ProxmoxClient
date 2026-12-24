@@ -46,8 +46,6 @@ public static class PlatformInfo
     /// <summary>손가락으로 다루는 화면 — 휴대폰과 태블릿(버튼·행·입력칸을 크게).</summary>
     public static bool IsTouch => FormFactor != FormFactor.Desktop;
 
-    public static bool IsTablet => FormFactor == FormFactor.Tablet;
-
     /// <summary>이 기기에 맞춰 다르게 말하는 문구의 키 꼬리 — 휴대폰은 누르기·길게 누르기, 맥은 ⌘. 그런 문구가 없으면 원래 것을 쓴다.</summary>
     public static string? TextSuffix => !IsDesktop ? "_Mobile" : OperatingSystem.IsMacOS() ? "_Mac" : null;
 

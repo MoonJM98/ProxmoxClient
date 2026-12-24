@@ -200,9 +200,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Console_NodeShellTitle" xml:space="preserve">
     <value>{0} · Shell</value>
   </data>
-  <data name="Desktop_SelectItem" xml:space="preserve">
-    <value>Select an item from the list</value>
-  </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>The server did not respond in time.</value>
   </data>

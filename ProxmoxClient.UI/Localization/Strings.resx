@@ -200,9 +200,6 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   <data name="Console_NodeShellTitle" xml:space="preserve">
     <value>{0} · 셸</value>
   </data>
-  <data name="Desktop_SelectItem" xml:space="preserve">
-    <value>왼쪽 목록에서 항목을 고르세요</value>
-  </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>서버 응답 시간이 초과되었습니다.</value>
   </data>

@@ -10,8 +10,7 @@ namespace ProxmoxClient.UI.Services;
 
 /// <summary>
 ///     화면 이동 — 뷰모델을 넘기면 맞는 화면을 보여 준다. 뷰모델은 화면 형식을 몰라도 된다.
-///     모바일: 페이지를 스택에 쌓는다. 데스크톱: 현재 페이지가 상세 창(<see cref="IDetailHost" />)을 가지고 있으면
-///     새 페이지 대신 그 창에 띄운다(목록+상세 분할 화면). 콘솔·터미널은 PC 에서 새 창으로 연다(<see cref="ConsoleWindows" />).
+///     페이지는 스택에 쌓고, 콘솔·터미널은 PC 에서 새 창으로 연다(<see cref="ConsoleWindows" />).
 /// </summary>
 public sealed class Navigator
 {
@@ -70,8 +69,6 @@ public sealed class Navigator
         if (ConsoleWindows.TryShow(viewModel)) return Task.CompletedTask;
 
         ConsoleWindows.ShowMain(Window);
-        if (Navigation.CurrentPage is IDetailHost host && host.TryShowDetail(viewModel)) return Task.CompletedTask;
-
         return Navigation.PushAsync(Views.PageFactory.Create(viewModel));
     }
 
@@ -177,10 +174,3 @@ internal sealed record HomeState(ServerSession Session)
 
 /// <summary>손가락 끌기를 스스로 다루는 페이지 — 이 페이지가 보이는 동안 밀어서 뒤로 가기를 끈다.</summary>
 public interface IOwnsTouchDrag;
-
-/// <summary>상세 화면을 자기 안에 띄울 수 있는 페이지(데스크톱 분할 화면).</summary>
-public interface IDetailHost
-{
-    /// <summary>이 뷰모델을 상세 창에 띄웠으면 true. 받지 않는 형식이면 false(페이지로 쌓인다).</summary>
-    bool TryShowDetail(ViewModelBase viewModel);
-}

@@ -126,23 +126,12 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
     public ObservableCollection<PveStorage> Storages { get; } = [];
 
     /// <summary>보이는 탭(0 게스트 · 1 노드 · 2 스토리지 · 3 작업 · 4 관리).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGuestsSection), nameof(IsNodesSection), nameof(IsStorageSection),
-        nameof(IsTasksSection))]
-    public partial int SectionIndex { get; set; }
+    [ObservableProperty] public partial int SectionIndex { get; set; }
 
     partial void OnSectionIndexChanged(int value)
     {
         GuestListStore.Remember(Session.Profile.Id, memory => memory with { Section = value });
     }
-
-    public bool IsGuestsSection => SectionIndex == 0;
-
-    public bool IsNodesSection => SectionIndex == 1;
-
-    public bool IsStorageSection => SectionIndex == 2;
-
-    public bool IsTasksSection => SectionIndex == TasksSection;
 
     [ObservableProperty] public partial string NodeSummary { get; private set; } = string.Empty;
 
