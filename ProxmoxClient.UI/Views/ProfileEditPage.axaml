@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:m="using:ProxmoxClient.Core.Models"
              x:Class="ProxmoxClient.UI.Views.ProfileEditPage"
              x:DataType="vm:ProfileEditViewModel"
@@ -70,6 +71,7 @@
                                 </Button>
                             </Grid>
                             <TextBlock Classes="subtle" Text="{Binding RealmStatus}" TextWrapping="Wrap"
+                                       Foreground="{Binding RealmLevel, Converter={x:Static s:StatusText.Brush}}"
                                        IsVisible="{Binding RealmStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="subtle" Text="{Binding OpenIdHint}" TextWrapping="Wrap" TextTrimming="None"
                                        IsVisible="{Binding IsOpenIdRealm}" />
@@ -116,6 +118,9 @@
                                TextTrimming="None" />
                     <Button Content="{l:Tr ProfileDialog_08}" Command="{Binding VerifyCertificateCommand}"
                             IsEnabled="{Binding CanVerifyCertificate}" HorizontalAlignment="Stretch" />
+                    <TextBlock Classes="subtle" Text="{Binding Status}" TextWrapping="Wrap" TextTrimming="None"
+                               Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}"
+                               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="subtle" Text="{l:Tr ProfileDialog_06}" TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </Border>
@@ -152,6 +157,7 @@
             </Border>
 
             <Button Classes="wide accent" Command="{Binding SaveCommand}" Content="{l:Tr Common_Save}" />
+            <Button Classes="wide" Command="{Binding RevertCommand}" Content="{l:Tr OptionsTab_Revert}" IsVisible="{Binding !IsNew}" />
             <Button Classes="wide danger" Command="{Binding DeleteCommand}" Content="{l:Tr Profile_Delete}"
                     IsVisible="{Binding !IsNew}" />
         </StackPanel>

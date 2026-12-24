@@ -68,7 +68,7 @@
     <value>검색 (⌘F) · 지우기 (Esc)&#10;node:pve1 · tag:prod · pool:dev 처럼 적으면 그 노드·태그·풀만</value>
   </data>
   <data name="Mb_Account" xml:space="preserve">
-    <value>내 계정 · 암호, 2단계 인증, API 토큰</value>
+    <value>내 계정 · 비밀번호, 2단계 인증, API 토큰</value>
   </data>
   <data name="Mb_AccountTip" xml:space="preserve">
     <value>내 계정: {0}</value>

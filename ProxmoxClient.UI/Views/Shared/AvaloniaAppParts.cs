@@ -58,7 +58,7 @@ internal sealed class AvaloniaAppParts : IAppParts
     {
         return
         [
-            new NavTabSpec("summary", "GuestTab_Summary", "IconList",
+            new NavTabSpec("summary", "GuestTab_Summary", "IconDashboard",
                 () => new NativeView(() => new Storage.StorageSummaryTab(api, node, storage)))
         ];
     }

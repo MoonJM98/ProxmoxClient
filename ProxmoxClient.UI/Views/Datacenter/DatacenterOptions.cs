@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
@@ -32,7 +33,7 @@ internal sealed class DcOption
     /// <summary>고르기 목록(값, 표시 리소스 키 또는 원문).</summary>
     public (string Value, string Label)[]? Choices { get; init; }
 
-    /// <summary>비었을 때 보여 줄 설명 리소스 키.</summary>
+    /// <summary>비었을 때 보여 줄 설명(리소스 키 또는 원문).</summary>
     public string? EmptyLabelKey { get; init; }
 
     /// <summary>여러 칸으로 나눠 고치는 항목 — 있으면 Kind 대신 이 편집기(게스트 옵션과 같은 공용 형식)를 쓴다.</summary>
@@ -49,14 +50,20 @@ internal sealed class DcOption
 internal static class DatacenterOptions
 {
     /// <summary>서버가 받는 키보드 배치(PVE::Tools::kvmkeymaplist) — 목록에 없는 값은 저장이 거절된다.</summary>
-    private static readonly (string, string)[] Keymaps =
+    private static readonly string[] Keymaps =
     [
-        ("", "DcOptions_Default"),
-        ("da", "da"), ("de", "de"), ("de-ch", "de-ch"), ("en-gb", "en-gb"), ("en-us", "en-us"), ("es", "es"),
-        ("fi", "fi"), ("fr", "fr"), ("fr-be", "fr-be"), ("fr-ca", "fr-ca"), ("fr-ch", "fr-ch"), ("hu", "hu"),
-        ("is", "is"), ("it", "it"), ("ja", "ja"), ("lt", "lt"), ("mk", "mk"), ("nl", "nl"), ("no", "no"),
-        ("pl", "pl"), ("pt", "pt"), ("pt-br", "pt-br"), ("sl", "sl"), ("sv", "sv"), ("tr", "tr")
+        "da", "de", "de-ch", "en-gb", "en-us", "es", "fi", "fr", "fr-be", "fr-ca", "fr-ch", "hu", "is", "it", "ja", "lt", "mk",
+        "nl", "no", "pl", "pt", "pt-br", "sl", "sv", "tr"
     ];
+
+    private static (string, string)[] KeymapChoices()
+    {
+        return
+        [
+            ("", "DcOptions_Default"),
+            .. Keymaps.Select(code => (code, $"{CultureInfo.GetCultureInfo(code).DisplayName} · {code}")).OrderBy(c => c.Item2, StringComparer.CurrentCulture)
+        ];
+    }
 
     /// <summary>웹 UI Options 목록 순서.</summary>
     /// <param name="host">지금 접속한 주소.</param>
@@ -65,7 +72,7 @@ internal static class DatacenterOptions
         new()
         {
             Key = "keyboard", LabelKey = "DcOptions_Keyboard", Kind = DcOptionKind.Choice,
-            EmptyLabelKey = "DcOptions_Default", Choices = Keymaps
+            EmptyLabelKey = "DcOptions_Default", Choices = KeymapChoices()
         },
         Row("http_proxy", "DcOptions_HttpProxy", DatacenterOptionEditors.HttpProxy(), "GuestOptions_NotSet"),
         new()
@@ -74,25 +81,27 @@ internal static class DatacenterOptions
             EmptyLabelKey = "DcOpt_ConsoleDefault",
             Choices = [("", "DcOpt_ConsoleDefault"), ("html5", "noVNC"), ("vv", "SPICE"), ("xtermjs", "xterm.js")]
         },
-        Row("email_from", "DcOptions_EmailFrom", DatacenterOptionEditors.EmailFrom()),
-        Row("mac_prefix", "DcOptions_MacPrefix", DatacenterOptionEditors.MacPrefix()),
+        Row("email_from", "DcOptions_EmailFrom", DatacenterOptionEditors.EmailFrom(), DefaultIs(Loc.T("Lk_RootMail"))),
+        Row("mac_prefix", "DcOptions_MacPrefix", DatacenterOptionEditors.MacPrefix(), DefaultIs("BC:24:11")),
         Row("migration", "DcOptions_Migration",
-            DatacenterOptionEditors.MigrationLike("migration", "DcOptions_Migration")),
+            DatacenterOptionEditors.MigrationLike("migration", "DcOptions_Migration"), DefaultIs(Loc.T("Lk_Encrypted"))),
         Row("replication", "DcOpt_Replication",
             DatacenterOptionEditors.MigrationLike("replication", "DcOpt_Replication")),
-        Row("ha", "DcOptions_Ha", DatacenterOptionEditors.Ha()),
-        Row("crs", "DcOpt_Crs", DatacenterOptionEditors.Crs()),
+        Row("ha", "DcOptions_Ha", DatacenterOptionEditors.Ha(), "DcOpt_PolicyDefault"),
+        Row("crs", "DcOpt_Crs", DatacenterOptionEditors.Crs(), "DcOpt_CrsDefault"),
         Row("u2f", "DcOpt_U2f", DatacenterOptionEditors.U2f(), "GuestOptions_NotSet"),
         Row("webauthn", "DcOpt_WebAuthn", DatacenterOptionEditors.WebAuthn(host), "GuestOptions_NotSet"),
         Row("bwlimit", "DcOptions_Bwlimit", DatacenterOptionEditors.Bwlimit(), "DcOpt_NoLimit"),
-        Row("max_workers", "DcOptions_MaxWorkers", DatacenterOptionEditors.MaxWorkers()),
-        Row("next-id", "DcOptions_NextId", DatacenterOptionEditors.NextId()),
+        Row("max_workers", "DcOptions_MaxWorkers", DatacenterOptionEditors.MaxWorkers(), DefaultIs("4")),
+        Row("next-id", "DcOptions_NextId", DatacenterOptionEditors.NextId(), DefaultIs("100 ~ 1000000")),
         Row("tag-style", "DcOptions_TagStyle", DatacenterOptionEditors.TagStyle()),
         Row("user-tag-access", "DcOpt_UserTagAccess", DatacenterOptionEditors.UserTagAccess(), "DcOpt_UserAllowDefault"),
         Row("registered-tags", "DcOpt_RegisteredTags", DatacenterOptionEditors.RegisteredTags(), "DcOpt_NoTags"),
         Row("consent-text", "DcOpt_ConsentText", DatacenterOptionEditors.ConsentText(), "GuestOptions_NotSet"),
         Row("description", "Table_Description", OptionEditors.Notes("description", "Table_Description", 64), "GuestOptions_NotSet")
     ];
+
+    private static string DefaultIs(string value) => Loc.T("Lk_DefaultIs", value);
 
     /// <summary>GET cluster/options 가 객체로 돌려주는 키(parse_datacenter_config).</summary>
     private static readonly HashSet<string> ObjectKeys =
@@ -116,7 +125,7 @@ internal static class DatacenterOptions
         var target = api.Cluster.Feature(nameof(ClusterApi.UpdateOptionsAsync));
         var options = All(api.Profile.Host).Where(o => target.Accepts(o.Key)).ToList();
         return new TableTab(() => RowsAsync(api, options), Columns, "DcOptions_Hint",
-            [EditAction(api, options)], filterable: true, refreshEvery: TimeSpan.FromSeconds(10));
+            [EditAction(api, options)], filterable: true, refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true };
     }
 
     private static DcOption Row(string key, string labelKey, OptionEditor? editor,
@@ -188,7 +197,7 @@ internal static class DatacenterOptions
     /// <summary>목록에 보일 값 — 편집기가 보기 문구를 주면 그것을, 아니면 고르기 이름 또는 글자.</summary>
     private static string Render(DcOption option, string raw)
     {
-        if (option.Editor?.Display is { } display) return raw.Length > 0 ? display(raw) : EmptyText(option);
+        if (option.Editor?.Display is { } display) return raw.Length > 0 && display(raw) is { Length: > 0 } text ? text : EmptyText(option);
 
         if (option.Kind == DcOptionKind.Choice)
         {

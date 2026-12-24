@@ -45,6 +45,26 @@ internal static partial class DatacenterOptionEditors
             .Format();
     }
 
+    /// <summary>
+    ///     목록에 보일 한 줄 — 하위 설정을 읽기 쉬운 글로 이어 붙인다. 이 편집기가 모르는 것(null)은 적힌 그대로, 빈 글은 뺀다.
+    /// </summary>
+    private static string Summary(string raw, string? defaultKey, Func<string, string, string?> text)
+    {
+        return string.Join(" · ", PropertyString.Parse(raw, defaultKey).Items
+            .Select(item => text(item.Key, item.Value) ?? $"{item.Key}={item.Value}").Where(t => t.Length > 0));
+    }
+
+    /// <summary>고르는 값의 이름 — 목록에 없는 값은 그대로.</summary>
+    private static string Name((string Value, string Label)[] choices, string value)
+    {
+        return Array.Find(choices, c => c.Value == value) is { Label: { } label } ? UiText.T(label) : value;
+    }
+
+    private static string WhenOn(string labelKey, string value)
+    {
+        return value == "1" ? UiText.T(labelKey) : string.Empty;
+    }
+
     /// <summary>한 칸짜리 글자 입력 + 형식 검사(비우면 삭제).</summary>
     public static OptionEditor Checked(string key, string labelKey, Func<string, bool> isValid, string errorKey,
         string? hintKey = null, NumberRange? number = null)
@@ -85,6 +105,8 @@ internal static partial class DatacenterOptionEditors
             "DcOpt_BadMaxWorkers", "DcOpt_MaxWorkersHint", new NumberRange(1));
     }
 
+    private static readonly (string Value, string Label)[] Transports = [("secure", "Lk_Encrypted"), ("insecure", "Lk_NotEncrypted")];
+
     /// <summary>이전·복제 네트워크 — type(secure/insecure) + network(CIDR). 예: type=secure,network=10.1.0.0/24</summary>
     public static OptionEditor MigrationLike(string key, string labelKey)
     {
@@ -97,7 +119,7 @@ internal static partial class DatacenterOptionEditors
                 [
                     new FormField { Key = "type", LabelKey = "DcOpt_MigrationType", Kind = FormFieldKind.Choice,
                         Initial = p.Get("type"),
-                        Choices = [("", "DcOptions_Default"), ("secure", "secure"), ("insecure", "insecure")] },
+                        Choices = [("", "DcOptions_Default"), .. Transports] },
                     new FormField { Key = "network", LabelKey = "DcOpt_Network", Initial = p.Get("network"),
                         Trim = true, Hint = UiText.T("DcOpt_NetworkHint") }
                 ];
@@ -106,9 +128,20 @@ internal static partial class DatacenterOptionEditors
                 ? UiText.T("Wz_NeedCidr")
                 : null,
             Build = (values, raw) => One(key, Merge(raw,
-                ("type", V(values, "type")), ("network", V(values, "network"))))
+                ("type", V(values, "type")), ("network", V(values, "network")))),
+            Display = raw => Summary(raw, "type", (name, value) => name switch
+            {
+                "type" => Name(Transports, value),
+                "network" => value,
+                _ => null
+            })
         };
     }
+
+    private static readonly (string Value, string Label)[] ShutdownPolicies =
+    [
+        ("conditional", "Lk_HaConditional"), ("freeze", "Lk_HaFreeze"), ("failover", "Lk_HaFailover"), ("migrate", "Lk_HaMigrate")
+    ];
 
     /// <summary>HA 종료 정책 — shutdown_policy=freeze|failover|migrate|conditional.</summary>
     public static OptionEditor Ha()
@@ -120,17 +153,17 @@ internal static partial class DatacenterOptionEditors
                 new FormField { Key = "shutdown_policy", LabelKey = "DcOpt_ShutdownPolicy",
                     Kind = FormFieldKind.Choice,
                     Initial = PropertyString.Parse(raw, "shutdown_policy").Get("shutdown_policy"),
-                    Choices =
-                    [
-                        ("", "DcOpt_PolicyDefault"), ("freeze", "freeze"), ("failover", "failover"),
-                        ("migrate", "migrate"), ("conditional", "conditional")
-                    ] }
+                    Choices = [("", "DcOpt_PolicyDefault"), .. ShutdownPolicies] }
             ],
-            Build = (values, raw) => One("ha", Merge(raw, ("shutdown_policy", V(values, "shutdown_policy"))))
+            Build = (values, raw) => One("ha", Merge(raw, ("shutdown_policy", V(values, "shutdown_policy")))),
+            Display = raw => Summary(raw, "shutdown_policy", (name, value) => name == "shutdown_policy" ? Name(ShutdownPolicies, value) : null)
         };
     }
 
-    /// <summary>클러스터 자원 배치(CRS) — ha=basic|static, ha-rebalance-on-start.</summary>
+    private static readonly (string Value, string Label)[] Schedulers =
+        [("basic", "Lk_CrsBasic"), ("static", "Lk_CrsStatic"), ("dynamic", "Lk_CrsDynamic")];
+
+    /// <summary>클러스터 자원 배치(CRS) — ha=basic|static, ha-rebalance-on-start. dynamic 은 새 서버만 받아, 이미 쓰는 곳에서만 보인다.</summary>
     public static OptionEditor Crs()
     {
         return new OptionEditor
@@ -142,13 +175,19 @@ internal static partial class DatacenterOptionEditors
                 [
                     new FormField { Key = "ha", LabelKey = "DcOpt_CrsHa", Kind = FormFieldKind.Choice,
                         Initial = p.Get("ha"),
-                        Choices = [("", "DcOpt_CrsDefault"), ("basic", "basic"), ("static", "static")] },
+                        Choices = [("", "DcOpt_CrsDefault"), .. Schedulers.Where(s => s.Value != "dynamic" || p.Get("ha") == s.Value)] },
                     new FormField { Key = "ha-rebalance-on-start", LabelKey = "DcOpt_CrsRebalance",
                         Kind = FormFieldKind.Bool, Initial = p.IsOn("ha-rebalance-on-start") ? "1" : "0" }
                 ];
             },
             Build = (values, raw) => One("crs", Merge(raw, ("ha", V(values, "ha")),
-                ("ha-rebalance-on-start", V(values, "ha-rebalance-on-start") == "1" ? "1" : "")))
+                ("ha-rebalance-on-start", V(values, "ha-rebalance-on-start") == "1" ? "1" : ""))),
+            Display = raw => Summary(raw, "ha", (name, value) => name switch
+            {
+                "ha" => Name(Schedulers, value),
+                "ha-rebalance-on-start" => WhenOn("DcOpt_CrsRebalance", value),
+                _ => null
+            })
         };
     }
 
@@ -184,10 +223,8 @@ internal static partial class DatacenterOptionEditors
                 ? null
                 : UiText.T("DcOpt_BadBwlimit"),
             Build = (values, raw) => One("bwlimit", Merge(raw, BwlimitKeys.Select(k => (k, Kib(V(values, k), PropertyString.Parse(raw).Get(k)))).ToArray())),
-            Display = raw => string.Join(", ", PropertyString.Parse(raw).Items
-                .Select(kv => long.TryParse(kv.Value, out var kib)
-                    ? $"{kv.Key}={(kib / (double)KibPerMib).ToString("0.##", CultureInfo.InvariantCulture)} MiB/s"
-                    : $"{kv.Key}={kv.Value}"))
+            Display = raw => Summary(raw, null, (name, value) =>
+                BwlimitKeys.Contains(name) && Mib(value) is { Length: > 0 } mib ? $"{UiText.T(BwlimitLabel(name))} {mib} MiB/s" : null)
         };
 
         static string Mib(string kib) => long.TryParse(kib, out var value)
@@ -208,6 +245,7 @@ internal static partial class DatacenterOptionEditors
     public static OptionEditor NextId()
     {
         const long Min = 100, Max = 1_000_000_000;
+        const string DefaultLower = "100", DefaultUpper = "1000000";
         return new OptionEditor
         {
             Fields = (raw, _) =>
@@ -216,9 +254,9 @@ internal static partial class DatacenterOptionEditors
                 return
                 [
                     new FormField { Key = "lower", LabelKey = "DcOpt_NextIdLower", Initial = p.Get("lower"),
-                        Trim = true, Hint = "100", Number = new NumberRange(Min, Max) },
+                        Trim = true, Hint = DefaultLower, Number = new NumberRange(Min, Max) },
                     new FormField { Key = "upper", LabelKey = "DcOpt_NextIdUpper", Initial = p.Get("upper"),
-                        Trim = true, Hint = "1000000", Number = new NumberRange(Min, Max) }
+                        Trim = true, Hint = DefaultUpper, Number = new NumberRange(Min, Max) }
                 ];
             },
             Validate = values =>
@@ -232,7 +270,13 @@ internal static partial class DatacenterOptionEditors
                 return lower > upper ? UiText.T("DcOpt_NextIdOrder") : null;
             },
             Build = (values, raw) => One("next-id", Merge(raw,
-                ("lower", V(values, "lower")), ("upper", V(values, "upper"))))
+                ("lower", V(values, "lower")), ("upper", V(values, "upper")))),
+            Display = raw => Summary(raw, null, (name, value) => name switch
+            {
+                "lower" => $"{value} ~ {PropertyString.Parse(raw).Get("upper", DefaultUpper)}",
+                "upper" => PropertyString.Parse(raw).Has("lower") ? "" : $"{DefaultLower} ~ {value}",
+                _ => null
+            })
         };
     }
 }

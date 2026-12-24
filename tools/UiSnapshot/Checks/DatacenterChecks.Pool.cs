@@ -143,7 +143,7 @@ public static partial class DatacenterChecks
         c.WaitFor(() => c.Nav.CurrentPage != members);
         c.Pump(600);
         c.Shot("pool-member-open");
-        c.Check("구성원 열기", "그 게스트의 화면이 열림", "", Texts(c).Contains("web-01"));
+        c.Check("구성원 열기", "그 게스트의 화면이 열림", $"{c.Nav.CurrentPage?.Header}", c.Nav.CurrentPage?.Header?.ToString()?.Contains("web-01") == true);
         await BackAsync(c);
     }
 }

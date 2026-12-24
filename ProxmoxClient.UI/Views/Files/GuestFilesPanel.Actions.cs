@@ -71,7 +71,7 @@ public partial class GuestFilesPanel
                 }
                 catch (GuestFileException)
                 {
-                    _status.Text = Loc.T("GuestFiles_LinkIsFile", target); // 폴더가 아닌 링크 — 받기로
+                    _status.Show(Loc.T("GuestFiles_LinkIsFile", target)); // 폴더가 아닌 링크 — 받기로
                 }
             }, confirmed: _readsApproved);
             if (_current == target) return;
@@ -141,7 +141,7 @@ public partial class GuestFilesPanel
                 await target.Save(tempFile);
             }
 
-            _status.Text = Loc.T("GuestFiles_Downloaded", targets.Count);
+            _status.Show(Loc.T("GuestFiles_Downloaded", targets.Count), StatusLevel.Good);
         }, transfer: true, confirmed: confirmed || _readsApproved);
     }
 
@@ -228,7 +228,7 @@ public partial class GuestFilesPanel
         if (_files is null) return;
         if (_busy is not null)
         {
-            _status.Text = Loc.T("GuestFiles_Busy"); // 놓은 파일을 조용히 버리지 않고 알린다
+            _status.Show(Loc.T("GuestFiles_Busy"), StatusLevel.Warning); // 놓은 파일을 조용히 버리지 않고 알린다
             return;
         }
 
@@ -248,7 +248,7 @@ public partial class GuestFilesPanel
         if (files is null) return;
         if (_busy is not null)
         {
-            _status.Text = Loc.T("GuestFiles_Busy");
+            _status.Show(Loc.T("GuestFiles_Busy"), StatusLevel.Warning);
             return;
         }
 
@@ -259,7 +259,7 @@ public partial class GuestFilesPanel
         var known = _lastEntries ?? [];
         if (!_entriesComplete)
         {
-            _status.Text = Loc.T("GuestFiles_Loading");
+            _status.Show(Loc.T("GuestFiles_Loading"));
             try
             {
                 using var readFlow = WriteConfirmation.Begin(FlowName, _readsApproved);
@@ -267,10 +267,7 @@ public partial class GuestFilesPanel
             }
             catch (Exception ex) when (IsExpected(ex) || ex is OperationCanceledException)
             {
-                _status.Foreground = Brush("BrushWarn");
-                _status.Text = ex is OperationCanceledException
-                    ? Loc.T("GuestFiles_Cancelled")
-                    : Loc.T("GuestFiles_Error", ex.Message);
+                ShowFailure(ex);
                 return;
             }
 
@@ -306,9 +303,8 @@ public partial class GuestFilesPanel
             }
 
             await ListAsync(directory, ct);
-            _status.Text = skipped > 0
-                ? Loc.T("GuestFiles_UploadedSkipped", sources.Count, skipped)
-                : Loc.T("GuestFiles_Uploaded", sources.Count);
+            if (skipped > 0) _status.Show(Loc.T("GuestFiles_UploadedSkipped", sources.Count, skipped), StatusLevel.Warning);
+            else _status.Show(Loc.T("GuestFiles_Uploaded", sources.Count), StatusLevel.Good);
         }, transfer: true, confirmed: true);
     }
 
@@ -384,7 +380,7 @@ public partial class GuestFilesPanel
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
-            _status.Text = Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
         }
     }
 
@@ -393,11 +389,11 @@ public partial class GuestFilesPanel
         try
         {
             await ClipboardHelper.SetTextAsync(_guidanceCommands.Text?.Replace("\n", Environment.NewLine) ?? string.Empty);
-            _status.Text = Loc.T("GuestFiles_Copied");
+            _status.Show(Loc.T("GuestFiles_Copied"), StatusLevel.Good);
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
-            _status.Text = Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
         }
     }
 }

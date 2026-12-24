@@ -30,11 +30,21 @@ public sealed class MarkdownView : StackPanel
         set => SetValue(TextProperty, value);
     }
 
-    /// <summary>보일 글이 없을 때 대신 — 메모 없음, 읽지 못한 까닭.</summary>
+    /// <summary>보일 글이 없을 때 대신.</summary>
     public string? Hint
     {
         get => GetValue(HintProperty);
         set => SetValue(HintProperty, value);
+    }
+
+    /// <summary>읽지 못했다 — 옛 글을 지금 것처럼 두지 않고 까닭을 보인다.</summary>
+    public void ShowError(string text)
+    {
+        Text = Hint = null;
+        Children.Clear();
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        error.Show(text, StatusLevel.Error);
+        Children.Add(error);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

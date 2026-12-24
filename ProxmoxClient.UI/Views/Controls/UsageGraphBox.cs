@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
@@ -76,13 +77,13 @@ public sealed class UsageGraphBox : UserControl
             if ((timeframe, cf) != (_timeframe, _cf)) return; // 그사이 다른 것을 골랐다 — 곧 새 값이 온다
 
             _graphs.History = history;
-            _message.Text = history.Graphs.Count > 0 ? string.Empty : L.T("StorageGraph_NoData");
+            _message.Show(history.Graphs.Count > 0 ? string.Empty : L.T("StorageGraph_NoData"));
         }
         catch (Exception ex)
         {
-            _message.Text = ErrorText.Describe(ex); // 마지막 그래프는 두고 다음 주기에 다시 읽는다
+            _message.Show(ErrorText.Describe(ex), StatusLevel.Error); // 마지막 그래프는 두고 다음 주기에 다시 읽는다
         }
 
-        _message.IsVisible = _message.Text.Length > 0;
+        _message.IsVisible = _message.Text?.Length > 0;
     }
 }

@@ -1,3 +1,5 @@
+using ProxmoxClient.Presentation.Guest;
+
 namespace ProxmoxClient.Presentation.Shared;
 
 /// <summary>입력 창에서 무엇을 적었는지 — 보내기 전 확인 창에 보일 줄.</summary>
@@ -59,6 +61,8 @@ public static class FormChanges
             return UiText.T(value.Length == 0 ? "FormChange_Empty" : field.Initial.Length > 0 ? "FormChange_Changed" : "FormChange_Entered");
 
         var before = Before(field);
+        if (field.Kind == FormFieldKind.TagColors) return TagColors.Changes(before, value);
+
         return changed && before.Length > 0 && field.Kind != FormFieldKind.Bool
             ? $"{Text(field, before)} → {Text(field, value)}"
             : Text(field, value);

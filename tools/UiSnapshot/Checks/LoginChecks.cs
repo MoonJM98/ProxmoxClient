@@ -130,7 +130,7 @@ public static class LoginChecks
             user == "kim@sso" && AppServices.Dialogs.Current is null);
     }
 
-    private static async Task LogoutAsync(CheckContext c)
+    internal static async Task LogoutAsync(CheckContext c)
     {
         var leaving = AppServices.Navigator.PopAsync();
         c.WaitFor(() => leaving.IsCompleted || AppServices.Dialogs.Current is not null);

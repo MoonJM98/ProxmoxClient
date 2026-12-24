@@ -12,23 +12,20 @@ namespace ProxmoxClient.Presentation.Node;
 /// <summary>노드의 시스템 화면들 — 옵션, DNS, hosts 파일, 구독, 복제 상태.</summary>
 internal static class NodeSystemTabs
 {
-    private static readonly GuestOption[] Options =
+    private static GuestOption[] Options() =>
     [
         new()
         {
-            Key = "startall-onboot-delay", LabelKey = "NodeOptions_StartDelay", Kind = OptionKind.Text,
-            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(0, 300)
+            Key = "startall-onboot-delay", LabelKey = "NodeOptions_StartDelay", Number = new NumberRange(0, 300),
+            EmptyLabelKey = UiText.T("Lk_DefaultIs", UiText.T("Phone_Seconds", 0))
         },
+        new() { Key = "wakeonlan", LabelKey = "NodeOptions_WakeOnLan", Editor = NodeOptionEditors.WakeOnLan() },
         new()
         {
-            Key = "wakeonlan", LabelKey = "NodeOptions_WakeOnLan", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
+            Key = "ballooning-target", LabelKey = "NodeOptions_BallooningTarget", Number = new NumberRange(0, 100),
+            EmptyLabelKey = UiText.T("Lk_DefaultIs", "80%")
         },
-        new()
-        {
-            Key = "ballooning-target", LabelKey = "NodeOptions_BallooningTarget", Kind = OptionKind.Text,
-            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(0, 100)
-        }
+        new() { Key = "location", LabelKey = "Lk_NodeLocation", Editor = NodeOptionEditors.Location(), EmptyLabelKey = "Lk_LocationOfDc" }
     ];
 
     private static readonly IReadOnlyList<TableColumn> KeyValueColumns =
@@ -93,7 +90,7 @@ internal static class NodeSystemTabs
     public static OptionsSpec NodeOptions(ProxmoxApiClient api, string node)
     {
         // 서버가 모르는 설정(예: 8.3 전의 ballooning-target)은 옵션 목록이 저장 요청(target)을 보고 뺀다
-        return new OptionsSpec(Options, () => api.Nodes.GetConfigAsync(node),
+        return new OptionsSpec(Options(), () => api.Nodes.GetConfigAsync(node),
             async changes => await api.Nodes.UpdateConfigAsync(node, UpdateForm(changes)),
             api.Nodes.Feature(nameof(NodesApi.UpdateConfigAsync)));
     }

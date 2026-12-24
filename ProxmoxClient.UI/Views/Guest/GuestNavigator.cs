@@ -26,15 +26,10 @@ public static class GuestNavigator
 
     public static NavWindow Create(ServerSession session, PveResource guest, string? initialTabId = null)
     {
-        var window = new NavWindow(
-            Loc.T("GuestWindow_Title", guest.VmId, guest.Name),
-            Loc.T("GuestWindow_Header", guest.VmId, guest.Name),
-            guest.Kind == ResourceKind.Lxc ? "IconTerminal" : "IconBox",
-            Tabs(session, guest),
-            initialTabId, guest.Kind.ApiSegment())
+        var window = new NavWindow(Loc.T("GuestWindow_Title", guest.VmId, guest.Name), Tabs(session, guest), initialTabId, guest.Kind.ApiSegment())
         {
             HeaderContent = new GuestHeader(session, guest), Session = session,
-            Targets = new NavTargets(guest.Id, FindItems.Guests, (target, tab) => Create(session, (PveResource)target, tab))
+            Targets = new NavTargets("Lk_OtherGuest", guest.Id, FindItems.Guests, (target, tab) => Create(session, (PveResource)target, tab))
         };
         LeaveWhenDeleted(window, session, guest);
         return window;

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ProxmoxClient.Core.Api;
 
 namespace ProxmoxClient.Core.Settings;
 
@@ -71,6 +72,9 @@ public sealed record AppSettings
     /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
     public bool ShowAdvancedFields { get; init; }
 
+    /// <summary>지난번에 쓴 2단계 인증 방식 — 다음에 먼저 고른다.</summary>
+    public TfaKind? LastTfaKind { get; init; }
+
     public const int DefaultTextPercent = 100, MinTextPercent = 80, MaxTextPercent = 150, TextPercentStep = 10;
     public const double DefaultGuestDetailHeight = 300;
     public const double DefaultNodeListWidth = 290;
@@ -90,6 +94,7 @@ public sealed record AppSettings
             ByteUnit = Enum.IsDefined(ByteUnit) ? ByteUnit : ByteDisplayUnit.Auto,
             Language = string.IsNullOrWhiteSpace(Language) ? AutoLanguage : Language.Trim(),
             GuestSortColumn = GuestSortColumn ?? string.Empty,
+            LastTfaKind = LastTfaKind is { } kind && Enum.IsDefined(kind) ? kind : null,
             TextPercent = TextPercent is >= MinTextPercent and <= MaxTextPercent ? TextPercent : DefaultTextPercent,
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,

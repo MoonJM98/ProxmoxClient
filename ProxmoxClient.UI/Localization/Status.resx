@@ -65,10 +65,10 @@
     <value>노드 {0} 메모리 {1}% 사용</value>
   </data>
   <data name="Problem_StorageInactive" xml:space="preserve">
-    <value>스토리지 {0}({1}) 사용할 수 없음</value>
+    <value>저장소 {0}({1}) 사용할 수 없음</value>
   </data>
   <data name="Problem_StorageFull" xml:space="preserve">
-    <value>스토리지 {0} {1}% 사용</value>
+    <value>저장소 {0} {1}% 사용</value>
   </data>
   <data name="Problem_TasksFailed" xml:space="preserve">
     <value>지난 24시간에 실패한 작업 {0}개</value>

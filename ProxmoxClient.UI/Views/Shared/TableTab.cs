@@ -649,8 +649,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var (text, level) = doing is not null ? (doing, StatusLevel.Neutral)
             : problem is not null ? (_result is { } done ? $"{done.Text}\n{problem}" : problem, StatusLevel.Error)
             : _result ?? (shown == 0 ? string.Empty : count, StatusLevel.Neutral);
-        _status.Text = text;
-        _status.Foreground = level == StatusLevel.Neutral ? Brush("BrushDim") : StatusChip.BrushOf(level);
+        _status.Show(text, level);
         _retry.IsVisible = problem is not null && doing is null;
         _log.IsVisible = _task is not null && (doing is not null || _result is not null);
     }

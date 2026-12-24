@@ -11,7 +11,7 @@ using ProxmoxClient.UI.Views.Login;
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>첫 화면 — 저장한 서버 목록. 누르면 로그인해 클러스터 화면으로 간다.</summary>
-public sealed partial class ProfilesViewModel : ViewModelBase
+public sealed partial class ProfilesViewModel : StatusViewModelBase
 {
     /// <summary>한 번의 연결에서 인증서 확인을 묻는 최대 횟수(재시도 사이에 또 바뀌는 비정상 상황 대비).</summary>
     private const int MaxCertificatePrompts = 2;

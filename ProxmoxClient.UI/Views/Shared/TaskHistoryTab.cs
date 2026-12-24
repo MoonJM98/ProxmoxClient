@@ -276,7 +276,7 @@ public sealed class TaskHistoryTab : UserControl
 
         var read = reads.Where(r => r.Value.IsCompletedSuccessfully).ToDictionary(r => r.Key, r => r.Value.Result);
         var missing = nodes.Select(n => n.Node).Where(name => !read.ContainsKey(name)).ToList();
-        _missing.Text = L.T("Tables_TasksMissing", string.Join(", ", missing));
+        _missing.Show(L.T("Tables_TasksMissing", string.Join(", ", missing)), StatusLevel.Warning);
         _missing.IsVisible = missing.Count > 0;
 
         _tasks = read.Values.SelectMany(r => r.Tasks).OrderByDescending(t => t.IsRunning)

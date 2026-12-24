@@ -19,7 +19,7 @@ internal static class UserPermissions
     {
         return new TableAction
         {
-            LabelKey = "DcUsers_Permissions", IconKey = "IconCheck", NeedsSelection = true,
+            LabelKey = "DcUsers_Permissions", IconKey = "IconLockOpen", NeedsSelection = true,
             Run = (row, owner) =>
             {
                 var id = user is null ? row![idKey] : $"{user}!{row![idKey]}";

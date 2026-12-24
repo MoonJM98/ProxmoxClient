@@ -11,7 +11,7 @@ using ProxmoxClient.UI.Services;
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>
-///     탭 탐색 화면(데이터센터·노드·스토리지) — WPF NavWindow 와 같은 생성자.
+///     탭 탐색 화면(데이터센터·노드·저장소·게스트). 대상의 이름은 화면 제목에만 있다.
 ///     데스크톱: 왼쪽 탭 목록 + 내용. 모바일: 탭 목록이 보이고, 고르면 그 탭이 새 페이지로 열린다.
 ///     목록은 묶음(<see cref="NavTab.GroupKey" />)마다 제목을 둔다.
 ///     <see cref="Show" /> 로 앱 화면 스택에 띄운다(별도 창이 아니라 대화상자·확인 창이 같은 화면 위에 뜬다).
@@ -21,11 +21,10 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 {
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
-    private readonly ContentControl _header = new() { Margin = new Thickness(16, 16, 16, 4) };
+    private readonly ContentControl _targets = new();
     private readonly ContentControl _headerContent = new() { IsVisible = false };
     private readonly ContentControl _footer = new();
     private readonly MenuList _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
-    private readonly string _headerText;
     private readonly string? _kind;
     private readonly ServerSession? _session;
     private TopLevel? _top;
@@ -35,13 +34,10 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     private bool _opened;
 
     /// <param name="kind">마지막으로 고른 탭을 함께 기억할 창 종류 — 다른 노드를 열거나 앱을 다시 켜도 그 탭에서 시작한다. null 이면 기억하지 않는다.</param>
-    public NavWindow(string title, string header, string headerIconKey, IReadOnlyList<NavTab> tabs,
-        string? initialTabId = null, string? kind = null)
+    public NavWindow(string title, IReadOnlyList<NavTab> tabs, string? initialTabId = null, string? kind = null)
     {
         Title = title;
-        _headerText = header;
         _kind = kind;
-        _header.Content = new TextBlock { Text = header, Classes = { "headline" } };
 
         var list = _list;
         string? group = null;
@@ -73,7 +69,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 {
                     Children =
                     {
-                        Docked(_header),
+                        Docked(_targets),
                         Docked(_headerContent),
                         _footer,
                         new ScrollViewer { Content = list }
@@ -119,10 +115,10 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         }
     }
 
-    /// <summary>바꿔 볼 수 있는 대상 — PC 는 머리글의 이름이 단추가 된다. <see cref="Session" /> 과 함께 준다.</summary>
+    /// <summary>바꿔 볼 수 있는 대상 — PC 는 메뉴 위에 고르는 단추를 둔다. <see cref="Session" /> 과 함께 준다.</summary>
     public NavTargets? Targets { get; init; }
 
-    /// <summary>머리글 아래(휴대폰은 목록 위)에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
+    /// <summary>메뉴 위에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
     public Control? HeaderContent
     {
         get => _headerContent.Content as Control;
@@ -172,8 +168,8 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 
         _list.SelectedItem ??= Item(LastTab()) ?? Items.FirstOrDefault();
         _opened = true;
-        if (Targets is { } targets && _session is { } session && _header.Content is not NavTargetBar)
-            _header.Content = new NavTargetBar(session, targets, _headerText, target => _ = SwitchToAsync(targets, target, Selected?.Id));
+        if (Targets is { } targets && _session is { } session)
+            _targets.Content ??= new NavTargetBar(session, targets, target => _ = SwitchToAsync(targets, target, Selected?.Id));
         // 막 열려 초점이 이 화면 밖에 있어도 듣는다. 앞 단계(Tunnel)인 것은 초점이 메뉴에 있을 때 화살표를 메뉴가 먼저 쓰기 때문이다
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnTargetKey, RoutingStrategies.Tunnel);
@@ -205,7 +201,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         if (e is not { KeyModifiers: KeyModifiers.Alt, Key: Key.Up or Key.Down } || dialogs.IsDialogOpen || dialogs.IsSheetOpen
             || dialogs.IsBusyVisible || (e.Source as Visual)?.FindAncestorOfType<ComboBox>(true) is not null) // 선택 칸은 이 키로 목록을 편다
             return;
-        if (Targets is not { } targets || _header.Content is not NavTargetBar bar) return;
+        if (Targets is not { } targets || _targets.Content is not NavTargetBar bar) return;
 
         e.Handled = true;
         if (bar.Neighbor(e.Key == Key.Up ? -1 : 1) is { } target) _ = SwitchToAsync(targets, target, Selected?.Id);

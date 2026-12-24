@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              x:Class="ProxmoxClient.UI.Views.Login.ProfileDialogPage"
              x:DataType="vm:ProfileEditViewModel"
@@ -98,12 +99,15 @@
         <Border Grid.Column="1" Grid.Row="1" Classes="DialogFooter">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button c:IconAssist.Icon="{StaticResource IconUndo}" Content="{l:Tr OptionsTab_Revert}"
+                            Classes="DialogButton" Command="{Binding RevertCommand}" IsVisible="{Binding !IsNew}" />
                     <Button c:IconAssist.Icon="{StaticResource IconSave}" Content="{l:Tr AppSettingsWindow_12}"
                             Classes="DialogPrimaryButton" Command="{Binding SaveSettingsCommand}" />
                     <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr AppSettingsWindow_13}"
                             Classes="DialogButton" IsCancel="True" Command="{Binding CancelSettingsCommand}" />
                 </StackPanel>
-                <TextBlock Classes="DialogStatus" Text="{Binding StatusText}" />
+                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
+                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
             </DockPanel>
         </Border>
     </Grid>

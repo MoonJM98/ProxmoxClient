@@ -121,7 +121,6 @@ internal sealed class SshKeySetupWindow : UserControl
         _tabs.Items.Add(new TabItem { Header = Loc.T("SshSetup_RegistrationTab"), Content = RegistrationTab() });
         _tabs.Items.Add(new TabItem { Header = Loc.T("SshSetup_GenerationTab"), Content = GenerationTab() });
 
-        _status.Text = string.Empty;
         var close = new Button { Content = Loc.T("Sftp_Close"), Classes = { "DialogButton" }, MinWidth = 88, MinHeight = 40 };
         close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
         var footer = new DockPanel
@@ -276,10 +275,10 @@ internal sealed class SshKeySetupWindow : UserControl
         if (_busy) return;
         _busy = true;
         _tabs.IsEnabled = false;
-        _status.Text = Loc.T("SshSetup_Working");
+        _status.Show(Loc.T("SshSetup_Working"));
         try { await action(); }
-        catch (OperationCanceledException) { if (!_closed) _status.Text = Loc.T("GuestFiles_Cancelled"); }
-        catch (Exception ex) { if (!_closed) _status.Text = Loc.T(ex.Message); }
+        catch (OperationCanceledException) { if (!_closed) _status.Show(Loc.T("GuestFiles_Cancelled")); }
+        catch (Exception ex) { if (!_closed) _status.Show(Loc.T(ex.Message), StatusLevel.Error); }
         finally
         {
             _tabs.IsEnabled = true;
@@ -314,8 +313,9 @@ internal sealed class SshKeySetupWindow : UserControl
                 var key = await Task.Run(() => SshKeySetup.ReadPublicKey(path, _passphrase), _cancel.Token);
                 _cancel.Token.ThrowIfCancellationRequested();
                 var ready = SetPublicKey(path, key);
-                _status.Text = Loc.T(!ready ? "Sftp_RegistrationCommandLong"
-                    : _certificateMode ? "SshSetup_CertificatePublicKeyReady" : "SshSetup_PublicKeyReady");
+                _status.Show(Loc.T(!ready ? "Sftp_RegistrationCommandLong"
+                    : _certificateMode ? "SshSetup_CertificatePublicKeyReady" : "SshSetup_PublicKeyReady"),
+                    ready ? StatusLevel.Good : StatusLevel.Warning);
                 return;
             }
             catch (GuestFileException ex) when ((ex is SftpPassphraseRequiredException or SftpPassphraseException) && attempt < 2)
@@ -387,7 +387,7 @@ internal sealed class SshKeySetupWindow : UserControl
         await using var writer = new StreamWriter(output, new UTF8Encoding(false));
         await writer.WriteAsync((_publicKey.Text + "\n").AsMemory(), _cancel.Token);
         await writer.FlushAsync(_cancel.Token);
-        _status.Text = Loc.T("SshSetup_PublicKeySaved", file.Name);
+        _status.Show(Loc.T("SshSetup_PublicKeySaved", file.Name), StatusLevel.Good);
     });
 
     private async Task GenerateAsync() => await RunAsync(async () =>
@@ -408,7 +408,7 @@ internal sealed class SshKeySetupWindow : UserControl
         _newPassphrase.Text = string.Empty;
         _confirmPassphrase.Text = string.Empty;
         _tabs.SelectedIndex = 0;
-        _status.Text = Loc.T("SshSetup_Generated", key.PrivateKeyPath);
+        _status.Show(Loc.T("SshSetup_Generated", key.PrivateKeyPath), StatusLevel.Good);
     });
 
     private async Task OpenDocsAsync()
@@ -420,7 +420,7 @@ internal sealed class SshKeySetupWindow : UserControl
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException)
         {
-            _status.Text = ex.Message;
+            _status.Show(ex.Message, StatusLevel.Error);
         }
     }
 }

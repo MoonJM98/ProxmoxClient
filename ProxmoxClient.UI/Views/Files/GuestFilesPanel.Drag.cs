@@ -1,6 +1,8 @@
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Files;
 
@@ -24,7 +26,7 @@ public partial class GuestFilesPanel
         e.Handled = true;
         if (_files is null)
         {
-            _status.Text = Loc.T("GuestFiles_NotReady");
+            _status.Show(Loc.T("GuestFiles_NotReady"), StatusLevel.Warning);
             return;
         }
 

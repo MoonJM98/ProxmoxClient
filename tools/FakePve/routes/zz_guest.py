@@ -328,7 +328,7 @@ def cluster_options(m, query, body):
     used = {tag for g in STATE.GUESTS for tag in g.get('tags', '').split(';') if tag}
     listed = options.get('user-tag-access', {}).get('user-allow-list', '')
     allowed = used | set(options.get('registered-tags', [])) | set(filter(None, listed.split(';')))
-    style = {**options.get('tag-style', {}), 'color-map': 'prod:6A1B9A:FFFFFF;dev:FFEB3B'}
+    style = dict(options.get('tag-style') or {'color-map': 'prod:6A1B9A:FFFFFF;dev:FFEB3B'})
     if 'tag_ordering' in STATE.STATE_FLAGS:
         style['ordering'] = STATE.STATE_FLAGS['tag_ordering']
     return {**options, 'allowed-tags': sorted(allowed), 'tag-style': style}

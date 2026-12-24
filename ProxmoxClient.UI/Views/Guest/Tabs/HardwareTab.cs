@@ -242,7 +242,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         {
             _loadedNet0 = null; // 칸의 값이 지금 설정이 아니다 — 다시 읽을 때까지 저장을 막는다
             _save.IsEnabled = false;
-            SetStatus(Loc.T("GuestSettingsWindow_M03", ex.Message));
+            _status.Show(Loc.T("GuestSettingsWindow_M03", ex.Message), StatusLevel.Error);
             return false;
         }
     }
@@ -289,7 +289,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         _loadedNic = NicFields(isEmpty: Get("net0").Length == 0);
         _save.IsEnabled = true;
         ShowWaiting();
-        SetStatus(Loc.T("GuestSettingsWindow_M02"));
+        _status.Show(Loc.T("GuestSettingsWindow_M02"));
     }
 
     private async Task LoadBridgesAsync()
@@ -431,7 +431,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
     private async Task RebootAsync()
     {
-        if (await GuestPower.RunAsync(_session, _guest, GuestPowerAction.Reboot)) SetStatus(Loc.T("Guest2_Rebooting"));
+        if (await GuestPower.RunAsync(_session, _guest, GuestPowerAction.Reboot)) _status.Show(Loc.T("Guest2_Rebooting"));
     }
 
     /// <summary>대기 중인 변경을 버리고 지금 값으로 — 켜져 있는 게스트에는 영향이 없다.</summary>
@@ -442,14 +442,14 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         {
             using var flow = WriteConfirmation.Begin(Loc.T("OptionsTab_Revert"));
             await _api.RevertGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, keys);
-            if (await LoadAsync()) SetStatus(Loc.T("Guest2_Reverted"));
+            if (await LoadAsync()) _status.Show(Loc.T("Guest2_Reverted"), StatusLevel.Good);
         }
         catch (WriteCancelledException)
         {
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("TableTab_ActionFailed", ex.Message));
+            _status.Show(Loc.T("TableTab_ActionFailed", ex.Message), StatusLevel.Error);
         }
     }
 
@@ -519,20 +519,20 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
         if (Validate() is { } error)
         {
-            SetStatus(error);
+            _status.Show(error, StatusLevel.Error);
             return;
         }
 
         var changes = Changes();
         if (changes.Count == 0)
         {
-            SetStatus(Loc.T("GuestSettingsWindow_M04"));
+            _status.Show(Loc.T("GuestSettingsWindow_M04"));
             return;
         }
 
         _busy = true;
         _save.IsEnabled = false;
-        SetStatus(Loc.T("GuestSettingsWindow_M05", changes.Count));
+        _status.Show(Loc.T("GuestSettingsWindow_M05", changes.Count));
 
         try
         {
@@ -543,20 +543,20 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
             await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId,
                 _pending.AddDigest(FormHelpers.UpdateForm(changes)));
             // 다시 읽은 뒤에 써야 "불러왔습니다" 에 덮이지 않는다. 다시 읽기 실패 문구는 남긴다
-            if (await LoadAsync()) SetStatus(SavedText(changes.Keys));
+            if (await LoadAsync()) _status.Show(SavedText(changes.Keys), StatusLevel.Good);
         }
         catch (WriteCancelledException)
         {
-            SetStatus(string.Empty); // 확인 창에서 취소 — 저장하지 않았다
+            _status.Show(string.Empty); // 확인 창에서 취소 — 저장하지 않았다
         }
         catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
         {
             // 다른 곳에서 바뀐 설정을 다시 읽어 칸을 채운 뒤 알린다
-            if (await LoadAsync()) SetStatus(Loc.T("Digest_Changed"));
+            if (await LoadAsync()) _status.Show(Loc.T("Digest_Changed"), StatusLevel.Warning);
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
             PresentationLog.Warn($"[설정] {_guest.Kind.Label()} {_guest.VmId} 저장 실패: {ex.Message}");
         }
         finally
@@ -573,10 +573,5 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         if (waiting.Count > 0) return Loc.T("Guest2_SavedAfterReboot", string.Join(", ", waiting));
 
         return Loc.T(_guest.IsRunning ? "Guest2_SavedNow" : "GuestSettingsWindow_M06");
-    }
-
-    private void SetStatus(string text)
-    {
-        _status.Text = text;
     }
 }

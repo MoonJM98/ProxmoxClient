@@ -123,11 +123,11 @@ public static class ActionBar
         status.Text = string.Empty; // 이번에 잘되면 알릴 글이 없을 수 있다 — 앞의 실패가 남지 않게
         try
         {
-            if (await ActionRunner.RunAsync(action, null, host) is { } result) status.Text = result;
+            if (await ActionRunner.RunAsync(action, null, host) is { } result) status.Show(result, StatusLevel.Good);
         }
         catch (Exception ex)
         {
-            status.Text = Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex));
+            status.Show(Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
     }
 }

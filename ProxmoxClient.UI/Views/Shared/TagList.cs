@@ -97,11 +97,16 @@ public sealed class TagList : Decorator
         {
             TagShape.Circle => new Ellipse { Width = 11, Height = 11, Fill = back },
             TagShape.Dense => new Rectangle { Width = 6, Height = 14, Fill = back },
-            _ => new Border
-            {
-                Background = back, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0),
-                Child = new TextBlock { Text = tag, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = text }
-            }
+            _ => Chip(tag, back, text)
+        };
+    }
+
+    internal static Border Chip(string tag, IBrush back, IBrush text)
+    {
+        return new Border
+        {
+            Background = back, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0),
+            Child = new TextBlock { Text = tag, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = text }
         };
     }
 }

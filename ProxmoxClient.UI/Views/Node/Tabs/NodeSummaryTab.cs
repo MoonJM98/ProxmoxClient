@@ -78,7 +78,7 @@ public sealed class NodeSummaryTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Text = Loc.T("MainViewModel_M07", ErrorText.Describe(ex));
+            _status.Show(Loc.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
         }
     }
 }

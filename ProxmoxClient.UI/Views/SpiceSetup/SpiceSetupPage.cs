@@ -111,7 +111,7 @@ public sealed class SpiceSetupPage : UserControl
     private void Rescan()
     {
         Refresh();
-        if (_launcher.Probe().Available) _progressText.Text = Loc.T("VirtViewerSetupWindow_M10");
+        if (_launcher.Probe().Available) _progressText.Show(Loc.T("VirtViewerSetupWindow_M10"), StatusLevel.Good);
     }
 
     private async Task InstallAsync(ISpiceViewerInstaller installer)
@@ -124,7 +124,7 @@ public sealed class SpiceSetupPage : UserControl
         _progress.IsVisible = true;
         _progressText.IsVisible = true;
         _progress.IsIndeterminate = true;
-        _progressText.Text = Loc.T("VirtViewer_FetchingList");
+        _progressText.Show(Loc.T("VirtViewer_FetchingList"));
 
         try
         {
@@ -140,14 +140,15 @@ public sealed class SpiceSetupPage : UserControl
                 return;
             }
 
-            _progressText.Text = exit == 0 ? Loc.T("VirtViewerSetupWindow_M07") : Loc.T("VirtViewerSetupWindow_M08", exit);
+            if (exit == 0) _progressText.Show(Loc.T("VirtViewerSetupWindow_M07"), StatusLevel.Warning);
+            else _progressText.Show(Loc.T("VirtViewerSetupWindow_M08", exit), StatusLevel.Error);
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or IOException
                                        or UnauthorizedAccessException or System.ComponentModel.Win32Exception
                                        or OperationCanceledException)
         {
             _progress.IsVisible = false;
-            _progressText.Text = Loc.T("VirtViewerSetupWindow_M09", ex.Message);
+            _progressText.Show(Loc.T("VirtViewerSetupWindow_M09", ex.Message), StatusLevel.Error);
         }
         finally
         {

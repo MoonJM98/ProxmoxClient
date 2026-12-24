@@ -7,6 +7,9 @@ namespace ProxmoxClient.Presentation.Node;
 /// <summary>노드 네트워크 장치의 표 — 유형마다 다른 필드(포트와 슬레이브, IPv4 와 IPv6 …)를 한 열로 모아 보인다.</summary>
 internal static class NetworkInterfaces
 {
+    /// <summary>묶은 장치들이 든 필드 — 유형마다 다르다.</summary>
+    public static readonly string[] PortKeys = ["bridge_ports", "slaves", "ovs_ports", "ovs_bonds"];
+
     public static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "iface", HeaderKey = "Table_Name", Width = 90 },
@@ -34,7 +37,7 @@ internal static class NetworkInterfaces
             ["_type"] = TypeName(Value(device, "type")) + (mode.Length > 0 ? $" · {mode}" : string.Empty),
             ["_address"] = Lines(Address(string.Empty), Address("6")),
             ["_gateway"] = Lines(Value(device, "gateway"), Value(device, "gateway6")),
-            ["_ports"] = new[] { "bridge_ports", "slaves", "ovs_ports", "ovs_bonds" }.Select(key => Value(device, key)).FirstOrDefault(ports => ports.Length > 0, ""),
+            ["_ports"] = PortKeys.Select(key => Value(device, key)).FirstOrDefault(ports => ports.Length > 0, ""),
             ["_vlan"] = Vlan(device)
         };
 

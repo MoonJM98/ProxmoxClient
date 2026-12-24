@@ -281,7 +281,7 @@ public sealed class SummaryTab : UserControl
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {
-            _status.Text = Loc.T("MainViewModel_M07", ex.Message);
+            _status.Show(Loc.T("MainViewModel_M07", ex.Message), StatusLevel.Error);
         }
         catch (OperationCanceledException)
         {
@@ -306,8 +306,7 @@ public sealed class SummaryTab : UserControl
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {
-            _notes.Text = null;
-            _notes.Hint = Loc.T("MainViewModel_M07", ex.Message);
+            _notes.ShowError(Loc.T("MainViewModel_M07", ex.Message));
         }
         catch (OperationCanceledException)
         {

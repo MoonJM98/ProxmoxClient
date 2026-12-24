@@ -68,8 +68,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
         }
         catch (Exception ex)
         {
-            _memo.Text = null; // 옛 메모를 지금 것처럼 두지 않는다
-            _memo.Hint = L.T("MainViewModel_M07", ErrorText.Describe(ex));
+            _memo.ShowError(L.T("MainViewModel_M07", ErrorText.Describe(ex)));
         }
     }
 }

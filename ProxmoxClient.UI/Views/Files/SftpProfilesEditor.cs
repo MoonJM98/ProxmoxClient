@@ -156,7 +156,7 @@ internal sealed class SftpProfilesEditor : UserControl
         save.Click += async (_, _) => await RunAsync(async () =>
         {
             await SaveConnectionAsync();
-            _status.Text = Loc.T("Sftp_Saved");
+            _status.Show(Loc.T("Sftp_Saved"), StatusLevel.Good);
         });
         _accountChoice.HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -291,7 +291,7 @@ internal sealed class SftpProfilesEditor : UserControl
         UpdateUseButton();
         _status.Text = string.Empty;
         try { await action(); }
-        catch (Exception ex) { _status.Text = Loc.T(ex.Message); }
+        catch (Exception ex) { _status.Show(Loc.T(ex.Message), StatusLevel.Error); }
         finally
         {
             _tabs.IsEnabled = true;
@@ -469,7 +469,7 @@ internal sealed class SftpProfilesEditor : UserControl
         else
         {
             _certificateBox.Text = string.Empty;
-            _status.Text = Loc.T("SshSetup_NewCertificateRequired");
+            _status.Show(Loc.T("SshSetup_NewCertificateRequired"), StatusLevel.Warning);
         }
         _privateKeyBox.Text = result.GeneratedPrivateKeyPath;
         if (result.GeneratedPassphrase is { } generatedPassphrase) _passwordBox.Text = generatedPassphrase;
@@ -534,7 +534,7 @@ internal sealed class SftpProfilesEditor : UserControl
         }
         FillAccount();
         _accountChoice.SelectedItem ??= _settings.SftpAccounts.GetValueOrDefault(account.Id);
-        _status.Text = Loc.T("Sftp_Saved");
+        _status.Show(Loc.T("Sftp_Saved"), StatusLevel.Good);
     }
 
     private async Task UseConnectionAsync()

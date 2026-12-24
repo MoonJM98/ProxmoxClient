@@ -12,7 +12,7 @@ namespace ProxmoxClient.UI.Views.Login;
 ///     "새 서버 등록"(WPF ProfileRegisterWindow) — 주소를 확인한 뒤에만 등록할 수 있다.
 ///     아이디·비밀번호는 받지 않는다(로그인 화면에서 입력).
 /// </summary>
-public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : ViewModelBase
+public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : StatusViewModelBase
 {
     /// <summary>확인이 끝난 서버 — 주소를 고치면 지운다(확인하지 않은 주소나 고치기 전 주소가 등록되지 않게).</summary>
     private ConnectionProfile? _verified;
@@ -39,8 +39,6 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
     /// <summary>등록 단추 — 확인이 끝난 뒤에만 켠다(WPF BtnRegister.IsEnabled).</summary>
     [ObservableProperty] public partial bool CanRegister { get; set; }
 
-    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
-
     partial void OnPortChanged(string value)
     {
         // WPF 의 정수 입력 칸처럼 숫자만 받는다
@@ -60,7 +58,7 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
         _verified = null;
         CanRegister = false;
         ServerInfoVisible = false;
-        Status = string.Empty;
+        ShowStatus(string.Empty);
     }
 
     [RelayCommand]
@@ -74,20 +72,20 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
         if (typedPort is not null) Port = typedPort.Value.ToString();
         if (host.Length == 0)
         {
-            Status = L.T("ProfileRegisterWindow_M01");
+            ShowStatus(L.T("ProfileRegisterWindow_M01"), StatusLevel.Error);
             return;
         }
 
         if (!int.TryParse(Port, out var port) || port is < 1 or > 65535)
         {
-            Status = L.T("ProfileRegisterWindow_M02");
+            ShowStatus(L.T("ProfileRegisterWindow_M02"), StatusLevel.Error);
             return;
         }
 
         Unverify();
         var edits = _edits;
         IsVerifying = true;
-        Status = L.T("ProfileRegisterWindow_M03");
+        ShowStatus(L.T("ProfileRegisterWindow_M03"));
         var probe = new ConnectionProfile { Host = host, Port = port, AcceptSelfSignedCertificate = SelfSigned };
         try
         {
@@ -109,11 +107,12 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
             ServerInfoVisible = true;
             CanRegister = true;
             // 인증 영역은 로그인 없이도 주므로, 못 받았으면 다른 서버일 수 있다
-            Status = domains.Count == 0 ? L.T("Access_NotPve") : L.T("ProfileRegisterWindow_M04");
+            if (domains.Count == 0) ShowStatus(L.T("Access_NotPve"), StatusLevel.Warning);
+            else ShowStatus(L.T("ProfileRegisterWindow_M04"), StatusLevel.Good);
         }
         catch (Exception ex)
         {
-            if (edits == _edits) Status = L.T("ProfileRegisterWindow_M05", ErrorText.Describe(ex));
+            if (edits == _edits) ShowStatus(L.T("ProfileRegisterWindow_M05", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

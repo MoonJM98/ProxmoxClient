@@ -77,9 +77,8 @@ public static partial class GuestTags
     {
         Allowed = Split(options.GetValueOrDefault("allowed-tags", ""));
         var style = PropertyString.Parse(PropertyString.FromJsonObject(options.GetValueOrDefault("tag-style", "")));
-        Colors = style.Get("color-map").Split(';').Select(entry => entry.Split(':')).Where(parts => parts.Length > 1)
-            .GroupBy(parts => parts[0])
-            .ToDictionary(g => g.Key, g => (g.Last()[1], g.Last().ElementAtOrDefault(2) ?? TextOn(g.Last()[1])));
+        Colors = TagColors.Parse(style.Get("color-map")).Where(color => color.Back.Length > 0).GroupBy(color => color.Name)
+            .ToDictionary(g => g.Key, g => (g.Last().Back, g.Last().TextColor));
         Shape = Enum.TryParse<TagShape>(style.Get("shape"), true, out var shape) ? shape : TagShape.Full;
         KeepsOrder = style.Get("ordering") == "config";
         Changed?.Invoke();

@@ -84,7 +84,8 @@ def _file(interfaces):
         lines.append(f"iface {name} inet {v['method']}")
         lines += [f'\t{label} {v[key]}' for key, label in (
             ('cidr', 'address'), ('gateway', 'gateway'), ('bridge_ports', 'bridge-ports'), ('bridge_stp', 'bridge-stp'),
-            ('bridge_fd', 'bridge-fd'), ('slaves', 'bond-slaves'), ('bond_mode', 'bond-mode'), ('mtu', 'mtu')) if v.get(key)]
+            ('bridge_fd', 'bridge-fd'), ('slaves', 'bond-slaves'), ('bond_mode', 'bond-mode'), ('bond-primary', 'bond-primary'),
+            ('bond_xmit_hash_policy', 'bond-xmit-hash-policy'), ('mtu', 'mtu')) if v.get(key)]
         if 'bridge_vlan_aware' in v:
             lines += ['\tbridge-vlan-aware yes', f"\tbridge-vids {v.get('bridge_vids', '2-4094')}"]
         if v.get('cidr6'):
@@ -251,10 +252,32 @@ def node_config(m, query, body):
     return dict(config, digest=digest_of(config))
 
 
+def _check_node_options(body):
+    """실서버처럼 형식이 틀린 값을 거절한다 — 위치는 9.2 부터 안다."""
+    known = ['description', 'startall-onboot-delay', 'ballooning-target', 'wakeonlan', 'acme', *(f'acmedomain{i}' for i in range(6)), 'delete', 'digest']
+    version = STATE.STATE_FLAGS.get('pve_version') or '9.0.10'
+    refuse_unknown(body, known + (['location'] if [int(n) for n in version.split('.')[:2]] >= [9, 2] else []))
+
+    def parts(key, first):
+        return dict(part.split('=', 1) if '=' in part else (first, part) for part in body[key].split(','))
+
+    errors = {}
+    for key, most in (('startall-onboot-delay', 300), ('ballooning-target', 100)):
+        if key in body and not (body[key].isdigit() and int(body[key]) <= most):
+            errors[key] = f'value must have a maximum value of {most}'
+    if 'wakeonlan' in body and not re.fullmatch(r'[0-9a-f][02468ace](:[0-9a-f]{2}){5}', parts('wakeonlan', 'mac').get('mac', ''), re.I):
+        errors['wakeonlan'] = "invalid format - format error\nmac: value does not look like a valid unicast MAC address"
+    if 'location' in body:
+        at = parts('location', '')
+        if not all(re.fullmatch(r'-?\d+(\.\d+)?', at.get(key, '')) and abs(float(at[key])) <= most for key, most in (('latitude', 90), ('longitude', 180))):
+            errors['location'] = 'invalid format - format error'
+    if errors:
+        raise STATE.PveError(400, 'Parameter verification failed.', errors)
+
+
 @front('PUT', r'/nodes/([^/]+)/config')
 def set_node_config(m, query, body):
-    refuse_unknown(body, ['description', 'startall-onboot-delay', 'ballooning-target', 'wakeonlan', 'location', 'acme',
-                          *(f'acmedomain{i}' for i in range(6)), 'delete', 'digest'])
+    _check_node_options(body)
     config = NODE_CONFIGS.setdefault(m[1], dict(_NODE_CONFIG))
     check_digest(body, config)
     cleared = body.pop('delete', '')

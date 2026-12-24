@@ -24,8 +24,7 @@ public static class MainConv
     private static readonly IBrush Busy = Solid("#4FA8E0");
 
     private static readonly (IBrush Back, IBrush Text)[] TagPalette =
-        new[] { "4F8CFF", "3FB96E", "E57000", "9C6BDE", "D95A5A", "2FA8A0", "C99E3F", "6E8B45" }
-            .Select(back => (Solid("#" + back), Solid("#" + GuestTags.TextOn(back)))).ToArray();
+        TagColors.Palette.Select(back => (Solid("#" + back), Solid("#" + GuestTags.TextOn(back)))).ToArray();
 
     /// <summary>게스트·노드·스토리지 상태 → 점 색.</summary>
     public static readonly IValueConverter StatusBrush =
@@ -183,5 +182,5 @@ public static class MainConv
             : null;
     }
 
-    private static IBrush Solid(string hex) => new ImmutableSolidColorBrush(Color.Parse(hex));
+    internal static IBrush Solid(string hex) => new ImmutableSolidColorBrush(Color.Parse(hex));
 }

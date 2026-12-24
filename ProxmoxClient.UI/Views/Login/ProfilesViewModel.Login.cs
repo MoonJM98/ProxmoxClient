@@ -98,9 +98,6 @@ public sealed partial class ProfilesViewModel
     /// <summary>입력한 값이 어디에 남는지.</summary>
     public string SecretNote => RememberSecret ? L.T("Access_SecretKept") : L.T("LoginWindow_09");
 
-    /// <summary>상태 줄(WPF StatusText).</summary>
-    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
-
     /// <summary>로그인 진행 중 — 로그인·서버 고르기를 잠그고 [취소]를 보인다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSignIn))]
@@ -113,7 +110,7 @@ public sealed partial class ProfilesViewModel
 
     partial void OnSelectedServerChanged(ProfileItem? value)
     {
-        Status = string.Empty;
+        ShowStatus(string.Empty);
         if (value is null) return;
 
         _rememberedServerId = value.Profile.Id;
@@ -154,7 +151,7 @@ public sealed partial class ProfilesViewModel
 
         _savedSecret = null;
         await StoreSecretAsync(item.Profile, null);
-        Status = L.T("Access_SecretForgotten");
+        ShowStatus(L.T("Access_SecretForgotten"), StatusLevel.Good);
     }
 
     private partial void OnLeaving(bool removed)
@@ -197,16 +194,16 @@ public sealed partial class ProfilesViewModel
     {
         if (SelectedServer is not { } item)
         {
-            Status = L.T("LoginWindow_M02");
+            ShowStatus(L.T("LoginWindow_M02"), StatusLevel.Error);
             return;
         }
 
         IsFetchingRealms = true;
-        Status = L.T("LoginWindow_M03");
+        ShowStatus(L.T("LoginWindow_M03"));
         try
         {
             if (await LoadRealmsAsync(item.Profile, true) is { } domains)
-                Status = L.T("LoginWindow_M04", domains.Count);
+                ShowStatus(L.T("LoginWindow_M04", domains.Count), StatusLevel.Good);
         }
         finally
         {
@@ -242,13 +239,13 @@ public sealed partial class ProfilesViewModel
 
         if (SelectedServer is not { } item)
         {
-            Status = L.T("LoginWindow_M05");
+            ShowStatus(L.T("LoginWindow_M05"), StatusLevel.Error);
             return;
         }
 
         if (!IsOpenIdRealm && FindMissing() is { } missing)
         {
-            Status = missing;
+            ShowStatus(missing, StatusLevel.Error);
             RequestEntry();
             return;
         }
@@ -265,19 +262,19 @@ public sealed partial class ProfilesViewModel
         }
         catch (Exception) when (cancel.IsCancellationRequested)
         {
-            Status = L.T("Access_SignInCancelled");
+            ShowStatus(L.T("Access_SignInCancelled"));
         }
         catch (WriteCancelledException)
         {
-            Status = string.Empty; // 2단계 인증 창을 닫음
+            ShowStatus(string.Empty); // 2단계 인증 창을 닫음
         }
         catch (OpenVpnException ex)
         {
-            Status = L.T("MainViewModel_M14", ex.Message);
+            ShowStatus(L.T("MainViewModel_M14", ex.Message), StatusLevel.Error);
         }
         catch (Exception ex)
         {
-            Status = L.T("LoginWindow_M10", ErrorText.Describe(ex));
+            ShowStatus(L.T("LoginWindow_M10", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {
@@ -328,8 +325,8 @@ public sealed partial class ProfilesViewModel
     private async Task<bool> SignInWithAsync(ProfileItem item, ConnectionProfile runtime, string? secret,
         CancellationToken ct)
     {
-        await VpnTunnel.EnsureAsync(runtime, text => Status = text, ct);
-        Status = L.T("LoginWindow_M09");
+        await VpnTunnel.EnsureAsync(runtime, text => ShowStatus(text), ct);
+        ShowStatus(L.T("LoginWindow_M09"));
         var session = await LoginAsync(runtime, item, ct);
         if (ct.IsCancellationRequested) // 끝나는 순간 취소함
         {
@@ -340,7 +337,7 @@ public sealed partial class ProfilesViewModel
         await RememberIdentityAsync(item, runtime);
         if (RememberSecret && secret is not null && secret != _savedSecret) await StoreSecretAsync(item.Profile, secret);
         LoginPassword = string.Empty;
-        Status = string.Empty;
+        ShowStatus(string.Empty);
         await AppServices.Navigator.PushAsync(new ClusterViewModel(session));
         await TerminalRestore.OfferAsync(session); // 태블릿에서 앱이 죽어 끊긴 터미널
         return true;
@@ -351,11 +348,11 @@ public sealed partial class ProfilesViewModel
     {
         if (item.Profile.UseVpn)
         {
-            Status = L.T("OpenId_NoVpn");
+            ShowStatus(L.T("OpenId_NoVpn"), StatusLevel.Error);
             return false;
         }
 
-        Status = L.T("OpenId_Waiting");
+        ShowStatus(L.T("OpenId_Waiting"));
         return await SignInWithAsync(item, await SignInWithBrowserAsync(item, SelectedRealm!.Realm, ct), null, ct);
     }
 
@@ -380,6 +377,7 @@ public sealed partial class ProfilesViewModel
     {
         var requestId = ++_realmRequestId;
         string problem;
+        var level = StatusLevel.Error;
         try
         {
             using var client = new ProxmoxApiClient(profile);
@@ -393,6 +391,7 @@ public sealed partial class ProfilesViewModel
         catch (CertificateTrustException)
         {
             problem = L.T("LoginWindow_M01"); // 신뢰를 거절함
+            level = StatusLevel.Warning;
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException)
         {
@@ -405,7 +404,7 @@ public sealed partial class ProfilesViewModel
         IReadOnlyList<PveAuthDomain> fallback = preferred is null || DefaultRealms.Any(d => d.Realm == preferred)
             ? DefaultRealms
             : [.. DefaultRealms, new PveAuthDomain { Realm = preferred, Type = preferred }];
-        if (ApplyRealms(requestId, profile, fallback) is not null && !IsSigningIn) Status = problem;
+        if (ApplyRealms(requestId, profile, fallback) is not null && !IsSigningIn) ShowStatus(problem, level);
         return null;
     }
 

@@ -28,16 +28,12 @@ public static class NodeNavigator
     public static NavWindow Create(ServerSession session, string node, string? initialTabId = null)
     {
         NavWindow? window = null;
-        return window = new NavWindow(
-            Loc.T("NodeWindow_Title", node),
-            Loc.T("NodeWindow_Title", node),
-            "IconServer",
-            Tabs(session, node, session.Permissions, id => window?.OpenTab(id)),
+        return window = new NavWindow(Loc.T("NodeWindow_Title", node), Tabs(session, node, session.Permissions, id => window?.OpenTab(id)),
             initialTabId, "node")
         {
             Target = node, Session = session,
             HeaderContent = PlatformInfo.IsDesktop ? new NodeHeader(session, node) : null, // 휴대폰은 앞의 노드 화면에 있다
-            Targets = new NavTargets(FindItems.NodeKey(node),
+            Targets = new NavTargets("Lk_OtherNode", FindItems.NodeKey(node),
                 overview => FindItems.Nodes(overview).Where(item => item.Target is PveNode n && (n.IsOnline || n.Node == node)),
                 (target, tab) => Create(session, ((PveNode)target).Node, tab))
         };
@@ -64,7 +60,7 @@ public static class NodeNavigator
         var api = session.Api;
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupStatus";
-        tabs.Add("summary", "GuestTab_Summary", "IconList", audit,
+        tabs.Add("summary", "GuestTab_Summary", "IconDashboard", audit,
             () => new NodeSummaryTab(api, node,
                 [..ReportAction(api, node, audit)],
                 () => (open?.Invoke("updates") as SubTabsView)?.Open(UpdateTabs.RepositoriesKey)));
@@ -72,7 +68,7 @@ public static class NodeNavigator
             () => SearchTab.GuestsOf(api, node, (row, _) => ResourceOpener.Open(session, row)));
         tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.GetNodeSectionAsync(node, "config"),
             changes => api.UpdateNodeSectionAsync(node, "config", FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
-        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session, node));
+        tabs.Add("tasks", "GuestTab_Tasks", "IconList", true, () => new TaskHistoryTab(session, node));
         tabs.Add("syslog", "NodeTab_Syslog", "IconFile", permissions.CanSyslog, () => NodeLogs.Syslog(api, node));
     }
 
@@ -87,11 +83,11 @@ public static class NodeNavigator
                 permissions.CanSyslog ? service => NodeLogs.ShowService(api, node, service) : null));
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", audit || permissions.CanSysModify,
             () => Updates(api, node, permissions));
-        tabs.Add("time", "NodeTab_Time", "IconRotate", audit, () => CreateSectionTab(api, node, Time));
+        tabs.Add("time", "NodeTab_Time", "IconClock", audit, () => CreateSectionTab(api, node, Time));
         tabs.Add("certificates", "NodeTab_Certificates", "IconIdCard", audit,
             () => Certificates(api, node, permissions.CanSysModify));
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
-        tabs.Add("subscription", "NodeTab_Subscription", "IconCheck", audit,
+        tabs.Add("subscription", "NodeTab_Subscription", "IconTicket", audit,
             () => NodeSystemTabs.Subscription(api, node, permissions.CanSysModify));
     }
 
@@ -106,7 +102,7 @@ public static class NodeNavigator
             () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => FirewallTabs.ForNode(api, node, permissions.CanSysModify, permissions.CanSyslog));
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => NodeSdnTab.Create(api, node),
+        tabs.Add("sdn", "DcTab_Sdn", "IconNetwork", audit, () => NodeSdnTab.Create(api, node),
             api.Sdn.Feature(nameof(SdnApi.ZoneBridgesAsync)));
     }
 

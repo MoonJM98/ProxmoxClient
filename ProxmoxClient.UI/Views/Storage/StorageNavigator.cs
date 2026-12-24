@@ -15,12 +15,11 @@ public static class StorageNavigator
 {
     public static NavWindow Create(ServerSession session, PveStorage storage, string? initialTabId = null)
     {
-        var title = Loc.T("StorageWindow_Title", storage.Storage, storage.Node);
-        return new NavWindow(title, title, "IconDatabase",
-            Tabs(session, storage, storage.Content), initialTabId, "storage")
+        return new NavWindow(Loc.T("StorageWindow_Title", storage.Storage, storage.Node), Tabs(session, storage, storage.Content),
+            initialTabId, "storage")
         {
             Target = $"{storage.Storage} ({storage.Node})", Session = session,
-            Targets = new NavTargets(storage.Id,
+            Targets = new NavTargets("Lk_OtherStorage", storage.Id,
                 overview => FindItems.Storages(overview).Where(item => item.Target is PveStorage s && s.Node == storage.Node),
                 (target, tab) => Create(session, (PveStorage)target, tab))
         };

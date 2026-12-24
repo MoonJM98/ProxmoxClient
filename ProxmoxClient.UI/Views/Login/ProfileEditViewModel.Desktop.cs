@@ -125,8 +125,6 @@ public sealed partial class ProfileEditViewModel
 
     [ObservableProperty] public partial string DetectedVpnExe { get; set; } = string.Empty;
 
-    [ObservableProperty] public partial string StatusText { get; set; } = string.Empty;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanVerifyCertificate))]
     public partial bool IsVerifying { get; set; }
@@ -157,7 +155,7 @@ public sealed partial class ProfileEditViewModel
         && _thumbprintPort == port;
 
     /// <summary>
-    ///     화면이 이 뷰모델을 받았을 때 한 번 부른다 — 원본 프로필에서 데스크톱 칸을 채운다.
+    ///     화면이 이 뷰모델을 받았을 때와 되돌릴 때 부른다 — 원본 프로필에서 데스크톱 칸을 채운다.
     ///     (생성자는 기존 모바일 코드 그대로 두려고 여기서 채운다.)
     /// </summary>
     public void LoadDesktopState()
@@ -175,8 +173,10 @@ public sealed partial class ProfileEditViewModel
         VpnConfigPath = source?.VpnConfigPath ?? string.Empty;
         VpnExePath = source?.VpnExePath ?? string.Empty;
         DetectedVpnExe = DetectVpnExe();
-        StatusText = string.Empty;
+        ShowStatus(string.Empty);
+        _loaded = Fields;
         _desktopReady = true;
+        RevertCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>자체 서명 허용 + 지문 없음 + 주소 입력됨일 때만 자동 확인(WPF TryAutoVerifyCertificate).</summary>
@@ -244,7 +244,7 @@ public sealed partial class ProfileEditViewModel
         }
 
         IsVerifying = true;
-        StatusText = L.T("ProfileDialog_M09");
+        ShowStatus(L.T("ProfileDialog_M09"));
         try
         {
             // 현재 신뢰 중인 지문을 함께 넘겨, 바뀐 경우 이전 지문과 비교해 경고가 뜨게 한다
@@ -270,17 +270,15 @@ public sealed partial class ProfileEditViewModel
                 rejection => LoginTrust.ConfirmAsync(rejection, probe));
 
             ApplyVerifiedThumbprint(probe.CertificateThumbprint, host, port);
-            StatusText = probe.CertificateThumbprint is null
-                ? L.T("ProfileDialog_M10")
-                : L.T("ProfileDialog_M11");
+            ShowStatus(L.T(probe.CertificateThumbprint is null ? "ProfileDialog_M10" : "ProfileDialog_M11"), StatusLevel.Good);
         }
         catch (CertificateTrustException)
         {
-            StatusText = L.T("ProfileDialog_M12");
+            ShowStatus(L.T("ProfileDialog_M12"), StatusLevel.Warning);
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException or OperationCanceledException)
         {
-            StatusText = L.T("ProfileDialog_M13", ex.Message);
+            ShowStatus(L.T("ProfileDialog_M13", ex.Message), StatusLevel.Error);
         }
         finally
         {

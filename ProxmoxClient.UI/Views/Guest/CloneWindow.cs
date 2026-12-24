@@ -165,7 +165,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message);
+            _status.Show(ex.Message, StatusLevel.Error);
         }
 
         try
@@ -214,7 +214,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message);
+            _status.Show(ex.Message, StatusLevel.Error);
         }
 
         if (target != Value(_targetNode)) return;
@@ -241,24 +241,24 @@ public sealed class CloneWindow : UserControl
     {
         if (!int.TryParse(_newId.Text, out var newId) || newId < MinVmid)
         {
-            SetStatus(Loc.T("CloneWindow_M03", MinVmid));
+            _status.Show(Loc.T("CloneWindow_M03", MinVmid), StatusLevel.Error);
             return;
         }
 
         if (WizardChecks.Name(_name.Text ?? string.Empty) is { } badName)
         {
-            SetStatus(badName);
+            _status.Show(badName, StatusLevel.Error);
             return;
         }
 
         _clone.IsEnabled = _form.IsEnabled = false;
-        SetStatus(Loc.T("CloneWindow_M05"));
+        _status.Show(Loc.T("CloneWindow_M05"));
         var done = false;
         try
         {
             if (await NewGuestId.ProblemAsync(_api, newId) is { } used)
             {
-                SetStatus(used);
+                _status.Show(used, StatusLevel.Error);
                 return;
             }
 
@@ -269,31 +269,26 @@ public sealed class CloneWindow : UserControl
             task.Status = "running";
             _task.Show(task);
             _cancel.Content = Loc.T("Common_Close");
-            SetStatus(Loc.T("Guest2_CloneRunning", newId));
+            _status.Show(Loc.T("Guest2_CloneRunning", newId));
 
             task = await AppUi.Current.WaitTaskAsync(_api, upid);
             _task.Show(task);
             done = !task.IsFailed;
-            SetStatus(done ? Loc.T("Guest2_Cloned", newId) : string.Empty);
+            _status.Show(done ? Loc.T("Guest2_Cloned", newId) : string.Empty, StatusLevel.Good);
         }
         catch (WriteCancelledException)
         {
-            SetStatus(string.Empty);
+            _status.Show(string.Empty);
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("CloneWindow_M07", ex.Message));
+            _status.Show(Loc.T("CloneWindow_M07", ex.Message), StatusLevel.Error);
         }
         finally
         {
             _clone.IsVisible = !done;
             _clone.IsEnabled = _form.IsEnabled = !done; // 실패하면 고쳐서 다시 할 수 있다
         }
-    }
-
-    private void SetStatus(string text)
-    {
-        _status.Text = text;
     }
 
     private static ComboBox Combo() => new() { HorizontalAlignment = HorizontalAlignment.Stretch };

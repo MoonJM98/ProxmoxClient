@@ -1,21 +1,30 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>서버 프로필 추가·편집.</summary>
-public sealed partial class ProfileEditViewModel : ViewModelBase
+public sealed partial class ProfileEditViewModel : StatusViewModelBase
 {
     private readonly ConnectionProfile? _original;
     private readonly bool _hadSecret;
+    private object? _loaded;
 
     public ProfileEditViewModel(ConnectionProfile? profile)
     {
         _original = profile;
-        var source = profile ?? new ConnectionProfile();
+        _hadSecret = profile is not null && AppServices.Profiles.GetSecret(profile) is not null;
+        LoadFields();
+    }
+
+    private void LoadFields()
+    {
+        var source = _original ?? new ConnectionProfile();
         Name = source.Name;
         Host = source.Host;
         Port = source.Port.ToString();
@@ -24,8 +33,30 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
         SplitUser(source); // 모바일 화면은 사용자·영역을 따로(PC 와 같이)
         TokenId = source.ApiTokenId ?? string.Empty;
         AcceptSelfSigned = source.AcceptSelfSignedCertificate;
-        _hadSecret = profile is not null && AppServices.Profiles.GetSecret(profile) is not null;
-        RememberSecret = profile is null || _hadSecret;
+        Password = TokenSecret = string.Empty;
+        RememberSecret = IsNew || _hadSecret;
+    }
+
+    /// <summary>사용자가 고치는 값 모두.</summary>
+    private object Fields => (Name, Host, Port, IsTokenAuth, UserOnly, SelectedRealm?.Realm, Password, TokenId, TokenSecret, RememberSecret,
+        AcceptSelfSigned, ProxyMode, ProxyHost, ProxyPortText, ProxyUserName, ProxyPassword, UseVpn, VpnConfigPath, VpnExePath);
+
+    private bool IsChanged => _desktopReady && !Fields.Equals(_loaded);
+
+    /// <summary>고치던 것을 버리고 화면을 열었을 때로.</summary>
+    [RelayCommand(CanExecute = nameof(IsChanged))]
+    private void Revert()
+    {
+        _desktopReady = false; // 채우는 동안에는 인증서를 확인하지 않는다
+        LoadFields();
+        LoadDesktopState();
+        if (!PlatformInfo.IsDesktop) AutoFetchRealms();
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        RevertCommand.NotifyCanExecuteChanged();
     }
 
     public bool IsNew => _original is null;

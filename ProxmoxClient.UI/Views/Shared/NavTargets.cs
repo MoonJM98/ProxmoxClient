@@ -13,27 +13,29 @@ using ProxmoxClient.UI.Views.Controls;
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>관리 창에서 바꿔 볼 수 있는 대상 — 같은 종류의 다른 것들.</summary>
+/// <param name="LabelKey">고르는 단추의 이름("다른 노드").</param>
 /// <param name="Current">지금 보는 것(<see cref="FindItem.Key" />).</param>
 /// <param name="List">클러스터 현황에서 고를 것들을 뽑는다(지금 보는 것도 들어 있다).</param>
 /// <param name="Create">고른 것의 창을 그 탭으로 만든다.</param>
-public sealed record NavTargets(string Current, Func<ClusterOverview, IEnumerable<FindItem>> List, Func<object, string?, NavWindow> Create);
+public sealed record NavTargets(string LabelKey, string Current, Func<ClusterOverview, IEnumerable<FindItem>> List,
+    Func<object, string?, NavWindow> Create);
 
 /// <summary>
-///     관리 창 머리글의 이름 — 누르면 다른 대상을 찾아 고르고, 옆의 화살표(Alt+↑↓)로 하나씩 옮긴다.
-///     바꿀 것이 없으면 이름만 보인다.
+///     관리 창 메뉴 위에서 다른 대상으로 — 누르면 찾아 고르고, 옆의 화살표(Alt+↑↓)로 하나씩 옮긴다. 옮길 곳이 없으면 숨는다.
+///     지금 대상의 이름은 창 제목에 있어 여기에는 적지 않는다.
 /// </summary>
 internal sealed class NavTargetBar : UserControl
 {
     private readonly ServerSession _session;
     private readonly NavTargets _targets;
-    private readonly Button _name;
+    private readonly Button _pick;
     private readonly Button _previous;
     private readonly Button _next;
     private readonly FindList _find = new() { Hint = L.T("Shell_TargetHint"), Width = 340, MaxHeight = 420 };
     private readonly Flyout _picker;
     private List<FindItem> _items = [];
 
-    public NavTargetBar(ServerSession session, NavTargets targets, string header, Action<FindItem> open)
+    public NavTargetBar(ServerSession session, NavTargets targets, Action<FindItem> open)
     {
         _session = session;
         _targets = targets;
@@ -48,14 +50,15 @@ internal sealed class NavTargetBar : UserControl
             _picker.Hide();
             open(item);
         };
-        _name = Flat(new Button { Content = new TextBlock { Text = header, Classes = { "headline" }, FontSize = 16 }, Flyout = _picker });
-        _name.HorizontalAlignment = _name.HorizontalContentAlignment = HorizontalAlignment.Left;
-        _name.Margin = new Thickness(-6, 0, 0, 0); // 글자를 아래 내용과 맞춘다
+        _pick = Flat(new Button { Content = L.T(targets.LabelKey), Flyout = _picker });
+        _pick.HorizontalAlignment = HorizontalAlignment.Left;
+        IconAssist.SetDropdown(_pick, true);
         _previous = Arrow("IconArrowUp", "Shell_TargetPrevious", -1);
         _next = Arrow("IconArrowDown", "Shell_TargetNext", 1);
         Grid.SetColumn(_previous, 1);
         Grid.SetColumn(_next, 2);
-        Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { _name, _previous, _next } };
+        Margin = new Thickness(10, 10, 16, 8); // 단추의 글자를 아래 내용과 맞춘다
+        Content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { _pick, _previous, _next } };
         // 끝에 닿아 꺼진 화살표에 네모 바탕이 생기지 않게
         Styles.Add(new Style(x => x.OfType<Button>().Class(":disabled").Template().OfType<Border>())
         {
@@ -71,8 +74,6 @@ internal sealed class NavTargetBar : UserControl
         {
             var button = Flat(ActionBar.IconButton(L.T(label), icon, this, iconOnly: true));
             button.Margin = default;
-            button.Padding = new Thickness(3, 4); // 이름에 자리를 더 준다
-            button.VerticalAlignment = VerticalAlignment.Top;
             button.Click += (_, _) =>
             {
                 if (Neighbor(step) is { } item) open(item);
@@ -113,11 +114,8 @@ internal sealed class NavTargetBar : UserControl
     {
         if (_session.Overview is { } overview) _items = [.._targets.List(overview)];
         _find.Show(_items, _targets.Current);
-        var several = _items.Exists(item => item.Key != _targets.Current);
-        _name.IsHitTestVisible = _name.Focusable = several;
-        IconAssist.SetDropdown(_name, several);
-        // 터치는 이름을 눌러 고르는 편이 쉽다 — 좁은 자리를 이름에 준다
-        _previous.IsVisible = _next.IsVisible = several && !PlatformInfo.IsTouch;
+        IsVisible = _session.Overview is null || _items.Exists(item => item.Key != _targets.Current);
+        _previous.IsVisible = _next.IsVisible = !PlatformInfo.IsTouch; // 손가락은 목록에서 고르는 편이 쉽다
         _previous.IsEnabled = Neighbor(-1) is not null;
         _next.IsEnabled = Neighbor(1) is not null;
     }

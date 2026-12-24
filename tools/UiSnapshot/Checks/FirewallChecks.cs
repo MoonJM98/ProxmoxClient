@@ -312,8 +312,8 @@ public static class FirewallChecks
 
         await OpenDatacenterAsync(c, "GuestTab_Options");
         c.WaitFor(() => HasText(c, "DcOpt_Crs"));
-        SelectRow(c, L.T("DcOpt_Crs"));
-        Click(c, "Action_Edit");
+        SelectRow(c, L.T("DcOpt_Crs")); // 휴대폰은 누르면 바로 열린다
+        if (c.Desktop) Click(c, "Action_Edit");
         c.WaitFor(() => Dialogs.Sheet is FormSheet);
         c.Pump(300);
         c.Shot("crs-odd");

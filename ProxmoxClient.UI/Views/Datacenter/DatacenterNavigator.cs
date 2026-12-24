@@ -24,7 +24,7 @@ public static class DatacenterNavigator
     {
         NavWindow? window = null;
         var title = Loc.T("DcWindow_Title");
-        window = new NavWindow(title, title, "IconServer", Tabs(session, OpenTab), initialTabId, Kind) { Target = title, Session = session };
+        window = new NavWindow(title, Tabs(session, OpenTab), initialTabId, Kind) { Target = title, Session = session };
         return window;
 
         // 요약에서 작업 기록으로 가는 것은 실패한 작업을 누른 때뿐이다
@@ -54,14 +54,14 @@ public static class DatacenterNavigator
         var permissions = session.Permissions;
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupStatus";
-        tabs.Add("summary", "GuestTab_Summary", "IconList", audit,
+        tabs.Add("summary", "GuestTab_Summary", "IconDashboard", audit,
             () => new ClusterSummaryView(new ClusterSummaryViewModel(session, openTab)));
         tabs.Add("notes", "NodeTab_Notes", "IconPencil", audit, () => new MemoTab(() => api.Cluster.GetOptionsAsync(),
             changes => api.Cluster.UpdateOptionsAsync(FormHelpers.UpdateForm(changes)), permissions.CanSysModify));
         tabs.Add("search", "DcTab_Search", "IconSearch", true, () => SearchTab.Create(api,
             (row, _) => ResourceOpener.Open(session, row),
             ClusterBulkActions.Create(api, permissions)));
-        tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TaskHistoryTab(session));
+        tabs.Add("tasks", "GuestTab_Tasks", "IconList", true, () => new TaskHistoryTab(session));
         tabs.Add("clusterlog", "ClusterLog_Tab", "IconFile", audit, () => ClusterLogTab.Create(api));
     }
 
@@ -73,9 +73,9 @@ public static class DatacenterNavigator
         tabs.GroupKey = "Tables_GroupResources";
         tabs.Add("cluster", "DcTab_Cluster", "IconServer", audit,
             () => ClusterTabs.Cluster(api, permissions.CanSysModify));
-        tabs.Add("ha", "DcTab_Ha", "IconRotate", audit,
+        tabs.Add("ha", "DcTab_Ha", "IconHeartPulse", audit,
             () => DatacenterTables.Ha(api, permissions.CanSysConsole, permissions.CanSysModify));
-        tabs.Add("pools", "DcTab_Pools", "IconBox", true,
+        tabs.Add("pools", "DcTab_Pools", "IconFolder", true,
             () => DatacenterTables.Pools(api, permissions, (row, _) => ResourceOpener.Open(session, row)));
         tabs.Add("mappings", "DcTab_Mappings", "IconUsb", permissions.CanAuditMappings,
             () => ClusterTabs.Mappings(api, permissions.CanModifyMappings),
@@ -92,7 +92,7 @@ public static class DatacenterNavigator
         tabs.Add("storage", "DcTab_Storage", "IconDatabase", true,
             () => DatacenterTables.Storage(api, permissions.Has("Datastore.Allocate")));
         tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit, () => ClusterTabs.CephStatus(api, permissions.CanSysModify));
-        tabs.Add("backup", "GuestTab_Backup", "IconSave", audit,
+        tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
         tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit,
             () => DatacenterTables.Replication(api, permissions.CanSysModify));
@@ -102,7 +102,7 @@ public static class DatacenterNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupNetwork";
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions));
+        tabs.Add("sdn", "DcTab_Sdn", "IconNetwork", audit, () => ClusterTabs.Sdn(api, permissions));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => FirewallTabs.Create(api, permissions.CanSysModify));
     }
@@ -111,13 +111,13 @@ public static class DatacenterNavigator
     {
         var access = permissions.CanAuditPermissions;
         tabs.GroupKey = "Tables_GroupAccess";
-        tabs.Add("users", "DcTab_Users", "IconLogIn", true,
+        tabs.Add("users", "DcTab_Users", "IconUser", true,
             () => DatacenterTables.Users(api, permissions.Has("User.Modify")));
-        tabs.Add("groups", "DcTab_Groups", "IconFolder", access,
+        tabs.Add("groups", "DcTab_Groups", "IconUsers", access,
             () => DatacenterTables.Groups(api, permissions.Has("Group.Allocate")));
         tabs.Add("roles", "DcTab_Roles", "IconClipboard", access,
             () => DatacenterTables.Roles(api, permissions.Has("Sys.Modify")));
-        tabs.Add("acl", "DcTab_Permissions", "IconCheck", access,
+        tabs.Add("acl", "DcTab_Permissions", "IconLockOpen", access,
             () => DatacenterTables.Acl(api, permissions.Has("Permissions.Modify")));
         tabs.Add("realms", "DcTab_Realms", "IconLink", access,
             () => RealmSyncJobs.View(api, permissions.Has("Realm.Allocate"),
@@ -131,10 +131,10 @@ public static class DatacenterNavigator
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupSystem";
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => DatacenterOptions.Create(api));
-        tabs.Add("notifications", "DcTab_Notifications", "IconInfo", permissions.CanAuditMappings,
+        tabs.Add("notifications", "DcTab_Notifications", "IconBell", permissions.CanAuditMappings,
             () => MonitoringTabs.Notifications(api, permissions.CanModifyMappings, permissions.CanModifyNotificationTargets),
             api.Notifications.Feature(nameof(NotificationsApi.ListTargetsAsync)));
-        tabs.Add("metrics", "DcTab_Metrics", "IconUpload", audit,
+        tabs.Add("metrics", "DcTab_Metrics", "IconChart", audit,
             () => MonitoringTabs.Metrics(api, permissions.CanSysModify));
         tabs.Add("acme", "DcTab_Acme", "IconIdCard", audit, () => AcmeTabs.Create(api, permissions.CanSysModify));
     }

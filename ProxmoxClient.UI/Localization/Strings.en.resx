@@ -55,13 +55,13 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>{0} of {1} running</value>
   </data>
   <data name="Cluster_Logout" xml:space="preserve">
-    <value>Log out</value>
+    <value>Sign out</value>
   </data>
   <data name="Cluster_LogoutText" xml:space="preserve">
-    <value>Log out of {0}?</value>
+    <value>Sign out of {0}?</value>
   </data>
   <data name="Cluster_LogoutTitle" xml:space="preserve">
-    <value>Log out</value>
+    <value>Sign out</value>
   </data>
   <data name="Cluster_NoGuests" xml:space="preserve">
     <value>No guests to show</value>
@@ -595,7 +595,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Session expired</value>
   </data>
   <data name="Session_ExpiredText" xml:space="preserve">
-    <value>The login session for {0} expired and could not be renewed. Please log in again.</value>
+    <value>The login session for {0} expired and could not be renewed. Please sign in again.</value>
   </data>
   <data name="Session_TokenRejectedText" xml:space="preserve">
     <value>{0} rejected the API token (it was deleted or expired, or its permissions changed). Check the token and connect again.</value>

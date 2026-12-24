@@ -64,7 +64,7 @@
         </value>
     </resheader>
     <data name="ProxmoxApiClient_01" xml:space="preserve">
-    <value>프로필에 서버 주소(Host)가 설정되지 않았습니다.</value>
+    <value>서버 주소가 비어 있습니다.</value>
         <comment>ProxmoxApiClient.cs</comment>
   </data>
     <data name="ProxmoxApiClient_02" xml:space="preserve">
@@ -132,7 +132,7 @@
         <comment>ProxmoxVncSession.cs</comment>
   </data>
     <data name="ProxmoxVncSession_02" xml:space="preserve">
-    <value>VNC 콘솔은 비밀번호(티켓) 인증 프로필에서만 지원됩니다. 프로필 인증 방식을 확인하세요. (SPICE는 API 토큰도 가능)</value>
+    <value>VNC 콘솔은 비밀번호로 로그인한 서버에서만 쓸 수 있습니다. 서버 편집에서 인증 방식을 확인하세요. (SPICE는 API 토큰도 가능)</value>
         <comment>ProxmoxVncSession.cs</comment>
   </data>
     <data name="ProxmoxVncSession_03" xml:space="preserve">
@@ -240,7 +240,7 @@
         <comment>OpenVpnManager.cs</comment>
   </data>
     <data name="OpenVpnManager_04" xml:space="preserve">
-    <value>C:\Program Files\OpenVPN\bin\openvpn.exe) 프로필에서 경로를 직접 지정하세요.</value>
+    <value>C:\Program Files\OpenVPN\bin\openvpn.exe) 서버 편집에서 경로를 직접 지정하세요.</value>
         <comment>OpenVpnManager.cs</comment>
   </data>
     <data name="OpenVpnManager_05" xml:space="preserve">
@@ -268,15 +268,15 @@
         <comment>OpenVpnManager.cs</comment>
   </data>
     <data name="ProxmoxApiClient_04" xml:space="preserve">
-    <value>스냅샷 이름을 입력하세요.</value>
+    <value>스냅숏 이름을 입력하세요.</value>
         <comment>ProxmoxApiClient.cs</comment>
   </data>
     <data name="ProxmoxApiClient_05" xml:space="preserve">
-    <value>VNC 콘솔은 비밀번호(티켓) 인증 프로필에서만 지원됩니다.</value>
+    <value>VNC 콘솔은 비밀번호로 로그인한 서버에서만 쓸 수 있습니다.</value>
         <comment>ProxmoxApiClient.cs</comment>
   </data>
     <data name="ProxmoxApiClient_06" xml:space="preserve">
-    <value>터미널 콘솔은 비밀번호(티켓) 인증 프로필에서만 지원됩니다.</value>
+    <value>터미널 콘솔은 비밀번호로 로그인한 서버에서만 쓸 수 있습니다.</value>
         <comment>ProxmoxApiClient.cs</comment>
   </data>
     <data name="ProxmoxApiClient_07" xml:space="preserve">

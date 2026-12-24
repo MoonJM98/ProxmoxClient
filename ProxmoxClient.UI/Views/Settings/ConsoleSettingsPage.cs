@@ -227,8 +227,7 @@ public sealed class ConsoleSettingsPage : UserControl
     {
         // "인코딩·품질·키 입력은 재연결 시 적용" 은 VNC 설정 안내다
         if (_showingError) return;
-        _status.Text = index == (int)ConsoleSettingsTab.Vnc ? Loc.T("ConsoleSettingsWindow_18") : string.Empty;
-        _status.Foreground = BrushOf("BrushDim");
+        _status.Show(index == (int)ConsoleSettingsTab.Vnc ? Loc.T("ConsoleSettingsWindow_18") : string.Empty);
     }
 
     private ConsoleSettings.VncEncoding SelectedEncoding =>
@@ -251,7 +250,7 @@ public sealed class ConsoleSettingsPage : UserControl
         if (!int.TryParse(_fontSize.Text, out var fontSize)
             || fontSize is < ConsoleSettings.MinFontSize or > ConsoleSettings.MaxFontSize)
         {
-            SetStatus(Loc.T("ConsoleSettingsWindow_M01", ConsoleSettings.MinFontSize, ConsoleSettings.MaxFontSize));
+            ShowError(Loc.T("ConsoleSettingsWindow_M01", ConsoleSettings.MinFontSize, ConsoleSettings.MaxFontSize));
             _tabs.SelectedIndex = (int)ConsoleSettingsTab.Terminal; // 잘못된 값이 있는 탭을 보여 준다
             return false;
         }
@@ -290,7 +289,7 @@ public sealed class ConsoleSettingsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            ShowError(Loc.T("AppSettingsWindow_M03", ex.Message));
             return false;
         }
         finally
@@ -299,11 +298,10 @@ public sealed class ConsoleSettingsPage : UserControl
         }
     }
 
-    private void SetStatus(string text)
+    private void ShowError(string text)
     {
         _showingError = true;
-        _status.Foreground = BrushOf("BrushWarn");
-        _status.Text = text;
+        _status.Show(text, StatusLevel.Error);
     }
 
     private static IBrush? BrushOf(string key)

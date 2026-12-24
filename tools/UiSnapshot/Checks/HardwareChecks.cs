@@ -207,8 +207,7 @@ public static class HardwareChecks
         c.WaitFor(() => Rows(c).Count > 0);
         c.Fake("tag_ordering=alphabetical");
         Tick(c);
-        c.Check("데이터센터 옵션", "다른 곳에서 바꾼 것이 저절로 보임", $"{FindRow(c, "ordering=")}",
-            FindRow(c, "ordering=alphabetical") is not null);
+        c.Check("데이터센터 옵션", "다른 곳에서 바꾼 것이 저절로 보임", "", FindRow(c, $"{L.T("DcOpt_TagOrdering")}: {L.T("DcOpt_OrderAlpha")}") is not null);
         c.Fake("tag_ordering=config");
         await HomeAsync(c, home);
 

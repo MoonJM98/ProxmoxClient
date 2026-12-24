@@ -138,18 +138,20 @@ public sealed class FirewallTab : UserControl
             if (!await AppServices.Dialogs.ConfirmAsync(title, Question(enable), L.T(enable ? "Sec_TurnOn" : "Sec_TurnOff"),
                     destructive: !enable)) return;
 
-            _status.Text = await DigestGuard.RunAsync(async () =>
-            {
-                var form = new Dictionary<string, string> { ["enable"] = enable ? "1" : "0" };
-                if (DigestGuard.Of(_options) is { } digest) form["digest"] = digest;
-                using (WriteConfirmation.Begin(title, confirmed: true)) await _api.Firewall.UpdateOptionsAsync(_scope, form);
-                return L.T("FirewallWindow_M03", L.T(enable ? "Firewall_StateEnabled" : "Firewall_StateDisabled"));
-            });
+            var form = new Dictionary<string, string> { ["enable"] = enable ? "1" : "0" };
+            if (DigestGuard.Of(_options) is { } digest) form["digest"] = digest;
+            using (WriteConfirmation.Begin(title, confirmed: true)) await _api.Firewall.UpdateOptionsAsync(_scope, form);
+            _status.Show(L.T("FirewallWindow_M03", L.T(enable ? "Firewall_StateEnabled" : "Firewall_StateDisabled")), StatusLevel.Good);
+            await LoadOptionsAsync();
+        }
+        catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
+        {
+            _status.Show(L.T("Digest_Changed"), StatusLevel.Warning);
             await LoadOptionsAsync();
         }
         catch (Exception ex)
         {
-            _status.Text = L.T("FirewallWindow_M04", ex.Message);
+            _status.Show(L.T("FirewallWindow_M04", ex.Message), StatusLevel.Error);
         }
         finally
         {

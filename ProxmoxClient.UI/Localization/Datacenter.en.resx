@@ -297,7 +297,7 @@ Guests that use the mapping will not start if a value is missing or wrong. Save 
   <data name="Dc2_SecurityIdConfirm" xml:space="preserve">
     <value>{0}: {1} → {2}
 
-Every registered security key and passkey will stop working, and users who log in with one must register it again. Save anyway?</value>
+Every registered security key and passkey will stop working, and users who sign in with one must register it again. Save anyway?</value>
   </data>
   <data name="Dc2_WebAuthnNeedsDomain" xml:space="preserve">
     <value>You are connected by IP address. Security keys and passkeys need a domain name.</value>

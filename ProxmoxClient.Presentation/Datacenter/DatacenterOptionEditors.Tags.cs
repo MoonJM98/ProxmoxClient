@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 
@@ -7,6 +8,11 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// <summary>태그·인증(WebAuthn/U2F)·동의 문구 편집기.</summary>
 internal static partial class DatacenterOptionEditors
 {
+    private static readonly (string Value, string Label)[] Shapes =
+        [("full", "DcOpt_ShapeFull"), ("circle", "DcOpt_ShapeCircle"), ("dense", "DcOpt_ShapeDense"), ("none", "DcOpt_ShapeNone")];
+
+    private static readonly (string Value, string Label)[] Orders = [("config", "DcOpt_OrderConfig"), ("alphabetical", "DcOpt_OrderAlpha")];
+
     /// <summary>태그 모양 — shape, ordering, case-sensitive, color-map(tag:배경[:글자];…).</summary>
     public static OptionEditor TagStyle()
     {
@@ -19,25 +25,33 @@ internal static partial class DatacenterOptionEditors
                 [
                     new FormField { Key = "shape", LabelKey = "DcOpt_TagShape", Kind = FormFieldKind.Choice,
                         Initial = p.Get("shape"),
-                        Choices = [("", "DcOptions_Default"), ("full", "DcOpt_ShapeFull"),
-                            ("circle", "DcOpt_ShapeCircle"), ("dense", "DcOpt_ShapeDense"),
-                            ("none", "DcOpt_ShapeNone")] },
+                        Choices = [("", "DcOptions_Default"), .. Shapes] },
                     new FormField { Key = "ordering", LabelKey = "DcOpt_TagOrdering", Kind = FormFieldKind.Choice,
                         Initial = p.Get("ordering"),
-                        Choices = [("", "DcOptions_Default"), ("config", "DcOpt_OrderConfig"),
-                            ("alphabetical", "DcOpt_OrderAlpha")] },
+                        Choices = [("", "DcOptions_Default"), .. Orders] },
                     new FormField { Key = "case-sensitive", LabelKey = "DcOpt_TagCase", Kind = FormFieldKind.Bool,
                         Initial = p.IsOn("case-sensitive") ? "1" : "0" },
-                    new FormField { Key = "color-map", LabelKey = "DcOpt_TagColors", Initial = p.Get("color-map"),
-                        Trim = true, Hint = UiText.T("DcOpt_TagColorsHint") }
+                    new FormField { Key = "color-map", LabelKey = "DcOpt_TagColors", Kind = FormFieldKind.TagColors,
+                        Initial = p.Get("color-map"), Hint = UiText.T("Lk_TagColorsHint"), Check = TagColors.Problem }
                 ];
             },
             Build = (values, raw) => One("tag-style", Merge(raw,
                 ("case-sensitive", V(values, "case-sensitive") == "1" ? "1" : ""),
                 ("color-map", V(values, "color-map")), ("ordering", V(values, "ordering")),
-                ("shape", V(values, "shape"))))
+                ("shape", V(values, "shape")))),
+            Display = raw => Summary(raw, null, (name, value) => name switch
+            {
+                "shape" => $"{UiText.T("DcOpt_TagShape")}: {Name(Shapes, value)}",
+                "ordering" => $"{UiText.T("DcOpt_TagOrdering")}: {Name(Orders, value)}",
+                "case-sensitive" => WhenOn("DcOpt_TagCase", value),
+                "color-map" => $"{UiText.T("DcOpt_TagColors")}: {string.Join(", ", TagColors.Parse(value).Select(c => c.Name))}",
+                _ => null
+            })
         };
     }
+
+    private static readonly (string Value, string Label)[] TagAccess =
+        [("none", "DcOpt_AllowNone"), ("list", "DcOpt_AllowList"), ("existing", "DcOpt_AllowExisting"), ("free", "DcOpt_AllowFree")];
 
     /// <summary>사용자 태그 권한 — user-allow(none/list/existing/free), user-allow-list(; 구분).</summary>
     public static OptionEditor UserTagAccess()
@@ -51,15 +65,19 @@ internal static partial class DatacenterOptionEditors
                 [
                     new FormField { Key = "user-allow", LabelKey = "DcOpt_UserAllow", Kind = FormFieldKind.Choice,
                         Initial = p.Get("user-allow"),
-                        Choices = [("", "DcOpt_UserAllowDefault"), ("none", "DcOpt_AllowNone"),
-                            ("list", "DcOpt_AllowList"), ("existing", "DcOpt_AllowExisting"),
-                            ("free", "DcOpt_AllowFree")] },
+                        Choices = [("", "DcOpt_UserAllowDefault"), .. TagAccess] },
                     new FormField { Key = "user-allow-list", LabelKey = "DcOpt_UserAllowList", Trim = true,
                         Initial = p.Get("user-allow-list"), Hint = UiText.T("DcOpt_TagListHint") }
                 ];
             },
             Build = (values, raw) => One("user-tag-access", Merge(raw, ("user-allow", V(values, "user-allow")),
-                ("user-allow-list", TagList(V(values, "user-allow-list")))))
+                ("user-allow-list", TagList(V(values, "user-allow-list"))))),
+            Display = raw => Summary(raw, null, (name, value) => name switch
+            {
+                "user-allow" => Name(TagAccess, value),
+                "user-allow-list" => string.Join(", ", GuestTags.Split(value)),
+                _ => null
+            })
         };
     }
 
@@ -73,14 +91,15 @@ internal static partial class DatacenterOptionEditors
                 new FormField { Key = "registered-tags", LabelKey = "DcOpt_RegisteredTags", Trim = true,
                     Initial = TagList(raw), Hint = UiText.T("DcOpt_TagListHint") }
             ],
-            Build = (values, _) => One("registered-tags", TagList(V(values, "registered-tags")))
+            Build = (values, _) => One("registered-tags", TagList(V(values, "registered-tags"))),
+            Display = raw => string.Join(", ", GuestTags.Split(raw))
         };
     }
 
     /// <summary>쉼표·세미콜론·공백으로 적은 태그를 서버 형식(;)으로.</summary>
     private static string TagList(string text)
     {
-        return string.Join(';', text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries));
+        return string.Join(';', GuestTags.Split(text));
     }
 
     /// <summary>WebAuthn — rp(이름), origin, id(도메인). 모두 비우면 삭제.</summary>
@@ -113,7 +132,8 @@ internal static partial class DatacenterOptionEditors
                 : null,
             Build = (values, raw) => One("webauthn", Merge(raw,
                 ("rp", V(values, "rp")), ("origin", V(values, "origin")), ("id", V(values, "id")))),
-            Warn = (values, raw) => SecurityIdChange(values, raw, "id", "DcOpt_WebAuthnId")
+            Warn = (values, raw) => SecurityIdChange(values, raw, "id", "DcOpt_WebAuthnId"),
+            Display = raw => Summary(raw, null, (name, value) => name is "rp" or "origin" or "id" ? value : null)
         };
 
         IReadOnlyDictionary<string, string> FillAddress(IReadOnlyDictionary<string, string> values) =>
@@ -136,7 +156,8 @@ internal static partial class DatacenterOptionEditors
                 ];
             },
             Build = (values, raw) => One("u2f", Merge(raw, ("appid", V(values, "appid")), ("origin", V(values, "origin")))),
-            Warn = (values, raw) => SecurityIdChange(values, raw, "appid", "DcOpt_U2fAppId")
+            Warn = (values, raw) => SecurityIdChange(values, raw, "appid", "DcOpt_U2fAppId"),
+            Display = raw => Summary(raw, null, (name, value) => name is "appid" or "origin" ? value : null)
         };
     }
 

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Presentation.Node;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Tabs;
@@ -20,6 +22,9 @@ internal static class NetworkActions
         ("broadcast", "broadcast"), ("802.3ad", "802.3ad (LACP)"), ("balance-tlb", "balance-tlb"),
         ("balance-alb", "balance-alb")
     ];
+
+    private static readonly IReadOnlyList<(string, string)> HashPolicies =
+        [("", "Lk_NetHashDefault"), ("layer2", "Lk_NetHash2"), ("layer2+3", "Lk_NetHash23"), ("layer3+4", "Lk_NetHash34")];
 
     public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string node)
     {
@@ -56,17 +61,20 @@ internal static class NetworkActions
     }
 
     /// <summary>name 과 row 가 null 이면 새 인터페이스. 유형마다 필요한 칸만 보인다.</summary>
-    private static Task<string?> EditAsync(ProxmoxApiClient api, string node, string? name, string type,
+    private static async Task<string?> EditAsync(ProxmoxApiClient api, string node, string? name, string type,
         IReadOnlyDictionary<string, string>? row, object? owner)
     {
         string Initial(string key, string fallback = "") => row is null ? fallback : Value(row, key);
 
+        var devices = (await api.Nodes.NetworkAsync(node)).Interfaces;
+        var free = string.Join(' ', NetworkForm.Free(devices));
+        var freeHint = free.Length > 0 ? Loc.T("Lk_NetFree", free) : null;
         var fields = new List<FormField>();
         if (row is null)
             fields.Add(new FormField
             {
                 Key = "iface", LabelKey = "Table_Name", Required = true,
-                Initial = type switch { "bond" => "bond0", "vlan" => "vmbr0.10", _ => "vmbr1" },
+                Initial = NetworkForm.NextName(type, devices), Check = text => NetworkForm.NameProblem(type, text, devices),
                 Hint = type == "vlan" ? Loc.T("NodeNetwork_VlanNameHint") : null
             });
 
@@ -79,12 +87,18 @@ internal static class NetworkActions
         {
             fields.Add(new FormField
             {
-                Key = "bridge_ports", LabelKey = "NodeNetwork_BridgePorts", Initial = Initial("bridge_ports")
+                Key = "bridge_ports", LabelKey = "NodeNetwork_BridgePorts", Initial = Initial("bridge_ports"), Hint = freeHint
             });
             fields.Add(new FormField
             {
                 Key = "bridge_vlan_aware", LabelKey = "NodeNetwork_VlanAware", Kind = FormFieldKind.Bool,
                 Initial = Initial("bridge_vlan_aware", "0")
+            });
+            fields.Add(new FormField
+            {
+                Key = "bridge_vids", LabelKey = "Lk_NetVids", Hint = Loc.T("Lk_NetVidsHint"), Placeholder = NetworkForm.AllVlans,
+                Initial = Initial("bridge_vids") is NetworkForm.AllVlans ? "" : Initial("bridge_vids"), Check = NetworkForm.VlansProblem,
+                VisibleWhen = values => values["bridge_vlan_aware"] == "1"
             });
         }
         else if (type == "vlan")
@@ -98,11 +112,23 @@ internal static class NetworkActions
         }
         else if (type == "bond")
         {
-            fields.Add(new FormField { Key = "slaves", LabelKey = "NodeNetwork_Slaves", Initial = Initial("slaves") });
+            fields.Add(new FormField { Key = "slaves", LabelKey = "NodeNetwork_Slaves", Initial = Initial("slaves"), Hint = freeHint });
             fields.Add(new FormField
             {
                 Key = "bond_mode", LabelKey = "NodeNetwork_BondMode", Kind = FormFieldKind.Choice, Choices = BondModes,
                 Initial = Initial("bond_mode", "active-backup")
+            });
+            fields.Add(new FormField
+            {
+                Key = "bond-primary", LabelKey = "Lk_NetPrimary", Hint = Loc.T("Lk_NetPrimaryHint"), Initial = Initial("bond-primary"),
+                Suggest = values => Task.FromResult<IReadOnlyList<(string, string)>>([.. NetworkForm.List(values["slaves"]).Select(slave => (slave, ""))]),
+                VisibleWhen = values => values["bond_mode"] == "active-backup"
+            });
+            fields.Add(new FormField
+            {
+                Key = "bond_xmit_hash_policy", LabelKey = "Lk_NetHash", Hint = Loc.T("Lk_NetHashHint"), Kind = FormFieldKind.Choice,
+                Choices = HashPolicies, Initial = Initial("bond_xmit_hash_policy"),
+                VisibleWhen = values => values["bond_mode"] is "balance-xor" or "802.3ad"
             });
         }
 
@@ -118,16 +144,22 @@ internal static class NetworkActions
             ? Loc.T(type switch { "bond" => "NodeNetwork_AddBond", "vlan" => "NodeNetwork_AddVlan", _ => "NodeNetwork_AddBridge" })
             : Loc.T("NodeNetwork_EditTitle", name);
 
-        return SubmitAsync(owner, title, fields, input =>
+        return await SubmitAsync(owner, title, fields, input =>
         {
-            // 서버는 이 값이 오기만 하면(0 이어도) VLAN 인식을 켠다 — 끈 것은 빈 값으로 두어 빼거나 지운다
-            var values = input.ToDictionary(kv => kv.Key, kv => kv is { Key: "bridge_vlan_aware", Value: "0" } ? "" : kv.Value);
+            var values = input.ToDictionary(kv => kv.Key, kv => kv switch
+            {
+                // 서버는 이 값이 오기만 하면(0 이어도) VLAN 인식을 켠다 — 끈 것은 빈 값으로 두어 빼거나 지운다
+                { Key: "bridge_vlan_aware", Value: "0" } => "",
+                { Key: "bridge_vids" } => string.Join(' ', NetworkForm.List(kv.Value)), // 설정 파일에 적은 대로 들어간다
+                _ => kv.Value
+            });
             var form = name is null ? NonEmpty(values) : UpdateForm(values);
             form["type"] = type;
             return name is null
                 ? api.Nodes.CreateInterfaceAsync(node, form)
                 : api.Nodes.UpdateInterfaceAsync(node, name, form);
-        }, name is null ? "NodeNetwork_Added" : "NodeNetwork_Updated", titleIsKey: false, validate: Validate);
+        }, name is null ? "NodeNetwork_Added" : "NodeNetwork_Updated", titleIsKey: false, validate: Validate,
+            target: api.Nodes.Feature(nameof(NodesApi.UpdateInterfaceAsync)));
     }
 
     /// <summary>주소 칸(IPv4·IPv6 CIDR·게이트웨이)과 VLAN 번호를 미리 검사한다.</summary>
@@ -146,6 +178,8 @@ internal static class NetworkActions
             return Loc.T("NodeNetwork_BadGateway", V("gateway6"));
         if (V("vlan-id").Length > 0 && !(int.TryParse(V("vlan-id"), out var tag) && tag is >= 1 and <= 4094))
             return Loc.T("GuestSettings_VlanRange");
+        if (V("bond-primary").Length > 0 && !NetworkForm.List(V("slaves")).Contains(V("bond-primary")))
+            return Loc.T("Lk_NetPrimaryBad", V("bond-primary"));
         return null;
     }
 }

@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -27,20 +28,20 @@ public sealed class TfaDialog : UserControl, IDismissible
     private TaskCompletionSource<string?>? _pinWait;
     private readonly TextBox _code = new() { MinHeight = 40 };
     private readonly TextBox _pin = new() { MinHeight = 40, PasswordChar = '•', IsVisible = false, MaxLength = 63 };
-    private readonly TextBlock _error = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
     private readonly Button _ok = new() { Content = L.T("Common_Ok"), MinWidth = 88, MinHeight = 40 };
     private readonly Button _cancel = new() { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
     private TfaKind _kind;
     private bool _busy;
 
-    private TfaDialog(ProxmoxApiClient api, TfaChallenge challenge, IWebAuthnProvider webAuthn)
+    private TfaDialog(ProxmoxApiClient api, TfaChallenge challenge, IWebAuthnProvider webAuthn, TfaKind? last)
     {
         _api = api;
         _challenge = challenge;
         _webAuthn = webAuthn;
         var kinds = challenge.AvailableKinds(webAuthn.IsAvailable);
-        _kind = kinds[0];
+        _kind = last is { } used && kinds.Contains(used) ? used : kinds[0];
 
         TextInputOptions.SetAutoCapitalization(_code, false);
         TextInputOptions.SetShowSuggestions(_code, false);
@@ -111,7 +112,7 @@ public sealed class TfaDialog : UserControl, IDismissible
                 Text = note, Classes = { "subtle" },
                 TextWrapping = TextWrapping.Wrap, FontSize = 12
             });
-        body.Children.Add(_error);
+        body.Children.Add(_status);
         body.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
@@ -129,7 +130,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     public TfaKind Kind => _kind;
 
     /// <summary>오류 줄 내용(테스트·스냅샷용).</summary>
-    public string CurrentError => _error.Text ?? string.Empty;
+    public string CurrentError => _status.Text ?? string.Empty;
 
     /// <summary>코드 칸의 화면 키보드 종류(테스트·스냅샷용).</summary>
     public TextInputContentType CodeContentType => TextInputOptions.GetContentType(_code);
@@ -160,9 +161,24 @@ public sealed class TfaDialog : UserControl, IDismissible
             return false;
         }
 
-        var dialog = new TfaDialog(api, challenge, webAuthn);
+        var last = (await new AppSettingsStore().LoadAsync()).LastTfaKind;
+        var dialog = new TfaDialog(api, challenge, webAuthn, last);
         await AppServices.Dialogs.ShowSheetAsync(dialog);
+        // 복구 키는 한 번 쓰면 없어지는 비상용이라 다음에 먼저 고르지 않는다
+        if (dialog.Completed && dialog.Kind != last && dialog.Kind != TfaKind.Recovery) await RememberAsync(dialog.Kind);
         return dialog.Completed;
+    }
+
+    private static async Task RememberAsync(TfaKind kind)
+    {
+        try
+        {
+            await new AppSettingsStore().UpdateAsync(settings => settings with { LastTfaKind = kind });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn($"last tfa kind not saved: {ex.Message}"); // 로그인은 마친 뒤다
+        }
     }
 
     /// <summary>코드를 넣고 확인한다(스냅샷 검사용 — 화면에서 누른 것과 같다).</summary>
@@ -184,7 +200,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     {
         _kind = kind;
         _code.Text = string.Empty;
-        _error.Text = string.Empty;
+        _status.Text = string.Empty;
         var key = IsSecurityKey(kind);
         _code.IsVisible = !key;
         _ok.Content = key ? L.T("Tfa_WebAuthnStart") : L.T("Common_Ok");
@@ -269,13 +285,13 @@ public sealed class TfaDialog : UserControl, IDismissible
         var code = ProxmoxApiClient.NormalizeTfaResponse(_kind, _code.Text);
         if (code.Length == 0)
         {
-            _error.Text = L.T("Tfa_EmptyCode");
+            _status.Show(L.T("Tfa_EmptyCode"), StatusLevel.Error);
             return;
         }
 
         _busy = true;
         _ok.IsEnabled = _cancel.IsEnabled = _code.IsEnabled = false;
-        _error.Text = L.T("Tfa_Verifying");
+        _status.Show(L.T("Tfa_Verifying"));
         try
         {
             await _api.CompleteTfaAsync(_challenge, _kind, code);
@@ -286,7 +302,7 @@ public sealed class TfaDialog : UserControl, IDismissible
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // 틀린 코드(401)·연결 오류 — 그대로 다시 입력받는다
-            _error.Text = Services.ErrorText.Describe(ex);
+            _status.Show(Services.ErrorText.Describe(ex), StatusLevel.Error);
             _code.Text = string.Empty;
         }
         finally
@@ -305,7 +321,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     {
         _busy = true;
         _ok.IsEnabled = false;
-        _error.Text = _webAuthn.PromptText;
+        _status.Show(_webAuthn.PromptText);
         using var wait = new CancellationTokenSource();
         _keyWait = wait;
         try
@@ -315,26 +331,25 @@ public sealed class TfaDialog : UserControl, IDismissible
             _keyWait = null;
             if (response is null)
             {
-                _error.Text = L.T("Tfa_WebAuthnCancelled");
+                _status.Show(L.T("Tfa_WebAuthnCancelled"));
                 return;
             }
 
             _cancel.IsEnabled = false;
-            _error.Text = L.T("Tfa_Verifying");
+            _status.Show(L.T("Tfa_Verifying"));
             await _api.CompleteSecurityKeyAsync(_challenge, _kind, response);
             Completed = true;
             _busy = false;
             AppServices.Dialogs.CloseSheet();
         }
-        catch (OperationCanceledException) when (wait.IsCancellationRequested)
+        catch (Exception) when (wait.IsCancellationRequested)
         {
-            _error.Text = L.T("Tfa_WebAuthnCancelled");
+            _status.Show(L.T("Tfa_WebAuthnCancelled"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // 키 오류는 문구 그대로, 서버 거부(401)·연결 오류는 보통 설명으로
-            _error.Text = wait.IsCancellationRequested ? L.T("Tfa_WebAuthnCancelled") :
-                ex is WebAuthnException ? ex.Message : Services.ErrorText.Describe(ex);
+            _status.Show(ex is WebAuthnException ? ex.Message : Services.ErrorText.Describe(ex), StatusLevel.Error);
         }
         finally
         {
@@ -360,7 +375,7 @@ public sealed class TfaDialog : UserControl, IDismissible
             _pin.IsVisible = true;
             _hint.Text = info.RetriesLeft is { } left ? L.T("Tfa_PinPromptRetries", left) : L.T("Tfa_PinPrompt");
             _hint.IsVisible = true;
-            _error.Text = info.Error ?? string.Empty;
+            _status.Show(info.Error, StatusLevel.Error);
             _ok.Content = L.T("Common_Ok");
             _ok.IsEnabled = true;
             if (TopLevel.GetTopLevel(_pin) is not null) _pin.Focus();
@@ -375,13 +390,13 @@ public sealed class TfaDialog : UserControl, IDismissible
         var pin = _pin.Text ?? string.Empty;
         if (pin.Length == 0)
         {
-            _error.Text = L.T("Tfa_PinEmpty");
+            _status.Show(L.T("Tfa_PinEmpty"), StatusLevel.Error);
             return;
         }
 
         HidePin();
         _ok.IsEnabled = false;
-        _error.Text = _webAuthn.PromptText;
+        _status.Show(_webAuthn.PromptText);
         wait.TrySetResult(pin);
     }
 

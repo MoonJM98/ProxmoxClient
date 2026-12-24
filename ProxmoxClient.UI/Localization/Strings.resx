@@ -70,7 +70,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>표시할 노드가 없습니다</value>
   </data>
   <data name="Cluster_NoStorage" xml:space="preserve">
-    <value>표시할 스토리지가 없습니다</value>
+    <value>표시할 저장소가 없습니다</value>
   </data>
   <data name="Cluster_NoTasks" xml:space="preserve">
     <value>최근 작업이 없습니다</value>
@@ -97,7 +97,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>노드</value>
   </data>
   <data name="Cluster_TabStorage" xml:space="preserve">
-    <value>스토리지</value>
+    <value>저장소</value>
   </data>
   <data name="Cluster_TabTasks" xml:space="preserve">
     <value>작업</value>
@@ -139,7 +139,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>확인</value>
   </data>
   <data name="Common_Refresh" xml:space="preserve">
-    <value>새로 고침</value>
+    <value>새로고침</value>
   </data>
   <data name="Common_Save" xml:space="preserve">
     <value>저장</value>
@@ -424,7 +424,7 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
     <value>패키지 목록 갱신</value>
   </data>
   <data name="TaskType_download" xml:space="preserve">
-    <value>다운로드</value>
+    <value>내려받기</value>
   </data>
   <data name="TaskType_imgcopy" xml:space="preserve">
     <value>데이터 복사</value>

@@ -9,7 +9,7 @@
                     xmlns:s="using:ProxmoxClient.UI.Views.Shared"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-    <!-- 휴대폰 화면에만 쓰는 아이콘(Icons.axaml 과 같은 Lucide 모양) -->
+    <!-- 아이콘(Icons.axaml 과 같은 Lucide 모양) -->
     <StreamGeometry x:Key="IconChart">M0,0 M24,24 M3,3 V19 A2,2 0 0 0 5,21 H21 M19,9 L14,14 L10,10 L7,13</StreamGeometry>
     <StreamGeometry x:Key="IconFilter">M0,0 M24,24 M3,6 H21 M7,12 H17 M10,18 H14</StreamGeometry>
     <StreamGeometry x:Key="IconStar">M0,0 M24,24 M12,2 L15.09,8.26 L22,9.27 L17,14.14 L18.18,21.02 L12,17.77 L5.82,21.02 L7,14.14 L2,9.27 L8.91,8.26 Z</StreamGeometry>

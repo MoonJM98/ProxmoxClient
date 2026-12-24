@@ -615,10 +615,10 @@
     <value>안쪽 VLAN 번호(1~4094). 비우면 서비스 VLAN만 씁니다.</value>
   </data>
   <data name="Dc2_VnetTagVni" xml:space="preserve">
-    <value>VNI(1~16777215). 다른 가상 네트워크와 겹치지 않게 적습니다.</value>
+    <value>VNI(1~16777215). 다른 VNet 과 겹치지 않게 적습니다.</value>
   </data>
   <data name="Dc2_VnetTagNeeded" xml:space="preserve">
-    <value>{0} 영역의 가상 네트워크에는 태그가 있어야 합니다.</value>
+    <value>{0} 영역의 VNet 에는 태그가 있어야 합니다.</value>
   </data>
   <data name="Dc2_DhcpLine" xml:space="preserve">
     <value>DHCP 범위의 {0}번째 줄을 읽을 수 없습니다: {1}

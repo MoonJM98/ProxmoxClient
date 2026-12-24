@@ -34,7 +34,7 @@ internal static class GuestTabs
         {
             Id = "summary",
             LabelKey = "GuestTab_Summary",
-            IconKey = "IconList",
+            IconKey = "IconDashboard",
             // 게스트를 볼 수 있으면 요약도 볼 수 있다
             IsVisible = (_, _) => true
         },
@@ -73,7 +73,7 @@ internal static class GuestTabs
         {
             Id = "cloudinit",
             LabelKey = "GuestTab_CloudInit",
-            IconKey = "IconDownload",
+            IconKey = "IconCloud",
             // Cloud-Init 설정은 VM 설정에 들어가므로 VM 에서만 뜻이 있다
             IsVisible = (p, guest) => p.CanConfigure && guest.Kind == ResourceKind.Qemu
         },
@@ -88,7 +88,7 @@ internal static class GuestTabs
         {
             Id = "tasks",
             LabelKey = "GuestTab_Tasks",
-            IconKey = "IconArchive",
+            IconKey = "IconList",
             IsVisible = (_, _) => true
         },
         new()
@@ -104,7 +104,7 @@ internal static class GuestTabs
         {
             Id = "backup",
             LabelKey = "GuestTab_Backup",
-            IconKey = "IconDatabase",
+            IconKey = "IconArchive",
             IsVisible = (p, _) => p.CanBackup
         },
         new()
@@ -133,7 +133,7 @@ internal static class GuestTabs
         {
             Id = "permissions",
             LabelKey = "DcTab_Permissions",
-            IconKey = "IconCheck",
+            IconKey = "IconLockOpen",
             IsVisible = (p, _) => p.CanAuditPermissions
         }
     ];

@@ -456,7 +456,7 @@ if (target.StartsWith("preview:", StringComparison.Ordinal))
     {
         var navTabs = tabs.Select(t => new NavTab { Id = t.Id, LabelKey = t.LabelKey, IconKey = t.IconKey, Create = () => t.Create(context) })
             .ToList();
-        new NavWindow(area, area, "IconList", navTabs).Show();
+        new NavWindow(area, navTabs).Show();
         WalkNav(area.Replace('/', '-'));
         if (area == "selftest" && desktop) SelfTestWrites();
         await Wait(AppServices.Navigator.PopAsync());

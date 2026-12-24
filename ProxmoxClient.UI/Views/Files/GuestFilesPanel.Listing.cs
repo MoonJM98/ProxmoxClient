@@ -8,6 +8,7 @@ using ProxmoxClient.Core.Files;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Files;
 
@@ -52,7 +53,7 @@ public partial class GuestFilesPanel
         var back = cached is null ? (_current, _lastEntries) : default; // 못 읽으면 돌아갈 곳
         ShowEntries(directory, cached ?? []);
         _entriesComplete = false;
-        if (cached is null) _status.Text = Loc.T("GuestFiles_Loading");
+        if (cached is null) _status.Show(Loc.T("GuestFiles_Loading"));
         if (!await RevalidateAsync(files, directory, generation, cached is null) && back._lastEntries is { } entries
             && generation == _listing)
         {
@@ -107,10 +108,7 @@ public partial class GuestFilesPanel
             System.Diagnostics.Debug.WriteLine($"[게스트 파일] 목록 실패({directory}): {ex.Message}");
             if (generation != _listing) return false;
 
-            _status.Foreground = Brush("BrushWarn");
-            _status.Text = ex is OperationCanceledException or WriteCancelledException
-                ? Loc.T("GuestFiles_Cancelled")
-                : Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
             return false;
         }
         finally
@@ -126,7 +124,7 @@ public partial class GuestFilesPanel
 
         ShowEntries(directory, list, false);
         _entriesComplete = false;
-        if (_busy is null) _status.Text = Loc.T("GuestFiles_LoadingCount", list.Count);
+        if (_busy is null) _status.Show(Loc.T("GuestFiles_LoadingCount", list.Count));
     }
 
     /// <summary>뒤에서 읽는 목록을 멈춘다(CT 셸은 다음 작업 때 새로 연다).</summary>
@@ -181,12 +179,11 @@ public partial class GuestFilesPanel
         _placeholder.IsVisible = false;
         if (!updateStatus) return;
 
-        _status.Foreground = Brush("BrushDim");
         var hidden = entries.Count - sorted.Count;
         // 손가락 화면에는 끌어다 놓기가 없다
-        _status.Text = hidden > 0
+        _status.Show(hidden > 0
             ? Loc.T(PlatformInfo.IsTouch ? "Guest2_FilesCountHidden" : "GuestFiles_CountHidden", sorted.Count, hidden)
-            : Loc.T(PlatformInfo.IsTouch ? "Guest2_FilesCount" : "GuestFiles_Count", sorted.Count);
+            : Loc.T(PlatformInfo.IsTouch ? "Guest2_FilesCount" : "GuestFiles_Count", sorted.Count));
     }
 
     /// <summary>바뀐 줄만 고친다(없어진 줄 빼기, 바뀐 줄 바꾸기, 새 줄 끼우기) — 너무 많이 바뀌었으면 false.</summary>

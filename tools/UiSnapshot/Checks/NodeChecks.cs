@@ -116,7 +116,7 @@ public static partial class NodeChecks
     private static Task OpenNodeAsAsync(CheckContext c, string node, string tabKey, params string[] privileges)
     {
         var tabs = NodeNavigator.Tabs(c.Session, node, new PermissionsInfo { Privileges = privileges.ToHashSet() });
-        return OpenWindowAsync(c, new NavWindow(node, node, "IconServer", tabs, null, "node"), tabKey);
+        return OpenWindowAsync(c, new NavWindow(node, tabs, null, "node"), tabKey);
     }
 
     /// <summary>표 위의 작업 — 넘치는 것은 [더 보기] 안에 있다.</summary>

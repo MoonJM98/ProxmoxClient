@@ -58,7 +58,7 @@ public static class StorageTabs
                 if (canChange) actions.Add(PruneAction.Create(api, node, storage));
                 return new TableSpec(() => BackupsAsync(api, node, storage), BackupColumns, "StorageContent_BackupHint", actions);
             });
-        Add("iso", "StorageContent_Iso", "IconDownload", kinds.Contains("iso"),
+        Add("iso", "StorageContent_Iso", "IconDisc", kinds.Contains("iso"),
             () => Content(api, node, storage, "iso", FileColumns, "StorageContent_IsoHint",
                 FileActions(api, node, storage, "iso", permissions, canDelete)));
         Add("vztmpl", "StorageContent_Templates", "IconBox", kinds.Contains("vztmpl"),
@@ -73,7 +73,7 @@ public static class StorageTabs
             ]));
         Add("images", "StorageContent_Images", "IconDatabase", kinds.Contains("images") || kinds.Contains("rootdir"),
             () => DiskImages.Create(api, node, storage, canDelete, openGuest));
-        Add("permissions", "DcTab_Permissions", "IconCheck", permissions.CanAuditPermissions,
+        Add("permissions", "DcTab_Permissions", "IconLockOpen", permissions.CanAuditPermissions,
             () => DatacenterTables.AclAt(api, $"/storage/{storage}", "Cm_AclStorageHint", permissions.Has("Permissions.Modify")));
 
         return tabs;

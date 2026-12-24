@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              xmlns:login="using:ProxmoxClient.UI.Views.Login"
              x:Class="ProxmoxClient.UI.Views.Login.ServerManagerView"
@@ -59,7 +60,8 @@
                     <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr FirewallWindow_18}"
                             Classes="DialogButton" IsCancel="True" Command="{Binding CloseCommand}" />
                 </StackPanel>
-                <TextBlock Classes="DialogStatus" Foreground="{StaticResource BrushDim}" Text="{Binding Status}" />
+                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
+                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
             </DockPanel>
         </Border>
     </Grid>

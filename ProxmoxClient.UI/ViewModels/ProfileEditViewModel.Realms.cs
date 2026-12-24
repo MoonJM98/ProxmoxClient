@@ -44,7 +44,15 @@ public sealed partial class ProfileEditViewModel
 
     [ObservableProperty] public partial bool IsFetchingRealms { get; set; }
 
-    [ObservableProperty] public partial string RealmStatus { get; set; } = string.Empty;
+    [ObservableProperty] public partial string RealmStatus { get; private set; } = string.Empty;
+
+    [ObservableProperty] public partial StatusLevel RealmLevel { get; private set; }
+
+    private void ShowRealmStatus(string text, StatusLevel level = StatusLevel.Neutral)
+    {
+        RealmLevel = level;
+        RealmStatus = text;
+    }
 
     public bool HasRealms => Realms.Count > 0;
 
@@ -102,7 +110,7 @@ public sealed partial class ProfileEditViewModel
         var host = CleanHost();
         if (host.Length == 0 || !int.TryParse(Port.Trim(), out var port) || port is < 1 or > 65535)
         {
-            RealmStatus = L.T("Profile_HostRequired");
+            ShowRealmStatus(L.T("Profile_HostRequired"), StatusLevel.Error);
             return;
         }
 
@@ -115,7 +123,7 @@ public sealed partial class ProfileEditViewModel
         if (_trusted is { } t && t.Host == host && t.Port == port) probe.CertificateThumbprint = t.Thumbprint;
 
         IsFetchingRealms = true;
-        RealmStatus = L.T("Realm_Fetching");
+        ShowRealmStatus(L.T("Realm_Fetching"));
         using var fetch = new CancellationTokenSource();
         _realmFetch = fetch;
         try
@@ -133,7 +141,7 @@ public sealed partial class ProfileEditViewModel
             }
 
             if (domains.Count > 0) ApplyRealms(domains, SelectedRealm?.Realm);
-            RealmStatus = domains.Count > 0 ? string.Empty : L.T("Realm_None"); // 성공은 목록이 말해 준다
+            ShowRealmStatus(domains.Count > 0 ? string.Empty : L.T("Realm_None"), StatusLevel.Warning); // 성공은 목록이 말해 준다
         }
         catch (Exception) when (IsRemoved)
         {
@@ -141,11 +149,11 @@ public sealed partial class ProfileEditViewModel
         }
         catch (CertificateTrustException)
         {
-            RealmStatus = L.T("LoginWindow_M01");
+            ShowRealmStatus(L.T("LoginWindow_M01"), StatusLevel.Warning);
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException)
         {
-            RealmStatus = L.T("Realm_Failed", ex.Message);
+            ShowRealmStatus(L.T("Realm_Failed", ex.Message), StatusLevel.Error);
         }
         finally
         {

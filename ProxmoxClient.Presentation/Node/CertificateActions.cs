@@ -19,7 +19,7 @@ internal static class CertificateActions
         [
             new TableAction
             {
-                LabelKey = "NodeCert_Upload", IconKey = "IconDownload",
+                LabelKey = "NodeCert_Upload", IconKey = "IconUpload",
                 Run = (_, owner) => SubmitAsync(owner, "NodeCert_UploadTitle",
                 [
                     new FormField

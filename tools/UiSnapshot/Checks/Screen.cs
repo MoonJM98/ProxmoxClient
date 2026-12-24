@@ -46,7 +46,7 @@ public static class Screen
 
     public static async Task OpenWindowAsync(CheckContext c, Control window, string tabKey)
     {
-        await c.Wait(AppServices.Navigator.PushViewAsync("창", window));
+        await c.Wait(AppServices.Navigator.PushViewAsync((window as NavWindow)?.Title ?? "창", window));
         c.Pump(500);
         OpenTab(c, tabKey);
     }

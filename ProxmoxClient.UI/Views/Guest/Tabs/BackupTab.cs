@@ -217,13 +217,13 @@ public sealed class BackupTab : UserControl
             }
             else
             {
-                SetStatus(Loc.T("BackupWindow_M01"));
+                _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
                 _start.IsEnabled = false;
             }
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("BackupWindow_M04", ex.Message));
+            _status.Show(Loc.T("BackupWindow_M04", ex.Message), StatusLevel.Error);
         }
     }
 
@@ -308,7 +308,7 @@ public sealed class BackupTab : UserControl
 
         if (Storage is not { } storage)
         {
-            SetStatus(Loc.T("BackupWindow_M01"));
+            _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
             return;
         }
 
@@ -317,7 +317,7 @@ public sealed class BackupTab : UserControl
 
         _busy = true;
         _start.IsEnabled = false;
-        SetStatus(Loc.T("BackupWindow_M02"));
+        _status.Show(Loc.T("BackupWindow_M02"));
         try
         {
             string upid;
@@ -332,18 +332,18 @@ public sealed class BackupTab : UserControl
                 return;
             }
 
-            SetStatus(Loc.T("Guest2_BackupRunning"));
+            _status.Show(Loc.T("Guest2_BackupRunning"));
             var task = await AppUi.Current.WaitTaskAsync(_api, upid);
-            SetStatus(task.IsOk ? Loc.T("Guest2_BackupDone") : Loc.T("Guest2_BackupFailed", task.Status));
+            _status.Show(task.IsOk ? Loc.T("Guest2_BackupDone") : Loc.T("Guest2_BackupFailed", task.Status), StatusNames.TaskLevel(task.Status));
             await ReadRetentionAsync(); // 백업이 늘어 한도에 찼을 수 있다
         }
         catch (WriteCancelledException)
         {
-            SetStatus(string.Empty);
+            _status.Show(string.Empty);
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("BackupWindow_M04", ex.Message));
+            _status.Show(Loc.T("BackupWindow_M04", ex.Message), StatusLevel.Error);
         }
         finally
         {
@@ -375,10 +375,5 @@ public sealed class BackupTab : UserControl
     private static TextBlock Hint(string? text = null)
     {
         return new TextBlock { Text = text, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-    }
-
-    private void SetStatus(string text)
-    {
-        _status.Text = text;
     }
 }

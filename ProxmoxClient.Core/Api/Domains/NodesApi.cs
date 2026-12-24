@@ -5,7 +5,7 @@ namespace ProxmoxClient.Core.Api.Domains;
 
 /// <summary>
 ///     노드 — 설정·hosts·구독·전원·모두 시작/정지/이전·복제·네트워크·인증서·APT.
-///     버전 차이: 모두 정지의 timeout·force-stop(7.4+), 네트워크 bridge_vids(8.2+),
+///     버전 차이: 모두 정지의 timeout·force-stop(7.4+), 네트워크 bridge_vids(8.2.9+ — 셋째 자리는 보지 않아 8.3 부터로 친다),
 ///     노드 설정 ballooning-target(8.3+)·location(9.2+). 모두 이전의 동시 작업 수는 모든 버전이 아는 maxworkers 로 보낸다
 ///     (max-workers 는 9.1+ 새 이름).
 /// </summary>
@@ -237,7 +237,7 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     [PveApi("POST", "/nodes/{node}/network")]
-    [PveParam("bridge_vids", "8.2")]
+    [PveParam("bridge_vids", "8.3")]
     public Task<string> CreateInterfaceAsync(string node, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
@@ -245,7 +245,7 @@ public sealed class NodesApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     [PveApi("PUT", "/nodes/{node}/network/{iface}")]
-    [PveParam("bridge_vids", "8.2")]
+    [PveParam("bridge_vids", "8.3")]
     public Task<string> UpdateInterfaceAsync(string node, string iface, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {

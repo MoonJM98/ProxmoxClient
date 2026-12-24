@@ -51,7 +51,7 @@ internal static class AccessActions
         [
             new TableAction
             {
-                LabelKey = "DcTab_Permissions", IconKey = "IconCheck", NeedsSelection = true,
+                LabelKey = "DcTab_Permissions", IconKey = "IconLockOpen", NeedsSelection = true,
                 Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T(titleKey, row![nameKey]),
                     DatacenterTables.AclAt(api, path(row), hintKey, permissions.Has("Permissions.Modify"), hasVlans?.Invoke(row) == true)))
             }

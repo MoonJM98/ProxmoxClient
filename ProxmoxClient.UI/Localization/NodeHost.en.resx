@@ -48,7 +48,7 @@ Set in the web interface. Saving here leaves them unchanged.</value>
     <value>A disabled job does not run. Enable it in the datacenter's replication view first.</value>
   </data>
   <data name="Nh_NetworkPending" xml:space="preserve">
-    <value>There are changes that have not been applied. Restarting the node applies them.</value>
+    <value>There are changes that have not been applied. Rebooting the node applies them.</value>
   </data>
   <data name="Nh_NetworkShowChanges" xml:space="preserve">
     <value>View changes</value>

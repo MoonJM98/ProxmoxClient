@@ -739,7 +739,7 @@
     <value>Not connected</value>
   </data>
     <data name="Main_SelectProfile" xml:space="preserve">
-    <value>Select a profile and connect.</value>
+    <value>Select a server and connect.</value>
   </data>
     <data name="Vpn_NotConnected" xml:space="preserve">
     <value>Not connected</value>
@@ -823,10 +823,10 @@ Detailed log: {1}</value>
     <value>No</value>
   </data>
     <data name="MainViewModel_M01" xml:space="preserve">
-    <value>Profile saved: {0}</value>
+    <value>Server saved: {0}</value>
   </data>
     <data name="MainViewModel_M02" xml:space="preserve">
-    <value>Profile deleted: {0}</value>
+    <value>Server deleted: {0}</value>
   </data>
     <data name="MainViewModel_M03" xml:space="preserve">
     <value>Connecting the VPN tunnel...</value>
@@ -1031,10 +1031,10 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>Sign-in failed: {0}</value>
   </data>
     <data name="ProfileDialog_M01" xml:space="preserve">
-    <value>Add profile</value>
+    <value>Add server</value>
   </data>
     <data name="ProfileDialog_M02" xml:space="preserve">
-    <value>Edit profile</value>
+    <value>Edit server</value>
   </data>
     <data name="ProfileDialog_M03" xml:space="preserve">
     <value>Select an OpenVPN configuration file</value>
@@ -1061,7 +1061,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>The certificate is from a public authority, so pinning its fingerprint is not needed.</value>
   </data>
     <data name="ProfileDialog_M11" xml:space="preserve">
-    <value>The certificate was verified. Click [Save] to store it in the profile.</value>
+    <value>The certificate was verified. Press [Save] to keep it.</value>
   </data>
     <data name="ProfileDialog_M12" xml:space="preserve">
     <value>Cancelled because the certificate was not trusted. The existing settings are unchanged.</value>
@@ -1213,7 +1213,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>The stored fingerprint belongs to {0}:{1}. It is cleared on save because the address changed.</value>
   </data>
     <data name="ProfileEditor_NameRequired" xml:space="preserve">
-    <value>Enter a profile name.</value>
+    <value>Enter a server name.</value>
   </data>
     <data name="ProfileEditor_PortRange" xml:space="preserve">
     <value>The port must be a number between 1 and 65535.</value>
@@ -1345,7 +1345,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Options</value>
   </data>
   <data name="GuestTab_Tasks" xml:space="preserve">
-    <value>Task History</value>
+    <value>Task history</value>
   </data>
   <data name="GuestTab_Backup" xml:space="preserve">
     <value>Backup</value>
@@ -2946,7 +2946,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Realm updated.</value>
   </data>
   <data name="DcRealms_DeleteConfirm" xml:space="preserve">
-    <value>Delete realm {0}? Its users will no longer be able to log in.</value>
+    <value>Delete realm {0}? Its users will no longer be able to sign in.</value>
   </data>
   <data name="DcRealms_Deleted" xml:space="preserve">
     <value>Realm deleted.</value>
@@ -3119,7 +3119,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>SDN zones. Changes take effect on the nodes after 'Apply'.</value>
   </data>
   <data name="DcSdn_VnetsHint" xml:space="preserve">
-    <value>Virtual networks in zones. Use 'Subnets' to define address ranges. Changes take effect after 'Apply'.</value>
+    <value>VNets are the networks guests connect to, inside a zone. Use 'Subnets' to define address ranges. Changes take effect after 'Apply'.</value>
   </data>
   <data name="DcSdn_Bridge" xml:space="preserve">
     <value>Bridge</value>
@@ -3334,7 +3334,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Start after restore</value>
   </data>
   <data name="BackupList_Unprivileged0" xml:space="preserve">
-    <value>No (privileged)</value>
+    <value>No (privileged container)</value>
   </data>
   <data name="BackupList_Unprivileged1" xml:space="preserve">
     <value>Yes (unprivileged)</value>
@@ -4538,13 +4538,13 @@ Continue?</value>
     <value>{0}: {1}</value>
   </data>
   <data name="OpenId_Hint" xml:space="preserve">
-    <value>OpenID realm - Login opens your browser. The identity provider must allow {0} as a redirect URL.</value>
+    <value>OpenID realm - Signing in opens your browser. The identity provider must allow {0} as a redirect URL.</value>
   </data>
   <data name="OpenId_Waiting" xml:space="preserve">
     <value>Finish signing in in your browser…</value>
   </data>
   <data name="OpenId_NoVpn" xml:space="preserve">
-    <value>OpenID login isn't supported yet for servers that use a VPN.</value>
+    <value>OpenID sign-in isn't supported yet for servers that use a VPN.</value>
   </data>
   <data name="OpenId_PortBusy" xml:space="preserve">
     <value>Can't open port {0} for the login response: {1}</value>
@@ -4587,7 +4587,7 @@ Continue?</value>
 {0}</value>
   </data>
   <data name="Import_Nics" xml:space="preserve">
-    <value>Attaches {0} network card(s) to this bridge with their original MAC.</value>
+    <value>Attaches {0} network device(s) to this bridge with their original MAC.</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
     <value>Import finished.</value>
@@ -4702,7 +4702,7 @@ Add one to set the user, password and network.</value>
     <value>Ceph is not installed. Install it now?</value>
   </data>
   <data name="CephGate_NotInstalledUser" xml:space="preserve">
-    <value>Ceph is not installed. Log in as root to install.</value>
+    <value>Ceph is not installed. Sign in as root to install.</value>
   </data>
   <data name="Console_SpecialKeys" xml:space="preserve">
     <value>Special keys</value>
@@ -6347,7 +6347,7 @@ Overwrite them?</value>
     <value>Add additional drive for VirtIO drivers</value>
   </data>
   <data name="Wz_VirtioDriversHint" xml:space="preserve">
-    <value>Adds a driver CD on ide0 and uses SCSI disks and a VirtIO NIC.</value>
+    <value>Adds a driver CD on ide0 and uses SCSI disks and a VirtIO network device.</value>
   </data>
   <data name="Wz_VirtioIso" xml:space="preserve">
     <value>VirtIO drivers ISO</value>
@@ -6488,16 +6488,16 @@ Overwrite them?</value>
     <value>No online node.</value>
   </data>
   <data name="DcOpt_AllowNone" xml:space="preserve">
-    <value>none - users cannot set tags</value>
+    <value>None - users cannot set tags</value>
   </data>
   <data name="DcOpt_AllowList" xml:space="preserve">
-    <value>list - only tags from the allow list</value>
+    <value>List - only tags from the allow list</value>
   </data>
   <data name="DcOpt_AllowExisting" xml:space="preserve">
-    <value>existing - list plus tags already in use</value>
+    <value>Existing - list plus tags already in use</value>
   </data>
   <data name="DcOpt_AllowFree" xml:space="preserve">
-    <value>free - any tag</value>
+    <value>Free - any tag</value>
   </data>
   <data name="DcOpt_UserAllowDefault" xml:space="preserve">
     <value>Default (free - any tag)</value>
@@ -6509,13 +6509,13 @@ Overwrite them?</value>
     <value>Allowed tags</value>
   </data>
   <data name="DcOpt_UserTagAccess" xml:space="preserve">
-    <value>User Tag Access</value>
+    <value>User tag access</value>
   </data>
   <data name="DcOpt_RegisteredTags" xml:space="preserve">
-    <value>Registered Tags</value>
+    <value>Registered tags</value>
   </data>
   <data name="DcOpt_NoTags" xml:space="preserve">
-    <value>none</value>
+    <value>None</value>
   </data>
   <data name="DcOpt_TagListHint" xml:space="preserve">
     <value>Separate with commas, semicolons or spaces</value>
@@ -6572,13 +6572,13 @@ Overwrite them?</value>
     <value>Clone</value>
   </data>
   <data name="DcOpt_Bw_move" xml:space="preserve">
-    <value>Disk Move</value>
+    <value>Disk move</value>
   </data>
   <data name="DcOpt_NoLimit" xml:space="preserve">
-    <value>none</value>
+    <value>No limit</value>
   </data>
   <data name="DcOpt_ConsentText" xml:space="preserve">
-    <value>Consent Text</value>
+    <value>Consent text</value>
   </data>
   <data name="DcOpt_ConsentTooLong" xml:space="preserve">
     <value>Consent text cannot exceed 64 KiB.</value>
@@ -6587,19 +6587,19 @@ Overwrite them?</value>
     <value>Default (xterm.js)</value>
   </data>
   <data name="DcOpt_Crs" xml:space="preserve">
-    <value>Cluster Resource Scheduling</value>
+    <value>Cluster resource scheduling</value>
   </data>
   <data name="DcOpt_CrsHa" xml:space="preserve">
-    <value>HA Scheduling</value>
+    <value>HA scheduling</value>
   </data>
   <data name="DcOpt_CrsDefault" xml:space="preserve">
-    <value>Default (basic)</value>
+    <value>Default (by number of guests)</value>
   </data>
   <data name="DcOpt_CrsRebalance" xml:space="preserve">
-    <value>Rebalance on Start</value>
+    <value>Rebalance on start</value>
   </data>
   <data name="DcOpt_MigrationType" xml:space="preserve">
-    <value>Type</value>
+    <value>Transport</value>
   </data>
   <data name="DcOpt_Network" xml:space="preserve">
     <value>Network</value>
@@ -6608,13 +6608,13 @@ Overwrite them?</value>
     <value>CIDR (e.g. 10.1.1.0/24) - empty = default network</value>
   </data>
   <data name="DcOpt_Replication" xml:space="preserve">
-    <value>Replication Settings</value>
+    <value>Replication settings</value>
   </data>
   <data name="DcOpt_ShutdownPolicy" xml:space="preserve">
-    <value>Shutdown Policy</value>
+    <value>Shutdown policy</value>
   </data>
   <data name="DcOpt_PolicyDefault" xml:space="preserve">
-    <value>Default (conditional)</value>
+    <value>Default (automatic)</value>
   </data>
   <data name="DcOpt_TagShape" xml:space="preserve">
     <value>Shape</value>
@@ -6641,22 +6641,19 @@ Overwrite them?</value>
     <value>Alphabetical</value>
   </data>
   <data name="DcOpt_TagCase" xml:space="preserve">
-    <value>Case-Sensitive</value>
+    <value>Case-sensitive</value>
   </data>
   <data name="DcOpt_TagColors" xml:space="preserve">
-    <value>Color Overrides</value>
-  </data>
-  <data name="DcOpt_TagColorsHint" xml:space="preserve">
-    <value>tag:background[:text];… e.g. prod:FF0000;dev:00FF00:000000</value>
+    <value>Color overrides</value>
   </data>
   <data name="DcOpt_U2f" xml:space="preserve">
-    <value>U2F Settings</value>
+    <value>U2F settings</value>
   </data>
   <data name="DcOpt_U2fAppId" xml:space="preserve">
     <value>AppID</value>
   </data>
   <data name="DcOpt_WebAuthn" xml:space="preserve">
-    <value>WebAuthn Settings</value>
+    <value>WebAuthn settings</value>
   </data>
   <data name="DcOpt_WebAuthnRp" xml:space="preserve">
     <value>Name (RP)</value>

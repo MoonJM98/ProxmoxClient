@@ -364,7 +364,7 @@ public static class NavigationChecks
         c.Shot("nav-target");
         Press(c, Key.Down, KeyModifiers.Alt);
         c.Check("Alt+↓", "101 db-01 의 하드웨어 · 앞 창은 사라짐", $"{Place(c)} · 붙어 있음 {first.IsAttachedToVisualTree()}",
-            Place(c) == "101 db-01 hardware" && !first.IsAttachedToVisualTree());
+            Place(c) == "101 · db-01 hardware" && !first.IsAttachedToVisualTree());
 
         // 저장하지 않은 값
         Click(c, "GuestHardware_Quick");
@@ -375,10 +375,10 @@ public static class NavigationChecks
         var asked = AppServices.Dialogs.Current?.Message;
         AppServices.Dialogs.Current?.CancelCommand.Execute(null);
         c.Pump(300);
-        c.Check("고친 값이 있을 때", "버릴지 묻고, 취소하면 그대로", $"{asked ?? "묻지 않음"} · {Place(c)}", asked is not null && Place(c) == "101 db-01 hardware");
+        c.Check("고친 값이 있을 때", "버릴지 묻고, 취소하면 그대로", $"{asked ?? "묻지 않음"} · {Place(c)}", asked is not null && Place(c) == "101 · db-01 hardware");
 
-        // 이름을 눌러 찾아 고른다
-        ClickAt(c, Visible<TextBlock>(c).First(t => t.Classes.Contains("headline")));
+        // 단추를 눌러 찾아 고른다
+        Click(c, "Lk_OtherGuest");
         c.WaitFor(() => Picker(c) is not null);
         c.Shot("nav-target-list");
         c.Check("대상 목록", "게스트 5개 · 지금 것이 골라져 있다", $"{Picker(c)?.Count} · {Picker(c)?.Selected?.Title}",
@@ -390,12 +390,12 @@ public static class NavigationChecks
         if (AppServices.Dialogs.IsDialogOpen) Confirm(c);
         c.Pump(500);
         c.Shot("nav-target-ct");
-        c.Check("찾아 고르면", "200 dns 의 같은 탭", Place(c), Place(c) == "200 dns hardware");
+        c.Check("찾아 고르면", "200 dns 의 같은 탭", Place(c), Place(c) == "200 · dns hardware");
 
         // 없는 탭이면 첫 탭
         OpenTab(c, "GuestTab_Dns");
         Press(c, Key.Up, KeyModifiers.Alt);
-        c.Check("그 탭이 없는 대상", "102 win11-test 의 요약", Place(c), Place(c) == "102 win11-test summary");
+        c.Check("그 탭이 없는 대상", "102 win11-test 의 요약", Place(c), Place(c) == "102 · win11-test summary");
 
         await BackAsync(c);
         c.Check("뒤로 한 번", "메인 화면 · 마지막에 본 게스트가 골라져 있다", $"{c.Nav.CurrentPage is MainView} · {main.SelectedGuest?.Name}",
@@ -410,14 +410,13 @@ public static class NavigationChecks
         await OpenStorageAsync(c, "local", "StorageContent_Iso");
         Press(c, Key.Down, KeyModifiers.Alt);
         c.Shot("nav-target-storage");
-        c.Check("스토리지", "같은 노드의 local-lvm", Place(c), Place(c).Contains("local-lvm"));
+        c.Check("저장소", "같은 노드의 local-lvm", Place(c), Place(c).Contains("local-lvm"));
         await BackAsync(c);
 
         await OpenStorageAsync(c, "nas", "GuestTab_Summary");
         Press(c, Key.Down, KeyModifiers.Alt);
-        var name = Visible<TextBlock>(c).First(t => t.Classes.Contains("headline")).FindAncestorOfType<Button>()!;
-        c.Check("그 노드에 하나뿐인 스토리지", "이름만 — 눌리지 않는다", $"{Place(c)} · 단추 {name.IsHitTestVisible}",
-            Place(c).Contains("nas") && !name.IsHitTestVisible);
+        var canSwitch = Visible<Button>(c).Any(b => LabelOf(b) == L.T("Lk_OtherStorage"));
+        c.Check("그 노드에 하나뿐인 저장소", "그대로 — 고르는 단추도 없다", $"{Place(c)} · 단추 {canSwitch}", Place(c).Contains("nas") && !canSwitch);
         await BackAsync(c);
         main.SelectedGuest = null;
     }
@@ -522,7 +521,7 @@ public static class NavigationChecks
         c.Shot("nav-find-guest");
         c.Check("번호로 찾기", "100 web-01", Titles(), Picker(c)?.Selected?.Title == "100 web-01");
         Press(c, Key.Enter);
-        c.Check("Enter", "100 의 관리 창", Place(c), Place(c).StartsWith("100 web-01", StringComparison.Ordinal));
+        c.Check("Enter", "100 의 관리 창", Place(c), Place(c).StartsWith("100 · web-01", StringComparison.Ordinal));
 
         // 관리 창 안에서 — 같은 종류는 보던 탭 그대로 바꿔 끼우고, 다른 종류는 위에 쌓는다
         OpenTab(c, "GuestTab_Hardware");
@@ -531,7 +530,7 @@ public static class NavigationChecks
         Search("101");
         Press(c, Key.Enter);
         c.Check("관리 창에서 다른 게스트", $"101 db-01 의 하드웨어 · 화면 {depth}개 그대로", $"{Place(c)} · {c.Nav.StackDepth}개",
-            Place(c) == "101 db-01 hardware" && c.Nav.StackDepth == depth);
+            Place(c) == "101 · db-01 hardware" && c.Nav.StackDepth == depth);
 
         Open(Key.K, KeyModifiers.Control);
         Search("na");
@@ -1030,8 +1029,8 @@ public static class NavigationChecks
         c.WaitFor(() => HasTextExact(c, L.T("DcOptions_Keyboard")));
         Visible<TextBox>(c).First().Text = L.T("DcOptions_TagStyle"); // 뒤쪽 줄은 화면 밖이라 만들어지지 않았다
         c.WaitFor(() => !HasTextExact(c, L.T("DcOptions_Keyboard")) && HasTextExact(c, L.T("DcOptions_TagStyle")));
-        SelectRow(c, L.T("DcOptions_TagStyle"));
-        Click(c, "Action_Edit");
+        SelectRow(c, L.T("DcOptions_TagStyle")); // 휴대폰은 누르면 바로 열린다
+        if (c.Desktop) Click(c, "Action_Edit");
         c.WaitFor(() => HasTextExact(c, L.T("DcOpt_TagShape")));
         Combo(c, "DcOpt_TagShape").SelectedItem = L.T(shapeKey);
         Combo(c, "DcOpt_TagOrdering").SelectedItem = L.T(orderKey);
@@ -1479,7 +1478,7 @@ public static class NavigationChecks
     private static string Place(CheckContext c)
     {
         var tab = Visible<ListBox>(c).First(list => list.Classes.Contains("nav")).SelectedItem as ListBoxItem;
-        return $"{Visible<TextBlock>(c).First(t => t.Classes.Contains("headline")).Text} {(tab?.Tag as NavTab)?.Id}";
+        return $"{c.Nav.CurrentPage?.Header} {(tab?.Tag as NavTab)?.Id}";
     }
 
     private static void Press(CheckContext c, Key key, KeyModifiers modifiers = KeyModifiers.None)

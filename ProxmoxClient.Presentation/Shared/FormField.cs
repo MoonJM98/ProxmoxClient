@@ -24,7 +24,10 @@ public enum FormFieldKind
     Notice,
 
     /// <summary>[확인] 자리에 놓을 단추(마지막이 기본 단추) — 누른 것의 값만 "1" 이다. WPF 는 확인란이다.</summary>
-    Submit
+    Submit,
+
+    /// <summary>태그마다 이름과 색 — 값은 데이터센터의 color-map 형식이다. WPF 는 글자 칸이다.</summary>
+    TagColors
 }
 
 /// <summary>입력 대화상자의 한 칸 — 서버 필드 이름과 입력 방식.</summary>

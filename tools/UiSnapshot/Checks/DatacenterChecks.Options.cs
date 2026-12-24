@@ -79,9 +79,9 @@ public static partial class DatacenterChecks
     {
         Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("TableTab_Filter")).Text = L.T(rowKey); // 휴대폰은 화면 밖의 줄을 만들지 않는다
         c.Pump(400);
-        ClickAt(c, TextBlocks(c).First(t => t.Text == L.T(rowKey)));
         ClearRequests(c);
-        ClickTool(c, "Action_Edit");
+        ClickAt(c, TextBlocks(c).First(t => t.Text == L.T(rowKey))); // 휴대폰은 누르면 바로 열린다
+        if (c.Desktop) ClickTool(c, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, fieldKey) is not null);
         c.Pump(300);
     }

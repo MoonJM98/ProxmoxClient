@@ -38,6 +38,8 @@
             <SolidColorBrush x:Key="BrushErr" Color="#F48771" />
             <SolidColorBrush x:Key="BrushSelection" Color="#094771" />
             <SolidColorBrush x:Key="BrushHover" Color="#2A2D2E" />
+            <!-- 화면 제목 — 지금 보는 대상의 이름이라 기본(흐린 회색)보다 또렷하게 -->
+            <SolidColorBrush x:Key="NavigationBarForeground" Color="#F1F1F1" />
         </ResourceDictionary>
     </Styles.Resources>
 
@@ -187,8 +189,9 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,8,6" />
     </Style>
+    <!-- 색은 결과의 뜻을 따른다(StatusText) — 정하지 않은 글은 안내 -->
     <Style Selector="TextBlock.DialogStatus">
-        <Setter Property="Foreground" Value="{StaticResource BrushWarn}" />
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,16,0" />

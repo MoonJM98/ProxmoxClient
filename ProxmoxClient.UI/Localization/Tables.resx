@@ -266,7 +266,7 @@
     <value>ACME 인증서 발급</value>
   </data>
   <data name="TaskType_acmerefresh" xml:space="preserve">
-    <value>ACME 계정 새로 고침</value>
+    <value>ACME 계정 새로고침</value>
   </data>
   <data name="TaskType_acmeregister" xml:space="preserve">
     <value>ACME 계정 등록</value>
@@ -347,7 +347,7 @@
     <value>클러스터 참가</value>
   </data>
   <data name="TaskType_dircreate" xml:space="preserve">
-    <value>디렉터리 스토리지 생성</value>
+    <value>디렉터리 저장소 생성</value>
   </data>
   <data name="TaskType_dirremove" xml:space="preserve">
     <value>디렉터리 삭제</value>
@@ -371,13 +371,13 @@
     <value>디스크 이미지 삭제</value>
   </data>
   <data name="TaskType_lvmcreate" xml:space="preserve">
-    <value>LVM 스토리지 생성</value>
+    <value>LVM 저장소 생성</value>
   </data>
   <data name="TaskType_lvmremove" xml:space="preserve">
     <value>LVM 볼륨 그룹 삭제</value>
   </data>
   <data name="TaskType_lvmthincreate" xml:space="preserve">
-    <value>LVM-Thin 스토리지 생성</value>
+    <value>LVM-Thin 저장소 생성</value>
   </data>
   <data name="TaskType_lvmthinremove" xml:space="preserve">
     <value>LVM-Thin 풀 삭제</value>
@@ -431,7 +431,7 @@
     <value>디스크 지우기</value>
   </data>
   <data name="TaskType_zfscreate" xml:space="preserve">
-    <value>ZFS 스토리지 생성</value>
+    <value>ZFS 저장소 생성</value>
   </data>
   <data name="TaskType_zfsremove" xml:space="preserve">
     <value>ZFS 풀 삭제</value>
@@ -440,7 +440,7 @@
     <value>상태</value>
   </data>
   <data name="Tables_GroupResources" xml:space="preserve">
-    <value>자원</value>
+    <value>리소스</value>
   </data>
   <data name="Tables_GroupStorage" xml:space="preserve">
     <value>저장·백업</value>

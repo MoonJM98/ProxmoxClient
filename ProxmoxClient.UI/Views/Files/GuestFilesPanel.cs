@@ -256,8 +256,7 @@ public partial class GuestFilesPanel : UserControl
         // 이 작업의 서버 요청(에이전트 명령 등)은 한 번의 확인으로 묶는다 — 화면이 이미 물었으면(confirmed) 다시 묻지 않는다
         using var flow = WriteConfirmation.Begin(FlowName, confirmed);
         SetButtons(false);
-        _status.Foreground = Brush("BrushDim");
-        _status.Text = status;
+        _status.Show(status);
         _progress.Value = 0;
         // 전송은 진행률, 그 밖(연결·목록·작업)은 움직이는 막대 — 무언가 하고 있음을 늘 보인다
         _progress.IsIndeterminate = !transfer;
@@ -270,14 +269,13 @@ public partial class GuestFilesPanel : UserControl
         }
         catch (Exception ex) when (ex is OperationCanceledException or WriteCancelledException)
         {
-            _status.Text = Loc.T("GuestFiles_Cancelled");
+            ShowFailure(ex);
             if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesNotConnected"));
         }
         catch (Exception ex) when (IsExpected(ex))
         {
             System.Diagnostics.Debug.WriteLine($"[게스트 파일] {status} 실패: {ex}");
-            _status.Foreground = Brush("BrushWarn");
-            _status.Text = Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
             if (_files is null && ex is AgentExecBlockedException blocked)
                 ShowUnblockGuide(blocked.Family, blocked.ScriptCommand);
             else if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesConnectFailed", ex.Message));
@@ -299,6 +297,13 @@ public partial class GuestFilesPanel : UserControl
             or TimeoutException or FormatException or ProxmoxApiException
             or System.Net.Http.HttpRequestException or System.Net.WebSockets.WebSocketException
             or System.Text.Json.JsonException;
+    }
+
+    /// <summary>취소한 것은 실패가 아니다.</summary>
+    private void ShowFailure(Exception ex)
+    {
+        if (ex is OperationCanceledException or WriteCancelledException) _status.Show(Loc.T("GuestFiles_Cancelled"));
+        else _status.Show(Loc.T("GuestFiles_Error", ex.Message), StatusLevel.Error);
     }
 
     private void OnCancel()

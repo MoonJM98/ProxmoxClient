@@ -204,7 +204,7 @@ public sealed class AppSettingsPage : UserControl
     private void OnTabChanged(int index)
     {
         _footer.IsVisible = index != 2; // SFTP 탭은 편집기가 스스로 저장하고 닫는다
-        SetStatus(null);
+        _status.Text = string.Empty;
         if (index == 1 && _console is null) _ = LoadConsoleAsync();
     }
 
@@ -220,8 +220,8 @@ public sealed class AppSettingsPage : UserControl
             || seconds < AppSettings.MinRefreshIntervalSeconds || seconds > AppSettings.MaxRefreshIntervalSeconds)
         {
             _tabs.SelectedIndex = 0; // 잘못된 값이 있는 탭을 보여 준다
-            SetStatus(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,
-                AppSettings.MaxRefreshIntervalSeconds));
+            _status.Show(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,
+                AppSettings.MaxRefreshIntervalSeconds), StatusLevel.Error);
             return;
         }
 
@@ -253,7 +253,7 @@ public sealed class AppSettingsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
         }
         finally
         {
@@ -266,21 +266,8 @@ public sealed class AppSettingsPage : UserControl
         _ = AppServices.Navigator.PopAsync();
     }
 
-    private void SetStatus(string? text)
-    {
-        _status.Text = text ?? string.Empty;
-        _status.Foreground = text is null ? BrushOf("BrushDim") : BrushOf("BrushWarn");
-    }
-
     private static TextBlock Section(string key)
     {
         return new TextBlock { Text = Loc.T(key), Classes = { "FormSection" } };
-    }
-
-    private static IBrush? BrushOf(string key)
-    {
-        return Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out var value)
-            ? value as IBrush
-            : null;
     }
 }

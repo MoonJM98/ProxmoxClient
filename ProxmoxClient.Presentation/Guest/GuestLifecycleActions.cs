@@ -81,7 +81,7 @@ internal static class GuestLifecycleActions
             Run = async (_, _) =>
             {
                 // 실행 중인 게스트는 템플릿으로 바꿀 수 없다 — 서버 오류 대신 먼저 알려 준다
-                if (guest.IsPoweredOn) return UiText.T("GuestLife_StopFirst");
+                if (guest.IsPoweredOn) throw new InvalidOperationException(UiText.T("GuestLife_StopFirst"));
 
                 return await RunTaskAsync(api, api.Guests.ConvertToTemplateAsync(guest), "GuestLife_Templated");
             }
