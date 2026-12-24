@@ -35,6 +35,11 @@
 		SocketsHttpHandler·ClientWebSocket)가 직접 소켓을 열어 ATS 를 거치지 않는다. 자체 서명 인증서는 앱이 지문(TOFU)으로 확인한다.
 		권한 문구의 영어·한국어는 Resources/en.lproj · ko.lproj 의 InfoPlist.strings.
 	-->
+	<!-- 2단계 인증을 등록할 때 인증 앱을 연다 -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>otpauth</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ko</string>
 	<key>CFBundleLocalizations</key>

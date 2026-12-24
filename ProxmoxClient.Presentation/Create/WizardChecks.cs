@@ -1,11 +1,12 @@
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Guest.Tabs;
 
 namespace ProxmoxClient.Presentation.Create;
 
 /// <summary>두 마법사가 함께 쓰는 입력 검사 — 서버가 거절할 값을 미리 막는다. 문제가 있으면 문구, 없으면 null.</summary>
-internal static class WizardChecks
+internal static partial class WizardChecks
 {
     /// <summary>VM 이름·CT 호스트 이름(PVE dns-name) — 영숫자·하이픈을 점으로 이은 것. 비우면 서버가 정한다.</summary>
     public static string? Name(string name)
@@ -24,6 +25,18 @@ internal static class WizardChecks
     {
         return GuestTags.Split(text).FirstOrDefault(tag => !GuestTags.IsValid(tag)) is { } bad ? UiText.T("Guest2_TagInvalid", bad) : null;
     }
+
+    /// <summary>SSH 공개 키들(한 줄에 하나) — 서버는 까닭 없이 거절하므로 잘못 고른 개인 키와 다른 줄을 미리 알린다.</summary>
+    public static string? SshKeys(string text)
+    {
+        if (text.Contains("PRIVATE KEY")) return UiText.T("Gs_SshPrivateKey");
+        var bad = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(line => !PublicKey().IsMatch(line));
+        return bad is null ? null : UiText.T("Gs_SshBadLine", bad.Length > 40 ? bad[..40] + "…" : bad);
+    }
+
+    /// <summary>예: ssh-ed25519 AAAAC3… me@pc — 앞에 authorized_keys 의 옵션이 올 수 있다.</summary>
+    [GeneratedRegex(@"^(?!#)(.*\s)?(ssh|ecdsa|sk)-\S+\s+AAAA")]
+    private static partial Regex PublicKey();
 
     /// <summary>디스크 크기(GiB).</summary>
     public static string? Size(string text)

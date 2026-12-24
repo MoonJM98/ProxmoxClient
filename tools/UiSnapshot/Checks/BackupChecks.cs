@@ -743,17 +743,13 @@ public static class BackupChecks
     /// <summary>마법사로 VM 을 만들기 시작한다 — 서버가 작업을 시작할 때까지.</summary>
     private static async Task StartVmAsync(CheckContext c, int vmid)
     {
-        await c.Wait(FeatureRegistry.ClusterFeatures.First(f => f.Id == "create-vm").Run(c.Session));
-        c.WaitFor(() => FieldOrNull(c, "Wz_VmId") is not null);
-        c.Pump(500);
+        await GuestChecks.OpenWizardAsync(c, "create-vm");
         Type(c, Field(c, "Wz_VmId"), $"{vmid}");
         Type(c, Field(c, "Table_Name"), $"bg-{vmid}");
-        for (var i = 0; i < 10 && !Visible<Button>(c).Any(b => LabelOf(b) == L.T("Wizard_Finish")); i++)
-        {
-            Click(c, "Wizard_Next");
-            c.Pump(500);
-        }
-
+        GuestChecks.NextTo(c, "Wz_Os");
+        c.WaitFor(() => AllOf(c, "DeviceTable_Iso").Count > 0);
+        PickFrom(c, "DeviceTable_Iso", AllOf(c, "DeviceTable_Iso")[0]);
+        GuestChecks.NextTo(c, "Wz_Confirm");
         Click(c, "Wizard_Finish");
         Confirm(c);
         c.WaitFor(() => Leave(c) is not null);

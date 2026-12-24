@@ -82,6 +82,9 @@ public sealed record TableAction
 {
     public required string LabelKey { get; init; }
 
+    /// <summary>고른 행에 따라 달라지는 이름(null 이면 <see cref="LabelKey" />) — 미사용 디스크의 [편집]은 [붙이기]. WPF 는 보지 않는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string?>? LabelFor { get; init; }
+
     public required string IconKey { get; init; }
 
     /// <summary>

@@ -22,7 +22,8 @@ public sealed partial class HardwareView
             return
             [
                 Add("CtAdd_MountPoint", HardwareItem.MountPoint, _ => true, CtEditors.CreateMountPointAsync),
-                Add("CtAdd_Device", HardwareItem.Device, ctx => ctx.Count("dev") < MaxCtDevices,
+                Add(_api.IsRoot ? "CtAdd_Device" : "Gs_AddCtDeviceRoot", HardwareItem.Device,
+                    ctx => _api.IsRoot && ctx.Count("dev") < MaxCtDevices,
                     ctx => Task.FromResult(CtEditors.Device(ctx, null)), "dev0")
             ];
 

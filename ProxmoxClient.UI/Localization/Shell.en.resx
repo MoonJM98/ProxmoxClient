@@ -104,10 +104,10 @@
     <value>Menu</value>
   </data>
   <data name="Shell_TakeSnapshot" xml:space="preserve">
-    <value>Take snapshot…</value>
+    <value>Create snapshot…</value>
   </data>
   <data name="Shell_TakeSnapshotTitle" xml:space="preserve">
-    <value>Take snapshot — {0}</value>
+    <value>Create snapshot — {0}</value>
   </data>
   <data name="Shell_BackupNow" xml:space="preserve">
     <value>Back up now…</value>

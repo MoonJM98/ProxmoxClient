@@ -21,6 +21,8 @@ namespace ProxmoxClient.UI.Views.Create;
 /// </summary>
 internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showProblems, WizardView view)
 {
+    private Action? _edited;
+
     public WizardView Window { get; } = view;
 
     /// <summary>고급이라 그리지 않은 칸에 고칠 것이 있다.</summary>
@@ -46,6 +48,7 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
         if (EqualityComparer<T>.Default.Equals(get(), value)) return;
 
         set(value);
+        _edited?.Invoke();
         Window.OnEdited();
     }
 
@@ -101,13 +104,29 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
             get, set, null, check);
     }
 
-    public void Multiline(string labelKey, Func<string> get, Action<string> set, string? hint = null)
+    /// <summary>SSH 공개 키 — 한 줄에 하나씩 적거나 파일에서 불러온다.</summary>
+    public void SshKeys(string labelKey, Func<string> get, Action<string> set, string hint)
     {
-        Input(labelKey, new TextBox
-        {
-            AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap,
-            FontFamily = AppFonts.MonoText
-        }, get, set, hint, null);
+        Field(new FormField { Key = labelKey, LabelKey = labelKey, Kind = FormFieldKind.Multiline, Initial = get(), Hint = hint,
+            Trim = false, AppendsFile = true, Check = WizardChecks.SshKeys }, get, set);
+    }
+
+    /// <summary>입력 창에서 쓰는 칸을 그대로 둔다.</summary>
+    private void Field(FormField field, Func<string> get, Action<string> set)
+    {
+        var input = new FormInput(field, () => new Dictionary<string, string>()) { Margin = new Thickness(0, 0, 0, 10) };
+        if (input.Value != get()) set(input.Value); // 하나뿐이라 골라 둔 것
+        input.Changed += () => Set(get, set, input.Value);
+        if (showProblems && !input.Check()) field.Problem = input.Problem; // 고칠 때까지 남긴다
+        panel.Children.Add(input);
+    }
+
+    /// <summary>적는 동안 함께 바뀌는 한 줄 — 셈할 수 없으면 비운다.</summary>
+    public void Live(Func<string?> text)
+    {
+        var line = new TextBlock { Text = text(), Margin = new Thickness(0, 0, 0, 10) };
+        _edited += () => line.Text = text();
+        panel.Children.Add(line);
     }
 
     public void Check(string labelKey, Func<bool> get, Action<bool> set, string? hint = null, bool advanced = false,
@@ -162,13 +181,13 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
         if (showProblems) inputs[0].Problem = WizardChecks.Tags(get()); // 다시 그리면 적었던 태그도 고른 것으로 나온다
     }
 
-    /// <summary>ISO·CT 템플릿 고르기 — 없으면 이 자리에서 노드의 저장소로 받거나 올린다(저장소 화면과 같은 작업).</summary>
+    /// <summary>ISO·CT 템플릿 고르기 — 이름 일부로 찾는다. 없으면 이 자리에서 노드의 저장소로 받거나 올린다(저장소 화면과 같은 작업).</summary>
     public void File(string labelKey, Func<WizardData> current, string content, Func<string> get, Action<string> set)
     {
         var data = current();
         var files = data.Files(content);
-        Choice(labelKey, files, get, set, data.ContentPending ? Loc.T("StorageGraph_Loading")
-            : files.Count == 0 ? Loc.T(content == "iso" ? "Wz_NoIso" : "Wz_NoTemplate") : null);
+        Field(new FormField { Key = labelKey, LabelKey = labelKey, Kind = FormFieldKind.Choice, CanFind = true, Required = true, Initial = get(), Choices = files,
+            Hint = data.ContentPending ? Loc.T("StorageGraph_Loading") : files.Count == 0 ? Loc.T(content == "iso" ? "Wz_NoIso" : "Wz_NoTemplate") : null }, get, set);
 
         var menu = new MenuFlyout();
         foreach (var (storage, actions) in data.Downloads(content))

@@ -55,6 +55,7 @@ internal sealed class VmDraft
     public string StartupUp { get; set; } = string.Empty;
     public string StartupDown { get; set; } = string.Empty;
     public string Tags { get; set; } = string.Empty;
+    public bool AddToHa { get; set; }
 
     // OS
     public string CdMode { get; set; } = "iso";
@@ -197,6 +198,7 @@ internal sealed class VmDraft
         AddMemory(p);
         if (!NoNetwork) p["net0"] = NetValue();
         if (Start) p["start"] = "1";
+        if (AddToHa) p["ha-managed"] = "1";
         if (VirtioDrivers) p["boot"] = BootOrder();
         return p;
     }

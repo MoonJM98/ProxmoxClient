@@ -819,10 +819,6 @@
       <value>되돌린 뒤 시작</value>
       <comment>Views/Guest/Tabs/SnapshotsTab</comment>
     </data>
-    <data name="Snapshot_RamNeedsRunning" xml:space="preserve">
-      <value>VM 이 실행 중일 때만 메모리 상태를 저장할 수 있습니다.</value>
-      <comment>Views/Guest/Tabs/SnapshotsTab</comment>
-    </data>
     <data name="TerminalWindow_01" xml:space="preserve">
     <value>터미널</value>
         <comment>TerminalWindow.xaml · Title</comment>
@@ -4679,7 +4675,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestOptions</comment>
   </data>
   <data name="GuestOptions_Features" xml:space="preserve">
-    <value>기능(nesting=1,keyctl=1 …)</value>
+    <value>기능</value>
     <comment>GuestOptions</comment>
   </data>
   <data name="GuestOptions_Console" xml:space="preserve">
@@ -5990,13 +5986,13 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>새 폴더</value>
   </data>
   <data name="GuestFiles_Rename" xml:space="preserve">
-    <value>이름 바꾸기 (F2)</value>
+    <value>이름 바꾸기</value>
   </data>
   <data name="GuestFiles_Delete" xml:space="preserve">
-    <value>지우기 (Delete)</value>
+    <value>지우기</value>
   </data>
   <data name="GuestFiles_Up" xml:space="preserve">
-    <value>상위 폴더 (Backspace)</value>
+    <value>상위 폴더</value>
   </data>
   <data name="GuestFiles_Refresh" xml:space="preserve">
     <value>새로 고침</value>
@@ -6215,14 +6211,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="DcTfa_AddRecovery" xml:space="preserve">
     <value>복구 키 만들기</value>
-    <comment>TfaRegistration</comment>
-  </data>
-  <data name="DcTfa_SecretTitle" xml:space="preserve">
-    <value>인증 앱에 넣을 값</value>
-    <comment>TfaRegistration</comment>
-  </data>
-  <data name="DcTfa_VerifyTitle" xml:space="preserve">
-    <value>TOTP 확인: {0}</value>
     <comment>TfaRegistration</comment>
   </data>
   <data name="DcTfa_Code" xml:space="preserve">
@@ -6641,11 +6629,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
   <data name="Features_Keyctl" xml:space="preserve">
-    <value>keyctl</value>
+    <value>키 관리</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
   <data name="Features_Nesting" xml:space="preserve">
-    <value>중첩 (Nesting)</value>
+    <value>중첩</value>
     <comment>Views/Guest/Tabs/OptionEditors.cs</comment>
   </data>
   <data name="Features_Nfs" xml:space="preserve">
@@ -7293,7 +7281,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_AttachUnused" xml:space="preserve">
-    <value>미사용 디스크 연결 - {0}</value>
+    <value>미사용 디스크 붙이기 - {0}</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwEd_ImportImage" xml:space="preserve">
@@ -9442,12 +9430,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>YubiKey 를 터치해 나온 OTP 전체(44자 안팎)를 넣으세요.</value>
     <comment>Views/Datacenter/TfaRegistration</comment>
   </data>
-  <data name="DcTfa_ScanHint" xml:space="preserve">
-    <value>인증 앱(Google Authenticator 등)으로 이 QR 코드를 찍은 뒤, 창을 닫고 앱이 보여 주는 6자리 코드를 넣으세요.</value>
-    <comment>Views/Datacenter/TfaRegistration</comment>
-  </data>
   <data name="DcTfa_SecretManual" xml:space="preserve">
-    <value>QR 코드를 찍을 수 없으면 이 비밀 값을 직접 입력하세요</value>
+    <value>찍을 수 없으면 이 비밀 값을 앱에 넣으세요</value>
     <comment>Views/Datacenter/TfaRegistration</comment>
   </data>
   <data name="Common_Close" xml:space="preserve">

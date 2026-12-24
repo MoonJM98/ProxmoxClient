@@ -453,14 +453,9 @@ public static class SecurityChecks
         var me = Combo(c, "Table_UserId").SelectedItem as string;
         c.Check("2단계 인증을 등록할 사용자", "처음은 로그인한 나", $"{me} · 로그인 {c.Session.Api.AuthenticatedUser}", me == c.Session.Api.AuthenticatedUser);
 
-        Click(c, "Common_Ok");
-        c.WaitFor(() => HasText(c, "DcTfa_ScanHint"));
         Click(c, "Common_Copy");
         c.Pump(200);
-        c.Shot("totp-qr");
         var secret = await c.Window.Clipboard!.TryGetTextAsync() ?? "";
-        Click(c, "Common_Close");
-        c.WaitFor(() => FieldOrNull(c, "DcTfa_Code") is not null);
         c.Check("인증 앱 비밀 값", "눌러서 복사", $"{secret.Length}자", secret.Length == 32 && secret.All(char.IsAsciiLetterOrDigit));
         Dialogs.HandleBack();
         c.Pump(300);
@@ -570,7 +565,7 @@ public static class SecurityChecks
     }
 
     /// <summary>로그인할 때처럼 권한을 다시 읽는다.</summary>
-    private static async Task UsePermissionsAsync(CheckContext c)
+    internal static async Task UsePermissionsAsync(CheckContext c)
     {
         var read = c.Session.Api.GetPermissionsSummaryAsync();
         await c.Wait(read);

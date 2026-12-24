@@ -15,9 +15,6 @@ namespace ProxmoxClient.UI.Views.Datacenter;
 /// </summary>
 internal static class TfaRegistration
 {
-    /// <summary>웹 UI 와 같은 발급자 이름 — 인증 앱 목록에 이 이름으로 보인다.</summary>
-    private const string Issuer = "Proxmox Web UI";
-
     /// <summary>TOTP 비밀 값 길이(160비트, RFC 4226 권장).</summary>
     private const int SecretBytes = 20;
 
@@ -29,7 +26,8 @@ internal static class TfaRegistration
         [
             new TableAction
             {
-                LabelKey = "DcTfa_AddTotp", IconKey = "IconPlus", Run = (_, owner) => AddTotpAsync(api, owner)
+                LabelKey = "DcTfa_AddTotp", IconKey = "IconPlus",
+                Run = async (_, _) => await TotpSheet.ShowAsync(api, await UserFieldAsync(api)) ? Loc.T("DcTfa_Added") : null
             },
             new TableAction
             {
@@ -41,42 +39,6 @@ internal static class TfaRegistration
                 Run = (_, owner) => AddRecoveryAsync(api, owner)
             }
         ];
-    }
-
-    private static async Task<string?> AddTotpAsync(ProxmoxApiClient api, object? owner)
-    {
-        var target = await FormDialog.ShowAsync(Loc.T("DcTfa_AddTotp"),
-        [
-            await UserFieldAsync(api),
-            new FormField { Key = "description", LabelKey = "Table_Description", Initial = "TOTP" }
-        ]);
-        if (target is null) return null;
-
-        var userId = target["userid"];
-        var secret = NewSecret();
-        var uri = TotpUri(userId, secret);
-
-        // 인증 앱으로 찍을 QR 코드와 직접 입력용 비밀 값(웹 UI 와 같다) — 닫을 때까지 기다린다
-        await TotpQrWindow.ShowAsync(secret, uri);
-
-        return await SubmitAsync(owner, Loc.T("DcTfa_VerifyTitle", userId),
-        [
-            new FormField { Key = "value", LabelKey = "DcTfa_Code", Required = true, Number = new NumberRange(0, 999_999) },
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
-        ], async values =>
-        {
-            var form = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["type"] = "totp", ["totp"] = uri, ["value"] = values["value"],
-                ["description"] = target["description"]
-            };
-            if (values["password"].Length > 0) form["password"] = values["password"];
-            await api.Tfa.AddAsync(userId, form);
-            return string.Empty;
-        }, "DcTfa_Added", titleIsKey: false,
-            validate: values => values["value"].Length == 6 && values["value"].All(char.IsAsciiDigit)
-                ? null
-                : Loc.T("DcTfa_CodeInvalid"));
     }
 
     /// <summary>
@@ -137,11 +99,12 @@ internal static class TfaRegistration
     }
 
     /// <summary>인증 앱이 읽는 otpauth 주소 — 웹 UI 와 같은 형식(SHA1·6자리·30초).</summary>
-    internal static string TotpUri(string userId, string secret)
+    /// <param name="issuer">인증 앱 목록에 보일 서버 이름.</param>
+    internal static string TotpUri(string issuer, string userId, string secret)
     {
-        var label = Uri.EscapeDataString($"{Issuer}:{userId}");
+        var label = Uri.EscapeDataString($"{issuer}:{userId}");
         return $"otpauth://totp/{label}?secret={secret}&period=30&digits=6&algorithm=SHA1"
-               + $"&issuer={Uri.EscapeDataString(Issuer)}";
+               + $"&issuer={Uri.EscapeDataString(issuer)}";
     }
 
     internal static string NewSecret()

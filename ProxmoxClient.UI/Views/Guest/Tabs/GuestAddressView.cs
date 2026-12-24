@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -73,7 +72,7 @@ internal sealed class GuestAddressView : UserControl
 
     private IEnumerable<Control> Items(GuestNetwork network)
     {
-        foreach (var address in network.Addresses.Take(ShownAddresses)) yield return Address(address);
+        foreach (var address in network.Addresses.Take(ShownAddresses)) yield return CopyBox.Inline(address, this);
         if (network.Addresses.Count == 0) yield return Note(GuestNetworkView.Hint(network));
 
         if (network.Reason == NoAddressReason.AgentOff && _options is not null)
@@ -100,19 +99,6 @@ internal sealed class GuestAddressView : UserControl
         _shown = signature;
         _row.Children.Clear();
         _row.Children.AddRange(items);
-    }
-
-    private Control Address(string address)
-    {
-        var copy = ActionBar.IconButton(Loc.T("Common_Copy"), "IconCopy", this, iconOnly: true);
-        copy.Classes.Add("icon");
-        copy.Margin = new Thickness(0, -10); // 누르는 넓이는 두고 줄 높이만 글자에 맞춘다
-        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(address);
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children = { new TextBlock { Text = address, VerticalAlignment = VerticalAlignment.Center }, copy }
-        };
     }
 
     private static TextBlock Note(string text) =>

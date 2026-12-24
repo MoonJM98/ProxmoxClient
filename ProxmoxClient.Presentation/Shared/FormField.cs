@@ -50,6 +50,9 @@ public sealed class FormField
     /// </summary>
     public ChoiceSource? ChoicesFrom { get; init; }
 
+    /// <summary>Choice 칸의 선택지가 많아 이름 일부를 적어 찾는다(ISO·템플릿). WPF 는 늘 고르기만 한다.</summary>
+    public bool CanFind { get; init; }
+
     public bool Required { get; init; }
 
     /// <summary>처음 채워 둘 값. Bool 은 "1"/"0".</summary>
@@ -81,6 +84,9 @@ public sealed class FormField
 
     /// <summary>Multiline 칸에 "파일에서 불러오기" 버튼을 붙일지(인증서·키 입력용). 메모 같은 칸은 끈다.</summary>
     public bool CanLoadFile { get; init; } = true;
+
+    /// <summary>불러온 글을 적어 둔 글 뒤에 잇는다(여러 개를 적는 SSH 키). 아니면 바꾼다. WPF 는 늘 바꾼다.</summary>
+    public bool AppendsFile { get; init; }
 
     /// <summary>Multiline 칸에 보일 줄 수. WPF 는 늘 같은 높이다.</summary>
     public int Rows { get; init; } = 5;

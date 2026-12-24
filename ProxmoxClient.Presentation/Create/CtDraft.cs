@@ -31,6 +31,7 @@ internal sealed class CtDraft
     public string ConfirmPassword { get; set; } = string.Empty;
     public string SshKeys { get; set; } = string.Empty;
     public string Tags { get; set; } = string.Empty;
+    public bool AddToHa { get; set; }
 
     // 템플릿·디스크
     public string Template { get; set; } = string.Empty;
@@ -92,6 +93,7 @@ internal sealed class CtDraft
         Put("searchdomain", SearchDomain);
         Put("nameserver", string.Join(' ', WizardChecks.Items(Nameserver)));
         if (Start) p["start"] = "1";
+        if (AddToHa) p["ha-managed"] = "1";
         return p;
     }
 

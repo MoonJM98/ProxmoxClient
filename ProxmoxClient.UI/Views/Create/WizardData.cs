@@ -4,6 +4,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 
 namespace ProxmoxClient.UI.Views.Create;
@@ -100,11 +101,16 @@ internal sealed class WizardData(ServerSession session, string node)
         ContentLoaded?.Invoke();
     }
 
-    /// <summary>이 노드의 모든 저장소에 있는 ISO("iso")·CT 템플릿("vztmpl") — 볼륨 ID.</summary>
+    /// <summary>이 노드의 모든 저장소에 있는 ISO("iso")·CT 템플릿("vztmpl") — 볼륨 ID 와 크기.</summary>
     public IReadOnlyList<(string Value, string Label)> Files(string content)
     {
         return _files.TryGetValue(content, out var files) ? files.Items : [];
     }
+
+    public bool HasFile(string content, string volid) => Files(content).Any(file => file.Value == volid);
+
+    /// <summary>만들면서 HA 에 넣을 수 있는가.</summary>
+    public bool CanAddToHa => session.Permissions.CanSysConsole && session.Api.Guests.Feature(nameof(GuestsApi.CreateAsync), "ha-managed").IsAvailable;
 
     /// <summary>그 파일을 담는 저장소와, 저장소마다 받거나 올리는 작업. 권한이 없으면 비어 있다.</summary>
     public IEnumerable<(string Storage, IEnumerable<TableAction> Actions)> Downloads(string content)
@@ -162,7 +168,7 @@ internal sealed class WizardData(ServerSession session, string node)
         var storages = await TryAsync(() => StorageInfo.LoadAsync(session.Api, node, content, ct), []);
         var lists = await Task.WhenAll(storages.Select(storage =>
             TryAsync(() => session.Api.GetStorageContentAsync(node, storage.Id, content, ct), [])));
-        return new WizardFiles(content, storages, lists.SelectMany(files => files.Select(f => (f.Volid, f.Volid))).ToList());
+        return new WizardFiles(content, storages, PlaceChoices.OfFiles(lists.SelectMany(files => files)));
     }
 
     /// <summary>

@@ -35,6 +35,8 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _noTags = new() { Text = "-" };
     private readonly MarkdownView _notes = new();
     private readonly TextBlock _backup = ValueText();
+    private readonly TextBlock _created = ValueText();
+    private readonly ContentControl _uid = new();
     private readonly ProgressBar _cpuBar = Meter();
     private readonly ProgressBar _memBar = Meter();
     private readonly ProgressBar _diskBar = Meter();
@@ -117,6 +119,7 @@ public sealed class SummaryTab : UserControl
         Grid.SetColumn(label, 0);
         Grid.SetRow(value, row);
         Grid.SetColumn(value, 1);
+        label[!IsVisibleProperty] = value[!IsVisibleProperty];
         grid.Children.Add(label);
         grid.Children.Add(value);
     }
@@ -126,7 +129,7 @@ public sealed class SummaryTab : UserControl
         var info = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,Auto")
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto")
         };
         AddInfoRow(info, 0, "MainWindow_41", _node);
         AddInfoRow(info, 1, "MainWindow_47", _cores);
@@ -135,6 +138,9 @@ public sealed class SummaryTab : UserControl
         AddInfoRow(info, 4, "MainWindow_22", _pool);
         AddInfoRow(info, 5, "MainWindow_23", Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } }));
         AddInfoRow(info, 6, "Guest2_LastBackupLabel", _backup);
+        AddInfoRow(info, 7, "Gs_Created", _created);
+        AddInfoRow(info, 8, "Gs_Uid", _uid);
+        _created.IsVisible = _uid.IsVisible = false;
 
         var status = new StackPanel
         {
@@ -178,7 +184,7 @@ public sealed class SummaryTab : UserControl
             {
                 if (key == "tags") await GuestTags.LoadAsync(_api);
                 if (await _options.EditAsync(key) is { } result) AppServices.Dialogs.Toast(result);
-                await Task.WhenAll(RefreshAsync(now: true), LoadNotesAsync());
+                await Task.WhenAll(RefreshAsync(now: true), LoadConfigAsync());
                 return null;
             }
         }], this, _actionStatus);
@@ -253,7 +259,7 @@ public sealed class SummaryTab : UserControl
         _refresher.Start();
         _ = _refresher.RefreshNowAsync();
         _ = LoadBackupAsync();
-        _ = LoadNotesAsync();
+        _ = LoadConfigAsync();
     }
 
     /// <summary>화면을 벗어나면 주기 조회를 멈추고 진행 중인 요청을 취소한다.</summary>
@@ -285,13 +291,18 @@ public sealed class SummaryTab : UserControl
         Apply(); // 게스트에 묻지 못해도 목록의 새 값은 들어와 있다
     }
 
-    private async Task LoadNotesAsync()
+    private async Task LoadConfigAsync()
     {
         try
         {
             var config = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token);
             _notes.Text = config.Effective.GetValueOrDefault("description");
             _notes.Hint = Loc.T("Guest2_NoNotes");
+            var meta = GuestMeta.Of(config.Effective);
+            _created.Text = meta.Created;
+            _created.IsVisible = meta.Created.Length > 0;
+            _uid.Content = CopyBox.Inline(meta.Uid, this);
+            _uid.IsVisible = meta.Uid.Length > 0;
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {

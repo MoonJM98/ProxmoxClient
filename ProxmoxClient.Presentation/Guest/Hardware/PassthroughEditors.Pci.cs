@@ -52,8 +52,9 @@ internal static partial class PassthroughEditors
             Fields =
             [
                 new FormField { Key = "mode", LabelKey = "HwEd_PciMode", Kind = FormFieldKind.Choice,
-                    Initial = pci.Has("mapping") || key is null && mappings.Count > 0 ? "mapped" : "raw",
-                    Choices = [("mapped", "HwEd_PciMapped"), ("raw", "HwEd_PciRaw")] },
+                    Initial = pci.Has("mapping") || key is null && mappings.Count > 0 || !ctx.Api.IsRoot ? "mapped" : "raw",
+                    Choices = [("mapped", "HwEd_PciMapped"), .. ctx.Api.IsRoot ? [("raw", "HwEd_PciRaw")] : Array.Empty<(string, string)>()],
+                    Hint = RootOnlyHint(ctx) },
                 MappingField("mapping", "HwEd_MappedDevice", mappings, pci.Get("mapping"), Mode("mapped")),
                 new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("raw"),
                     Choices = [.. devices, .. hostChoice.Length > 0 && devices.All(d => d.Item1 != hostChoice)

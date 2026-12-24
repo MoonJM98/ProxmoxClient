@@ -44,7 +44,7 @@ public static class GuestOptions
         new() { Key = "arch", LabelKey = "GuestOptions_Arch", CtOnly = true, ReadOnly = true,
             EmptyLabelKey = "Common_Unknown" },
         new() { Key = "boot", LabelKey = "GuestSettingsWindow_09", Kind = OptionKind.BootOrder, VmOnly = true,
-            EmptyLabelKey = "GuestOptions_NotSet", PendingKeys = ["boot", "bootdisk"] },
+            EmptyLabelKey = "Gs_NoBootDevice", PendingKeys = ["boot", "bootdisk"] },
 
         // ---- VM 전용(웹 UI 옵션 화면 순서)
         DefaultOn("tablet", "GuestOptions_Tablet", vmOnly: true),

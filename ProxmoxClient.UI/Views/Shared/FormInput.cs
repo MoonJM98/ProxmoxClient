@@ -7,6 +7,7 @@ using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -44,6 +45,7 @@ internal sealed class FormInput : StackPanel
             FormFieldKind.Section => AddSection(),
             FormFieldKind.Notice => AddNotice(),
             FormFieldKind.Bool => AddBool(),
+            FormFieldKind.Choice when field.CanFind => AddSuggest(),
             FormFieldKind.Choice => AddChoice(),
             FormFieldKind.MultiChoice => AddMultiChoice(),
             FormFieldKind.Multiline => AddMultiline(),
@@ -137,7 +139,9 @@ internal sealed class FormInput : StackPanel
 
     private string? FormatProblem()
     {
-        return Value.Length == 0 ? null : Field.Number?.Problem(Value) ?? Field.Check?.Invoke(Value);
+        return Value.Length == 0 ? null
+            : Field.CanFind && Field.Choices!.All(c => c.Value != Value) ? L.T("Gs_PickFromList")
+            : Field.Number?.Problem(Value) ?? Field.Check?.Invoke(Value);
     }
 
     public void FocusEditor()
@@ -423,6 +427,12 @@ internal sealed class FormInput : StackPanel
         SuggestBox box = null!;
         box = new SuggestBox(Field.Suggest is null ? null : () => FindAsync(box)) { Text = Field.Initial };
         box.Fill(Field.Choices ?? []);
+        if (Field.CanFind)
+        {
+            box.Placeholder = L.T(Field.Choices!.Count == 0 ? "FormDialog_NoChoices" : "Gs_FindOrPick");
+            if (Field is { Initial: "", Required: true, Choices: [var only] }) box.Text = only.Value; // 하나뿐이면 고른 것과 같다
+        }
+
         box.TextChanged += OnChanged;
         _write = value => box.Text = value;
         AddLabeled(box);
@@ -460,19 +470,21 @@ internal sealed class FormInput : StackPanel
         try
         {
             await using var stream = await files[0].OpenReadAsync();
-            if (stream.CanSeek && stream.Length > MaxLoadBytes)
-            {
-                Problem = L.T("FormDialog_FileTooLarge");
-                return;
-            }
-
-            using var reader = new StreamReader(stream);
-            box.Text = await reader.ReadToEndAsync();
+            if (stream.CanSeek && stream.Length > MaxLoadBytes) Problem = L.T("FormDialog_FileTooLarge");
+            else Load(box, await new StreamReader(stream).ReadToEndAsync());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Problem = L.T("FormDialog_FileReadFailed", ex.Message);
         }
+
+        if (Problem is not null) Dispatcher.UIThread.Post(_problem.BringIntoView, DispatcherPriority.Loaded); // 화면 아래에 가려져 있을 수 있다
+    }
+
+    private void Load(TextBox box, string text)
+    {
+        Problem = Field.Check?.Invoke(text); // 잘못 고른 파일(개인 키 등)이면 적어 둔 글을 그대로 둔다
+        if (Problem is null) box.Text = Field.AppendsFile && box.Text is { Length: > 0 } before ? $"{before.TrimEnd()}\n{text}" : text;
     }
 
     private void AddLabeled(Control editor)

@@ -468,15 +468,10 @@ public static class GuestChecks
         c.Check("되돌리기(RAM 포함)", "한 번만 묻고 지금 위치가 바뀜", Text(Requests(c).Single()),
             Requests(c).Single()["path"].EndsWith("/snapshot/weekly-2026-10/rollback") && Tree(c)[0].Contains('←'));
 
-        if (!c.Desktop)
-        {
-            Click(c, "SnapshotDialog_06");
-            c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
-            c.Shot("snapshots-new");
-        }
-
-        Click(c, c.Desktop ? "SnapshotDialog_08" : "Common_Ok");
-        if (c.Desktop) Confirm(c); // 휴대폰은 이름을 적은 창이 확인을 대신한다
+        Click(c, "SnapshotDialog_08");
+        c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        c.Shot("snapshots-new");
+        Click(c, "Common_Ok"); // 이름을 적은 창이 확인을 대신한다
         c.WaitFor(() => Tree(c).Count == 3, 15000);
         c.Shot("snapshots-branch");
         c.Check("새 스냅숏", "이름이 미리 채워지고 되돌린 자리에서 갈라짐", string.Join(" | ", Tree(c)),
@@ -667,7 +662,7 @@ public static class GuestChecks
         c.Pump(800);
     }
 
-    private static void Act(CheckContext c, string labelKey)
+    internal static void Act(CheckContext c, string labelKey)
     {
         if (c.Desktop) ClickMenu(c, "GuestLife_MoreMenu", labelKey);
         else Click(c, labelKey);
@@ -881,10 +876,10 @@ public static class GuestChecks
         Click(c, "Common_Ok");
         Confirm(c);
         c.Shot("wizard-downloading");
-        c.WaitFor(() => Selected(c, "DeviceTable_Iso").EndsWith("alpine.iso"), 15000);
+        c.WaitFor(() => Field(c, "DeviceTable_Iso").Text?.EndsWith("alpine.iso") == true, 15000);
         c.Shot("wizard-downloaded");
-        c.Check("ISO 받기", "받은 파일을 고른 채 이어서 입력", $"{Text(Requests(c).Single())} → {Selected(c, "DeviceTable_Iso")}",
-            Requests(c).Single()["content"] == "iso" && Selected(c, "DeviceTable_Iso") == "local:iso/alpine.iso");
+        c.Check("ISO 받기", "받은 파일을 고른 채 이어서 입력", $"{Text(Requests(c).Single())} → {Field(c, "DeviceTable_Iso").Text}",
+            Requests(c).Single()["content"] == "iso" && Field(c, "DeviceTable_Iso").Text == "local:iso/alpine.iso");
 
         NextTo(c, "Wz_Disks");
         c.Check("저장소 선택지", "남은 공간을 보임", Combo(c, "Table_Storage").SelectedItem is ComboBoxItem { Content: string label } ? label : "",
@@ -936,13 +931,13 @@ public static class GuestChecks
         ClearRequests(c);
         ClickMenu(c, "Guest2_GetFile", "StorageTemplates_Button");
         c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
-        Combo(c, "StorageTemplates_Template").SelectedIndex = 0;
+        PickFrom(c, "StorageTemplates_Template", "debian-12-standard_12.7-1_amd64.tar.zst", typed: "bookworm"); // 설명으로도 찾는다
         Click(c, "Common_Ok");
         Confirm(c);
-        c.WaitFor(() => Selected(c, "Wz_Template").Length > 0, 15000);
+        c.WaitFor(() => Field(c, "Wz_Template").Text is { Length: > 0 }, 15000);
         c.Shot("wizard-template");
-        c.Check("공식 템플릿 받기", "받은 템플릿을 고름", $"{Text(Requests(c).Single())} → {Selected(c, "Wz_Template")}",
-            Selected(c, "Wz_Template").Contains(Requests(c).Single()["template"]));
+        c.Check("공식 템플릿 받기", "받은 템플릿을 고름", $"{Text(Requests(c).Single())} → {Field(c, "Wz_Template").Text}",
+            Requests(c).Single()["template"].StartsWith("debian-12") && Field(c, "Wz_Template").Text!.Contains(Requests(c).Single()["template"]));
 
         NextTo(c, "Wz_Network");
         c.Check("CT 의 IPv4 기본값", "DHCP(빈 고정 주소로 주소 없는 CT 를 만들지 않게)", Selected(c, "Wz_IpMode"), Selected(c, "Wz_IpMode") == "dhcp");
@@ -985,7 +980,7 @@ public static class GuestChecks
         c.Fake("guest_no_files=0");
     }
 
-    private static async Task OpenWizardAsync(CheckContext c, string id)
+    internal static async Task OpenWizardAsync(CheckContext c, string id)
     {
         await c.Wait(FeatureRegistry.ClusterFeatures.First(f => f.Id == id).Run(c.Session));
         c.WaitFor(() => Visible<TextBox>(c).Any());
@@ -993,7 +988,7 @@ public static class GuestChecks
     }
 
     /// <summary>[다음]을 눌러 그 단계까지 간다.</summary>
-    private static void NextTo(CheckContext c, string stepKey)
+    internal static void NextTo(CheckContext c, string stepKey)
     {
         for (var i = 0; i < 8 && Step(c) != L.T(stepKey); i++)
         {
@@ -1005,12 +1000,12 @@ public static class GuestChecks
         if (Step(c) != L.T(stepKey)) throw new InvalidOperationException($"'{Step(c)}' 단계에서 막힘: {Problems(c)}");
     }
 
-    private static string Step(CheckContext c) => StepOrNull(c) ?? throw new InvalidOperationException("마법사 화면이 아닙니다");
+    internal static string Step(CheckContext c) => StepOrNull(c) ?? throw new InvalidOperationException("마법사 화면이 아닙니다");
 
     private static string? StepOrNull(CheckContext c) => TextBlocks(c).FirstOrDefault(t => t.Classes.Contains("headline"))?.Text;
 
     /// <summary>칸 아래와 상태 줄에 붉은 글씨로 보이는 문제들.</summary>
-    private static string Problems(CheckContext c) => string.Join(" / ", SheetErrors(c).Distinct());
+    internal static string Problems(CheckContext c) => string.Join(" / ", SheetErrors(c).Distinct());
 
     private static string Selected(CheckContext c, string labelKey) => (Combo(c, labelKey).SelectedItem as ComboBoxItem)?.Tag as string ?? "";
 

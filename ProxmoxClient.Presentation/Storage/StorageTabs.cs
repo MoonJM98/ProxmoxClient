@@ -199,7 +199,7 @@ public static class StorageTabs
         [
             new FormField
             {
-                Key = "template", LabelKey = "StorageTemplates_Template", Kind = FormFieldKind.Choice,
+                Key = "template", LabelKey = "StorageTemplates_Template", Kind = FormFieldKind.Choice, CanFind = true,
                 Choices = templates, Required = true
             }
         ], values => api.Storage.DownloadTemplateAsync(node, storage, values["template"]), "StorageTemplates_Done");

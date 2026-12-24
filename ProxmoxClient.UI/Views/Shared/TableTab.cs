@@ -220,6 +220,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private static bool Applies(TableAction action, TableRow row) => action.AppliesTo?.Invoke(row.Source) ?? true;
 
+    /// <summary>그 행에 맞는 작업 이름.</summary>
+    private static string LabelOf(TableAction action, TableRow? row) =>
+        L.T((row is null ? null : action.LabelFor?.Invoke(row.Source)) ?? action.LabelKey);
+
     /// <summary>고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
     private string? WhyBlocked(TableAction action) =>
         action.BlockedKey is { } key && Selected is { } row && !Applies(action, row) ? L.T(key) : null;
@@ -407,6 +411,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             foreach (var item in menu.Items.OfType<MenuItem>())
             {
                 var action = (TableAction)item.Tag!;
+                item.Header = LabelOf(action, Selected);
                 item.IsEnabled = CanRun(action);
                 ToolTip.SetTip(item, WhyBlocked(action));
             }
@@ -424,7 +429,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             if (menu.Items.Count > 0 && group.Key) menu.Items.Add(new Separator());
             foreach (var action in group)
             {
-                var item = new MenuItem { Header = L.T(action.LabelKey), Icon = MenuIcon(action.IconKey), Tag = action };
+                var item = new MenuItem { Header = LabelOf(action, Selected), Icon = MenuIcon(action.IconKey), Tag = action };
                 if (action.IsDanger) item.Classes.Add("danger");
                 ToolTip.SetShowOnDisabled(item, true);
                 item.Click += async (_, _) => await RunActionAsync(action, Selected);
@@ -446,7 +451,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         foreach (var (button, actions) in _actions)
         {
             button.IsEnabled = !_running && actions.Any(CanRun);
-            if (actions is [var action]) ToolTip.SetTip(button, WhyBlocked(action) ?? L.T(action.LabelKey));
+            if (actions is not [var action]) continue;
+
+            var label = LabelOf(action, Selected);
+            if (!action.IconOnly) CompactButton.SetLabel(button, label);
+            ToolTip.SetTip(button, WhyBlocked(action) ?? label);
         }
     }
 

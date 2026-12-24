@@ -59,6 +59,7 @@ public sealed class OptionEditDialog : FormSheet
                 _boot = new OrderPicker(BootOrder.Parse(currentValue, config).Select(d => (d.Name, d.Name, d.Description, d.Enabled)));
                 Body.Add(_boot);
                 ShowHint(Loc.T("BootOrder_Hint"));
+                WarnNoBootDevice(_boot);
                 break;
 
             default:
@@ -68,7 +69,6 @@ public sealed class OptionEditDialog : FormSheet
                 break;
         }
 
-        // 부팅 순서는 비울 수 없다
         if (_boot is null && option.EmptyLabelKey is { } hintKey) ShowHint(Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)));
     }
 
@@ -99,6 +99,15 @@ public sealed class OptionEditDialog : FormSheet
         ComboChoices.Fill(combo, choices);
         AddLabeled(label, combo);
         return combo;
+    }
+
+    private void WarnNoBootDevice(OrderPicker boot)
+    {
+        var warning = new NoticeBar();
+        Body.Add(warning);
+        void Show() => warning.Text = boot.Picked.Any() ? null : Loc.T("Gs_NoBootDeviceWarning");
+        boot.Changed += Show;
+        Show();
     }
 
     private void ShowHint(string text)
@@ -142,11 +151,8 @@ public sealed class OptionEditDialog : FormSheet
 
     protected override bool Check()
     {
-        if (_option.Number?.Problem(Value()) is { } problem) Error.Text = problem;
-        else if (_boot is not null && !_boot.Picked.Any()) Error.Text = Loc.T("BootOrder_NeedOne");
-        else return true;
-
-        return false;
+        Error.Text = _option.Number?.Problem(Value());
+        return Error.Text is null;
     }
 
     protected override async Task SendAsync()

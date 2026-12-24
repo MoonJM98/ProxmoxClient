@@ -12,8 +12,11 @@ public sealed record BootDevice(string Name, string Description, bool Enabled);
 /// </summary>
 internal static partial class BootOrder
 {
-    /// <summary>boot 가 비었을 때 서버가 쓰는 옛 형식 기본값(디스크 → CD → 네트워크).</summary>
+    /// <summary>boot 가 없을 때 서버가 쓰는 옛 형식 기본값(디스크 → CD → 네트워크).</summary>
     private const string LegacyDefault = "cdn";
+
+    /// <summary>부팅 장치 없음 — 서버는 "order=" 를 거절하고, 키를 지우면 위의 기본값으로 돌아간다.</summary>
+    private const string None = " ";
 
     [GeneratedRegex(@"^(ide|sata|scsi|virtio)\d+$")]
     private static partial Regex DiskKey();
@@ -54,7 +57,8 @@ internal static partial class BootOrder
     /// <summary>서버에 보낼 값 — 켜진 장치만 순서대로.</summary>
     public static string Format(IEnumerable<BootDevice> devices)
     {
-        return "order=" + string.Join(';', devices.Where(d => d.Enabled).Select(d => d.Name));
+        var names = string.Join(';', devices.Where(d => d.Enabled).Select(d => d.Name));
+        return names.Length > 0 ? "order=" + names : None;
     }
 
     /// <summary>목록에 보일 문구 — 예: "scsi0, ide2, net0".</summary>
@@ -66,7 +70,7 @@ internal static partial class BootOrder
     /// <summary>부팅에 쓰는 장치를 순서대로. 설정에 없는 장치(지운 디스크 등)도 서버 값 그대로 남긴다.</summary>
     private static IReadOnlyList<string> EnabledDevices(string? boot, IReadOnlyDictionary<string, string> config)
     {
-        var value = PropertyString.Parse(string.IsNullOrWhiteSpace(boot) ? LegacyDefault : boot, "legacy");
+        var value = PropertyString.Parse(string.IsNullOrEmpty(boot) ? LegacyDefault : boot, "legacy");
         if (value["order"] is { } order)
             return order.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct().ToList();

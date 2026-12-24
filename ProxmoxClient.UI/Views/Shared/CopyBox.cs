@@ -9,6 +9,20 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>고칠 수 없는 값과 [복사].</summary>
 internal static class CopyBox
 {
+    /// <summary>한 줄짜리 값과 작은 [복사] 단추.</summary>
+    public static Control Inline(string value, Control owner)
+    {
+        var copy = ActionBar.IconButton(L.T("Common_Copy"), "IconCopy", owner, iconOnly: true);
+        copy.Classes.Add("icon");
+        copy.Margin = new Thickness(0, -10); // 누르는 넓이는 두고 줄 높이만 글자에 맞춘다
+        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(value);
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children = { new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center }, copy }
+        };
+    }
+
     /// <param name="copied">복사한 뒤 할 일.</param>
     public static Control Create(string labelKey, string value, Action? copied = null)
     {

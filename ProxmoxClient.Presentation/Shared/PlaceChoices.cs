@@ -3,7 +3,7 @@ using ProxmoxClient.Presentation.Guest.Hardware;
 
 namespace ProxmoxClient.Presentation.Shared;
 
-/// <summary>저장소·노드를 고르는 칸의 목록 — 고르기 전에 남은 공간과 사용률을 알 수 있게 이름 옆에 적는다.</summary>
+/// <summary>저장소·노드·파일을 고르는 칸의 목록 — 고르기 전에 남은 공간과 사용률을 알 수 있게 이름 옆에 적는다.</summary>
 internal static class PlaceChoices
 {
     /// <summary>예: local-lvm (lvmthin) · 여유 120 GiB</summary>
@@ -30,6 +30,12 @@ internal static class PlaceChoices
     public static string WithFree(string name, long freeBytes)
     {
         return freeBytes > 0 ? UiText.T("Guest2_StorageFree", name, TableFormats.BytesText(freeBytes)) : name;
+    }
+
+    /// <summary>저장소의 파일(ISO·CT 템플릿) — 예: local:iso/alpine.iso · 207 MiB</summary>
+    public static IReadOnlyList<(string Value, string Label)> OfFiles(IEnumerable<PveContentFile> files)
+    {
+        return files.Select(f => (f.Volid, $"{f.Volid} · {TableFormats.BytesText(f.SizeBytes)}")).ToList();
     }
 
     /// <summary>켜진 노드만 — 예: pve2 · 메모리 63% · CPU 12%. 볼 권한이 없으면 이름만.</summary>

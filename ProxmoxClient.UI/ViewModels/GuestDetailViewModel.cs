@@ -552,8 +552,11 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             var config = await Session.Api.GetGuestConfigAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
             ShowNote(config.GetValueOrDefault("description", string.Empty).Trim());
             Config.Clear();
+            var meta = GuestMeta.Of(config);
+            if (meta.Created.Length > 0) Config.Add(new ConfigEntry(L.T("Gs_Created"), meta.Created));
+            if (meta.Uid.Length > 0) Config.Add(new ConfigEntry(L.T("Gs_Uid"), meta.Uid));
             foreach (var (key, value) in config
-                         .Where(pair => pair.Key is not ("digest" or "description"))
+                         .Where(pair => pair.Key is not ("digest" or "description" or "meta"))
                          .OrderBy(pair => ConfigOrder(pair.Key))
                          .ThenBy(pair => pair.Key, StringComparer.Ordinal))
                 Config.Add(new ConfigEntry(key, key == "sshkeys" ? Uri.UnescapeDataString(value) : value)); // PVE 는 sshkeys 만 URL 인코딩해 준다

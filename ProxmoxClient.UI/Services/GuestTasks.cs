@@ -69,7 +69,7 @@ public static class GuestTasks
     {
         var running = GuestPower.ActionOf(guest.RunningTask?.Type);
         return RunAsync(session, guest, TaskType(guest, action), GuestPowerRules.Label(action),
-            () => GuestPower.ConfirmAsync(guest, action, running), () => GuestPower.RequestAsync(session.Api, guest, action),
+            () => GuestPower.ConfirmAsync(session, guest, action, running), () => GuestPower.RequestAsync(session.Api, guest, action),
             action == GuestPowerAction.Stop);
     }
 

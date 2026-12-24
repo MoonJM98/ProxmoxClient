@@ -24,8 +24,8 @@ internal static partial class OptionEditors
                 var mounts = MountTypes(p);
                 var unprivileged = config.GetValueOrDefault("unprivileged") == "1";
                 var fields = new List<FormField>();
-                if (unprivileged) fields.Add(Check("keyctl", "Features_Keyctl", p.IsOn("keyctl")));
-                fields.Add(Check("nesting", "Features_Nesting", p.IsOn("nesting")));
+                if (unprivileged) fields.Add(Check("keyctl", "Features_Keyctl", p.IsOn("keyctl"), UiText.T("Gs_KeyctlHint")));
+                fields.Add(Check("nesting", "Features_Nesting", p.IsOn("nesting"), UiText.T("Gs_NestingHint")));
                 if (!unprivileged)
                 {
                     fields.Add(Check("nfs", "Features_Nfs", mounts.Contains("nfs")));
@@ -37,8 +37,30 @@ internal static partial class OptionEditors
                 return fields;
             },
             Build = (values, raw) => One(key, FormatFeatures(raw, values)),
-            Display = raw => raw
+            Display = FeatureNames
         };
+    }
+
+    /// <summary>켠 기능의 이름 — 창에 없는 것은 서버 값 그대로.</summary>
+    internal static string FeatureNames(string raw)
+    {
+        var features = PropertyString.Parse(raw);
+        var names = features.Items.Where(item => item.Key != "mount" && item.Value != "0")
+            .Select(item => item.Key switch
+            {
+                "nesting" => UiText.T("Features_Nesting"),
+                "keyctl" => UiText.T("Features_Keyctl"),
+                "fuse" => UiText.T("Features_Fuse"),
+                "mknod" => UiText.T("Features_Mknod"),
+                _ => $"{item.Key}={item.Value}"
+            })
+            .Concat(MountTypes(features).Select(type => type switch
+            {
+                "nfs" => UiText.T("Features_Nfs"),
+                "cifs" => UiText.T("Features_Cifs"),
+                _ => $"mount={type}"
+            }));
+        return string.Join(", ", names) is { Length: > 0 } on ? on : UiText.T("Common_None");
     }
 
     private static FormField Check(string key, string labelKey, bool on, string? hint = null)

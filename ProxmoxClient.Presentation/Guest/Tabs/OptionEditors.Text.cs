@@ -121,7 +121,7 @@ internal static partial class OptionEditors
             Fields = (raw, _) =>
             [
                 new FormField { Key = "keys", LabelKey = "CloudInit_SshKeys", Kind = FormFieldKind.Multiline,
-                    Initial = DecodeSshKeys(raw), Trim = false }
+                    Initial = DecodeSshKeys(raw), Trim = false, AppendsFile = true, Check = WizardChecks.SshKeys }
             ],
             Build = (values, _) => One(key, values.TryGetValue("keys", out var text) && text.Trim().Length > 0
                 ? EncodeUriComponent(text.Replace("\r\n", "\n"))

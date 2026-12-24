@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Gs_NoBootDevice" xml:space="preserve">
+    <value>No boot device</value>
+  </data>
+  <data name="Gs_NoBootDeviceWarning" xml:space="preserve">
+    <value>No device is checked. If you save this, the VM starts without booting an operating system.</value>
+  </data>
+  <data name="Gs_RebootApplies" xml:space="preserve">
+    <value>Rebooting also applies the pending changes: {0}</value>
+  </data>
+  <data name="Gs_Created" xml:space="preserve">
+    <value>Created</value>
+  </data>
+  <data name="Gs_Uid" xml:space="preserve">
+    <value>Unique ID</value>
+  </data>
+  <data name="Gs_TotpHint" xml:space="preserve">
+    <value>Scan the QR code with an authenticator app (e.g. Google Authenticator), then enter the 6-digit code it shows below.</value>
+  </data>
+  <data name="Gs_TotpHint_Mobile" xml:space="preserve">
+    <value>Add it to the authenticator app on this phone, then enter the 6-digit code it shows below.</value>
+  </data>
+  <data name="Gs_TotpOpenApp" xml:space="preserve">
+    <value>Open in authenticator app</value>
+  </data>
+  <data name="Gs_TotpNoApp" xml:space="preserve">
+    <value>No authenticator app could be opened. Copy the secret and enter it in the app yourself.</value>
+  </data>
+  <data name="Gs_TotpOtherDevice" xml:space="preserve">
+    <value>Scan with another device (QR code)</value>
+  </data>
+  <data name="Gs_TotpRegister" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="DcTfa_SecretManual_Mobile" xml:space="preserve">
+    <value>If the app does not open, enter this secret yourself</value>
+  </data>
+  <data name="Gs_TotpNewCode" xml:space="preserve">
+    <value>Enter the new code shown in the app. If it keeps failing, check that the clocks of the device and the server match.</value>
+  </data>
+  <data name="Gs_FindOrPick" xml:space="preserve">
+    <value>Type to search or choose from the list</value>
+  </data>
+  <data name="Gs_PickFromList" xml:space="preserve">
+    <value>Choose one from the list.</value>
+  </data>
+  <data name="Gs_SshPrivateKey" xml:space="preserve">
+    <value>This is a private key. Use the public key instead (the file ending in .pub).</value>
+  </data>
+  <data name="Gs_SshBadLine" xml:space="preserve">
+    <value>This line is not an SSH public key: {0}</value>
+  </data>
+  <data name="Gs_Attach" xml:space="preserve">
+    <value>Attach</value>
+  </data>
+  <data name="Gs_RootOnly" xml:space="preserve">
+    <value>Only root@pam can change this</value>
+  </data>
+  <data name="Gs_AddCtDeviceRoot" xml:space="preserve">
+    <value>Device Passthrough (root@pam only)</value>
+  </data>
+  <data name="Gs_RawDeviceRoot" xml:space="preserve">
+    <value>Only root@pam can pick a device directly. Choose a device registered under Datacenter → Resource Mappings.</value>
+  </data>
+  <data name="Gs_NestingHint" xml:space="preserve">
+    <value>Turn on to run Docker or other containers inside this CT, and for recent systemd distributions.</value>
+  </data>
+  <data name="Gs_KeyctlHint" xml:space="preserve">
+    <value>Turn on to run Docker inside an unprivileged CT.</value>
+  </data>
+  <data name="Gs_ManageHa" xml:space="preserve">
+    <value>Manage HA</value>
+  </data>
+  <data name="Gs_HaAdd" xml:space="preserve">
+    <value>Add to HA: {0}</value>
+  </data>
+  <data name="Gs_HaEdit" xml:space="preserve">
+    <value>HA settings: {0}</value>
+  </data>
+</root>

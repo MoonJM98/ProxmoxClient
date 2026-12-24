@@ -77,7 +77,7 @@ public static class GuestPower
     }
 
     /// <param name="running">이 게스트에서 도는 전원 작업 — 강제 정지가 중단시킨다고 알린다.</param>
-    public static Task<bool> ConfirmAsync(PveResource guest, GuestPowerAction action, GuestPowerAction running = GuestPowerAction.None)
+    public static Task<bool> ConfirmAsync(ServerSession session, PveResource guest, GuestPowerAction action, GuestPowerAction running)
     {
         var label = Label(guest, action);
         var text = L.T(action == GuestPowerAction.Start && guest.IsHibernated ? "Shell_ContinueConfirm" : $"Power_{action}Confirm",
@@ -86,7 +86,23 @@ public static class GuestPower
             text += "\n\n" + L.T("Power_StopAborts", GuestPowerRules.Label(running));
         else if (guest is { Lock: not null, IsHibernated: false }) // 목록은 몇 초 늦다 — 막지 않고 알리기만 한다
             text += "\n\n" + L.T("Shell_LockedHint", StatusNames.Guest(guest.Status, guest.Lock));
-        return AppServices.Dialogs.ConfirmAsync(label, text, label, IsForced(action));
+        return AppServices.Dialogs.ConfirmAsync(label, text, label, IsForced(action),
+            more: action == GuestPowerAction.Reboot ? AppliedByRebootAsync(session.Api, guest) : null);
+    }
+
+    /// <summary>재부팅하면 적용될 변경. 없거나 읽지 못하면 null — 재부팅을 막지 않는다.</summary>
+    private static async Task<string?> AppliedByRebootAsync(ProxmoxApiClient api, PveResource guest)
+    {
+        try
+        {
+            var changes = PendingChanges.Names(await api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId), guest.Kind);
+            return changes.Count == 0 ? null : L.T("Gs_RebootApplies", string.Join(", ", changes));
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[전원] {guest.VmId} 대기 중 변경 조회 실패: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>전원 요청을 보낸다(확인을 받은 뒤에만). 돌려주는 값은 작업 번호.</summary>
@@ -110,7 +126,7 @@ public static class GuestPower
     /// <summary>한 번 묻고 보낸다. 보내지 못하면 까닭을 창으로 알린다. 보냈으면 true.</summary>
     public static async Task<bool> RunAsync(ServerSession session, PveResource guest, GuestPowerAction action)
     {
-        if (!await ConfirmAsync(guest, action, ActionOf(session.Tasks.RunningFor(guest.VmId)?.Type))) return false;
+        if (!await ConfirmAsync(session, guest, action, ActionOf(session.Tasks.RunningFor(guest.VmId)?.Type))) return false;
 
         try
         {

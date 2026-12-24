@@ -3,6 +3,7 @@ using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -199,6 +200,49 @@ internal static class HaActions
         ];
     }
 
+    /// <summary>게스트 화면의 [HA 관리] — HA 에 없으면 넣는 창, 있으면 설정을 고치거나 빼는 창.</summary>
+    public static TableAction ForGuest(ProxmoxApiClient api, PveResource guest)
+    {
+        return new TableAction
+        {
+            LabelKey = "Gs_ManageHa", IconKey = "IconRotate", Run = (_, owner) => ManageAsync(api, guest, owner)
+        };
+    }
+
+    private static async Task<string?> ManageAsync(ProxmoxApiClient api, PveResource guest, object? owner)
+    {
+        var sid = $"{(guest.Kind == ResourceKind.Lxc ? "ct" : "vm")}:{guest.VmId}";
+        var name = $"{guest.VmId} {guest.Name}";
+        var rules = api.Ha.UsesRules == true;
+        var row = (await api.Ha.ListResourcesAsync()).FirstOrDefault(r => Value(r, "sid") == sid);
+        if (row is null)
+        {
+            // 넣었다고 꺼 둔 게스트가 켜지지는 않게 — 방금 켠 것은 목록이 늦어 다시 묻는다
+            var isOff = guest.Status == "stopped" && await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId) == "stopped";
+            return await SubmitAsync(owner, UiText.T("Gs_HaAdd", name),
+                [.. await FewVotesAsync(api), .. await SettingsAsync(api, null, rules, isOff ? "stopped" : "started")],
+                values => api.Ha.CreateResourceAsync(new Dictionary<string, string>(NonEmpty(values)) { ["sid"] = sid }),
+                "DcHa_Added", titleIsKey: false, validate: Validate);
+        }
+
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("Gs_HaEdit", name),
+        [
+            .. await SettingsAsync(api, row, rules),
+            new FormField { Key = "remove", LabelKey = "Dc2_HaRemove", Kind = FormFieldKind.Submit },
+            new FormField { Key = "save", LabelKey = "Common_Save", Kind = FormFieldKind.Submit }
+        ], async values =>
+        {
+            if (values["remove"] == "1") return; // 이 창을 닫고 묻는다
+
+            var form = UpdateForm(values.Where(value => value.Key is not ("remove" or "save")).ToDictionary());
+            await api.Ha.UpdateResourceAsync(sid, form, DigestGuard.Of(row));
+        }, Validate);
+        if (sent is null) return null;
+        if (sent["remove"] != "1") return UiText.T("DcHa_Updated");
+
+        return await RemoveAsync(api, new Dictionary<string, string>(row) { ["_name"] = guest.Name }, rules, owner);
+    }
+
     /// <summary>HA 에서 뺀다 — 이 게스트가 든 규칙이 있으면 규칙에서도 뺄지 고른다.</summary>
     private static async Task<string?> RemoveAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string> row,
         bool rules, object? owner)
@@ -281,13 +325,10 @@ internal static class HaActions
     private static async Task<string?> EditAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
         bool rules, object? owner)
     {
-        // 서버는 기본값인 칸을 보내지 않는다 — 빈칸이면 기본값이다
-        string Initial(string key, string fallback = "") => row is not null && Value(row, key) is { Length: > 0 } value ? value : fallback;
         var fields = new List<FormField>();
         if (row is null)
         {
-            if (await VotesAsync(api) is > 0 and < MinVotes and var votes)
-                fields.Add(new FormField { Key = "_votes", LabelKey = UiText.T("Dc2_FewVotes", votes), Kind = FormFieldKind.Notice });
+            fields.AddRange(await FewVotesAsync(api));
             var managed = (await api.Ha.ListResourcesAsync()).Select(r => Value(r, "sid")).ToHashSet();
             var guests = (await api.Cluster.ResourcesAsync("vm"))
                 .Where(r => Value(r, "template") is not "1")
@@ -300,6 +341,22 @@ internal static class HaActions
                 Choices = guests, Required = true, Hint = UiText.T("DcHa_GuestHint") });
         }
 
+        fields.AddRange(await SettingsAsync(api, row, rules));
+        return await SubmitAsync(owner, row is null ? UiText.T("DcHa_AddTitle") : UiText.T("DcHa_EditTitle", row["sid"]),
+            fields, values => row is null
+                ? api.Ha.CreateResourceAsync(NonEmpty(values))
+                : api.Ha.UpdateResourceAsync(row["sid"], UpdateForm(values), DigestGuard.Of(row)),
+            row is null ? "DcHa_Added" : "DcHa_Updated", titleIsKey: false, validate: Validate);
+    }
+
+    /// <summary>넣는 창과 고치는 창이 함께 쓰는 칸.</summary>
+    /// <param name="newState">새로 넣을 때의 요청 상태.</param>
+    private static async Task<List<FormField>> SettingsAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row, bool rules,
+        string newState = "started")
+    {
+        // 서버는 기본값인 칸을 보내지 않는다 — 빈칸이면 기본값이다
+        string Initial(string key, string fallback = "") => row is not null && Value(row, key) is { Length: > 0 } value ? value : fallback;
+        var fields = new List<FormField>();
         if (rules)
             fields.Add(new FormField { Key = "failback", LabelKey = "DcHa_Failback", Kind = FormFieldKind.Bool,
                 Initial = Initial("failback", "1") is "0" ? "0" : "1", Hint = UiText.T("DcHa_FailbackHint") });
@@ -318,19 +375,14 @@ internal static class HaActions
                 Initial = Initial("max_relocate", "1"), Trim = true, Hint = "0–10",
                 Number = new NumberRange(0, MaxRetries) },
             new FormField { Key = "state", LabelKey = "DcHa_Requested", Kind = FormFieldKind.Choice, Choices = HaStates,
-                Initial = Initial("state", "started") },
+                Initial = Initial("state", newState) },
             new FormField { Key = "_disabled", LabelKey = "Dc2_HaDisabledNotice", Kind = FormFieldKind.Notice,
                 VisibleWhen = values => values["state"] == "disabled" },
             new FormField { Key = "_ignored", LabelKey = "Dc2_HaIgnoredNotice", Kind = FormFieldKind.Notice,
                 VisibleWhen = values => values["state"] == "ignored" },
             new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Initial("comment") }
         ]);
-
-        return await SubmitAsync(owner, row is null ? UiText.T("DcHa_AddTitle") : UiText.T("DcHa_EditTitle", row["sid"]),
-            fields, values => row is null
-                ? api.Ha.CreateResourceAsync(NonEmpty(values))
-                : api.Ha.UpdateResourceAsync(row["sid"], UpdateForm(values), DigestGuard.Of(row)),
-            row is null ? "DcHa_Added" : "DcHa_Updated", titleIsKey: false, validate: Validate);
+        return fields;
     }
 
     internal static string? Validate(IReadOnlyDictionary<string, string> values)
@@ -340,6 +392,14 @@ internal static class HaActions
             int.TryParse(values[k], out var n) && n is >= 0 and <= MaxRetries)
             ? null
             : UiText.T("DcHa_BadRetries", MaxRetries);
+    }
+
+    /// <summary>투표가 적어 HA 가 안전하지 않으면 알린다.</summary>
+    private static async Task<FormField[]> FewVotesAsync(ProxmoxApiClient api)
+    {
+        return await VotesAsync(api) is > 0 and < MinVotes and var votes
+            ? [new FormField { Key = "_votes", LabelKey = UiText.T("Dc2_FewVotes", votes), Kind = FormFieldKind.Notice }]
+            : [];
     }
 
     /// <summary>클러스터의 투표 수 — 못 읽으면 0.</summary>

@@ -2,7 +2,6 @@ using System.Net.Http;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -30,7 +29,7 @@ internal static class GuestMigrateAction
         var checking = api.GetMigrationCheckAsync(guest.Node, guest.Kind, guest.VmId);
         var online = PlaceChoices.OnlineNodes(await api.GetNodesAsync(), except: guest.Node);
         var check = await checking ?? MigrationCheck.Unknown(guest.IsRunning);
-        if (Obstacles(check, IsRoot(api)).ToList() is { Count: > 0 } obstacles)
+        if (Obstacles(check, api.IsRoot).ToList() is { Count: > 0 } obstacles)
             return UiText.T("Bk_MigrateBlocked", string.Join("\n", obstacles));
         if (online.Count == 0) return UiText.T("Bk_NoOtherNode");
 
@@ -189,11 +188,5 @@ internal static class GuestMigrateAction
             PresentationLog.Warn($"[이전] {node} 의 이전 기능을 읽지 못함: {ex.Message}"); // 옛 버전이거나 Sys.Audit 권한이 없다
             return false;
         }
-    }
-
-    /// <summary>강제 옵션은 root@pam 만 쓸 수 있다(토큰은 안 된다).</summary>
-    private static bool IsRoot(ProxmoxApiClient api)
-    {
-        return api.Profile.AuthMode != AuthMode.ApiToken && (api.AuthenticatedUser ?? api.Profile.UserName) == "root@pam";
     }
 }

@@ -80,6 +80,15 @@ internal static partial class HardwareRows
             .Select(r => r.Row).ToList();
     }
 
+    /// <summary>서버가 root@pam 에게만 바꾸게 하는 장치 — CT 장치, 매핑을 거치지 않고 붙인 USB·PCI·시리얼.</summary>
+    internal static bool IsRootOnly(HardwareItem item, string value) => item switch
+    {
+        HardwareItem.Device => true,
+        HardwareItem.Usb or HardwareItem.Pci => PropertyString.Parse(value, "host").Get("host") is not ("" or "spice"),
+        HardwareItem.Serial => value is not ("" or "socket"),
+        _ => false
+    };
+
     /// <summary>장치 키의 종류·머리글·정렬 자리. 장치가 아니면 null.</summary>
     private static (int Group, int Index, HardwareItem Item, string Header)? Describe(string key,
         GuestPendingConfig config)

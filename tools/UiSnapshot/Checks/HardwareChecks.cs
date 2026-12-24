@@ -234,7 +234,7 @@ public static class HardwareChecks
     private static readonly IBrush Yellow = (IBrush)Application.Current!.FindResource("BrushWarn")!;
 
     /// <summary>값 아래의 노란 글.</summary>
-    private static List<string> Notes(CheckContext c) => [.. TextBlocks(c).Where(t => t.Foreground == Yellow).Select(t => t.Text!)];
+    internal static List<string> Notes(CheckContext c) => [.. TextBlocks(c).Where(t => t.Foreground == Yellow).Select(t => t.Text!)];
 
     private static List<string> Struck(CheckContext c) =>
         [.. TextBlocks(c).Where(t => t.TextDecorations == TextDecorations.Strikethrough).Select(t => t.Text!)];
@@ -653,11 +653,10 @@ public static class HardwareChecks
         foreach (var (vmid, warns) in new[] { (101, true), (100, false) })
         {
             await OpenAsync(c, vmid, "snapshots");
-            c.WaitFor(() => c.Desktop ? CheckBoxOf(c, "SnapshotDialog_09").IsEnabled : Visible<Button>(c).Any());
-            if (!c.Desktop) Click(c, "SnapshotDialog_06");
+            c.WaitFor(() => Visible<Button>(c).Any());
+            Click(c, "SnapshotDialog_08");
             c.WaitFor(() => HasText(c, "Gs_SnapshotRam", Format.Bytes(Guest(c, vmid).MaxMemBytes)));
             c.Shot($"snapshot-ram-{vmid}");
-            var top = CheckBoxOf(c, "SnapshotDialog_09").TranslatePoint(default, c.Window)?.Y;
             c.Check($"{vmid} 메모리", "켜진 VM 은 담은 채 열리고 크기를 알림", $"{CheckBoxOf(c, "SnapshotDialog_09").IsChecked}",
                 CheckBoxOf(c, "SnapshotDialog_09").IsChecked == true && HasText(c, "Gs_SnapshotRam", Format.Bytes(Guest(c, vmid).MaxMemBytes)));
 
@@ -665,10 +664,7 @@ public static class HardwareChecks
             c.Shot($"snapshot-no-ram-{vmid}");
             var warned = TextBlocks(c).Any(t => t.Text?.Contains(L.T("Gs_SnapshotFiles")) == true);
             c.Check($"{vmid} 메모리를 뺌", warns ? "에이전트도 꺼져 있어 알림" : "에이전트가 켜져 있어 알리지 않음", $"{warned}", warned == warns);
-            if (c.Desktop)
-                c.Check($"{vmid} 확인란 자리", "안내가 바뀌어도 움직이지 않음", $"{top}", CheckBoxOf(c, "SnapshotDialog_09").TranslatePoint(default, c.Window)?.Y == top);
-            else
-                CloseSheet(c);
+            CloseSheet(c);
             await BackAsync(c);
         }
 
@@ -676,7 +672,7 @@ public static class HardwareChecks
         await OpenAsync(c, 100, "snapshots");
         c.WaitFor(() => HasText(c, "Gs_NoSnapshot"));
         c.Shot("snapshot-unsupported");
-        var create = Visible<Button>(c).First(b => LabelOf(b).Contains(L.T(c.Desktop ? "SnapshotDialog_08" : "SnapshotDialog_06")));
+        var create = Visible<Button>(c).First(b => LabelOf(b).Contains(L.T("SnapshotDialog_08")));
         c.Check("만든 때", "날짜로 보임", FindRow(c, "weekly")!["created"], DateTime.TryParse(FindRow(c, "weekly")!["created"], out _));
         c.Check("찍을 수 없는 게스트", "까닭을 보이고 만들기를 끔", $"만들기 {create.IsEffectivelyEnabled}", HasText(c, "Gs_NoSnapshot") && !create.IsEffectivelyEnabled);
         await BackAsync(c);
@@ -915,7 +911,7 @@ public static class HardwareChecks
         Combo(c, "HwEd_CdMedia").SelectedIndex = 0;
         c.Pump(200);
         ClearRequests(c);
-        Combo(c, "DeviceTable_Iso").SelectedIndex = 0;
+        PickFrom(c, "DeviceTable_Iso", "local:iso/debian-12.12.0-amd64-netinst.iso", "cd-iso", typed: "netinst");
         SaveSheet(c);
         c.Check("ISO 넣기", "고른 ISO 가 들어감", Text(Requests(c).Single()),
             Requests(c).Single()["ide2"] == "local:iso/debian-12.12.0-amd64-netinst.iso,media=cdrom");
@@ -1083,7 +1079,7 @@ public static class HardwareChecks
         Click(c, "Wizard_Next");
         c.WaitFor(() => HasText(c, "DeviceTable_Iso"));
         c.Pump(500);
-        Combo(c, "DeviceTable_Iso").SelectedIndex = 0;
+        PickFrom(c, "DeviceTable_Iso", AllOf(c, "DeviceTable_Iso")[0]);
         Click(c, "Wizard_Next");
         c.Pump(500);
         Click(c, "Wizard_Next");
@@ -1359,10 +1355,10 @@ public static class HardwareChecks
         OpenRow(c, L.T("Hw_Cdrom", "ide2"));
         WaitForm(c);
         c.Shot("iso-storage-down");
-        var isos = Combo(c, "DeviceTable_Iso").Items.OfType<string>().ToList();
+        var isos = AllOf(c, "DeviceTable_Iso");
         c.Check("ISO 저장소 하나가 꺼져 있음", "읽은 저장소의 ISO 로 열고, 못 읽은 저장소와 까닭을 칸 아래에", string.Join(" ", isos),
             isos.Count > 0 && isos.All(iso => iso.StartsWith("local:")) && Shows(c, "storage 'nas' is not online"));
-        Combo(c, "DeviceTable_Iso").SelectedIndex = 1;
+        PickFrom(c, "DeviceTable_Iso", "local:iso/ubuntu-24.04.2-live-server-amd64.iso", typed: "ubuntu");
         ClearRequests(c);
         SaveSheet(c);
         c.Check("읽은 ISO 넣기", "그대로 넣음", Text(Requests(c).Single()), Requests(c).Single()["ide2"] == "local:iso/ubuntu-24.04.2-live-server-amd64.iso,media=cdrom");
@@ -1412,7 +1408,7 @@ public static class HardwareChecks
         Click(c, "Wizard_Next");
         c.WaitFor(() => HasText(c, "Wz_Template"));
         c.Pump(500);
-        Visible<ComboBox>(c).First().SelectedIndex = 0;
+        PickFrom(c, "Wz_Template", AllOf(c, "Wz_Template")[0]);
         Click(c, "Wizard_Next");
         c.Pump(300);
         Click(c, "Wizard_Next");
@@ -1470,7 +1466,7 @@ public static class HardwareChecks
     }
 
     /// <summary>창의 값을 보내고 닫힐 때까지 기다린다.</summary>
-    private static void SaveSheet(CheckContext c)
+    internal static void SaveSheet(CheckContext c)
     {
         Click(c, "Common_Ok");
         Confirm(c);
@@ -1492,7 +1488,7 @@ public static class HardwareChecks
     }
 
     /// <summary>하드웨어의 전체 장치 표를 연다.</summary>
-    private static async Task OpenHardwareAsync(CheckContext c, int vmid)
+    internal static async Task OpenHardwareAsync(CheckContext c, int vmid)
     {
         await OpenAsync(c, vmid, "hardware");
         Click(c, "GuestHardware_All");
@@ -1501,28 +1497,28 @@ public static class HardwareChecks
     }
 
     /// <summary>고른 줄에 하는 작업 — PC 는 단추나 메뉴로, 휴대폰은 상세 시트의 단추로.</summary>
-    private static void RunRow(CheckContext c, string actionKey, string? menuKey = null)
+    internal static void RunRow(CheckContext c, string actionKey, string? menuKey = null)
     {
         if (c.Desktop && menuKey is not null) ClickMenu(c, menuKey, actionKey);
         else Click(c, actionKey);
     }
 
     /// <summary>입력 창이 뜰 때까지 — 휴대폰은 상세 시트가 먼저 닫힌다.</summary>
-    private static void WaitForm(CheckContext c)
+    internal static void WaitForm(CheckContext c)
     {
         c.WaitFor(() => AppServices.Dialogs.Sheet is FormSheet);
         c.Pump(200);
     }
 
     /// <summary>표의 줄을 연다 — PC 는 [편집], 휴대폰은 카드를 누르면 바로 열린다.</summary>
-    private static void OpenRow(CheckContext c, string text)
+    internal static void OpenRow(CheckContext c, string text)
     {
         PickRow(c, text);
         if (c.Desktop || HasText(c, "Action_Edit")) Click(c, "Action_Edit");
     }
 
     /// <summary>표의 줄을 누른다 — 휴대폰은 상세 시트(바로 여는 목록이면 편집 창)가 뜬다.</summary>
-    private static void PickRow(CheckContext c, string text)
+    internal static void PickRow(CheckContext c, string text)
     {
         ClickAt(c, ShowRow(c, text));
         c.Pump(300);
@@ -1548,14 +1544,14 @@ public static class HardwareChecks
         return Cell();
     }
 
-    private static TableRow? FindRow(CheckContext c, string text) => Rows(c).Find(row => row.ToString().Contains(text));
+    internal static TableRow? FindRow(CheckContext c, string text) => Rows(c).Find(row => row.ToString().Contains(text));
 
     private static List<TableRow> Rows(CheckContext c) =>
         (Visible<DataGrid>(c).LastOrDefault()?.ItemsSource ?? Cards(c)?.ItemsSource)?.OfType<TableRow>().ToList() ?? [];
 
     private static ListBox? Cards(CheckContext c) => Visible<ListBox>(c).LastOrDefault(l => l.Classes.Contains("cards"));
 
-    private static void CloseSheet(CheckContext c)
+    internal static void CloseSheet(CheckContext c)
     {
         AppServices.Dialogs.HandleBack();
         c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);

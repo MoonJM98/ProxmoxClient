@@ -118,8 +118,9 @@ internal static partial class PassthroughEditors
         var fields = new List<FormField>
         {
             new() { Key = "mode", LabelKey = "HwEd_UsbMode", Kind = FormFieldKind.Choice, Initial = mode,
-                Choices = [("spice", "HwEd_UsbSpice"), ("mapped", "HwEd_UsbMapped"), ("device", "HwEd_UsbDevice"),
-                    ("port", "HwEd_UsbPort")] },
+                Choices = [("spice", "HwEd_UsbSpice"), ("mapped", "HwEd_UsbMapped"),
+                    .. ctx.Api.IsRoot ? [("device", "HwEd_UsbDevice"), ("port", "HwEd_UsbPort")] : Array.Empty<(string, string)>()],
+                Hint = RootOnlyHint(ctx) },
             MappingField("mapping", "HwEd_MappedDevice", await MappingsAsync(ctx, "usb"), usb.Get("mapping"), Mode("mapped")),
             new() { Key = "device", LabelKey = "HwEd_UsbDeviceId", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("device"),
                 Choices = [.. devices, .. mode == "device" && devices.All(d => d.Item1 != NormalizeUsbId(host))
@@ -141,6 +142,9 @@ internal static partial class PassthroughEditors
             Build = values => One(target!, FormatUsb(values, max == MaxUsbOld))
         };
     }
+
+    /// <summary>다른 계정에는 고를 수 없는 방식을 빼고 까닭을 알린다.</summary>
+    private static string? RootOnlyHint(HardwareContext ctx) => ctx.Api.IsRoot ? null : UiText.T("Gs_RawDeviceRoot");
 
     private static (string, string) UsbChoice(IReadOnlyDictionary<string, string> d)
     {

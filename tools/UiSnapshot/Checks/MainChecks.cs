@@ -589,8 +589,8 @@ public static class MainChecks
             results.All(r => r.Contains("맞음") && r.Contains("그대로")));
         Press(Key.Escape);
 
-        // 도는 작업 — 진행 중 칩과 탭 배지
-        _c.Fake("power_ms=60000");
+        // 도는 작업 — 진행 중 칩과 탭 배지. 마지막에 서버를 떠날 때까지 돈다
+        _c.Fake("power_ms=600000");
         var guest = _main.Guests.First(g => g.VmId == 101);
         using (WriteConfirmation.Begin("test", confirmed: true))
             Finish(_c.Session.Api.RebootGuestAsync(guest.Node, guest.Kind, guest.VmId));
@@ -862,8 +862,7 @@ public static class MainChecks
         // 전원 요청의 답을 기다리는 동안 떠난다 — 아직 작업은 아니지만 묻고, 끊긴 요청으로 앱이 죽지 않는다
         Press(Key.D1, RawInputModifiers.Control);
         _c.Fake("stop_answer_ms=2000");
-        var wasOn = second.Guests.First(g => g.VmId == 101).IsPoweredOn;
-        ClickRow(101);
+        ClickRow(second.Guests.First(g => g.IsPoweredOn && g.VmId != 101).VmId); // 101 을 끄면 돌던 재부팅이 중단되어 세는 수가 바뀐다
         second.PowerCommand.Execute(GuestPowerAction.Stop);
         Confirm();
         _c.Pump(300);
@@ -874,8 +873,8 @@ public static class MainChecks
         Confirm();
         _c.WaitFor(() => _main.IsRemoved);
         _c.Pump(2500);
-        _c.Check("서버 전환 확인", "보내는 중인 요청도 세어 묻고, 서버 목록으로 돌아가 화면이 정리됨", $"켜짐 {wasOn} · 작업 {tasks} · {text} · {_main.IsRemoved}/{second.IsRemoved} · 창 '{Dialogs.Current?.Message}'",
-            wasOn && text == L.T("Main2_LeaveRunning", tasks + 1) && _main.IsRemoved && second.IsRemoved && Dialogs.Current is null);
+        _c.Check("서버 전환 확인", "보내는 중인 요청도 세어 묻고, 서버 목록으로 돌아가 화면이 정리됨", $"작업 {tasks} · {text} · {_main.IsRemoved}/{second.IsRemoved} · 창 '{Dialogs.Current?.Message}'",
+            tasks == 1 && text == L.T("Main2_LeaveRunning", 2) && _main.IsRemoved && second.IsRemoved && Dialogs.Current is null);
     }
 
     // ---- 화면에서 찾기 · 누르기

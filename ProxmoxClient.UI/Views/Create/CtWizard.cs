@@ -72,7 +72,7 @@ internal sealed class CtWizard(ServerSession session, string? preferredNode)
         [
             new WizardStep { TitleKey = "Wz_General", Build = General, Prepare = () => _data.CheckIdAsync(_d.VmId),
                 Validate = ValidateGeneral, Summary = () => VmWizard.Join(_d.Node, _d.VmId, _d.Hostname, _d.Pool, _d.Tags,
-                    _d.Unprivileged ? Loc.T("Wz_Unprivileged") : Loc.T("Guest2_Privileged")) },
+                    _d.Unprivileged ? Loc.T("Wz_Unprivileged") : Loc.T("Guest2_Privileged"), _d.AddToHa ? Loc.T("Bk_AddToHa") : null) },
             new WizardStep { TitleKey = "Wz_Template", Build = Template, Validate = ValidateTemplate, Summary = () => _d.Template },
             new WizardStep { TitleKey = "Wz_Disks", Build = Disks, Validate = ValidateDisks, Summary = DisksSummary },
             new WizardStep { TitleKey = "Wz_Cpu", Build = Cpu, Validate = ValidateCpu, Summary = () => $"{Loc.T("HwEd_Cores")} {(_d.Cores.Length > 0 ? _d.Cores : Loc.T("Ct_Unlimited"))}" },
@@ -100,14 +100,16 @@ internal sealed class CtWizard(ServerSession session, string? preferredNode)
             () => _d.Password.Length is > 0 and < CtDraft.MinPasswordLength ? Loc.T("Ct_PasswordShort", CtDraft.MinPasswordLength) : null);
         page.Password("Wz_ConfirmPassword", () => _d.ConfirmPassword, v => _d.ConfirmPassword = v,
             () => _d.Password != _d.ConfirmPassword ? Loc.T("Ct_PasswordMismatch") : null);
-        page.Multiline("Wz_SshKeys", () => _d.SshKeys, v => _d.SshKeys = v, Loc.T("Wz_SshKeysHint"));
+        page.SshKeys("Wz_SshKeys", () => _d.SshKeys, v => _d.SshKeys = v, Loc.T("Wz_SshKeysHint"));
+        if (_data.CanAddToHa) page.Check("Bk_AddToHa", () => _d.AddToHa, v => _d.AddToHa = v, advanced: true);
         page.Tags(() => _d.Tags, v => _d.Tags = v);
     }
 
     private string? ValidateGeneral()
     {
         return _data.IdProblem(_d.VmId) ?? WizardChecks.Name(_d.Hostname)
-            ?? (_d.PasswordProblem() is { } key ? Loc.T(key, CtDraft.MinPasswordLength) : WizardChecks.Tags(_d.Tags));
+            ?? (_d.PasswordProblem() is { } key ? Loc.T(key, CtDraft.MinPasswordLength) : null)
+            ?? WizardChecks.SshKeys(_d.SshKeys) ?? WizardChecks.Tags(_d.Tags);
     }
 
     private void Template(WizardPage page)
@@ -117,7 +119,7 @@ internal sealed class CtWizard(ServerSession session, string? preferredNode)
 
     private string? ValidateTemplate()
     {
-        return _d.Template.Length == 0 ? Loc.T("Wz_PickTemplate") : null;
+        return _data.HasFile("vztmpl", _d.Template) ? null : Loc.T("Wz_PickTemplate");
     }
 
     // ------------------------------------------------------------ 디스크

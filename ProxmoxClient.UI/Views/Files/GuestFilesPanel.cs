@@ -342,11 +342,15 @@ public partial class GuestFilesPanel : UserControl
 
     private static Geometry? Icon(string key) => StorageFiles.Icon(key);
 
+    /// <summary>단추 설명 — 키보드가 없는 손가락 화면에는 단축키를 적지 않는다.</summary>
+    private static string TipOf(string labelKey, string shortcut) =>
+        PlatformInfo.IsTouch ? Loc.T(labelKey) : $"{Loc.T(labelKey)} ({shortcut})";
+
     private void BuildControls()
     {
         _upButton.Margin = new Thickness(0);
         IconAssist.SetIcon(_upButton, Icon("IconArrowUp"));
-        ToolTip.SetTip(_upButton, Loc.T("GuestFiles_Up"));
+        ToolTip.SetTip(_upButton, TipOf("GuestFiles_Up", "Backspace"));
         _upButton.Click += async (_, _) => { if (_files is not null) await NavigateAsync(_files.Parent(_current)); };
 
         IconAssist.SetIcon(_refreshButton, Icon("IconRefresh"));
@@ -380,13 +384,13 @@ public partial class GuestFilesPanel : UserControl
 
         _renameButton.Margin = new Thickness(4, 0, 0, 0);
         IconAssist.SetIcon(_renameButton, Icon("IconPencil"));
-        ToolTip.SetTip(_renameButton, Loc.T("GuestFiles_Rename"));
+        ToolTip.SetTip(_renameButton, TipOf("GuestFiles_Rename", "F2"));
         _renameButton.Click += async (_, _) => await RenameSelectedAsync();
 
         _deleteButton.Margin = new Thickness(4, 0, 0, 0);
         IconAssist.SetIcon(_deleteButton, Icon("IconTrash"));
         IconAssist.SetBrush(_deleteButton, Brush("BrushErr"));
-        ToolTip.SetTip(_deleteButton, Loc.T("GuestFiles_Delete"));
+        ToolTip.SetTip(_deleteButton, TipOf("GuestFiles_Delete", "Delete"));
         _deleteButton.Click += async (_, _) => await DeleteSelectedAsync();
 
         IconAssist.SetIcon(_cancelButton, Icon("IconX"));
@@ -555,22 +559,18 @@ public partial class GuestFilesPanel : UserControl
     private void BuildMenu()
     {
         _menuOpen.Header = Loc.T("GuestFiles_Open");
-        _menuOpen.InputGesture = new KeyGesture(Key.Enter);
         _menuOpen.Click += async (_, _) => { if (_files is not null && SelectedRow is { } row) await OpenRowAsync(row); };
         _menuDownload.Header = Loc.T("GuestFiles_Download");
         _menuDownload.Icon = Glyph("IconDownload");
         _menuDownload.Click += async (_, _) => await DownloadSelectedAsync();
         _menuCopy.Header = Loc.T("GuestFiles_CopyPath");
         _menuCopy.Icon = Glyph("IconCopy");
-        _menuCopy.InputGesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Shift);
         _menuCopy.Click += async (_, _) => await CopyPathAsync();
         _menuRename.Header = Loc.T("GuestFiles_Rename");
         _menuRename.Icon = Glyph("IconPencil");
-        _menuRename.InputGesture = new KeyGesture(Key.F2);
         _menuRename.Click += async (_, _) => await RenameSelectedAsync();
         _menuDelete.Header = Loc.T("GuestFiles_Delete");
         _menuDelete.Icon = Glyph("IconTrash");
-        _menuDelete.InputGesture = new KeyGesture(Key.Delete);
         _menuDelete.Click += async (_, _) => await DeleteSelectedAsync();
         _menuUpload.Header = Loc.T("GuestFiles_Upload");
         _menuUpload.Icon = Glyph("IconUpload");
@@ -580,7 +580,6 @@ public partial class GuestFilesPanel : UserControl
         _menuNewFolder.Click += async (_, _) => await NewFolderAsync();
         _menuRefresh.Header = Loc.T("GuestFiles_Refresh");
         _menuRefresh.Icon = Glyph("IconRefresh");
-        _menuRefresh.InputGesture = new KeyGesture(Key.F5);
         _menuRefresh.Click += async (_, _) => await RefreshAsync();
         _menuHidden.Header = Loc.T("GuestFiles_ShowHidden");
         _menuHidden.Click += (_, _) => _hiddenButton.IsChecked = !_hiddenButton.IsChecked;
@@ -597,6 +596,13 @@ public partial class GuestFilesPanel : UserControl
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_menuHidden);
         _menu.Opening += (_, _) => UpdateMenu();
+        if (PlatformInfo.IsTouch) return;
+
+        _menuOpen.InputGesture = new KeyGesture(Key.Enter);
+        _menuCopy.InputGesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Shift);
+        _menuRename.InputGesture = new KeyGesture(Key.F2);
+        _menuDelete.InputGesture = new KeyGesture(Key.Delete);
+        _menuRefresh.InputGesture = new KeyGesture(Key.F5);
     }
 
     private static Avalonia.Controls.Shapes.Path? Glyph(string iconKey) => Icon(iconKey) is { } data

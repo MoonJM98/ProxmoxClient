@@ -222,8 +222,8 @@ internal static class DiskEditors
         });
         fields.Add(new FormField
         {
-            Key = "iso", LabelKey = "DeviceTable_Iso", Kind = FormFieldKind.Choice, Required = true,
-            Choices = [.. isos.Select(f => (f.Volid, f.Volid)), .. iso.Length > 0 && isos.All(f => f.Volid != iso) ? [(iso, iso)] : Array.Empty<(string, string)>()],
+            Key = "iso", LabelKey = "DeviceTable_Iso", Kind = FormFieldKind.Choice, CanFind = true, Required = true,
+            Choices = [.. PlaceChoices.OfFiles(isos), .. iso.Length > 0 && isos.All(f => f.Volid != iso) ? [(iso, iso)] : Array.Empty<(string, string)>()],
             Hint = unread, Initial = iso, VisibleWhen = values => V(values, "media") == "iso"
         });
         return new HardwareEdit

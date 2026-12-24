@@ -73,7 +73,7 @@ internal sealed class VmWizard(ServerSession session, string? preferredNode)
         return
         [
             new WizardStep { TitleKey = "Wz_General", Build = General, Prepare = () => _data.CheckIdAsync(_d.VmId),
-                Validate = ValidateGeneral, Summary = () => Join(_d.Node, _d.VmId, _d.Name, _d.Pool, _d.Tags) },
+                Validate = ValidateGeneral, Summary = () => Join(_d.Node, _d.VmId, _d.Name, _d.Pool, _d.Tags, _d.AddToHa ? Loc.T("Bk_AddToHa") : null) },
             new WizardStep { TitleKey = "Wz_Os", Build = Os, Validate = ValidateOs, Summary = OsSummary },
             new WizardStep { TitleKey = "Wz_System", Build = System, Validate = ValidateSystem,
                 OnShown = _d.OnSystemShown, Summary = SystemSummary },
@@ -106,6 +106,7 @@ internal sealed class VmWizard(ServerSession session, string? preferredNode)
         page.Number("Wz_VmId", () => _d.VmId, v => _d.VmId = v, check: () => _data.IdProblem(_d.VmId));
         page.Text("Table_Name", () => _d.Name, v => _d.Name = v, check: () => WizardChecks.Name(_d.Name));
         page.Choice("Table_Pool", [("", "Common_None"), .. _data.Pools], () => _d.Pool, v => _d.Pool = v);
+        if (_data.CanAddToHa) page.Check("Bk_AddToHa", () => _d.AddToHa, v => _d.AddToHa = v, advanced: true);
         page.Check("GuestSettingsWindow_03", () => _d.OnBoot, v => _d.OnBoot = v, advanced: true);
         page.Number("Startup_Order", () => _d.StartupOrder, v => _d.StartupOrder = v, Loc.T("Startup_OrderHint"), true);
         page.Number("Startup_Up", () => _d.StartupUp, v => _d.StartupUp = v, Loc.T("Startup_DefaultHint"), true);
@@ -144,8 +145,8 @@ internal sealed class VmWizard(ServerSession session, string? preferredNode)
 
     private string? ValidateOs()
     {
-        if (_d.CdMode == "iso" && _d.Iso.Length == 0) return Loc.T("HwEd_CdPickIso");
-        return _d.VirtioDrivers && _d.VirtioIso.Length == 0 ? Loc.T("Wz_PickVirtioIso") : null;
+        if (_d.CdMode == "iso" && !_data.HasFile("iso", _d.Iso)) return Loc.T("HwEd_CdPickIso");
+        return _d.VirtioDrivers && !_data.HasFile("iso", _d.VirtioIso) ? Loc.T("Wz_PickVirtioIso") : null;
     }
 
     private string OsSummary()
@@ -257,6 +258,7 @@ internal sealed class VmWizard(ServerSession session, string? preferredNode)
         page.Number("HwEd_Sockets", () => _d.Sockets, v => _d.Sockets = v);
         page.Number("HwEd_Cores", () => _d.Cores, v => _d.Cores = v,
             _data.HostCpus > 0 ? Loc.T("HostLimit_Cores", _data.HostCpus, 1) : null, check: ValidateCpu);
+        page.Live(() => int.TryParse(_d.Sockets, out var sockets) && int.TryParse(_d.Cores, out var cores) ? Loc.T("Gs_TotalCores", (long)sockets * cores) : null);
         page.Choice("HwEd_CpuType", [("", Loc.T("HwEd_CpuDefault", VmDraft.DefaultCpuType)), .. _data.CpuModels],
             () => _d.CpuType, v => _d.CpuType = v);
         page.Check("HwEd_Numa", () => _d.Numa, v => _d.Numa = v, advanced: true);

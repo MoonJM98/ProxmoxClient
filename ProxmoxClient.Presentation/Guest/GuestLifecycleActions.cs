@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -7,7 +8,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Guest;
 
 /// <summary>
-///     게스트 요약 화면의 이전·템플릿 변환·삭제. 오래 걸리는 이전은 시작만 확인하고 진행은 작업 탭에서 본다.
+///     게스트 요약 화면의 이전·HA·템플릿 변환·삭제. 오래 걸리는 이전은 시작만 확인하고 진행은 작업 탭에서 본다.
 /// </summary>
 internal static class GuestLifecycleActions
 {
@@ -32,7 +33,7 @@ internal static class GuestLifecycleActions
     /// <summary>게스트 에이전트 작업을 모으는 드롭다운 버튼 라벨.</summary>
     private const string AgentMenu = "GuestLife_AgentMenu";
 
-    /// <summary>자주 쓰지 않거나 되돌릴 수 없는 작업(템플릿 변환·디스크 정리·삭제)을 모으는 드롭다운 버튼 라벨.</summary>
+    /// <summary>자주 쓰지 않거나 되돌릴 수 없는 작업(HA·템플릿 변환·디스크 정리·삭제)을 모으는 드롭다운 버튼 라벨.</summary>
     private const string MoreMenu = "GuestLife_MoreMenu";
 
     public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, PveResource guest,
@@ -47,6 +48,7 @@ internal static class GuestLifecycleActions
             .Select(action => action with { MenuKey = AgentMenu }));
 
         var more = new List<TableAction>();
+        if (permissions.CanSysConsole && !guest.IsTemplate) more.Add(HaActions.ForGuest(api, guest));
         if (guest.Kind == ResourceKind.Qemu && permissions.CanConfigure) more.Add(UnlinkUnusedDisks(api, guest));
         if (permissions.CanAllocate) more.AddRange([ConvertToTemplate(api, guest), Delete(api, guest)]);
         actions.AddRange(more.Select(action => action with { MenuKey = MoreMenu }));

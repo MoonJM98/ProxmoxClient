@@ -630,9 +630,6 @@
     <data name="Snapshot_RollbackStart" xml:space="preserve">
       <value>Start after rollback</value>
     </data>
-    <data name="Snapshot_RamNeedsRunning" xml:space="preserve">
-      <value>Memory state can only be saved while the VM is running.</value>
-    </data>
     <data name="TerminalWindow_01" xml:space="preserve">
     <value>Terminal</value>
   </data>
@@ -3544,7 +3541,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>(Default: no)</value>
   </data>
   <data name="GuestOptions_Features" xml:space="preserve">
-    <value>Features (nesting=1,keyctl=1 …)</value>
+    <value>Features</value>
   </data>
   <data name="GuestOptions_Console" xml:space="preserve">
     <value>Enable console</value>
@@ -4842,13 +4839,13 @@ Add one to set the user, password and network.</value>
     <value>New folder</value>
   </data>
   <data name="GuestFiles_Rename" xml:space="preserve">
-    <value>Rename (F2)</value>
+    <value>Rename</value>
   </data>
   <data name="GuestFiles_Delete" xml:space="preserve">
-    <value>Delete (Delete)</value>
+    <value>Delete</value>
   </data>
   <data name="GuestFiles_Up" xml:space="preserve">
-    <value>Parent folder (Backspace)</value>
+    <value>Parent folder</value>
   </data>
   <data name="GuestFiles_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -5038,12 +5035,6 @@ Overwrite them?</value>
   </data>
   <data name="DcTfa_AddRecovery" xml:space="preserve">
     <value>Add recovery keys</value>
-  </data>
-  <data name="DcTfa_SecretTitle" xml:space="preserve">
-    <value>Authenticator app setup</value>
-  </data>
-  <data name="DcTfa_VerifyTitle" xml:space="preserve">
-    <value>Verify TOTP: {0}</value>
   </data>
   <data name="DcTfa_Code" xml:space="preserve">
     <value>6-digit code from the app</value>
@@ -7465,11 +7456,8 @@ Overwrite them?</value>
   <data name="DcTfa_YubicoInvalid" xml:space="preserve">
     <value>Enter the full OTP produced by touching the YubiKey (about 44 characters).</value>
   </data>
-  <data name="DcTfa_ScanHint" xml:space="preserve">
-    <value>Scan this QR code with an authenticator app (e.g. Google Authenticator), close this window and enter the 6-digit code it shows.</value>
-  </data>
   <data name="DcTfa_SecretManual" xml:space="preserve">
-    <value>If you cannot scan it, enter this secret manually</value>
+    <value>If you cannot scan it, enter this secret in the app</value>
   </data>
   <data name="Common_Close" xml:space="preserve">
     <value>Close</value>

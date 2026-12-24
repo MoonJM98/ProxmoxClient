@@ -181,7 +181,8 @@ public static class Screen
 
     /// <summary>입력 폼의 칸 — 이름(문구 키) 바로 아래의 입력 칸.</summary>
     public static TextBox? FieldOrNull(CheckContext c, string labelKey) =>
-        TextBlocks(c).FirstOrDefault(t => t.Text == L.T(labelKey))?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        TextBlocks(c).Where(t => t.Text == L.T(labelKey)).Select(t => t.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault())
+            .FirstOrDefault(box => box is not null); // 화면 제목이 칸 이름과 같을 수 있다
 
     public static TextBox Field(CheckContext c, string labelKey) =>
         FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");

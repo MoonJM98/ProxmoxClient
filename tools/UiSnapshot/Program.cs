@@ -992,20 +992,22 @@ if (target == "manage")
     await Wait(AppServices.Navigator.PopAsync());
 
     // 스냅숏: CT 에는 RAM 포함 칸이 없고, 실행 중인 VM 에는 있다
-    bool RamOption(ProxmoxClient.Core.Models.PveResource guest, out bool enabled)
+    bool RamOption(ProxmoxClient.Core.Models.PveResource guest)
     {
         var tab = new ProxmoxClient.UI.Views.Guest.Tabs.SnapshotsTab(mapi, guest);
         Wait(AppServices.Navigator.PushViewAsync("snap", tab)).GetAwaiter().GetResult();
         Pump(1200);
-        var box = tab.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Content as string == L.T("SnapshotDialog_09"));
-        enabled = box?.IsEnabled == true;
-        var visible = box?.IsVisible == true;
+        Press(ToolButton(tab, "SnapshotDialog_08"));
+        WaitFor(() => AppServices.Dialogs.IsSheetOpen, 5000);
+        var shown = AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<CheckBox>()
+            .Any(c => c.Content as string == L.T("SnapshotDialog_09") && c.IsEffectivelyEnabled);
+        AppServices.Dialogs.CloseSheet();
+        Pump(300);
         Wait(AppServices.Navigator.PopAsync()).GetAwaiter().GetResult();
-        return visible;
+        return shown;
     }
-    ManageCheck("ct-snapshot-no-ram", !RamOption(ct200, out _), "CT 200 RAM 칸 숨김");
-    var vmRam = RamOption(vm100, out var vmRamEnabled);
-    ManageCheck("vm-snapshot-ram", vmRam && vmRamEnabled, $"VM 100 RAM 칸 보임={vmRam} 켜짐={vmRamEnabled}");
+    ManageCheck("ct-snapshot-no-ram", !RamOption(ct200), "CT 200 RAM 칸 없음");
+    ManageCheck("vm-snapshot-ram", RamOption(vm100), "VM 100 RAM 칸 보임");
 }
 VpnReport();
 

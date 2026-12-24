@@ -52,7 +52,7 @@ public sealed partial class MainViewModel
     {
         if (SelectedGuest is not { } guest) return;
 
-        if (!await GuestPower.ConfirmAsync(guest, action, ActivityOf(guest))) return;
+        if (!await GuestPower.ConfirmAsync(Session, guest, action, ActivityOf(guest))) return;
 
         try
         {

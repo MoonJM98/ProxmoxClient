@@ -97,6 +97,9 @@ public sealed partial class ProxmoxApiClient : IDisposable
     /// <summary>로그인한 사용자 ID(user@realm, 서버 응답 기준) — 로그인 전이거나 API 토큰이면 null.</summary>
     public string? AuthenticatedUser { get; private set; }
 
+    /// <summary>root@pam 으로 로그인했는지 — 서버가 이 계정에게만 맡기는 일이 있다(root@pam 의 토큰도 안 된다).</summary>
+    public bool IsRoot => AuthenticatedUser == "root@pam";
+
     /// <summary>세션 인증 티켓(비밀번호 모드). 콘솔 웹소켓 연결에 필요.</summary>
     public string? AuthTicket => _auth?.Ticket;
     /// <summary>이 클라이언트를 만든 연결 프로필.</summary>

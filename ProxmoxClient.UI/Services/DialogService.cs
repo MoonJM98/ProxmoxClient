@@ -118,15 +118,23 @@ public sealed partial class DialogService : ObservableObject
     }
 
     /// <param name="details">[자세히]를 눌러야 보이는 글(요청 주소 등).</param>
+    /// <param name="more">창을 띄운 뒤에야 아는 말(없으면 null) — 알게 되면 글 끝에 붙인다.</param>
     public async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null,
-        bool destructive = false, string? details = null)
+        bool destructive = false, string? details = null, Task<string?>? more = null)
     {
-        return await ShowAsync(new DialogRequest(title, message)
+        var request = new DialogRequest(title, message)
         {
             ConfirmText = confirmText ?? L.T("Common_Ok"),
             IsDestructive = destructive,
             Details = details
-        });
+        };
+        if (more is not null) _ = AppendAsync(request, more);
+        return await ShowAsync(request);
+    }
+
+    private static async Task AppendAsync(DialogRequest request, Task<string?> more)
+    {
+        if (await more is { } text) request.Message += "\n\n" + text;
     }
 
     /// <summary>한 줄 입력 — 취소하면 null. <paramref name="checkLabel" /> 을 주면 확인란 하나를 함께 보여 준다.</summary>
@@ -345,7 +353,9 @@ public sealed partial class DialogRequest(string title, string message) : Observ
 
     public string Title { get; } = title;
 
-    public string Message { get; } = message;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    public partial string Message { get; set; } = message;
 
     public bool HasMessage => Message.Length > 0;
 

@@ -69,9 +69,13 @@ public sealed partial class HardwareView : UserControl
             };
             if (row.IsDeleted) (shown["_gone"], shown["after"]) = ("1", L.T("Gs_AfterRestart", L.T("Gs_Gone")));
             else if (row.PendingText.Length > 0) shown["after"] = L.T("Gs_AfterRestart", row.PendingText);
+            else if (IsLocked(row)) shown["after"] = L.T("Gs_RootOnly");
             return shown;
         }).ToList();
     }
+
+    /// <summary>이 계정으로는 서버가 고치거나 지우게 하지 않는 장치.</summary>
+    private bool IsLocked(HardwareRow row) => !_api.IsRoot && HardwareRows.IsRootOnly(row.Item, _ctx!.Get(row.Key));
 
     private static string IconOf(HardwareItem item) => item switch
     {
@@ -134,7 +138,10 @@ public sealed partial class HardwareView : UserControl
         return
         [
             .. AddActions(),
-            RowAction("Action_Edit", "IconPencil", row => row.HasEditor, EditAsync) with { IsDefault = true },
+            RowAction("Action_Edit", "IconPencil", row => row.HasEditor && !IsLocked(row), EditAsync) with
+            {
+                IsDefault = true, LabelFor = row => row["_key"].StartsWith("unused", StringComparison.Ordinal) ? "Gs_Attach" : null
+            },
             // 디스크를 분리하면 미사용 디스크로 남는다
             RowAction("Hw_Detach", "IconUnlink", row => row is { IsUsedDisk: true, CanRemove: true },
                 row => SendConfirmedAsync(Without(row), _guest.IsPoweredOn, L.T("DeviceTable_Detached"), L.T("Hw_Detach")))
@@ -145,7 +152,7 @@ public sealed partial class HardwareView : UserControl
                 await RevertAsync([row]);
                 return L.T("OptionsTab_Reverted", row.Header);
             }),
-            RowAction("Hw_Remove", "IconTrash", row => row is { IsUsedDisk: false, CanRemove: true }, RemoveAsync)
+            RowAction("Hw_Remove", "IconTrash", row => row is { IsUsedDisk: false, CanRemove: true } && !IsLocked(row), RemoveAsync)
         ];
     }
 

@@ -59,6 +59,12 @@ internal sealed class SuggestBox : DockPanel
         set => _box.Text = value;
     }
 
+    /// <summary>비었을 때 흐리게 보이는 글.</summary>
+    public string Placeholder
+    {
+        set => _box.PlaceholderText = value;
+    }
+
     /// <summary>목록을 바꾼다(값, 설명) — 적힌 글은 목록에 없어도 그대로 둔다.</summary>
     public void Fill(IEnumerable<(string Value, string Label)> choices)
     {

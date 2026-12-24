@@ -104,10 +104,10 @@
     <value>메뉴</value>
   </data>
   <data name="Shell_TakeSnapshot" xml:space="preserve">
-    <value>스냅숏 찍기…</value>
+    <value>스냅숏 만들기…</value>
   </data>
   <data name="Shell_TakeSnapshotTitle" xml:space="preserve">
-    <value>스냅숏 찍기 — {0}</value>
+    <value>스냅숏 만들기 — {0}</value>
   </data>
   <data name="Shell_BackupNow" xml:space="preserve">
     <value>지금 백업…</value>
