@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -20,7 +22,15 @@ public sealed class CellPanel : StackPanel
     {
         InvalidateArrange();
         if (Children is [TextBlock name, Border chip, ..]) FitName(name, chip, availableSize.Width);
-        return base.MeasureOverride(availableSize);
+        var size = base.MeasureOverride(availableSize);
+        // 글자가 한 자도 다 보이지 않을 폭이면 상태를 말하는 점만 남긴다
+        if (Children is [Ellipse, ..])
+        {
+            var isTiny = availableSize.Width < Math.Min(size.Width, TextScale.Of(32));
+            foreach (var text in Children.OfType<TextBlock>()) text.Opacity = isTiny ? 0 : 1;
+        }
+
+        return size;
     }
 
     /// <summary>긴 이름은 줄여 적는다 — 뒤의 표시가 반쯤 잘리지 않게.</summary>

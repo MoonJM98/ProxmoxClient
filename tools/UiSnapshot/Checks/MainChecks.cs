@@ -917,7 +917,7 @@ public static class MainChecks
 
     private static Button BulkButton(string key)
     {
-        return Find<StackPanel>("BulkBar").GetVisualDescendants().OfType<Button>().First(x => HasText(x, L.T(key)));
+        return Find<WrapPanel>("BulkBar").GetVisualDescendants().OfType<Button>().First(x => HasText(x, L.T(key)));
     }
 
     private static Button Problem(string name)

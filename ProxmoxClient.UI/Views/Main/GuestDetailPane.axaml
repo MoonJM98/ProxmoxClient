@@ -13,7 +13,7 @@
 
             <!-- 머리글 — 전원 작업이 도는 동안 아래쪽에 진행 막대. 좁으면 동작 단추가 아래 줄로 내려간다(코드) -->
             <Grid x:Name="Header" Grid.Row="0" Margin="14,10" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
-                <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <WrapPanel x:Name="Actions" Grid.Column="2" ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
 
                     <!-- 전원 — 켜져 있으면 [종료 | ▾], 종료가 도는 중이거나 일시정지면 [강제 정지] -->
                     <Button x:Name="StartButton" Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{Binding StartLabel}"
@@ -100,7 +100,7 @@
                             </MenuFlyout>
                         </SplitButton.Flyout>
                     </SplitButton>
-                </StackPanel>
+                </WrapPanel>
 
                 <StackPanel x:Name="Toggles" Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="6,0,0,0" VerticalAlignment="Center">
                     <Button x:Name="CollapseButton" Classes.flip="{Binding !IsDetailCollapsed}" Margin="6,0,0,0"

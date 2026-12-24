@@ -1,11 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>단추 줄과 그 옆의 설명 — 남은 폭이 좁아 설명이 여러 줄로 길어지면 단추 아래로 내린다.</summary>
 internal sealed class HintBar : Panel
 {
+    private const double MinHintWidth = 130; // 이보다 좁으면 낱말마다 줄이 바뀐다
+
     private readonly Control _buttons;
     private readonly TextBlock _hint;
     private bool _isBelow;
@@ -22,12 +25,15 @@ internal sealed class HintBar : Panel
         _buttons.Measure(availableSize);
         var (width, height) = (_buttons.DesiredSize.Width, _buttons.DesiredSize.Height);
         _hint.Measure(availableSize);
-        var below = height + _hint.DesiredSize.Height;
-        _hint.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - width)));
-        var beside = Math.Max(height, _hint.DesiredSize.Height);
-        _isBelow = below < beside;
-        if (_isBelow) _hint.Measure(availableSize);
-        return new Size(_isBelow ? Math.Max(width, _hint.DesiredSize.Width) : width + _hint.DesiredSize.Width, Math.Min(below, beside));
+        var below = _hint.DesiredSize;
+        var room = Math.Max(0, availableSize.Width - width);
+        _hint.Measure(availableSize.WithWidth(room));
+        var beside = _hint.DesiredSize;
+        _isBelow = height + below.Height < beside.Height || room < TextScale.Of(MinHintWidth) && below.Height < beside.Height;
+        if (!_isBelow) return new Size(width + beside.Width, Math.Max(height, beside.Height));
+
+        _hint.Measure(availableSize);
+        return new Size(Math.Max(width, below.Width), height + below.Height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)

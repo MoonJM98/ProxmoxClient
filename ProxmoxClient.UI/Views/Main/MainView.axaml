@@ -87,6 +87,9 @@
         <Style Selector="Grid.narrow Button.short /template/ Path#icon">
             <Setter Property="Margin" Value="0" />
         </Style>
+        <Style Selector="Grid.tight SplitButton Path.icon">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
         <Style Selector="Border.templateChip">
             <Setter Property="BorderBrush" Value="{StaticResource BrushDim}" />
             <Setter Property="BorderThickness" Value="1" />

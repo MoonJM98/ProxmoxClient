@@ -57,7 +57,7 @@
                                     Binding="{Binding Id, Converter={x:Static vm:MainConv.TaskTarget}}" />
                 <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="80" MinWidth="56" SortMemberPath="Node" Binding="{Binding Node}" />
                 <DataGridTextColumn Header="{l:Tr MainWindow_60}" Width="*" MinWidth="90" SortMemberPath="User" Binding="{Binding User}" />
-                <DataGridTextColumn Header="{l:Tr Main2_TaskStart}" Width="148" MinWidth="110" SortMemberPath="StartTimeUtc"
+                <DataGridTextColumn Header="{l:Tr Main2_TaskStart}" Width="148" MinWidth="148" SortMemberPath="StartTimeUtc"
                                     Binding="{Binding StartTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />
                 <DataGridTextColumn Header="{l:Tr Main2_TaskEnd}" Width="148" SortMemberPath="EndTimeUtc"
                                     Binding="{Binding EndTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />

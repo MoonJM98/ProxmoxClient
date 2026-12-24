@@ -118,7 +118,7 @@
                 <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterStopped}" IsChecked="{Binding IsFilterStopped}" />
                 <TextBlock x:Name="CountText" Classes="dim" Text="{Binding GuestCountText}" VerticalAlignment="Center" Margin="4,0,0,0" />
             </StackPanel>
-            <StackPanel x:Name="Tools" Grid.Column="3" Orientation="Horizontal" Spacing="14" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
+            <WrapPanel x:Name="Tools" Grid.Column="3" ItemSpacing="14" LineSpacing="8" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
                 <ComboBox x:Name="GroupPicker" VerticalAlignment="Center" SelectedIndex="{Binding GroupingIndex}" ToolTip.Tip="{l:Tr Shell_GroupHint}">
                     <ComboBoxItem Content="{l:Tr Shell_GroupNone}" />
                     <ComboBoxItem Content="{l:Tr Shell_GroupNode}" />
@@ -131,8 +131,8 @@
                 <Button x:Name="CreateButton" Classes="AccentButton" c:IconAssist.Icon="{StaticResource IconPlus}"
                         Content="{l:Tr MainWindow_30}" Click="OnCreateClick"
                         IsVisible="{Binding CanCreate}" IsEnabled="{Binding HasCreateEntries}" />
-            </StackPanel>
-            <StackPanel x:Name="BulkBar" Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="14,0,0,0"
+            </WrapPanel>
+            <WrapPanel x:Name="BulkBar" Grid.Column="3" ItemSpacing="6" LineSpacing="6" Margin="14,0,0,0"
                         IsVisible="{Binding IsMultiSelect}">
                 <TextBlock Text="{Binding SelectedCountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <StackPanel x:Name="BulkPower" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Session.Permissions.CanPowerMgmt}">
@@ -147,7 +147,7 @@
                 </StackPanel>
                 <Button x:Name="ClearButton" c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr Main2_ClearSelection}" Margin="8,0,0,0"
                         Command="{Binding ClearSelectionCommand}" />
-            </StackPanel>
+            </WrapPanel>
         </Grid>
 
         <DataGrid Grid.Row="1" x:Name="GuestGrid" ItemsSource="{Binding VisibleGuests}" SelectionMode="Extended"
@@ -155,7 +155,7 @@
                   CanUserSortColumns="True">
             <DataGrid.Columns>
                 <!-- 종류는 아이콘만(모니터 = VM, 상자 = CT) — 글자는 툴팁으로 -->
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_39}" Width="62" MinWidth="52" SortMemberPath="Kind"
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_39}" Width="66" MinWidth="66" SortMemberPath="Kind"
                                         ClipboardContentBinding="{Binding Kind, Converter={x:Static vm:MainConv.KindLabel}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveResource">

@@ -19,8 +19,8 @@
                   SelectedItem="{Binding SelectedStorage, Mode=TwoWay}" SelectionMode="Single" AutoGenerateColumns="False"
                   IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" CanUserSortColumns="True">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="{l:Tr MainWindow_40}" Width="1.5*" MinWidth="140" Binding="{Binding Storage}" />
-                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="*" MinWidth="80" Binding="{Binding Node}" />
+                <DataGridTextColumn Header="{l:Tr MainWindow_40}" Width="1.5*" MinWidth="120" Binding="{Binding Storage}" />
+                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="*" MinWidth="68" Binding="{Binding Node}" />
                 <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="110" MinWidth="20" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveStorage">

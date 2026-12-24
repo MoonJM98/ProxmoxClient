@@ -52,7 +52,7 @@ public sealed class GuestHeader : UserControl
             Children =
             {
                 _line,
-                _buttons,
+                new FitPanel { Child = _buttons },
                 new GuestTaskRow(session, guest)
             }
         };

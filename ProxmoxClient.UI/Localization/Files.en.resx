@@ -23,7 +23,7 @@
     <value>Select</value>
   </data>
   <data name="Files_Unselect" xml:space="preserve">
-    <value>Unselect</value>
+    <value>Deselect</value>
   </data>
   <data name="Files_NoSftpConnections" xml:space="preserve">
     <value>No saved connection profiles.

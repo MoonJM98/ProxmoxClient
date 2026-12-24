@@ -700,7 +700,7 @@ public static class GuestChecks
         if (c.Desktop) // 이전하기 전에 연 탭
         {
             c.Fake("source=pve1&target=pve2", "replication/101-0"); // 서버는 이전한 뒤 방향을 뒤집는다
-            OpenNavTab(c, "DcTab_Replication");
+            OpenTab(c, "DcTab_Replication"); // 태블릿은 메뉴가 길어 화면 밖에 있다
             SelectRow(c, "101-0");
             ClearRequests(c);
             Click(c, "NodeReplication_RunNow");

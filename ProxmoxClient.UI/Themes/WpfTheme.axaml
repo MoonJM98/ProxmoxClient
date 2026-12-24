@@ -96,6 +96,10 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <!-- 이름이 잘릴 만큼 좁은 자리에서는 아이콘을 뺀다 -->
+    <Style Selector="c|FitPanel.cramped Button /template/ Path#icon">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="Button:pointerover /template/ Border#hover">
         <Setter Property="IsVisible" Value="True" />
     </Style>

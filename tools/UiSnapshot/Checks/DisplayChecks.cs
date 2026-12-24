@@ -180,7 +180,7 @@ public static class DisplayChecks
         }
     }
 
-    /// <summary>작은 태블릿(짧은 변 600)과 글자를 키운 작은 PC 창 — 단추가 화면 밖으로 나가거나 이름이 가려지지 않는다.</summary>
+    /// <summary>작은 태블릿(짧은 변 600)과 글자를 키운 작은 PC 창 — 단추가 화면 밖으로 나가거나 겹치지 않고, 이름과 값이 잘리지 않는다.</summary>
     private static async Task SmallAsync(CheckContext c, MainViewModel main, Page home)
     {
         var (width, height) = (c.Window.Width, c.Window.Height);
@@ -189,9 +189,13 @@ public static class DisplayChecks
         void Look(string screen)
         {
             c.Pump(800);
-            bad.AddRange(Visible<Button>(c).Where(b => b.FindAncestorOfType<DataGrid>() is null)
-                .Select(b => (Label: LabelOf(b), Right: b.TranslatePoint(new Point(b.Bounds.Width, 0), c.Window)!.Value.X))
-                .Where(b => b.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Right:0}px"));
+            var buttons = Visible<Button>(c).Where(b => b.FindAncestorOfType<DataGrid>() is null)
+                .Select(b => (Label: LabelOf(b), Area: new Rect(b.TranslatePoint(default, c.Window)!.Value, b.Bounds.Size))).ToList();
+            bad.AddRange(buttons.Where(b => b.Area.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Area.Right:0}px"));
+            bad.AddRange(buttons.SelectMany((a, i) => buttons.Skip(i + 1).Where(b => a.Area.Deflate(1).Intersects(b.Area.Deflate(1)))
+                .Select(b => $"{screen} '{a.Label}'·'{b.Label}' 겹침")));
+            bad.AddRange(TextBlocks(c).Where(t => t.Classes.Contains("figure") && t.TextLayout.TextLines.Any(l => l.HasCollapsed))
+                .Select(t => $"{screen} '{t.Text}' 잘림"));
             bad.AddRange(Visible<CheckBox>(c).SelectMany(box => box.GetVisualDescendants().OfType<TextBlock>()).Where(t => t.TextLayout.TextLines.Count > 1)
                 .Select(t => $"{screen} '{t.Text}' {t.TextLayout.TextLines.Count}줄"));
         }
@@ -214,6 +218,13 @@ public static class DisplayChecks
             }
 
             c.Shot($"display-small-{percent}-tasks");
+            await OpenAsync(c, 100, "files");
+            AppServices.Dialogs.HandleBack(); // 에이전트로 읽을지 묻는 창
+            Look($"{percent}% 파일");
+            c.Shot($"display-small-{percent}-files");
+            var address = Visible<Border>(c).First(b => ToolTip.GetTip(b) as string == L.T("GuestFiles_BreadcrumbHint")).Bounds.Width;
+            if (address < 170) bad.Add($"{percent}% 파일의 주소 칸 {address:0}px");
+            await HomeAsync(c, home);
         }
 
         main.NavIndex = 0;
@@ -221,7 +232,7 @@ public static class DisplayChecks
         (c.Window.Width, c.Window.Height) = (width, height);
         c.Pump(800);
         await HomeAsync(c, home);
-        c.Check("작은 창", "단추가 화면 안에, 확인란은 한 줄, 고른 게스트의 이름이 다 보임", string.Join(" / ", bad.Distinct()), bad.Count == 0);
+        c.Check("작은 창", "단추가 화면 안에 겹치지 않게, 확인란은 한 줄, 고른 게스트의 이름·합계·파일 주소가 다 보임", string.Join(" / ", bad.Distinct()), bad.Count == 0);
     }
 
     /// <summary>주요 화면에 늘어진 단추·칸, 12px 보다 작은 글(터치), 바탕과 4.5:1 이 안 되는 글, 글자 크기 설정을 따르지 않는 글이 없다.</summary>

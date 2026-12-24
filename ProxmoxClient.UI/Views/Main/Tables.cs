@@ -132,15 +132,17 @@ internal static class Tables
             }
 
             // 남은 열도 다 들어가지 않으면 여백을 줄여 더 좁힌다
-            var fitting = Math.Clamp(ScaleFor(shown), TextScale.Current * 0.8, full);
+            var needed = ScaleFor(shown);
+            var fitting = Math.Clamp(needed, TextScale.Current * 0.8, full);
             Scale(grid, fitting / scale);
             scale = fitting;
 
             // 표는 자리를 내느라 줄인 정해진 폭의 열을 되돌리지 않고, 열이 다시 나타나면 가로 스크롤 막대를 남긴다 — 배치가 끝난 뒤 바로잡는다
             Dispatcher.UIThread.Post(() =>
             {
-                foreach (var column in grid.Columns.Where(c => c.Width.IsAbsolute && c.Width.DisplayValue < c.Width.DesiredValue))
-                    column.Width = new DataGridLength(column.Width.DesiredValue);
+                if (needed >= fitting) // 그래도 모자라면 줄인 그대로 둔다
+                    foreach (var column in grid.Columns.Where(c => c.Width.IsAbsolute && c.Width.DisplayValue < c.Width.DesiredValue))
+                        column.Width = new DataGridLength(column.Width.DesiredValue);
                 grid.InvalidateMeasure();
                 // 이미 그린 줄은 옛 폭에 남아 머리글과 어긋난다
                 foreach (var cells in grid.GetVisualDescendants().OfType<DataGridCellsPresenter>()) cells.InvalidateMeasure();
