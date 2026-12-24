@@ -118,6 +118,18 @@ public sealed partial class TerminalView : Grid
     public void Write(ReadOnlySpan<char> text)
     {
         if (Buffer.Feed(text) is { } reply) Input?.Invoke(reply);
+        QueueRedraw();
+    }
+
+    /// <summary><inheritdoc cref="TerminalBuffer.StartOver" /> (아무 스레드)</summary>
+    public void StartOver()
+    {
+        Buffer.StartOver();
+        QueueRedraw();
+    }
+
+    private void QueueRedraw()
+    {
         if (Interlocked.Exchange(ref _redrawQueued, 1) == 0)
             Dispatcher.UIThread.Post(Redraw, DispatcherPriority.Render);
     }
@@ -155,13 +167,6 @@ public sealed partial class TerminalView : Grid
         UpdateBackground();
         PlaceInput();
         Refresh();
-    }
-
-    /// <inheritdoc cref="TerminalBuffer.StartOver" />
-    public void StartOver()
-    {
-        Buffer.StartOver();
-        Redraw();
     }
 
     /// <summary>보이는 곳이나 고른 것이 바뀌었다 — 떠 있는 단추를 맞추고 다시 그린다.</summary>

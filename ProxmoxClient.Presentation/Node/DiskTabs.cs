@@ -113,7 +113,7 @@ internal static class DiskTabs
                 canEdit ? StorageActions(api, node, "directory", "path") : null)),
             ("NodeDisks_TabZfs", () => new TableSpec(
                 async () => (await api.Disks.ListStorageAsync(node, "zfs")).Select(pool => WithUsed(pool, Number(pool, "alloc"), "size")).ToList(), ZfsColumns,
-                "NodeDisks_ZfsHint", [PoolDetails(api, node), ..canEdit ? StorageActions(api, node, "zfs", "name") : []]) { TapOpens = true })
+                "NodeDisks_ZfsHint", [PoolDetails(api, node), ..canEdit ? StorageActions(api, node, "zfs", "name") : []]))
         ]);
     }
 

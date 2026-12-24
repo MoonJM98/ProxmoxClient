@@ -175,7 +175,8 @@ public static class Screen
 
         ClickAt(c, TextBlocks(c).Where(t => t.Text?.Contains(text) == true)
             .OrderByDescending(t => t.FindAncestorOfType<DataGridRow>() is not null || t.FindAncestorOfType<ListBoxItem>() is not null)
-            .ThenByDescending(t => t.Text == text).First());
+            .ThenByDescending(t => t.Text == text)
+            .ThenBy(t => t.TranslatePoint(default, c.Window)?.X).First()); // 이름은 첫 열에 있다 — 다른 줄의 값일 수도 있다
         c.Pump(300);
     }
 

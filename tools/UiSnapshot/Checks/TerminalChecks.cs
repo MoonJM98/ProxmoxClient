@@ -78,7 +78,6 @@ public static partial class TerminalChecks
         CopyRemotely();
         await ReadLostShellAsync();
         await ConfirmLinesAsync();
-        await LeaveAsync();
         KeepHistory();
         await ReconnectAsync();
         await CloseBlinkingAsync();

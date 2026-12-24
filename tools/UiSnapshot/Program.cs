@@ -480,7 +480,7 @@ if (target.StartsWith("check:", StringComparison.Ordinal))
         await (Task)checkType.GetMethod("RunAsync")!.Invoke(null, [new UiSnapshot.Checks.CheckContext
         {
             Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
-            Cluster = cluster, Desktop = desktop, Port = port, Shot = Shot, Check = Check0, Pump = Pump, Wait = Wait
+            Cluster = cluster, Desktop = desktop, Port = port, Save = Shot, Check = Check0, Pump = Pump, Wait = Wait
         }])!;
     }
 }

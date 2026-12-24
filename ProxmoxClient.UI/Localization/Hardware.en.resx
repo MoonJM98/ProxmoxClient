@@ -73,6 +73,9 @@
   <data name="Gs_AgentOffHint" xml:space="preserve">
     <value>The guest agent is off, so the IP is unknown. Turn it on in Options, then reboot.</value>
   </data>
+  <data name="Gs_AgentOffHint_Mobile" xml:space="preserve">
+    <value>The guest agent is off, so the IP is unknown. Turn it on, then reboot.</value>
+  </data>
   <data name="Gs_AgentPending" xml:space="preserve">
     <value>Reboot needed</value>
   </data>

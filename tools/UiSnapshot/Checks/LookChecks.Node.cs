@@ -68,6 +68,7 @@ public static partial class LookChecks
         Click(c, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "NodeNetwork_Slaves") is not null);
         c.Pump(300);
+        c.Shot("net-bond-edit");
         var kept = Combo(c, "Lk_NetHash").SelectedIndex;
         Combo(c, "NodeNetwork_BondMode").SelectedIndex = 0;
         c.Pump(200);

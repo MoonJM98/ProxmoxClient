@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -19,7 +20,7 @@ using ProxmoxClient.UI.Views.Main;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>PC·태블릿 메인 화면 — 요약, 검색, 여러 대 선택, 게스트별 잠금, 작업 탭, 단축키, 연결 끊김.</summary>
+/// <summary>PC·태블릿 메인 화면 — 요약, 검색, 여러 대 선택, 게스트별 잠금, 작업 탭, 단축키, 연결 끊김. ONLY=sizes 면 창 크기만.</summary>
 public static class MainChecks
 {
     private static CheckContext _c = null!;
@@ -44,6 +45,12 @@ public static class MainChecks
             c.WaitFor(() => _main.VisibleGuestCount > 0);
             c.Pump(500);
             if (saved.GuestSortColumn.Length > 0) Click(Header("VMID")); // 이 컴퓨터에 저장된 정렬 대신 번호 순으로 시작한다
+            if (Environment.GetEnvironmentVariable("ONLY") == "sizes")
+            {
+                Sizes();
+                return;
+            }
+
             Overview();
             Tabs();
             Search();
@@ -748,19 +755,23 @@ public static class MainChecks
                         && !x.GetVisualDescendants().OfType<Button>().Any()
                         && !x.GetVisualAncestors().Any(a => a is DataGrid or ScrollBar))
             .Select(x => (Name: x.Name ?? x.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text ?? x.GetType().Name,
-                Area: new Rect(x.TranslatePoint(default, _c.Window)!.Value, x.Bounds.Size))).ToList();
+                Area: x.GetVisualAncestors().OfType<ScrollContentPresenter>().Aggregate(AreaOf(x), (area, view) => area.Intersect(AreaOf(view)))))
+            .Where(x => x.Area is { Width: > 0, Height: > 0 }).ToList(); // 굴려서 보는 곳의 아래쪽은 보이는 만큼만
         var width = _c.Window.Bounds.Width;
         var grids = _c.Window.GetVisualDescendants().OfType<DataGrid>().Where(g => g.IsEffectivelyVisible).ToList();
         var bottom = Find<TextBlock>("StatusText").TranslatePoint(default, _c.Window)!.Value.Y;
         return spots.Where(a => a.Area.X < 0 || a.Area.Right > width + 1).Select(a => $"{a.Name} 창 밖")
             .Concat(spots.SelectMany((a, i) => spots.Skip(i + 1)
-                .Where(b => a.Area.Intersect(b.Area) is { Width: > 1, Height: > 1 }).Select(b => $"{a.Name}+{b.Name}")))
+                .Where(b => a.Area.Intersect(b.Area) is { Width: > 1, Height: > 4 }) // 손가락으로 누르는 곳은 보이는 것보다 조금 크다
+                    .Select(b => $"{a.Name}+{b.Name}")))
             .Concat(grids.Where(g => g.GetVisualDescendants().OfType<ScrollBar>()
                 .Any(b => b is { Orientation: Orientation.Horizontal, IsVisible: true })).Select(g => $"{g.Name} 가로 스크롤"))
             .Concat(grids.Where(g => g.TranslatePoint(new Point(0, g.Bounds.Height), _c.Window)!.Value.Y > bottom)
                 .Select(g => $"{g.Name} 아래 잘림"))
             .ToList();
     }
+
+    private static Rect AreaOf(Control control) => new(control.TranslatePoint(default, _c.Window)!.Value, control.Bounds.Size);
 
     // ---- 연결
 

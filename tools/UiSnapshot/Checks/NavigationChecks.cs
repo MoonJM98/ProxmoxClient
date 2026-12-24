@@ -242,7 +242,7 @@ public static class NavigationChecks
         OpenTab(c, "GuestTab_Summary");
         PressBack(c);
         c.Check("버리고 다른 게스트로", "한 번 묻고 옮기며, 거기서 뒤로 갈 때는 묻지 않는다", $"물음 {askedOnce} · {moved} · 나감 {c.Nav.CurrentPage == home}",
-            askedOnce && moved == "101 db-01 hardware · 다시 물음 False" && c.Nav.CurrentPage == home);
+            askedOnce && moved == "101 · db-01 hardware · 다시 물음 False" && c.Nav.CurrentPage == home);
         await HomeAsync(c, home);
 
         async Task OpenQuickAsync(int vmid)
@@ -432,7 +432,7 @@ public static class NavigationChecks
         c.WaitFor(() => asked().Any(path => path.Contains("/tasks")));
         c.Pump(500);
         c.Check("옮겨 간 게스트로 Alt+↓", "101 의 작업 기록까지 pve2 에만 묻는다", $"{Place(c)} · {string.Join(" ", asked())}",
-            Place(c) == "101 db-01 tasks" && asked().Any(path => path.Contains("/tasks")) && asked().All(path => path.StartsWith("/nodes/pve2/", StringComparison.Ordinal)));
+            Place(c) == "101 · db-01 tasks" && asked().Any(path => path.Contains("/tasks")) && asked().All(path => path.StartsWith("/nodes/pve2/", StringComparison.Ordinal)));
         await HomeAsync(c, home);
         Move(c, 101, "pve1");
 

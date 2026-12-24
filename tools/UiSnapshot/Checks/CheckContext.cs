@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Main;
@@ -28,7 +30,27 @@ public sealed class CheckContext
     public required int Port { get; init; }
 
     /// <summary>지금 화면을 저장한다.</summary>
-    public required Action<string> Shot { get; init; }
+    public required Action<string> Save { get; init; }
+
+    /// <summary>지금 화면을 저장하고, 표의 머리글과 칸이 어긋나지 않았는지 본다.</summary>
+    public void Shot(string name)
+    {
+        Save(name);
+        foreach (var grid in Window.GetVisualDescendants().OfType<DataGrid>().Where(g => g.IsEffectivelyVisible))
+        {
+            var (headers, cells) = (LeftsOf<DataGridColumnHeader>(grid), LeftsOf<DataGridCell>(grid));
+            if (cells.Count > 0 && !cells.All(headers.Contains))
+                Check($"{name} 의 표", "머리글과 칸의 왼쪽이 같다", $"머리글 {string.Join(" ", headers)} · 칸 {string.Join(" ", cells)}", false);
+        }
+    }
+
+    /// <summary>첫 줄의 보이는 열마다 그 왼쪽.</summary>
+    private static List<double> LeftsOf<T>(DataGrid grid) where T : Control
+    {
+        return grid.GetVisualDescendants().OfType<T>().Where(x => x is { IsEffectivelyVisible: true, Bounds.Width: > 0 })
+            .Select(x => x.TranslatePoint(default, grid)!.Value).GroupBy(at => Math.Round(at.Y)).OrderBy(row => row.Key)
+            .Select(row => row.Select(at => Math.Round(at.X)).Order().ToList()).FirstOrDefault() ?? [];
+    }
 
     /// <summary>이름 · 기대 · 결과 · 통과 여부 — 실패하면 검사 전체가 실패다.</summary>
     public required Action<string, string, string, bool> Check { get; init; }

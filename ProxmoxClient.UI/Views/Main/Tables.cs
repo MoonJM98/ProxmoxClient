@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -89,7 +90,7 @@ internal static class Tables
 
     /// <summary>
     ///     표의 크기나 글자 크기가 바뀌거나 열 경계를 끌어 놓으면 열을 다시 맞춘다. 다 들어가지 않으면 <paramref name="extras" />
-    ///     (정렬 이름이나 Tag)의 뒤쪽 열부터 뺀다 — 옆으로 밀어야 나머지가 보이는 것보다 낫다. 한 묶음은 함께 빠진다.
+    ///     (정렬 이름이나 Tag)를 앞에서부터 들어가는 것만 남긴다 — 옆으로 밀어야 나머지가 보이는 것보다 낫다. 한 묶음은 함께 빠진다.
     ///     비율 열은 MinWidth, 나머지는 정한 폭(끌어서 바꿨으면 그 폭)만큼 자리를 쓴다.
     /// </summary>
     /// <returns>다시 맞추기 — 뺄 수 있는 열이 달라졌을 때 부른다.</returns>
@@ -123,10 +124,9 @@ internal static class Tables
             var shown = grid.Columns.Except(sets.SelectMany(set => set)).Where(c => c.IsVisible).ToList();
             var room = grid.Bounds.Width - ChromeWidth - (grid.CollectionView?.IsGrouping == true ? GroupIndent : 0);
             var full = 1 + (TextScale.Current - 1) * 0.8; // 막대와 여백은 글자만큼 커지지 않는다
-            var fits = true;
             foreach (var set in sets)
             {
-                fits = fits && ScaleFor([.. shown, .. set]) >= full;
+                var fits = ScaleFor([.. shown, .. set]) >= full;
                 foreach (var column in set) column.IsVisible = fits;
                 if (fits) shown.AddRange(set);
             }
@@ -142,6 +142,8 @@ internal static class Tables
                 foreach (var column in grid.Columns.Where(c => c.Width.IsAbsolute && c.Width.DisplayValue < c.Width.DesiredValue))
                     column.Width = new DataGridLength(column.Width.DesiredValue);
                 grid.InvalidateMeasure();
+                // 이미 그린 줄은 옛 폭에 남아 머리글과 어긋난다
+                foreach (var cells in grid.GetVisualDescendants().OfType<DataGridCellsPresenter>()) cells.InvalidateMeasure();
             }, DispatcherPriority.Background);
 
             // 폭에 꼭 맞는 배율

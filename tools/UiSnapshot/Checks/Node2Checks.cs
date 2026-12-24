@@ -59,7 +59,7 @@ public static class Node2Checks
         c.Check("풀 목록의 상태", "고장 난 풀은 주의 색", string.Join(" · ", Levels(c, "Status_Online", "Tables_State_degraded")),
             Levels(c, "Status_Online", "Tables_State_degraded").SequenceEqual([StatusLevel.Good, StatusLevel.Warning]));
 
-        OpenRow(c, "data");
+        OpenPool(c, "data");
         c.WaitFor(() => Visible<ZfsPoolView>(c).Any() && Shows(c, "mirror-1"));
         c.Shot("zfs-degraded");
         c.Check("풀 상세", "상태 · 마지막 점검 · 설명 · 권장 조치 · 데이터 오류", string.Join(" · ", TextBlocks(c).Select(t => t.Text).Take(12)),
@@ -80,7 +80,7 @@ public static class Node2Checks
         await BackAsync(c);
 
         c.Fake("zfs_fail=1");
-        OpenRow(c, "tank");
+        OpenPool(c, "tank");
         c.WaitFor(() => Visible<ZfsPoolView>(c).Any() && Shows(c, "zpool status"));
         c.Shot("zfs-fail");
         c.Check("읽지 못한 풀", "서버가 알린 까닭",
@@ -93,10 +93,17 @@ public static class Node2Checks
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Disks", "Sys.Audit");
         Click(c, "NodeDisks_TabZfs");
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "tank"));
-        OpenRow(c, "tank");
+        OpenPool(c, "tank");
         c.WaitFor(() => Visible<ZfsPoolView>(c).Any() && Shows(c, "nvme0n1p1"));
         c.Shot("zfs-online");
         c.Check("보기 권한만 있을 때", "상세가 열리고 붉은 줄이 없다", $"{Visible<ZfsPoolView>(c).Any()}", Shows(c, "nvme0n1p1") && !IsRed("nvme0n1p1") && !IsRed("tank"));
+    }
+
+    /// <summary>PC 는 두 번 눌러 바로, 휴대폰은 나머지 값(남은 용량·조각화)이 있는 시트에서.</summary>
+    private static void OpenPool(CheckContext c, string name)
+    {
+        OpenRow(c, name);
+        if (!c.Desktop) Click(c, "Nh_Details");
     }
 
     // ---------------------------------------------------------------- 파티션

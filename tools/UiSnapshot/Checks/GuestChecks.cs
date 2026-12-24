@@ -1034,7 +1034,8 @@ public static class GuestChecks
     private static void OpenNavTab(CheckContext c, string labelKey)
     {
         c.Pump(300);
-        Click(c, labelKey);
-        c.Pump(800);
+        if (c.Desktop) OpenTab(c, labelKey);
+        else Click(c, labelKey);
+        c.Pump(500);
     }
 }

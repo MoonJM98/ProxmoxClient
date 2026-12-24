@@ -158,7 +158,6 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         SelectLastViewed();
         if (AppLifecycle.IsForeground && !_haltedByCertificate) _timer.Start();
         _ = InitializeAsync();
-        _ = LoadGuestNoteAsync(); // 설정 화면에서 메모를 고치고 돌아왔을 수 있다
     }
 
     /// <summary>이어받은 목록을 보인다 — 새로 읽기를 기다리지 않는다. 표가 붙은 뒤에 넣어야 고른 줄이 보인다.</summary>
@@ -311,6 +310,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     {
         await LoadSettingsAsync().ConfigureAwait(true);
         await RefreshDataAsync().ConfigureAwait(true);
+        await LoadGuestNoteAsync(); // 설정 화면에서 메모를 고쳤거나, 다른 노드로 옮기고 돌아왔을 수 있다 — 옮긴 곳은 목록을 읽어야 안다
     }
 
     /// <summary>클러스터 현황과 최근 작업을 다시 읽는다. 이미 읽는 중이면 그것을 함께 기다린다.</summary>
