@@ -30,9 +30,10 @@
         </Style>
     </ContentPage.Styles>
 
-    <!-- WPF LoginWindow 과 같은 배치: 470 폭 한 칸을 가운데에 둔다(창 머리글 대신 브랜드 머리글). 낮은 창에서는 스크롤 -->
+    <!-- WPF LoginWindow 과 같은 배치: 470 폭 한 칸을 가운데에 둔다(창 머리글 대신 브랜드 머리글). 낮은 창에서는 스크롤.
+         로그인하다 접으면 좁은 화면에 남으므로 그때는 줄어든다 -->
     <ScrollViewer>
-        <StackPanel Width="470" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel MaxWidth="470" VerticalAlignment="Center">
             <!-- 브랜드 머리글 -->
             <Border Padding="0,26,0,22">
                 <Border.Background>

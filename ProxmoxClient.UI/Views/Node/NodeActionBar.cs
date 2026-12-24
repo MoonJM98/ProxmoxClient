@@ -31,7 +31,7 @@ public sealed class NodeActionBar : UserControl
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"),
                 ColumnSpacing = 8, RowSpacing = 8
             }
-            : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            : new WrapPanel { ItemSpacing = 6, LineSpacing = 6, ItemsAlignment = WrapPanelItemsAlignment.End };
     }
 
     public IReadOnlyList<TableAction> Actions

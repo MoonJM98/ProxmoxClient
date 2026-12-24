@@ -8,24 +8,30 @@
              x:Class="ProxmoxClient.UI.Views.Main.TaskPanel"
              x:DataType="vm:MainViewModel">
     <Grid RowDefinitions="Auto,Auto,*">
-        <DockPanel Margin="0,0,0,8">
-            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconList}" Content="{l:Tr TaskNotice_OpenLog}"
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="120" MaxWidth="250" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="0.001*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="3" c:IconAssist.Icon="{StaticResource IconList}" Content="{l:Tr TaskNotice_OpenLog}"
                     ToolTip.Tip="{l:Tr MainWindow_TaskLogHint}" Command="{Binding OpenTaskCommand}"
                     CommandParameter="{Binding SelectedTask}"
                     IsEnabled="{Binding SelectedTask, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBox x:Name="SearchBox" DockPanel.Dock="Left" Width="250" Margin="0,0,14,0" VerticalAlignment="Center"
+            <TextBox x:Name="SearchBox" VerticalAlignment="Center"
                      Text="{Binding TaskQuery}" PlaceholderText="{l:Tr Main2_TaskSearch}" ToolTip.Tip="{l:Tr Main2_SearchHint}">
                 <TextBox.InnerLeftContent>
                     <Path Classes="icon" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" Data="{StaticResource IconSearch}" />
                 </TextBox.InnerLeftContent>
             </TextBox>
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0">
                 <RadioButton Classes="chip" GroupName="tasks" Content="{l:Tr Cluster_FilterAll}" IsChecked="{Binding IsTaskFilterAll}" />
                 <RadioButton Classes="chip" GroupName="tasks" Content="{l:Tr TaskStatus_Running}" IsChecked="{Binding IsTaskFilterRunning}" />
                 <RadioButton Classes="chip" GroupName="tasks" Content="{l:Tr TaskStatus_Failed}" IsChecked="{Binding IsTaskFilterFailed}" />
                 <TextBlock x:Name="CountText" Classes="dim" Text="{Binding TaskCountText}" VerticalAlignment="Center" Margin="4,0,14,0" />
             </StackPanel>
-        </DockPanel>
+        </Grid>
         <Border Grid.Row="1" Classes="FormPanel" Margin="0,0,0,8"
                 IsVisible="{Binding Session.RecentTasks.Error, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock x:Name="ErrorText" Text="{Binding Session.RecentTasks.Error}" TextWrapping="Wrap" />
@@ -48,13 +54,14 @@
                                     Binding="{Binding Type, Converter={x:Static vm:MainConv.TaskName}}" />
                 <DataGridTextColumn Header="{l:Tr MainWindow_59}" Width="1.2*" MinWidth="120" SortMemberPath="Id"
                                     Binding="{Binding Id, Converter={x:Static vm:MainConv.TaskTarget}}" />
-                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="80" Binding="{Binding Node}" />
+                <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="80" SortMemberPath="Node" Binding="{Binding Node}" />
                 <DataGridTextColumn Header="{l:Tr MainWindow_60}" Width="*" MinWidth="90" SortMemberPath="User" Binding="{Binding User}" />
                 <DataGridTextColumn Header="{l:Tr Main2_TaskStart}" Width="148" SortMemberPath="StartTimeUtc"
                                     Binding="{Binding StartTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />
                 <DataGridTextColumn Header="{l:Tr Main2_TaskEnd}" Width="148" SortMemberPath="EndTimeUtc"
                                     Binding="{Binding EndTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />
-                <DataGridTemplateColumn Header="{l:Tr Main2_Elapsed}" Width="90">
+                <!-- 정렬하지 않는 열의 SortMemberPath 는 좁을 때 뺄 열을 가리키는 이름이다 -->
+                <DataGridTemplateColumn Header="{l:Tr Main2_Elapsed}" Width="90" SortMemberPath="Elapsed" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
                             <TextBlock VerticalAlignment="Center">
@@ -69,7 +76,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="{l:Tr Main2_Reason}" Width="1.8*" MinWidth="100">
+                <DataGridTemplateColumn Header="{l:Tr Main2_Reason}" Width="1.8*" MinWidth="100" SortMemberPath="Reason" CanUserSort="False">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
                             <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"

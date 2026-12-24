@@ -318,6 +318,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     public override void OnAppearing()
     {
+        Session.LastViewed = Guest.Id;
         if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
         _ = Task.WhenAll(_refresher.RefreshNowAsync(), LoadDetailsAsync());
     }

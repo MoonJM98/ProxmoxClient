@@ -6,6 +6,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
@@ -46,6 +47,9 @@ public partial class GuestListPane : UserControl
         SearchBox.KeyDown += OnSearchKeyDown;
         Tables.KeepFitted(GuestGrid, FitColumns);
         SizeChanged += (_, _) => FitHeader();
+        // 글자 크기가 바뀌면 목록의 폭은 그대로여도 단추가 넓어진다
+        Tools.SizeChanged += (_, _) => FitHeader();
+        BulkBar.SizeChanged += (_, _) => FitHeader();
     }
 
     public void FocusSearch()
@@ -95,9 +99,9 @@ public partial class GuestListPane : UserControl
             case nameof(MainViewModel.SelectedGuests):
                 SyncSelection();
                 GuestGrid.ContextMenu = Menu(_vm!.IsMultiSelect ? "BulkMenu" : "GuestMenu");
-                FitHeader();
                 if (_vm.SelectedGuests.Count == 0) TapSelectButton.IsChecked = false;
                 break;
+            case nameof(MainViewModel.SelectedCountText): // IsMultiSelect 보다 뒤에 온다 — 어느 단추 줄이 보일지 정해진 뒤에 잰다
             case nameof(MainViewModel.GroupingIndex):
                 FitHeader();
                 break;
@@ -108,20 +112,35 @@ public partial class GuestListPane : UserControl
         }
     }
 
-    /// <summary>좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀다.</summary>
+    /// <summary>좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀 다음 단추를 아이콘만 남긴다.</summary>
     private void FitHeader()
     {
-        FilterChips.IsVisible = _vm?.IsMultiSelect != true || Bounds.Width >= 1060;
-        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 남기고 템플릿 표시를 뺀다
-        Control[] extras = [CountText, _vm?.GroupingIndex > 0 ? TemplateCheck : GroupPicker];
-        CountText.IsVisible = TemplateCheck.IsVisible = GroupPicker.IsVisible = true;
-        foreach (var extra in extras)
-        {
-            FilterChips.Measure(Size.Infinity);
-            Tools.Measure(Size.Infinity);
-            if (SearchMinWidth + FilterChips.DesiredSize.Width + Tools.DesiredSize.Width <= Bounds.Width) return;
+        var several = _vm?.IsMultiSelect == true;
+        FilterChips.IsVisible = !several || Bounds.Width >= 1060;
+        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 되도록 남기고 템플릿 표시를 먼저 뺀다
+        Control[] extras = several ? [SearchBox]
+            : _vm?.GroupingIndex > 0 ? [CountText, TemplateCheck, GroupPicker] : [CountText, GroupPicker, TemplateCheck];
+        Button[] buttons = several ? [ClearButton, ..BulkPower.Children.OfType<Button>().Reverse()] : [CreateButton];
+        SearchBox.IsVisible = CountText.IsVisible = TemplateCheck.IsVisible = GroupPicker.IsVisible = true;
+        foreach (var button in buttons) Shorten(button, false);
+        foreach (var extra in extras.TakeWhile(_ => !Fits())) extra.IsVisible = false;
+        foreach (var button in buttons.TakeWhile(_ => !Fits())) Shorten(button, true);
+        Header.ColumnDefinitions[0].MinWidth = SearchBox.IsVisible ? SearchMinWidth : 0;
 
-            extra.IsVisible = false;
+        bool Fits()
+        {
+            var bar = several ? BulkBar : Tools;
+            FilterChips.Measure(Size.Infinity);
+            bar.Measure(Size.Infinity);
+            return (SearchBox.IsVisible ? SearchMinWidth : 0) + FilterChips.DesiredSize.Width + bar.DesiredSize.Width <= Bounds.Width;
+        }
+
+        static void Shorten(Button button, bool on)
+        {
+            button.Classes.Set("short", on);
+            // 단추 안이 바뀐 것은 다음 배치 때에야 바깥에 알려진다 — 바로 잴 수 있게 사이의 것도 다시 재게 한다
+            foreach (var part in button.GetVisualDescendants().Concat(button.GetSelfAndVisualAncestors().TakeWhile(x => x is not Grid)))
+                (part as Layoutable)?.InvalidateMeasure();
         }
     }
 
@@ -268,7 +287,7 @@ public partial class GuestListPane : UserControl
     {
         var usesPools = _vm?.UsesPools == true;
         if (!usesPools) GuestGrid.Columns.First(c => c.SortMemberPath == "Pool").IsVisible = false;
-        Tables.FitColumns(GuestGrid, ["Node"], ["MaxDiskBytes"], ["UptimeSeconds"], usesPools ? ["Pool"] : [], ["NodeCpuPercent", "NodeMemPercent"]);
+        Tables.FitColumns(GuestGrid, ["MemBytes"], ["Kind"], ["Node"], ["MaxDiskBytes"], ["UptimeSeconds"], usesPools ? ["Pool"] : [], ["NodeCpuPercent", "NodeMemPercent"]);
     }
 
     private void ApplySort(AppSettings settings)

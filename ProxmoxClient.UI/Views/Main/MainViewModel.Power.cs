@@ -60,7 +60,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex)
         {
-            if (_disposed) return; // 서버를 떠났다 — 기다리던 요청이 끊긴다
+            if (Session.IsClosed) return; // 서버를 떠났다 — 기다리던 요청이 끊긴다
 
             await AppServices.Dialogs.AlertAsync(L.T("Error_Title"),
                 L.T("MainViewModel_M09", GuestPowerRules.Label(action), ErrorText.Describe(ex)));
@@ -121,7 +121,7 @@ public sealed partial class MainViewModel
             using var slots = new SemaphoreSlim(BulkRequests);
             results = await Task.WhenAll(targets.Select(guest => RunBulkItemAsync(action, guest, slots)));
         }
-        catch (Exception) when (_disposed)
+        catch (Exception) when (Session.IsClosed)
         {
             return; // 서버를 떠났다
         }
@@ -147,7 +147,7 @@ public sealed partial class MainViewModel
         {
             upid = await RequestPowerAsync(action, guest);
         }
-        catch (Exception ex) when (!_disposed)
+        catch (Exception ex) when (!Session.IsClosed)
         {
             return (guest, StatusLevel.Error, ErrorText.Describe(ex));
         }

@@ -22,7 +22,7 @@ namespace ProxmoxClient.UI.Views.Guest;
 public static class GuestNavigator
 {
     /// <summary>보이는 화면을 저절로 다시 읽는 간격 — 다른 곳에서 바꾼 것과, 재부팅해 적용된 것이 보이게.</summary>
-    internal static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(PlatformInfo.IsDesktop ? 5 : 10);
+    internal static TimeSpan RefreshEvery => TimeSpan.FromSeconds(PlatformInfo.IsDesktop ? 5 : 10);
 
     public static NavWindow Create(ServerSession session, PveResource guest, string? initialTabId = null)
     {

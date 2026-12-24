@@ -53,7 +53,7 @@ Dispatcher.UIThread.UnhandledException += (_, e) =>
 var size = options.GetValueOrDefault("size", desktop ? "1280x820" : "412x860").Split('x');
 var window = new Window
 {
-    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell()
+    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell { KeepsLayout = target != "check:layout" }
 };
 window.Show();
 Pump(600);

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
@@ -146,6 +147,32 @@ internal interface IServerHome
     bool CanRun(ClusterFeature feature);
 
     Task RunAsync(ClusterFeature feature);
+
+    /// <summary>다른 배치의 홈에 넘긴다 — 그 뒤 이 화면이 닫혀도 연결은 그대로다.</summary>
+    HomeState HandOff();
+}
+
+/// <summary>
+///     배치가 바뀔 때 새 홈이 이어받는 것 — 연결과, 보던 목록. 목록은 객체째 넘긴다(진행 중 표시와 방금 바뀐 전원 상태가 거기 있다).
+///     고른 탭·게스트·묶기·정렬·즐겨찾기는 <see cref="GuestListStore" /> 에 있다.
+/// </summary>
+internal sealed record HomeState(ServerSession Session)
+{
+    /// <summary>아직 읽지 못했으면 null.</summary>
+    public ClusterOverview? Overview { get; init; }
+
+    public IReadOnlyList<PveTask> Tasks { get; init; } = [];
+
+    public DateTime LoadedAtUtc { get; init; }
+
+    /// <summary>마지막 새로 고침이 실패한 까닭 — 성공했으면 null.</summary>
+    public string? Error { get; init; }
+
+    public string Query { get; init; } = string.Empty;
+
+    public GuestFilter Filter { get; init; }
+
+    public TaskFilter TaskFilter { get; init; }
 }
 
 /// <summary>손가락 끌기를 스스로 다루는 페이지 — 이 페이지가 보이는 동안 밀어서 뒤로 가기를 끈다.</summary>

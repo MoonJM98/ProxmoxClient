@@ -14,7 +14,7 @@ public static class GuestSearch
 {
     /// <summary>
     ///     공백으로 나눈 낱말이 모두 이름·번호·노드·태그·풀 가운데 어딘가에 있으면 맞다.
-    ///     <c>node:pve1</c>·<c>tag:prod</c>·<c>pool:dev</c> 는 그 값과 똑같은 것만(pve10 은 빼고).
+    ///     <c>node:pve1</c>·<c>tag:prod</c>·<c>pool:dev</c>·<c>kind:vm</c> 은 그 값과 똑같은 것만(pve10 은 빼고).
     /// </summary>
     public static bool Matches(PveResource guest, string? query)
     {
@@ -40,6 +40,7 @@ public static class GuestSearch
             ["node", var node] => guest.Node.Equals(node, comparison),
             ["tag", var tag] => guest.Tags.Any(t => t.Equals(tag, comparison)),
             ["pool", var pool] => string.Equals(guest.Pool, pool, comparison),
+            ["kind", var kind] => guest.Kind.Label().Equals(kind, comparison),
             _ => null
         };
     }

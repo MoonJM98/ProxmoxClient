@@ -127,16 +127,16 @@
         <Border Grid.Row="0" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,0,0,1" Padding="14,9">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Left">
-                    <Button c:IconAssist.Icon="{StaticResource IconSwitch}" Content="{l:Tr MainWindow_01}"
+                    <Button x:Name="SwitchButton" c:IconAssist.Icon="{StaticResource IconSwitch}" Content="{l:Tr MainWindow_01}"
                             ToolTip.Tip="{l:Tr Main2_LeaveHint}" Command="{Binding LeaveServerCommand}" />
                     <Button Classes="short" c:IconAssist.Icon="{StaticResource IconRefresh}" Content="{l:Tr MainWindow_03}"
                             ToolTip.Tip="{l:Tr Main2_RefreshHint}" Command="{Binding RefreshCommand}" />
-                    <Button c:IconAssist.Icon="{StaticResource IconDatabase}" Content="{l:Tr MainWindow_Datacenter}"
+                    <Button x:Name="DatacenterButton" c:IconAssist.Icon="{StaticResource IconDatabase}" Content="{l:Tr MainWindow_Datacenter}"
                             Command="{Binding OpenDatacenterCommand}" IsEnabled="{Binding HasDatacenter}" />
                     <Button x:Name="FindButton" Classes="short" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
                             ToolTip.Tip="{Binding FindHint}" Command="{Binding FindCommand}" />
                 </StackPanel>
-                <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconSettings}"
+                <Button x:Name="SettingsButton" DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconSettings}"
                         Content="{l:Tr MainWindow_04}" Margin="12,0,0,0" ToolTip.Tip="{l:Tr MainWindow_05}"
                         Command="{Binding OpenAppSettingsCommand}" />
                 <vm:AccountButton x:Name="Account" DockPanel.Dock="Right" Margin="12,0,0,0" />

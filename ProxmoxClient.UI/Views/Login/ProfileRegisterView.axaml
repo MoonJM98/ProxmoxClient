@@ -7,8 +7,8 @@
              x:Class="ProxmoxClient.UI.Views.Login.ProfileRegisterView"
              x:DataType="login:ProfileRegisterViewModel">
     <!-- WPF ProfileRegisterWindow 과 같은 배치: 620 폭, 위는 입력, 아래는 등록·취소와 상태 줄 -->
-    <Grid ColumnDefinitions="*,620,*" RowDefinitions="*,Auto">
-        <ScrollViewer Grid.Column="1" Grid.Row="0">
+    <Grid MaxWidth="620" RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0">
             <StackPanel Margin="20,16,20,10">
                 <c:FormRow Label="{l:Tr ProfileDialog_02}" Hint="{l:Tr ProfileRegisterWindow_02}">
                     <TextBox x:Name="NameBox" Text="{Binding Name}" />
@@ -41,7 +41,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Column="1" Grid.Row="1" Classes="DialogFooter">
+        <Border Grid.Row="1" Classes="DialogFooter">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconSave}" Content="{l:Tr ProfileRegisterWindow_06}"

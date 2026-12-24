@@ -21,30 +21,34 @@
 
     <Border Classes="FormPanel" Padding="16,14">
         <StackPanel Spacing="12">
-            <Grid ColumnDefinitions="Auto,Auto,*,*,*">
-                <StackPanel Classes="tile">
-                    <TextBlock Classes="dim" Text="{l:Tr Tab_Nodes}" />
-                    <TextBlock x:Name="NodeFigure" Classes="figure" Text="{Binding NodeSummary}" />
+            <Grid x:Name="Figures" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                <StackPanel x:Name="Counts" Orientation="Horizontal">
+                    <StackPanel Classes="tile">
+                        <TextBlock Classes="dim" Text="{l:Tr Tab_Nodes}" />
+                        <TextBlock x:Name="NodeFigure" Classes="figure" Text="{Binding NodeSummary}" />
+                    </StackPanel>
+                    <StackPanel Classes="tile">
+                        <TextBlock Classes="dim" Text="{l:Tr Tab_Guests}" />
+                        <TextBlock x:Name="GuestFigure" Classes="figure" Text="{Binding GuestSummary}" />
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Classes="tile">
-                    <TextBlock Classes="dim" Text="{l:Tr Tab_Guests}" />
-                    <TextBlock x:Name="GuestFigure" Classes="figure" Text="{Binding GuestSummary}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Classes="tile">
-                    <TextBlock Classes="dim" Text="CPU" />
-                    <TextBlock Classes="figure" Text="{Binding TotalCpuBar.Text}" />
-                    <vm:UsageMeter Bar="{Binding TotalCpuBar}" ShowText="False" />
-                </StackPanel>
-                <StackPanel Grid.Column="3" Classes="tile">
-                    <TextBlock Classes="dim" Text="{l:Tr MainWindow_19}" />
-                    <TextBlock Classes="figure" Text="{Binding TotalMemBar.Text}" />
-                    <vm:UsageMeter Bar="{Binding TotalMemBar}" ShowText="False" />
-                </StackPanel>
-                <StackPanel Grid.Column="4" Spacing="6">
-                    <TextBlock Classes="dim" Text="{l:Tr MainWindow_07}" />
-                    <TextBlock Classes="figure" Text="{Binding TotalStorageBar.Text}" />
-                    <vm:UsageMeter Bar="{Binding TotalStorageBar}" ShowText="False" />
-                </StackPanel>
+                <Grid x:Name="Totals" Grid.Column="1" ColumnDefinitions="*,*,*">
+                    <StackPanel Classes="tile">
+                        <TextBlock Classes="dim" Text="CPU" />
+                        <TextBlock Classes="figure" Text="{Binding TotalCpuBar.Text}" />
+                        <vm:UsageMeter Bar="{Binding TotalCpuBar}" ShowText="False" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Classes="tile">
+                        <TextBlock Classes="dim" Text="{l:Tr MainWindow_19}" />
+                        <TextBlock Classes="figure" Text="{Binding TotalMemBar.Text}" />
+                        <vm:UsageMeter Bar="{Binding TotalMemBar}" ShowText="False" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Classes="dim" Text="{l:Tr MainWindow_07}" />
+                        <TextBlock Classes="figure" Text="{Binding TotalStorageBar.Text}" />
+                        <vm:UsageMeter Bar="{Binding TotalStorageBar}" ShowText="False" />
+                    </StackPanel>
+                </Grid>
             </Grid>
 
             <Panel>

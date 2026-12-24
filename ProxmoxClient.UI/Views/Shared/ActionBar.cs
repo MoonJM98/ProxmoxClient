@@ -10,6 +10,28 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>작업 버튼 줄(표가 아닌 화면용) — WPF ActionBar 와 같은 규칙(같은 MenuKey 는 한 메뉴로).</summary>
 public static class ActionBar
 {
+    /// <summary>단추 옆에 설명이나 주소 칸을 둘 때 그 최소 폭.</summary>
+    private const double MinRestWidth = 160;
+
+    /// <summary>
+    ///     마지막에 둔 설명·주소 칸의 자리가 모자라면 <paramref name="bar" /> 의 줄을 위아래로 쌓는다 —
+    ///     설명이 한 글자씩 세로로 늘어서면 아래의 목록이 화면 밖으로 밀린다.
+    /// </summary>
+    internal static void StackWhenNarrow(DockPanel bar)
+    {
+        var rest = bar.Children[^1];
+        var sides = bar.Children.SkipLast(1).Select(side => (Side: side, Dock: DockPanel.GetDock(side))).ToList();
+        bar.SizeChanged += (_, _) => Fit();
+        foreach (var (side, _) in sides) side.SizeChanged += (_, _) => Fit();
+
+        void Fit()
+        {
+            var room = bar.Bounds.Width - sides.Sum(x => x.Side.DesiredSize.Width);
+            var stacked = room < (rest.IsVisible ? TextScale.Of(MinRestWidth) : 1);
+            foreach (var (side, dock) in sides) DockPanel.SetDock(side, stacked ? Dock.Top : dock);
+        }
+    }
+
     public static void Populate(Panel panel, IEnumerable<TableAction> actions, Control host, TextBlock status)
     {
         var available = actions.Where(action => action.Requires is not { IsAvailable: false })

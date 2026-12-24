@@ -15,18 +15,25 @@ public partial class AppShell
     {
         top.PropertyChanged += OnTopLevelChanged;
         if (top is WindowBase window) window.PositionChanged += OnWindowMoved;
+        AppServices.Dialogs.PropertyChanged += OnDialogsChanged;
         TextScale.Follow(ScreenOf(top));
+        if (_navigation.CurrentPage is null) StartLayout(top);
+        else FitLayout();
     }
 
     private void UnfollowSize(TopLevel top)
     {
         top.PropertyChanged -= OnTopLevelChanged;
         if (top is WindowBase window) window.PositionChanged -= OnWindowMoved;
+        AppServices.Dialogs.PropertyChanged -= OnDialogsChanged;
     }
 
     private void OnTopLevelChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == TopLevel.ClientSizeProperty) TextScale.Follow(ScreenOf((TopLevel)sender!));
+        if (e.Property != TopLevel.ClientSizeProperty) return;
+
+        TextScale.Follow(ScreenOf((TopLevel)sender!));
+        FitLayout();
     }
 
     /// <summary>끄는 동안 자리마다 불리므로 한가할 때 한 번만 본다.</summary>
@@ -45,6 +52,8 @@ public partial class AppShell
     /// <summary>터치 기기는 앱 창의 크기, PC 는 창이 놓인 모니터의 크기(창을 줄인다고 글자가 작아지지 않게).</summary>
     private static Size ScreenOf(TopLevel top)
     {
+        if (PlatformInfo.ShortSide is { } side) return new Size(side, side);
+
         var window = top.ClientSize;
         if (PlatformInfo.IsTouch || top.Screens?.ScreenFromTopLevel(top) is not { } screen) return window;
 

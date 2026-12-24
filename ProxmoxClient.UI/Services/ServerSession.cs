@@ -35,7 +35,7 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
         return Overview is { } overview && Environment.TickCount64 - _overviewAt < RecentMs ? Task.FromResult(overview) : ReadOverviewAsync();
     }
 
-    /// <summary>관리 창에서 옮겨 간 것(<see cref="FindItem.Key" />) — 메인 화면으로 돌아오면 그것이 골라져 있다.</summary>
+    /// <summary>관리 창이나 휴대폰의 상세에서 보던 것(<see cref="FindItem.Key" />) — 메인 화면으로 돌아오면 그것이 골라져 있다.</summary>
     internal string? LastViewed { get; set; }
 
     public ProxmoxApiClient Api { get; } = api;
@@ -81,11 +81,11 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     {
         Api.SessionExpiredDetected += () => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
-            if (_disposed || _expiryShown) return;
+            if (IsClosed || _expiryShown) return;
 
             _expiryShown = true; // 여러 요청이 한꺼번에 거부돼도 한 번만
             await AppServices.Dialogs.AlertAsync(Localization.L.T("Session_ExpiredTitle"), ExpiryText());
-            if (_disposed) return;
+            if (IsClosed) return;
 
             AppServices.Dialogs.CloseSheets(); // 로그인 화면 위에 남지 않게
             await AppServices.Navigator.PopToRootAsync();
@@ -102,11 +102,12 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
 
     private bool _expiryShown;
 
-    private bool _disposed;
+    /// <summary>서버를 떠났다 — 기다리던 요청은 끊긴다.</summary>
+    public bool IsClosed { get; private set; }
 
     public void Dispose()
     {
-        _disposed = true;
+        IsClosed = true;
         Views.Console.ConsoleWindows.CloseAll(Api);
         Tasks.Dispose();
         Api.Dispose();

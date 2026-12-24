@@ -8,8 +8,8 @@
              x:DataType="vm:ProfileEditViewModel"
              Header="{Binding DialogTitle}">
     <!-- WPF ProfileDialog 과 같은 배치: 660 폭 한 칸, 위는 입력(스크롤), 아래는 저장·취소와 상태 줄 -->
-    <Grid ColumnDefinitions="*,660,*" RowDefinitions="*,Auto">
-        <ScrollViewer Grid.Column="1" Grid.Row="0">
+    <Grid MaxWidth="660" RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0">
             <StackPanel Margin="20,16,20,10">
 
                 <TextBlock Classes="FormSection" Text="{l:Tr CreateGuestWindow_02}" />
@@ -96,7 +96,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Column="1" Grid.Row="1" Classes="DialogFooter">
+        <Border Grid.Row="1" Classes="DialogFooter">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconUndo}" Content="{l:Tr OptionsTab_Revert}"

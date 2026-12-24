@@ -222,6 +222,9 @@ class H(BaseHTTPRequestHandler):
         m=re.match(r'/nodes/(\w+)/(qemu|lxc)/(\d+)/status/(\w+)',path)
         if m:
             vid=int(m.group(3)); act=m.group(4); g=[x for x in GUESTS if x['vmid']==vid][0]
+            # power_refuse=VMID 면 power_refuse_ms 뒤에 요청 자체를 거절한다(작업이 시작되지 않는다)
+            if str(vid) in STATE_FLAGS.get('power_refuse','').split(','):
+                time.sleep(int(STATE_FLAGS.get('power_refuse_ms','0'))/1000); return self.send_error_json(500,'VM is locked (backup)')
             typ=('qm' if m.group(2)=='qemu' else 'vz')+act; u=upid(m.group(1),typ,str(vid))
             def apply():
                 if act in('start','resume'): g['status']='running'; g['qmp']='running'; g['uptime']=5; g['cpu']=0.3; g['mem']=g['maxmem']//3

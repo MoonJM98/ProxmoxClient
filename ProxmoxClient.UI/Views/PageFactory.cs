@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views;
@@ -11,19 +12,13 @@ public static class PageFactory
     /// <param name="inWindow">PC 콘솔 창에 넣을 화면이다(콘솔·터미널).</param>
     public static Page Create(ViewModelBase viewModel, bool inWindow = false)
     {
-        // 데스크톱 로그인 후 화면 — WPF 메인 창과 같은 배치(Views/Main). 같은 세션을 뷰모델이 이어받는다
-        if (viewModel is ClusterViewModel cluster && PlatformInfo.IsDesktop)
-        {
-            cluster.HandOff();
-            return Host(new Main.MainView(), new Main.MainViewModel(cluster.Session));
-        }
+        if (viewModel is IServerHome home && PlatformInfo.IsDesktop) return CreateHome(home.HandOff());
 
         Page page = viewModel switch
         {
             // 데스크톱·태블릿은 WPF 와 같은 로그인·서버 설정 화면, 휴대폰은 모바일 화면
             ProfilesViewModel => PlatformInfo.IsDesktop ? new Login.LoginPage() : new ProfilesPage(),
             ProfileEditViewModel => PlatformInfo.IsDesktop ? new Login.ProfileDialogPage() : new ProfileEditPage(),
-            // 휴대폰 탭 화면(데스크톱·태블릿은 위에서 메인 창으로)
             ClusterViewModel => new ClusterPage(),
             GuestDetailViewModel => new GuestDetailPage(),
             NodeDetailViewModel => new NodeDetailPage(),
@@ -33,6 +28,16 @@ public static class PageFactory
             _ => throw new ArgumentOutOfRangeException(nameof(viewModel), viewModel.GetType().Name, null)
         };
         return Host(page, viewModel);
+    }
+
+    /// <summary>
+    ///     로그인한 서버의 홈 — 지금 배치에 맞는 것이 이어받는다. 데스크톱·태블릿은 WPF 메인 창과 같은 배치(Views/Main), 휴대폰은 탭 화면.
+    /// </summary>
+    internal static Page CreateHome(HomeState state)
+    {
+        return PlatformInfo.IsDesktop
+            ? Host(new Main.MainView(), new Main.MainViewModel(state))
+            : Host(new ClusterPage(), new ClusterViewModel(state));
     }
 
     /// <summary>화면에 뷰모델을 붙이고, 화면 진입·이탈을 뷰모델에 알린다.</summary>

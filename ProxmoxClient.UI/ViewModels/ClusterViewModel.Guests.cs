@@ -166,6 +166,17 @@ public sealed partial class ClusterViewModel
         return AppServices.Dialogs.ShowSheetAsync(new GuestFilterSheet(this));
     }
 
+    /// <summary>태블릿에는 필터 시트가 없다 — 고른 종류·노드·풀·태그를 검색어로 옮긴다(<see cref="GuestSearch" />).</summary>
+    private string QueryWithOptions()
+    {
+        string?[] words =
+        [
+            SearchText.Trim(), Options.Kind is { } kind ? $"kind:{kind.Label()}" : null, Options.Node is { } node ? $"node:{node}" : null,
+            Options.Pool is { } pool ? $"pool:{pool}" : null, Options.Tag is { } tag ? $"tag:{tag}" : null
+        ];
+        return string.Join(' ', words.Where(word => !string.IsNullOrEmpty(word)));
+    }
+
     [RelayCommand]
     private void RemoveFilter(FilterChip chip)
     {

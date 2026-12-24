@@ -18,6 +18,12 @@ public partial class MainView : ContentPage
     /// <summary>이보다 좁으면 도구 모음의 새로고침·바로 찾기는 아이콘만 보인다.</summary>
     private const double NarrowWidth = 960;
 
+    /// <summary>이보다 좁으면(세로로 편 폴더블) 설정도 — 연결 상태가 자동 새로고침에 가리지 않게.</summary>
+    private const double FoldableWidth = 760;
+
+    /// <summary>이보다 좁으면(반으로 나눈 창) 나머지 단추도.</summary>
+    private const double SplitWidth = 670;
+
     private TopLevel? _top;
     private MainViewModel? _vm;
     private double _dockHeight = AppSettings.DefaultTaskPanelHeight;
@@ -26,10 +32,10 @@ public partial class MainView : ContentPage
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        SizeChanged += (_, e) =>
+        SizeChanged += (_, _) =>
         {
             ApplyDockHeight();
-            Layout.Classes.Set("narrow", e.NewSize.Width < NarrowWidth);
+            FitToolbar();
         };
     }
 
@@ -39,10 +45,13 @@ public partial class MainView : ContentPage
         // 초점이 이 화면 밖(막 열렸을 때의 창)에 있어도 듣도록 창에 건다
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnShortcut);
+        TextScale.Changed += FitToolbar;
+        FitToolbar();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        TextScale.Changed -= FitToolbar;
         _top?.RemoveHandler(KeyDownEvent, OnShortcut);
         _top = null;
         base.OnDetachedFromVisualTree(e);
@@ -62,6 +71,14 @@ public partial class MainView : ContentPage
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.ShowTaskDock)) ApplyDockHeight();
+    }
+
+    private void FitToolbar()
+    {
+        Layout.Classes.Set("narrow", Bounds.Width < NarrowWidth);
+        SettingsButton.Classes.Set("short", Bounds.Width < TextScale.Of(FoldableWidth));
+        foreach (var button in new[] { SwitchButton, DatacenterButton })
+            button.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
     }
 
     /// <summary>작은 창에서는 정한 높이보다 낮춘다 — 창을 키우면 돌아온다.</summary>

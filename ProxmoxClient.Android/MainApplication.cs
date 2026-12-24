@@ -24,11 +24,10 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) =>
             ProxmoxClient.UI.Platform.AppLog.Error("Android (fatal)", e.Exception);
         // 비밀번호·토큰은 Android 키스토어 키로 암호화해 앱 전용 저장소에 둔다
-        // 짧은 변이 600dp 이상(7인치 이상 태블릿)이면 PC 와 같은 배치, 아니면 휴대폰 배치
+        // 짧은 변이 600dp 이상(7인치 이상 태블릿)이면 PC 와 같은 배치, 아니면 휴대폰 배치 — 접거나 펴면 셸이 바꾼다
+        MainActivity.ApplyDisplay(Resources!.Configuration!);
         ProxmoxClient.UI.Platform.PlatformInfo.FormFactor =
-            Resources?.Configuration?.SmallestScreenWidthDp >= 600
-                ? ProxmoxClient.UI.Platform.FormFactor.Tablet
-                : ProxmoxClient.UI.Platform.FormFactor.Mobile;
+            ProxmoxClient.UI.Platform.PlatformInfo.LayoutFor(ProxmoxClient.UI.Platform.PlatformInfo.ShortSide!.Value);
         AppServices.SecretStore = new KeystoreSecretStore(this);
         // SPICE 콘솔 — .vv 파일을 SPICE 앱(aSPICE·Opaque 등)에 ACTION_VIEW 로 넘긴다(데스크톱의 remote-viewer 대신)
         ProxmoxClient.UI.Platform.SpiceLaunchers.Current = new AndroidSpiceLauncher(this);

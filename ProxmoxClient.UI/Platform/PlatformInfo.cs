@@ -15,10 +15,30 @@ public enum FormFactor
 public static class PlatformInfo
 {
     /// <summary>
-    ///     화면 형태 — 각 헤드가 앱을 만들기 전에 정한다(데스크톱 헤드 = Desktop,
-    ///     Android = 짧은 변 600dp 이상이면 Tablet, 아니면 Mobile).
+    ///     화면 형태 — 각 헤드가 앱을 만들기 전에 정하고, 터치 기기는 쓰는 중에 크기가 달라지면 셸(AppShell)이 바꾼다.
+    ///     화면은 만들 때 이 값을 읽으므로 이미 연 화면은 바뀌지 않는다. 그래서 static 에 담아 두지 않는다.
     /// </summary>
     public static FormFactor FormFactor { get; set; } = FormFactor.Mobile;
+
+    /// <summary>
+    ///     기기가 알려 주는 화면의 짧은 변(Android) — 키보드가 올라오면 창이 줄어드는 기기가 있어 창 크기로는 알 수 없다.
+    ///     null 이면 창 크기로 안다.
+    /// </summary>
+    public static double? ShortSide { get; set; }
+
+    /// <summary>기기 설정의 글자 크기를 이만큼까지만 따른다 — 더 크면 단추 이름과 표가 잘린다.</summary>
+    public const double MaxDeviceText = 1.3;
+
+    /// <summary>터치 기기에서 짧은 변이 이만한 화면의 배치 — 560~600 은 지금 것을 두어 경계에서 오락가락하지 않는다.</summary>
+    public static FormFactor LayoutFor(double shortSide)
+    {
+        return shortSide switch
+        {
+            >= 600 => FormFactor.Tablet,
+            > 0 and < 560 => FormFactor.Mobile,
+            _ => FormFactor
+        };
+    }
 
     /// <summary>PC 형 배치(DataGrid 표, 왼쪽 탭 + 내용, 메인 창) — 데스크톱과 태블릿.</summary>
     public static bool IsDesktop => FormFactor != FormFactor.Mobile;

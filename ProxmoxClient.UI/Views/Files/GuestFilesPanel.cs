@@ -19,6 +19,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
 
@@ -473,12 +474,15 @@ public partial class GuestFilesPanel : UserControl
         });
         _grid.Columns.Add(new DataGridTextColumn
         {
-            Header = Loc.T("GuestFiles_Mode"), Width = new DataGridLength(70), Binding = new Binding("Entry.Mode")
+            Header = Loc.T("GuestFiles_Mode"), Width = new DataGridLength(70), Binding = new Binding("Entry.Mode"),
+            SortMemberPath = "Entry.Mode"
         });
         _grid.Columns.Add(new DataGridTextColumn
         {
-            Header = Loc.T("GuestFiles_Owner"), Width = new DataGridLength(140), Binding = new Binding("OwnerText")
+            Header = Loc.T("GuestFiles_Owner"), Width = new DataGridLength(140), Binding = new Binding("OwnerText"),
+            SortMemberPath = "OwnerText"
         });
+        Tables.HideWhenNarrow(_grid, ["SortModified"], ["OwnerText"], ["Entry.Mode"]);
     }
 
     private void BuildCards()
@@ -635,15 +639,12 @@ public partial class GuestFilesPanel : UserControl
         Control top;
         if (PlatformInfo.IsDesktop)
         {
-            var dock = new DockPanel { Margin = new Thickness(8, 5) };
-            DockPanel.SetDock(actions, Dock.Right);
-            dock.Children.Add(actions);
-            DockPanel.SetDock(_method, Dock.Left);
             _method.Margin = new Thickness(0, 0, 8, 0);
-            dock.Children.Add(_method);
+            navigation.Children.Insert(0, _method);
             DockPanel.SetDock(navigation, Dock.Left);
-            dock.Children.Add(navigation);
-            dock.Children.Add(_addressBar);
+            DockPanel.SetDock(actions, Dock.Right);
+            var dock = new DockPanel { VerticalSpacing = 4, Margin = new Thickness(8, 5), Children = { navigation, actions, _addressBar } };
+            ActionBar.StackWhenNarrow(dock);
             top = new Border { Padding = new Thickness(8, 5), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"), BorderThickness = new Thickness(0, 0, 0, 1), Child = dock };
         }
         else

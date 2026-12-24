@@ -44,6 +44,8 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     private bool _applyingSettings;
     /// <summary>지난번에 고른 게스트 — 목록을 처음 읽은 뒤 한 번 고른다.</summary>
     private int? _rememberedGuest;
+    /// <summary>휴대폰 배치의 홈이 넘긴 것 — 화면에 처음 나타날 때 보인다.</summary>
+    private HomeState? _taken;
 
     public MainViewModel(ServerSession session)
     {
@@ -69,8 +71,17 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
             new TimeframeOption("year", L.T("MainWindow_28"))
         ];
         var memory = GuestListStore.Load(profile.Id);
-        NavIndex = Math.Clamp(memory.Section, 0, 3);
+        NavIndex = memory.Section < 4 ? memory.Section : 0; // 휴대폰의 관리 탭은 여기서 도구 모음이다
         _rememberedGuest = memory.Guest;
+    }
+
+    /// <summary>로그인했거나, 배치가 바뀌어 휴대폰의 홈이 보던 것을 이어받는다.</summary>
+    internal MainViewModel(HomeState state) : this(state.Session)
+    {
+        GuestQuery = state.Query;
+        GuestFilter = state.Filter;
+        TaskFilter = state.TaskFilter;
+        _taken = state;
     }
 
     /// <summary>로그인한 서버 세션 — 이 화면이 떠나면 정리된다.</summary>
@@ -143,10 +154,24 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         if (_disposed) return;
 
         _visible = true;
+        ShowTaken();
         SelectLastViewed();
         if (AppLifecycle.IsForeground && !_haltedByCertificate) _timer.Start();
         _ = InitializeAsync();
         _ = LoadGuestNoteAsync(); // 설정 화면에서 메모를 고치고 돌아왔을 수 있다
+    }
+
+    /// <summary>이어받은 목록을 보인다 — 새로 읽기를 기다리지 않는다. 표가 붙은 뒤에 넣어야 고른 줄이 보인다.</summary>
+    private void ShowTaken()
+    {
+        if (_taken is not { Overview: { } overview } state) return;
+
+        _taken = null;
+        if (Session.LastViewed is not null) _rememberedGuest = null; // 보던 게스트를 고른다
+        IsLoaded = true;
+        _refreshedAt = state.LoadedAtUtc.ToLocalTime();
+        Apply(overview, state.Tasks);
+        if (state.Error is { } error) MarkLost(error);
     }
 
     /// <summary>관리 창에서 다른 게스트·노드로 옮겨 갔으면 목록도 그것을 고른다.</summary>
@@ -193,6 +218,13 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     {
         if (_disposed) return;
 
+        Stop();
+        Session.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    private void Stop()
+    {
         _disposed = true;
         _timer.Stop();
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;
@@ -200,8 +232,18 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         Session.Tasks.Changed -= OnTaskChanged;
         DetachGuest();
         DetachNode();
-        Session.Dispose();
-        GC.SuppressFinalize(this);
+    }
+
+    HomeState IServerHome.HandOff()
+    {
+        Stop();
+        GuestListStore.Update(Session.Profile.Id, memory => memory with { Section = NavIndex }); // 휴대폰의 관리 탭에서 폈으면 아직 그 탭이다
+        return new HomeState(Session)
+        {
+            Overview = IsLoaded ? new ClusterOverview([.. Guests], [.. Nodes], [.. Storages], []) : null,
+            Tasks = [.. Tasks], LoadedAtUtc = _refreshedAt.ToUniversalTime(), Error = IsConnectionLost ? StatusMessage : null,
+            Query = GuestQuery, Filter = GuestFilter, TaskFilter = TaskFilter
+        };
     }
 
     /// <summary>자동 새로고침 간격 변경(설정 저장 시 즉시 적용).</summary>

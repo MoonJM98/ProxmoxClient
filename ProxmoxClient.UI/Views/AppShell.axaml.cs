@@ -32,6 +32,7 @@ public partial class AppShell : UserControl
         AddHandler(GotFocusEvent, OnFocusChanged, RoutingStrategies.Bubble);
         Overlay.NoticeSpaceChanged += space => Host.Margin = new Thickness(0, 0, 0, space);
         AppServices.Navigator.Attach(_navigation);
+        _navigation.PropertyChanged += OnNavigationChanged;
         Host.Page = _navigation;
     }
 

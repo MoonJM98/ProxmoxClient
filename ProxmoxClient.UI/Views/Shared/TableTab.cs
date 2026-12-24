@@ -262,7 +262,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     // ------------------------------------------------------------ 위 줄
 
-    /// <summary>PC: [작업 단추 · 새로고침 · 필터] 설명 / 휴대폰: 작업 단추, 필터(한 줄 전체), 설명을 아래로.</summary>
+    /// <summary>PC: [작업 단추 · 새로고침 · 필터] 설명(좁으면 아래로) / 휴대폰: 작업 단추, 필터(한 줄 전체), 설명을 아래로.</summary>
     private Control TopBar(string hintKey)
     {
         var hint = new TextBlock
@@ -280,9 +280,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         ToolTip.SetTip(refresh, L.T("MainWindow_03"));
         refresh.Padding = new Thickness(8, 6);
         refresh.Click += async (_, _) => await ReloadAsync();
-        var left = new WrapPanel { Children = { _actionPanel, refresh, _filter } };
-        DockPanel.SetDock(left, Dock.Left);
-        return new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { left, hint } };
+        _actionPanel.Children.AddRange([refresh, _filter]);
+        DockPanel.SetDock(_actionPanel, Dock.Left);
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { _actionPanel, hint } };
+        ActionBar.StackWhenNarrow(bar);
+        return bar;
     }
 
     private TextBox FilterBox()

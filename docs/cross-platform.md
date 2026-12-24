@@ -23,13 +23,22 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 항목 | Windows | macOS | Linux | Android |
 |---|---|---|---|---|
 | 비밀값 저장 | 자격 증명 관리자 | 로그인 키체인 | Secret Service (`secret-tool`) | 키스토어 AES-256-GCM |
-| 화면 배치 | 메뉴 · 목록 · 상세 분할 | 같음 | 같음 | 탭 + 페이지 스택 |
+| 화면 배치 | 메뉴 · 목록 · 상세 분할 | 같음 | 같음 | 짧은 변 600dp 부터 같음(태블릿·펼친 폴더블), 좁으면 탭 + 페이지 스택 |
 | 프로필 폴더 | `%APPDATA%\ProxmoxClient\profiles` (WPF 와 같은 곳 — 기존 프로필을 그대로 읽는다) | `~/.config/ProxmoxClient/profiles` | 같음 | 앱 전용 폴더 |
 
 - 비밀값 저장소 선택: `ProxmoxClient.UI/Platform/SecretStores.cs` 한 곳. 저장소를 쓸 수 없으면(예: Linux 에 `secret-tool` 없음)
   메모리에만 두고 "저장" 선택지를 숨긴다.
 - 화면 배치: 같은 뷰모델을 `PageFactory` 가 형태(`PlatformInfo.FormFactor`)에 따라 다른 페이지로 보여 준다.
   상세 화면(게스트·노드·작업 로그)은 UserControl 하나를 모바일 페이지와 데스크톱 상세 창이 함께 쓴다.
+- 접고 펴기 · 화면 나누기: 터치 기기는 쓰는 중에도 짧은 변이 600 이상이면 태블릿, 560 미만이면 휴대폰 배치로 바꾼다(그 사이는
+  지금 것). 크기 변화가 0.3초 멈춘 뒤, 서버 목록·로그인·서버 홈이 보이고 시트나 대화상자가 없을 때만 그 화면을 새로 만들어
+  끼운다(`Views/AppShell.Layout.cs`). 상세·콘솔·관리 창이 열려 있으면 그대로 두었다가 홈으로 돌아올 때 바꾼다. 새 홈은 연결과 보던
+  목록을 이어받아(`IServerHome.HandOff` → `HomeState`) 로그인·도는 작업·알림·검색어가 그대로다. 짧은 변은 Android 는
+  `SmallestScreenWidthDp`(키보드가 창을 줄여도, 화면을 돌려도 같은 값), 그 밖에는 앱 창으로 안다. 화면은 만들 때 `PlatformInfo` 를
+  읽으므로 그 값을 `static` 에 담아 두지 않는다. 검사는 `--target check:layout --mode mobile`.
+- 태블릿 배치는 폭 600(반으로 나눈 창)에서도 다 쓸 수 있어야 한다: 단추 옆의 설명은 `ActionBar.StackWhenNarrow` 가 아래로 내리고,
+  표는 `Tables.HideWhenNarrow` 가 덜 급한 열을 뺀다. 같은 검사가 폭 600~884 에서 겹치거나 잘린 것을 찾는다.
+- 기기의 글자 크기 설정(Android 글꼴 크기, iPhone·iPad 텍스트 크기)은 1.3배까지 따른다 — 헤드가 `TextScale.Device` 에 넣는다.
 - 콘솔·터미널: PC 는 새 창(`Views/Console/ConsoleWindows.cs`), 휴대폰·태블릿은 앱 화면 안의 페이지 — 페이지는 하나다.
   대화상자는 마지막으로 쓴 창에 뜨고(`DialogLayer.Windows.cs`), 창 안의 이동은 `Navigator.For(this)` 로 한다.
 - 휴대폰 목록(`TableTab`): 카드에는 한눈에 볼 것만(제목 · 상태 칩 · 요약 한 줄 · ›). 카드를 누르면 아래에서 상세 시트
@@ -166,6 +175,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 3. 기기(iPhone·iPad): Xcode 에 Apple 계정을 넣고 `dotnet build ProxmoxClient.iOS -t:Run -p:RuntimeIdentifier=ios-arm64 -p:CodesignKey="Apple Development: ..."`
    — 무료 계정은 7일마다 다시 설치, 개발자 계정이면 TestFlight·App Store 배포 가능
 4. iOS 전용 코드(시작·키체인)는 Linux 에서도 iOS 참조 어셈블리로 형식 검사를 통과했다(실제 연결·서명은 Mac 에서).
+   텍스트 크기를 따르는 코드(`AppDelegate.FollowTextSize`)는 아직 iOS 용으로 빌드해 보지 않았다.
 
 ## 빌드
 

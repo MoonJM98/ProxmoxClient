@@ -98,10 +98,10 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
-        <Grid Grid.Row="0" Margin="0,0,0,8" MinHeight="34">
+        <Grid Grid.Row="0" x:Name="Header" Margin="0,0,0,8" MinHeight="34">
             <Grid.ColumnDefinitions>
-                <!-- 검색 칸은 250 까지 쓰고 화면이 좁으면 줄어든다. 남는 자리는 셋째 칸이 갖는다 -->
-                <ColumnDefinition Width="*" MinWidth="120" MaxWidth="250" />
+                <!-- 검색 칸은 250 까지 쓰고 화면이 좁으면 줄어든다(FitHeader). 남는 자리는 셋째 칸이 갖는다 -->
+                <ColumnDefinition Width="*" MaxWidth="250" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="0.001*" />
                 <ColumnDefinition Width="Auto" />
@@ -135,7 +135,7 @@
             <StackPanel x:Name="BulkBar" Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="14,0,0,0"
                         IsVisible="{Binding IsMultiSelect}">
                 <TextBlock Text="{Binding SelectedCountText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Session.Permissions.CanPowerMgmt}">
+                <StackPanel x:Name="BulkPower" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Session.Permissions.CanPowerMgmt}">
                     <Button Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{l:Tr MainWindow_33}"
                             Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Start}" />
                     <Button Classes="Warn" c:IconAssist.Icon="{StaticResource IconPower}" Content="{l:Tr MainWindow_35}"
@@ -145,7 +145,7 @@
                     <Button Classes="Err" c:IconAssist.Icon="{StaticResource IconSquare}" Content="{l:Tr GuestPower_Stop}"
                             Command="{Binding BulkPowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Stop}" />
                 </StackPanel>
-                <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr Main2_ClearSelection}" Margin="8,0,0,0"
+                <Button x:Name="ClearButton" c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr Main2_ClearSelection}" Margin="8,0,0,0"
                         Command="{Binding ClearSelectionCommand}" />
             </StackPanel>
         </Grid>

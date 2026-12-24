@@ -11,9 +11,9 @@
     <Border Classes="FormPanel" Padding="0">
         <Grid RowDefinitions="Auto,*">
 
-            <!-- 머리글 — 전원 작업이 도는 동안 아래쪽에 진행 막대 -->
-            <DockPanel Grid.Row="0" Margin="14,10">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <!-- 머리글 — 전원 작업이 도는 동안 아래쪽에 진행 막대. 좁으면 동작 단추가 아래 줄로 내려간다(코드) -->
+            <Grid x:Name="Header" Grid.Row="0" Margin="14,10" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+                <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
                     <!-- 전원 — 켜져 있으면 [종료 | ▾], 종료가 도는 중이거나 일시정지면 [강제 정지] -->
                     <Button x:Name="StartButton" Classes="Ok" c:IconAssist.Icon="{StaticResource IconPlay}" Content="{Binding StartLabel}"
@@ -100,7 +100,9 @@
                             </MenuFlyout>
                         </SplitButton.Flyout>
                     </SplitButton>
+                </StackPanel>
 
+                <StackPanel x:Name="Toggles" Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="6,0,0,0" VerticalAlignment="Center">
                     <Button x:Name="CollapseButton" Classes.flip="{Binding !IsDetailCollapsed}" Margin="6,0,0,0"
                             c:IconAssist.Icon="{StaticResource IconChevronDown}" ToolTip.Tip="{l:Tr Main2_ToggleDetail}"
                             Command="{Binding ToggleDetailCommand}" />
@@ -108,9 +110,9 @@
                             ToolTip.Tip="{l:Tr Main2_CloseDetail}" Command="{Binding ClearSelectionCommand}" />
                 </StackPanel>
 
-                <Path Classes="icon" Width="22" Height="22" Margin="0,0,12,0" DockPanel.Dock="Left"
+                <Path Classes="icon" Width="22" Height="22" Margin="0,0,12,0"
                       Data="{Binding SelectedGuest.Kind, Converter={x:Static vm:MainConv.KindIcon}}" />
-                <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
                     <TextBlock x:Name="GuestName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Text="{Binding SelectedGuest.Name}" />
                     <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -154,14 +156,18 @@
                                    Text="{Binding SelectedGuest.HaState, Converter={x:Static vm:MainConv.HaProblem}}" />
                     </StackPanel>
                 </StackPanel>
-            </DockPanel>
+            </Grid>
             <ProgressBar Grid.Row="0" VerticalAlignment="Bottom" Height="2" MinHeight="2" IsIndeterminate="True"
                          Foreground="{StaticResource BrushAccent}" IsVisible="{Binding IsGuestBusy}" />
 
             <!-- 본문: 정보 | 그래프 -->
             <Border Grid.Row="1" BorderBrush="{StaticResource BrushBorder}" BorderThickness="0,1,0,0"
                     IsVisible="{Binding IsDetailOpen}">
-                <Grid x:Name="Body" Margin="14,10,14,12" ColumnDefinitions="340,*">
+                <Grid x:Name="Body" Margin="14,10,14,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="340" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <ScrollViewer Margin="0,0,20,0" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="7">
                             <Grid ColumnDefinitions="70,*">
@@ -214,7 +220,7 @@
                             <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
                                      DisplayMemberBinding="{Binding Label}"
                                      SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
-                            <TextBlock Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" />
+                            <TextBlock Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <!-- 높으면 그래프도 높이를 채우고, 낮으면 굴려서 본다 -->
                         <ScrollViewer x:Name="GraphScroll" Grid.Row="1">

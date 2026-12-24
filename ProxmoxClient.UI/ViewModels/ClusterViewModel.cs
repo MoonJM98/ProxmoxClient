@@ -16,6 +16,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
     private const int TasksSection = 3;
     private readonly PeriodicRefresher _refresher;
     private bool _isShown;
+    private bool _handedOff;
     private DateTime _loadedAt;
     private ByteDisplayUnit _shownUnit;
 
@@ -27,6 +28,23 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         // 주기·화면 진입·당겨서 새로 고침이 모두 이 하나를 거친다 — 겹쳐 돌아 늦게 온 옛 응답이 새 값을 덮지 않게
         _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, LoadAsync);
         session.Tasks.Changed += OnTaskChanged;
+    }
+
+    /// <summary>배치가 바뀌어 태블릿의 홈이 보던 것을 이어받는다.</summary>
+    internal ClusterViewModel(HomeState state) : this(state.Session)
+    {
+        SearchText = state.Query;
+        Filter = state.Filter;
+        TaskFilter = state.TaskFilter;
+        Options = new GuestListOptions { Sort = GuestListStore.Load(Session.Profile.Id).Sort };
+        if (state.Overview is not { } overview) return;
+
+        // 태블릿 배치에서 끝난 작업의 진행 표시는 떼어 줄 화면이 없었다
+        foreach (var guest in overview.Guests.Where(g => g.RunningTask is { Upid.Length: > 0, IsRunning: false })) guest.RunningTask = null;
+        _shownUnit = ByteFormatter.DisplayUnit;
+        _serverTasks = state.Tasks;
+        Apply(overview, state.LoadedAtUtc);
+        ErrorMessage = state.Error;
     }
 
     public ServerSession Session { get; }
@@ -199,20 +217,28 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         await _refresher.RefreshNowAsync();
     }
 
-    /// <summary>
-    ///     데스크톱·태블릿은 이 뷰모델을 세션 전달용으로만 쓰고 메인 창(MainViewModel)이 화면을 맡는다 —
-    ///     쓰지 않는 주기 새로 고침을 정리한다(세션은 넘겨받은 쪽이 정리).
-    /// </summary>
-    public void HandOff()
+    HomeState IServerHome.HandOff()
     {
-        Session.Tasks.Changed -= OnTaskChanged;
-        _refresher.Dispose();
+        _handedOff = true;
+        Stop();
+        return new HomeState(Session)
+        {
+            Overview = IsLoaded ? new ClusterOverview([.. _allGuests], [.. Nodes], [.. Storages], []) : null,
+            Tasks = _serverTasks, LoadedAtUtc = _loadedAt, Error = ErrorMessage,
+            Query = QueryWithOptions(), Filter = Filter, TaskFilter = TaskFilter
+        };
     }
 
     public void Dispose()
     {
-        HandOff();
-        Session.Dispose();
+        Stop();
+        if (!_handedOff) Session.Dispose();
+    }
+
+    private void Stop()
+    {
+        Session.Tasks.Changed -= OnTaskChanged;
+        _refresher.Dispose();
     }
 
     [RelayCommand]
@@ -254,15 +280,8 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
 
             if (IsRemoved) return;
 
-            IsLoaded = true;
-            _loadedAt = DateTime.UtcNow;
-            OnPropertyChanged(nameof(Subtitle));
             TasksErrorMessage = tasksError;
-            ApplyOverview(overview);
-            ApplyTasks();
-            MarkRunning();
-            var problems = ClusterTotals.From(_allGuests, Nodes, Storages, AllTasks()).Problems;
-            if (!Problems.SequenceEqual(problems)) Problems = problems;
+            Apply(overview, DateTime.UtcNow);
             ErrorMessage = null;
         }
         catch (Exception ex)
@@ -273,6 +292,18 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         {
             IsBusy = false;
         }
+    }
+
+    private void Apply(ClusterOverview overview, DateTime loadedAt)
+    {
+        IsLoaded = true;
+        _loadedAt = loadedAt;
+        OnPropertyChanged(nameof(Subtitle));
+        ApplyOverview(overview);
+        ApplyTasks();
+        MarkRunning();
+        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, AllTasks()).Problems;
+        if (!Problems.SequenceEqual(problems)) Problems = problems;
     }
 
     private void ApplyOverview(ClusterOverview overview)

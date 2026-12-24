@@ -33,7 +33,7 @@
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="{l:Tr MainWindow_54}" Width="*" MinWidth="164" SortMemberPath="PluginType"
                                     Binding="{Binding PluginType, Converter={x:Static vm:MainConv.StorageTypeName}}" />
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_56}" Width="2*" MinWidth="230" SortMemberPath="UsagePercent">
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_56}" Width="2*" MinWidth="220" SortMemberPath="UsagePercent">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveStorage">
                             <vm:UsageMeter TextWidth="125">

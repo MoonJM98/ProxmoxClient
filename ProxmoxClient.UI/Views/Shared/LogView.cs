@@ -183,10 +183,10 @@ public sealed class LogView : UserControl
 
     private string Query => _find.Text ?? string.Empty;
 
-    /// <summary>[단추들] 설명 … [찾기 칸 · 3/12 · ↑ ↓]</summary>
+    /// <summary>[단추들] 설명 … [찾기 칸 · 3/12 · ↑ ↓] — 좁으면 한 줄씩.</summary>
     private DockPanel DesktopBar(IReadOnlyList<Button> buttons, TextBlock hint)
     {
-        var left = new StackPanel { Orientation = Orientation.Horizontal };
+        var left = new WrapPanel();
         left.Children.AddRange(buttons);
         _find.Width = 200;
         _find.Margin = new Thickness(0, 0, 0, 4);
@@ -195,7 +195,9 @@ public sealed class LogView : UserControl
         hint.Margin = new Thickness(4, 0, 12, 4);
         DockPanel.SetDock(left, Dock.Left);
         DockPanel.SetDock(right, Dock.Right);
-        return new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { left, right, hint } };
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { left, right, hint } };
+        ActionBar.StackWhenNarrow(bar);
+        return bar;
     }
 
     /// <summary>찾기 칸이 폭을 채우고, 찾는 동안에는 다른 단추 자리에 ↑ ↓ 가 온다.</summary>
