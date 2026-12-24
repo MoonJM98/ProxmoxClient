@@ -71,6 +71,14 @@ public static class Screen
         c.Pump(500);
     }
 
+    /// <summary>입력 화면의 [취소] — 휴대폰은 뒤로 가기가 그 일을 한다. 버릴지 물을 수 있어 닫힐 때까지 기다리지 않는다.</summary>
+    public static void CancelPage(CheckContext c)
+    {
+        if (c.Desktop) Click(c, "AppSettingsWindow_13");
+        else _ = AppServices.Navigator.PopAsync();
+        c.Pump(600);
+    }
+
     /// <summary>처음 화면이 나올 때까지 뒤로 — 휴대폰은 탭도 화면 하나다.</summary>
     public static async Task HomeAsync(CheckContext c, object? home)
     {

@@ -44,10 +44,11 @@ public sealed class CloneWindow : UserControl
     private readonly Control _rowPool;
     private readonly Control _rowFormat;
     private readonly StackPanel _form;
-    private readonly Button _clone;
-    private readonly Button _cancel;
+    private readonly Button _clone = new() { Content = Loc.T("CloneWindow_11") };
+    private readonly Button _cancel = new() { Content = Loc.T("AppSettingsWindow_13") };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private bool _done;
     private IReadOnlyList<(string Value, string Label)> _online = [];
     private IReadOnlyList<StorageInfo> _storages = [];
 
@@ -73,13 +74,9 @@ public sealed class CloneWindow : UserControl
         _rowPool = HardwareInput.Form(Loc.T("Table_Pool"), _pool);
         _rowFormat = HardwareInput.Form(Loc.T("HwEd_Format"), _format);
 
-        _clone = HardwareInput.Button(Loc.T("CloneWindow_11"), "IconCopy");
-        _clone.Classes.Add("DialogPrimaryButton");
-        _clone.Click += async (_, _) => await CloneAsync();
-        _cancel = HardwareInput.Button(Loc.T("AppSettingsWindow_13"), "IconX");
-        _cancel.Classes.Add("DialogButton");
+        _clone.Click += async (_, _) => await (_done ? AppServices.Navigator.PopAsync() : CloneAsync());
         _cancel.Click += async (_, _) => await AppServices.Navigator.PopAsync();
-        _task = new GuestTaskRow(api) { Margin = new Thickness(20, 6, 20, 16) };
+        _task = new GuestTaskRow(api);
 
         var header = new TextBlock
         {
@@ -88,8 +85,7 @@ public sealed class CloneWindow : UserControl
         };
         _form = new StackPanel
         {
-            Classes = { "body" },
-            Margin = new Thickness(20, 16, 20, 10), Spacing = 12,
+            Spacing = 12,
             Children =
             {
                 header,
@@ -105,23 +101,10 @@ public sealed class CloneWindow : UserControl
             }
         };
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _clone, _cancel } };
-        DockPanel.SetDock(buttons, Dock.Right);
-        var footer = new Border
-        {
-            Classes = { "DialogFooter" },
-            Child = new LeftColumn(new DockPanel { Children = { buttons, _status } }, 680)
-        };
-
-        Content = new DockPanel
-        {
-            Children =
-            {
-                footer,
-                new ScrollViewer { Content = new LeftColumn(new StackPanel { Children = { _form, _task } }, 720), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }
-            }
-        };
+        var footer = new DialogFooter { Primary = _clone, Cancel = _cancel, Status = _status };
         DockPanel.SetDock(footer, Dock.Bottom);
+        var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = 16, Children = { _form, _task } };
+        Content = new DockPanel { Children = { footer, new ScrollViewer { Content = new LeftColumn(body) } } };
 
         _full.IsCheckedChanged += (_, _) =>
         {
@@ -254,7 +237,6 @@ public sealed class CloneWindow : UserControl
 
         _clone.IsEnabled = _form.IsEnabled = false;
         _status.Show(Loc.T("CloneWindow_M05"));
-        var done = false;
         try
         {
             if (await NewGuestId.ProblemAsync(_api, newId) is { } used)
@@ -274,8 +256,8 @@ public sealed class CloneWindow : UserControl
 
             task = await AppUi.Current.WaitTaskAsync(_api, upid);
             _task.Show(task);
-            done = !task.IsFailed;
-            _status.Show(done ? Loc.T("Guest2_Cloned", newId) : string.Empty, StatusLevel.Good);
+            _done = !task.IsFailed;
+            _status.Show(_done ? Loc.T("Guest2_Cloned", newId) : string.Empty, StatusLevel.Good);
         }
         catch (WriteCancelledException)
         {
@@ -287,8 +269,13 @@ public sealed class CloneWindow : UserControl
         }
         finally
         {
-            _clone.IsVisible = !done;
-            _clone.IsEnabled = _form.IsEnabled = !done; // 실패하면 고쳐서 다시 할 수 있다
+            _clone.IsEnabled = true;
+            _form.IsEnabled = !_done; // 실패하면 고쳐서 다시 할 수 있다
+            if (_done)
+            {
+                _clone.Content = Loc.T("Common_Close"); // 남은 일은 닫는 것뿐이다
+                _cancel.IsVisible = false;
+            }
         }
     }
 

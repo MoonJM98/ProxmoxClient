@@ -6,7 +6,7 @@
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.TaskLogView"
              x:DataType="vm:TaskLogViewModel">
-    <Grid RowDefinitions="Auto,*" Margin="16,12,16,16">
+    <Grid x:Name="Body" RowDefinitions="Auto,*">
         <Border Classes="card" Margin="0,0,0,10">
             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                 <StackPanel Spacing="4" VerticalAlignment="Center">

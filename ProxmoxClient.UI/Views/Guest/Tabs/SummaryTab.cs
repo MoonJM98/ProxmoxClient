@@ -58,7 +58,7 @@ public sealed class SummaryTab : UserControl
         _options = options;
         _refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, () => RefreshAsync());
 
-        var stack = new StackPanel { Margin = new Thickness(16), Spacing = 12 };
+        var stack = new StackPanel { Margin = PageMargin.All, Spacing = 12 };
         if (actions.Count > 0)
         {
             var actionPanel = new WrapPanel();
@@ -107,7 +107,7 @@ public sealed class SummaryTab : UserControl
 
     private static TextBlock Section(string labelKey)
     {
-        return new TextBlock { Text = Loc.T(labelKey), Classes = { "section" } };
+        return new TextBlock { Text = Loc.T(labelKey), Classes = { "section" }, Margin = new Thickness(0, 8, 0, 0) };
     }
 
     /// <summary>라벨 한 줄 — 왼쪽 라벨, 오른쪽 값(값이 길면 줄바꿈).</summary>
@@ -136,7 +136,9 @@ public sealed class SummaryTab : UserControl
         AddInfoRow(info, 2, "MainWindow_21", _uptime);
         AddInfoRow(info, 3, "Gs_Ip", new GuestAddressView(_api, _guest, _options));
         AddInfoRow(info, 4, "MainWindow_22", _pool);
-        AddInfoRow(info, 5, "MainWindow_23", Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } }));
+        var tags = Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } });
+        if (PlatformInfo.IsDesktop) tags.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 연필이 태그 옆에
+        AddInfoRow(info, 5, "MainWindow_23", tags);
         AddInfoRow(info, 6, "Guest2_LastBackupLabel", _backup);
         AddInfoRow(info, 7, "Gs_Created", _created);
         AddInfoRow(info, 8, "Gs_Uid", _uid);
@@ -171,7 +173,7 @@ public sealed class SummaryTab : UserControl
         };
     }
 
-    /// <summary>고칠 권한이 있으면 오른쪽 끝에 연필 단추를 둔다 — 편집은 옵션 탭과 같은 창·같은 저장이다.</summary>
+    /// <summary>고칠 권한이 있으면 오른쪽에 연필 단추를 둔다 — 편집은 옵션 탭과 같은 창·같은 저장이다.</summary>
     private Control Editable(string key, string labelKey, Control view)
     {
         if (_options is null) return view;

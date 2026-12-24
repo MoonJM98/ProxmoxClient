@@ -107,5 +107,5 @@ public static partial class LookChecks
 
     /// <summary>미리 보기의 글과 배경색.</summary>
     private static string Chip(Control row) => row.GetVisualDescendants().OfType<Border>()
-        .Where(border => border.Child is TextBlock text && Math.Abs(text.FontSize - TextScale.Of(11)) < 0.1).Select(border => $"{((TextBlock)border.Child!).Text} {border.Background}").FirstOrDefault() ?? "없음";
+        .Where(border => border.Child is TextBlock text && text.FontSize == TextScale.FontOf(11)).Select(border => $"{((TextBlock)border.Child!).Text} {border.Background}").FirstOrDefault() ?? "없음";
 }

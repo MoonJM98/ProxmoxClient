@@ -8,8 +8,8 @@
              x:Class="ProxmoxClient.UI.Views.Login.ServerManagerView"
              x:DataType="login:ServerManagerViewModel">
     <!-- WPF ServerManagerWindow 과 같은 배치: 600 폭 한 칸, 위는 목록, 아래는 상태 줄과 닫기 -->
-    <Grid RowDefinitions="*,Auto" MaxWidth="{DynamicResource Size600}">
-        <Grid Margin="20,16,20,16" RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="*,Auto">
+        <Grid Margin="20,16,20,16" MaxWidth="{DynamicResource Size560}" RowDefinitions="Auto,*,Auto">
             <DockPanel Grid.Row="0" Margin="0,0,0,8">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconPlus}" Content="{l:Tr ServerManagerWindow_02}"
@@ -54,15 +54,14 @@
             <login:InfoTip Grid.Row="2" Margin="0,10,0,0" Text="{l:Tr ServerManagerWindow_05}" />
         </Grid>
 
-        <Border Grid.Row="1" Classes="DialogFooter">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr FirewallWindow_18}"
-                            Classes="DialogButton" IsCancel="True" Command="{Binding CloseCommand}" />
-                </StackPanel>
+        <s:DialogFooter Grid.Row="1" Centered="True" FormWidth="560">
+            <s:DialogFooter.Status>
                 <TextBlock Classes="DialogStatus" Text="{Binding Status}"
                            Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
-            </DockPanel>
-        </Border>
+            </s:DialogFooter.Status>
+            <s:DialogFooter.Cancel>
+                <Button Content="{l:Tr FirewallWindow_18}" Command="{Binding CloseCommand}" />
+            </s:DialogFooter.Cancel>
+        </s:DialogFooter>
     </Grid>
 </UserControl>

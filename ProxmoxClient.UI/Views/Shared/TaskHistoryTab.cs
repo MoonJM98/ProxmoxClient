@@ -102,7 +102,7 @@ public sealed class TaskHistoryTab : UserControl
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel
         {
-            Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Children = { top, _table }
+            Margin = PageMargin.All, Children = { top, _table }
         };
 
         _type.SelectionChanged += (_, _) => Changed();

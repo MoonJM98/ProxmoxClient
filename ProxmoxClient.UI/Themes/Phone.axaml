@@ -12,6 +12,9 @@
     <Style Selector="Button.wide">
         <Setter Property="MaxWidth" Value="400" />
     </Style>
+    <Style Selector="Border.DialogFooter">
+        <Setter Property="Padding" Value="12" />
+    </Style>
     <!-- 기간 칩 다섯(Hour · Day · Week · Month · Year)이 한 줄에 들어가게 -->
     <Style Selector="RadioButton.chip /template/ Border > Border">
         <Setter Property="Padding" Value="12,0" />

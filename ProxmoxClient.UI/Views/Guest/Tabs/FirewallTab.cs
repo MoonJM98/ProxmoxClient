@@ -5,6 +5,7 @@ using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -48,6 +49,7 @@ public sealed class FirewallTab : UserControl
         _optionsRow.IsVisible = scope.HasOptions;
         _toggle.DisableWithout(lacking);
         _apply.DisableWithout(lacking);
+        if (PlatformInfo.IsDesktop) _optionsRow.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 [옵션 적용]이 확인란 옆에
         UpdateState();
 
         DockPanel.SetDock(_notice, Dock.Top);
@@ -56,7 +58,7 @@ public sealed class FirewallTab : UserControl
         var rules = new ContentControl { Content = ViewSpecs.Build(FirewallRules.Create(api, scope, canEdit, lacking)).Embedded() }; // 이 화면이 이미 여백을 둔다
         Content = new DockPanel
         {
-            Margin = new Thickness(16),
+            Margin = PageMargin.All,
             Children = { _notice, _optionsRow, _status, rules }
         };
 

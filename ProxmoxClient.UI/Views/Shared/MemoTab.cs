@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Tabs;
@@ -45,7 +44,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
         DockPanel.SetDock(status, Dock.Bottom);
         Content = new DockPanel
         {
-            Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
+            Margin = PageMargin.All,
             Children = { bar, status, new ScrollViewer { Content = new Border { Classes = { "card", "body" }, Child = _memo, VerticalAlignment = VerticalAlignment.Top } } }
         };
         AttachedToVisualTree += async (_, _) => await ReloadAsync();

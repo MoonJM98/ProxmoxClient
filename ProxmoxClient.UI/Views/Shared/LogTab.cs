@@ -42,7 +42,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
         refresh.Click += async (_, _) => await ReloadAsync();
         _log = new LogView(_lines, fileName, hintKey, startAtEnd, refresh);
         _log.NearTop += async () => await ReadOlderAsync();
-        var body = new DockPanel { Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12) };
+        var body = new DockPanel { Margin = PageMargin.All };
         if (source.HasPeriod || source.Levels.Count > 0 || source.HasServices)
         {
             _conditions = new LogConditions(source);

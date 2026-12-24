@@ -6,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -55,7 +54,7 @@ public sealed class NodeTimeTab : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Margin = PageMargin.All, Spacing = 12,
                 Children = { _loading, _notice, _error, _card }
             }
         };

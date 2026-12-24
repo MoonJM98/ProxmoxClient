@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Datacenter;
 using ProxmoxClient.UI.Views.Guest;
@@ -53,14 +54,13 @@ internal sealed class WizardView : UserControl
     private readonly TextBlock _stepTitle = new() { Classes = { "headline" }, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal }; // 단계는 한 줄(넘치면 옆으로 민다)
     private readonly ScrollViewer _scroll;
-    private readonly StackPanel _page = new() { Classes = { "body" }, Margin = new Thickness(16, 0, 16, 16) };
-    private readonly ProgressBar _progress = new() { Classes = { "body" }, IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
+    private readonly StackPanel _page = new() { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 16) };
+    private readonly ProgressBar _progress = new() { Classes = { "body" }, IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 6) };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly AdvancedToggle _advanced = new();
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
-    private readonly Button _next = new() { Content = Loc.T("Wizard_Next"), Classes = { "accent" } };
-    private readonly Button _create = new() { Content = Loc.T("Wizard_Finish"), Classes = { "accent" } };
+    private readonly Button _next = new() { Content = Loc.T("Wizard_Next") };
     private readonly Button _cancel = new() { Content = Loc.T("AppSettingsWindow_13") };
     private Page? _host;
     private bool _changed;
@@ -78,11 +78,11 @@ internal sealed class WizardView : UserControl
         _title = title;
         _steps = steps;
         _finish = finish;
-        _task = new GuestTaskRow(session.Api);
+        _task = new GuestTaskRow(session.Api) { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 8) };
 
-        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new LeftColumn(_page, 540) };
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new LeftColumn(_page, LeftColumn.Narrow) };
 
-        var header = new StackPanel { Classes = { "body" }, Spacing = 6, Margin = new Thickness(16, 12, 16, 8) };
+        var header = new StackPanel { Classes = { "body" }, Spacing = 6, Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 8) };
         header.Children.Add(_stepCount);
         header.Children.Add(_stepTitle);
         header.Children.Add(new ScrollViewer
@@ -91,32 +91,23 @@ internal sealed class WizardView : UserControl
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         });
 
-        var buttons = new WrapPanel();
-        _advanced.Margin = new Thickness(0, 0, 14, 8);
-        foreach (var button in new[] { _back, _next, _create, _cancel })
-            button.Margin = new Thickness(0, 0, 8, 8);
-        buttons.Children.Add(_advanced);
-        buttons.Children.Add(_back);
-        buttons.Children.Add(_next);
-        buttons.Children.Add(_create);
-        buttons.Children.Add(_cancel);
-        var footer = new StackPanel { Classes = { "body" }, Spacing = 8, Margin = new Thickness(16, 8, 16, 12) };
-        footer.Children.Add(_task);
-        footer.Children.Add(_status);
-        footer.Children.Add(buttons);
-
-        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Children = { header, _progress, _scroll, footer } };
+        var footer = new DialogFooter
+        {
+            Primary = _next, Previous = _back, Cancel = _cancel, Left = { _advanced }, Status = _status, FormWidth = LeftColumn.Narrow
+        };
+        var task = new LeftColumn(_task, LeftColumn.Narrow);
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto"), Children = { header, _progress, _scroll, task, footer } };
         Grid.SetRow(_progress, 1);
         Grid.SetRow(_scroll, 2);
-        Grid.SetRow(footer, 3);
+        Grid.SetRow(task, 3);
+        Grid.SetRow(footer, 4);
         Content = grid;
 
         _back.Click += (_, _) =>
         {
             if (!_busy && _current > 0) ShowStep(_current - 1);
         };
-        _next.Click += async (_, _) => await GoAsync(_current + 1);
-        _create.Click += async (_, _) => await (_created is null ? FinishAsync() : OpenCreatedAsync());
+        _next.Click += async (_, _) => await (_created is not null ? OpenCreatedAsync() : IsLast ? FinishAsync() : GoAsync(_current + 1));
         _cancel.Click += (_, _) =>
         {
             if (!_busy || _creating) _ = AppServices.Navigator.PopAsync();
@@ -180,6 +171,8 @@ internal sealed class WizardView : UserControl
         SetStatus(problem ?? string.Empty, isProblem: problem is not null);
     }
 
+    private bool IsLast => _current == _steps.Count - 1;
+
     /// <summary>지금 보이는 단계의 제목 키(아직 첫 단계 전이면 null).</summary>
     public string? CurrentStepKey => _current >= 0 ? _steps[_current].TitleKey : null;
 
@@ -196,7 +189,6 @@ internal sealed class WizardView : UserControl
     public void SetStatus(string text, bool isProblem = false)
     {
         _status.Text = text;
-        _status.IsVisible = text.Length > 0;
         _showsProblem = isProblem;
         if (isProblem) _status.Foreground = HardwareInput.Brush("BrushErr");
         else _status.ClearValue(TextBlock.ForegroundProperty);
@@ -273,12 +265,11 @@ internal sealed class WizardView : UserControl
         {
             _stepCount.Text = string.Empty;
             _stepTitle.Text = string.Empty;
-            _page.IsEnabled = _back.IsEnabled = _next.IsEnabled = _create.IsEnabled = _cancel.IsEnabled = false;
+            _page.IsEnabled = _back.IsEnabled = _next.IsEnabled = _cancel.IsEnabled = false;
             _advanced.IsEnabled = false;
             return;
         }
 
-        var last = _current == _steps.Count - 1;
         _stepCount.Text = Loc.T("Create_StepCount", _current + 1, _steps.Count);
         _stepTitle.Text = Loc.T(_steps[_current].TitleKey);
         for (var i = 0; i < _steps.Count; i++)
@@ -302,15 +293,14 @@ internal sealed class WizardView : UserControl
 
         _page.IsEnabled = idle;
         _back.IsEnabled = idle && _current > 0;
-        _next.IsVisible = !last;
-        _next.IsEnabled = idle;
         var created = _created is not null; // 로그를 보는 사이 끝났다
-        _create.IsVisible = last;
-        _create.IsEnabled = idle || created;
-        _create.Content = Loc.T(created ? "Phone_OpenGuest" : "Wizard_Finish");
+        _next.IsEnabled = idle || created;
+        _next.Content = Loc.T(created ? "Phone_OpenGuest" : IsLast ? "Wizard_Finish" : "Wizard_Next");
         _cancel.IsEnabled = idle || sent;
         _cancel.Content = Loc.T(created ? "Common_Close" : sent ? "Bk_KeepInBackground" : "AppSettingsWindow_13");
+        _cancel.IsVisible = sent || PlatformInfo.IsDesktop;
         _advanced.IsEnabled = idle;
+        _advanced.IsVisible = _back.IsVisible = !sent; // 보낸 뒤에는 고칠 것이 없다
     }
 
     /// <summary>단계를 옮긴다 — 앞으로 갈 때는 검사를 거친다(지나온 단계 다음까지만 갈 수 있다).</summary>

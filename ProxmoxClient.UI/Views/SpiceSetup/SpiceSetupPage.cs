@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
@@ -25,9 +24,8 @@ public sealed class SpiceSetupPage : UserControl
         Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(11), IsVisible = false, TextWrapping = TextWrapping.Wrap
     };
     private readonly Button? _install;
-    private readonly Button _rescan;
+    private readonly Button _rescan = new() { Content = Loc.T("VirtViewerSetupWindow_07") };
     private readonly Button? _openPage;
-    private readonly Button _close;
     private bool _busy;
 
     public SpiceSetupPage() : this(SpiceLaunchers.Current)
@@ -39,7 +37,7 @@ public sealed class SpiceSetupPage : UserControl
         _launcher = launcher;
         var guide = launcher.Guide;
 
-        var body = new StackPanel { Spacing = 12, MaxWidth = 720, Margin = new Thickness(16, 14, 16, 14) };
+        var body = new StackPanel { Classes = { "body" }, Spacing = 12, Margin = PageMargin.All };
         body.Children.Add(new TextBlock
         {
             Text = Loc.T(guide.TitleKey), [!TextBlock.FontSizeProperty] = TextScale.Font(15), FontWeight = FontWeight.SemiBold,
@@ -65,33 +63,25 @@ public sealed class SpiceSetupPage : UserControl
         body.Children.Add(_progress);
         body.Children.Add(_progressText);
 
-        // 단추 줄 — WPF 순서: 자동 설치 · 다시 검색 · 받을 곳 · 닫기
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+        _rescan.Click += (_, _) => Rescan();
         if (launcher.Installer is not null)
         {
-            _install = ActionBar.IconButton(Loc.T("VirtViewerSetupWindow_06"), "IconDownload", this);
-            _install.Classes.Add("AccentButton");
+            _install = new Button { Content = Loc.T("VirtViewerSetupWindow_06") };
             _install.Click += async (_, _) => await InstallAsync(launcher.Installer);
-            buttons.Children.Add(_install);
         }
-
-        _rescan = ActionBar.IconButton(Loc.T("VirtViewerSetupWindow_07"), "IconSearch", this);
-        _rescan.Click += (_, _) => Rescan();
-        buttons.Children.Add(_rescan);
 
         if (guide.PageUrl is { } url)
         {
-            _openPage = ActionBar.IconButton(Loc.T(guide.PageButtonKey), "IconExternal", this);
+            _openPage = new Button { Content = Loc.T(guide.PageButtonKey) };
             _openPage.Click += async (_, _) => await OpenPageAsync(url);
-            buttons.Children.Add(_openPage);
         }
 
-        _close = ActionBar.IconButton(Loc.T("FirewallWindow_18"), "IconX", this);
-        _close.Click += (_, _) => Close();
-        buttons.Children.Add(_close);
-        body.Children.Add(buttons);
-
-        Content = new ScrollViewer { Content = body };
+        var close = new Button { Content = Loc.T("FirewallWindow_18") };
+        close.Click += (_, _) => Close();
+        var footer = new DialogFooter { Primary = _install ?? _openPage, Cancel = close, Left = { _rescan } };
+        if (_install is not null && _openPage is not null) footer.Left.Add(_openPage);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        Content = new DockPanel { Children = { footer, new ScrollViewer { Content = new LeftColumn(body) } } };
         Navigator.OnClosed(this, () => _closed.TrySetResult()); // 뒤로 가기로 떠나도 기다리는 흐름이 풀린다
         Refresh();
     }

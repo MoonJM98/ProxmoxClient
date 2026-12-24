@@ -38,15 +38,12 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly TextBox _memory = HardwareInput.Numeric(false, 140);
     private readonly TextBox _balloon = HardwareInput.Numeric(false, 140);
     private readonly SuggestBox _bridge = new SuggestBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
-    private readonly ComboBox _nicModel = new ComboBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(260);
+    private readonly ComboBox _nicModel = new ComboBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(280);
     private readonly TextBox _mac = new TextBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
     private readonly TextBox _ip = new();
     private readonly CheckBox _nicFirewall = new() { Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _status = new()
-    {
-        Classes = { "DialogStatus" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap
-    };
+    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Control _rowSockets;
     private readonly Control _rowCores;
     private readonly Control _rowCpuLimit;
@@ -55,7 +52,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly Control _rowNicModel;
     private readonly Control _rowMac;
     private readonly Control _rowIp;
-    private readonly Button _save;
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12") };
     private readonly NoticeBar _waiting;
     private readonly List<string> _lacking = []; // 칸을 바꾸는 데 모자란 권한
     private readonly bool _canSave;
@@ -93,10 +90,6 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         _rowMac = HardwareInput.Form(Loc.T("GuestSettingsWindow_19"), _mac, Loc.T("GuestSettingsWindow_20"));
         _rowIp = HardwareInput.Form("IP", _ip, Loc.T("CreateGuestWindow_19"));
 
-        // WPF: 저장 단추(강조색 · 최소 폭 120 · 여백 없음)
-        _save = HardwareInput.Button(Loc.T("AppSettingsWindow_12"), "IconSave");
-        _save.Classes.Add("AccentButton");
-        _save.MinWidth = 120;
         _save.IsEnabled = false; // 읽기 전에 저장하면 빈 칸으로 덮어쓴다
         _save.Click += async (_, _) => await OnSaveAsync();
 
@@ -150,15 +143,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
     private Control BuildLayout()
     {
-        // WPF: 데스크톱은 칸 줄을 FormRow 로 두고 여백 20,16 · 저장 줄의 i 아이콘(InfoTip)을 쓴다.
-        // 모바일은 412px 폭에 맞춰 세로로 쌓고 설명은 본문 아래 글로 둔다.
-        var desktop = PlatformInfo.IsDesktop;
-        var body = new StackPanel
-        {
-            Classes = { "body" },
-            Margin = desktop ? new Thickness(20, 16, 20, 10) : new Thickness(16, 12, 16, 10),
-            Spacing = desktop ? 0 : 10
-        };
+        var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = PlatformInfo.IsDesktop ? 0 : 10 };
         if (_lacking.Count > 0 && PlatformInfo.IsTouch) body.Children.Add(PrivilegeTip.Line(string.Join(", ", _lacking)));
         body.Children.Add(Section(Loc.T("CreateGuestWindow_07")));
         body.Children.Add(_rowSockets);
@@ -173,37 +158,26 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         body.Children.Add(HardwareInput.Form(Loc.T("GuestSettingsWindow_21"), _vlan, Loc.T("GuestSettingsWindow_22")));
         body.Children.Add(_rowIp);
         body.Children.Add(HardwareInput.Form(Loc.T("FirewallWindow_01"), _nicFirewall));
-        if (!desktop)
-            body.Children.Add(new TextBlock
-            {
-                Text = Loc.T("GuestSettingsWindow_26"), Classes = { "subtle" },
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
-            });
-
-        var footer = new DockPanel { Classes = { "body" }, Margin = desktop ? new Thickness(20, 0, 20, 16) : new Thickness(16, 0, 16, 12) };
-        DockPanel.SetDock(_save, Dock.Right);
-        footer.Children.Add(_save);
-        if (desktop)
+        body.Children.Add(new TextBlock
         {
-            var tip = HardwareInput.InfoTip(Loc.T("GuestSettingsWindow_26"));
-            DockPanel.SetDock(tip, Dock.Right);
-            footer.Children.Add(tip);
-        }
+            Text = Loc.T("GuestSettingsWindow_26"), Classes = { "subtle" },
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
+        });
 
-        footer.Children.Add(_status);
-
-        _waiting.Margin = desktop ? new Thickness(20, 12, 20, 0) : new Thickness(16, 12, 16, 0);
-        DockPanel.SetDock(_waiting, Dock.Top);
+        var footer = new DialogFooter { Primary = _save, Status = _status };
+        _waiting.Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 0);
+        var waiting = new LeftColumn(_waiting);
+        DockPanel.SetDock(waiting, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
         return new DockPanel
         {
             Children =
             {
-                _waiting, footer,
+                waiting, footer,
                 new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                    Content = body
+                    Content = new LeftColumn(body)
                 }
             }
         };

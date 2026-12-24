@@ -10,6 +10,7 @@ public partial class TaskLogView : UserControl
     public TaskLogView()
     {
         InitializeComponent();
+        Body.Margin = PageMargin.All;
         DataContextChanged += (_, _) =>
         {
             if (DataContext is TaskLogViewModel model) LogHost.Content = new LogView(model.Lines, model.FileName);

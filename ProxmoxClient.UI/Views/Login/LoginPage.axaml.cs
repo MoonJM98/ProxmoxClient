@@ -19,6 +19,7 @@ public partial class LoginPage : ContentPage
     {
         InitializeComponent();
         NavigationPage.SetHasNavigationBar(this, false);
+        ExitSlot.IsVisible = !PlatformInfo.IsTouch; // 태블릿 앱은 스스로 끝낼 수 없다
         // 펼친 목록에서 다른 서버를 고르면 바로 비밀번호를 넣는다(닫힌 채 화살표로 고르는 동안은 그대로 둔다)
         ServerBox.DropDownOpened += (_, _) => _openedWith = _model?.SelectedServer;
         ServerBox.DropDownClosed += (_, _) =>

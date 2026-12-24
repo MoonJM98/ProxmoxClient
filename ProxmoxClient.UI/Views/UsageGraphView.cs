@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
@@ -11,7 +12,7 @@ public sealed class UsageGraphView : UserControl
     {
         Content = new ScrollViewer
         {
-            Content = new Border { Classes = { "card" }, Margin = new Thickness(16, 8, 16, 24), Child = new UsageGraphBox(load) }
+            Content = new Border { Classes = { "card" }, Margin = new Thickness(PageMargin.Side, 8, PageMargin.Side, 24), Child = new UsageGraphBox(load) }
         };
     }
 }

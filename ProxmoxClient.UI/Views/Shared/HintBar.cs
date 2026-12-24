@@ -35,7 +35,7 @@ internal sealed class HintBar : Panel
         var (width, height) = (_buttons.DesiredSize.Width, _buttons.DesiredSize.Height);
         _buttons.Arrange(new Rect(0, 0, width, _isBelow ? height : finalSize.Height));
         _hint.Arrange(_isBelow
-            ? new Rect(0, height, finalSize.Width, _hint.DesiredSize.Height)
+            ? new Rect(-_hint.Margin.Left, height, finalSize.Width, _hint.DesiredSize.Height) // 단추 줄과 왼쪽을 맞춘다
             : new Rect(width, 0, Math.Max(0, finalSize.Width - width), finalSize.Height));
         return finalSize;
     }

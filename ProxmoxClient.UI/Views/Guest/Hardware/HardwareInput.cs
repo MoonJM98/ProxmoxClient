@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
@@ -12,7 +11,7 @@ namespace ProxmoxClient.UI.Views.Guest.Hardware;
 
 /// <summary>
 ///     하드웨어 화면의 입력 칸·단추 도우미 — WPF 의 InputFilter(정수·소수만)·FormRow(이름·칸·힌트 한 줄)·
-///     InfoTip(작은 i 아이콘)·IconAssist 단추를 대신한다. 데스크톱은 WPF 와 같은 FormRow, 모바일은 세로로 쌓는다.
+///     IconAssist 단추를 대신한다. 데스크톱은 WPF 와 같은 FormRow, 모바일은 세로로 쌓는다.
 /// </summary>
 internal static class HardwareInput
 {
@@ -62,23 +61,6 @@ internal static class HardwareInput
         IconAssist.SetIcon(button, Resource(iconKey) as Geometry);
         CompactButton.Apply(button, label); // 좁은 화면: 아이콘만, 길게 누르면 이름
         return button;
-    }
-
-    /// <summary>WPF InfoTip(Compact) 과 같은 작은 i 아이콘 — 올리면 설명이 뜬다.</summary>
-    public static Control InfoTip(string text)
-    {
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Classes = { "icon" }, [!Layoutable.WidthProperty] = TextScale.Size(14), [!Layoutable.HeightProperty] = TextScale.Size(14), Data = Resource("IconInfo") as Geometry,
-            Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center
-        };
-        var tip = new Border
-        {
-            Background = Brushes.Transparent, Margin = new Thickness(4, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center, Child = icon
-        };
-        ToolTip.SetTip(tip, text);
-        return tip;
     }
 
     /// <summary>PC 폭 — 휴대폰이면 NaN(남은 폭을 채운다).</summary>

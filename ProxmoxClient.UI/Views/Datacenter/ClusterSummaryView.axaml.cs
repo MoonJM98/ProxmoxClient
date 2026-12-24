@@ -4,7 +4,6 @@ using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Media;
 using ProxmoxClient.UI.Converters;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -23,7 +22,7 @@ public partial class ClusterSummaryView : UserControl, IShortcutTarget
     public ClusterSummaryView(ClusterSummaryViewModel model) : this()
     {
         DataContext = model;
-        Body.Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12);
+        Body.Margin = PageMargin.All;
         AttachedToVisualTree += (_, _) => model.Start();
         DetachedFromVisualTree += (_, _) => model.Stop();
     }

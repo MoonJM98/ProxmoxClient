@@ -92,8 +92,7 @@ public static class DisplayChecks
         var preview = label.FontSize;
         c.Shot("display-setting-preview");
         var before = Saved;
-        Click(c, "AppSettingsWindow_13");
-        c.Pump(600);
+        CancelPage(c);
         c.Check("글자 크기 — 취소", "고르면 바로 1.3배로 보이고, 닫으면 저장되지 않고 돌아감", $"{normal} → {preview} → {TextScale.UserPercent}% · 저장 {before}%",
             Math.Abs(preview / normal - 1.3) < 0.04 && before == 100 && TextScale.UserPercent == 100 && Saved == 100 && c.Nav.CurrentPage == home);
 

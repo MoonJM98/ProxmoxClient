@@ -5,7 +5,6 @@ using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Views.Shared;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -26,8 +25,7 @@ public sealed class BackupView : UserControl
         _guest = guest;
         _list = BackupList.Create(api, guest, canRestore, backups => _ = ShowAsync(backups));
 
-        var side = PlatformInfo.IsDesktop ? 20 : 12;
-        var top = new StackPanel { Classes = { "body" }, Margin = new Thickness(side, 16, side, 0), Children = { _last, _notice } };
+        var top = new StackPanel { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 16, PageMargin.Side, 0), Children = { _last, _notice } };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel
         {

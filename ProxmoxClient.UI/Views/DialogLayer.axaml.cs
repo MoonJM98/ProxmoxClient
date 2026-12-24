@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
@@ -24,6 +25,7 @@ public partial class DialogLayer : UserControl
     private Control? _sheet;
     private bool _busy;
     private Thickness _safeArea;
+    private double _footerHeight;
 
     public DialogLayer()
     {
@@ -31,6 +33,13 @@ public partial class DialogLayer : UserControl
         DataContext = _dialogs;
         SheetOverlay.PointerPressed += OnSheetScrimPressed;
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();
+        LayoutUpdated += (_, _) =>
+        {
+            if (_footerHeight == DialogFooter.HeightUnder(this)) return;
+
+            PlaceNotices(); // 확인 줄이 있는 화면이 열리거나 닫혔다
+            if (_pressed is Key.Enter or Key.Escape) _ignoreHeld = true; // 화면을 연 Enter 를 누르고 있으면 주 단추까지 누르지 않게
+        };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -197,17 +206,19 @@ public partial class DialogLayer : UserControl
     public event Action<double>? NoticeSpaceChanged;
 
     /// <summary>
-    ///     남는 알림 자리 — 데스크톱은 상태 표시줄 위 오른쪽. 휴대폰은 화면 맨 아래에 자리를 따로 낸다 —
-    ///     닫을 때까지 남으므로 아래쪽 입력 칸·단추를 덮으면 쓸 수 없다. 토스트는 그 위로 비킨다.
+    ///     남는 알림 자리 — 데스크톱은 오른쪽 아래, 상태 표시줄이나 확인 줄(<see cref="DialogFooter" />)의 위.
+    ///     휴대폰은 화면 맨 아래에 자리를 따로 낸다. 닫을 때까지 남으므로 아래쪽 입력 칸·단추를 덮으면 쓸 수 없다.
+    ///     토스트도 그 위로 비킨다.
     /// </summary>
     private void PlaceNotices()
     {
         var safe = _safeArea;
         var desktop = PlatformInfo.IsDesktop;
+        _footerHeight = DialogFooter.HeightUnder(this);
         NoticeHost.HorizontalAlignment = desktop ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        NoticeHost.Margin = new Thickness(16 + safe.Left, 0, 16 + safe.Right, (desktop ? 44 : 8) + safe.Bottom);
+        NoticeHost.Margin = new Thickness(16 + safe.Left, 0, 16 + safe.Right, desktop ? Math.Max(44 + safe.Bottom, _footerHeight + 12) : 8 + safe.Bottom);
         var space = desktop || !NoticeHost.IsVisible || NoticeHost.Bounds.Height < 1 ? 0 : NoticeHost.Bounds.Height + 8;
-        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom + space);
+        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, Math.Max(48 + safe.Bottom + space, _footerHeight + 12));
         NoticeSpaceChanged?.Invoke(space);
     }
 

@@ -68,7 +68,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         };
         _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel { Classes = { "body" }, Margin = new Thickness(12), Children = { top, _editor } };
+        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, _editor } };
         Update();
         AttachedToVisualTree += async (_, _) =>
         {
@@ -190,7 +190,7 @@ public static class TextViewWindow
     private static string? Show(string title, IEnumerable<LogText> lines)
     {
         _ = AppServices.Navigator.PushViewAsync(title,
-            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = new Thickness(16) });
+            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All });
         return null;
     }
 

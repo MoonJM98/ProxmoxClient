@@ -16,8 +16,8 @@ public sealed class SdnPreviewView : UserControl
 {
     private readonly ProxmoxApiClient _api;
     private readonly ComboBox _node = new() { MinWidth = 220 };
-    private readonly NoticeBar _notice = new() { IsError = true, Margin = new Thickness(12, 0, 12, 12) };
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, Margin = new Thickness(12, 0), Text = L.T("StorageGraph_Loading") };
+    private readonly NoticeBar _notice = new() { IsError = true, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 12) };
+    private readonly TextBlock _status = new() { Classes = { "subtle" }, Margin = new Thickness(PageMargin.Side, 0), Text = L.T("StorageGraph_Loading") };
     private readonly SelectableTextBlock _frr = DiffText();
     private readonly SelectableTextBlock _interfaces = DiffText();
     private readonly Control _diffs;
@@ -35,7 +35,7 @@ public sealed class SdnPreviewView : UserControl
         var label = new TextBlock
             { Text = L.T("Table_Node"), Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         DockPanel.SetDock(label, Dock.Left);
-        var bar = new DockPanel { Margin = new Thickness(12), Children = { label, _node } };
+        var bar = new DockPanel { Margin = PageMargin.All, Children = { label, _node } };
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(_notice, Dock.Top);
         DockPanel.SetDock(_status, Dock.Top);
@@ -138,7 +138,7 @@ public sealed class SdnPreviewView : UserControl
 
     private static DockPanel Section(string titleKey, SelectableTextBlock text)
     {
-        var title = new TextBlock { Text = L.T(titleKey), Classes = { "section" }, Margin = new Thickness(12, 0) };
+        var title = new TextBlock { Text = L.T(titleKey), Classes = { "section" }, Margin = new Thickness(PageMargin.Side, 0) };
         DockPanel.SetDock(title, Dock.Top);
         return new DockPanel { Children = { title, Scroll(text) } };
     }
@@ -147,7 +147,7 @@ public sealed class SdnPreviewView : UserControl
     {
         return new Border
         {
-            Classes = { "FormPanel" }, Padding = new Thickness(10, 8), Margin = new Thickness(12, 6, 12, 12),
+            Classes = { "FormPanel" }, Padding = new Thickness(10, 8), Margin = new Thickness(PageMargin.Side, 6, PageMargin.Side, 12),
             Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = text }
         };
     }

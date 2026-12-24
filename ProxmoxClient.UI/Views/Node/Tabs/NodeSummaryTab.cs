@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.UI.Localization;
-using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -48,7 +47,7 @@ public sealed class NodeSummaryTab : UserControl
         {
             Content = new StackPanel
             {
-                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(16),
+                Classes = { "body" }, Margin = PageMargin.All,
                 Children = { actionPanel, _repositories, _view, _actionStatus, _status }
             }
         };

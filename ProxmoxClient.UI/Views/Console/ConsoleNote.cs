@@ -31,8 +31,7 @@ internal sealed class ConsoleNote : Border
     /// <summary>알린다 — 이어서 할 일이 있으면 단추와 함께. 단추를 누르거나 <paramref name="seconds" /> 가 지나면 사라진다.</summary>
     public void Show(string text, int seconds, params (string Label, Func<Task> Run)[] actions)
     {
-        Open(text, actions);
-        if (actions.Length > 0) AddButton(L.T("Common_Close"), () => Task.CompletedTask);
+        Open(text, actions.Length > 0 ? () => Task.CompletedTask : null, actions);
 
         var shown = _shown;
         // 헤드리스 검사에서도 돌도록 타이머 대신 Task.Delay + Post
@@ -47,12 +46,11 @@ internal sealed class ConsoleNote : Border
     {
         _kept = () =>
         {
-            Open(text, actions);
-            AddButton(L.T("Common_Close"), () =>
+            Open(text, () =>
             {
                 Release();
                 return Task.CompletedTask;
-            });
+            }, actions);
         };
         _kept();
     }
@@ -92,15 +90,17 @@ internal sealed class ConsoleNote : Border
         _kept?.Invoke();
     }
 
-    private void Open(string text, params (string Label, Func<Task> Run)[] actions)
+    /// <param name="close">[닫기] — 없으면 글만 보이고 뒤의 원격 화면이 눌린다.</param>
+    private void Open(string text, Func<Task>? close = null, params (string Label, Func<Task> Run)[] actions)
     {
         _shown++;
         _text.Text = text;
         _progress.IsVisible = false;
         _buttons.Children.Clear();
-        foreach (var (label, run) in actions) AddButton(label, run);
-        if (actions.Length > 0) _buttons.Children[0].Classes.Add("AccentButton");
-        IsHitTestVisible = actions.Length > 0; // 단추가 없으면 뒤의 원격 화면이 눌린다
+        if (close is not null) AddButton(L.T("Common_Close"), close);
+        foreach (var (label, run) in actions.Reverse()) AddButton(label, run); // 먼저 권하는 일이 오른쪽 끝
+        if (actions.Length > 0) _buttons.Children[^1].Classes.Add("AccentButton");
+        IsHitTestVisible = close is not null;
         IsVisible = true;
     }
 

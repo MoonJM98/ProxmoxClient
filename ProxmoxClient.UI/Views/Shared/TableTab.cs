@@ -41,7 +41,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly bool _filterable;
     private readonly PeriodicRefresher _refresher;
     private readonly TextBox _filter;
-    private readonly CheckBox _showHidden = new() { IsVisible = false };
+    private readonly CheckBox _showHidden = new() { Margin = new Thickness(12, 0, 0, 0), IsVisible = false };
     private readonly WrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
@@ -57,8 +57,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
-    private readonly ContentControl _footer = new();
-    private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(4, 0, 0, 4) };
+    private readonly ContentControl _footer = new() { Margin = new Thickness(12, 0, 0, 0) };
+    private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
     private readonly Grid _root;
 
     /// <summary>고른 행에 하는 작업 — 휴대폰은 상세 시트에, PC 는 오른쪽 클릭 메뉴에도 나온다.</summary>
@@ -135,12 +135,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         DockPanel.SetDock(_footer, Dock.Right);
         DockPanel.SetDock(_showHidden, Dock.Right);
         var bottom = new DockPanel { Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _showHidden, status } };
+        if (PlatformInfo.IsDesktop) bottom.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 [더 보기]가 개수 옆에
         Grid.SetRow(body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
-            Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
+            Margin = PageMargin.All,
             Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(hintKey), _lacking, _rowFilters, _banner } }, body, bottom }
         };
         UpdateActionState();
@@ -211,7 +212,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         }
     }
 
-    /// <summary>상태 줄 오른쪽에 둘 것(더 보기 단추 등).</summary>
+    /// <summary>상태 글 뒤에 둘 것(더 보기 단추 등).</summary>
     public Control? Footer
     {
         get => _footer.Content as Control;
@@ -285,7 +286,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var hint = new TextBlock
         {
             Text = L.T(hintKey), Foreground = Brush("BrushDim"), TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 4), IsVisible = L.Has(hintKey)
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(PlatformInfo.IsDesktop ? 4 : 0, 0, 0, 4), IsVisible = L.Has(hintKey)
         };
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
         {

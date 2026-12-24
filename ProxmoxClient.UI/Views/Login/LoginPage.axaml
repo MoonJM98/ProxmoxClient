@@ -170,14 +170,15 @@
 
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <!-- 로그인 단추 자리에 두면 두 번 누를 때 바로 취소되므로 왼쪽에 따로 나온다 -->
+                        <!-- 로그인하는 동안은 [종료] 자리에 [취소] — 로그인 단추 자리에 두면 두 번 누를 때 바로 취소된다 -->
                         <Button Content="{l:Tr Common_Cancel}" Classes="DialogButton" IsCancel="True"
                                 IsVisible="{Binding IsSigningIn}" Command="{Binding CancelSignInCommand}" />
-                        <Button x:Name="SignInButton" c:IconAssist.Icon="{StaticResource IconLogIn}"
-                                Content="{l:Tr LoginWindow_10}" Classes="DialogPrimaryButton"
+                        <Panel x:Name="ExitSlot">
+                            <Button Content="{l:Tr LoginWindow_Close}" Classes="DialogButton"
+                                    IsVisible="{Binding !IsSigningIn}" Click="OnCloseClick" />
+                        </Panel>
+                        <Button x:Name="SignInButton" Content="{l:Tr LoginWindow_10}" Classes="DialogPrimaryButton"
                                 Command="{Binding SignInCommand}" IsEnabled="{Binding CanSignIn}" />
-                        <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr LoginWindow_Close}"
-                                Classes="DialogButton" Click="OnCloseClick" />
                     </StackPanel>
                     <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"
                                      FontSize="{DynamicResource Font12}" Command="{Binding OpenServerManagerCommand}"

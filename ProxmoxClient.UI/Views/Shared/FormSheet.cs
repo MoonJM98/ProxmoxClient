@@ -220,7 +220,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
 
     private static Button Button(string label)
     {
-        return new Button { Content = label, MinWidth = 88, MinHeight = 40 };
+        return DialogFooter.Fit(new Button { Content = label });
     }
 
     private static T InRow<T>(int row, T control) where T : Control

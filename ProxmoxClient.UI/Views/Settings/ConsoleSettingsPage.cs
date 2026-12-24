@@ -45,7 +45,7 @@ public sealed class ConsoleSettingsPage : UserControl
     private readonly ConsoleSettingsStore _store = new();
     private readonly Action<ConsoleSettings>? _saved;
     private readonly SettingsTabs _tabs;
-    private readonly Button _save;
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12") };
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private Control? _quality;
     private Control? _compression;
@@ -80,34 +80,20 @@ public sealed class ConsoleSettingsPage : UserControl
         List<(string, Control)> tabs = [("ConsoleSettings_TabVnc", vnc), ("ConsoleSettings_TabRdp", rdp)];
         // 휴대폰의 터미널은 앱 글꼴을 화면에 맞춘 크기로 쓰고 손가락으로 바꾼다
         if (PlatformInfo.IsDesktop) tabs.Add(("ConsoleSettings_TabTerminal", terminal));
-        _tabs = new SettingsTabs(tabs, vertical: false);
-        _tabs.Changed += OnTabChanged;
-        _tabs.SelectedIndex = (int)tab;
 
-        _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
-        _save.Classes.Add("DialogPrimaryButton");
-        _save.IsDefault = true;
         _save.Click += async (_, _) =>
         {
             if (await SaveAsync()) _ = Navigator.For(this).PopAsync();
         };
-
-        var close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
-        close.Classes.Add("DialogButton");
-        close.IsCancel = true;
+        var close = new Button { Content = Loc.T("AppSettingsWindow_13") };
         close.Click += (_, _) => _ = Navigator.For(this).PopAsync();
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        DockPanel.SetDock(buttons, Dock.Right);
-        buttons.Children.Add(_save);
-        buttons.Children.Add(close);
-
         Control footer = embedded
-            ? _status
-            : new Border { Classes = { "DialogFooter" }, Child = new DockPanel { Children = { buttons, _status } } };
-        if (embedded) _status.Margin = new Thickness(20, 0, 20, 10);
-        DockPanel.SetDock(footer, Dock.Bottom);
-        Content = new DockPanel { Children = { footer, _tabs } };
+            ? new Border { Padding = new Thickness(PageMargin.Side, 0, PageMargin.Side, 10), Child = _status }
+            : new DialogFooter { Primary = _save, Cancel = close, Status = _status };
+        Content = _tabs = new SettingsTabs(tabs, vertical: false, footer);
+        _tabs.Changed += OnTabChanged;
+        _tabs.SelectedIndex = (int)tab;
 
         UpdateEncodingRows();
         OnTabChanged(_tabs.SelectedIndex);
@@ -116,7 +102,7 @@ public sealed class ConsoleSettingsPage : UserControl
     /// <summary>VNC 탭 — 인코딩·화질·압축·키 입력·클립보드.</summary>
     private Control BuildVnc(ConsoleSettings s, out Control quality, out Control compression)
     {
-        var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
+        var panel = new StackPanel();
 
         _encoding = ChoiceBox.Create(EncodingChoices, s.Encoding.ToString(), stretch: !PlatformInfo.IsDesktop);
         _encoding.Width = PlatformInfo.IsDesktop ? 280 : double.NaN;
@@ -140,13 +126,13 @@ public sealed class ConsoleSettingsPage : UserControl
         _autoClipboard = Check(s.AutoClipboardSync, Loc.T("Rem_AutoClipboard"));
         if (!PlatformInfo.IsTouch) // 콘솔 창을 오갈 때 맞춘다 — 휴대폰·태블릿은 메뉴로만
             panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _autoClipboard, Loc.T("Rem_AutoClipboardHint")));
-        return panel;
+        return SettingsTabs.Form(panel);
     }
 
     /// <summary>RDP 탭 — 해상도 맞춤·클립보드.</summary>
     private Control BuildRdp(ConsoleSettings s)
     {
-        var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
+        var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {
             Text = Loc.T("ConsoleSettings_RdpNote"), TextWrapping = TextWrapping.Wrap,
@@ -161,13 +147,13 @@ public sealed class ConsoleSettingsPage : UserControl
         if (ProxmoxClient.Core.Rdp.ProxmoxRdpSession.ClipboardSupported) // Windows 만
             panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettings_Clipboard"), _rdpClipboard,
                 Loc.T("ConsoleSettings_RdpClipboardHint")));
-        return panel;
+        return SettingsTabs.Form(panel);
     }
 
     /// <summary>터미널 탭 — 글꼴(목록에서 고르거나 직접 입력)·글자 크기.</summary>
     private Control BuildTerminal(ConsoleSettings s)
     {
-        var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 10), Spacing = 10 };
+        var panel = new StackPanel();
 
         _font = new ComboBox
         {
@@ -188,7 +174,7 @@ public sealed class ConsoleSettingsPage : UserControl
         _pasteKeys = Check(s.TerminalPasteKeysToShell, Loc.T("Term_PasteKeys"));
         panel.Children.Add(HardwareInput.Form(Loc.T("TerminalWindow_04"), _pasteKeys,
             Loc.T("Term_PasteKeysHint", PlatformInfo.Shortcut("Ctrl+Shift+V"))));
-        return panel;
+        return SettingsTabs.Form(panel);
     }
 
     /// <summary>PC 의 글자 크기는 pt 로 적는다 — 화면(px)보다 1 작다.</summary>

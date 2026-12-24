@@ -65,7 +65,7 @@ public sealed class MonitorTab : UserControl
         };
         var grid = new Grid
         {
-            Margin = new Thickness(16),
+            Margin = PageMargin.All,
             RowDefinitions = new RowDefinitions("Auto,*,Auto")
         };
         var hint = new TextBlock

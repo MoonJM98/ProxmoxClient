@@ -13,6 +13,7 @@ public sealed class NoticeBar : UserControl
     private readonly TextBlock _text = new()
         { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, VerticalAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _buttons = new() { LineSpacing = 8 };
+    private readonly DockPanel _line;
     private readonly Border _box;
     private readonly Avalonia.Controls.Shapes.Path _icon = new()
     {
@@ -21,11 +22,8 @@ public sealed class NoticeBar : UserControl
 
     public NoticeBar(params Button[] actions)
     {
-        Content = _box = new Border
-        {
-            Classes = { "card" }, Padding = new Thickness(12, 10),
-            Child = new DockPanel { Children = { _buttons, _icon, _text } }
-        };
+        _line = new DockPanel { Children = { _buttons, _icon, _text } };
+        Content = _box = new Border { Classes = { "card" }, Padding = new Thickness(12, 10), Child = _line };
         Buttons = actions;
         IsError = false;
         Text = null;
@@ -76,5 +74,6 @@ public sealed class NoticeBar : UserControl
         var beside = PlatformInfo.IsDesktop && Bounds.Width >= TextScale.Of(480);
         DockPanel.SetDock(_buttons, beside ? Dock.Right : Dock.Bottom);
         _buttons.Margin = beside ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
+        _line.HorizontalAlignment = beside ? HorizontalAlignment.Left : HorizontalAlignment.Stretch; // 넓은 창에서도 단추가 글 옆에
     }
 }

@@ -14,20 +14,23 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>여러 화면에 걸친 모양 — 결과 글의 색, 같은 말, 제목, 그림, 옵션과 네트워크 입력 창.</summary>
+/// <summary>
+///     여러 화면에 걸친 모양 — 확인 줄, 본문의 왼쪽 선, 결과 글의 색, 같은 말, 제목, 그림, 옵션과 네트워크 입력 창.
+///     환경 변수 ONLY=footers 처럼 쉼표로 일부만 돌릴 수 있다.
+/// </summary>
 public static partial class LookChecks
 {
     public static async Task RunAsync(CheckContext c)
     {
+        var only = Environment.GetEnvironmentVariable("ONLY")?.Split(',');
         var home = c.Nav.CurrentPage;
-        await ResultColorsAsync(c, home);
-        await NetworkAsync(c, home);
-        await NodeOptionsAsync(c, home);
-        await DatacenterOptionsAsync(c, home);
-        await WordsAsync(c, home);
-        await TitlesAsync(c, home);
-        await IconsAsync(c, home);
-        await LoginAsync(c); // 로그아웃하므로 마지막에
+        foreach (var (name, check) in new (string, Func<CheckContext, Page?, Task>)[]
+                 {
+                     ("footers", FootersAsync), ("keys", FooterKeysAsync), ("margins", MarginsAsync), ("near", NearTextAsync), ("results", ResultColorsAsync),
+                     ("network", NetworkAsync), ("node", NodeOptionsAsync), ("datacenter", DatacenterOptionsAsync), ("words", WordsAsync),
+                     ("titles", TitlesAsync), ("icons", IconsAsync), ("login", (context, _) => LoginAsync(context)) // 로그아웃하므로 마지막에
+                 })
+            if (only is null || only.Contains(name)) await check(c, home);
     }
 
     // ---------------------------------------------------------------- 결과 글의 색

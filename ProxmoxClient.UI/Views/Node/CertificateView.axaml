@@ -5,8 +5,8 @@
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.Node.CertificateView">
-    <ScrollViewer>
-        <StackPanel Margin="16" Spacing="12" MaxWidth="900">
+    <ScrollViewer x:Name="Scroll">
+        <StackPanel x:Name="Body" Spacing="12">
             <Border Classes="card">
                 <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="Auto,*">

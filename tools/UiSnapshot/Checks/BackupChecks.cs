@@ -712,12 +712,12 @@ public static class BackupChecks
         c.Fake("guest_task_fail=qmcreate");
         await StartVmAsync(c, 132);
         c.WaitFor(() => Shows(c, "unexpected status"), 15000);
-        c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("AppSettingsWindow_13") && b.IsEffectivelyEnabled));
+        c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("Wizard_Finish") && b.IsEffectivelyEnabled));
         c.Shot("leave-failed");
         c.Check("만들기 실패", "까닭은 한 번만 보이고 다시 만들 수 있음", "",
             TextBlocks(c).Count(t => t.Text?.Contains("unexpected status") == true) == 1 && Visible<Button>(c).Any(b => LabelOf(b) == L.T("Wizard_Finish") && b.IsEffectivelyEnabled));
         c.Fake("guest_task_fail=none");
-        Click(c, "AppSettingsWindow_13");
+        CancelPage(c);
         Confirm(c);
         c.Pump(600);
         foreach (var notice in AppServices.Dialogs.Notices.ToList()) notice.Close();

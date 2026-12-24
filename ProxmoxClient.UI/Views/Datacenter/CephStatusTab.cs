@@ -54,7 +54,7 @@ public sealed class CephStatusTab : UserControl
         {
             Content = new StackPanel
             {
-                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Classes = { "body" }, Margin = PageMargin.All, Spacing = 12,
                 Children =
                 {
                     new TextBlock { Text = L.T(spec.HintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },

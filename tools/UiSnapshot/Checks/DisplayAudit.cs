@@ -20,8 +20,8 @@ public static class DisplayAudit
 {
     private const double WideButton = 240;
 
-    /// <summary>휴대폰은 본문 폭까지 채운다.</summary>
-    private static double WideInput => PlatformInfo.IsDesktop ? 520 * TextScale.Current : 720;
+    /// <summary>PC 는 칸이 하나인 화면의 폭(배치가 1px 올림한다), 휴대폰은 본문 폭까지 채운다.</summary>
+    private static double WideInput => PlatformInfo.IsDesktop ? 520 * TextScale.Current + 1 : 720;
 
     public static IEnumerable<string> All(Window window) =>
         [.. TooWide(window).Select(x => $"넓음 | {x}"), .. TooSmall(window).Select(x => $"작은 글자 | {x}"), .. LowContrast(window).Select(x => $"대비 | {x}")];

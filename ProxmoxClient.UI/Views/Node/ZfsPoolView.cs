@@ -35,7 +35,7 @@ public sealed class ZfsPoolView : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Margin = PageMargin.All, Spacing = 12,
                 Children = { _loading, _error, _state, _devices }
             }
         };

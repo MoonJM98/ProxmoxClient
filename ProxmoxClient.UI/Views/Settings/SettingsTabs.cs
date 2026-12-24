@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Settings;
 
@@ -15,11 +16,12 @@ namespace ProxmoxClient.UI.Views.Settings;
 internal sealed class SettingsTabs : DockPanel
 {
     private readonly ListBox _bar = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
-    private readonly Grid _body = new() { Classes = { "body" } };
+    private readonly Grid _body = new();
 
     /// <param name="tabs">탭 이름 키와 내용.</param>
     /// <param name="vertical">true: 왼쪽 세로 목록(170px, 데스크톱 앱 설정) · false: 위쪽 밑줄 탭.</param>
-    public SettingsTabs(IReadOnlyList<(string LabelKey, Control Panel)> tabs, bool vertical)
+    /// <param name="footer">내용 아래에 늘 보일 것.</param>
+    public SettingsTabs(IReadOnlyList<(string LabelKey, Control Panel)> tabs, bool vertical, Control footer)
     {
         if (vertical)
         {
@@ -34,7 +36,7 @@ internal sealed class SettingsTabs : DockPanel
         else
         {
             _bar.Classes.AddRange(["SubTabs", "body"]);
-            _bar.Margin = new Thickness(20, 12, 20, 0);
+            _bar.Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 0);
             _bar.ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel());
             _bar.BorderBrush = BrushOf("BrushBorder");
             _bar.BorderThickness = new Thickness(0, 0, 0, 1);
@@ -51,9 +53,9 @@ internal sealed class SettingsTabs : DockPanel
             _body.Children.Add(panel);
         }
 
-        // 내용 칸: 세로 배치면 남은 자리, 가로 배치면 아래 전부
-        var content = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        Children.Add(content);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        Children.Add(footer);
+        Children.Add(_body);
 
         _bar.SelectionChanged += (_, _) => Show(Math.Max(0, _bar.SelectedIndex));
         _bar.SelectedIndex = 0;
@@ -66,6 +68,15 @@ internal sealed class SettingsTabs : DockPanel
     {
         get => Math.Max(0, _bar.SelectedIndex);
         set => _bar.SelectedIndex = value;
+    }
+
+    /// <summary>입력 칸을 쌓은 탭 — 스크롤한다(안에 탭이나 단추 줄이 있는 것은 스스로 한다).</summary>
+    public static Control Form(StackPanel fields)
+    {
+        fields.Classes.Add("body");
+        fields.Margin = PageMargin.All;
+        fields.Spacing = 10;
+        return new ScrollViewer { Content = new LeftColumn(fields) };
     }
 
     private void Show(int index)

@@ -47,8 +47,8 @@ public sealed class BackupTab : UserControl
     private readonly StackPanel _rowProtected;
     private readonly StackPanel _rowPrune;
     private readonly StackPanel _rowNotes;
-    private readonly Button _start;
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _start = new() { Content = Loc.T("BackupWindow_12") };
+    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, Text = Loc.T("BackupWindow_11") };
     private List<PveStorage> _storages = [];
     private RetentionRules _rules = RetentionRules.Parse(null);
     private int _unprotected;
@@ -103,14 +103,18 @@ public sealed class BackupTab : UserControl
         _rowNotes = GuestFormRow.Create("DcBackup_NotesTemplate", _notes, "BackupTab_NotesHint");
         ShowCompression();
 
-        _start = ActionBar.IconButton(Loc.T("BackupWindow_12"), "IconArchive", this);
-        _start.Classes.Add("accent");
         _start.Click += async (_, _) => await BackupAsync();
+        Button? cancel = null;
+        if (close is not null)
+        {
+            cancel = new Button { Content = Loc.T("Common_Cancel") };
+            cancel.Click += (_, _) => close();
+        }
 
         var form = new StackPanel
         {
             Classes = { "body" },
-            Margin = new Thickness(16), Spacing = 12,
+            Margin = PageMargin.All, Spacing = 12,
             Children =
             {
                 GuestFormRow.Create("BackupWindow_03", _storage, "BackupWindow_04"),
@@ -125,39 +129,14 @@ public sealed class BackupTab : UserControl
                 _rowNotes
             }
         };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _start } };
-        if (close is not null && PlatformInfo.IsDesktop)
+        var footer = new DialogFooter { Primary = _start, Cancel = cancel, Status = _status, FormWidth = LeftColumn.Narrow };
+        Grid.SetRow(footer, 1);
+        // 화면 순서 = Tab 순서
+        Content = new Grid
         {
-            var cancel = new Button { Content = Loc.T("Common_Cancel"), MinWidth = 88 };
-            cancel.Click += (_, _) => close();
-            buttons.Children.Insert(0, cancel);
-            buttons.HorizontalAlignment = HorizontalAlignment.Right;
-            cancel.MinHeight = _start.MinHeight = 40; // 다른 입력 창의 단추와 같게
-        }
-
-        _status.Bind(IsVisibleProperty, _status.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
-
-        var bottom = new Border
-        {
-            Classes = { "DialogFooter" }, Padding = new Thickness(16, 10),
-            Child = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = Loc.T("BackupWindow_11"), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },
-                    buttons,
-                    _status
-                }
-            }
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Children = { new ScrollViewer { Content = new LeftColumn(form, LeftColumn.Narrow) }, footer }
         };
-        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        var scroll = new ScrollViewer { Content = new LeftColumn(form, 540) };
-        Grid.SetRow(scroll, 0);
-        Grid.SetRow(bottom, 1);
-        grid.Children.Add(scroll);
-        grid.Children.Add(bottom);
-        Content = grid;
 
         AttachedToVisualTree += async (_, _) =>
         {
@@ -333,14 +312,14 @@ public sealed class BackupTab : UserControl
                 return;
             }
 
-            _status.Show(Loc.T("Guest2_BackupRunning"));
+            _status.Show($"{Loc.T("Guest2_BackupRunning")} {Loc.T("BackupWindow_11")}");
             var task = await AppUi.Current.WaitTaskAsync(_api, upid);
             _status.Show(task.IsOk ? Loc.T("Guest2_BackupDone") : Loc.T("Guest2_BackupFailed", task.Status), StatusNames.TaskLevel(task.Status));
             await ReadRetentionAsync(); // 백업이 늘어 한도에 찼을 수 있다
         }
         catch (WriteCancelledException)
         {
-            _status.Show(string.Empty);
+            _status.Show(Loc.T("BackupWindow_11"));
         }
         catch (Exception ex)
         {

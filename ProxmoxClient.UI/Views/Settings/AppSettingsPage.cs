@@ -43,9 +43,8 @@ public sealed class AppSettingsPage : UserControl
     private readonly AppSettingsStore _store = new();
     private readonly Func<Task>? _saved;
     private readonly SettingsTabs _tabs;
-    private readonly Button _save;
-    private readonly Button _close;
-    private readonly Border _footer;
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12") };
+    private readonly DialogFooter _footer;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private AppSettings _current;
     private int _textPercent = TextScale.UserPercent; // 저장된 글자 크기 — 저장하지 않고 나가면 이 크기로 돌아간다
@@ -68,45 +67,24 @@ public sealed class AppSettingsPage : UserControl
         _current = current.Normalize();
         _saved = saved;
 
-        var general = BuildGeneral();
-        var sftp = BuildSftp();
-        _tabs = new SettingsTabs(
-        [
-            ("Settings_General", general),
-            ("MainWindow_09", _consoleHost),
-            ("Settings_Sftp", sftp)
-        ], vertical: PlatformInfo.IsDesktop);
-        _tabs.Changed += OnTabChanged;
-
-        _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
-        _save.Classes.Add("DialogPrimaryButton");
-        _save.IsDefault = true;
         _save.Click += async (_, _) => await SaveAsync();
+        var close = new Button { Content = Loc.T("AppSettingsWindow_13") };
+        close.Click += (_, _) => Leave();
+        _footer = new DialogFooter { Primary = _save, Cancel = close, Status = _status };
 
-        _close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
-        _close.Classes.Add("DialogButton");
-        _close.IsCancel = true;
-        _close.Click += (_, _) => Leave();
-
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        DockPanel.SetDock(buttons, Dock.Right);
-        buttons.Children.Add(_save);
-        buttons.Children.Add(_close);
-
-        _footer = new Border
-        {
-            Classes = { "DialogFooter" },
-            Child = new DockPanel { Children = { buttons, _status } }
-        };
-        DockPanel.SetDock(_footer, Dock.Bottom);
-
-        Content = new DockPanel { Children = { _footer, _tabs } };
+        Content = _tabs = new SettingsTabs(
+        [
+            ("Settings_General", BuildGeneral()),
+            ("MainWindow_09", _consoleHost),
+            ("Settings_Sftp", BuildSftp())
+        ], vertical: PlatformInfo.IsDesktop, _footer);
+        _tabs.Changed += OnTabChanged;
         Navigator.OnClosed(this, () => TextScale.UserPercent = _textPercent);
     }
 
     private Control BuildGeneral()
     {
-        var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 10), Spacing = 10 };
+        var panel = new StackPanel();
         panel.Children.Add(Section("MainWindow_03"));
 
         _interval = HardwareInput.Numeric(false, PlatformInfo.IsDesktop ? 140 : 0);
@@ -121,16 +99,16 @@ public sealed class AppSettingsPage : UserControl
         panel.Children.Add(Section("AppSettingsWindow_04"));
 
         _textSize = TextSizeBox();
-        _textSize.WidthOnPc(200);
+        _textSize.WidthOnPc(220);
         panel.Children.Add(HardwareInput.Form(Loc.T("Disp_TextSize"), _textSize, PlatformInfo.IsTouch ? null
             : Loc.T("Disp_TextSizeHint", PlatformInfo.Shortcut("Ctrl+="), PlatformInfo.Shortcut("Ctrl+-"), PlatformInfo.Shortcut("Ctrl+0"))));
 
         _language = ChoiceBox.Create(LanguageChoices, _current.Language, stretch: !PlatformInfo.IsDesktop);
-        _language.WidthOnPc(200);
+        _language.WidthOnPc(220);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_05"), _language, Loc.T("AppSettingsWindow_06")));
 
         _byteUnit = ChoiceBox.Create(ByteUnitChoices, _current.ByteUnit.ToString(), stretch: !PlatformInfo.IsDesktop);
-        _byteUnit.WidthOnPc(200);
+        _byteUnit.WidthOnPc(220);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_07"), _byteUnit, Loc.T("AppSettingsWindow_08")));
 
         // 화면 보호 — 지원하는 플랫폼(Android)에서만
@@ -157,7 +135,7 @@ public sealed class AppSettingsPage : UserControl
         logButtons.Children.Add(save);
         panel.Children.Add(HardwareInput.Form(Loc.T("Settings_Log"), logButtons, Loc.T("Settings_LogHint")));
 
-        return panel;
+        return SettingsTabs.Form(panel);
     }
 
     /// <summary>글자 크기 — 고르면 바로 그 크기로 보인다.</summary>

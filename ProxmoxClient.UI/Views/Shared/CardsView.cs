@@ -29,7 +29,7 @@ public sealed class CardsView : UserControl
         {
             Content = new StackPanel
             {
-                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Classes = { "body" }, Margin = PageMargin.All, Spacing = 12,
                 Children = { _busy, _error, _cards, _raw }
             }
         };

@@ -539,7 +539,7 @@ public static class GuestChecks
         c.Shot("backup-now");
         Click(c, "BackupWindow_12");
         Confirm(c);
-        c.WaitFor(() => HasText(c, "Guest2_BackupRunning"));
+        c.WaitFor(() => Shows(c, L.T("Guest2_BackupRunning")));
         c.Shot("backup-running");
         var running = L.T("Guest2_TaskRunning", TaskTypes.Name("vzdump"));
         c.Check("백업 중", "진행 중 줄과 작업 로그 단추", Text(Requests(c).Single()),
@@ -865,7 +865,7 @@ public static class GuestChecks
         c.Check("고치면", "오류가 바로 사라짐", $"'{Problems(c)}'", Problems(c).Length == 0);
 
         // 입력한 뒤 나가기 — 버릴지 묻는다(취소 단추와 뒤로 가기가 같다)
-        Click(c, "AppSettingsWindow_13");
+        CancelPage(c);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("wizard-discard");
         var asked = AppServices.Dialogs.Current?.Message ?? "";
@@ -914,9 +914,25 @@ public static class GuestChecks
         c.Check("되돌아가 잘못 고친 값", "확인 단계 대신 그 단계를 엶", $"{Step(c)} · {Problems(c)}",
             Step(c) == L.T("Wz_Cpu") && Problems(c) == L.T("GuestSettings_CoresMin"));
         Type(c, Field(c, "HwEd_Cores"), "1");
-        NextTo(c, "Wz_Confirm");
-
         ClearRequests(c);
+        if (c.Desktop)
+        {
+            // 누르고 있는 Enter 는 되풀이해 들어온다
+            for (var i = 0; i < 8; i++)
+            {
+                c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                c.Pump(300);
+            }
+
+            c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            c.Shot("wizard-held-enter");
+            c.Check("Enter 를 누르고 있기", "남은 단계를 지나도 확인 창에서 멈추고 보내지 않음", $"{Step(c)} · {AppServices.Dialogs.Current?.Title} · 보낸 것 {Requests(c).Count}",
+                Step(c) == L.T("Wz_Confirm") && AppServices.Dialogs.Current is not null && Requests(c).Count == 0);
+            AppServices.Dialogs.HandleBack();
+            c.Pump(500);
+        }
+
+        NextTo(c, "Wz_Confirm");
         Click(c, "Wizard_Finish");
         Confirm(c);
         c.WaitFor(() => c.Nav.CurrentPage?.Header as string == "120 · web-03", 15000);

@@ -64,7 +64,8 @@ public static partial class LookChecks
             active == L.T("Lk_NetPrimary") && lacp == L.T("Lk_NetHash") && sent["bond_mode"] == "802.3ad" && sent["bond_xmit_hash_policy"] == "layer3+4" && !sent.ContainsKey("bond-primary"));
 
         // 있던 본드의 모드를 바꾸면 쓰지 않게 된 값은 지운다
-        SelectRow(c, "bond0");
+        ClickAt(c, TextBlocks(c).Where(t => t.Text == "bond0").MinBy(t => Box(c, t).Left)!); // 이름 칸 — vmbr1 의 포트 칸에도 같은 글이 있다
+        c.Pump(300);
         Click(c, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "NodeNetwork_Slaves") is not null);
         c.Pump(300);

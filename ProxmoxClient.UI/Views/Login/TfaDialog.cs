@@ -26,12 +26,12 @@ public sealed class TfaDialog : UserControl, IDismissible
     private readonly IWebAuthnProvider _webAuthn;
     private CancellationTokenSource? _keyWait;
     private TaskCompletionSource<string?>? _pinWait;
-    private readonly TextBox _code = new() { MinHeight = 40 };
-    private readonly TextBox _pin = new() { MinHeight = 40, PasswordChar = '•', IsVisible = false, MaxLength = 63 };
+    private readonly TextBox _code = new();
+    private readonly TextBox _pin = new() { PasswordChar = '•', IsVisible = false, MaxLength = 63 };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12) };
-    private readonly Button _ok = new() { Content = L.T("Common_Ok"), MinWidth = 88, MinHeight = 40 };
-    private readonly Button _cancel = new() { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
+    private readonly Button _ok = DialogFooter.Fit(new Button { Content = L.T("Common_Ok") });
+    private readonly Button _cancel = DialogFooter.Fit(new Button { Content = L.T("Common_Cancel") });
     private TfaKind _kind;
     private bool _busy;
 
@@ -43,6 +43,7 @@ public sealed class TfaDialog : UserControl, IDismissible
         var kinds = challenge.AvailableKinds(webAuthn.IsAvailable);
         _kind = last is { } used && kinds.Contains(used) ? used : kinds[0];
 
+        if (!PlatformInfo.IsTouch) _code.MinHeight = _pin.MinHeight = 40; // 단추와 같게 — 손가락 화면은 테마의 높이
         TextInputOptions.SetAutoCapitalization(_code, false);
         TextInputOptions.SetShowSuggestions(_code, false);
         _code.KeyDown += (_, e) =>

@@ -12,6 +12,9 @@ public partial class CertificateView : UserControl
     public CertificateView()
     {
         InitializeComponent();
+        Body.Margin = PageMargin.All;
+        Scroll.Content = null;
+        Scroll.Content = new LeftColumn(Body, 900); // 넓은 창에서도 [복사]가 글에서 멀어지지 않게
         Fingerprint.FontFamily = Pem.FontFamily = AppFonts.MonoText;
         CopyFingerprint.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Fingerprint.Text!);
         CopyPem.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Pem.Text!);
