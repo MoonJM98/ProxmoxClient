@@ -65,12 +65,12 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         _super = Toggle("Win", SoftKeys.XtSuperL, KeySyms.SuperL);
         _mode = KeyButton(ModeLabel(), (_, _) => ToggleMode(), L.T("Con_InputModeTip"));
         _viewMode = inWindow
-            ? ConsoleToolbar.Button(string.Empty, "IconMonitor", tip: L.T("Console_ViewModeTip"))
+            ? ConsoleToolbar.Button(string.Empty, "IconMonitor", tip: L.T("Rem_ViewModeTip"))
             : KeyButton(string.Empty, tip: L.T("Console_ViewModeTip"));
         if (inWindow) _viewMode.Scaled(b => b.MinWidth = TextScale.Of(118)); // 배율이 바뀔 때마다 옆 단추가 움직이지 않게
         _viewMode.Click += (_, _) => NextViewMode();
         UpdateViewModeLabel();
-        _surface.Viewport.Changed += UpdateViewModeLabel; // 손가락으로 확대하면 배율 표시
+        _surface.Viewport.Changed += OnViewportChanged;
         _title = new TextBlock
         {
             Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center,
@@ -95,22 +95,30 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         {
             if (TopLevel.GetTopLevel(e.RootVisual)?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         };
-        _surface.KeySink = (keysym, down) => SendKey(0, keysym, down);
-        _surface.ScanKeySink = SendKey; // 물리 키보드: 키 위치 + keysym
+        _surface.KeySink = SendKey;
         _bellFlash = new Border
         {
             BorderBrush = new SolidColorBrush(Color.Parse("#D0FFD24A")), BorderThickness = new Thickness(6),
             IsHitTestVisible = false, IsVisible = false
         };
-        // 첫 줄은 창의 도구 막대(화면을 밀어 내린다), 나머지는 모두 화면 위에 겹친다
+        // 첫 줄은 창의 도구 막대(화면을 밀어 내린다), 나머지는 모두 화면 위에 겹친다. 띠는 아래쪽 막대 위에 놓인다
         var screen = new Grid { Children = { _surface, _bellFlash, new StatusCard(), _input, _dropHint } };
         AcceptDrops(screen);
-        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { _note } };
-        if (_bar is not null) bottom.Children.Add(_bar);
+        _note.VerticalAlignment = VerticalAlignment.Bottom;
         if (inWindow) _note.HorizontalAlignment = HorizontalAlignment.Right; // 원격 화면의 아래쪽 글(셸의 입력 줄)을 덜 가린다
-        foreach (var control in new Control[] { screen, bottom, _bubble }) Grid.SetRow(control, 1);
+        foreach (var control in new Control[] { screen, _bubble, _note }) Grid.SetRow(control, 1);
+        foreach (var control in new Control[] { screen, _bubble }) Grid.SetRowSpan(control, 2);
         Grid.SetRow(_top, inWindow ? 0 : 1);
-        Content = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { screen, _top, bottom, _bubble } };
+        var layers = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Children = { screen, _top } };
+        if (_bar is not null)
+        {
+            Grid.SetRow(_bar, 2);
+            layers.Children.Add(_bar);
+            foreach (var control in new Control[] { _surface, _top, _bar }) control.SizeChanged += (_, _) => UpdateCovered();
+        }
+
+        layers.Children.AddRange([_bubble, _note]); // 띠의 [그만]이 버블에 덮이지 않게 맨 위에
+        Content = layers;
         Background = Brushes.Black;
         DataContextChanged += (_, _) => AttachViewModel(DataContext as ConsoleViewModel);
         // 앱이 배경으로 가거나 화면을 떠나면 눌린 키를 모두 뗀다(게스트에 Alt 등이 눌린 채 남지 않게)
@@ -162,6 +170,16 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         _surface.InvalidateVisual();
     }
 
+    private ViewMode _lastMode;
+
+    private void OnViewportChanged()
+    {
+        UpdateViewModeLabel(); // 손가락으로 확대하면 배율 표시
+        var mode = _surface.Viewport.Mode;
+        if (mode == ViewMode.Fit && _lastMode != ViewMode.Fit) ScheduleRdpResize(); // 채우기·1:1 인 동안 바뀐 화면 크기를 이제 맞춘다
+        _lastMode = mode;
+    }
+
     private void UpdateViewModeLabel()
     {
         var mode = _surface.Viewport.Mode switch
@@ -178,8 +196,20 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     public void SetMenuOpen(bool open)
     {
         _top.IsVisible = open;
-        if (_bar is not null) _bar.IsVisible = open;
+        if (_bar is not null)
+        {
+            _bar.IsVisible = open;
+            UpdateCovered();
+        }
+
         _bubble.SetIcon(open ? "IconX" : "IconMore");
+    }
+
+    /// <summary>위·아래 막대가 가린 높이를 화면 배치에 알린다. 화면 키보드로 글을 넣는 동안은 누른 자리가 가려지지 않게 한다.</summary>
+    private void UpdateCovered()
+    {
+        _surface.Viewport.Covered = IsMenuOpen ? new Thickness(0, _top.Bounds.Height, 0, _bar!.Bounds.Height) : default;
+        if (IsSoftKeyboardActive()) _surface.Viewport.EnsureVisible(_surface.Gestures.Cursor);
     }
 
     /// <summary>버블 메뉴가 열려 있다.</summary>

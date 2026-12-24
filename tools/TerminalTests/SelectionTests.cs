@@ -44,6 +44,55 @@ public static class SelectionTests
         c.Equal((t.AbsoluteRow(1, 0), t.AbsoluteRow(2, 0)), (line.Start.Row, line.End.Row), "두 행에 걸친다");
     }
 
+    /// <summary>이어지던 줄이 바뀌면(vim 의 :set nowrap·줄 지우기) 더는 앞줄에 붙지 않는다.</summary>
+    public static void Unwrapped(Checker c)
+    {
+        string All(TerminalBuffer t) => t.GetText([t.Everything()]);
+        TerminalBuffer Wrapped()
+        {
+            var t = Checker.Term(10, 5);
+            Checker.Feed(t, "0123456789abc\r\n뒤");
+            return t;
+        }
+
+        var t = Wrapped();
+        c.Equal("0123456789abc\n뒤", All(t), "처음");
+        Checker.Feed(t, "\x1b[H9876543210\x1b[2;1Hxyz");
+        c.Equal("9876543210\nxyz\n뒤", All(t), "줄을 꽉 채워 덮어쓰기");
+        Checker.Feed(t, "\x1b[Habcdefghijk");
+        c.Equal("abcdefghijkyz\n뒤", All(t), "다시 넘치게 쓰면 이어진다");
+        t = Wrapped();
+        Checker.Feed(t, "\x1b[1;10H\x1b[X");
+        c.Equal("012345678\nabc\n뒤", All(t), "마지막 칸 지우기");
+        t = Wrapped();
+        Checker.Feed(t, "\x1b[2;1H\x1b[Lnew");
+        c.Equal("0123456789\nnew\nabc\n뒤", All(t), "사이에 줄 끼우기");
+        t = Wrapped();
+        Checker.Feed(t, "\x1b[2;1H\x1b[M");
+        c.Equal("0123456789\n뒤", All(t), "이어진 줄 지우기");
+        t = Checker.Term(10, 3);
+        Checker.Feed(t, "0123456789abc\r\n1\r\n2\x1b[H\x1b[2J$ ls");
+        c.Equal("0123456789\n$ ls", All(t), "앞부분이 지난 출력으로 넘어간 뒤 Ctrl+L");
+
+        // vim — 줄을 넘기면 넘어간 첫 칸을 한 번 더 쓰고, 화면에서 바뀌지 않은 앞줄은 다시 쓰지 않는다
+        t = Checker.Term(10, 5);
+        Checker.Feed(t, "\x1b[?1049h\x1b[H01234567899\x1b[2;1Habc");
+        c.Equal("0123456789abc", All(t), "vim 의 접힌 줄");
+        Checker.Feed(t, "\x1b[5;1H:nowrap\r\x1b[2;1HABC");
+        c.Equal("0123456789\nABC\n\n\n:nowrap", All(t), "vim 에서 접기를 끈 뒤");
+    }
+
+    /// <summary>vim·less 를 열었을 때 그 첫 줄은 지난 출력의 접힌 줄에 이어진 것이 아니다.</summary>
+    public static void AlternateTop(Checker c)
+    {
+        var t = Checker.Term(10, 3);
+        Checker.Feed(t, "0123456789abc\r\n1\r\n2\x1b[?1049h\x1b[Hvim");
+        c.Equal("vim", Word(t, 0, 1), "단어");
+        c.Equal("vim", t.GetText([t.LineAt(t.AbsoluteRow(0, 0))]), "줄");
+        Checker.Feed(t, "\x1b[?1049l");
+        c.Equal("0123456789abc", Word(t, 0, 1), "닫으면 다시 이어진다");
+    }
+
     /// <summary>넓은 글자가 줄 끝에 들어가지 않으면 한 칸을 비우고 다음 줄로 간다 — 그 칸은 글이 아니다.</summary>
     public static void WideWrap(Checker c)
     {
@@ -72,5 +121,8 @@ public static class SelectionTests
         c.Equal("1\n2\n3\n4\n5", t.GetText([t.Everything()]), "지난 출력부터 글이 있는 마지막 줄까지");
         Checker.Feed(t, "\x1b[?1049h\x1b[Hvim");
         c.Equal("vim", t.GetText([t.Everything()]), "대체 화면은 보이는 것만");
+        c.Equal("1\n2\n3\n4\n5\nvim", t.GetAllText(), "전체 복사·저장에는 그 뒤에 가려진 화면도");
+        Checker.Feed(t, "\x1b[?1049l");
+        c.Equal("1\n2\n3\n4\n5", t.GetAllText(), "닫으면 지난 출력부터 그대로");
     }
 }

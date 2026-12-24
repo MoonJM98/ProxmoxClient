@@ -109,4 +109,7 @@
   <data name="Rem_GuideTapDragDo" xml:space="preserve">
     <value>왼쪽 단추로 끌기 — 글 고르기·창 옮기기</value>
   </data>
+  <data name="Rem_ViewModeTip" xml:space="preserve">
+    <value>화면 모드 — 맞춤(전체) · 채우기(빈 곳 없이) · 원본(1:1). Ctrl+휠로 확대·축소하고, 확대한 뒤에는 마우스를 가장자리로 가져가면 화면이 옮겨집니다.</value>
+  </data>
 </root>

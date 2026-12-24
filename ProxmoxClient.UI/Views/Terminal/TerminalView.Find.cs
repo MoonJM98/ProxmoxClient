@@ -17,7 +17,8 @@ public sealed partial class TerminalView
     /// <returns>고른 곳이 위에서 몇 번째인지(없으면 0)와 모두 몇 곳인지.</returns>
     public (int Index, int Count) Find(string text)
     {
-        _find = text.Normalize(); // 자모를 풀어 쓴 글(macOS 에서 복사한 파일 이름)도 같게
+        // 자모를 풀어 쓴 글(macOS 에서 복사한 파일 이름)도 같게. 반쪽 이모지(Windows 는 나눠 보낸다)나 글자가 아닌 코드는 예외가 난다
+        _find = string.Concat(text.EnumerateRunes()).Replace('\uFFFE', '\uFFFD').Normalize();
         _found = null;
         return FindNext(true);
     }

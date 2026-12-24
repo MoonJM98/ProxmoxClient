@@ -68,11 +68,6 @@ public struct TerminalCell
 
     /// <summary>밑줄 색 칸 번호(0 = 글자색).</summary>
     public readonly int UnderlineColorSlot => (int)((uint)Flags >> 24);
-
-    public readonly bool SameStyle(in TerminalCell other)
-    {
-        return Flags == other.Flags && Foreground == other.Foreground && Background == other.Background;
-    }
 }
 
 /// <summary>색 부호: 0 = 기본색, 0x01_0000xx = 팔레트 xx, 0x02_rrggbb = 24비트.</summary>

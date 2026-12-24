@@ -141,9 +141,9 @@ public sealed partial class TerminalView
             var notchesX = (int)Math.Truncate(_wheelX);
             _wheelY -= notchesY;
             _wheelX -= notchesX;
-            var pos = e.GetPosition(this);
-            for (var i = 0; i < Math.Abs(notchesY); i++) ReportMouse(notchesY > 0 ? 64 : 65, pos, false, e.KeyModifiers);
-            for (var i = 0; i < Math.Abs(notchesX); i++) ReportMouse(notchesX > 0 ? 66 : 67, pos, false, e.KeyModifiers);
+            var cell = ScreenCellAt(e.GetPosition(this));
+            for (var i = 0; i < Math.Abs(notchesY); i++) ReportMouse(notchesY > 0 ? 64 : 65, cell, false, e.KeyModifiers);
+            for (var i = 0; i < Math.Abs(notchesX); i++) ReportMouse(notchesX > 0 ? 66 : 67, cell, false, e.KeyModifiers);
             return;
         }
 
@@ -185,7 +185,7 @@ public sealed partial class TerminalView
 
         // 프로그램이 마우스를 받는다(Claude Code 전체 화면·htop·mc) — 휠로 보내 그 프로그램이 스크롤하게
         if (ProgramHasMouse(KeyModifiers.None))
-            for (var i = 0; i < Math.Abs(lines); i++) ReportMouse(lines > 0 ? 64 : 65, pos, false, KeyModifiers.None);
+            for (var i = 0; i < Math.Abs(lines); i++) ReportMouse(lines > 0 ? 64 : 65, ScreenCellAt(pos), false, KeyModifiers.None);
         else if (Buffer.IsAlternateScreen) SendScrollArrows(lines);
         else ScrollBy(lines);
     }

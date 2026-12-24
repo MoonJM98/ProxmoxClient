@@ -36,6 +36,7 @@ public sealed partial class TerminalView
     private CellRange _to;
 
     private bool _selecting; // 마우스로 고르는 중
+    private bool _following; // 누르기 전에 맨 아래를 보고 있었다
     private Point _dragPos;
     private bool _edgeScrolling;
 
@@ -75,16 +76,13 @@ public sealed partial class TerminalView
     }
 
     /// <summary>지난 출력까지 모두.</summary>
-    public string GetAllText()
-    {
-        lock (Buffer.Gate)
-            return Buffer.GetText(Buffer.DroppedLines, 0, Buffer.AbsoluteRow(Buffer.Rows - 1, 0), Buffer.Columns - 1).TrimEnd('\n');
-    }
+    public string GetAllText() => Buffer.GetAllText();
 
     /// <summary>고른 글을 복사한다. 고른 것이 없거나 클립보드를 쓸 수 없으면(이미 알렸다) false.</summary>
     public async Task<bool> CopyAsync()
     {
         var text = GetSelectedText();
+        if (text.Length == 0) ClearSelection(); // 빈칸뿐이거나 지난 출력에서 버려졌다
         if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
         if (!await ClipboardHelper.UseAsync(() => clipboard.SetTextAsync(text))) return false;
 
@@ -106,14 +104,15 @@ public sealed partial class TerminalView
     /// <summary>가운데 단추 — 고른 글을, 없으면 클립보드를 붙여넣는다. 이어서 또 누를 수 있게 고른 것은 남긴다.</summary>
     private async Task PasteSelectionAsync()
     {
-        if (!HasSelection)
+        var text = GetSelectedText();
+        if (text.Length == 0)
         {
             await PasteOrTellAsync();
             return;
         }
 
         var (from, to) = (_from, _to);
-        await PasteAsync(GetSelectedText());
+        await PasteAsync(text);
         (_from, _to) = (from, to);
         HasSelection = true;
         Refresh();
@@ -146,6 +145,7 @@ public sealed partial class TerminalView
     private void StartSelection(Point pos, int clicks, bool extend, bool block)
     {
         _selecting = true;
+        _following = ScrollOffset == 0;
         _touchHandles = false;
         _menuAt = null;
         _dragPos = pos;

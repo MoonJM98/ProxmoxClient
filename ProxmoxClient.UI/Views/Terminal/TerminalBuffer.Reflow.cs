@@ -3,7 +3,7 @@ namespace ProxmoxClient.UI.Views.Terminal;
 /// <summary>
 ///     창 크기가 바뀔 때 주 화면·스크롤백 다시 접기(Windows Terminal 과 비슷하다).
 ///     <para>
-///         자동 줄바꿈(<see cref="Line.Wrapped" />)으로 이어진 줄을 한 줄(논리 줄)로 보고 새 열 수로 다시 자른다. 늘 논리 줄에서
+///         자동 줄바꿈으로 이어진 줄(<see cref="Line.ContinuesTo" />)을 한 줄(논리 줄)로 보고 새 열 수로 다시 자른다. 늘 논리 줄에서
 ///         다시 접으므로 좁혔다 넓혀도(전화기 회전·창 끌기·키보드 애니메이션) 줄 끝이 사라지지 않는다.
 ///     </para>
 /// </summary>
@@ -65,7 +65,7 @@ public sealed partial class TerminalBuffer
             for (var a = 0; a < total;)
             {
                 var b = a;
-                while (b < total - 1 && Old(b).Wrapped) b++;
+                while (b < total - 1 && Old(b).ContinuesTo(Old(b + 1))) b++;
                 if (b - a + 1 > lenBuffer.Length) lenBuffer = new int[Math.Max(b - a + 1, lenBuffer.Length * 2)];
                 ReflowRun(a, b, Old, lenBuffer, marks, columns, lines);
                 a = b + 1;
@@ -83,7 +83,7 @@ public sealed partial class TerminalBuffer
             // 커서 아래 빈 줄부터 버리고, 그래도 많으면 위 줄을 스크롤백으로
             for (var i = lines.Count - 1; i > cursor && i > top && height > rows; i--)
             {
-                if (!lines[i].IsBlank || lines[i - 1].Wrapped) break;
+                if (!lines[i].IsBlank || lines[i - 1].ContinuesTo(lines[i])) break;
 
                 lines.RemoveAt(i);
                 height--;
@@ -180,7 +180,7 @@ public sealed partial class TerminalBuffer
         {
             var line = old(a);
             line.Resize(columns);
-            line.Wrapped = false;
+            line.Wrapped = line.Continued = false;
             for (var m = 0; m < marks.Length; m++)
                 if (marks[m].Used && marks[m].Line == a)
                 {
@@ -198,7 +198,7 @@ public sealed partial class TerminalBuffer
         var pos = 0; // 논리 칸 위치
         do
         {
-            var piece = new Line(columns, TerminalColor.Default);
+            var piece = new Line(columns, TerminalColor.Default) { Continued = pos > 0 };
             var take = Math.Min(columns, length - pos);
             var filled = 0;
             while (filled < take && left > 0)

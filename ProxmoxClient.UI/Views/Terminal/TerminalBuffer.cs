@@ -62,6 +62,7 @@ public sealed partial class TerminalBuffer
     private readonly bool[] _g = new bool[4]; // G0~G3 가 DEC 그래픽인가(그리는 데는 SI/SO 로 고른 G0·G1 만 쓴다)
     private int _gl; // 0 = G0, 1 = G1(SO)
     private int _lastRune = ' ';
+    private Line? _lastLine; // 마지막으로 글자를 쓴 줄
     private SavedCursor _savedMain, _savedAlt;
 
     public TerminalBuffer(int columns, int rows, int scrollback = DefaultScrollback)
@@ -129,9 +130,6 @@ public sealed partial class TerminalBuffer
 
     /// <summary>변경할 때마다 늘어난다 — 그리는 쪽이 같은 상태를 다시 그리지 않게.</summary>
     public long Version { get; private set; }
-
-    /// <summary>창 제목(OSC 0·2).</summary>
-    public string? Title { get; private set; }
 
     // ------------------------------------------------------------ 색(OSC 4/10/11/12 로 바뀐다)
 
@@ -508,7 +506,7 @@ public sealed partial class TerminalBuffer
                 break;
             case State.Dcs:
                 if (c == 0x1B) _state = State.DcsEscape;
-                else if (c is 0x07 or 0x18 or 0x1A) _state = State.Ground;
+                else if (c == 0x07) _state = State.Ground;
                 else if (_dcs.Length < 1024) _dcs.Append(char.ConvertFromUtf32(c));
                 break;
             case State.DcsEscape:
@@ -517,7 +515,7 @@ public sealed partial class TerminalBuffer
                 break;
             case State.Ignore:
                 if (c == 0x1B) _state = State.IgnoreEscape;
-                else if (c == 0x07 || c == 0x18 || c == 0x1A) _state = State.Ground;
+                else if (c == 0x07) _state = State.Ground;
                 break;
             case State.IgnoreEscape:
                 if (c == '\\') _state = State.Ground;
@@ -577,7 +575,6 @@ public sealed partial class TerminalBuffer
         if (ColorOsc(code, sep < 0 ? "" : text[(sep + 1)..], bel)) return;
         if (sep <= 0) return;
 
-        if (code is "0" or "2") Title = text[(sep + 1)..];
         if (code == "52") ClipboardOsc(text[(sep + 1)..]);
         if (code == "8") SetLink(text[(sep + 1)..]);
     }
@@ -729,16 +726,18 @@ public sealed partial class TerminalBuffer
 
         foreach (var hex in text[2..].Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
-            string? name = null;
+            string name;
             try
             {
                 name = Encoding.ASCII.GetString(Convert.FromHexString(hex));
             }
             catch (FormatException)
             {
+                _responses.Append("\x1bP0+r\x1b\\"); // 받은 글을 돌려보내면 출력에 숨긴 명령이 셸에서 실행된다
+                continue;
             }
 
-            if (name is null || !Capabilities.TryGetValue(name, out var value))
+            if (!Capabilities.TryGetValue(name, out var value))
                 _responses.Append($"\x1bP0+r{hex}\x1b\\");
             else if (value is null)
                 _responses.Append($"\x1bP1+r{hex}\x1b\\"); // 참·거짓 능력(Tc) — 값 없이
@@ -1001,6 +1000,7 @@ public sealed partial class TerminalBuffer
 
     private void Print(int cp)
     {
+        if (cp == 0xFFFE) cp = 0xFFFD; // 글자가 아닌 코드 — 글로 꺼내 정규화할 때 예외가 난다
         if (_g[_gl] && cp is >= 0x5F and <= 0x7E) cp = DecGraphics[cp - 0x5F];
 
         var width = CharWidth.Of(cp);
@@ -1014,16 +1014,11 @@ public sealed partial class TerminalBuffer
         if (CharWidth.IsRegionalIndicator(cp) && PairRegional(cp)) return;
 
         _lastRune = cp;
-        var screen = Screen;
+        // 대체 화면에서 다른 줄에 쓰다 옮겨 와 처음부터 쓰면 새 줄이다 — vim 은 바뀌지 않은 앞줄을 다시 쓰지 않는다
+        if (_x == 0 && IsAlternateScreen && Screen[_y] != _lastLine) Screen[_y].Continued = false;
         if (_pendingWrap)
         {
-            if (_autoWrap)
-            {
-                screen[_y].Wrapped = true;
-                LineFeed();
-                _x = 0;
-            }
-
+            if (_autoWrap) WrapLine();
             _pendingWrap = false;
         }
 
@@ -1031,10 +1026,8 @@ public sealed partial class TerminalBuffer
         {
             if (_autoWrap && Columns > 1)
             {
-                ClearCell(screen[_y], Columns - 1);
-                screen[_y].Wrapped = true;
-                LineFeed();
-                _x = 0;
+                ClearCell(Screen[_y], Columns - 1);
+                WrapLine();
             }
             else
             {
@@ -1042,7 +1035,7 @@ public sealed partial class TerminalBuffer
             }
         }
 
-        var row = Screen[_y];
+        var row = _lastLine = Screen[_y];
         if (_insertMode) ShiftRight(row, _x, width);
 
         ClearCell(row, _x);
@@ -1060,6 +1053,15 @@ public sealed partial class TerminalBuffer
             _x = Columns - 1;
             _pendingWrap = true;
         }
+    }
+
+    /// <summary>줄 끝을 넘었다 — 다음 줄에 이어 쓴다.</summary>
+    private void WrapLine()
+    {
+        Screen[_y].Wrapped = true;
+        LineFeed();
+        Screen[_y].Continued = true;
+        _x = 0;
     }
 
     /// <summary>붙을 칸 — 커서 바로 앞 글자(넓은 글자의 뒤 칸이면 앞 칸). 없으면 -1.</summary>
@@ -1126,6 +1128,7 @@ public sealed partial class TerminalBuffer
     {
         if (x < 0 || x >= Columns) return;
 
+        if (x == Columns - 1) row.Wrapped = false; // 줄 끝을 새로 쓴다 — 또 넘치면 다시 이어진다
         var cells = row.Cells;
         if (cells[x].Width == 0 && x > 0)
         {
@@ -1294,7 +1297,6 @@ public sealed partial class TerminalBuffer
         var x = Math.Min(_x, Columns - 1);
         var (from, to) = mode switch { 0 => (x, Columns - 1), 1 => (0, x), _ => (0, Columns - 1) };
         for (var i = from; i <= to; i++) ClearCell(row, i);
-        if (mode != 1) row.Wrapped = false;
     }
 
     private void EraseChars(int count)
@@ -1777,6 +1779,35 @@ public sealed partial class TerminalBuffer
 
     private void FullReset()
     {
+        ResetModes();
+        foreach (var line in _main) line.Reset(TerminalColor.Default);
+        _x = _y = 0;
+    }
+
+    /// <summary>새 셸을 열기 전 — 앞 프로그램(vim·tmux)이 켜 둔 것을 모두 끄고, 남은 글 다음 줄에서 시작한다.</summary>
+    public void StartOver()
+    {
+        lock (Gate)
+        {
+            _state = State.Ground; // 제어열이 중간에 끊겼을 수 있다
+            ResetModes();
+            var last = Array.FindLastIndex(_main, line => !line.IsBlank);
+            _x = 0;
+            _y = Math.Max(0, last);
+            if (last >= 0) LineFeed();
+            Version++;
+        }
+    }
+
+    /// <summary>연결이 끊겼다 — 마우스를 받던 프로그램이 없으니 남은 글을 고를 수 있게.</summary>
+    public void ReleaseMouse()
+    {
+        lock (Gate) MouseTracking = MouseTracking.None;
+    }
+
+    /// <summary>프로그램이 바꾼 것을 모두 처음으로(대체 화면·마우스·색 등) — 글은 지우지 않는다.</summary>
+    private void ResetModes()
+    {
         SoftReset();
         SynchronizedOutput = false;
         CursorBlink = false;
@@ -1786,16 +1817,12 @@ public sealed partial class TerminalBuffer
         DefaultForeground = TerminalColor.DefaultForegroundRgb;
         DefaultBackground = TerminalColor.DefaultBackgroundRgb;
         CursorColor = null;
-        if (IsAlternateScreen) SwitchScreen(false, false);
-        foreach (var line in _main) line.Reset(TerminalColor.Default);
-        _x = _y = 0;
-        _pendingWrap = false;
+        SwitchScreen(false, false);
         BracketedPaste = false;
         MouseTracking = MouseTracking.None;
         SgrMouse = false;
         FocusReporting = false;
         AlternateScroll = true;
-        ApplicationKeypad = false;
         CursorStyle = 0;
         _newLineMode = false;
         _tabs = NewTabs(Columns);
@@ -1828,7 +1855,7 @@ public sealed partial class TerminalBuffer
         int Gl,
         bool PendingWrap);
 
-    /// <summary>화면 한 줄. <see cref="Wrapped" /> 는 자동 줄바꿈으로 다음 줄에 이어진다는 뜻(복사할 때 붙인다).</summary>
+    /// <summary>화면 한 줄.</summary>
     public sealed class Line
     {
         public Line(int columns, uint background)
@@ -1838,7 +1865,15 @@ public sealed partial class TerminalBuffer
         }
 
         public TerminalCell[] Cells { get; private set; }
+
+        /// <summary>줄 끝을 넘어 다음 줄에 이어 썼다.</summary>
         public bool Wrapped { get; set; }
+
+        /// <summary>앞줄에서 넘어와 이어 썼다.</summary>
+        public bool Continued { get; set; }
+
+        /// <summary>자동 줄바꿈으로 이어진 한 줄인가 — 사이에 다른 줄이 끼거나 한쪽이 지워지면 아니다.</summary>
+        public bool ContinuesTo(Line next) => Wrapped && next.Continued;
 
         public bool IsBlank
         {
@@ -1915,7 +1950,7 @@ public sealed partial class TerminalBuffer
         public Line Reset(uint background)
         {
             Array.Fill(Cells, TerminalCell.Blank(background));
-            Wrapped = false;
+            Wrapped = Continued = false;
             Extra = null;
             return this;
         }

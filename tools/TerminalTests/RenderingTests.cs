@@ -104,8 +104,8 @@ public static class RenderingTests
         c.Equal(TerminalColor.DefaultForegroundRgb, t.DefaultForeground, "OSC 110 은 글자색 되돌림");
         c.Equal(TerminalColor.DefaultBackgroundRgb, t.DefaultBackground, "OSC 111 은 바탕색 되돌림");
         c.Equal(null, t.CursorColor, "OSC 112 는 커서 색 되돌림");
-        Checker.Feed(t, "\x1b]0;제목\x07");
-        c.Equal("제목", t.Title, "제목 OSC 는 그대로");
+        Checker.Feed(t, "\x1b]0;제목\x07뒤");
+        c.Equal("뒤", Checker.Line(t, 0), "창 제목은 글로 찍지 않는다");
     }
 
     public static void ReverseVideo(Checker c)

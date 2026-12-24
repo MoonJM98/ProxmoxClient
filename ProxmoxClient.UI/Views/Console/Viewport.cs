@@ -35,6 +35,20 @@ public sealed class Viewport
     /// <summary>원격 화면 (0,0) 이 놓이는 보기 좌표.</summary>
     public Point Offset { get; private set; }
 
+    /// <summary>보기 위에 겹친 막대가 가린 여백 — 원격 화면은 줄이지 않고, 가린 만큼 더 밀 수 있게 한다.</summary>
+    public Thickness Covered
+    {
+        get;
+        set
+        {
+            field = value;
+            Clamp();
+        }
+    }
+
+    /// <summary>막대에 가려지지 않은 곳.</summary>
+    public Rect Uncovered => new Rect(View).Deflate(Covered);
+
     public event Action? Changed;
 
     /// <summary>화면 픽셀 / 논리 단위(TopLevel.RenderScaling, 폰은 2.625 처럼 소수) — 1:1 은 원격 1픽셀 = 화면 1픽셀.</summary>
@@ -91,6 +105,8 @@ public sealed class Viewport
     /// <summary>보기 좌표 <paramref name="center" /> 를 고정점으로 확대·축소(화면 모드는 직접 확대로 바뀐다).</summary>
     public void ZoomAt(double factor, Point center)
     {
+        if (Zoom < 1 && factor < 1) return; // 맞춤보다 작은 1:1 — 줄이는데 맞춤 크기로 커지지 않게
+
         var anchor = new Point((center.X - Offset.X) / Scale, (center.Y - Offset.Y) / Scale);
         Zoom = Math.Clamp(Zoom * factor, 1, MaxZoom);
         Mode = Zoom <= 1.01 ? ViewMode.Fit : ViewMode.Custom;
@@ -101,7 +117,7 @@ public sealed class Viewport
     public void PanBy(Vector delta)
     {
         Offset += delta;
-        Clamp();
+        Clamp(panned: true);
     }
 
     public void Fit()
@@ -130,7 +146,7 @@ public sealed class Viewport
             // 빈 곳 없이 화면을 꽉 채운다(가로·세로 중 큰 쪽 배율) — 세로 휴대폰의 가로 원격 화면은 높이를 채우고 옆으로 이동
             ViewMode.Fill when Remote.Width > 0 && Remote.Height > 0 =>
                 Math.Clamp(Math.Max(View.Width / Remote.Width, View.Height / Remote.Height) / fit, 1, MaxZoom),
-            ViewMode.Actual => Math.Clamp(1 / (fit * PixelScale), 1, MaxZoom),
+            ViewMode.Actual => Math.Min(1 / (fit * PixelScale), MaxZoom),
             _ => 1
         };
         Mode = mode;
@@ -138,23 +154,45 @@ public sealed class Viewport
         Clamp();
     }
 
-    /// <summary>원격 좌표가 보기 영역 안(가장자리 여유 포함)에 오도록 이동 — 마우스 모드에서 커서를 따라간다.</summary>
+    /// <summary>원격 좌표가 보이는 곳(가장자리 여유 포함)에 오도록 이동 — 마우스 모드에서 커서를 따라간다.</summary>
     public void EnsureVisible(Point remote, double margin = 40)
     {
-        var p = ToView(remote);
-        var dx = p.X < margin ? margin - p.X : p.X > View.Width - margin ? View.Width - margin - p.X : 0;
-        var dy = p.Y < margin ? margin - p.Y : p.Y > View.Height - margin ? View.Height - margin - p.Y : 0;
-        if (dx != 0 || dy != 0) PanBy(new Vector(dx, dy));
+        var at = ToView(remote);
+        var inside = Inside(at, margin);
+        if (inside != at) PanBy(inside - at);
     }
 
-    private void Clamp()
+    /// <summary>보기 좌표를 보이는 곳(가장자리 여유 포함)으로 당긴 자리.</summary>
+    public Point Inside(Point at, double margin)
+    {
+        var open = Uncovered;
+        var (x, y) = (Math.Min(margin, open.Width / 2), Math.Min(margin, open.Height / 2));
+        return new Point(Between(at.X, open.X + x, open.Right - x), Between(at.Y, open.Y + y, open.Bottom - y));
+    }
+
+    /// <summary>가장자리 <paramref name="zone" /> 안이면 그쪽 방향(-1~1, 가까울수록 크다) — 좁은 화면에서는 짧은 변의 1/4 까지만.</summary>
+    public Vector EdgeDirection(Point at, double zone)
+    {
+        var open = Uncovered;
+        zone = Math.Min(zone, Math.Min(open.Width, open.Height) / 4);
+        return zone <= 0 ? default : new Vector(Push(at.X - open.X, open.Width), Push(at.Y - open.Y, open.Height));
+
+        double Push(double pos, double size) =>
+            pos < zone ? -Math.Min(1, (zone - pos) / zone) : pos > size - zone ? Math.Min(1, (pos - (size - zone)) / zone) : 0;
+    }
+
+    private void Clamp(bool panned = false)
     {
         var w = Remote.Width * Scale;
         var h = Remote.Height * Scale;
-        // 원격 화면이 보기보다 작으면 가운데, 크면 빈 곳이 생기지 않게
-        var x = w <= View.Width ? (View.Width - w) / 2 : Math.Clamp(Offset.X, View.Width - w, 0);
-        var y = h <= View.Height ? (View.Height - h) / 2 : Math.Clamp(Offset.Y, View.Height - h, 0);
-        Offset = new Point(x, y);
+        var open = Uncovered;
+        // 원격 화면이 보기보다 작으면 가운데(막대와 겹치면 비켜서), 크면 빈 곳이 생기지 않게. 막대 사이보다 크면 밀 수 있다
+        var centered = h <= (panned ? open.Height : View.Height) + 0.5; // 맞춤의 h 는 반올림으로 보기보다 조금 클 수 있다
+        Offset = new Point(Between(w <= View.Width ? (View.Width - w) / 2 : Offset.X, open.X, open.Right - w),
+            Between(centered ? (View.Height - h) / 2 : Offset.Y, open.Y, open.Bottom - h));
         Changed?.Invoke();
     }
+
+    /// <summary>두 끝 사이로 — 원격 화면이 막대 사이보다 크냐 작으냐에 따라 어느 끝이 앞인지가 바뀐다.</summary>
+    private static double Between(double value, double a, double b) => Math.Max(Math.Min(a, b), Math.Min(value, Math.Max(a, b)));
 }

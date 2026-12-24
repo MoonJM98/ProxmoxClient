@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -441,16 +440,7 @@ internal sealed class TerminalRenderer
     public void DrawCluster(DrawingContext context, int rune, string extra, int width, bool bold, uint fg, byte alpha,
         Point cellOrigin)
     {
-        var text = (rune is 0 ? " " : char.ConvertFromUtf32(rune)) + extra;
-        try
-        {
-            text = text.Normalize(NormalizationForm.FormC);
-        }
-        catch (ArgumentException)
-        {
-            // 짝 없는 서러게이트 등 — 그대로 그린다
-        }
-
+        var text = ((rune is 0 ? " " : char.ConvertFromUtf32(rune)) + extra).Normalize();
         if (text.EnumerateRunes().Count() == 1)
         {
             DrawSingle(context, char.ConvertToUtf32(text, 0), width, bold, Brush(fg, alpha), cellOrigin);
@@ -476,12 +466,6 @@ internal sealed class TerminalRenderer
         var w = formatted.WidthIncludingTrailingWhitespace;
         context.DrawText(formatted,
             new Point(cellOrigin.X + (CellWidth * width - w) / 2, cellOrigin.Y + Baseline - formatted.Baseline));
-    }
-
-    /// <summary>이 글자를 그릴 글꼴이 있다(검사용 — 없으면 네모를 그린다).</summary>
-    public bool CanDraw(int rune)
-    {
-        return BoxDrawing.Handles(rune) || Find(rune, false) is not null;
     }
 
     /// <summary>이 글자를 그리는 글꼴 이름(검사용).</summary>

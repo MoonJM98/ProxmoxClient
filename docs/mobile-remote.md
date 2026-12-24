@@ -29,7 +29,7 @@ RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사�
 | 부분 | 파일 | 역할 |
 |---|---|---|
 | 제스처 해석 | `ProxmoxClient.UI/Views/Console/GestureInterpreter.cs` | 터치 → RFB 마우스 이벤트(화면과 분리된 순수 로직이라 그대로 시험) |
-| 화면 배치 | `Viewport.cs` | 화면 맞춤·확대(최대 5배)·이동, 커서 따라가기 |
+| 화면 배치 | `Viewport.cs` | 화면 맞춤·확대(최대 5배)·이동, 커서 따라가기. 겹친 막대가 가린 만큼은 더 밀 수 있다 |
 | 화면 | `VncSurface.cs` | 프레임버퍼 → GPU 비트맵(바뀐 영역만, 한 프레임에 한 번), 입력 분기(터치 / 마우스 / 키보드) |
 | 물리 키 | `PhysicalKeys.cs` | 키 위치 → XT 스캔코드(WPF 콘솔과 같은 방식, QEMU 확장 키) + keysym |
 | 화면 페이지 | `ConsolePage.cs` · `ConsolePage.Menus.cs`(막대·메뉴) · `ConsolePage.Tools.cs`(화면 저장·조작 안내) | 특수키 막대, 소프트 키보드, 모드 전환 |
@@ -48,6 +48,7 @@ RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사�
   감싸서(게스트 CapsLock 이 켜져 있으면 영문자만 반대로). 한글 완성형·호환 자모는 두벌식 키 순서로 풀어 보낸다(게스트 입력기가
   한글 상태여야 한다 — 막대의 한/영 키, ⋯ 의 오른쪽 Alt). 키로 보낼 수 없는 글자는 알림을 띄우고 클립보드 메뉴를
   쓰게 한다. QEMU 확장 키가 없는 서버에는 keysym 으로 보낸다. 한 번 누른 Ctrl·Alt·Shift·Win 은 다음 한 키에만, 두 번 누른 것은 다시 누를 때까지 적용.
+  키보드를 열면 마지막에 누른 곳이 막대와 키보드에 가리지 않게 화면을 옮긴다.
 - **클립보드**: 클립보드 ▾ 의 붙여넣기(게스트로, 확장 클립보드) · 클립보드 입력(키로 쳐 넣기, 4000자까지) · 복사(게스트에서 — 누를 때 새로 받아
   기기 클립보드에 넣는다).
 - **RDP**: 같은 입력을 RDP 로 보낼 때 특수 키는 스캔코드, 글자는 유니코드 입력으로(한글 포함). 화면 맞춤이면 창 크기에 맞춰 원격

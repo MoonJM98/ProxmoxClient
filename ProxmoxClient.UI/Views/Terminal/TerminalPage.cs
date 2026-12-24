@@ -80,11 +80,8 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _terminal.MenuRequested += ShowMenu;
         _terminal.DragTaken += TellShiftDrag;
         // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
-        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(async () =>
-        {
-            await ClipboardHelper.SetTextAsync(text);
-            AppServices.Dialogs.Toast(L.T("Terminal_RemoteCopied", text.Length));
-        });
+        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(() =>
+            _ = ClipboardHelper.SetTextAsync(text, L.T("Terminal_RemoteCopied", text.Length)));
         _terminal.StickyModifiers = PeekSticky;
         _terminal.ClearStickyModifiers = ClearSticky;
         _terminal.LineSubmitted += command =>
@@ -359,8 +356,10 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             // 새로 연결됨 — 기다리던 크기는 바로 보내고, 다음 첫 크기 변경도 바로
             _ptySizedSinceConnect = false;
             if (_ptyPending) FlushPtySize();
+            if (_vm?.IsConnected == false) _terminal.Buffer.ReleaseMouse();
         }
 
+        if (e.PropertyName == nameof(TerminalViewModel.IsConnecting) && _vm?.IsConnecting == true) _terminal.StartOver();
         if (e.PropertyName is nameof(TerminalViewModel.IsConnected) or nameof(TerminalViewModel.IsConnecting))
             UpdateButtons();
         if (e.PropertyName == nameof(TerminalViewModel.IsConnected) && _vm?.IsConnected == true) _terminal.FocusInput();

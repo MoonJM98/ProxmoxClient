@@ -9,6 +9,7 @@ using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;
 using static UiSnapshot.Checks.Screen;
@@ -31,8 +32,11 @@ public static partial class RemoteChecks
         CheckBar();
         await MouseModeButtonsAsync();
         TouchModeButtons();
+        MultiTouch();
         await TouchClipboardAsync();
         await TouchUploadAsync();
+        KeyboardOverScreen();
+        await BubbleAsync();
     }
 
     private static ToggleButton Toggle(string labelKey) => (ToggleButton)ButtonIn(_page, L.T(labelKey));
@@ -63,17 +67,38 @@ public static partial class RemoteChecks
         _c.Pump(100);
     }
 
-    private static void Swipe(Point from, Vector by)
+    private static void Swipe(Point from, Vector by) => Fingers((from, by));
+
+    /// <summary>손가락마다 <c>By</c> 만큼 움직이고 차례로 뗀다 — 뗄 때마다 그 손가락의 캡처 해제가 따라온다.</summary>
+    private static void Fingers(params (Point From, Vector By)[] fingers)
     {
-        var touch = _window.TouchBegin(from, RawInputModifiers.None);
+        var touches = fingers.Select(f => _window.TouchBegin(f.From, RawInputModifiers.None)).ToList();
         for (var i = 1; i <= 8; i++)
         {
-            _window.TouchMove(touch, from + by * i / 8, RawInputModifiers.None);
+            foreach (var (touch, (from, by)) in touches.Zip(fingers)) _window.TouchMove(touch, from + by * i / 8, RawInputModifiers.None);
             _c.Pump(16);
         }
 
-        _window.TouchEnd(touch, from + by, RawInputModifiers.None);
+        foreach (var (touch, (from, by)) in touches.Zip(fingers)) _window.TouchEnd(touch, from + by, RawInputModifiers.None);
         _c.Pump(100);
+    }
+
+    /// <summary>두 손가락으로 민다.</summary>
+    private static void Pan(Vector by) => Fingers((At(-40, 0), by), (At(40, 0), by));
+
+    /// <summary>두 손가락으로 벌린다.</summary>
+    private static void Pinch(double by) => Fingers((At(-30, 0), new Vector(-by, 0)), (At(30, 0), new Vector(by, 0)));
+
+    /// <summary>위·아래 막대에 가려지지 않은 높이(원격 화면 좌표).</summary>
+    private static (double Top, double Bottom) BetweenBars()
+    {
+        double Edge(string label, bool bottom)
+        {
+            var bar = ButtonIn(_page, label).FindAncestorOfType<Border>()!;
+            return bar.TranslatePoint(new Point(0, bottom ? bar.Bounds.Height : 0), Surface)!.Value.Y;
+        }
+
+        return (Edge(L.T("Console_Back"), true), Edge("Ctrl+Alt+Del", false));
     }
 
     private static void SetMode(TouchInputMode mode)
@@ -164,6 +189,120 @@ public static partial class RemoteChecks
         _c.Pump(500);
         var tapDrag = Pointers();
         _c.Check("탭하고 바로 끌기", "왼쪽 단추로 끌고 손을 떼면 놓는다", tapDrag, Masks(tapDrag) == "0 1 0");
+    }
+
+    /// <summary>두·세 손가락 — 끌기를 고정하거나 단추를 골라 두었어도 그대로 두고 스크롤·확대·이동을 한다.</summary>
+    private static void MultiTouch()
+    {
+        var hold = Toggle("Rem_Hold");
+        var vp = Surface.Viewport;
+        foreach (var mode in new[] { TouchInputMode.Mouse, TouchInputMode.Touch })
+        {
+            SetMode(mode);
+            var name = mode == TouchInputMode.Mouse ? "마우스 모드" : "터치 모드";
+            ServerLog("RFB");
+            Fingers((At(-40, 0), default), (At(40, 0), default));
+            var two = Pointers();
+            Fingers((At(-60, 0), default), (At(0, 0), default), (At(60, 0), default));
+            var three = Pointers();
+            _c.Check($"{name} 두 손가락 탭 · 세 손가락 탭", "오른쪽 클릭 · 가운데 클릭", $"{two} / {three}", Masks(two) == "0 4 0" && Masks(three) == "0 2 0");
+
+            Click(hold);
+            Swipe(At(-60, -40), new Vector(60, 20));
+            Pointers();
+            Pan(new Vector(0, -80)); // 스크롤
+            Pinch(60);
+            Pan(new Vector(-60, 0)); // 확대한 화면 옮기기
+            var held = Pointers();
+            var zoom = vp.Zoom;
+            Tap(At(30, 20));
+            var end = Pointers();
+            _c.Check($"{name} 끌기를 고정한 채 두 손가락으로 스크롤·확대·이동", "누른 채 이어지고, 탭하면 놓는다", $"{held} → {end} · 배율 {zoom:F1} · 단추 {hold.IsChecked}",
+                Masks(held).Contains("17") && !Masks(held).Split(' ').Contains("0") && zoom > 1.5 && Masks(end).EndsWith('0') && hold.IsChecked == false);
+            vp.SetMode(ViewMode.Fit);
+        }
+
+        var right = Toggle("Rem_RightClick");
+        Click(right);
+        Pinch(60);
+        Pointers();
+        Tap(At(10, 10));
+        var click = Pointers();
+        _c.Check("[오른쪽 클릭]을 고르고 벌려서 확대", "고른 것이 남아, 탭한 자리를 오른쪽 클릭", $"{click} · 배율 {vp.Zoom:F1}", Masks(click) == "0 4 0" && right.IsChecked == false);
+        vp.SetMode(ViewMode.Fit);
+
+        SetMode(TouchInputMode.Mouse);
+        Surface.Gestures.ResetCursor(new Point(20, 20));
+        Pinch(100);
+        var cursor = vp.ToView(Surface.Gestures.Cursor);
+        var (top, bottom) = BetweenBars();
+        _c.Check("마우스 모드에서 벌려서 확대", "화면 밖으로 밀려난 커서를 보이는 곳으로", $"커서 {cursor} · 폭 {vp.View.Width:F0} · 막대 사이 {top:F0}~{bottom:F0}",
+            cursor.X >= 0 && cursor.X <= vp.View.Width && cursor.Y >= top && cursor.Y <= bottom);
+        vp.SetMode(ViewMode.Fit);
+    }
+
+    /// <summary>화면 키보드를 연 채 — 막대와 키보드 사이로 원격 화면이 보인다.</summary>
+    private static void KeyboardOverScreen()
+    {
+        var shell = _window.GetVisualDescendants().OfType<AppShell>().Single();
+        var vp = Surface.Viewport;
+        var field = new Point(vp.Remote.Width / 2, vp.Remote.Height - 40); // 게스트 아래쪽의 입력 칸
+        SetMode(TouchInputMode.Touch);
+        foreach (var zoomed in new[] { false, true })
+        {
+            if (zoomed) Pinch(45);
+            vp.EnsureVisible(field);
+            _page.SetMenuOpen(false);
+            _c.Pump(200);
+            Tap(Surface.TranslatePoint(vp.ToView(field), _window)!.Value);
+            _page.SetMenuOpen(true);
+            _c.Pump(200);
+            Click(_page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("Console_Keyboard")));
+            shell.ApplyKeyboardInset(_window.Height * 0.4);
+            _c.Pump(300);
+            Shot(zoomed ? "remote-keyboard-zoomed" : "remote-keyboard");
+            var (top, bottom) = BetweenBars();
+            var (first, last, at) = (vp.ToView(default).Y, vp.ToView(new Point(0, vp.Remote.Height)).Y, vp.ToView(field).Y);
+            _c.Check(zoomed ? "확대한 채 아래쪽 칸을 누르고 키보드를 엶" : "아래쪽 칸을 누르고 키보드를 엶", "누른 칸이 막대 사이에 보인다. 화면이 다 들어가면 모두",
+                $"막대 사이 {top:F0}~{bottom:F0} · 원격 {first:F0}~{last:F0} · 누른 칸 {at:F0}",
+                at > top && at < bottom && (last - first > bottom - top || first >= top && last <= bottom));
+            if (zoomed)
+            {
+                for (var i = 0; i < 6; i++) Pan(new Vector(0, -150));
+                last = vp.ToView(new Point(0, vp.Remote.Height)).Y;
+                _c.Check("키보드를 연 채 두 손가락으로 끝까지 밀기", "게스트의 맨 아래가 막대 위까지 올라온다", $"막대 위 {bottom:F0} · 원격 끝 {last:F0}", last <= bottom + 1);
+            }
+
+            shell.ApplyKeyboardInset(0);
+            _c.Pump(200);
+        }
+
+        vp.SetMode(ViewMode.Fit);
+    }
+
+    /// <summary>떠 있는 단추를 오른쪽 아래에 두고 쓴다.</summary>
+    private static async Task BubbleAsync()
+    {
+        var shell = _window.GetVisualDescendants().OfType<AppShell>().Single();
+        var bubble = _page.GetVisualDescendants().OfType<FloatingBubble>().Single();
+        Point Center() => bubble.TranslatePoint(new Point(FloatingBubble.Size / 2, FloatingBubble.Size / 2), _window)!.Value;
+
+        Swipe(Center(), new Vector(0, _window.Height));
+        var low = Center();
+        shell.ApplyKeyboardInset(300);
+        _c.Pump(200);
+        var above = Center();
+        shell.ApplyKeyboardInset(0);
+        _c.Pump(200);
+        _c.Check("떠 있는 단추를 아래에 두고 키보드를 열었다 닫음", "키보드 위로 비켰다가 두었던 자리로", $"{low} → {above} → {Center()}", above.Y < low.Y - 100 && Center() == low);
+
+        Swipe(Center(), new Vector(0, _window.Height));
+        await Clipboard.SetTextAsync(string.Concat(Enumerable.Repeat(Script, 3)));
+        Pick("Console_TypeClipboard");
+        Click(bubble); // 메뉴를 닫는다
+        Shot("remote-typing-bubble");
+        Click(ButtonIn(Note!, L.T("Con_StopRetry")));
+        _c.Check("떠 있는 단추가 아래에 있을 때 [그만]", "덮이지 않고 눌려 멈춘다", $"넣는 중 {_page.IsTyping} · 메뉴 {_page.IsMenuOpen}", !_page.IsTyping && !_page.IsMenuOpen);
     }
 
     private static async Task TouchClipboardAsync()

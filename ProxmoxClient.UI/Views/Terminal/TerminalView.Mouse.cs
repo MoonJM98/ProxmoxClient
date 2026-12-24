@@ -33,10 +33,11 @@ public sealed partial class TerminalView
         return Buffer.MouseTracking != MouseTracking.None && !modifiers.HasFlag(KeyModifiers.Shift);
     }
 
-    private void ReportMouse(int button, Point pos, bool released, KeyModifiers modifiers)
+    private void ReportMouse(int button, (int Col, int Row) cell, bool released, KeyModifiers modifiers)
     {
-        var (col, row) = ScreenCellAt(pos);
-        Input?.Invoke(TerminalKeys.Mouse(button, col, row, released, Buffer.SgrMouse, modifiers));
+        if (Buffer.MouseTracking == MouseTracking.None) return; // 누른 사이 프로그램이 끝났다 — 셸에 글자로 찍힌다
+
+        Input?.Invoke(TerminalKeys.Mouse(button, cell.Col, cell.Row, released, Buffer.SgrMouse, modifiers));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -79,7 +80,7 @@ public sealed partial class TerminalView
             pointer.Capture(this);
             _mouseButtons |= 1 << button;
             _lastMouseCell = ScreenCellAt(pos);
-            ReportMouse(button, pos, false, modifiers);
+            ReportMouse(button, _lastMouseCell, false, modifiers);
             return true;
         }
 
@@ -94,7 +95,7 @@ public sealed partial class TerminalView
                 _ = PasteSelectionAsync();
                 return true;
             case PointerUpdateKind.RightButtonPressed:
-                if (!RightClickOpensMenu) _ = HasSelection ? CopyAsync() : PasteOrTellAsync();
+                if (!RightClickOpensMenu) _ = GetSelectedText().Length > 0 ? CopyAsync() : PasteOrTellAsync();
                 return true;
             default:
                 return false;
@@ -128,7 +129,7 @@ public sealed partial class TerminalView
         if (Buffer.MouseTracking != MouseTracking.Any || !ProgramHasMouse(modifiers) || cell == _lastMouseCell) return;
 
         _lastMouseCell = cell;
-        ReportMouse(35, pos, false, modifiers);
+        ReportMouse(35, cell, false, modifiers);
     }
 
     /// <summary>단추를 누른 채 움직였다 — 프로그램에 알린다.</summary>
@@ -148,7 +149,7 @@ public sealed partial class TerminalView
             if (released) _mouseButtons &= ~(1 << changed);
             else _mouseButtons |= 1 << changed;
             _lastMouseCell = cell;
-            ReportMouse(changed, pos, released, e.KeyModifiers);
+            ReportMouse(changed, cell, released, e.KeyModifiers);
             if (_mouseButtons == 0) e.Pointer.Capture(null);
             return;
         }
@@ -163,7 +164,7 @@ public sealed partial class TerminalView
         if (Buffer.MouseTracking is not (MouseTracking.Drag or MouseTracking.Any) || cell == _lastMouseCell) return;
 
         _lastMouseCell = cell;
-        ReportMouse(BitOperations.TrailingZeroCount(_mouseButtons) + 32, pos, false, e.KeyModifiers);
+        ReportMouse(BitOperations.TrailingZeroCount(_mouseButtons) + 32, cell, false, e.KeyModifiers);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -185,7 +186,7 @@ public sealed partial class TerminalView
             if (released < 0 || (_mouseButtons & (1 << released)) == 0) released = BitOperations.TrailingZeroCount(_mouseButtons);
             _mouseButtons &= ~(1 << released);
             _lastMouseCell = ScreenCellAt(pos);
-            ReportMouse(released, pos, true, e.KeyModifiers);
+            ReportMouse(released, _lastMouseCell, true, e.KeyModifiers);
             if (_mouseButtons == 0) e.Pointer.Capture(null);
             return;
         }
@@ -214,8 +215,10 @@ public sealed partial class TerminalView
         _pressedLink = null;
         if (_touches.Count > 0) return;
 
+        if (_selecting && !HasSelection && _following) ScrollTo(0); // 그냥 눌렀다 떼었다 — 다시 새 출력을 따라간다
         _selecting = _touchSelecting = false;
-        _mouseButtons = 0;
+        for (; _mouseButtons != 0; _mouseButtons &= _mouseButtons - 1) // 프로그램에는 뗐다고 알려야 끌기가 끝난다
+            ReportMouse(BitOperations.TrailingZeroCount(_mouseButtons), _lastMouseCell, true, KeyModifiers.None);
         _barGrab = null;
         Refresh();
     }

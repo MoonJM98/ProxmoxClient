@@ -39,10 +39,15 @@ public static class LinkTests
         c.Equal((t.AbsoluteRow(0, 0), 3, t.AbsoluteRow(2, 0)), (range.Start.Row, range.Start.Col, range.End.Row), "밑줄은 세 줄에");
         c.Is(At(t, 0, 0) is null, "주소 밖은 링크가 아니다");
 
+        t = Checker.Term(12, 4);
+        Checker.Feed(t, "https://a.bc\r\nroot@pve1:~#");
+        c.Equal("https://a.bc", Address(t, 0, 2), "화면 끝에서 끝난 주소에 다음 줄이 붙지 않는다");
+
         // tmux·전체 화면 프로그램은 화면 끝에서 스스로 줄을 바꾼다
         t = Checker.Term(12, 4);
-        Checker.Feed(t, "https://exam\x1b[2;1Hple.com/a b\x1b[3;1Hhttps://a.b\x1b[4;1Hc");
+        Checker.Feed(t, "\x1b[?1049h\x1b[Hhttps://exam\x1b[2;1Hple.com/a b\x1b[3;1Hhttps://a.b\x1b[4;1Hc");
         c.Equal("https://example.com/a", Address(t, 1, 2), "맞닿은 다음 줄까지");
+        c.Equal("https://example.com/a", t.GetText([t.WordAt((t.AbsoluteRow(0, 0), 2))!.Value]).Replace("\n", ""), "두 번 눌러 고르는 것도 여는 주소와 같다");
         c.Equal("https://a.b", Address(t, 2, 2), "줄 끝에 닿지 않으면 거기까지");
     }
 

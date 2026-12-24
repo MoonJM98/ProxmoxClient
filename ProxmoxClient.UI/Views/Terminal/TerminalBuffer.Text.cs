@@ -61,19 +61,20 @@ public sealed partial class TerminalBuffer
         return new JoinedLine(text.ToString(), cells);
     }
 
-    /// <summary>그 줄이 다음 줄로 이어지는가.</summary>
-    private bool Continues(long row, bool edges)
+    /// <summary>그 줄이 다음 줄로 이어지는가. 대체 화면(vim·less)의 첫 줄은 지난 출력에 이어진 글이 아니다.</summary>
+    internal bool Continues(long row, bool edges = false)
     {
+        if (IsAlternateScreen && row < AbsoluteRow(0, 0)) return false;
         if (GetAbsoluteLine(row) is not { } line || GetAbsoluteLine(row + 1) is not { } next) return false;
 
-        return line.Wrapped || edges && line.Cells[^1].Rune is not (0 or ' ') && next.Cells[0].Rune is not (0 or ' ');
+        return line.ContinuesTo(next) || edges && line.Cells[^1].Rune is not (0 or ' ') && next.Cells[0].Rune is not (0 or ' ');
     }
 
     /// <summary>그 줄에서 글로 볼 칸 수 — 넓은 글자가 들어가지 않아 다음 줄로 넘기며 비운 마지막 칸은 뺀다.</summary>
     internal int UsedColumns(long row)
     {
         var cells = GetAbsoluteLine(row)!.Cells;
-        return Continues(row, false) && IsPad(cells[^1]) && GetAbsoluteLine(row + 1)!.Cells[0].Width == 2 ? cells.Length - 1 : cells.Length;
+        return Continues(row) && IsPad(cells[^1]) && GetAbsoluteLine(row + 1)!.Cells[0].Width == 2 ? cells.Length - 1 : cells.Length;
     }
 
     /// <summary>
@@ -105,9 +106,9 @@ public sealed partial class TerminalBuffer
                 }
 
                 var s = text.ToString();
-                if (!line.Wrapped || r == endRow) s = s.TrimEnd(' ');
-                sb.Append(s);
-                if (r != endRow && !line.Wrapped) sb.Append('\n');
+                var more = r != endRow && Continues(r);
+                sb.Append(more ? s : s.TrimEnd(' '));
+                if (r != endRow && !more) sb.Append('\n');
             }
         }
 
@@ -121,6 +122,23 @@ public sealed partial class TerminalBuffer
             return string.Join('\n', parts.Select(p => GetText(p.Start.Row, p.Start.Col, p.End.Row, p.End.Col)));
     }
 
+    /// <summary>지난 출력부터 모두 — 대체 화면(vim·tmux)을 보는 중이면 그 뒤에 가려진 화면도 넣는다.</summary>
+    public string GetAllText()
+    {
+        lock (Gate)
+        {
+            var text = GetText([Everything()]);
+            if (IsAlternateScreen)
+            {
+                IsAlternateScreen = false; // 가려진 화면을 읽는 동안만
+                text = GetText([Everything()]) + "\n" + text;
+                IsAlternateScreen = true;
+            }
+
+            return text.TrimEnd('\n');
+        }
+    }
+
     // ------------------------------------------------------------ 고르는 단위
 
     /// <summary>
@@ -128,13 +146,11 @@ public sealed partial class TerminalBuffer
     /// </summary>
     public CellRange? WordAt(Cell at)
     {
+        if (AddressAt(at) is { } address) return address.Range;
+
         var line = Join(at.Row);
         var index = line.IndexOf(at);
         if (index < 0 || line.Text[index] == ' ') return null;
-
-        foreach (var (start, length) in Addresses(line.Text))
-            if (index >= start && index < start + length)
-                return line.RangeOf(start, length);
 
         var (first, last) = (index, index);
         if (IsWord(line.Text[index]))
@@ -161,8 +177,8 @@ public sealed partial class TerminalBuffer
     public CellRange LineAt(long row)
     {
         var (first, last) = (row, row);
-        while (Continues(first - 1, false)) first--;
-        while (Continues(last, false)) last++;
+        while (Continues(first - 1)) first--;
+        while (Continues(last)) last++;
         return ((first, 0), (last, Columns - 1));
     }
 

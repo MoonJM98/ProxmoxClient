@@ -21,7 +21,7 @@ public static partial class TerminalAssist
             var cursorRow = buffer.AbsoluteRow(buffer.CursorY, 0);
             var start = cursorRow;
             // 위쪽으로 자동 줄바꿈으로 이어진 줄을 따라 올라간다
-            while (buffer.GetAbsoluteLine(start - 1) is { Wrapped: true }) start--;
+            while (buffer.Continues(start - 1)) start--;
 
             var sb = new StringBuilder();
             for (var r = start; r <= cursorRow; r++)

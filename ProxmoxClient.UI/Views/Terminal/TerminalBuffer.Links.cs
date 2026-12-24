@@ -58,11 +58,17 @@ public sealed partial class TerminalBuffer
             return new Link(new Uri(_links[number]), range, GetText([range]).Replace("\n", string.Empty) != _links[number]);
         }
 
-        var joined = Join(at.Row, LinkReach, true);
-        var index = joined.IndexOf(at);
-        foreach (var (start, length) in Addresses(joined.Text))
+        return AddressAt(at) is { } address ? new Link(new Uri(address.Text), address.Range, false) : null;
+    }
+
+    /// <summary>그 칸에 글로 적힌 주소(없으면 null). 전체 화면 프로그램(tmux)은 화면 끝에서 스스로 줄을 끊으므로 맞닿은 줄까지 본다.</summary>
+    private (string Text, CellRange Range)? AddressAt(Cell at)
+    {
+        var line = Join(at.Row, LinkReach, IsAlternateScreen);
+        var index = line.IndexOf(at);
+        foreach (var (start, length) in Addresses(line.Text))
             if (index >= start && index < start + length)
-                return new Link(new Uri(joined.Text.Substring(start, length)), joined.RangeOf(start, length), false);
+                return (line.Text.Substring(start, length), line.RangeOf(start, length));
 
         return null;
     }

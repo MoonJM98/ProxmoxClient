@@ -13,10 +13,11 @@ public static class ClipboardHelper
     /// <summary>셸이 붙은 최상위 — 클립보드는 여기서 얻는다.</summary>
     internal static TopLevel? TopLevel { get; set; }
 
-    public static async Task SetTextAsync(string text)
+    /// <param name="told">넣은 뒤 알릴 말(없으면 '복사했습니다').</param>
+    public static async Task SetTextAsync(string text, string? told = null)
     {
         if (TopLevel?.Clipboard is { } clipboard && await UseAsync(() => clipboard.SetTextAsync(text)))
-            AppServices.Dialogs.Toast(L.T("Common_Copied"));
+            AppServices.Dialogs.Toast(told ?? L.T("Common_Copied"));
     }
 
     /// <summary>클립보드로 하는 일 — 다른 프로그램이 클립보드를 잡고 있으면(Windows) 그만두고 알린다. 다 했으면 true.</summary>

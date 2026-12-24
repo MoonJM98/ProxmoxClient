@@ -58,6 +58,33 @@ public static partial class TerminalChecks
         _c.Pump(200);
     }
 
+    private static int _flowed;
+
+    /// <summary>글자 하나를 받을 때마다 한 줄을 찍는 프로그램 — 출력이 흐르는 때를 검사가 정한다.</summary>
+    private static void StartFlow()
+    {
+        ShowSample();
+        Terminal.Send("i=0; while read -rsn1; do echo 흐름$((++i)); done\r", false);
+        _c.Pump(300);
+        _flowed = 0;
+        Flow(20);
+    }
+
+    /// <summary>몇 줄을 더 찍게 한다 — 터미널에 치면 맨 아래로 돌아가므로 셸로 바로 보낸다.</summary>
+    private static void Flow(int lines)
+    {
+        _flowed += lines;
+        ((TerminalViewModel)_page.DataContext!).Send(new string('x', lines));
+        Until(() => Terminal.GetAllText().EndsWith($"흐름{_flowed}"));
+        _c.Pump(100);
+    }
+
+    private static void StopFlow()
+    {
+        Terminal.Send("\x03", false);
+        Until(() => Prompt().EndsWith('#'));
+    }
+
     private static void Until(Func<bool> condition) => _c.WaitFor(condition, 10000);
 
     private static void Picked(string name, string expected)
@@ -155,6 +182,18 @@ public static partial class TerminalChecks
         _c.Window.MouseDown(at, button);
         _c.Window.MouseUp(at, button);
         _c.Pump(100);
+    }
+
+    /// <summary>누르고 그 포인터를 돌려준다 — 시스템이 빼앗아 가는 것을 흉내 낼 때.</summary>
+    private static IPointer PointerOf(Action press)
+    {
+        IPointer? pointer = null;
+        void Watch(object? sender, PointerPressedEventArgs e) => pointer = e.Pointer;
+        Terminal.AddHandler(InputElement.PointerPressedEvent, Watch, handledEventsToo: true);
+        press();
+        _c.Pump(50);
+        Terminal.RemoveHandler(InputElement.PointerPressedEvent, Watch);
+        return pointer!;
     }
 
     private static void Key(Key key, RawInputModifiers modifiers)

@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -13,6 +16,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Terminal;
 using static UiSnapshot.Checks.Screen;
@@ -50,10 +54,13 @@ public static partial class TerminalChecks
         {
             await PickWithFingerAsync();
             await ScrollWithFingerAsync();
+            PickFlowingWithFinger();
         }
         else
         {
             PickWithMouse();
+            PickFlowing();
+            await PickBlankAsync();
             await PasteWithMouseAsync();
             await OpenLinksAsync();
             ScrollWithMouse();
@@ -61,8 +68,12 @@ public static partial class TerminalChecks
             await ChangeSettingsAsync();
         }
 
+        TypeEmoji();
+        CopyRemotely();
+        await ReconnectAsync();
         await ConfirmLinesAsync();
         await LeaveAsync();
+        await CloseBlinkingAsync();
         await OpenFilesAsync();
         await CheckFontSizeAsync();
         c.Fake("real_shell=0");
@@ -129,6 +140,63 @@ public static partial class TerminalChecks
         Click(_c, "Term_NewOutput");
         _c.Check("[새 출력]", "맨 아래로", $"{Terminal.ScrollOffset}", Terminal.ScrollOffset == 0 && !Shows(_c, L.T("Tables_LogToEnd")));
         TypeOn("[새 출력]을 누르고 바로 치기");
+    }
+
+    /// <summary>출력이 흐르는 동안 — 누르고 있으면 그 자리에 머물러 누른 글부터 고를 수 있고, 그냥 떼면 다시 따라간다.</summary>
+    private static void PickFlowing()
+    {
+        StartFlow();
+        var at = At("흐름15");
+        _c.Window.MouseDown(at, MouseButton.Left);
+        Flow(3);
+        var held = At("흐름15") == at;
+        _c.Window.MouseUp(at, MouseButton.Left);
+        Flow(2);
+        _c.Check("흐르는 출력을 그냥 누르기", "누르는 동안만 머물고, 떼면 새 출력을 따라간다", $"머묾 {held} · 뗀 뒤 {Terminal.ScrollOffset}",
+            held && Terminal.ScrollOffset == 0 && !Shows(_c, L.T("Term_NewOutput")));
+
+        var (from, to) = (At("흐름20"), At("흐름20", 3));
+        _c.Pump(600);
+        _c.Window.MouseDown(from, MouseButton.Left);
+        Flow(3);
+        _c.Window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        _c.Window.MouseUp(to, MouseButton.Left);
+        Picked("흐르는 출력에서 끌기", "흐름20");
+        StopFlow();
+    }
+
+    /// <summary>복사할 글이 없는 선택(빈칸뿐·지난 출력에서 버려짐)은 Ctrl+C 와 붙여넣기를 막지 않는다.</summary>
+    private static async Task PickBlankAsync()
+    {
+        ShowSample();
+        var blank = OnTerminal(new Point(Terminal.Bounds.Width * 0.7, Terminal.CellSize.Height * 1.5));
+        Drag(blank, blank + new Vector(6, 0));
+        Interrupt("빈칸만 고르고 Ctrl+C");
+        await Clipboard.SetTextAsync("붙인글");
+        foreach (var button in new[] { MouseButton.Right, MouseButton.Middle })
+        {
+            Drag(blank, blank + new Vector(6, 0));
+            Press(blank, button);
+            Until(() => Prompt().EndsWith("붙인글"));
+            _c.Check($"빈칸만 고르고 {button} 단추", "클립보드 붙여넣기", Prompt(), Prompt().EndsWith("# 붙인글"));
+            ClearLine();
+        }
+
+        ShowSample();
+        Terminal.Send("sleep 2; seq 4000\r", false);
+        _c.Pump(200);
+        Drag(At("beta"), At("beta"), clicks: 2);
+        Until(() => Prompt().EndsWith('#'));
+        Interrupt("고른 글이 지난 출력에서 버려진 뒤 Ctrl+C");
+    }
+
+    private static void Interrupt(string name)
+    {
+        var before = Log().Length;
+        Key(Avalonia.Input.Key.C, RawInputModifiers.Control);
+        _c.WaitFor(() => Log()[before..].Contains(@"\x03"), 2000);
+        _c.Check(name, "셸로 ^C", Log()[before..].Trim(), Log()[before..].Contains(@"\x03") && !Terminal.HasSelection);
+        ClearLine();
     }
 
     private static async Task PasteWithMouseAsync()
@@ -274,7 +342,27 @@ public static partial class TerminalChecks
         Drag(At("one"), At("two", 2), held: RawInputModifiers.Shift);
         Picked("다시 Shift+끌기", "one two");
         ClearLine(); // bash 는 마우스 보고를 글자로 받는다
+
+        // 누른 채 다른 창이 마우스를 가져갔다 — 프로그램은 끌기가 끝난 것을 알아야 한다
+        before = Log().Length;
+        PointerOf(() => _c.Window.MouseDown(At("alpha"), MouseButton.Left)).Capture(null);
+        _c.WaitFor(() => Released(Log()[before..]), 2000);
+        _c.Window.MouseUp(At("alpha"), MouseButton.Left);
+        _c.Check("누른 채 마우스를 빼앗김", "뗐다고 알림", Log()[before..].Trim().ReplaceLineEndings(" "), Released(Log()[before..]));
+        ClearLine();
         Run("printf '\\e[?1002l\\e[?1006l'");
+
+        // 누르자마자 끝나는 프로그램 — 뗀 것은 셸에 보내지 않는다
+        Terminal.Send("printf '\\e[?1002h\\e[?1006h'; read -rsd M; printf '\\e[?1002l\\e[?1006l'\r", false);
+        Until(() => Terminal.Buffer.MouseTracking == MouseTracking.Drag);
+        _c.Window.MouseDown(At("alpha"), MouseButton.Left);
+        Until(() => Terminal.Buffer.MouseTracking == MouseTracking.None && Prompt().EndsWith('#'));
+        _c.Window.MouseUp(At("alpha"), MouseButton.Left);
+        _c.Pump(300);
+        _c.Check("누르자마자 끝난 프로그램", "셸에 글자가 찍히지 않는다", Prompt(), Prompt().EndsWith('#'));
+        ClearLine();
+
+        static bool Released(string log) => Regex.IsMatch(log, @"\[<0;\d+;\d+m");
 
         var saved = new ConsoleSettingsStore().LoadAsync();
         await _c.Wait(saved);
@@ -424,13 +512,7 @@ public static partial class TerminalChecks
         Tap(At("alpha"));
 
         // 기기가 손가락을 가져가면(뒤로 가기 제스처) 뗐다는 신호가 없다 — 그 뒤에도 그대로 쓸 수 있어야 한다
-        IPointer? stolen = null;
-        void Watch(object? sender, PointerPressedEventArgs e) => stolen = e.Pointer;
-        Terminal.AddHandler(InputElement.PointerPressedEvent, Watch, handledEventsToo: true);
-        _c.Window.TouchBegin(At("gamma"));
-        _c.Pump(50);
-        Terminal.RemoveHandler(InputElement.PointerPressedEvent, Watch);
-        stolen!.Capture(null);
+        PointerOf(() => _c.Window.TouchBegin(At("gamma"))).Capture(null);
         _c.Pump(100);
         Hold(At("gamma"));
         Picked("손가락을 빼앗긴 뒤", "gamma");
@@ -490,7 +572,122 @@ public static partial class TerminalChecks
         await Task.CompletedTask;
     }
 
+    /// <summary>출력이 흐르는 동안 길게 누르기 — 기다리는 사이 밀려 올라가도 누른 글이 골라진다.</summary>
+    private static void PickFlowingWithFinger()
+    {
+        StartFlow();
+        var at = At("흐름15");
+        var touch = _c.Window.TouchBegin(at);
+        Flow(3);
+        _c.Pump(600);
+        _c.Window.TouchEnd(touch, at);
+        _c.Pump(200);
+        Picked("흐르는 출력을 길게 누르기", "흐름15");
+        _c.Check("누른 글의 자리", "다시 손가락 아래", $"{Terminal.ScrollOffset}줄 올림", At("흐름15") == at);
+
+        // 고른 글이 화면에서 지워졌다 — 복사할 것이 없으면 고른 것을 푼다
+        StopFlow();
+        Terminal.Send("sleep 1; clear\r", false);
+        _c.Pump(200);
+        Hold(At("흐름15"));
+        Until(() => !Text().Contains("흐름15"));
+        Tap(Bar().First());
+        _c.Check("지워진 글 [복사]", "고른 것이 풀리고 막대가 닫힌다", $"고름 {Terminal.HasSelection} · 막대 {Bar().Count}", !Terminal.HasSelection && Bar().Count == 0);
+    }
+
     // ------------------------------------------------------------------ 모든 기기
+
+    /// <summary>Windows 는 이모지를 반쪽씩 보낸다 — 셸에는 온전히 가고, 찾기 칸에서도 찾아진다.</summary>
+    private static void TypeEmoji()
+    {
+        Run("clear");
+        TypeHalves();
+        _c.WaitFor(() => Prompt().EndsWith("😀"), 2000);
+        _c.Check("이모지를 반쪽씩 치기", "😀", Prompt(), Prompt().EndsWith("# 😀"));
+        Click(_c, PlatformInfo.IsTouch ? "Con_FindHint" : "Con_Find");
+        TypeHalves();
+        _c.Check("찾기 칸의 이모지", "1/1", string.Join(' ', TextBlocks(_c).Select(t => t.Text).Where(t => t?.Contains('/') == true)), Shows(_c, "1/1"));
+        Key(Avalonia.Input.Key.Escape, RawInputModifiers.None);
+        ClearLine();
+
+        static void TypeHalves()
+        {
+            foreach (var half in "😀")
+            {
+                _c.Window.KeyTextInput($"{half}");
+                _c.Pump(200);
+            }
+        }
+    }
+
+    /// <summary>원격 프로그램의 복사(OSC 52) — 클립보드에 정말 넣었을 때만 그렇다고 알린다.</summary>
+    private static void CopyRemotely()
+    {
+        var copy = $"clear; printf '\\e]52;c;{Convert.ToBase64String(Encoding.UTF8.GetBytes("원격 글"))}\\a'";
+        var told = L.T("Terminal_RemoteCopied", 4);
+        Run(copy);
+        _c.Check("원격 프로그램의 복사", told, $"{Copied()} · {Dialogs.ToastText}", Copied() == "원격 글" && Dialogs.ToastText == told);
+
+        var place = typeof(ClipboardHelper).GetProperty("TopLevel", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var window = place.GetValue(null);
+        place.SetValue(null, null);
+        Dialogs.Toast("-");
+        Run(copy);
+        _c.Check("클립보드에 넣지 못한 원격 복사", "넣었다고 하지 않는다", $"{Dialogs.ToastText}", Dialogs.ToastText == "-");
+        place.SetValue(null, window);
+    }
+
+    /// <summary>마우스를 받는 전체 화면 프로그램을 쓰다 끊겼다 — 남은 글은 고를 수 있고, 새 셸은 그 상태를 물려받지 않는다.</summary>
+    private static async Task ReconnectAsync()
+    {
+        Run("clear; seq 200");
+        Terminal.Send("printf '\\e[?1049h\\e[H\\e[?1;1002;1006h\\e[?25l남은 글 하나'; sleep 60\r", false);
+        Until(() => Text().StartsWith("남은 글"));
+        var vm = (TerminalViewModel)_page.DataContext!;
+        await _c.Wait(vm.DisconnectAsync());
+        _c.Pump(300);
+        if (PlatformInfo.IsTouch) Hold(At("남은"));
+        else Drag(At("남은"), At("글"));
+        Picked("끊긴 화면에서 고르기", PlatformInfo.IsTouch ? "남은" : "남은 글");
+        _c.Shot("terminal-disconnected");
+
+        await _c.Wait(vm.ConnectAsync());
+        Until(() => Prompt().EndsWith('#'));
+        _c.Pump(300);
+        var before = Log().Length;
+        var middle = OnTerminal(new Point(Terminal.Bounds.Width / 2, Terminal.Bounds.Height * 0.3));
+        if (PlatformInfo.IsTouch) Swipe(middle, middle + new Vector(0, 200), 8);
+        else LeftClick(middle);
+        _c.Pump(300);
+        var (sent, buffer, scrolled) = (Log()[before..], Terminal.Buffer, Terminal.ScrollOffset);
+        _c.Shot("terminal-reconnected");
+        _c.Check("다시 연결한 셸", "보통 화면·커서 보임, 지난 출력이 그대로 있고 누르거나 끌어도 셸에 글자가 찍히지 않는다",
+            $"대체 {buffer.IsAlternateScreen} · 마우스 {buffer.MouseTracking} · 커서 {buffer.CursorVisible} · 올려 봄 {scrolled} · 보냄 '{sent.Trim()}'",
+            buffer is { IsAlternateScreen: false, MouseTracking: MouseTracking.None, CursorVisible: true, ApplicationCursorKeys: false } &&
+            Terminal.GetAllText().Contains("\n200\n") && !sent.Contains("TERM input") && (!PlatformInfo.IsTouch || scrolled > 0));
+        Terminal.Send("\r", false); // 맨 아래로
+        _c.Pump(300);
+    }
+
+    /// <summary>닫은 터미널은 지난 출력과 함께 메모리에서 사라진다 — 깜박이는 커서를 켠 채 닫아도.</summary>
+    private static async Task CloseBlinkingAsync()
+    {
+        await OpenAsync(ConsoleTarget.ForNode("pve1"), "pve1 · 셸");
+        var closed = Blink();
+        await LeaveAsync();
+        await OpenAsync(ConsoleTarget.ForNode("pve1"), "pve1 · 셸"); // 검사가 붙잡고 있던 것도 놓는다
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        _c.Check("깜박이는 커서를 켠 채 닫은 터미널", "메모리에서 사라짐", closed.IsAlive ? "남아 있음" : "사라짐", !closed.IsAlive);
+        await LeaveAsync();
+
+        static WeakReference Blink()
+        {
+            Run("printf '\\e[5 q'");
+            return new WeakReference(Terminal);
+        }
+    }
 
     /// <summary>괄호 붙여넣기가 꺼진 셸에 여러 줄 — 먼저 묻는다.</summary>
     private static async Task ConfirmLinesAsync()

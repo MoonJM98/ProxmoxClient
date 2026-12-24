@@ -264,6 +264,20 @@ public static partial class RemoteChecks
         _c.Check("확대한 채 창 밖으로 끌기", "화면이 그쪽으로 옮겨 가고, 놓으면 멈춘다", $"{moved:F0}px · {dragged} · 멈춤 {stopped}",
             moved > 20 && Masks(dragged) == "0 1" && stopped);
         surface.Viewport.SetMode(ViewMode.Fit);
+
+        ServerLog("RFB");
+        _window.MouseWheel(At(300, 300), new Vector(1, 0)); // +X 가 왼쪽이다(ScrollViewer 와 같게)
+        var left = Pointers();
+        _window.MouseWheel(At(300, 300), new Vector(-1, 0));
+        var right = Pointers();
+        _c.Check("가로 휠", "기울인 쪽으로 — 왼쪽(32) · 오른쪽(64)", $"{left} / {right}", Masks(left) == "32 0" && Masks(right) == "64 0");
+
+        var tip = (string)ToolTip.GetTip(ButtonIn(_page, L.T("Con_View", L.T("Console_ViewFit"))))!;
+        _window.MouseWheel(At(300, 300), new Vector(0, 2), RawInputModifiers.Control);
+        _c.Pump(200);
+        _c.Check("[화면] 단추의 설명", "PC 에서 되는 것만 — Ctrl+휠로 확대하고 가장자리로 옮긴다", $"{tip} · Ctrl+휠 두 칸 {surface.Viewport.Zoom:F2}배",
+            tip.Contains("Ctrl") && surface.Viewport.Zoom > 1.5);
+        surface.Viewport.SetMode(ViewMode.Fit);
         await Task.CompletedTask;
     }
 
@@ -429,6 +443,19 @@ public static partial class RemoteChecks
         await Clipboard.SetTextAsync($"rm -f {path}; clear\n");
         Pick("Console_TypeClipboard");
         _c.Pump(500);
+
+        void View(string mode) => Click(ButtonIn(_page, L.T("Con_View", L.T(mode))));
+        View("Console_ViewFit"); // → 채우기
+        (_window.Width, _window.Height) = (_window.Width - 120, _window.Height - 60);
+        _c.Pump(1000);
+        View("Console_ViewFill"); // → 1:1
+        View("Console_ViewActual"); // → 맞춤
+        var wanted = Surface.Bounds.Size;
+        Until(() => Surface.Viewport.Remote == wanted);
+        _c.Pump(500);
+        Shot("remote-rdp-fit");
+        _c.Check("RDP: 채우기인 채 창 크기를 바꾼 뒤 맞춤으로", "게스트 해상도가 창에 맞는다", $"화면 {wanted} · 부탁 {_page.LastRdpResize} · 원격 {Surface.Viewport.Remote}",
+            Surface.Viewport.Remote == wanted);
         _window.Close();
         _c.Pump(300);
     }

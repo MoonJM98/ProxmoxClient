@@ -151,6 +151,13 @@ public sealed partial class TerminalView : Grid
         Refresh();
     }
 
+    /// <inheritdoc cref="TerminalBuffer.StartOver" />
+    public void StartOver()
+    {
+        Buffer.StartOver();
+        Redraw();
+    }
+
     /// <summary>보이는 곳이나 고른 것이 바뀌었다 — 떠 있는 단추를 맞추고 다시 그린다.</summary>
     private void Refresh()
     {
@@ -366,7 +373,7 @@ public sealed partial class TerminalView : Grid
 
         // 고른 글이 있으면 Ctrl+C 는 복사 — 없으면 늘 하던 대로 중단(^C)
         var command = Platform.PlatformInfo.HasCommandKey;
-        if (e.Key == Key.C && mods == KeyModifiers.Control && HasSelection && !command)
+        if (e.Key == Key.C && mods == KeyModifiers.Control && !command && GetSelectedText().Length > 0)
         {
             _ = CopyAsync();
             e.Handled = true;
@@ -438,7 +445,7 @@ public sealed partial class TerminalView : Grid
     private void OnInputText(object? sender, TextChangedEventArgs e)
     {
         var text = _input.Text;
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || char.IsHighSurrogate(text[^1])) return; // Windows 는 이모지를 반쪽씩 보낸다 — 나머지를 기다린다
 
         _input.Text = string.Empty;
         var body = text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
@@ -566,6 +573,13 @@ public sealed partial class TerminalView : Grid
 
         _blinkTimer.Stop();
         _blinkOn = true;
+    }
+
+    /// <summary>닫혔다 — 도는 시계는 닫은 터미널과 지난 출력을 붙잡아 둔다. 다시 붙으면 그릴 때 켜진다.</summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        UpdateBlinkTimer(false);
     }
 
     /// <summary>입력하면 깜박임을 켜진 때부터 다시 — 치는 동안 커서가 사라져 보이지 않게.</summary>

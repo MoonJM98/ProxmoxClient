@@ -109,4 +109,7 @@
   <data name="Rem_GuideTapDragDo" xml:space="preserve">
     <value>Drag with the left button — select text, move windows</value>
   </data>
+  <data name="Rem_ViewModeTip" xml:space="preserve">
+    <value>View mode — fit (all) · fill (no bars) · actual size (1:1). Zoom with Ctrl+wheel; when zoomed in, move the mouse to an edge to move the view.</value>
+  </data>
 </root>

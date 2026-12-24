@@ -18,6 +18,7 @@ public sealed class FloatingBubble : Border
     private const double Edge = 8;
 
     private readonly TranslateTransform _offset = new();
+    private Vector _placed;
     private Point? _pressAt;
     private Vector _pressOffset;
     private bool _dragging;
@@ -71,10 +72,10 @@ public sealed class FloatingBubble : Border
         base.OnDetachedFromVisualTree(e);
     }
 
-    // 화면이 돌거나 크기가 바뀌면 버블이 밖으로 나가지 않게 다시 맞춘다
+    // 화면이 돌거나 키보드로 줄면 버블이 밖으로 나가지 않게 당기고, 다시 넓어지면 놓은 자리로 돌려놓는다
     private void OnHostSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        SetOffset(new Vector(_offset.X, _offset.Y));
+        SetOffset(_placed);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -96,7 +97,12 @@ public sealed class FloatingBubble : Border
 
         var delta = e.GetPosition(_host) - start;
         if (!_dragging && Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y) > DragSlop) _dragging = true;
-        if (_dragging) SetOffset(_pressOffset + delta);
+        if (_dragging)
+        {
+            SetOffset(_pressOffset + delta);
+            _placed = new Vector(_offset.X, _offset.Y);
+        }
+
         e.Handled = true;
     }
 

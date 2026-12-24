@@ -66,8 +66,8 @@ public sealed class VncSurface : Control, IRemotePointer
     /// <summary>원격으로 포인터 이벤트를 보낸다(버튼 마스크, x, y).</summary>
     public Action<int, int, int>? PointerSink { get; set; }
 
-    /// <summary>원격으로 키 이벤트를 보낸다(keysym, down).</summary>
-    public Action<int, bool>? KeySink { get; set; }
+    /// <summary>원격으로 키 이벤트를 보낸다(스캔코드 — 모르면 0, keysym, down).</summary>
+    public Action<int, int, bool>? KeySink { get; set; }
 
     void IRemotePointer.Send(int buttons, int x, int y)
     {
@@ -132,9 +132,9 @@ public sealed class VncSurface : Control, IRemotePointer
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
-        base.OnSizeChanged(e);
         UpdatePixelScale();
         Viewport.SetSizes(e.NewSize, Viewport.Remote);
+        base.OnSizeChanged(e); // SizeChanged 를 듣는 쪽이 새 배치를 본다
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -197,23 +197,9 @@ public sealed class VncSurface : Control, IRemotePointer
     private Point? _mouseView;
     private long _mouseEdgeLast;
 
-    /// <summary>마우스가 가장자리에 있는 방향(-1~1) — 가장자리에 가까울수록 크다.</summary>
-    private Vector MouseEdgeDirection(Point at)
-    {
-        var w = Bounds.Width;
-        var h = Bounds.Height;
-        var zone = Math.Min(MouseEdgeZone, Math.Min(w, h) / 4);
-        if (zone <= 0) return default;
-
-        double Push(double pos, double size) =>
-            pos < zone ? -Math.Min(1, (zone - pos) / zone) : pos > size - zone ? Math.Min(1, (pos - (size - zone)) / zone) : 0;
-
-        return new Vector(Push(at.X, w), Push(at.Y, h));
-    }
-
     private void UpdateMouseEdge()
     {
-        if (_mouseView is { } at && Viewport.IsZoomed && MouseEdgeDirection(at) != default)
+        if (_mouseView is { } at && Viewport.IsZoomed && Viewport.EdgeDirection(at, MouseEdgeZone) != default)
         {
             if (!_mouseEdgeTimer.IsEnabled)
             {
@@ -234,7 +220,7 @@ public sealed class VncSurface : Control, IRemotePointer
         _mouseEdgeLast = ms;
         if (_mouseView is not { } at || !Viewport.IsZoomed) return false;
 
-        var direction = MouseEdgeDirection(at);
+        var direction = Viewport.EdgeDirection(at, MouseEdgeZone);
         if (direction == default) return false;
         if (elapsed == 0) return true;
 
@@ -430,10 +416,10 @@ public sealed class VncSurface : Control, IRemotePointer
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        // 손을 뗀 뒤에도 캡처 해제가 따로 온다(Android) — 그때 지우면 두 번 탭 뒤 기다리던 클릭이 사라진다(실기기 보고).
-        // 손가락이 아직 닿아 있는데 캡처를 잃었을 때만(다른 컨트롤이 가져감) 손짓을 거둔다
+        // 손가락을 뗄 때마다 캡처 해제가 따로 온다 — 그때 지우면 두 번 탭 뒤 기다리던 클릭이 사라지고(실기기 보고), 다른
+        // 손가락이 남아 있는 손짓도 끊긴다. 닿아 있는 손가락의 캡처를 잃었을 때만(다른 컨트롤이 가져감) 손짓을 거둔다
         if (e.Pointer.Type != PointerType.Touch) ReleaseMouse();
-        else if (Gestures.HasFingers) Gestures.Cancel();
+        else if (Gestures.HasFinger(e.Pointer.Id)) Gestures.Cancel();
     }
 
     /// <summary>아직 한 칸이 안 된 휠 움직임(터치패드·고해상도 휠은 소수로 온다).</summary>
@@ -474,7 +460,7 @@ public sealed class VncSurface : Control, IRemotePointer
         var x = Math.Truncate(_wheelRemainder.X);
         _wheelRemainder -= new Vector(x, y);
         for (var i = 0; i < Math.Min(Math.Abs(y), MaxClicks); i++) clicks.Add(y > 0 ? 8 : 16);
-        for (var i = 0; i < Math.Min(Math.Abs(x), MaxClicks); i++) clicks.Add(x > 0 ? 64 : 32);
+        for (var i = 0; i < Math.Min(Math.Abs(x), MaxClicks); i++) clicks.Add(x > 0 ? 32 : 64); // +X 가 왼쪽이다
         return clicks;
     }
 
@@ -492,12 +478,10 @@ public sealed class VncSurface : Control, IRemotePointer
     }
 
     /// <summary>
-    ///     물리 키보드(데스크톱·태블릿 USB/블루투스 키보드) — WPF 콘솔처럼 키 위치(스캔코드) + keysym 을 함께 보낸다.
-    ///     눌린 키를 기억했다가 포커스를 잃으면 모두 뗀다(게스트에 키가 눌린 채 남지 않게).
+    ///     물리 키보드(데스크톱·태블릿 USB/블루투스 키보드)에서 눌린 키 — WPF 콘솔처럼 키 위치(스캔코드) + keysym 을 함께 보내고,
+    ///     포커스를 잃으면 모두 뗀다(게스트에 키가 눌린 채 남지 않게).
     ///     소프트 키보드(IME)는 물리 키 정보가 없어 글자(TextInput)로 보낸다.
     /// </summary>
-    public Action<int, int, bool>? ScanKeySink { get; set; }
-
     private readonly Dictionary<PhysicalKey, (int Xt, int Keysym)> _pressed = [];
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -511,14 +495,14 @@ public sealed class VncSurface : Control, IRemotePointer
         {
             if (!_pressed.ContainsKey(e.PhysicalKey)) _pressed[e.PhysicalKey] = (xt, keysym);
             else keysym = _pressed[e.PhysicalKey].Keysym; // 자동 반복 — 처음 누를 때와 같은 keysym
-            ScanKeySink?.Invoke(xt, keysym, true);
+            KeySink?.Invoke(xt, keysym, true);
             e.Handled = true;
             return;
         }
 
         if (KeySyms.FromKey(e.Key) is var special and not 0)
         {
-            KeySink?.Invoke(special, true);
+            KeySink?.Invoke(0, special, true);
             e.Handled = true;
         }
     }
@@ -528,14 +512,14 @@ public sealed class VncSurface : Control, IRemotePointer
         base.OnKeyUp(e);
         if (_pressed.Remove(e.PhysicalKey, out var pressed))
         {
-            ScanKeySink?.Invoke(pressed.Xt, pressed.Keysym, false);
+            KeySink?.Invoke(pressed.Xt, pressed.Keysym, false);
             e.Handled = true;
             return;
         }
 
         if (KeySyms.FromKey(e.Key) is var special and not 0)
         {
-            KeySink?.Invoke(special, false);
+            KeySink?.Invoke(0, special, false);
             e.Handled = true;
         }
     }
@@ -549,7 +533,7 @@ public sealed class VncSurface : Control, IRemotePointer
     /// <summary>눌려 있는 물리 키를 모두 뗀다(포커스 잃음·화면 떠남).</summary>
     public void ReleaseAllKeys()
     {
-        foreach (var (xt, keysym) in _pressed.Values) ScanKeySink?.Invoke(xt, keysym, false);
+        foreach (var (xt, keysym) in _pressed.Values) KeySink?.Invoke(xt, keysym, false);
         _pressed.Clear();
     }
 
@@ -562,8 +546,8 @@ public sealed class VncSurface : Control, IRemotePointer
         foreach (var rune in e.Text.EnumerateRunes())
         {
             var keysym = KeySyms.FromChar(rune.Value);
-            KeySink?.Invoke(keysym, true);
-            KeySink?.Invoke(keysym, false);
+            KeySink?.Invoke(0, keysym, true);
+            KeySink?.Invoke(0, keysym, false);
         }
 
         e.Handled = true;

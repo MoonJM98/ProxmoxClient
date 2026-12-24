@@ -2873,10 +2873,10 @@ async Task ConsoleUsabilityCheck()
         Check("휠 크기 반영", "0.5+0.5 → 위 1번, -3 → 아래 3번", $"{halfA}+{string.Join(",", halfB)} / {string.Join(",", three)}",
             halfA == 0 && halfB.SequenceEqual([8]) && three.SequenceEqual([16, 16, 16]));
 
-        // 1:1 = 원격 1픽셀이 화면 물리 1픽셀(화면 배율 반영, 원격이 작으면 맞춤)
+        // 1:1 = 원격 1픽셀이 화면 물리 1픽셀(화면 배율 반영)
         vp.SetMode(ViewMode.Actual);
         var physical = vp.Scale * surface.RenderScaling;
-        Check("1:1 보기", "원격 1px = 물리 1px(작으면 맞춤)", $"{physical:0.00}", Math.Abs(physical - 1) < 0.01 || vp.Zoom <= 1);
+        Check("1:1 보기", "원격 1px = 물리 1px — 원격이 화면보다 작아도", $"{physical:0.00} · 맞춤 {vp.FitScale * surface.RenderScaling:0.00}", Math.Abs(physical - 1) < 0.01);
 
         // 화면 크기가 바뀌어도(회전) 채우기 유지
         vp.SetMode(ViewMode.Fill);

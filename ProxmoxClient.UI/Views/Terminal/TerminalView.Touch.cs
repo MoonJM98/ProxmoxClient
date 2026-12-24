@@ -23,11 +23,11 @@ public sealed partial class TerminalView
 
     private readonly Dictionary<IPointer, Point> _touches = [];
     private Point _touchStart;
+    private Cell _touchCell; // 처음 댄 칸 — 기다리는 사이 새 출력에 밀려 올라갈 수 있다
     private DateTime _touchStartTime;
     private bool _touchMoved;
     private bool _touchSelecting;
     private bool _touchHandles; // 손가락으로 만든 선택 — 양 끝에 손잡이를 그리고, 손잡이를 끌어 넓히거나 줄인다
-    private Point _touchPos;
     private double? _handleY; // 잡은 손잡이의 줄 가운데
     private double _pinchDistance;
     private double _pinchFont;
@@ -56,7 +56,8 @@ public sealed partial class TerminalView
         if (_touches.Count != 1) return;
 
         _scrollRemainder = 0;
-        _touchStart = _touchPos = pos;
+        _touchStart = _dragPos = pos;
+        _touchCell = CellAt(pos);
         _touchStartTime = DateTime.UtcNow;
         _touchMoved = rolling; // 굴러가는 화면을 멈추려고 댄 것은 탭이 아니다
         _menuAt = null;
@@ -95,7 +96,6 @@ public sealed partial class TerminalView
                 else _handleY = null;
             }
 
-            _touchPos = pos;
             DragSelection(pos);
             return;
         }
@@ -106,7 +106,6 @@ public sealed partial class TerminalView
         _longPress.Stop();
         _menuAt = null;
         _trail.Enqueue((time, pos.Y));
-        while (time - _trail.Peek().Time > FlingSample) _trail.Dequeue();
         ScrollWithFinger(pos.Y - _touchStart.Y, pos);
         _touchStart = pos;
         PlaceBar();
@@ -135,7 +134,7 @@ public sealed partial class TerminalView
         else if (_menuAt is null)
         {
             // 타이머가 늦었어도(바쁜 UI 스레드) 오래 눌렀으면 길게 누르기
-            if (DateTime.UtcNow - _touchStartTime >= _longPress.Interval) PickAt(_touchStart);
+            if (DateTime.UtcNow - _touchStartTime >= _longPress.Interval) PickTouched();
             else Tap(pos);
         }
     }
@@ -146,8 +145,9 @@ public sealed partial class TerminalView
         ClearSelection();
         if (ProgramHasMouse(KeyModifiers.None))
         {
-            ReportMouse(0, pos, false, KeyModifiers.None);
-            ReportMouse(0, pos, true, KeyModifiers.None);
+            var cell = ScreenCellAt(pos);
+            ReportMouse(0, cell, false, KeyModifiers.None);
+            ReportMouse(0, cell, true, KeyModifiers.None);
         }
 
         FocusInput();
@@ -158,29 +158,29 @@ public sealed partial class TerminalView
         _longPress.Stop();
         if (_touchMoved || _touches.Count != 1) return;
 
-        PickAt(_touchStart);
+        PickTouched();
         _touchSelecting = HasSelection; // 누른 채 끌면 넓어진다
         _handleY = null;
         Refresh();
     }
 
     /// <summary>길게 누른 곳의 단어를 고른다. 빈 곳이면 붙여넣기 막대를 띄운다.</summary>
-    private void PickAt(Point pos)
+    private void PickTouched()
     {
         ClearSelection();
-        var cell = CellAt(pos);
         lock (Buffer.Gate)
-            if (Buffer.WordAt(cell) is { } word)
+            if (Buffer.WordAt(_touchCell) is { } word)
                 _from = _to = word;
         if (_from is null)
         {
-            _menuAt = pos;
+            _menuAt = _touchStart;
         }
         else
         {
             _unit = SelectUnit.Cell;
             _touchHandles = true;
             HasSelection = true;
+            ScrollBy((int)(CellAt(_touchStart).Row - _touchCell.Row)); // 밀려 올라간 글을 다시 손가락 아래로 — 이어서 끌 수 있게
         }
 
         Refresh();
@@ -259,13 +259,13 @@ public sealed partial class TerminalView
         var bounds = _surface.Bounds;
         var w = Math.Min(bounds.Width - 16, Math.Round(r.CellWidth * 14 * zoom));
         var h = Math.Round(r.CellHeight * 2.2 * zoom);
-        var x = Math.Clamp(_touchPos.X - w / 2, 8, Math.Max(8, bounds.Width - w - 8));
-        var y = _touchPos.Y - 56 - h;
-        if (y < 4) y = _touchPos.Y + 56;
+        var x = Math.Clamp(_dragPos.X - w / 2, 8, Math.Max(8, bounds.Width - w - 8));
+        var y = _dragPos.Y - 56 - h;
+        if (y < 4) y = _dragPos.Y + 56;
         var frame = new Rect(x, y, w, h);
 
         // 확대할 곳: 손가락이 가리키는 칸의 가운데
-        var (col, row) = ScreenCellAt(_touchPos);
+        var (col, row) = ScreenCellAt(_dragPos);
         var focus = new Point(Pad.Left + (col + 0.5) * r.CellWidth, Pad.Top + (row + 0.5) * r.CellHeight);
 
         context.DrawRectangle(r.Brush(0x000000, 0x80), null, frame.Translate(new Vector(0, 2)).Inflate(1), 10, 10);
