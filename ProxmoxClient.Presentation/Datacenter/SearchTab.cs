@@ -29,7 +29,7 @@ internal static class SearchTab
         new() { Key = "uptime", HeaderKey = "Table_Uptime", Width = 0, Format = TableFormats.Uptime }
     ];
 
-    private static string TypeName(string raw)
+    internal static string TypeName(string raw)
     {
         return raw switch
         {

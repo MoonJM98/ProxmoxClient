@@ -171,9 +171,9 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/firewall/aliases/{name}")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/firewall/aliases/{name}")]
     public Task<string> UpdateAliasAsync(FirewallScope scope, string name, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{scope.BasePath}/aliases/{Seg(name)}", form, ct);
+        return Api.PutActionAsync($"{scope.BasePath}/aliases/{Seg(name)}", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/aliases/{name}")]
@@ -194,14 +194,14 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync($"{scope.BasePath}/ipset", ct);
     }
 
-    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기.</summary>
+    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기. 서버는 바꿀 때만 digest 를 본다.</summary>
     [PveApi("POST", "/cluster/firewall/ipset")]
     [PveApi("POST", "/nodes/{node}/qemu/{vmid}/firewall/ipset")]
     [PveApi("POST", "/nodes/{node}/lxc/{vmid}/firewall/ipset")]
     public Task<string> SaveIpSetAsync(FirewallScope scope, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PostActionAsync($"{scope.BasePath}/ipset", form, ct);
+        return Api.PostActionAsync($"{scope.BasePath}/ipset", WithDigest(form, digest), ct);
     }
 
     /// <summary>
@@ -244,9 +244,9 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/firewall/ipset/{name}/{cidr}")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/firewall/ipset/{name}/{cidr}")]
     public Task<string> UpdateIpSetEntryAsync(FirewallScope scope, string name, string cidr,
-        IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string> form, string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{scope.BasePath}/ipset/{Seg(name)}/{Seg(cidr)}", form, ct);
+        return Api.PutActionAsync($"{scope.BasePath}/ipset/{Seg(name)}/{Seg(cidr)}", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/ipset/{name}/{cidr}")]
@@ -266,11 +266,12 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/firewall/groups", ct);
     }
 
-    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기.</summary>
+    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기. 서버는 바꿀 때만 digest 를 본다.</summary>
     [PveApi("POST", "/cluster/firewall/groups")]
-    public Task<string> SaveGroupAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
+    public Task<string> SaveGroupAsync(IReadOnlyDictionary<string, string> form, string? digest = null,
+        CancellationToken ct = default)
     {
-        return Api.PostActionAsync("cluster/firewall/groups", form, ct);
+        return Api.PostActionAsync("cluster/firewall/groups", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/groups/{group}")]

@@ -91,7 +91,7 @@ internal static class AcmeTabs
             // 계정 정보 보기(연락처·상태·약관 등) — 웹 UI 의 View 버튼
             new TableAction
             {
-                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true,
+                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
                 Run = async (row, owner) => AppUi.ShowText(owner, UiText.T("DcAcme_ViewAccount"),
                     await api.Acme.AccountJsonAsync(row!["name"]))
             }

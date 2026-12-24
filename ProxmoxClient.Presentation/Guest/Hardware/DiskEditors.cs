@@ -91,7 +91,7 @@ internal static class DiskEditors
                 },
                 new FormField
                 {
-                    Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultSizeGib, Required = true,
+                    Key = "size", LabelKey = "HwEd_DiskSizeGib", Initial = DefaultSizeGib, Required = true, Number = SizeGib,
                     Check = size => ValidSize(size) ? null : UiText.T("HwEd_DiskSizeRange"),
                     VisibleWhen = values => !IsExistingOnly(storages, values)
                 },

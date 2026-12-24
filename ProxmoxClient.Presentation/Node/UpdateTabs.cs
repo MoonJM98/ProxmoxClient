@@ -156,7 +156,7 @@ internal static class UpdateTabs
             });
             actions.Add(new TableAction
             {
-                LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true,
+                LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
                 Run = async (row, owner) =>
                 {
                     var package = row!["Package"];

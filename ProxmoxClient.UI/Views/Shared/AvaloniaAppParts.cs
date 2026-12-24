@@ -75,19 +75,6 @@ internal sealed class AvaloniaAppParts : IAppParts
     }
 
     /// <summary>Ceph 설치 — 버전·패키지 저장소를 고르고 터미널에서 pveceph install 을 띄운다.</summary>
-    public TableAction CephInstall(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephTab_Install", IconKey = "IconTerminal",
-            Run = async (_, _) =>
-            {
-                await OpenCephInstallerAsync(api, node);
-                return null;
-            }
-        };
-    }
-
     public static async Task OpenCephInstallerAsync(ProxmoxApiClient api, string node)
     {
         if (await Presentation.Node.CephInstall.AskAsync(api, node, null) is { } options)

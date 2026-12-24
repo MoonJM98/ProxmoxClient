@@ -17,7 +17,7 @@ public static class BackupActions
         [
             new()
             {
-                LabelKey = "BackupList_ShowConfig", IconKey = "IconList", NeedsSelection = true,
+                LabelKey = "BackupList_ShowConfig", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
                 Run = async (row, owner) =>
                 {
                     var volume = row!["volid"];

@@ -79,7 +79,7 @@ public static class DatacenterNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.Add("ha", "DcTab_Ha", "IconRotate", audit, () => DatacenterTables.Ha(api, permissions.CanSysConsole));
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions.Has("SDN.Allocate")));
+        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions));
         tabs.Add("acme", "DcTab_Acme", "IconShield", audit, () => AcmeTabs.Create(api, permissions.CanSysModify));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => FirewallTabs.Create(api, permissions.CanSysModify));

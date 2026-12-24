@@ -135,6 +135,17 @@ public sealed class FormField
     /// <summary>MultiChoice 의 순서가 뜻이 있다 — 줄마다 위·아래 단추를 두고 값을 그 순서로 잇는다. WPF 는 선택지 순서로 잇는다.</summary>
     public bool IsOrdered { get; init; }
 
+    /// <summary>Choice 의 항목마다 붙이는 설명(값 → 글) — 펼치면 이름 아래에, 고르면 칸 아래에 보인다. WPF 는 보지 않는다.</summary>
+    public Func<string, string>? ChoiceNote { get; init; }
+
+    /// <summary>
+    ///     <see cref="Choices" /> 에서 고르고 우선순위도 적는 Text 칸 — 값은 <see cref="PriorityList" /> 형식이다. WPF 는 그 글을 적는다.
+    /// </summary>
+    public bool HasPriorities { get; init; }
+
+    /// <summary>지금 값들로 볼 때 우선순위가 쓰이는가 — 아니면 숨기고 이름만 넘긴다.</summary>
+    public Func<IReadOnlyDictionary<string, string>, bool>? PrioritiesWhen { get; init; }
+
     /// <summary>대상 이름을 그대로 적어 확인하는 칸 — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
     public bool IsConfirmation { get; init; }
 }

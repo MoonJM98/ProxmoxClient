@@ -22,16 +22,23 @@ internal static class HaRuleActions
         new() { Key = "_affinity", HeaderKey = "DcHaRules_Affinity", Width = 120, Mobile = MobileColumn.Summary },
         new() { Key = "resources", HeaderKey = "DcHaRules_Resources", Width = 160, Mobile = MobileColumn.Summary,
             MobileText = CardText.Listed("resources") },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary, Format = Nodes },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 130, Mobile = MobileColumn.Summary, Format = PriorityList.Describe },
         new() { Key = "strict", HeaderKey = "DcHaRules_Strict", Width = 60, Format = TableFormats.Flag },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
-    /// <summary>노드와 우선순위 — 서버는 pve1:2,pve2:1 로 준다.</summary>
-    public static string Nodes(string nodes)
+    /// <summary>규칙·그룹의 노드 칸 — 노드를 고르고 우선순위를 적는다.</summary>
+    /// <param name="hasPriorities">우선순위가 쓰이는가 — 피할 노드에는 뜻이 없다.</param>
+    public static async Task<FormField> NodesFieldAsync(ProxmoxApiClient api, string nodes,
+        Func<IReadOnlyDictionary<string, string>, bool>? hasPriorities = null)
     {
-        return string.Join(", ", nodes.Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(node => node.Split(':') is [var name, var priority] ? UiText.T("Dc2_NodePriority", name, priority) : node));
+        return new FormField
+        {
+            Key = "nodes", LabelKey = "Table_Nodes", Required = true, Initial = nodes, HasPriorities = true, PrioritiesWhen = hasPriorities,
+            Choices = (await api.GetNodesAsync()).Select(node => node.Node).Order().Select(node => (node, node)).ToList(),
+            Check = PriorityList.Problem, Hint = UiText.T("DcHaRules_NodesHint"), // 형식 안내는 글로 적는 WPF 에만 보인다
+            LiveHint = values => hasPriorities?.Invoke(values) == false ? null : UiText.T("Cm_PriorityHint")
+        };
     }
 
     public static TableSpec Table(ProxmoxApiClient api, bool canEdit)
@@ -129,10 +136,7 @@ internal static class HaRuleActions
                 Initial = Initial("affinity", "positive"), Requires = api.Ha.AvoidNodes,
                 Choices = [("positive", "Dc2_NodesPrefer"), ("negative", "Dc2_NodesAvoid")]
             });
-            fields.Add(new FormField
-            {
-                Key = "nodes", LabelKey = "DcHaRules_NodesHint", Required = true, Initial = Initial("nodes")
-            });
+            fields.Add(await NodesFieldAsync(api, Initial("nodes"), values => Value(values, "affinity") != "negative"));
             fields.Add(new FormField
             {
                 Key = "strict", LabelKey = "DcHaRules_Strict", Kind = FormFieldKind.Bool,

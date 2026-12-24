@@ -58,7 +58,7 @@ public sealed class SnapshotsTab : UserControl
             ..(mobile ? [createAction] : Array.Empty<TableAction>()),
             new TableAction
             {
-                LabelKey = "SnapshotDialog_EditNote", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "SnapshotDialog_EditNote", IconKey = "IconPencil", NeedsSelection = true, IsDefault = true,
                 Run = EditNoteAsync
             },
             new TableAction

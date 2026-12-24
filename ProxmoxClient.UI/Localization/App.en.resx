@@ -4631,9 +4631,6 @@ Continue?</value>
   <data name="AllocDisk_FileNameHint" xml:space="preserve">
     <value>E.g. vm-100-disk-1 (file storage: vm-100-disk-1.qcow2)</value>
   </data>
-  <data name="AllocDisk_SizeHint" xml:space="preserve">
-    <value>E.g. 32G, 512M</value>
-  </data>
   <data name="AllocDisk_Done" xml:space="preserve">
     <value>Disk created. Attach it in the VM hardware.</value>
   </data>
@@ -4950,7 +4947,7 @@ Overwrite them?</value>
     <value>Double-click a row to view the task log.</value>
   </data>
   <data name="CephTab_NotInstalled" xml:space="preserve">
-    <value>Ceph is not installed on this node. Use 'Install Ceph' on the Monitor tab to install it (requires root).</value>
+    <value>Ceph is not installed on this node. Open the node's Ceph screen again to install it (requires root).</value>
   </data>
   <data name="CephTab_StatusHint" xml:space="preserve">
     <value>Ceph cluster status. Select a warning to see its details.</value>
@@ -5133,9 +5130,6 @@ Overwrite them?</value>
   </data>
   <data name="CephTab_Install" xml:space="preserve">
     <value>Install Ceph</value>
-  </data>
-  <data name="CephTab_InstallOpened" xml:space="preserve">
-    <value>Ceph installation window opened. Follow the wizard there.</value>
   </data>
   <data name="CephTab_Managers" xml:space="preserve">
     <value>Managers</value>
@@ -7499,7 +7493,7 @@ Overwrite them?</value>
     <value>Status</value>
   </data>
   <data name="DcSdn_StatusHint" xml:space="preserve">
-    <value>SDN zone state per node - changes take effect after Apply</value>
+    <value>State of SDN zones and fabrics per node - changes take effect after Apply</value>
   </data>
   <data name="DcBackup_Simulate" xml:space="preserve">
     <value>Schedule Simulator</value>

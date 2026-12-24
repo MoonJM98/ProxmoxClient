@@ -42,13 +42,7 @@ internal static partial class PoolActions
             Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
                 UiText.T("DcPools_MembersTitle", row!["poolid"]), PoolMembers.Create(api, row["poolid"], canEdit, open)))
         });
-        if (permissions.CanAuditPermissions)
-            actions.Add(new TableAction
-            {
-                LabelKey = "DcTab_Permissions", IconKey = "IconCheck", NeedsSelection = true,
-                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("Dc2_PoolAclTitle", row!["poolid"]),
-                    DatacenterTables.AclAt(api, $"/pool/{row["poolid"]}", "Dc2_PoolAclHint", permissions.Has("Permissions.Modify"))))
-            });
+        actions.AddRange(AccessActions.AclOf(api, permissions, "Dc2_PoolAclTitle", "Dc2_PoolAclHint", "poolid", row => $"/pool/{row["poolid"]}"));
         actions.AddRange(ClusterBulkActions.ForPool(api, permissions));
         if (canEdit)
             actions.Add(DeleteAction(row => UiText.T("DcPools_DeleteConfirm", row["poolid"]),

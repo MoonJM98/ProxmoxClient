@@ -102,7 +102,7 @@ public static class DatacenterNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.GroupKey = "Tables_GroupNetwork";
-        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions.Has("SDN.Allocate")));
+        tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => ClusterTabs.Sdn(api, permissions));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => FirewallTabs.Create(api, permissions.CanSysModify));
     }

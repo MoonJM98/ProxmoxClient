@@ -7,7 +7,7 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 namespace ProxmoxClient.Presentation.Node;
 
 /// <summary>
-///     Ceph 구성 요소 만들기·없애기 — OSD, 모니터, 매니저, CephFS·MDS. 설치(노드 셸)는 앱마다 다르다(<see cref="IAppParts.CephInstall" />).
+///     Ceph 구성 요소 만들기·없애기 — OSD, 모니터, 매니저, CephFS·MDS. 설치는 앱의 안내 화면(CephGate)이 맡는다.
 ///     없애는 작업은 이름을 직접 입력해야 한다.
 /// </summary>
 internal static class CephManage
@@ -84,10 +84,15 @@ internal static class CephManage
     }
 
     /// <summary>모니터·매니저 — 이 노드 이름으로 하나씩 만든다(웹 UI 기본값과 같다).</summary>
-    public static TableSpec Service(ProxmoxApiClient api, string node, string kind, string hintKey,
-        bool canEdit, IReadOnlyList<TableAction>? extra = null)
+    public static TableSpec Service(ProxmoxApiClient api, string node, string kind, string hintKey, bool canEdit)
     {
-        return new TableSpec(() => CephTabs.Guard(() => api.Ceph.ListServicesAsync(node, kind)),
+        var isEmpty = false;
+        return new TableSpec(async () =>
+            {
+                var services = await CephTabs.Guard(() => api.Ceph.ListServicesAsync(node, kind));
+                isEmpty = services.Count == 0;
+                return services;
+            },
             ServiceColumns, hintKey, canEdit
             ?
             [
@@ -98,7 +103,6 @@ internal static class CephManage
                     Run = async (_, _) => await RunTaskAsync(api,
                         api.Ceph.CreateServiceAsync(node, kind), "CephTab_ServiceCreated")
                 },
-                ..extra ?? [],
                 ..CephExtras.DaemonControls(api, node, row => $"{kind}.{Value(row, "name")}"),
                 new TableAction
                 {
@@ -115,7 +119,13 @@ internal static class CephManage
                     }
                 }
             ]
-            : extra) { IsLive = true };
+            : null)
+        {
+            // 모니터가 하나도 없으면 첫 설정을 마치지 못한 것이다 — 네트워크부터 다시 고를 수 있게 한다
+            IsLive = true, Banner = () => Task.FromResult(isEmpty && kind == "mon" && canEdit
+                ? new TableBanner(UiText.T("Cm_CephNoMonitor"), false, CephSetup.Action(api, node))
+                : null)
+        };
     }
 
     /// <summary>

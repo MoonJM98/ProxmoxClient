@@ -163,9 +163,9 @@ public sealed class FormDialog : FormSheet
     /// <summary>지금 값에 필요한 칸만 보인다 — 한 칸이 사라지면 그 칸을 보는 다른 칸도 달라지므로 멎을 때까지.</summary>
     private void UpdateShown()
     {
-        foreach (var input in _inputs) input.Follow(Values());
-        for (var pass = 0; pass < _inputs.Count; pass++)
+        for (var pass = 0; pass <= _inputs.Count; pass++)
         {
+            foreach (var input in _inputs) input.Follow(Values()); // 새로 보이는 칸의 값도 안내에 들어간다
             var values = Values();
             if (_inputs.Count(i => i.UpdateNeeded(values)) == 0) break;
         }

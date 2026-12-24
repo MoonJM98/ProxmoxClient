@@ -67,9 +67,6 @@ public interface IAppParts
     /// </summary>
     Task<string?> UploadAsync(ProxmoxApiClient api, string node, string storage, string content, object? owner);
 
-    /// <summary>Ceph 설치(노드 셸에서 pveceph install) — Avalonia 는 셸을 열기 전에 확인을 받는다.</summary>
-    TableAction CephInstall(ProxmoxApiClient api, string node);
-
     /// <summary>apt 업그레이드(노드 셸에서 apt dist-upgrade) — Avalonia 는 셸을 열기 전에 확인을 받는다.</summary>
     TableAction AptUpgrade(ProxmoxApiClient api, string node);
 }

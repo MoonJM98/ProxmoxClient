@@ -41,7 +41,7 @@ internal static partial class FirewallRules
         IReadOnlyList<TableAction> switches = [Switch(api, scope, true), Switch(api, scope, false)];
         return new TableSpec(async () => rules = (await api.Firewall.ListRulesAsync(scope)).OrderBy(Pos).ToList(),
             canEdit ? Columns.Select(c => c.Key == "enable" ? c with { Press = switches } : c).ToList() : Columns,
-            canEdit ? "FwRule_Hint" : "Sec_FwRulesHint", canEdit ? Actions(api, scope, switches, () => rules.Count) : null)
+            canEdit ? "FwRule_Hint" : "Sec_FwRulesHint", canEdit ? Actions(api, scope, switches, () => rules) : null)
         {
             Banner = () => Task.FromResult(Problems(rules)),
             Reorder = canEdit ? (_, next) => MoveBefore(api, scope, next, rules.Count) : null
@@ -49,7 +49,7 @@ internal static partial class FirewallRules
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<TableAction> switches,
-        Func<int> count)
+        Func<IReadOnlyList<IReadOnlyDictionary<string, string>>> rules)
     {
         // 자주 쓰는 추가·편집·삭제만 버튼으로, 나머지는 '더 보기', 위·아래는 아이콘만
         return
@@ -84,7 +84,7 @@ internal static partial class FirewallRules
                 LabelKey = "FwRule_InsertGroup", IconKey = "IconShield", MenuKey = More,
                 Run = (_, owner) => InsertGroupAsync(api, scope, null, owner)
             },
-            ..Moves(api, scope, count)
+            ..Moves(api, scope, rules)
         ];
     }
 

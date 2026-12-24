@@ -515,6 +515,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         if (isSame) return; // 단추를 다시 만들면 누르던 것과 초점이 끊긴다
 
         _banner.IsError = banner?.IsError == true;
+        _banner.IsInfo = banner?.IsInfo == true;
         _banner.Buttons = Supported(banner?.Actions ?? []).Select(BannerButton).ToList();
         _banner.Text = banner?.Text;
 
@@ -546,7 +547,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var fresh = rows.Select(row => known.TryGetValue(ContentOf(row), out var same) && same.TryDequeue(out var old)
             ? old
             : row).ToList();
-        if (fresh.SequenceEqual(_rows)) return;
+        if (fresh.SequenceEqual(_rows))
+        {
+            if (_fitted.Length == 0) FitColumns(); // 처음부터 빈 목록도 머리글은 다 보이게
+            return;
+        }
 
         var selected = Selected is { } old ? FindAgain(old, fresh) : null;
         _rows.Clear();

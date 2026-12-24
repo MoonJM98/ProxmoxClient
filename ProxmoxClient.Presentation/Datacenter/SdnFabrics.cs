@@ -20,7 +20,7 @@ internal static partial class SdnFabrics
     internal static readonly IReadOnlyList<TableColumn> FabricColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 110 },
-        new() { Key = "protocol", HeaderKey = "DcFabric_Protocol", Width = 110 },
+        new() { Key = "protocol", HeaderKey = "DcFabric_Protocol", Width = 110, Format = SdnTypes.Name },
         new() { Key = "ip_prefix", HeaderKey = "DcFabric_Ip4Prefix", Width = 150 },
         new() { Key = "ip6_prefix", HeaderKey = "DcFabric_Ip6Prefix", Width = 170 },
         new() { Key = "area", HeaderKey = "DcFabric_Area", Width = 0 },
@@ -35,8 +35,6 @@ internal static partial class SdnFabrics
         new() { Key = "interfaces", HeaderKey = "DcFabric_Interfaces", Width = 0 },
         ..SdnPending.StateColumns
     ];
-
-    private static readonly (string, string)[] Protocols = [("openfabric", "OpenFabric"), ("ospf", "OSPF")];
 
     internal static bool IsSupported(string protocol)
     {
@@ -87,12 +85,12 @@ internal static partial class SdnFabrics
         [
             new FormField { Key = "id", LabelKey = "Table_Id", Required = true, Hint = UiText.T("DcFabric_IdHint") },
             new FormField { Key = "protocol", LabelKey = "DcFabric_Protocol", Kind = FormFieldKind.Choice,
-                Choices = Protocols, Initial = "openfabric" }
+                Choices = SdnTypes.Choices("openfabric", "ospf"), Initial = "openfabric" }
         ], values => IdPattern().IsMatch(values["id"]) ? null : UiText.T("DcFabric_IdHint"));
         if (picked is null) return null;
 
         var (id, protocol) = (picked["id"], picked["protocol"]);
-        return await SubmitAsync(owner, UiText.T("DcFabric_AddTypeTitle", id, protocol),
+        return await SubmitAsync(owner, UiText.T("DcFabric_AddTypeTitle", id, SdnTypes.Name(protocol)),
             FabricFields(protocol, new Dictionary<string, string>()).ToList(), values =>
             {
                 var form = NonEmpty(values);
@@ -106,7 +104,7 @@ internal static partial class SdnFabrics
         object? owner)
     {
         var protocol = Value(row, "protocol");
-        if (!IsSupported(protocol)) return UiText.T("DcFabric_Unsupported", protocol);
+        if (!IsSupported(protocol)) return UiText.T("DcFabric_Unsupported", SdnTypes.Name(protocol));
 
         var config = await api.Sdn.GetFabricAsync(row["id"]);
         return await SubmitAsync(owner, UiText.T("DcFabric_EditTitle", row["id"]),

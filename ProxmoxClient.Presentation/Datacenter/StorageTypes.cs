@@ -83,6 +83,7 @@ internal sealed record StorageType(
         }, createOnly);
     }
 
+    /// <summary>노드마다 따로인 것, 모든 노드가 함께 쓰는 것, 백업·가져오기 전용 순서.</summary>
     public static IReadOnlyList<StorageType> All { get; } =
     [
         new("dir", "StorageType_Dir", FileContents, "images",
@@ -98,6 +99,11 @@ internal sealed record StorageType(
             [F("vgname", "DcStorage_VolumeGroup", true, true), F("thinpool", "DcStorage_ThinPool", true, true)]),
         new("btrfs", "StorageType_Btrfs", FileContents, "images,rootdir",
             [F("path", "Table_Path", true, true, "StorageHint_Path")]) { HasPreallocation = true },
+        new("zfspool", "StorageType_ZfsPool", BlockContents, "images,rootdir",
+        [
+            F("pool", "DcStorage_Pool", true, true), Bool("sparse", "StorageField_Sparse"),
+            F("blocksize", "StorageField_BlockSize", hint: "StorageHint_BlockSize")
+        ]),
         new("nfs", "StorageType_Nfs", FileContents, "images",
         [
             F("server", "DcStorage_Server", true, true), F("export", "DcStorage_Export", true, true),
@@ -147,11 +153,6 @@ internal sealed record StorageType(
             F("lio_tpg", "StorageField_LioTpg", hint: "StorageHint_LioTpg"),
             F("comstar_hg", "StorageField_ComstarHg", advanced: true),
             F("comstar_tg", "StorageField_ComstarTg", advanced: true)
-        ]),
-        new("zfspool", "StorageType_ZfsPool", BlockContents, "images,rootdir",
-        [
-            F("pool", "DcStorage_Pool", true, true), Bool("sparse", "StorageField_Sparse"),
-            F("blocksize", "StorageField_BlockSize", hint: "StorageHint_BlockSize")
         ]),
         new("pbs", "StorageType_Pbs", ["backup"], "backup",
         [

@@ -583,8 +583,9 @@ public static class StorageChecks
     private static async Task CephInstallAsync(CheckContext c)
     {
         var hasReleases = c.Session.Api.Ceph.Feature(nameof(CephApi.ReleasesAsync)).IsAvailable; // 9.2+
+        c.Fake("ceph=none");
         await OpenNodeAsync(c, "pve1", "DcTab_Ceph");
-        OpenSubTab(c, "CephTab_Monitors");
+        c.WaitFor(() => HasText(c, "CephGate_NotInstalledRoot"));
 
         c.Fake("subscription=error");
         Action(c, "CephTab_Install");
@@ -646,6 +647,7 @@ public static class StorageChecks
         }
 
         await SetVersionAsync(c, "");
+        c.Fake("ceph=ok");
     }
 
     /// <summary>Ceph 첫 설정 — 네트워크를 목록에서 고르고 첫 모니터까지 만든다. 모니터만 실패하면 설정은 됐다고 알린다.</summary>
@@ -690,6 +692,13 @@ public static class StorageChecks
         Dialogs.Current.ConfirmCommand.Execute(null);
         OpenSubTab(c, "CephTab_Monitors");
         c.WaitFor(() => HasTextPart(c, "192.168.10.11"));
+        c.Check("설정한 뒤의 모니터 탭", "첫 설정을 권하지 않음", "", !HasText(c, "Cm_CephNoMonitor") && !HasText(c, "CephInit_Action"));
+        await BackAsync(c);
+
+        c.Fake("ceph=new3");
+        await OpenNodeAsync(c, "pve1", "DcTab_Ceph");
+        c.WaitFor(() => HasText(c, "St_CephSetupOffer"));
+        c.Fake("ceph=ok"); // 그사이 다른 사람이 설정했다
         Action(c, "CephInit_Action");
         c.WaitFor(() => Dialogs.Current is not null || Dialogs.Sheet is not null);
         c.Pump(300);
@@ -715,6 +724,8 @@ public static class StorageChecks
         Dialogs.Current.ConfirmCommand.Execute(null);
 
         OpenSubTab(c, "CephTab_Monitors");
+        c.WaitFor(() => HasText(c, "Cm_CephNoMonitor"));
+        c.Shot("ceph-setup-no-monitor-tab");
         c.Fake("ceph_mon=broken");
         Open();
         CheckBoxOf(c, "FormDialog_Advanced").IsChecked = true;

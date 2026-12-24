@@ -50,6 +50,16 @@ public sealed class NoticeBar : UserControl
         set => _box.BorderBrush = _icon.Stroke = StatusChip.BrushOf(value ? StatusLevel.Error : StatusLevel.Warning);
     }
 
+    /// <summary>주의할 것이 아니라 알아 둘 것 — 경고 표시 없이 보통 카드로.</summary>
+    public bool IsInfo
+    {
+        set
+        {
+            _icon.IsVisible = !value;
+            if (value) _box.ClearValue(Border.BorderBrushProperty);
+        }
+    }
+
     public IReadOnlyList<Button> Buttons
     {
         set

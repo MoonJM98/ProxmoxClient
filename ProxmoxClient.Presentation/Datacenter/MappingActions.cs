@@ -16,6 +16,8 @@ internal static class MappingActions
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Name", Width = 160 },
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 150, Format = MappingHealth.StateName, Mobile = MobileColumn.Status },
+        new() { Key = "_problem", HeaderKey = "Main2_Reason", Width = 220, MaxWidth = 300, HideWhenEmpty = true, Mobile = MobileColumn.Detail },
         new() { Key = "map", HeaderKey = "DcMapping_Map", Width = 0, Format = map => string.Join(", ", Devices(map)), MobileText = CardText.Mapping },
         new() { Key = "description", HeaderKey = "Table_Description", Width = 200 }
     ];
@@ -23,13 +25,15 @@ internal static class MappingActions
     /// <summary>노드마다 어떤 장치인지 — "pve1 0000:01:00.0".</summary>
     public static IReadOnlyList<string> Devices(string map)
     {
-        return map.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(entry => PropertyString.Parse(entry))
-            .Select(entry => $"{entry.Get("node")} {entry.Get("path", entry.Get("id"))}").ToList();
+        return Entries(map).Select(entry => $"{entry.Get("node")} {entry.Get("path", entry.Get("id"))}").ToList();
     }
+
+    public static IEnumerable<PropertyString> Entries(string map) =>
+        map.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(entry => PropertyString.Parse(entry));
 
     public static TableSpec Table(ProxmoxApiClient api, string kind, string hintKey, bool canEdit)
     {
-        return new TableSpec(() => api.Mappings.ListAsync(kind), Columns, hintKey, canEdit ? Actions(api, kind) : null);
+        return new TableSpec(() => MappingHealth.ListAsync(api, kind), Columns, hintKey, canEdit ? Actions(api, kind) : null);
     }
 
     private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string kind)

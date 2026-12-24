@@ -14,7 +14,7 @@ internal static class SdnExtras
     private static readonly IReadOnlyList<TableColumn> ControllerColumns =
     [
         new() { Key = "controller", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 70 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 70, Format = SdnTypes.Name },
         new() { Key = "asn", HeaderKey = "DcSdn_Asn", Width = 90, MobileText = CardText.Named("asn", "DcSdn_Asn") },
         new() { Key = "peers", HeaderKey = "DcSdn_Peers", Width = 0 },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 100 },
@@ -24,14 +24,14 @@ internal static class SdnExtras
     private static readonly IReadOnlyList<TableColumn> IpamColumns =
     [
         new() { Key = "ipam", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = SdnTypes.Name },
         new() { Key = "url", HeaderKey = "StorageDownload_Url", Width = 0 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> DnsColumns =
     [
         new() { Key = "dns", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = SdnTypes.Name },
         new() { Key = "url", HeaderKey = "StorageDownload_Url", Width = 0 },
         new() { Key = "ttl", HeaderKey = "DcSdn_Ttl", Width = 70 }
     ];
@@ -109,7 +109,7 @@ internal static class SdnExtras
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "evpn",
-                Choices = [("evpn", "EVPN"), ("bgp", "BGP"), ("isis", "IS-IS")]
+                Choices = SdnTypes.Choices("evpn", "bgp", "isis")
             }
         ]);
         if (picked is null) return null;
@@ -144,7 +144,7 @@ internal static class SdnExtras
                 break;
         }
 
-        return await SubmitAsync(owner, UiText.T("DcSdn_AddControllerType", type.ToUpperInvariant()), fields, values =>
+        return await SubmitAsync(owner, UiText.T("DcSdn_AddControllerType", SdnTypes.Name(type)), fields, values =>
         {
             var form = NonEmpty(values);
             form["type"] = type;
@@ -159,7 +159,7 @@ internal static class SdnExtras
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "netbox",
-                Choices = [("netbox", "NetBox"), ("phpipam", "phpIPAM"), ("pve", "PVE")]
+                Choices = SdnTypes.Choices("netbox", "phpipam", "pve")
             }
         ]);
         if (picked is null) return null;

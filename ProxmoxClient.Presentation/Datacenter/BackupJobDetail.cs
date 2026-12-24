@@ -18,7 +18,7 @@ internal static class BackupJobDetail
     [
         new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 70, Mobile = MobileColumn.Summary },
         new() { Key = "name", HeaderKey = "Table_Name", Width = 150, Mobile = MobileColumn.Title },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 60 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 60, Format = SearchTab.TypeName },
         new() { Key = "volume-id", HeaderKey = "DcBackup_VolumeKey", Width = 80, Mobile = MobileColumn.Summary },
         new() { Key = "volume-name", HeaderKey = "DcBackup_Volume", Width = 0, Mobile = MobileColumn.Summary },
         new()

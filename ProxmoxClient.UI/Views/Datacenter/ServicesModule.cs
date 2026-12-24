@@ -22,7 +22,7 @@ internal static class ServicesModule
         PreviewRegistry.Add("dc-services", new PreviewTab("ha", "DcTab_Ha", "IconRotate",
             ctx => DatacenterTables.Ha(ctx.Api, true)));
         PreviewRegistry.Add("dc-services", new PreviewTab("sdn", "DcTab_Sdn", "IconSwitch",
-            ctx => ClusterTabs.Sdn(ctx.Api, true)));
+            ctx => ClusterTabs.Sdn(ctx.Api, PermissionsInfo.Admin)));
         PreviewRegistry.Add("dc-services", new PreviewTab("acme", "DcTab_Acme", "IconShield",
             ctx => AcmeTabs.Create(ctx.Api, true)));
         PreviewRegistry.Add("dc-services", new PreviewTab("firewall", "GuestTab_Firewall", "IconShield",

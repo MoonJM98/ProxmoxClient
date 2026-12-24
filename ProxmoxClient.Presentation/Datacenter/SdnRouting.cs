@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
@@ -65,7 +66,7 @@ internal static class SdnRouting
     {
         var entries = new TableAction
         {
-            LabelKey = "SdnRoute_Entries", IconKey = "IconList", NeedsSelection = true,
+            LabelKey = "SdnRoute_Entries", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
             Run = (row, owner) =>
             {
                 var id = row!["id"];
@@ -135,7 +136,7 @@ internal static class SdnRouting
         ], async values =>
         {
             if (row is null) await api.SdnRouting.CreatePrefixEntryAsync(id, NonEmpty(values));
-            else await api.SdnRouting.UpdatePrefixEntryAsync(id, V("seq"), UpdateForm(values));
+            else await api.SdnRouting.UpdatePrefixEntryAsync(id, V("seq"), UpdateForm(values), DigestGuard.Of(row));
             return string.Empty;
         }, "SdnRoute_Saved", titleIsKey: false);
     }
@@ -207,7 +208,7 @@ internal static class SdnRouting
                 .Concat(set.Count == 0 ? ["set"] : Array.Empty<string>())
                 .ToList();
             await api.SdnRouting.UpdateRouteMapEntryAsync(V("route-map-id"), V("order"), NonEmpty(form), match,
-                set, delete);
+                set, delete, DigestGuard.Of(row));
             return string.Empty;
         }, "SdnRoute_Saved", titleIsKey: false);
     }

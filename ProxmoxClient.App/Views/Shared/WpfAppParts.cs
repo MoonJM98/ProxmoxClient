@@ -57,20 +57,6 @@ internal sealed class WpfAppParts : IAppParts
         return Storage.StorageNavigator.UploadAsync(api, node, storage, content, owner);
     }
 
-    /// <summary>Ceph 설치 — 웹 UI 처럼 노드 셸에서 설치 마법사(pveceph install)를 띄운다.</summary>
-    public TableAction CephInstall(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephTab_Install", IconKey = "IconTerminal",
-            Run = (_, _) =>
-            {
-                Services.ConsoleWindows.ShowNodeShell(api, node, "ceph_install");
-                return Task.FromResult<string?>(Loc.T("CephTab_InstallOpened"));
-            }
-        };
-    }
-
     /// <summary>웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다.</summary>
     public TableAction AptUpgrade(ProxmoxApiClient api, string node)
     {

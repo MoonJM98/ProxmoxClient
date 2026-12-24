@@ -50,7 +50,8 @@ internal static partial class StorageActions
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "dir",
-                Choices = StorageType.All.Select(t => (t.Type, t.LabelKey)).ToList()
+                Choices = StorageType.All.Select(t => (t.Type, t.LabelKey)).ToList(),
+                ChoiceNote = type => UiText.T("Cm_StorageAbout_" + type)
             }
         ]);
         if (picked is null) return null;

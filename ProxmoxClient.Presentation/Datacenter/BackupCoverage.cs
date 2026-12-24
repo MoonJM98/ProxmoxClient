@@ -11,7 +11,7 @@ internal static class BackupCoverage
     [
         new() { Key = "vmid", HeaderKey = "Table_Guest", Width = 80, Mobile = MobileColumn.Summary },
         new() { Key = "name", HeaderKey = "Table_Name", Width = 0, Mobile = MobileColumn.Title },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Mobile = MobileColumn.Summary }
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Format = SearchTab.TypeName, Mobile = MobileColumn.Summary }
     ];
 
     public static async Task<TableBanner?> BannerAsync(ProxmoxApiClient api, bool canEdit)

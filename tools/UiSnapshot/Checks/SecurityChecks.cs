@@ -596,7 +596,7 @@ public static class SecurityChecks
         var ldap = Edit(c, "old-ldap", ("Table_Comment", "본사"));
         var ad = Edit(c, "corp-ad", ("Table_Comment", "본사 AD"));
         c.Check("영역 설명만 고치기", "암호화(LDAPS)로 보이고 설명만 보냄 — 방식·대소문자 구분·동기화 기본값은 그대로", $"{mode} · {Text(ldap)} | {Text(ad)}",
-            mode == "LDAPS" && Text(ldap) == "PUT /access/domains/old-ldap comment=본사" && Text(ad) == "PUT /access/domains/corp-ad comment=본사 AD");
+            mode == "LDAPS" && Text(ldap) == "PUT /access/domains/old-ldap comment=본사 digest=realm1" && Text(ad) == "PUT /access/domains/corp-ad comment=본사 AD digest=realm1");
 
         SelectRow(c, "old-ldap");
         Click(c, "Action_Edit");
@@ -610,7 +610,7 @@ public static class SecurityChecks
         c.Shot("realm-check-only");
         var tried = Text(Requests(c, clear: true).Single());
         c.Check("영역 연결 확인만", "바꿀 것이 없다고 거절되지 않게 지금 서버 주소를 함께 보냄", $"{tried} · 창 닫힘 {Dialogs.Sheet is null}",
-            tried == "PUT /access/domains/old-ldap check-connection=1 server1=ldap.example.com" && Dialogs.Sheet is null);
+            tried == "PUT /access/domains/old-ldap check-connection=1 server1=ldap.example.com digest=realm1" && Dialogs.Sheet is null);
         c.Fake("old_realm=0");
     }
 

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -53,21 +54,36 @@ internal static partial class PassthroughEditors
         }
     }
 
-    /// <summary>이 노드에서 쓸 수 있는 매핑 이름 — 서버가 매핑(8.0+, dir 은 8.3+)을 모르면 빈 목록.</summary>
-    private static async Task<IReadOnlyList<(string, string)>> MappingsAsync(HardwareContext ctx, string kind)
+    /// <summary>매핑과, 이 게스트의 노드에서 쓸 수 없는 까닭(쓸 수 있으면 null) — 서버가 매핑(8.0+, dir 은 8.3+)을 모르면 빈 목록.</summary>
+    private static async Task<IReadOnlyList<(string Id, string? Problem)>> MappingsAsync(HardwareContext ctx, string kind)
     {
         if (!ctx.Api.Mappings.Kinds.Contains(kind)) return [];
         try
         {
-            var rows = await ctx.Api.Mappings.ListAsync(kind, ctx.Guest.Node);
-            return rows.Select(r => FormHelpers.Value(r, "id")).Where(id => id.Length > 0)
-                .Select(id => (id, id)).ToList();
+            var node = ctx.Guest.Node;
+            var rows = await ctx.Api.Mappings.ListAsync(kind);
+            var problems = await ctx.Api.Mappings.ProblemsAsync(kind, node);
+            return rows.Select(row => (row["id"], MappingHealth.Nodes(row).Contains(node)
+                ? problems.GetValueOrDefault(row["id"])
+                : UiText.T("Cm_MappingNoNode", node))).ToList();
         }
         catch (ProxmoxApiException ex)
         {
             PresentationLog.Warn($"[하드웨어] {kind} 매핑 조회 실패: {ex.Message}");
             return [];
         }
+    }
+
+    /// <summary>매핑 고르기 — 이 노드에서 쓸 수 없는 것은 목록에 적고, 고르면 까닭을 보인다.</summary>
+    private static FormField MappingField(string key, string labelKey, IReadOnlyList<(string Id, string? Problem)> mappings, string initial,
+        Func<IReadOnlyDictionary<string, string>, bool>? visible = null, string? hint = null)
+    {
+        return new FormField
+        {
+            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Choice, Required = true, Initial = initial, VisibleWhen = visible,
+            Choices = mappings.Select(m => (m.Id, m.Problem is null ? m.Id : UiText.T("Cm_MappingUnusable", m.Id))).ToList(),
+            LiveHint = values => mappings.FirstOrDefault(m => m.Id == V(values, key)).Problem ?? hint
+        };
     }
 
     // ------------------------------------------------------------ USB
@@ -104,8 +120,7 @@ internal static partial class PassthroughEditors
             new() { Key = "mode", LabelKey = "HwEd_UsbMode", Kind = FormFieldKind.Choice, Initial = mode,
                 Choices = [("spice", "HwEd_UsbSpice"), ("mapped", "HwEd_UsbMapped"), ("device", "HwEd_UsbDevice"),
                     ("port", "HwEd_UsbPort")] },
-            new() { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice, Required = true,
-                Choices = await MappingsAsync(ctx, "usb"), Initial = usb.Get("mapping"), VisibleWhen = Mode("mapped") },
+            MappingField("mapping", "HwEd_MappedDevice", await MappingsAsync(ctx, "usb"), usb.Get("mapping"), Mode("mapped")),
             new() { Key = "device", LabelKey = "HwEd_UsbDeviceId", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("device"),
                 Choices = [.. devices, .. mode == "device" && devices.All(d => d.Item1 != NormalizeUsbId(host))
                     ? [(NormalizeUsbId(host), NormalizeUsbId(host))]

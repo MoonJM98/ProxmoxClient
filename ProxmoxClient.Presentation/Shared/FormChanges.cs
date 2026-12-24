@@ -18,7 +18,8 @@ public static class FormChanges
             if (!field.IsInput || field.Key == FormHelpers.ConfirmKey) continue;
 
             var value = values.GetValueOrDefault(field.Key, string.Empty);
-            var changed = field is { Kind: FormFieldKind.MultiChoice, IsOrdered: false } ? !SameItems(value, Before(field)) : value != Before(field);
+            var isSet = field is { Kind: FormFieldKind.MultiChoice, IsOrdered: false } or { HasPriorities: true };
+            var changed = isSet ? !SameItems(value, Before(field)) : value != Before(field);
             var blank = value.Length == 0 || field.Kind == FormFieldKind.Bool && value == "0";
             if (changed || !changedOnly && !blank)
                 lines.Add($"{UiText.T(field.LabelKey)}: {(hidden?.Contains(field) == true ? Gone(field) : Describe(field, value, changed))}");
@@ -67,6 +68,7 @@ public static class FormChanges
     {
         if (field.Kind == FormFieldKind.Bool) return UiText.T(value == "1" ? "FormChange_On" : "FormChange_Off");
         if (value.Length == 0 && field.Kind != FormFieldKind.Choice) return UiText.T("FormChange_Empty");
+        if (field.HasPriorities) return PriorityList.Describe(value);
 
         var text = field.Kind == FormFieldKind.MultiChoice ? Names(field, value.Split(',')) : Name(field, value);
         return text.Length > MaxLength && field.Kind != FormFieldKind.MultiChoice ? text[..MaxLength] + "…" : text;

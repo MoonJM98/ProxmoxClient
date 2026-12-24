@@ -136,6 +136,7 @@ public sealed partial class TableTab
                 ClipboardContentBinding = text, CellTemplate = new FuncDataTemplate<TableRow>((row, _) => cell(row))
             };
         created.Header = L.T(column.HeaderKey);
+        created.IsVisible = IsShown(column, []); // 읽기 전에도 쓰지 않을 열을 보이지 않는다
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
         created.MinWidth = fill ? MinFillColumnWidth : 0;
         created.CustomSortComparer = new RowComparer(column);

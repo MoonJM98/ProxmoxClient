@@ -24,7 +24,7 @@ internal static class ImportGuestAction
     {
         return new TableAction
         {
-            LabelKey = "Import_Action", IconKey = "IconDownload", NeedsSelection = true,
+            LabelKey = "Import_Action", IconKey = "IconDownload", NeedsSelection = true, IsDefault = true,
             Requires = new ApiFeature(() => api.Supports(new PveApiVersion(8, 1))),
             // 디스크 이미지(.vmdk 등)는 게스트가 아니다
             AppliesTo = row => GuestExtensions.Any(e => Value(row, "volid").EndsWith(e, StringComparison.OrdinalIgnoreCase)),

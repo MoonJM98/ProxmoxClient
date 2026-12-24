@@ -72,8 +72,8 @@ internal static class DiskTabs
         new() { Key = "free", HeaderKey = "NodeDisks_Free", Width = 100, Format = TableFormats.Bytes },
         new() { Key = "alloc", HeaderKey = "NodeDisks_Used", Width = 100, Format = TableFormats.Bytes },
         UsedShare("Nh_Usage", "size"),
-        new() { Key = "frag", HeaderKey = "NodeDisks_Fragmentation", Width = 70 },
-        new() { Key = "dedup", HeaderKey = "NodeDisks_Dedup", Width = 70 },
+        new() { Key = "frag", HeaderKey = "NodeDisks_Fragmentation", Width = 70, Format = percent => percent.Length == 0 ? percent : percent + " %" },
+        new() { Key = "dedup", HeaderKey = "NodeDisks_Dedup", Width = 70, Format = ratio => ratio.Length == 0 ? ratio : ratio + "×" },
         new() { Key = "health", HeaderKey = "Table_State", Width = 90 }
     ];
 
@@ -190,7 +190,7 @@ internal static class DiskTabs
     {
         var smart = new TableAction
         {
-            LabelKey = "NodeDisks_Smart", IconKey = "IconList", NeedsSelection = true,
+            LabelKey = "NodeDisks_Smart", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
             Run = (row, owner) => ShowSmartAsync(api, node, row!["devpath"], owner)
         };
         if (!canEdit) return [smart];

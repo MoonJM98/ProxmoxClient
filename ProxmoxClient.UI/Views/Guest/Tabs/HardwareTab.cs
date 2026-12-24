@@ -67,6 +67,9 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     /// <summary>불러온 직후 네트워크 칸으로 만든 net0 — 저장 때 이와 같으면 사용자가 칸을 건드리지 않은 것이다. 못 읽었으면 null.</summary>
     private string? _loadedNet0;
 
+    /// <summary>불러온 직후의 네트워크 칸 — 저장할 때 무엇이 바뀌는지 견준다. 장치가 없었으면 비어 있다.</summary>
+    private IReadOnlyList<FormField> _loadedNic = [];
+
     /// <summary>게스트가 있는 노드의 CPU·메모리 — 최대치 안내와 저장 전 검사에 쓴다(못 읽으면 null).</summary>
     private PveNodeStatus? _host;
 
@@ -283,6 +286,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         _cpuLimit.Text = Get("cpulimit");
         ParseNet0(Get("net0"));
         _loadedNet0 = BuildNet0();
+        _loadedNic = NicFields(isEmpty: Get("net0").Length == 0);
         _save.IsEnabled = true;
         ShowWaiting();
         SetStatus(Loc.T("GuestSettingsWindow_M02"));
@@ -478,6 +482,37 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         return changes;
     }
 
+    /// <summary>보내기 전에 묻는 창에 보일 줄 — 네트워크는 바뀐 칸마다.</summary>
+    private IReadOnlyList<string> ChangeLines(IReadOnlyDictionary<string, string> changes)
+    {
+        var fields = Keys.Where(k => k.Key != "net0" && changes.ContainsKey(k.Key))
+            .Select(k => new FormField { Key = k.Key, LabelKey = k.LabelKey, Initial = Get(k.Key) }).ToList();
+        var lines = FormChanges.Lines(fields, changes, changedOnly: true);
+        if (!changes.ContainsKey("net0")) return lines;
+
+        return [..lines, ..FormChanges.Lines(_loadedNic, NicFields().ToDictionary(f => f.Key, f => f.Initial), changedOnly: true)];
+    }
+
+    /// <summary>네트워크 칸의 이름과 지금 적힌 값.</summary>
+    private List<FormField> NicFields(bool isEmpty = false)
+    {
+        FormField Of(string labelKey, string? value, FormFieldKind kind = FormFieldKind.Text) => new()
+        {
+            Key = labelKey, LabelKey = labelKey, Kind = kind, Initial = isEmpty ? string.Empty : value?.Trim() ?? string.Empty,
+            Choices = kind == FormFieldKind.Choice ? ChoiceLists.NicModels : null
+        };
+
+        return
+        [
+            Of("GuestSettingsWindow_17", _bridge.Text),
+            ..IsVm
+                ? [Of("GuestSettingsWindow_18", ComboChoices.Selected(_nicModel), FormFieldKind.Choice), Of("GuestSettingsWindow_19", _mac.Text)]
+                : new[] { Of("IP", _ip.Text) },
+            Of("GuestSettingsWindow_21", _vlan.Text),
+            Of("FirewallWindow_01", _nicFirewall.IsChecked == true ? "1" : "0", FormFieldKind.Bool)
+        ];
+    }
+
     private async Task OnSaveAsync()
     {
         if (_busy) return;
@@ -502,7 +537,8 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         try
         {
             // 비운 칸은 delete 로 보내 서버 기본값으로 되돌린다("memory=" 같은 빈 값은 서버가 거절한다)
-            using var flow = WriteConfirmation.Begin(Loc.T("GuestTab_Hardware"));
+            var lines = ChangeLines(changes);
+            using var flow = WriteConfirmation.Begin(Loc.T("GuestTab_Hardware"), changes: _ => lines);
             // 읽을 때 받은 digest — 그 사이 다른 곳에서 설정이 바뀌었으면 서버가 거절한다(덮어쓰지 않음)
             await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId,
                 _pending.AddDigest(FormHelpers.UpdateForm(changes)));

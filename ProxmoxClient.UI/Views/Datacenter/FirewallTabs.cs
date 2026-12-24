@@ -324,7 +324,7 @@ internal static class FirewallTabs
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
                 Run = (row, owner) => SubmitAsync(owner, Loc.T("DcFirewall_EditGroup", row!["group"]),
                     RenameFields("group", row["group"], Value(row, "comment")),
-                    values => api.Firewall.SaveGroupAsync(RenameForm("group", row["group"], values)),
+                    values => api.Firewall.SaveGroupAsync(RenameForm("group", row["group"], values), DigestGuard.Of(row)),
                     "DcFirewall_Updated", titleIsKey: false)
             },
             DeleteAction(row => Loc.T("DcFirewall_DeleteConfirm", row["group"]),
@@ -366,7 +366,7 @@ internal static class FirewallTabs
                         ["cidr"] = values["cidr"], ["comment"] = values["comment"]
                     };
                     if (values["name"] != row["name"]) form["rename"] = values["name"];
-                    return api.Firewall.UpdateAliasAsync(scope, row["name"], form);
+                    return api.Firewall.UpdateAliasAsync(scope, row["name"], form, DigestGuard.Of(row));
                 }, "DcFirewall_Updated", titleIsKey: false)
             },
             DeleteAction(row => Loc.T("DcFirewall_DeleteConfirm", row["name"]),
@@ -403,7 +403,7 @@ internal static class FirewallTabs
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
                 Run = (row, owner) => SubmitAsync(owner, Loc.T("DcFirewall_EditIpSet", row!["name"]),
                     RenameFields("name", row["name"], Value(row, "comment")),
-                    values => api.Firewall.SaveIpSetAsync(scope, RenameForm("name", row["name"], values)),
+                    values => api.Firewall.SaveIpSetAsync(scope, RenameForm("name", row["name"], values), DigestGuard.Of(row)),
                     "DcFirewall_Updated", titleIsKey: false)
             },
             DeleteAction(row => Loc.T("DcFirewall_DeleteIpSetConfirm", row["name"]),
@@ -434,8 +434,8 @@ internal static class FirewallTabs
                     new FormField { Key = "nomatch", LabelKey = "DcFirewall_NoMatch", Kind = FormFieldKind.Bool,
                         Initial = Value(row, "nomatch") is "1" ? "1" : "0" },
                     new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(row, "comment") }
-                ], values => api.Firewall.UpdateIpSetEntryAsync(scope, name, row["cidr"], values), "DcFirewall_Updated",
-                    titleIsKey: false)
+                ], values => api.Firewall.UpdateIpSetEntryAsync(scope, name, row["cidr"], values, DigestGuard.Of(row)),
+                    "DcFirewall_Updated", titleIsKey: false)
             },
             DeleteAction(row => Loc.T("DcFirewall_DeleteConfirm", row["cidr"]),
                 row => api.Firewall.DeleteIpSetEntryAsync(scope, name, row["cidr"]), "DcFirewall_Deleted")

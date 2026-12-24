@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -72,6 +73,8 @@ public static class StorageTabs
             ]));
         Add("images", "StorageContent_Images", "IconDatabase", kinds.Contains("images") || kinds.Contains("rootdir"),
             () => DiskImages.Create(api, node, storage, canDelete, openGuest));
+        Add("permissions", "DcTab_Permissions", "IconCheck", permissions.CanAuditPermissions,
+            () => DatacenterTables.AclAt(api, $"/storage/{storage}", "Cm_AclStorageHint", permissions.Has("Permissions.Modify")));
 
         return tabs;
     }

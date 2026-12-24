@@ -32,7 +32,8 @@ internal static partial class FirewallRules
 
     // ------------------------------------------------------------ 옮기기
 
-    private static IEnumerable<TableAction> Moves(ProxmoxApiClient api, FirewallScope scope, Func<int> count)
+    private static IEnumerable<TableAction> Moves(ProxmoxApiClient api, FirewallScope scope,
+        Func<IReadOnlyList<IReadOnlyDictionary<string, string>>> rules)
     {
         var up = Move(api, scope, "FwRule_MoveUp", "Sec_PlaceUp", pos => pos - 1) with
         {
@@ -44,10 +45,36 @@ internal static partial class FirewallRules
             up,
             Move(api, scope, "FwRule_MoveDown", "Sec_PlaceDown", pos => pos + 2) with
             {
-                IconKey = "IconArrowDown", IconOnly = true, AppliesTo = row => Pos(row) < count() - 1, BlockedKey = "Sec_AlreadyBottom"
+                IconKey = "IconArrowDown", IconOnly = true, AppliesTo = row => Pos(row) < rules().Count - 1, BlockedKey = "Sec_AlreadyBottom"
+            },
+            new TableAction
+            {
+                LabelKey = "Cm_RuleMove", IconKey = "IconList", NeedsSelection = true, MenuKey = More,
+                AppliesTo = _ => rules().Count > 1, BlockedKey = "Cm_RuleAlone",
+                Run = (row, owner) => MoveToAsync(api, scope, rules(), row!, owner)
             }
         ];
     }
+
+    /// <summary>여러 칸을 한 번에 옮긴다 — 제자리인 '이 규칙 앞'과 '바로 다음 규칙 앞'은 고를 수 없다.</summary>
+    private static async Task<string?> MoveToAsync(ProxmoxApiClient api, FirewallScope scope,
+        IReadOnlyList<IReadOnlyDictionary<string, string>> rules, IReadOnlyDictionary<string, string> row, object? owner)
+    {
+        var pos = Pos(row);
+        var places = rules.Where(rule => Pos(rule) > 0 && Pos(rule) != pos && Pos(rule) != pos + 1)
+            .Select(rule => (Value(rule, "pos"), UiText.T("Cm_RuleBefore", Pos(rule), DescribeWithComment(rule)))).ToList();
+        if (pos > 0) places.Insert(0, ("0", "Cm_RuleTop"));
+        if (pos < rules.Count - 1) places.Add(($"{rules.Count}", "Cm_RuleBottom"));
+
+        var chosen = await AppUi.SubmitFormAsync(owner, UiText.T("Cm_RuleMoveTitle", pos, Describe(row)),
+        [
+            new FormField { Key = "moveto", LabelKey = "Cm_RulePlace", Kind = FormFieldKind.Choice, Choices = places, Required = true }
+        ], values => api.Firewall.UpdateRuleAsync(scope, $"{pos}", values, DigestGuard.Of(row)));
+        return chosen is null ? null : Moved(pos, int.Parse(chosen["moveto"]));
+    }
+
+    private static string DescribeWithComment(IReadOnlyDictionary<string, string> rule) =>
+        Value(rule, "comment") is { Length: > 0 } comment ? $"{Describe(rule)} · {comment}" : Describe(rule);
 
     /// <summary>끌어다 놓기 — 놓은 자리 바로 뒤의 규칙 앞으로, 없으면 맨 아래로.</summary>
     private static TableAction MoveBefore(ProxmoxApiClient api, FirewallScope scope, IReadOnlyDictionary<string, string>? next, int count)
@@ -69,10 +96,12 @@ internal static partial class FirewallRules
                 var (pos, moveTo) = (Pos(row!), before(Pos(row!)));
                 await api.Firewall.UpdateRuleAsync(scope, pos.ToString(),
                     new Dictionary<string, string> { ["moveto"] = moveTo.ToString() }, DigestGuard.Of(row));
-                return UiText.T("FwRule_Moved", pos, moveTo > pos ? moveTo - 1 : moveTo);
+                return Moved(pos, moveTo);
             }
         };
     }
+
+    private static string Moved(int pos, int moveTo) => UiText.T("FwRule_Moved", pos, moveTo > pos ? moveTo - 1 : moveTo);
 
     private static int Pos(IReadOnlyDictionary<string, string> row)
     {

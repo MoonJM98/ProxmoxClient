@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -96,7 +97,7 @@ internal static partial class RealmActions
         return await SubmitAsync(owner, UiText.T("DcRealms_EditTitle", realm), Fields(type, config), async values =>
         {
             var form = Changes(type, config, values);
-            return form.Count == 0 ? string.Empty : await api.Realms.UpdateAsync(realm, form);
+            return form.Count == 0 ? string.Empty : await api.Realms.UpdateAsync(realm, form, DigestGuard.Of(config));
         }, "DcRealms_Updated", titleIsKey: false, validate: v => Validate(type, v));
     }
 

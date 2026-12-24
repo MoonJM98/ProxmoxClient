@@ -5,42 +5,34 @@ using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
 namespace ProxmoxClient.Presentation.Node;
 
-/// <summary>
-///     노드 Ceph 화면 — 상태·설정·모니터·매니저·OSD·CephFS·풀·로그. Ceph 가 설치되지 않은 노드는 각 탭에 '설치되지
-///     않음' 안내가 보이며, 모니터 탭의 'Ceph 설치'로 설치 마법사를 연다.
-/// </summary>
+/// <summary>노드 Ceph 화면 — 자주 보는 것부터. 설치와 첫 설정은 이 화면 앞의 안내가 맡는다.</summary>
 internal static class CephTabs
 {
-    public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canEdit, bool canConsole, bool canReadLog = true)
+    public static SubTabsSpec Create(ProxmoxApiClient api, string node, bool canEdit, bool canReadLog = true)
     {
-        var install = new List<TableAction>();
-        if (canConsole) install.Add(AppParts.Current.CephInstall(api, node));
-        if (canEdit) install.Add(CephSetup.Action(api, node));
         return new SubTabsSpec(new List<SubTabSpec>
         {
             new("DcHa_Status", () => new CephStatusSpec(() => Guard(() => api.Ceph.StatusJsonAsync(node)), "CephTab_StatusHint")
                 { LoadVersions = () => api.Ceph.ClusterMetadataJsonAsync(), CheckActions = canEdit ? CephMaintenance.CheckActions(api) : [] }),
-            new("CephTab_Config", () => new TextSpec(async () => (await Guard(() => api.Ceph.ConfigTextAsync(node)),
-                string.Empty), null, "CephTab_ConfigHint") { TopAligned = true }),
-            new("CephTab_Monitors", () => CephManage.Service(api, node, "mon", "CephTab_MonitorsHint",
-                canEdit, install)),
-            new("CephTab_Managers", () => CephManage.Service(api, node, "mgr", "CephTab_ManagersHint",
-                canEdit)),
             new("CephTab_Osd", () => CephOsds.Create(api, node, canEdit)),
-            new("CephTab_CephFs", () => CephManage.FileSystems(api, node, canEdit)),
-            new("CephFlags_Tab", () => CephExtras.Flags(api, node, canEdit)),
-            CephMaintenance.MutesTab(api, canEdit),
             new("CephTab_Pools", () => CephPools.Create(api, node, canEdit)),
-            new("CephTab_Crush", () => new TextSpec(async () => (await Guard(() => api.Ceph.CrushMapAsync(node)),
-                string.Empty), null, "CephTab_CrushHint") { TopAligned = true }),
-            new("CephTab_ConfigDb", () => new TableSpec(() => Guard(() => api.Ceph.ConfigDbAsync(node)),
-                CephExtras.ConfigDbColumns, "CephTab_ConfigDbHint"),
-                api.Ceph.Feature(nameof(CephApi.ConfigDbAsync))),
+            new("CephTab_Monitors", () => CephManage.Service(api, node, "mon", "CephTab_MonitorsHint", canEdit)),
             new("DcFirewall_Log", () => new TextSpec(async () =>
             {
                 var lines = await Guard(() => api.Ceph.LogAsync(node));
                 return (string.Join('\n', lines.Select(l => Value(l, "t"))), string.Empty);
-            }, null, "CephTab_LogHint") { LogName = $"ceph-{node}" })
+            }, null, "CephTab_LogHint") { LogName = $"ceph-{node}" }),
+            new("CephTab_Managers", () => CephManage.Service(api, node, "mgr", "CephTab_ManagersHint", canEdit)),
+            new("CephTab_CephFs", () => CephManage.FileSystems(api, node, canEdit)),
+            new("CephFlags_Tab", () => CephExtras.Flags(api, node, canEdit)),
+            CephMaintenance.MutesTab(api, canEdit),
+            new("CephTab_Config", () => new TextSpec(async () => (await Guard(() => api.Ceph.ConfigTextAsync(node)),
+                string.Empty), null, "CephTab_ConfigHint") { TopAligned = true }),
+            new("CephTab_Crush", () => new TextSpec(async () => (await Guard(() => api.Ceph.CrushMapAsync(node)),
+                string.Empty), null, "CephTab_CrushHint") { TopAligned = true }),
+            new("CephTab_ConfigDb", () => new TableSpec(() => Guard(() => api.Ceph.ConfigDbAsync(node)),
+                CephExtras.ConfigDbColumns, "CephTab_ConfigDbHint"),
+                api.Ceph.Feature(nameof(CephApi.ConfigDbAsync)))
         }.Where(tab => canReadLog || tab.LabelKey != "DcFirewall_Log").ToList());
     }
 

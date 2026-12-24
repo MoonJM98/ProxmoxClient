@@ -12,7 +12,7 @@ internal static class MonitoringTabs
     private static readonly IReadOnlyList<TableColumn> MetricColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 100 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 100, Format = MetricType },
         new() { Key = "server", HeaderKey = "DcStorage_Server", Width = 0 },
         new() { Key = "port", HeaderKey = "DcRealms_Port", Width = 80 },
         new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status }
@@ -59,6 +59,8 @@ internal static class MonitoringTabs
     private static readonly (string, string)[] MetricTypes =
         [("influxdb", "InfluxDB"), ("graphite", "Graphite"), ("opentelemetry", "OpenTelemetry")];
 
+    private static string MetricType(string type) => MetricTypes.FirstOrDefault(t => t.Item1 == type).Item2 ?? type;
+
     private static async Task<string?> AddMetricAsync(ProxmoxApiClient api, object? owner)
     {
         var picked = await AppUi.FormAsync(owner, UiText.T("DcMetrics_AddTitle"),
@@ -73,7 +75,7 @@ internal static class MonitoringTabs
         if (picked is null) return null;
 
         var type = picked["type"];
-        return await SubmitAsync(owner, UiText.T("DcMetrics_AddTypeTitle", type), MetricFields(type, null), values =>
+        return await SubmitAsync(owner, UiText.T("DcMetrics_AddTypeTitle", MetricType(type)), MetricFields(type, null), values =>
         {
             var form = NonEmpty(MetricForm(values));
             form.Remove("id");

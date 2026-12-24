@@ -39,12 +39,19 @@ public sealed class SdnRoutingApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.DeleteActionAsync($"{Prefix}/{Seg(id)}", ct).ConfigureAwait(false);
     }
 
-    /// <summary>접두사 목록의 항목 — seq·action(permit·deny)·prefix·ge·le.</summary>
+    /// <summary>
+    ///     접두사 목록의 항목 — seq·action(permit·deny)·prefix·ge·le. 서버가 항목에는 digest 를 주지 않아, 먼저 읽은 목록의 것을
+    ///     붙인다(그 뒤에 바뀌면 옛 digest 라 거절된다).
+    /// </summary>
+    [PveApi("GET", "/cluster/sdn/prefix-lists", Since = Since)]
     [PveApi("GET", "/cluster/sdn/prefix-lists/{id}/entries", Since = Since)]
     public async Task<IReadOnlyList<Row>> ListPrefixEntriesAsync(string id, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetTableAsync($"{Prefix}/{Seg(id)}/entries", ct).ConfigureAwait(false);
+        var lists = await Api.GetTableAsync($"{Prefix}?verbose=1", ct).ConfigureAwait(false);
+        var digest = lists.FirstOrDefault(list => list.GetValueOrDefault("id") == id)?.GetValueOrDefault("digest");
+        var entries = await Api.GetTableAsync($"{Prefix}/{Seg(id)}/entries", ct).ConfigureAwait(false);
+        return entries.Select(entry => FirewallApi.WithDigest(entry, digest)).ToList();
     }
 
     [PveApi("POST", "/cluster/sdn/prefix-lists/{id}/entries", Since = Since)]
@@ -57,11 +64,11 @@ public sealed class SdnRoutingApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/sdn/prefix-lists/{id}/entries/{url_seq}", Since = Since)]
     public async Task<string> UpdatePrefixEntryAsync(string id, string seq, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.SendWithArraysAsync(HttpMethod.Put, $"{Prefix}/{Seg(id)}/entries/{Seg(seq)}", form, Delete, ct)
-            .ConfigureAwait(false);
+        return await Api.SendWithArraysAsync(HttpMethod.Put, $"{Prefix}/{Seg(id)}/entries/{Seg(seq)}",
+            FirewallApi.WithDigest(form, digest), Delete, ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/sdn/prefix-lists/{id}/entries/{url_seq}", Since = Since)]
@@ -95,13 +102,13 @@ public sealed class SdnRoutingApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("PUT", "/cluster/sdn/route-maps/entries/{route-map-id}/entry/{order}", Since = Since)]
     public async Task<string> UpdateRouteMapEntryAsync(string mapId, string order,
         IReadOnlyDictionary<string, string> form, IReadOnlyList<string> match, IReadOnlyList<string> set,
-        IReadOnlyList<string> delete, CancellationToken ct = default)
+        IReadOnlyList<string> delete, string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
         var pairs = Pairs(form, match, set);
         pairs.AddRange(delete.Select(d => new KeyValuePair<string, string>("delete", d)));
-        return await Api.SendPairsAsync(HttpMethod.Put, $"{RouteMaps}/{Seg(mapId)}/entry/{Seg(order)}", pairs, ct)
-            .ConfigureAwait(false);
+        return await Api.SendPairsAsync(HttpMethod.Put, $"{RouteMaps}/{Seg(mapId)}/entry/{Seg(order)}",
+            FirewallApi.WithDigest(pairs, digest), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/sdn/route-maps/entries/{route-map-id}/entry/{order}", Since = Since)]

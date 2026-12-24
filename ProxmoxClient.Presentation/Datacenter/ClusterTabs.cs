@@ -1,6 +1,7 @@
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -9,19 +10,10 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// <summary>데이터센터의 클러스터 구성·SDN·리소스 매핑·Ceph 상태 화면.</summary>
 internal static class ClusterTabs
 {
-    private static readonly IReadOnlyList<TableColumn> ClusterNodeColumns =
-    [
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "nodeid", HeaderKey = "Table_NodeId", Width = 80 },
-        new() { Key = "quorum_votes", HeaderKey = "DcCluster_Votes", Width = 80 },
-        new() { Key = "ring0_addr", HeaderKey = "DcCluster_Link0", Width = 160, Mobile = MobileColumn.Summary },
-        new() { Key = "ring1_addr", HeaderKey = "DcCluster_Link1", Width = 0, Mobile = MobileColumn.Summary }
-    ];
-
     private static readonly IReadOnlyList<TableColumn> ZoneColumns =
     [
         new() { Key = "zone", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = SdnTypes.Name },
         new() { Key = "bridge", HeaderKey = "DcSdn_Bridge", Width = 110 },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
         new() { Key = "mtu", HeaderKey = "NodeNetwork_Mtu", Width = 70 },
@@ -40,52 +32,76 @@ internal static class ClusterTabs
 
     private static readonly IReadOnlyList<TableColumn> SdnStatusColumns =
     [
-        new() { Key = "sdn", HeaderKey = "DcSdn_Zone", Width = 140 },
+        new() { Key = "sdn", HeaderKey = "Table_Name", Width = 140 },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 140 },
+        new() { Key = "_kind", HeaderKey = "Table_Type", Width = 160 },
         new() { Key = "status", HeaderKey = "Table_State", Width = 0 }
     ];
 
     // ------------------------------------------------------------ 클러스터
 
-    /// <summary>Corosync totem 설정·QDevice 상태 보기(읽기 전용).</summary>
-    private static IEnumerable<TableAction> ClusterViews(ProxmoxApiClient api)
-    {
-        yield return new TableAction
+    /// <summary>노드와 corosync 링크(최대 8개 — 쓰는 것만).</summary>
+    private static IReadOnlyList<TableColumn> ClusterNodeColumns() =>
+    [
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
+        new() { Key = "nodeid", HeaderKey = "Table_NodeId", Width = 80, Mobile = MobileColumn.Summary, MobileText = CardText.Named("nodeid", "Table_NodeId") },
+        new() { Key = "quorum_votes", HeaderKey = "DcCluster_Votes", Width = 80, Mobile = MobileColumn.Detail },
+        ..Enumerable.Range(0, 8).Select(link => new TableColumn
         {
-            LabelKey = "DcCluster_Totem", IconKey = "IconSettings",
-            Run = async (_, owner) => AppUi.ShowText(owner, UiText.T("DcCluster_Totem"),
-                await api.Cluster.TotemJsonAsync())
-        };
-        yield return new TableAction
-        {
-            LabelKey = "DcCluster_QDevice", IconKey = "IconServer",
-            Run = async (_, owner) => AppUi.ShowText(owner, UiText.T("DcCluster_QDevice"),
-                await api.Cluster.QDeviceJsonAsync())
-        };
-    }
+            Key = $"ring{link}_addr", HeaderKey = UiText.T("DcCluster_LinkN", link), Width = 160, HideWhenEmpty = true,
+            Mobile = link == 0 ? MobileColumn.Summary : MobileColumn.Detail
+        })
+    ];
 
+    /// <summary>클러스터의 노드 — 위에는 이름·설정 버전과 지금 할 수 있는 일(단독 노드면 만들기·가입)만 둔다.</summary>
     public static TableSpec Cluster(ProxmoxApiClient api, bool canEdit)
     {
-        var actions = new List<TableAction>
+        return new TableSpec(() => api.Cluster.ConfigNodesAsync(), ClusterNodeColumns(), "DcCluster_Hint")
         {
-            new()
+            Banner = async () =>
             {
-                LabelKey = "DcCluster_JoinInfo", IconKey = "IconCopy",
-                Run = async (_, owner) =>
+                try
                 {
-                    var info = await api.GetClusterJoinInfoAsync();
-                    if (info is null) return UiText.T("DcCluster_NotCluster");
-
-                    return AppUi.ShowText(owner, UiText.T("DcCluster_JoinInfo"),
-                        UiText.T("DcCluster_JoinInfoText", info.IpAddress, info.Fingerprint, info.Encoded));
+                    return await api.GetClusterJoinInfoAsync() is { } info
+                        ? new TableBanner(UiText.T("Cm_ClusterInfo", info.ClusterName, info.ConfigVersion, info.NodeCount), false, ClusterViews(api, info)) { IsInfo = true }
+                        : new TableBanner(UiText.T("DcCluster_NotCluster"), false, canEdit ? ClusterSetup(api) : []) { IsInfo = true };
+                }
+                catch (ProxmoxApiException ex) // 클러스터인지 모르니 만들기·가입도 막지 않는다
+                {
+                    return new TableBanner(ex.Message, true, canEdit ? ClusterSetup(api) : []);
                 }
             }
         };
-        actions.AddRange(ClusterViews(api));
+    }
 
-        if (canEdit)
-        {
-            actions.Add(new TableAction
+    private static IReadOnlyList<TableAction> ClusterViews(ProxmoxApiClient api, ClusterJoinInfo info)
+    {
+        return
+        [
+            new TableAction
+            {
+                LabelKey = "DcCluster_JoinInfo", IconKey = "IconCopy",
+                Run = (_, owner) => Task.FromResult(AppUi.ShowText(owner, UiText.T("DcCluster_JoinInfo"),
+                    UiText.T("DcCluster_JoinInfoText", info.IpAddress, info.Fingerprint, info.Encoded)))
+            },
+            new TableAction
+            {
+                LabelKey = "DcCluster_Totem", IconKey = "IconSettings",
+                Run = async (_, owner) => AppUi.ShowText(owner, UiText.T("DcCluster_Totem"), await api.Cluster.TotemJsonAsync())
+            },
+            new TableAction
+            {
+                LabelKey = "DcCluster_QDevice", IconKey = "IconServer",
+                Run = async (_, owner) => AppUi.ShowText(owner, UiText.T("DcCluster_QDevice"), await api.Cluster.QDeviceJsonAsync())
+            }
+        ];
+    }
+
+    private static IReadOnlyList<TableAction> ClusterSetup(ProxmoxApiClient api)
+    {
+        return
+        [
+            new TableAction
             {
                 LabelKey = "DcCluster_Create", IconKey = "IconPlus",
                 Run = (_, owner) => SubmitTaskAsync(api, owner, UiText.T("DcCluster_Create"),
@@ -98,16 +114,13 @@ internal static class ClusterTabs
                     new FormField { Key = "link2", LabelKey = "DcCluster_Link2", Trim = true, Advanced = true },
                     new FormField { Key = "link3", LabelKey = "DcCluster_Link3", Trim = true, Advanced = true }
                 ], values => api.Cluster.CreateAsync(NonEmpty(values)), "DcCluster_Created")
-            });
-            actions.Add(new TableAction
+            },
+            new TableAction
             {
                 LabelKey = "DcCluster_Join", IconKey = "IconLogIn",
                 Run = (_, owner) => JoinAsync(api, owner)
-            });
-        }
-
-        return new TableSpec(() => api.Cluster.ConfigNodesAsync(), ClusterNodeColumns, "DcCluster_Hint",
-            actions);
+            }
+        ];
     }
 
     /// <summary>
@@ -151,19 +164,22 @@ internal static class ClusterTabs
     // ------------------------------------------------------------ SDN
 
     /// <summary>
-    ///     노드별 SDN 영역 상태. PVE 8 까지는 자원 type=sdn(이름은 sdn), PVE 9 부터는 type=network ·
-    ///     network-type=zone(이름은 network)으로 온다 — 실제 PVE 9.2 는 ?type=sdn 에 빈 목록을 준다.
+    ///     노드별 SDN 영역·패브릭 상태. PVE 8 까지는 자원 type=sdn(영역만, 이름은 sdn), PVE 9 부터는 type=network ·
+    ///     network-type=zone·fabric(이름은 network)으로 온다 — 실제 PVE 9.2 는 ?type=sdn 에 빈 목록을 준다.
     ///     그래서 전체 자원을 읽어 두 모양을 모두 골라 이름을 sdn 칸으로 맞춘다.
     /// </summary>
     internal static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> SdnStatusAsync(ProxmoxApiClient api)
     {
         var rows = await api.Cluster.ResourcesAsync();
-        return rows.Where(IsSdnZone).Select(row =>
-        {
-            var copy = new Dictionary<string, string>(row, StringComparer.Ordinal);
-            if (Value(row, "sdn").Length == 0) copy["sdn"] = SdnName(row);
-            return (IReadOnlyDictionary<string, string>)copy;
-        }).ToList();
+        return rows.Where(row => Value(row, "type") is "sdn" or "network")
+            .Select(row => new Dictionary<string, string>(row) { ["sdn"] = SdnName(row), ["_kind"] = SdnKind(row) }).ToList();
+    }
+
+    /// <summary>영역인지 패브릭인지와 그 유형(예: 영역 · VLAN) — 옛 서버는 유형을 주지 않는다.</summary>
+    private static string SdnKind(IReadOnlyDictionary<string, string> row)
+    {
+        var (kindKey, type) = IsSdnZone(row) ? ("DcSdn_Zone", Value(row, "zone-type")) : ("Sec_SdnFabric", Value(row, "protocol"));
+        return type.Length == 0 ? UiText.T(kindKey) : $"{UiText.T(kindKey)} · {SdnTypes.Name(type)}";
     }
 
     internal static bool IsSdnZone(IReadOnlyDictionary<string, string> row)
@@ -185,13 +201,16 @@ internal static class ClusterTabs
         return id[(id.LastIndexOf('/') + 1)..];
     }
 
-    public static SubTabsSpec Sdn(ProxmoxApiClient api, bool canEdit)
+    public static SubTabsSpec Sdn(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var canEdit = permissions.Has("SDN.Allocate");
         // 새 노드를 더한 뒤처럼 바꾼 것이 없어도 적용할 때가 있어, 변경이 없을 때도 [더 보기]에 둔다
         var apply = SdnPending.Actions(api).Select(a => a with { MenuKey = "GuestLife_MoreMenu" });
+        // acl — 권한은 SDN 을 고칠 수 없어도 볼 수 있다
         TableSpec Table(Func<Task<IReadOnlyList<IReadOnlyDictionary<string, string>>>> load, IReadOnlyList<TableColumn> columns,
-            string hintKey, params IReadOnlyList<TableAction> actions) =>
-            new(() => SdnPending.RowsAsync(load()), columns, hintKey, canEdit ? [..SdnPending.Editable(actions), ..apply] : null)
+            string hintKey, IReadOnlyList<TableAction> actions, params IReadOnlyList<TableAction> acl) =>
+            new(() => SdnPending.RowsAsync(load()), columns, hintKey,
+                [..canEdit ? SdnPending.Editable(actions) : [], ..acl, ..canEdit ? apply : []])
             {
                 Banner = SdnPending.Banner(api, canEdit)
             };
@@ -202,9 +221,12 @@ internal static class ClusterTabs
             new("DcSdn_Status", () => new TableSpec(() => SdnStatusAsync(api), SdnStatusColumns, "DcSdn_StatusHint")
                 { IsLive = true, Banner = SdnPending.Banner(api, canEdit) }),
             new("DcSdn_Zones", () => Table(() => api.Sdn.ListAsync("zones", pending: true), ZoneColumns, "DcSdn_ZonesHint",
-                SdnActions.Zones(api))),
+                SdnActions.Zones(api),
+                AccessActions.AclOf(api, permissions, "Cm_AclZoneTitle", "Cm_AclZoneHint", "zone", row => $"/sdn/zones/{row["zone"]}"))),
             new("DcSdn_Vnets", () => Table(() => api.Sdn.ListAsync("vnets", pending: true), VnetColumns, "DcSdn_VnetsHint",
-                [..SdnActions.Vnets(api), SdnPending.VnetFirewall(api)])),
+                [..SdnActions.Vnets(api), SdnPending.VnetFirewall(api)],
+                [..AccessActions.AclOf(api, permissions, "Cm_AclVnetTitle", "Cm_AclVnetHint", "vnet",
+                    row => $"/sdn/zones/{row["zone"]}/{row["vnet"]}", row => Value(row, "vlanaware") == "1").Select(a => a with { MenuKey = "GuestLife_MoreMenu" })])),
             new("DcSdn_Controllers", () => SdnExtras.Controllers(api, canEdit)),
             new("DcSdn_Ipam", () => SdnExtras.Ipams(api, canEdit)),
             new("DcSdn_Dns", () => SdnExtras.Dns(api, canEdit)),

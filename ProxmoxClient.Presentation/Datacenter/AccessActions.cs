@@ -1,5 +1,6 @@
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -39,14 +40,33 @@ internal static class AccessActions
         ];
     }
 
+    /// <summary>고른 줄(풀·SDN 영역·VNet)에 준 권한을 새 화면으로 — 볼 권한이 없으면 두지 않는다.</summary>
+    /// <param name="hasVlans">그 VNet 의 VLAN 마다 따로 줄 수 있는가.</param>
+    public static IReadOnlyList<TableAction> AclOf(ProxmoxApiClient api, PermissionsInfo permissions, string titleKey, string hintKey,
+        string nameKey, Func<IReadOnlyDictionary<string, string>, string> path, Func<IReadOnlyDictionary<string, string>, bool>? hasVlans = null)
+    {
+        if (!permissions.CanAuditPermissions) return [];
+
+        return
+        [
+            new TableAction
+            {
+                LabelKey = "DcTab_Permissions", IconKey = "IconCheck", NeedsSelection = true,
+                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T(titleKey, row![nameKey]),
+                    DatacenterTables.AclAt(api, path(row), hintKey, permissions.Has("Permissions.Modify"), hasVlans?.Invoke(row) == true)))
+            }
+        ];
+    }
+
     /// <param name="fixedPath">주면 그 경로의 권한만 다룬다(게스트 창의 권한 탭 — /vms/{vmid}).</param>
-    public static IReadOnlyList<TableAction> Acl(ProxmoxApiClient api, string? fixedPath = null)
+    /// <param name="hasVlans">그 경로 아래의 VLAN 하나에만 줄 수도 있는가.</param>
+    public static IReadOnlyList<TableAction> Acl(ProxmoxApiClient api, string? fixedPath = null, bool hasVlans = false)
     {
         return
         [
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAclAsync(api, owner, fixedPath)
+                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAclAsync(api, owner, fixedPath, hasVlans)
             },
             DeleteAction(row => UiText.T("DcAcl_DeleteConfirm", row["path"], row["ugid"], row["roleid"]),
                 row => api.Access.UpdateAclAsync(new Dictionary<string, string>
@@ -63,7 +83,7 @@ internal static class AccessActions
     ///     권한 추가(PUT access/acl) — 경로와 대상을 적거나 고른다. 처음에는 비워 두어, 엉뚱한 곳이나 사람에게 주지 않는다.
     ///     역할은 NoAccess 로 시작한다(첫 항목 Administrator 가 실수로 부여되지 않게).
     /// </summary>
-    private static async Task<string?> AddAclAsync(ProxmoxApiClient api, object? owner, string? fixedPath)
+    private static async Task<string?> AddAclAsync(ProxmoxApiClient api, object? owner, string? fixedPath, bool hasVlans)
     {
         var roles = (await api.Access.ListRolesAsync()).ToDictionary(r => r["roleid"], r => Value(r, "privs"));
         List<FormField> fields = [];
@@ -88,11 +108,14 @@ internal static class AccessActions
             },
             new FormField { Key = "propagate", LabelKey = "Table_Propagate", Kind = FormFieldKind.Bool, Initial = "1" }
         ]);
+        if (hasVlans)
+            fields.Add(new FormField { Key = "vlan", LabelKey = "GuestSettingsWindow_21", Hint = UiText.T("Cm_AclVlanHint"), Number = NumberRange.Vlan });
 
         var title = UiText.T("DcAcl_AddTitle");
         return await SubmitAsync(owner, title, fields, async values =>
         {
             var path = fixedPath ?? values["path"];
+            if (Value(values, "vlan") is { Length: > 0 } vlan) path += $"/{vlan}";
             var (parameter, who) = AclChoices.Kind(values["who"]);
             var question = UiText.T("Sec_AclConfirm", path, UiText.T(who, values["who"]), values["roles"],
                 UiText.T(values["propagate"] == "1" ? "Sec_AclBelowToo" : "Sec_AclPathOnly"));

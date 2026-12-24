@@ -105,11 +105,12 @@ internal static partial class DatacenterTables
             canEdit ? RealmActions.Actions(api) : null);
     }
 
-    /// <summary>그 경로에 직접 준 권한만.</summary>
-    public static TableSpec AclAt(ProxmoxApiClient api, string path, string hintKey, bool canEdit)
+    /// <summary>그 경로에 직접 준 권한만 — VLAN 이 있는 VNet 이면 그 VLAN 에 준 것도.</summary>
+    public static TableSpec AclAt(ProxmoxApiClient api, string path, string hintKey, bool canEdit, bool hasVlans = false)
     {
-        return new TableSpec(async () => (await api.Access.ListAclAsync()).Where(entry => entry["path"] == path).ToList(),
-            AclColumns, hintKey, canEdit ? AccessActions.Acl(api, path) : null);
+        return new TableSpec(async () => (await api.Access.ListAclAsync())
+                .Where(entry => entry["path"] == path || hasVlans && entry["path"].StartsWith(path + "/", StringComparison.Ordinal)).ToList(),
+            AclColumns, hintKey, canEdit ? AccessActions.Acl(api, path, hasVlans) : null);
     }
 
     public static TableSpec Pools(ProxmoxApiClient api, PermissionsInfo permissions,

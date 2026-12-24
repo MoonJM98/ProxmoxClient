@@ -63,7 +63,7 @@ internal static partial class DeviceEditors
                 new FormField { Key = "link_down", LabelKey = "HwEd_Disconnect", Kind = FormFieldKind.Bool,
                     Advanced = true, Initial = net.IsOn("link_down") ? "1" : "0" },
                 new FormField { Key = "mtu", LabelKey = "HwEd_Mtu", Advanced = true, Initial = net.Get("mtu"),
-                    Hint = UiText.T("HwEd_MtuHint"), VisibleWhen = values => V(values, "model") == "virtio",
+                    Hint = UiText.T("HwEd_MtuHint"), VisibleWhen = values => V(values, "model") == "virtio", Number = new NumberRange(1, 65520),
                     Check = mtu => int.TryParse(mtu, out var size) && size is 1 or >= 576 and <= 65520 ? null : UiText.T("HwEd_MtuRange") },
                 new FormField { Key = "rate", LabelKey = "HwEd_RateLimit", Advanced = true, Initial = net.Get("rate"),
                     Hint = UiText.T("HwEd_UnlimitedHint"), Number = new NumberRange(0, 10240, Decimals: true) },

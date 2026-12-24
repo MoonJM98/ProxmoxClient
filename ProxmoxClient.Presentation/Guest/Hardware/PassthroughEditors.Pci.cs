@@ -54,8 +54,7 @@ internal static partial class PassthroughEditors
                 new FormField { Key = "mode", LabelKey = "HwEd_PciMode", Kind = FormFieldKind.Choice,
                     Initial = pci.Has("mapping") || key is null && mappings.Count > 0 ? "mapped" : "raw",
                     Choices = [("mapped", "HwEd_PciMapped"), ("raw", "HwEd_PciRaw")] },
-                new FormField { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice, Required = true,
-                    Choices = mappings, Initial = pci.Get("mapping"), VisibleWhen = Mode("mapped") },
+                MappingField("mapping", "HwEd_MappedDevice", mappings, pci.Get("mapping"), Mode("mapped")),
                 new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("raw"),
                     Choices = [.. devices, .. hostChoice.Length > 0 && devices.All(d => d.Item1 != hostChoice)
                         ? [(hostChoice, hostChoice)] : Array.Empty<(string, string)>()],
@@ -129,16 +128,12 @@ internal static partial class PassthroughEditors
     {
         var target = key ?? ctx.FreeSlot("virtiofs", MaxVirtiofs);
         var fs = key is null ? PropertyString.Empty : PropertyString.Parse(ctx.Get(key), "dirid");
-        var dirs = await MappingsAsync(ctx, "dir");
         return new HardwareEdit
         {
             Title = key is null ? UiText.T("HwAdd_Virtiofs") : UiText.T("Hw_Virtiofs", key),
             Fields =
             [
-                new FormField { Key = "dirid", LabelKey = "HwEd_DirId", Kind = FormFieldKind.Choice, Required = true,
-                    Choices = [.. dirs, .. fs.Get("dirid") is { Length: > 0 } d && dirs.All(x => x.Item1 != d)
-                        ? [(d, d)] : Array.Empty<(string, string)>()],
-                    Initial = fs.Get("dirid"), Hint = UiText.T("HwEd_DirIdHint") },
+                MappingField("dirid", "HwEd_DirId", await MappingsAsync(ctx, "dir"), fs.Get("dirid"), hint: UiText.T("HwEd_DirIdHint")),
                 new FormField { Key = "cache", LabelKey = "HwEd_Cache", Kind = FormFieldKind.Choice, Advanced = true,
                     Initial = fs.Get("cache"),
                     Choices = [("", "HwEd_VirtiofsCacheDefault"), ("auto", "auto"), ("always", "always"),

@@ -11,6 +11,16 @@ namespace ProxmoxClient.Core.Tests;
 /// <summary>데이터센터 화면의 값 풀기·요청 만들기.</summary>
 public sealed class DatacenterTests
 {
+    /// <summary>'가입 정보' 화면을 통째로 복사해 붙여도 알아본다.</summary>
+    [Fact]
+    public void JoinInfoCanBePastedWithItsExplanation()
+    {
+        var encoded = Convert.ToBase64String("""{"ipAddress":"192.168.10.11","fingerprint":"AB:CD","peerLinks":{"0":"10.0.0.1"}}"""u8);
+        var info = ProxmoxApiClient.ParseClusterJoinInfo($"주소: 192.168.10.11\n지문: AB:CD\n\n붙여 넣으세요.\n\n{encoded}\n")!;
+        Assert.Equal((encoded, "192.168.10.11", "10.0.0.1"), (info.Encoded, info.IpAddress, info.PeerLinks[0]));
+        Assert.Null(ProxmoxApiClient.ParseClusterJoinInfo("주소: 192.168.10.11"));
+    }
+
     [Theory]
     [InlineData("disarmed, resource mode: freeze (CRM watchdog released)", "disarmed", "disarmed")]
     [InlineData("pve1 (active, Wed Dec 23 09:00:00 2026)", null, "active")]

@@ -57,7 +57,11 @@ public sealed class TableSpec(
 public sealed record RowFilter(string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Keep);
 
 /// <summary>표 위에 두는 안내 한 줄 — 주의할 상태(IsError 면 빨강)와 그 자리에서 할 작업(고른 행 없이 부른다).</summary>
-public sealed record TableBanner(string Text, bool IsError = false, params IReadOnlyList<TableAction> Actions);
+public sealed record TableBanner(string Text, bool IsError = false, params IReadOnlyList<TableAction> Actions)
+{
+    /// <summary>주의할 것이 아니라 알아 둘 것 — 경고 색과 표시가 없다. WPF 는 보지 않는다.</summary>
+    public bool IsInfo { get; init; }
+}
 
 /// <summary>글 보기·편집 — 앱의 TextEditTab 생성자와 같다(save 가 없으면 읽기 전용).</summary>
 public class TextSpec(

@@ -64,18 +64,14 @@ internal static partial class SdnActions
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "simple",
-                Choices =
-                [
-                    ("simple", "Simple"), ("vlan", "VLAN"), ("qinq", "QinQ"), ("vxlan", "VXLAN"),
-                    ("evpn", "EVPN")
-                ]
+                Choices = SdnTypes.Choices("simple", "vlan", "qinq", "vxlan", "evpn")
             }
         ]);
         if (picked is null) return null;
 
         var type = picked["type"];
         var fields = await ZoneFieldsAsync(api, type, null);
-        return await SubmitAsync(owner, UiText.T("DcSdn_AddZoneType", type), fields, values =>
+        return await SubmitAsync(owner, UiText.T("DcSdn_AddZoneType", SdnTypes.Name(type)), fields, values =>
         {
             var form = NonEmpty(values);
             form["type"] = type;
@@ -267,7 +263,7 @@ internal static partial class SdnActions
         fields.AddRange(
         [
             new FormField { Key = "zone", LabelKey = "DcSdn_Zone", Kind = FormFieldKind.Choice, Required = true, Initial = V("zone"),
-                Choices = types.Select(z => (z.Key, $"{z.Key} ({z.Value})")).ToList() },
+                Choices = types.Select(z => (z.Key, $"{z.Key} ({SdnTypes.Name(z.Value)})")).ToList() },
             new FormField { Key = "alias", LabelKey = "DcSdn_Alias", Initial = V("alias") },
             // 서버가 받지 않는 것은 숨긴다 — simple 은 태그, evpn 은 VLAN 인식
             new FormField { Key = "tag", LabelKey = "DcSdn_Tag", Initial = V("tag"), Trim = true, Hint = UiText.T("DcSdn_TagHint"),
@@ -302,7 +298,7 @@ internal static partial class SdnActions
     internal static string? TagProblem(string zoneType, string tag)
     {
         if (tag.Length == 0)
-            return zoneType is "vlan" or "vxlan" or "evpn" ? UiText.T("Dc2_VnetTagNeeded", zoneType) : null;
+            return zoneType is "vlan" or "vxlan" or "evpn" ? UiText.T("Dc2_VnetTagNeeded", SdnTypes.Name(zoneType)) : null;
 
         return zoneType is "vlan" or "qinq" && NumberRange.Vlan.Problem(tag) is { } problem
             ? $"{UiText.T("DcSdn_Tag")}: {problem}"

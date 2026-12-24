@@ -160,7 +160,7 @@ public static class SdnChecks
         c.WaitFor(() => Requests(c).Count > 0);
         var sent = Text(Requests(c, clear: true)[0]);
         c.Check("VNet 의 영역과 태그", "simple 은 태그 없음, vlan 은 태그가 꼭 있고 4094 까지", $"{string.Join(", ", seen)} · {needed} · {range} · {sent}",
-            seen is ["dev 태그 False", "tunnel 태그 True", "prod 태그 True"] && needed == L.T("Dc2_VnetTagNeeded", "vlan") &&
+            seen is ["dev 태그 False", "tunnel 태그 True", "prod 태그 True"] && needed == L.T("Dc2_VnetTagNeeded", "VLAN") &&
             range.Contains("4094") && sent == "POST /cluster/sdn/vnets vnet=office zone=prod tag=500");
 
         c.WaitFor(() => HasRow(c, "vnet100"));
@@ -228,7 +228,7 @@ public static class SdnChecks
         c.WaitFor(() => HasRow(c, "10.0.0.0/9"));
         c.Shot("sdn-prefix-entries");
         c.Check("접두사 항목 고치기", "비어 있는 최소·최대 길이는 따로따로 지워 달라고 해 저장됨", $"{entry} → {string.Join(" / ", Rows(c))}",
-            entry == "PUT /cluster/sdn/prefix-lists/pl-internal/entries/10 action=permit prefix=10.0.0.0/9 delete=ge\nle" && HasRow(c, "10.0.0.0/9"));
+            entry.StartsWith("PUT /cluster/sdn/prefix-lists/pl-internal/entries/10 action=permit prefix=10.0.0.0/9 delete=ge\nle digest=") && HasRow(c, "10.0.0.0/9"));
         await BackAsync(c);
 
         Click(c, "SdnRoute_RouteMaps");
@@ -250,8 +250,8 @@ public static class SdnChecks
         SelectRow(c, "rm-new");
         var deleted = Ask(c, () => Act(c, "Action_Delete"));
         c.Check("라우트 맵 고치기·지우기", "적용 전 동작(deny)과 조건 두 줄을 그대로 보내고, 새 항목은 이름과 순서로 지움", $"{edited} | {deleted}",
-            edited == "PUT /cluster/sdn/route-maps/entries/rm-out/entry/10 action=deny match=key=ip-address-prefix-list,value=pl-internal\nkey=metric,value=5 " +
-            "set=key=metric,value=7 delete=call\nexit-action" &&
+            edited.StartsWith("PUT /cluster/sdn/route-maps/entries/rm-out/entry/10 action=deny match=key=ip-address-prefix-list,value=pl-internal\nkey=metric,value=5 " +
+            "set=key=metric,value=7 delete=call\nexit-action digest=") &&
             deleted == $"{L.T("SdnRoute_DeleteMapConfirm", "rm-new", 20)} / DELETE /cluster/sdn/route-maps/entries/rm-new/entry/20" && !HasRow(c, "rm-new"));
         await HomeAsync(c, home);
     }

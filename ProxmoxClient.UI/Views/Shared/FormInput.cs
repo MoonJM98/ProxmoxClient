@@ -27,6 +27,7 @@ internal sealed class FormInput : StackPanel
     private Action<string>? _write;
     private Control? _editor;
     private CheckPicker? _guests;
+    private PriorityPicker? _priorities;
     private NoticeBar? _notice;
     private List<(string Value, string Label)> _choices = [];
     private string? _choicesOf; // 선택지를 정한 다른 칸의 값
@@ -47,6 +48,7 @@ internal sealed class FormInput : StackPanel
             FormFieldKind.MultiChoice => AddMultiChoice(),
             FormFieldKind.Multiline => AddMultiline(),
             FormFieldKind.Password => AddPassword(),
+            _ when field.HasPriorities => AddPriorities(),
             _ when field.Suggest is not null || field.Choices is { Count: > 0 } => AddSuggest(),
             _ when field.Lookup is not null => AddLookup(field.Lookup),
             _ => AddText()
@@ -108,7 +110,7 @@ internal sealed class FormInput : StackPanel
     {
         Problem = !IsNeeded || !Field.IsInput ? null
             : Field.Required && Value.Length == 0
-                ? L.T(Field.Kind is FormFieldKind.Choice or FormFieldKind.MultiChoice ? "FormDialog_RequiredPick" : "FormDialog_Required", Label)
+                ? L.T(Field.Kind is FormFieldKind.Choice or FormFieldKind.MultiChoice || Field.HasPriorities ? "FormDialog_RequiredPick" : "FormDialog_Required", Label)
             : FormatProblem();
         return Problem is null;
     }
@@ -128,7 +130,9 @@ internal sealed class FormInput : StackPanel
     {
         if (Field.ChoicesFrom is { } from) UpdateChoices(from, values.GetValueOrDefault(from.Key, string.Empty));
         if (Field.LiveHint is { } hint) ShowNote(hint(values));
+        if (Field.ChoiceNote is { } about && Value.Length > 0) ShowNote(about(Value));
         if (_guests is not null && Field.NodeKey is { } key) _guests.Node = values[key];
+        if (_priorities is not null && Field.PrioritiesWhen is { } when) _priorities.HasPriorities = when(values);
     }
 
     private string? FormatProblem()
@@ -187,7 +191,8 @@ internal sealed class FormInput : StackPanel
         var combo = new ComboBox
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }) // 디스크처럼 긴 글도 끝까지
+            ItemTemplate = new FuncDataTemplate<string>((text, _) => ChoiceItem(text)),
+            SelectionBoxItemTemplate = new FuncDataTemplate<string>((text, _) => ChoiceName(text))
         };
         if (Field.ChoicesFrom is null)
         {
@@ -207,6 +212,27 @@ internal sealed class FormInput : StackPanel
         };
         AddLabeled(combo);
         return () => combo.SelectedIndex >= 0 ? _choices[combo.SelectedIndex].Value : string.Empty;
+    }
+
+    /// <summary>항목의 이름 — 디스크처럼 긴 글도 끝까지.</summary>
+    private static TextBlock ChoiceName(string? text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>펼친 목록의 항목 — 설명이 있으면 이름 아래에.</summary>
+    private Control ChoiceItem(string? text)
+    {
+        var name = ChoiceName(text);
+        if (text is null || Field.ChoiceNote is not { } note) return name;
+
+        return new StackPanel
+        {
+            Children =
+            {
+                name, new TextBlock
+                {
+                    Text = note(_choices.First(c => L.T(c.Label) == text).Value), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap
+                }
+            }
+        };
     }
 
     private void ShowChoices(ComboBox combo, int selected)
@@ -296,6 +322,14 @@ internal sealed class FormInput : StackPanel
         if (checks.Count == 0) panel.Children.Add(new TextBlock { Text = L.T("FormDialog_NoChoices"), Opacity = 0.7 });
         AddLabeled(panel);
         return () => string.Join(",", checks.Where(c => c.Box.IsChecked == true).Select(c => c.Value));
+    }
+
+    private Func<string> AddPriorities()
+    {
+        _priorities = new PriorityPicker(Field.Choices ?? [], Field.Initial);
+        _priorities.Changed += OnChanged;
+        AddLabeled(_priorities);
+        return () => _priorities.Value;
     }
 
     private Func<string> AddText()

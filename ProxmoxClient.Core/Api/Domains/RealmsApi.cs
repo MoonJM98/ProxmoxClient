@@ -51,9 +51,9 @@ public sealed class RealmsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("query-userinfo", "8.3")]
     [PveParam("audiences", "9.2")]
     public Task<string> UpdateAsync(string realm, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"access/domains/{Seg(realm)}", Supported(form), ct);
+        return Api.PutActionAsync($"access/domains/{Seg(realm)}", FirewallApi.WithDigest(Supported(form), digest), ct);
     }
 
     [PveApi("DELETE", "/access/domains/{realm}")]

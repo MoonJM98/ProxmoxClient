@@ -212,7 +212,7 @@ internal static class NodeSystemTabs
             },
             new()
             {
-                LabelKey = "NodeReplication_Log", IconKey = "IconList", NeedsSelection = true,
+                LabelKey = "NodeReplication_Log", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
                 Run = async (row, owner) =>
                 {
                     var lines = await api.Nodes.ReplicationLogAsync(node(), row!["id"]);
