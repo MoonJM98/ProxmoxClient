@@ -173,9 +173,13 @@ public partial class OptionsTab : UserControl
         };
     }
 
-    /// <summary>읽기 전용 항목은 권한이 있어도 못 바꾼다 — 누르면 그렇게 알린다.</summary>
-    private string? LackOf(IReadOnlyDictionary<string, string>? row, Func<string, string?>? lacks) =>
-        row is not null && _rows.GetValueOrDefault(row["_key"])?.Option is { ReadOnly: false } option ? lacks?.Invoke(option.Key) : null;
+    /// <summary>고르기 전에는 모든 항목에 똑같이 모자란 것만. 읽기 전용 항목은 권한이 있어도 못 바꾼다 — 누르면 그렇게 알린다.</summary>
+    private string? LackOf(IReadOnlyDictionary<string, string>? row, Func<string, string?>? lacks)
+    {
+        if (row is null) return _options.Where(o => !o.ReadOnly).Select(o => lacks?.Invoke(o.Key)).Distinct().ToList() is [var same] ? same : null;
+
+        return _rows.GetValueOrDefault(row["_key"])?.Option is { ReadOnly: false } option ? lacks?.Invoke(option.Key) : null;
+    }
 
     /// <summary>표의 단추를 거치지 않는 작업(잠긴 까닭을 없애는 단추) — 결과를 잠깐 띄우고 다시 읽는다.</summary>
     private async Task RunAsync(Func<Task<string?>> run)

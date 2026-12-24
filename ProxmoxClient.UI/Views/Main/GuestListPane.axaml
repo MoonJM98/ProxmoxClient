@@ -118,7 +118,7 @@
                 <RadioButton Classes="chip" GroupName="guests" Content="{l:Tr Cluster_FilterStopped}" IsChecked="{Binding IsFilterStopped}" />
                 <TextBlock x:Name="CountText" Classes="dim" Text="{Binding GuestCountText}" VerticalAlignment="Center" Margin="4,0,0,0" />
             </StackPanel>
-            <WrapPanel x:Name="Tools" Grid.Column="3" ItemSpacing="14" LineSpacing="8" Margin="14,0,0,0" IsVisible="{Binding IsSingleSelect}">
+            <WrapPanel x:Name="Tools" Grid.Column="3" ItemSpacing="14" LineSpacing="8" Margin="14,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSingleSelect}">
                 <ComboBox x:Name="GroupPicker" VerticalAlignment="Center" SelectedIndex="{Binding GroupingIndex}" ToolTip.Tip="{l:Tr Shell_GroupHint}">
                     <ComboBoxItem Content="{l:Tr Shell_GroupNone}" />
                     <ComboBoxItem Content="{l:Tr Shell_GroupNode}" />

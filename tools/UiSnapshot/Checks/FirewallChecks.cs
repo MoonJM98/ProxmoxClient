@@ -349,7 +349,7 @@ public static class FirewallChecks
         {
             if (node is null) await OpenDatacenterAsync(c, "GuestTab_Firewall");
             else await OpenNodeAsync(c, node, "GuestTab_Firewall");
-            ClickAt(c, Visible<RadioButton>(c).First(b => LabelOf(b) == L.T("GuestTab_Options")));
+            ClickAt(c, SubTab(c, "GuestTab_Options"));
             c.WaitFor(() => HasText(c, firstKey));
         }
 

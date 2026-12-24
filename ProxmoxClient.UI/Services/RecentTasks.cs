@@ -13,8 +13,6 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public sealed partial class RecentTasks : ObservableObject
 {
-    private const int Capacity = 100;
-
     private readonly ProxmoxApiClient _api;
     private readonly TaskTracker _own;
     private IReadOnlyList<PveTask> _server = [];
@@ -95,7 +93,7 @@ public sealed partial class RecentTasks : ObservableObject
 
     private void Arrange()
     {
-        CollectionSync.Sync(Items, _own.Merge(_server).Take(Capacity).ToList(), t => t.Upid, (current, next) => current.CopyFrom(next));
+        CollectionSync.Sync(Items, _own.Merge(_server), t => t.Upid, (current, next) => current.CopyFrom(next));
         RunningCount = Items.Count(TaskTypes.IsWork);
         FailedCount = ClusterTotals.CountFailed(Items);
         IsEmpty = Items.Count == 0;

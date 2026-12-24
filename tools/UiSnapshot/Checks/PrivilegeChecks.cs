@@ -70,10 +70,22 @@ public static class PrivilegeChecks
         await c.Wait(c.Session.Api.GetVersionAsync());
         if (only is not ["combos"]) await ViewerAsync(c, home, only);
         if (only is null || only.Contains("combos")) await CombosAsync(c, home);
+        if (c.Desktop && (only is null || only.Contains("options"))) await UnpickedAsync(c, home);
         await SignInAsync(c, "root@pam", "0");
         c.Fake("standalone=0");
         c.Fake("version=0");
         await c.Wait(c.Session.Api.GetVersionAsync());
+    }
+
+    /// <summary>옵션마다 권한이 다를 수 있지만, 모두 같으면 줄을 고르기 전에도 알린다. 휴대폰은 줄을 눌러야 단추가 나온다.</summary>
+    private static async Task UnpickedAsync(CheckContext c, Page? home)
+    {
+        await SignInAsync(c, Me, "Sys.Audit");
+        await OpenDatacenterAsync(c, "GuestTab_Options");
+        c.WaitFor(() => HasText(c, "DcOptions_Keyboard"));
+        var why = SecurityChecks.WhyNot(c, "Action_Edit");
+        c.Check("옵션을 고르기 전", "모자란 권한을 이미 알림", $"'{why}'", why == L.T("Rs_NeedsPrivilege", "Sys.Modify"));
+        await HomeAsync(c, home);
     }
 
     private static async Task CombosAsync(CheckContext c, Page? home)

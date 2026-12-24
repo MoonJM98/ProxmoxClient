@@ -98,6 +98,7 @@ internal static class Tables
     {
         var scale = 1.0; // 열에 곱해 둔 배율
         double[]? pressed = null; // 머리글을 누른 때의 폭
+        Dictionary<DataGridColumn, double>? shares = null; // 맞추기 전 비율 열의 비율
         TextScale.Watch(grid, _ => Fit());
         grid.SizeChanged += (_, _) => Fit();
         grid.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
@@ -110,6 +111,7 @@ internal static class Tables
             // 최소 폭에 걸린 열이 있으면 표의 비율이 보이는 폭과 다르다 — 놓은 그대로를 비율로 삼아야 창 크기를 바꿔도 지켜진다
             foreach (var column in grid.Columns.Where(c => c.Width.IsStar))
                 column.Width = new DataGridLength(column.ActualWidth, DataGridLengthUnitType.Star, column.ActualWidth, column.ActualWidth);
+            shares = null;
             Fit();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         return Fit;
@@ -120,6 +122,7 @@ internal static class Tables
         {
             if (grid.Bounds.Width <= 0) return; // 처음 놓일 때는 크기가 정해진 뒤에
 
+            shares ??= grid.Columns.Where(c => c.Width.IsStar).ToDictionary(c => c, c => c.Width.Value);
             var sets = extras().Select(names => grid.Columns.Where(c => names.Contains(c.SortMemberPath) || names.Contains(c.Tag)).ToList()).ToList();
             var shown = grid.Columns.Except(sets.SelectMany(set => set)).Where(c => c.IsVisible).ToList();
             var room = grid.Bounds.Width - ChromeWidth - (grid.CollectionView?.IsGrouping == true ? GroupIndent : 0);
@@ -143,6 +146,15 @@ internal static class Tables
                 if (needed >= fitting) // 그래도 모자라면 줄인 그대로 둔다
                     foreach (var column in grid.Columns.Where(c => c.Width.IsAbsolute && c.Width.DisplayValue < c.Width.DesiredValue))
                         column.Width = new DataGridLength(column.Width.DesiredValue);
+                // 표는 지금 폭에서 더하고 빼며 비율까지 바꾼다 — 단위를 바꿨다 되돌려 처음처럼 다시 나누게 한다
+                foreach (var (column, share) in shares ?? [])
+                {
+                    column.Width = new DataGridLength(column.MinWidth);
+                    column.Width = new DataGridLength(share, DataGridLengthUnitType.Star);
+                }
+
+                shares = null;
+                grid.UpdateLayout();
                 grid.InvalidateMeasure();
                 // 이미 그린 줄은 옛 폭에 남아 머리글과 어긋난다
                 foreach (var cells in grid.GetVisualDescendants().OfType<DataGridCellsPresenter>()) cells.InvalidateMeasure();

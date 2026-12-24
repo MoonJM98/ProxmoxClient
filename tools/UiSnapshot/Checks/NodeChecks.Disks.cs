@@ -22,12 +22,17 @@ public static partial class NodeChecks
         {
             var wear = RowTexts(c, "/dev/sda", "/dev/sdb", "/dev/nvme0n1", "/dev/sdc").Select(row => row[8]).ToList();
             c.Check("SSD 마모도", "닳은 비율(남은 98·모름·97·4)", string.Join(" / ", wear), wear.SequenceEqual(["2.0 %", "", "3.0 %", "96.0 %"]));
+            var disks = Visible<DataGrid>(c).First();
+            disks.ScrollIntoView(null, disks.Columns[^1]); // 태블릿에서는 끝 열이 화면 밖에 걸린다
+            c.Pump(200);
             for (var i = 0; i < 2; i++) ClickAt(c, Visible<DataGridColumnHeader>(c).First(h => h.Content as string == L.T("Table_Wearout")));
             c.Shot("disks-sorted");
             var order = Visible<DataGridRow>(c).OrderBy(r => r.TranslatePoint(default, c.Window)!.Value.Y).Select(r => Texts(r)[0])
                 .Where(device => !device.StartsWith("└ ")).ToList(); // 파티션은 제 디스크를 따라다닌다
             c.Check("마모도로 정렬", "많이 닳은 디스크가 맨 위, 모르는 디스크가 맨 아래", string.Join(", ", order),
                 order.Take(3).SequenceEqual(["/dev/sdc", "/dev/nvme0n1", "/dev/sda"]));
+            disks.ScrollIntoView(null, disks.Columns[0]);
+            c.Pump(200);
             await DiskChoicesAsync(c);
             return;
         }

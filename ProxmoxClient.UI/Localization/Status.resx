@@ -71,7 +71,7 @@
     <value>저장소 {0} {1}% 사용</value>
   </data>
   <data name="Problem_TasksFailed" xml:space="preserve">
-    <value>지난 24시간에 실패한 작업 {0}개</value>
+    <value>최근 작업 가운데 실패 {0}개</value>
   </data>
   <data name="Status_Internal-error" xml:space="preserve">
     <value>내부 오류로 멈춤</value>

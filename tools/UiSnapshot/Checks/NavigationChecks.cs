@@ -1326,6 +1326,24 @@ public static class NavigationChecks
         var grid = Find<DataGrid>(c, "GuestGrid");
         c.Window.Width = 1280 * TextScale.Current; // 표가 꽉 차 있으면 열을 넓힐 수 없다
         c.Pump(400); // 앞 검사에서 닫은 상세가 자리를 비운 뒤에 끈다
+        var first = Actual();
+        foreach (var width in new[] { 900, 1600, 1280 })
+        {
+            c.Window.Width = width * TextScale.Current;
+            c.Pump(400);
+        }
+
+        var resized = Actual();
+        foreach (var key in new[] { PhysicalKey.Equal, PhysicalKey.Equal, PhysicalKey.Digit0 })
+        {
+            c.Window.KeyPressQwerty(key, RawInputModifiers.Control);
+            c.Window.KeyReleaseQwerty(key, RawInputModifiers.Control);
+            c.Pump(500);
+        }
+
+        c.Check("창·글자 크기를 바꿨다 되돌리면", "열 너비도 처음대로", string.Join(" → ", new[] { first, resized, Actual() }.Select(x => string.Join(',', x))),
+            resized.SequenceEqual(first) && Actual().SequenceEqual(first));
+
         var before = Widths("Status", "Name");
         Drag("MainWindow_42", 40); // 상태 — 정해진 폭
         Drag("MainWindow_40", -40); // 이름 — 나머지를 나누는 폭

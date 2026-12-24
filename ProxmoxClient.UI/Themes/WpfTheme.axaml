@@ -300,7 +300,7 @@
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="BorderThickness" Value="0,0,0,2" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Margin" Value="0,0,2,-1" />
+        <Setter Property="Margin" Value="0,0,2,0" />
     </Style>
     <Style Selector="ListBox.SubTabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />

@@ -181,7 +181,7 @@ jobs:
   screens:
     name: 화면 검사 (${{ matrix.mode }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

@@ -52,7 +52,10 @@ internal sealed class TotpSheet : FormSheet
         else
         {
             // 제 화면은 찍을 수 없으니 QR 은 접어 둔다
-            var fold = new Expander { Header = L.T("Gs_TotpOtherDevice"), Content = _qr, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var fold = new Expander
+            {
+                Header = L.T("Gs_TotpOtherDevice"), Content = _qr, HorizontalAlignment = HorizontalAlignment.Stretch, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap
+            };
             Body.AddRange([_inputs[0], _inputs[1], hint, OpenAppButton(), secret, fold, .. _inputs.Skip(2)]);
         }
     }

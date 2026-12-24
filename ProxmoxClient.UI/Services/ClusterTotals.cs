@@ -71,7 +71,7 @@ public sealed record ClusterTotals(
         return [.. problems.OrderByDescending(p => p.Level)];
     }
 
-    /// <summary>지난 하루에 실패한 작업 수.</summary>
+    /// <summary>최근 작업 가운데 지난 하루에 실패한 수 — 서버의 목록에는 노드마다 25개뿐이라 하루치를 다 센 것은 아니다.</summary>
     public static int CountFailed(IEnumerable<PveTask> tasks)
     {
         var since = DateTime.UtcNow - FailedTaskAge;

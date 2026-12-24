@@ -461,6 +461,12 @@ public static class FormChecks
         await OpenDatacenterAsync(c, "DcTab_Users");
         LookAt("root@pam");
         await HomeAsync(c, home);
+        await OpenDatacenterAsync(c, "DcTab_Tfa");
+        Click(c, "DcTfa_AddTotp");
+        c.WaitFor(() => Dialogs.Sheet is not null);
+        LookAt(null);
+        Dialogs.HandleBack();
+        await HomeAsync(c, home);
         await OpenAsync(c, 100, "firewall");
         Click(c, "DcFirewall_Log");
         LookAt(null);

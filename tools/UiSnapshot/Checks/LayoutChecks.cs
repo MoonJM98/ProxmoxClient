@@ -79,9 +79,10 @@ public static class LayoutChecks
     private static async Task Shapes(CheckContext c)
     {
         Resize(c, 860, 412);
+        c.WaitFor(() => Rows().Any());
         c.Pump(700);
         c.Shot("shape-phone-landscape");
-        var line = Visible<Button>(c).First(b => b.DataContext is PveResource && b.Classes.Contains("row")).Bounds.Width;
+        var line = Rows().First().Bounds.Width;
         Unfold(c);
         await c.Wait(Tablet(c).OpenAppSettingsCommand.ExecuteAsync(null));
         c.Pump(600);
@@ -91,6 +92,8 @@ public static class LayoutChecks
         Fold(c);
         c.Check("켤 때와 다른 배치", "휴대폰 가로의 줄은 720 까지, 태블릿 설정의 단추 줄은 태블릿 여백", $"줄 {line:F0} · 여백 {side}",
             line <= 720 && side == 20);
+
+        IEnumerable<Button> Rows() => Visible<Button>(c).Where(b => b.DataContext is PveResource && b.Classes.Contains("row"));
     }
 
     /// <summary>경계·회전·키보드, 그리고 크기가 잇달아 바뀔 때.</summary>

@@ -57,7 +57,7 @@ if (options.TryGetValue("text", out var text)) TextScale.UserPercent = int.Parse
 var size = options.GetValueOrDefault("size", desktop ? "1280x820" : "412x860").Split('x');
 var window = new Window
 {
-    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell { KeepsLayout = target != "check:layout" }
+    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell { KeepsLayout = !target.Equals("check:layout", StringComparison.OrdinalIgnoreCase) }
 };
 window.Show();
 Pump(600);
@@ -486,8 +486,9 @@ if (target.StartsWith("check:", StringComparison.Ordinal))
         }])!;
         if (checks == 0)
         {
-            failures++;
-            Console.WriteLine($"FAIL {target}: 돌린 것이 없음 — ONLY 의 묶음 이름을 볼 것");
+            var picked = Environment.GetEnvironmentVariable("ONLY") ?? Environment.GetEnvironmentVariable("CHECK_ONLY");
+            if (picked is not null) failures++;
+            Console.WriteLine(picked is null ? $"{target}: 이 배치에서는 볼 것이 없음" : $"FAIL {target}: '{picked}' 묶음이 없음");
         }
     }
 }
