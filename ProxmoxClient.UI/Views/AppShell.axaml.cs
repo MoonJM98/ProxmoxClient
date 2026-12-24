@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using ProxmoxClient.UI.Localization;
@@ -12,15 +13,18 @@ namespace ProxmoxClient.UI.Views;
 
 public partial class AppShell : UserControl
 {
-    /// <summary>마지막으로 연 오른쪽 클릭(길게 누르기) 메뉴.</summary>
-    private static ContextMenu? _menu;
+    /// <summary>마지막으로 연 메뉴나 펼친 목록.</summary>
+    private static Popup? _menu;
 
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
 
     static AppShell()
     {
-        MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((menu, _) => _menu = menu);
+        Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) =>
+        {
+            if (popup is { IsOpen: true, IsLightDismissEnabled: true }) _menu = popup;
+        });
     }
 
     public AppShell()
@@ -182,7 +186,7 @@ public partial class AppShell : UserControl
     /// <summary>길게 눌러 연 메뉴는 손을 떼면 초점을 잃어 Esc 를 받지 못한다 — 뒤의 화면이 받기 전에 메뉴를 닫는다.</summary>
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && _menu?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
+        if (e.Key == Key.Escape && _menu?.Child?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
     }
 
     /// <summary>뒤로 가기 — 메뉴나 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>

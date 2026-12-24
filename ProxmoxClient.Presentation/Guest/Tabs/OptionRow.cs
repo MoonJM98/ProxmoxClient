@@ -56,7 +56,7 @@ public sealed class OptionRow
 
     private string Render(string raw, IReadOnlyDictionary<string, string> config)
     {
-        if (Option.Editor?.Display is { } display) return raw.Length > 0 ? display(raw) : EmptyText();
+        if (Option.Editor?.Display is { } display) return raw.Length > 0 && display(raw) is { Length: > 0 } text ? text : EmptyText();
 
         return Option.Kind switch
         {

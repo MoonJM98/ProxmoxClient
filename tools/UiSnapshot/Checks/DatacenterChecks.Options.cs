@@ -7,7 +7,7 @@ namespace UiSnapshot.Checks;
 
 public static partial class DatacenterChecks
 {
-    /// <summary>데이터센터 옵션 — WebAuthn ID 를 바꾸기 전의 경고, 태그 권한의 기본값.</summary>
+    /// <summary>데이터센터 옵션 — WebAuthn ID 를 바꾸기 전의 경고, 태그 권한의 기본값, 토큰 정책과 위치.</summary>
     private static async Task OptionsAsync(CheckContext c)
     {
         await OpenDatacenterAsync(c, "GuestTab_Options");
@@ -30,7 +30,7 @@ public static partial class DatacenterChecks
         Confirm(c);
         c.WaitFor(() => Status(c).Length > 0);
         c.Check("WebAuthn — 그래도 저장", "한 번만 묻고 저장", $"{Status(c)} | {Sent(c)}",
-            Status(c) == L.T("DcOptions_Updated") && Sent(c).Contains("id=pve2.lab.example"));
+            Status(c) == L.T("GuestSettingsWindow_M06") && Sent(c).Contains("id=pve2.lab.example"));
 
         EditOption(c, "DcOpt_WebAuthn", "DcOpt_WebAuthnId");
         foreach (var key in new[] { "DcOpt_WebAuthnRp", "DcOpt_Origin", "DcOpt_WebAuthnId" }) Field(c, key).Text = "";
@@ -73,12 +73,55 @@ public static partial class DatacenterChecks
         c.Shot("options-table");
         c.Check("태그 권한의 기본값", "표에도 '자유'라고 보임", string.Join(" · ", RowText(c, L.T("DcOpt_UserTagAccess"))),
             RowText(c, L.T("DcOpt_UserTagAccess")).Contains(L.T("DcOpt_UserAllowDefault")));
+
+        await UseVersionAsync(c, "9.2.31");
+        await ReopenOptionsAsync(c);
+        var notes = HasOption(c, "Table_Description");
+        var added = HasOption(c, "Dc2_TokenPolicy") && HasOption(c, "Lk_NodeLocation");
+        c.Check("토큰 정책과 위치", "토큰 창과 노드 옵션이 말하는 두 옵션이 있고, 메모와 같은 '설명' 줄은 없음", $"두 옵션 {added} · 설명 {notes}", added && !notes);
+        if (!added) return;
+
+        EditOption(c, "Dc2_TokenPolicy", "Dc2_TokenMaxDays");
+        var needsExpiry = Visible<CheckBox>(c).Any(b => b.Content as string == L.T("Dc2_TokenNeedsExpiry"));
+        Type(c, Field(c, "Dc2_TokenMaxDays"), "90");
+        ClickAt(c, CheckBoxOf(c, "Dc2_TokenNoExtension"));
+        ClickAt(c, CheckBoxOf(c, "Dc2_TokenExtendsOnRegenerate"));
+        c.Shot("options-token-policy");
+        var implied = !Visible<CheckBox>(c).Any(b => b.Content as string == L.T("Dc2_TokenNeedsExpiry"));
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => AppServices.Dialogs.Sheet is null);
+        c.Pump(300);
+        c.Shot("options-token-policy-done");
+        c.Check("토큰 정책 정하기", "일로 적고 초로 보냄. 최대 기간을 정하면 만료는 늘 필요하다", $"{Sent(c)} · {needsExpiry} → {!implied} · {string.Join(" · ", RowText(c, L.T("Dc2_TokenPolicy")))}",
+            needsExpiry && implied && Sent(c) == "PUT /cluster/options token-policy=max-lifetime=7776000,require-expiry=1,disallow-expiry-extension=1,allow-extension-on-regenerate=1" &&
+            RowText(c, L.T("Dc2_TokenPolicy")).Any(text => text.Contains($"{L.T("Dc2_TokenMaxDays")} 90")));
+
+        await UseVersionAsync(c, "9.0.10");
+        await ReopenOptionsAsync(c);
+        c.Check("옛 서버의 옵션", "서버가 모르는 두 옵션은 두지 않음", $"{HasOption(c, "Dc2_TokenPolicy")} · {HasOption(c, "Lk_NodeLocation")}",
+            !HasOption(c, "Dc2_TokenPolicy") && !HasOption(c, "Lk_NodeLocation"));
+    }
+
+    private static async Task ReopenOptionsAsync(CheckContext c)
+    {
+        await BackAsync(c);
+        await OpenDatacenterAsync(c, "GuestTab_Options");
+        c.WaitFor(() => HasText(c, "DcOptions_Keyboard"));
+        c.Pump(300);
+    }
+
+    /// <summary>그 옵션의 줄이 있는가 — 휴대폰은 화면 밖의 줄을 만들지 않아 걸러서 본다.</summary>
+    private static bool HasOption(CheckContext c, string rowKey)
+    {
+        Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("TableTab_Filter")).Text = L.T(rowKey);
+        c.Pump(400);
+        return HasText(c, rowKey);
     }
 
     private static void EditOption(CheckContext c, string rowKey, string fieldKey)
     {
-        Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("TableTab_Filter")).Text = L.T(rowKey); // 휴대폰은 화면 밖의 줄을 만들지 않는다
-        c.Pump(400);
+        HasOption(c, rowKey);
         ClearRequests(c);
         ClickAt(c, TextBlocks(c).First(t => t.Text == L.T(rowKey))); // 휴대폰은 누르면 바로 열린다
         if (c.Desktop) ClickTool(c, "Action_Edit");

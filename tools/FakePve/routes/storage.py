@@ -17,7 +17,7 @@ GB = 1_000_000_000
 @front('GET', r'/access/permissions')
 def permissions(m, query, body):
     result = answer('GET', m.string, query, body)
-    if not STATE.STATE_FLAGS.get('privs'):
+    if STATE.STATE_FLAGS.get('privs', '0') in ('', '0'):
         for privs in result.values():
             privs['Datastore.AllocateTemplate'] = 1
     return result

@@ -210,12 +210,17 @@ public partial class OptionsTab : UserControl
         var config = _config; // 창에 보인 값의 digest 로 보내야 그 사이 바뀐 것을 덮어쓰지 않는다
         var done = Loc.T("GuestSettingsWindow_M04");
 
-        async Task SaveAsync(IReadOnlyDictionary<string, string> changes)
+        async Task SaveAsync(IReadOnlyDictionary<string, string> changes, string? warning)
         {
             var changed = changes.Where(kv => config.Effective.GetValueOrDefault(kv.Key, "") != kv.Value)
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
             if (changed.Count == 0) return;
 
+            var title = Loc.T("GuestOptions_EditTitle", item.Label);
+            if (warning is not null && !await AppUi.ConfirmAsync(this, warning, title, destructive: true))
+                throw new WriteCancelledException("PUT", option.Key);
+
+            using var flow = warning is null ? null : AppUi.BeginWrite(title, confirmed: true);
             await _save(config.AddDigest(changed));
             done = Loc.T("GuestSettingsWindow_M06");
         }
@@ -245,7 +250,8 @@ public partial class OptionsTab : UserControl
     }
 
     /// <summary>입력 칸(여러 칸 편집기)이 있으면 그 폼을, 없으면 한 칸 시트를 띄운다. 취소면 false.</summary>
-    private async Task<bool> SubmitAsync(OptionRow item, Func<IReadOnlyDictionary<string, string>, Task> save)
+    /// <param name="save">바뀔 설정과, 저장하기 전에 물어볼 글(<see cref="OptionEditor.Warn" />).</param>
+    private async Task<bool> SubmitAsync(OptionRow item, Func<IReadOnlyDictionary<string, string>, string?, Task> save)
     {
         var option = item.Option;
         // 설정에 없는 항목은 서버 기본값으로 편집을 시작한다
@@ -257,17 +263,18 @@ public partial class OptionsTab : UserControl
             var fields = editor.Fields(current, _config.Effective)
                 .Where(f => f.Initial == "1" || _target?.Accepts(f.Key) != false).ToList();
             return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label), fields,
-                values => save(editor.Build(values, item.EffectiveRaw)), editor.Validate) is not null;
+                values => save(editor.Build(values, item.EffectiveRaw), editor.Warn?.Invoke(values, item.EffectiveRaw)), editor.Validate) is not null;
         }
 
         if (_choices.TryGetValue(option.Key, out var load))
-            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label), [await ChoiceAsync(option, current, load)], save) is not null;
+            return await FormDialog.SubmitAsync(Loc.T("GuestOptions_EditTitle", item.Label), [await ChoiceAsync(option, current, load)],
+                values => save(values, null)) is not null;
 
         return await OptionEditDialog.SubmitAsync(option, current, _config.Effective, value =>
         {
             // 기본값을 고르면 값 대신 삭제(웹 UI 의 deleteDefaultValue)
             var send = option.DeleteDefault && value == option.DefaultValue ? string.Empty : value;
-            return save(new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = send });
+            return save(new Dictionary<string, string>(StringComparer.Ordinal) { [option.Key] = send }, null);
         });
     }
 }

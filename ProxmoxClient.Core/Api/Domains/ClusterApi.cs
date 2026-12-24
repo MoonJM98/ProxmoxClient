@@ -37,6 +37,8 @@ public sealed class ClusterApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("notify", "7.4")]
     [PveParam("consent-text", "8.3")]
     [PveParam("replication", "9.0")]
+    [PveParam("location", "9.2")]
+    [PveParam("token-policy", "9.2")]
     public Task<string> UpdateOptionsAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
         return Api.PutActionAsync("cluster/options", Supported(form), ct);

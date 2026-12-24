@@ -138,13 +138,12 @@ public partial class GuestFilesPanel
         _cards.SelectedItems!.Clear();
     }
 
-    /// <summary>기기의 뒤로 가기 — 화면을 떠나 연결을 끊기 전에 열린 메뉴를 닫고 고른 것을 푼다.</summary>
+    /// <summary>기기의 뒤로 가기 — 화면을 떠나 연결을 끊기 전에 고른 것을 푼다(열린 메뉴는 셸이 먼저 닫는다).</summary>
     private void OnSystemBack(object? sender, RoutedEventArgs e)
     {
-        if (new[] { _cardMenu, _moreMenu, _method.Flyout }.FirstOrDefault(menu => menu is { IsOpen: true }) is { } open) open.Hide();
-        else if (SelectedRows.Count > 0) ClearPicked();
-        else return;
+        if (SelectedRows.Count == 0) return;
 
+        ClearPicked();
         e.Handled = true;
     }
 

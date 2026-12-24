@@ -141,10 +141,10 @@ public static class PrivilegeChecks
             OpenTab(c, tab.LabelKey);
             c.Pump(400);
             var page = c.Nav.CurrentPage;
-            var parts = Parts(c).Select(LabelOf).ToList();
+            var parts = SubTabs(c).Select(LabelOf).ToList();
             foreach (var part in parts.DefaultIfEmpty(""))
             {
-                if (part.Length > 0) ClickAt(c, Parts(c).First(chip => LabelOf(chip) == part));
+                if (part.Length > 0) ClickAt(c, SubTabs(c).First(tab => LabelOf(tab) == part));
                 c.Pump(500);
                 var name = $"{L.T(tab.LabelKey)} {part}".TrimEnd();
                 found[name] = Buttons(c);
@@ -169,9 +169,6 @@ public static class PrivilegeChecks
         await HomeAsync(c, home);
         return found;
     }
-
-    private static List<RadioButton> Parts(CheckContext c) =>
-        [.. Visible<RadioButton>(c).Where(chip => chip.GroupName?.StartsWith("sub", StringComparison.Ordinal) == true)];
 
     /// <summary>첫 줄 — 사용자의 것이면 내 것이나 남의 것(지울 수 있는), 영역이면 고치고 동기화할 수 있는 것(LDAP).</summary>
     private static Control? RowOf(CheckContext c, bool isMine)

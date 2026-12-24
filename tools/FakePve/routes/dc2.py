@@ -723,7 +723,7 @@ def metric_server_update(m, query, body):
 
 # ---------------------------------------------------------------- 옵션
 _OPTIONS = {}
-_OPTION_OBJECTS = 'migration replication ha crs next-id u2f webauthn tag-style user-tag-access'.split()
+_OPTION_OBJECTS = 'migration replication ha crs next-id u2f webauthn tag-style user-tag-access token-policy'.split()
 
 
 @route('GET', r'/cluster/options')
@@ -736,6 +736,7 @@ def options(m, query, body):
 def options_update(m, query, body):
     for name in filter(None, body.pop('delete', '').split(',')):
         _OPTIONS[name] = None
+    _only({k: v for k, v in body.items() if k in ('token-policy', 'location', 'digest')}, '', {'token-policy': (9, 2), 'location': (9, 2)})
     for name, value in body.items():
         _OPTIONS[name] = dict(p.split('=', 1) for p in value.split(',')) if name in _OPTION_OBJECTS else value
 

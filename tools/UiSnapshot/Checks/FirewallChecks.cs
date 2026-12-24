@@ -21,6 +21,7 @@ public static class FirewallChecks
         await HomeAsync(c, home);
         await RulesAsync(c, home);
         await RuleFormAsync(c, home);
+        await OptionsAsync(c, home);
         await OddValuesAsync(c, home);
     }
 
@@ -308,6 +309,75 @@ public static class FirewallChecks
         c.Check("여러 곳이 함께 쓰는 규칙", "보안 그룹에는 다른 그룹을 못 넣고, 그룹과 VNet 의 규칙에는 인터페이스 칸이 없다",
             $"그룹 넣기 데이터센터 {datacenter} 보안 그룹 {group} · 인터페이스 {faces}",
             datacenter && !group && faces == "게스트 True VNet False 보안 그룹 False");
+    }
+
+    /// <summary>옵션 — 게스트·노드 옵션과 같은 목록이라 휴대폰은 누르면 바로 고친다. 로그 속도 제한은 칸을 나눈다.</summary>
+    private static async Task OptionsAsync(CheckContext c, Page? home)
+    {
+        string[] added = ["Dc2_ConntrackTimeout", "Dc2_TcpFlagsLog", "Dc2_SmurfLog"];
+        await OpenAsync("pve2", "DcFirewall_LogIn");
+        var missing = added.Where(key => !Find(key)).ToList();
+        c.Check("노드 방화벽 옵션", "연결 추적 시간과 두 필터의 로그 수준도 있음", missing.Count == 0 ? "모두 있음" : $"없음 {string.Join(" ", missing)}", missing.Count == 0);
+
+        Find("DcFirewall_LogOut");
+        c.Shot("fw-node-options");
+        var direct = Edit("DcFirewall_LogOut");
+        c.Shot("fw-option-edit");
+        var log = direct ? Send(() => Combo(c, "DcFirewall_LogOut").SelectedIndex = 7) : null; // info
+        c.Check("방화벽 옵션 고치기", "휴대폰은 줄을 누르면 바로 고치는 창, 고친 것만 digest 와 함께", $"바로 {direct} · {(log is null ? "" : Text(log))}",
+            log is not null && log["log_level_out"] == "info" && log.ContainsKey("digest") && !log.ContainsKey("log_level_in"));
+        await HomeAsync(c, home);
+
+        await OpenAsync(null, "DcFirewall_LogRateLimit");
+        var before = $"{HardwareChecks.FindRow(c, L.T("DcFirewall_LogRateLimit"))}";
+        c.Shot("fw-options");
+        Edit("DcFirewall_LogRateLimit");
+        c.Shot("fw-log-limit");
+        var split = FieldOrNull(c, "Dc2_LogRate") is not null;
+        var limit = split
+            ? Send(() =>
+            {
+                Type(c, Field(c, "Dc2_LogRate"), "100");
+                Combo(c, "Dc2_LogRateUnit").SelectedItem = L.T("Dc2_Per_minute");
+            })
+            : null;
+        c.Check("로그 속도 제한", "읽을 수 있는 글로 보이고, 수·기간·한꺼번에 허용할 수를 칸으로 고침", $"{before} · {(limit is null ? "글자 칸" : Text(limit))}",
+            before.Contains(L.T("Dc2_LogRateText", 10, L.T("Dc2_Per_second"), 20)) && limit?["log_ratelimit"] == "enable=1,burst=20,rate=100/minute");
+        await HomeAsync(c, home);
+
+        async Task OpenAsync(string? node, string firstKey)
+        {
+            if (node is null) await OpenDatacenterAsync(c, "GuestTab_Firewall");
+            else await OpenNodeAsync(c, node, "GuestTab_Firewall");
+            ClickAt(c, Visible<RadioButton>(c).First(b => LabelOf(b) == L.T("GuestTab_Options")));
+            c.WaitFor(() => HasText(c, firstKey));
+        }
+
+        bool Find(string key) // 휴대폰은 화면 밖의 줄을 만들지 않는다
+        {
+            if (Visible<TextBox>(c).FirstOrDefault(t => t.PlaceholderText == L.T("TableTab_Filter")) is { } filter) filter.Text = L.T(key);
+            c.Pump(400);
+            return HasText(c, key);
+        }
+
+        bool Edit(string key)
+        {
+            SelectRow(c, L.T(key));
+            if (c.Desktop) Click(c, "Action_Edit");
+            c.WaitFor(() => Dialogs.Sheet is not null);
+            c.Pump(300);
+            return Dialogs.Sheet is FormSheet;
+        }
+
+        IReadOnlyDictionary<string, string> Send(Action change)
+        {
+            change();
+            ClearRequests(c);
+            Click(c, "Common_Ok");
+            Confirm(c);
+            c.WaitFor(() => Dialogs.Sheet is null);
+            return Requests(c, clear: true).Single();
+        }
     }
 
     /// <summary>목록에 없는 지금 값 — 다른 칸만 고쳐도 말없이 바뀌거나 지워지지 않는다.</summary>

@@ -137,15 +137,12 @@
     <value>Coordinates (latitude, longitude)</value>
   </data>
   <data name="Lk_LocationHint" xml:space="preserve">
-    <value>Paste the coordinates as you copied them from a map (e.g. 37.5665, 126.9780). Management tools use them to show the node on a map.</value>
+    <value>Paste the coordinates as you copied them from a map (e.g. 37.5665, 126.9780). Management tools use them to show the place on a map.</value>
   </data>
   <data name="Lk_CoordinatesBad" xml:space="preserve">
     <value>Enter the latitude (-90 to 90) and longitude (-180 to 180), e.g. 37.5665, 126.9780.</value>
   </data>
   <data name="Lk_LocationNameBad" xml:space="preserve">
     <value>The name cannot contain a comma (,) or an equals sign (=).</value>
-  </data>
-  <data name="DcOptions_Hint_Mobile" xml:space="preserve">
-    <value>Options that apply to the whole datacenter. Tap an item to change it.</value>
   </data>
 </root>

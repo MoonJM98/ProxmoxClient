@@ -39,6 +39,7 @@ public static class NavigationChecks
         await UnknownDiskAsync(c, home);
         await LockedAsync(c, home);
         await UnsavedAsync(c, home);
+        if (PlatformInfo.IsTouch) await BackClosesMenusAsync(c, home);
         if (c.Main is null)
         {
             await PhoneFindAsync(c, home);
@@ -275,6 +276,36 @@ public static class NavigationChecks
             c.Check($"저장하지 않은 {name}", "뒤로 가면 묻고, 취소하면 그대로, 버리면 더 묻지 않고 나간다",
                 $"{question ?? "묻지 않음"} · 취소 뒤 {kept} · 기기의 뒤로 물음 {again} · 나감 {c.Nav.CurrentPage != page} · 다시 물음 {AppServices.Dialogs.IsDialogOpen}",
                 question == L.T("Nh_DiscardText") && kept == "9999" && again && c.Nav.CurrentPage != page && !AppServices.Dialogs.IsDialogOpen);
+        }
+    }
+
+    /// <summary>기기의 뒤로 가기 — 메뉴나 목록이 펼쳐져 있으면 그것만 닫는다.</summary>
+    private static async Task BackClosesMenusAsync(CheckContext c, object? home)
+    {
+        await OpenAsync(c, 100, "hardware");
+        Click(c, "GuestHardware_All");
+        c.WaitFor(() => Visible<Button>(c).Any(b => LabelOf(b) == L.T("Hw_AddMenu")));
+        var add = Visible<Button>(c).First(b => LabelOf(b) == L.T("Hw_AddMenu"));
+        ClickAt(c, add);
+        Back("단추의 메뉴를", () => add.Flyout!.IsOpen);
+        await HomeAsync(c, home);
+
+        await c.Wait(AppServices.Navigator.PushViewAsync(L.T("MainWindow_04"), new AppSettingsPage(new AppSettings())));
+        c.Pump(300);
+        var choices = Visible<ComboBox>(c).First();
+        ClickAt(c, choices);
+        Back("고르는 칸의 목록을", () => choices.IsDropDownOpen);
+        await HomeAsync(c, home);
+
+        void Back(string name, Func<bool> isOpen)
+        {
+            var page = c.Nav.CurrentPage;
+            c.Pump(300);
+            var opened = isOpen();
+            c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            c.Pump(500);
+            c.Check($"{name} 연 채 뒤로 가기", "그것만 닫히고 화면은 그대로", $"열림 {opened} → {isOpen()} · 화면 {c.Nav.CurrentPage == page}",
+                opened && !isOpen() && c.Nav.CurrentPage == page);
         }
     }
 

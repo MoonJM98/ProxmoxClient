@@ -69,7 +69,9 @@ public sealed class OptionEditDialog : FormSheet
                 break;
         }
 
-        if (_boot is null && option.EmptyLabelKey is { } hintKey) ShowHint(Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)));
+        // 비울 수 있는 것은 글자 칸뿐이다 — 고르는 목록에는 기본값이 한 줄로 있다
+        if (option.EmptyLabelKey is { } hintKey && (_text is not null || option.DefaultValue is not null))
+            ShowHint(_text is not null ? Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)) : Loc.T(hintKey));
     }
 
     /// <summary>

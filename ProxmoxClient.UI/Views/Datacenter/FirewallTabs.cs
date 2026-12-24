@@ -6,7 +6,6 @@ using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
-using ProxmoxClient.Core.Api.Versioning;
 using Avalonia.Controls;
 
 namespace ProxmoxClient.UI.Views.Datacenter;
@@ -14,36 +13,6 @@ namespace ProxmoxClient.UI.Views.Datacenter;
 /// <summary>데이터센터 방화벽 — 웹 UI 처럼 규칙·보안 그룹·별칭·IP 집합·옵션 하위 탭.</summary>
 internal static class FirewallTabs
 {
-    /// <summary>옵션 입력 방식 — 게스트 옵션 화면(GuestOption)을 옮기기 전까지 이 파일의 최소 형태.</summary>
-    private enum OptionInput
-    {
-        Text,
-        Bool,
-        Choice
-    }
-
-    /// <summary>방화벽 옵션 한 줄 — 키·이름·입력 방식·선택 목록(값, 표시 이름)과 비었을 때 보일 설명.</summary>
-    private sealed class FirewallOption
-    {
-        public required string Key { get; init; }
-
-        public required string LabelKey { get; init; }
-
-        public OptionInput Input { get; init; } = OptionInput.Text;
-
-        public (string Value, string Label)[]? Choices { get; init; }
-
-        public string? EmptyLabelKey { get; init; }
-
-        public NumberRange? Number { get; init; }
-
-        /// <summary>
-        ///     설정이 없을 때 서버가 쓰는 값(웹 UI FirewallOptions.js 와 같다). 실제 PVE 는 설정한 키만 돌려주므로
-        ///     (아무것도 안 바꾼 서버는 digest 뿐) 이 값이 없으면 칸이 비어 보인다.
-        /// </summary>
-        public string? Default { get; init; }
-    }
-
     private static readonly IReadOnlyList<TableColumn> GroupColumns =
     [
         new() { Key = "group", HeaderKey = "Table_Name", Width = 200 },
@@ -79,56 +48,77 @@ internal static class FirewallTabs
         ("warning", "warning"), ("notice", "notice"), ("info", "info"), ("debug", "debug")
     ];
 
-    private static readonly FirewallOption[] NodeOptions =
+    private static readonly (string, string)[] ForwardPolicies = [("ACCEPT", "ACCEPT"), ("DROP", "DROP")];
+
+    /// <summary>켜고 끄는 옵션 — 실제 PVE 는 설정한 키만 돌려주므로, 없으면 서버가 쓰는 값(웹 UI 와 같다)을 보인다.</summary>
+    private static GuestOption Flag(string key, string labelKey, bool on = false)
+    {
+        return new GuestOption
+        {
+            Key = key, LabelKey = labelKey, Kind = OptionKind.Bool, DefaultValue = on ? "1" : "0",
+            EmptyLabelKey = on ? "GuestOptions_DefaultOn" : "GuestOptions_DefaultOff"
+        };
+    }
+
+    private static GuestOption Pick(string key, string labelKey, (string, string)[] choices, string fallback)
+    {
+        return new GuestOption
+        {
+            Key = key, LabelKey = labelKey, Kind = OptionKind.Choice, Choices = choices, DefaultValue = fallback, EmptyLabelKey = DefaultIs(fallback)
+        };
+    }
+
+    private static GuestOption LogLevel(string key, string labelKey) => Pick(key, labelKey, LogLevels, "nolog");
+
+    private static GuestOption Number(string key, string labelKey, int min, int fallback)
+    {
+        return new GuestOption { Key = key, LabelKey = labelKey, Number = new NumberRange(min), EmptyLabelKey = DefaultIs($"{fallback}") };
+    }
+
+    private static string DefaultIs(string value) => Loc.T("DcFirewall_DefaultValue", value);
+
+    private static GuestOption[] NodeOptions =>
     [
-        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "log_level_in", LabelKey = "DcFirewall_LogIn", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog" },
-        new() { Key = "log_level_out", LabelKey = "DcFirewall_LogOut", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog" },
-        new()
-        {
-            Key = "log_level_forward", LabelKey = "DcFirewall_LogForward", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog"
-        },
-        new() { Key = "nftables", LabelKey = "DcFirewall_Nftables", Input = OptionInput.Bool, Default = "0" },
-        new() { Key = "ndp", LabelKey = "DcFirewall_Ndp", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "nosmurfs", LabelKey = "DcFirewall_NoSmurfs", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "tcpflags", LabelKey = "DcFirewall_TcpFlags", Input = OptionInput.Bool, Default = "0" },
-        new() { Key = "protection_synflood", LabelKey = "DcFirewall_SynFlood", Input = OptionInput.Bool, Default = "0" },
-        new()
-        {
-            Key = "nf_conntrack_max", LabelKey = "DcFirewall_ConntrackMax", Input = OptionInput.Text,
-            EmptyLabelKey = "DcOptions_Default", Number = new NumberRange(32768)
-        }
+        Flag("enable", "FirewallWindow_03", on: true),
+        LogLevel("log_level_in", "DcFirewall_LogIn"),
+        LogLevel("log_level_out", "DcFirewall_LogOut"),
+        LogLevel("log_level_forward", "DcFirewall_LogForward"),
+        Flag("nftables", "DcFirewall_Nftables"),
+        Flag("ndp", "DcFirewall_Ndp", on: true),
+        Flag("nosmurfs", "DcFirewall_NoSmurfs", on: true),
+        LogLevel("smurf_log_level", "Dc2_SmurfLog"),
+        Flag("tcpflags", "DcFirewall_TcpFlags"),
+        LogLevel("tcp_flags_log_level", "Dc2_TcpFlagsLog"),
+        Flag("protection_synflood", "DcFirewall_SynFlood"),
+        Number("nf_conntrack_max", "DcFirewall_ConntrackMax", 32768, 262144),
+        Number("nf_conntrack_tcp_timeout_established", "Dc2_ConntrackTimeout", 7875, 432000)
     ];
 
-    private static readonly FirewallOption[] GuestFirewallOptions =
+    private static GuestOption[] GuestFirewallOptions =>
     [
-        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool, Default = "0" },
-        new() { Key = "policy_in", LabelKey = "DcFirewall_PolicyIn", Input = OptionInput.Choice, Choices = Policies, Default = "DROP" },
-        new() { Key = "policy_out", LabelKey = "DcFirewall_PolicyOut", Input = OptionInput.Choice, Choices = Policies, Default = "ACCEPT" },
-        new() { Key = "log_level_in", LabelKey = "DcFirewall_LogIn", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog" },
-        new() { Key = "log_level_out", LabelKey = "DcFirewall_LogOut", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog" },
-        new() { Key = "macfilter", LabelKey = "DcFirewall_MacFilter", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "ipfilter", LabelKey = "DcFirewall_IpFilter", Input = OptionInput.Bool, Default = "0" },
-        new() { Key = "dhcp", LabelKey = "DcFirewall_Dhcp", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "ndp", LabelKey = "DcFirewall_Ndp", Input = OptionInput.Bool, Default = "1" },
-        new() { Key = "radv", LabelKey = "DcFirewall_Radv", Input = OptionInput.Bool, Default = "0" }
+        Flag("enable", "FirewallWindow_03"),
+        Pick("policy_in", "DcFirewall_PolicyIn", Policies, "DROP"),
+        Pick("policy_out", "DcFirewall_PolicyOut", Policies, "ACCEPT"),
+        LogLevel("log_level_in", "DcFirewall_LogIn"),
+        LogLevel("log_level_out", "DcFirewall_LogOut"),
+        Flag("macfilter", "DcFirewall_MacFilter", on: true),
+        Flag("ipfilter", "DcFirewall_IpFilter"),
+        Flag("dhcp", "DcFirewall_Dhcp", on: true),
+        Flag("ndp", "DcFirewall_Ndp", on: true),
+        Flag("radv", "DcFirewall_Radv")
     ];
 
-    private static readonly FirewallOption[] ClusterOptions =
+    private static GuestOption[] ClusterOptions =>
     [
-        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool, Default = "0" },
-        new() { Key = "policy_in", LabelKey = "DcFirewall_PolicyIn", Input = OptionInput.Choice, Choices = Policies, Default = "DROP" },
-        new() { Key = "policy_out", LabelKey = "DcFirewall_PolicyOut", Input = OptionInput.Choice, Choices = Policies, Default = "ACCEPT" },
+        Flag("enable", "FirewallWindow_03"),
+        Pick("policy_in", "DcFirewall_PolicyIn", Policies, "DROP"),
+        Pick("policy_out", "DcFirewall_PolicyOut", Policies, "ACCEPT"),
+        Pick("policy_forward", "DcFirewall_PolicyForward", ForwardPolicies, "ACCEPT"),
+        Flag("ebtables", "DcFirewall_Ebtables", on: true),
         new()
         {
-            Key = "policy_forward", LabelKey = "DcFirewall_PolicyForward", Input = OptionInput.Choice,
-            Choices = [("ACCEPT", "ACCEPT"), ("DROP", "DROP")], Default = "ACCEPT"
-        },
-        new() { Key = "ebtables", LabelKey = "DcFirewall_Ebtables", Input = OptionInput.Bool, Default = "1" },
-        new()
-        {
-            Key = "log_ratelimit", LabelKey = "DcFirewall_LogRateLimit", Input = OptionInput.Text,
-            EmptyLabelKey = "DcOptions_Default"
+            Key = "log_ratelimit", LabelKey = "DcFirewall_LogRateLimit", Editor = DatacenterOptionEditors.LogRateLimit(),
+            EmptyLabelKey = DefaultIs(Loc.T("Dc2_LogRateText", 1, Loc.T("Dc2_Per_second"), 5))
         }
     ];
 
@@ -147,18 +137,11 @@ internal static class FirewallTabs
         ]);
     }
 
-    private static readonly FirewallOption[] VnetOptions =
+    private static GuestOption[] VnetOptions =>
     [
-        new() { Key = "enable", LabelKey = "FirewallWindow_03", Input = OptionInput.Bool, Default = "0" },
-        new()
-        {
-            Key = "policy_forward", LabelKey = "DcFirewall_PolicyForward", Input = OptionInput.Choice,
-            Choices = [("ACCEPT", "ACCEPT"), ("DROP", "DROP")], Default = "ACCEPT"
-        },
-        new()
-        {
-            Key = "log_level_forward", LabelKey = "DcFirewall_LogForward", Input = OptionInput.Choice, Choices = LogLevels, Default = "nolog"
-        }
+        Flag("enable", "FirewallWindow_03"),
+        Pick("policy_forward", "DcFirewall_PolicyForward", ForwardPolicies, "ACCEPT"),
+        LogLevel("log_level_forward", "DcFirewall_LogForward")
     ];
 
     /// <summary>SDN VNet 방화벽(8.3+) — 이 VNet 을 지나는(전달) 트래픽의 규칙과 옵션.</summary>
@@ -217,83 +200,12 @@ internal static class FirewallTabs
             open: (row, owner) => ShowIpSetEntries(api, scope, lacking, row["name"], owner));
     }
 
-    /// <summary>
-    ///     옵션 — 서버가 모르는 옵션(예: 8.3 전의 policy_forward)은 목록에 두지 않는다. 한 줄을 눌러 그 옵션만 고친다.
-    ///     (WPF 는 게스트 옵션 화면 OptionsTab 을 쓰지만, 그 화면은 아직 옮기지 않아 여기서는 최소 형태로 둔다.)
-    /// </summary>
-    private static TableTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options, string? lacking)
+    /// <summary>옵션 — 서버가 모르는 옵션(예: 8.3 전의 policy_forward)은 목록에 두지 않는다.</summary>
+    private static OptionsTab Options(ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<GuestOption> options, string? lacking)
     {
-        var target = api.Firewall.Feature(nameof(FirewallApi.UpdateOptionsAsync));
-        var shown = options.Where(o => target?.Accepts(o.Key) ?? true).ToList();
-        return new TableTab(() => OptionRowsAsync(api, scope, shown), OptionColumns, "DcFirewall_OptionsHint",
-            [
-                new TableAction
-                {
-                    LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
-                    Run = (row, owner) => EditOptionAsync(api, scope,
-                        shown.First(o => o.Key == row!["key"]), target, owner)
-                }
-            ]);
-    }
-
-    private static readonly IReadOnlyList<TableColumn> OptionColumns =
-    [
-        new() { Key = "label", HeaderKey = "Table_Name", Width = 260 },
-        new() { Key = "value", HeaderKey = "DcFirewall_OptionValue", Width = 0 }
-    ];
-
-    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> OptionRowsAsync(
-        ProxmoxApiClient api, FirewallScope scope, IReadOnlyList<FirewallOption> options)
-    {
-        var current = await api.Firewall.GetOptionsAsync(scope);
-        return options.Select(o => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["key"] = o.Key,
-            ["label"] = Loc.T(o.LabelKey),
-            ["value"] = OptionText(o, Value(current, o.Key))
-        }).ToList();
-    }
-
-    private static string OptionText(FirewallOption option, string raw)
-    {
-        if (raw.Length == 0 && option.Default is { } fallback)
-            return option.Input == OptionInput.Bool
-                ? Loc.T(fallback == "1" ? "GuestOptions_DefaultOn" : "GuestOptions_DefaultOff")
-                : Loc.T("DcFirewall_DefaultValue", fallback);
-        if (raw.Length == 0) return option.EmptyLabelKey is null ? string.Empty : Loc.T(option.EmptyLabelKey);
-        return option.Input == OptionInput.Bool ? Loc.T(raw is "1" ? "Common_Enabled" : "Common_Disabled") : raw;
-    }
-
-    /// <summary>한 옵션의 편집 칸 하나 — 확인하면 그 옵션만 서버로 보낸다(비우면 서버 기본값으로 되돌린다).</summary>
-    private static async Task<string?> EditOptionAsync(ProxmoxApiClient api, FirewallScope scope,
-        FirewallOption option, ApiFeature? target, object? owner)
-    {
-        var all = await api.Firewall.GetOptionsAsync(scope);
-        var current = Value(all, option.Key);
-        var field = new FormField
-        {
-            Key = option.Key, LabelKey = option.LabelKey,
-            Kind = option.Input switch
-            {
-                OptionInput.Bool => FormFieldKind.Bool,
-                OptionInput.Choice => FormFieldKind.Choice,
-                _ => FormFieldKind.Text
-            },
-            Choices = option.Choices,
-            // 설정이 없으면 서버가 실제로 쓰는 값으로 시작한다(기본값이 켜짐인 칸을 꺼짐으로 보이면 그대로 확인만 해도 꺼진다)
-            Initial = current.Length > 0 ? current : option.Default ?? (option.Input == OptionInput.Bool ? "0" : current),
-            Hint = option.EmptyLabelKey is null ? null : Loc.T(option.EmptyLabelKey),
-            Number = option.Number
-        };
-        return await SubmitAsync(owner, Loc.T(option.LabelKey), [field],
-            values =>
-            {
-                // 읽을 때 받은 digest 로 그 사이 다른 곳에서 바뀐 옵션을 덮어쓰지 않게 한다
-                var form = UpdateForm(values);
-                if (Value(all, "digest") is { Length: > 0 } digest) form["digest"] = digest;
-                return api.Firewall.UpdateOptionsAsync(scope, form);
-            }, "DcFirewall_Updated",
-            titleIsKey: false, target: target);
+        return new OptionsTab(options, () => api.Firewall.GetOptionsAsync(scope),
+            async changes => await api.Firewall.UpdateOptionsAsync(scope, UpdateForm(changes)),
+            api.Firewall.Feature(nameof(FirewallApi.UpdateOptionsAsync))) { Lacks = _ => lacking };
     }
 
     private static IReadOnlyList<TableAction> GroupActions(ProxmoxApiClient api, string? lacking)

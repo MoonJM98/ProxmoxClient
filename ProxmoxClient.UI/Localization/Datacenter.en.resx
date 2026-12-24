@@ -624,4 +624,23 @@ The HA guests that were moved away come back once HA is armed again.</value>
     <value>Line {0} of the DHCP ranges is not valid: {1}
 Write it like '10.0.0.100 - 10.0.0.200'.</value>
   </data>
+  <data name="Dc2_TokenPolicy" xml:space="preserve"><value>API token policy</value></data>
+  <data name="Dc2_TokenMaxDays" xml:space="preserve"><value>Maximum lifetime (days)</value></data>
+  <data name="Dc2_TokenMaxDaysHint" xml:space="preserve"><value>Leave empty for no limit. With a limit, every token needs an expiration date.</value></data>
+  <data name="Dc2_TokenUsesMax" xml:space="preserve"><value>Use the maximum lifetime when no expiration date is given</value></data>
+  <data name="Dc2_TokenNeedsExpiry" xml:space="preserve"><value>Expiration date required</value></data>
+  <data name="Dc2_TokenNoExtension" xml:space="preserve"><value>Expiration dates can't be moved later</value></data>
+  <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>Allow a later date when the secret is regenerated</value></data>
+  <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>Privilege separation required</value></data>
+  <data name="Dc2_LogRate" xml:space="preserve"><value>Allowed log entries</value></data>
+  <data name="Dc2_LogRateUnit" xml:space="preserve"><value>Per</value></data>
+  <data name="Dc2_LogBurst" xml:space="preserve"><value>Burst</value></data>
+  <data name="Dc2_LogRateText" xml:space="preserve"><value>{0} {1}, up to {2} at once</value></data>
+  <data name="Dc2_Per_second" xml:space="preserve"><value>per second</value></data>
+  <data name="Dc2_Per_minute" xml:space="preserve"><value>per minute</value></data>
+  <data name="Dc2_Per_hour" xml:space="preserve"><value>per hour</value></data>
+  <data name="Dc2_Per_day" xml:space="preserve"><value>per day</value></data>
+  <data name="Dc2_SmurfLog" xml:space="preserve"><value>SMURFS log level</value></data>
+  <data name="Dc2_TcpFlagsLog" xml:space="preserve"><value>TCP flags log level</value></data>
+  <data name="Dc2_ConntrackTimeout" xml:space="preserve"><value>Conntrack timeout (seconds)</value></data>
 </root>

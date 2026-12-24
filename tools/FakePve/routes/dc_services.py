@@ -103,10 +103,20 @@ def fw_ipset_entries(m, query, body):
     return [dict(cidr='203.0.113.0/24', nomatch=0, comment='사무실'), dict(cidr='203.0.113.99', nomatch=1, comment='제외')]
 
 
+_fw_options = dict(enable=1, policy_in='DROP', policy_out='ACCEPT', policy_forward='ACCEPT', ebtables=1,
+                   log_ratelimit='1,burst=20,rate=10/second')
+
+
 @route('GET', r'/cluster/firewall/options')
 def fw_cluster_options(m, query, body):
-    return dict(enable=1, policy_in='DROP', policy_out='ACCEPT', policy_forward='ACCEPT', ebtables=1,
-                log_ratelimit='enable=1,per_second=50,burst=100')
+    return _fw_options
+
+
+@route('PUT', r'/cluster/firewall/options')
+def fw_cluster_update(m, query, body):
+    for key in body.pop('delete', '').split(','):
+        _fw_options.pop(key, None)
+    _fw_options.update(body)
 
 
 @route('GET', r'/nodes/([^/]+)/(qemu|lxc)/(\d+)/firewall/options')

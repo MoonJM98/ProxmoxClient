@@ -137,15 +137,12 @@
     <value>좌표 (위도, 경도)</value>
   </data>
   <data name="Lk_LocationHint" xml:space="preserve">
-    <value>지도에서 복사한 좌표를 그대로 붙여 넣으세요(예: 37.5665, 126.9780). 관리 프로그램의 지도에 이 노드를 표시할 때 씁니다.</value>
+    <value>지도에서 복사한 좌표를 그대로 붙여 넣으세요(예: 37.5665, 126.9780). 관리 프로그램이 지도에 표시할 때 씁니다.</value>
   </data>
   <data name="Lk_CoordinatesBad" xml:space="preserve">
     <value>위도(-90~90)와 경도(-180~180)를 37.5665, 126.9780 처럼 적으세요.</value>
   </data>
   <data name="Lk_LocationNameBad" xml:space="preserve">
     <value>이름에는 쉼표(,)와 등호(=)를 쓸 수 없습니다.</value>
-  </data>
-  <data name="DcOptions_Hint_Mobile" xml:space="preserve">
-    <value>데이터센터 전체에 적용되는 옵션입니다. 항목을 누르면 바로 고칩니다.</value>
   </data>
 </root>

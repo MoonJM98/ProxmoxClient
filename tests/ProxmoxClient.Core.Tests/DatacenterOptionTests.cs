@@ -34,6 +34,37 @@ public class DatacenterOptionTests
         Assert.Equal("PVE · pve.example.com", Shown(DatacenterOptionEditors.WebAuthn(), "rp=PVE,id=pve.example.com"));
     }
 
+    /// <summary>서버는 초, 화면은 일 — 고치지 않은 기간은 서버의 값 그대로, 하루보다 짧아도 0 으로 보이지 않는다.</summary>
+    [Theory]
+    [InlineData("", "90", "max-lifetime=7776000,require-expiry=1")]
+    [InlineData("max-lifetime=100,new=1", "0.01", "max-lifetime=100,new=1,require-expiry=1")]
+    [InlineData("max-lifetime=100,require-expiry=1", "", "require-expiry=1")]
+    [InlineData("max-lifetime=86400", "", "")]
+    public void TokenPolicy(string raw, string days, string saved)
+    {
+        var editor = DatacenterOptionEditors.TokenPolicy();
+        var values = editor.Fields(raw, new Dictionary<string, string>()).ToDictionary(field => field.Key, field => field.Initial);
+        Assert.Equal(raw.StartsWith("max-lifetime=100") ? "0.01" : raw.Length > 0 ? "1" : "", values["max-lifetime"]);
+        values["max-lifetime"] = days;
+        Assert.Equal(saved, editor.Build(values, raw)["token-policy"]);
+    }
+
+    [Fact]
+    public void TokenPolicyText() => Assert.Equal("Dc2_TokenMaxDays 90 · Dc2_TokenNeedsPrivsep · new=1",
+        Shown(DatacenterOptionEditors.TokenPolicy(), "max-lifetime=7776000,require-privilege-separation=1,require-expiry=0,new=1"));
+
+    [Theory]
+    [InlineData("1,burst=20,rate=10/minute", "1 10 minute 20", "enable=1,burst=20,rate=10/minute")]
+    [InlineData("", "1 1 second 5", "enable=1,rate=1/second,burst=5")] // 서버 기본값
+    [InlineData("enable=0,rate=3/day", "0 3 day 5", "enable=0,rate=3/day")] // 꺼도 나머지는 남는다
+    public void LogRateLimit(string raw, string fields, string saved)
+    {
+        var editor = DatacenterOptionEditors.LogRateLimit();
+        var values = editor.Fields(raw, new Dictionary<string, string>()).ToDictionary(field => field.Key, field => field.Initial);
+        Assert.Equal(fields, string.Join(' ', values.Values));
+        Assert.Equal(saved, editor.Build(values, raw)["log_ratelimit"]);
+    }
+
     [Theory]
     [InlineData("prod:FF0000;dev:ffeb3b:000000", null)]
     [InlineData(":FF0000", "Lk_TagNoName")]
