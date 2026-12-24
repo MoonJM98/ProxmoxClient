@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -539,7 +540,11 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
             await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId,
                 _pending.AddDigest(FormHelpers.UpdateForm(changes)));
             // 다시 읽은 뒤에 써야 "불러왔습니다" 에 덮이지 않는다. 다시 읽기 실패 문구는 남긴다
-            if (await LoadAsync()) _status.Show(SavedText(changes.Keys), StatusLevel.Good);
+            if (!await LoadAsync()) return;
+
+            _status.Show(SavedText(changes.Keys), StatusLevel.Good);
+            // 아래쪽 칸을 고치다 저장했어도 재부팅 안내와 단추가 보이게
+            Dispatcher.UIThread.Post(_waiting.BringIntoView, DispatcherPriority.Loaded);
         }
         catch (WriteCancelledException)
         {

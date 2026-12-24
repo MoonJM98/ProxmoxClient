@@ -147,7 +147,7 @@ adb shell dumpsys notification --noredact > "$OUT/dumpsys-notification-bg.txt"
 grep -q "TerminalKeepAliveService" "$OUT/dumpsys-services-bg.txt" && grep -q "isForeground=true" "$OUT/dumpsys-services-bg.txt" \
   && pass "keep-alive service is foreground while backgrounded" || fail "keep-alive service not foreground (dumpsys-services-bg.txt)"
 grep -E "^\s*(isForeground|foregroundId|types|foregroundServiceType)" "$OUT/dumpsys-services-bg.txt" | head -5 | sed 's/^/    /'
-grep -A3 "NotificationRecord.*pkg=$PKG" "$OUT/dumpsys-notification-bg.txt" | grep -q "channel=terminal_keepalive.*FOREGROUND_SERVICE" && pass "keep-alive notification posted (channel terminal_keepalive)" \
+grep -A3 "NotificationRecord.*pkg=$PKG" "$OUT/dumpsys-notification-bg.txt" | grep -qE "channel=terminal_keepalive.*(FOREGROUND_SERVICE|flags=0x[0-9a-f]*[4-7c-f][0-9a-f] )" && pass "keep-alive notification posted (channel terminal_keepalive)" \
   || fail "keep-alive notification missing (dumpsys-notification-bg.txt)"
 [ "$(pid)" = "$PID_BEFORE" ] && [ -n "$PID_BEFORE" ] && pass "process alive in background (pid $PID_BEFORE)" || fail "process changed/died in background ($PID_BEFORE → $(pid))"
 
@@ -424,7 +424,11 @@ sleep 2
 adb shell input keyboard keyevent KEYCODE_ESCAPE > /dev/null 2>&1 || true
 W=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | tail -1)
 H=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | tail -1)
-leave_terminal "gesture back" adb shell input swipe 2 $((H / 2)) $((W / 2)) $((H / 2)) 300
+if adb shell cmd overlay list | grep -q 'navbar\.gestural'; then
+  leave_terminal "gesture back" adb shell input swipe 2 $((H / 2)) $((W / 2)) $((H / 2)) 300
+else
+  info "gesture navigation not available on this image — skipped gesture back"
+fi
 
 section "1. 안전 영역(3버튼 탐색)"
 navmode threebutton

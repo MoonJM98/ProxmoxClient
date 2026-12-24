@@ -479,6 +479,10 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="c|FormRow:narrow /template/ TextBlock.FieldLabel">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
     <Style Selector="c|FormRow:narrow /template/ StackPanel#input">
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />

@@ -31,6 +31,8 @@ public sealed class LogTab : UserControl, IShortcutTarget
     private string? _newer;
     private bool _stale; // 조건을 바꾼 뒤 아직 읽지 못해 보이는 줄은 앞의 조건 것이다
     private bool _busy;
+    private bool _isLow;
+    private StatusLevel _statusLevel;
     private int _reading; // 조건이 바뀌면 앞서 보낸 요청의 답은 버린다
 
     /// <param name="fileName">저장할 때 권하는 파일 이름.</param>
@@ -41,21 +43,26 @@ public sealed class LogTab : UserControl, IShortcutTarget
         _source = source;
         var refresh = ActionBar.IconButton(L.T("MainWindow_03"), "IconRefresh", this, !PlatformInfo.IsDesktop);
         refresh.Click += async (_, _) => await ReloadAsync();
-        _log = new LogView(_lines, fileName, hintKey, startAtEnd, refresh);
+        if (source.HasPeriod || source.Levels.Count > 0 || source.HasServices) _conditions = new LogConditions(source);
+        _log = new LogView(_lines, fileName, hintKey, startAtEnd, _conditions, refresh);
         _log.NearTop += async () => await ReadOlderAsync();
         var body = new DockPanel { Margin = PageMargin.All };
-        if (source.HasPeriod || source.Levels.Count > 0 || source.HasServices)
+        if (_conditions is not null)
         {
-            _conditions = new LogConditions(source);
             _conditions.Changed += async () => await ReadAsync(restart: true);
-            DockPanel.SetDock(_conditions, Dock.Top);
-            body.Children.Add(_conditions);
+            DockPanel.SetDock(_conditions.Bar, Dock.Top);
+            if (PlatformInfo.IsDesktop) body.Children.Add(_conditions.Bar);
         }
 
         DockPanel.SetDock(_status, Dock.Bottom);
         body.Children.AddRange([_status, _log]);
         Content = body;
-        if (_conditions is not null) LowScreen.Watch(this, low => Lay(body, low));
+        LowScreen.Watch(this, low =>
+        {
+            _isLow = low;
+            _log.ShowsHint = !low;
+            ShowStatus(_status.Text, _statusLevel);
+        });
 
         if (refreshEvery is { } interval)
             _refresher = new PeriodicRefresher(interval, () => IsLive ? ReloadAsync() : Task.CompletedTask);
@@ -77,23 +84,12 @@ public sealed class LogTab : UserControl, IShortcutTarget
     /// <summary>새 줄을 따라가는지 — 기간을 골랐으면 아니다.</summary>
     private bool IsLive => _conditions is not { HasPeriod: true };
 
-    /// <summary>눕힌 휴대폰에서는 조건과 함께 밀고, 밀어 올리면 로그가 화면을 채운다(키보드가 떠 있어도 찾기 칸은 들어가게).</summary>
-    private void Lay(DockPanel body, bool low)
+    /// <summary>눕힌 휴대폰은 낮다 — 읽지 못한 까닭만 보이고 줄 수는 감춰 로그에 자리를 준다.</summary>
+    private void ShowStatus(string? text, StatusLevel level = StatusLevel.Neutral)
     {
-        DockPanel.SetDock(_status, low ? Dock.Top : Dock.Bottom); // 읽지 못한 까닭이 화면 밖으로 밀리지 않게
-        if (low)
-        {
-            Content = null;
-            var page = new ScrollViewer { Content = body };
-            page.SizeChanged += (_, _) => _log.Height = Math.Max(TextScale.Of(160), page.Bounds.Height - body.Margin.Top - body.Margin.Bottom);
-            Content = page;
-        }
-        else
-        {
-            ((ScrollViewer)Content!).Content = null;
-            _log.Height = double.NaN;
-            Content = body;
-        }
+        _statusLevel = level;
+        _status.Show(text, level);
+        _status.IsVisible = !_isLow || level == StatusLevel.Error;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -162,7 +158,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
             show(page);
             _log.Notice = _lines.Count > 0 ? null
                 : L.T(_older is not null ? "StorageGraph_Loading" : IsLive ? "Nh_LogEmpty" : "Nh_LogEmptyPeriod");
-            _status.Show(L.T("SyslogTab_Loaded", _lines.Count));
+            ShowStatus(L.T("SyslogTab_Loaded", _lines.Count));
             // 맨 아래로 내려가는 것이 끝난 뒤에 본다. 읽지 못했으면 잇지 않는다 — 실패를 쉬지 않고 되풀이한다
             Dispatcher.UIThread.Post(FillView, DispatcherPriority.Background);
         }
@@ -171,7 +167,7 @@ public sealed class LogTab : UserControl, IShortcutTarget
             if (reading != _reading) return;
 
             _log.Notice = null;
-            _status.Show(L.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
+            ShowStatus(L.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

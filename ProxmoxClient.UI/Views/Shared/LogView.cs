@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -39,6 +40,7 @@ public sealed class LogView : UserControl
     private readonly Button _previous;
     private readonly Button _next;
     private readonly Button _toEnd;
+    private readonly TextBlock _hint;
     private readonly TextBlock _notice = new()
     {
         Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, IsVisible = false,
@@ -58,9 +60,10 @@ public sealed class LogView : UserControl
     /// <param name="fileName">저장할 때 권하는 파일 이름(확장자 없이).</param>
     /// <param name="hintKey">단추 옆(휴대폰은 아래)에 보일 설명.</param>
     /// <param name="startAtEnd">맨 아래(최신)부터 보인다 — 보고서처럼 위에서부터 읽는 글은 false.</param>
+    /// <param name="conditions">휴대폰에서 찾기 줄과 함께 놓을 조건.</param>
     /// <param name="buttons">복사·저장 앞에 둘 단추(새로 고침 등).</param>
     public LogView(IReadOnlyList<object> lines, string fileName, string? hintKey = null,
-        bool startAtEnd = true, params Button[] buttons)
+        bool startAtEnd = true, LogConditions? conditions = null, params Button[] buttons)
     {
         _lines = lines;
         _fileName = fileName;
@@ -102,19 +105,19 @@ public sealed class LogView : UserControl
         _toEnd.VerticalAlignment = VerticalAlignment.Bottom;
         _toEnd.Margin = new Thickness(0, 0, 20, 12);
         _toEnd.IsVisible = false;
-        _toEnd.Click += (_, _) => _scroll.ScrollToEnd();
+        _toEnd.Click += (_, _) => ScrollToTail();
 
         _find.PlaceholderText = L.T("Tables_LogFind");
         _find.TextChanged += (_, _) => Search();
         _find.KeyDown += OnFindKeyDown;
 
-        var hint = new TextBlock
+        _hint = new TextBlock
         {
             Text = hintKey is null ? null : L.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
             IsVisible = !string.IsNullOrEmpty(hintKey), VerticalAlignment = VerticalAlignment.Center
         };
         buttons = [.. buttons, copy, save];
-        Panel top = PlatformInfo.IsDesktop ? DesktopBar(buttons, hint) : MobileBar(buttons, hint);
+        var top = PlatformInfo.IsDesktop ? DesktopBar(buttons, _hint) : MobileBar(buttons, _hint, conditions);
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel
         {
@@ -140,6 +143,12 @@ public sealed class LogView : UserControl
 
     /// <summary>전체 글(복사·저장용).</summary>
     public string Text => string.Join(Environment.NewLine, _lines);
+
+    /// <summary>단추 옆의 설명을 보일지.</summary>
+    public bool ShowsHint
+    {
+        set => _hint.IsVisible = value && !string.IsNullOrEmpty(_hint.Text);
+    }
 
     public void FocusFind()
     {
@@ -195,7 +204,11 @@ public sealed class LogView : UserControl
         left.Children.AddRange(buttons);
         _find[!WidthProperty] = TextScale.Size(200);
         _find.Margin = new Thickness(0, 0, 0, 4);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { _find, _count, _previous, _next } };
+        var right = new FitWrapPanel
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Children = { _find, new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _previous, _next } } }
+        };
         _next.Margin = new Thickness(0, 0, 0, 4);
         hint.Margin = new Thickness(4, 0, 12, 4);
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { right, new HintBar(left, hint) } };
@@ -205,7 +218,7 @@ public sealed class LogView : UserControl
     }
 
     /// <summary>찾기 칸이 폭을 채우고, 찾는 동안에는 다른 단추 자리에 ↑ ↓ 가 온다.</summary>
-    private StackPanel MobileBar(IReadOnlyList<Button> buttons, TextBlock hint)
+    private DockPanel MobileBar(IReadOnlyList<Button> buttons, TextBlock hint, LogConditions? conditions)
     {
         _find.InnerRightContent = _count;
         var row = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star) { MaxWidth = 400 }], Children = { _find } };
@@ -221,7 +234,12 @@ public sealed class LogView : UserControl
         {
             foreach (var button in buttons) button.IsVisible = Query.Length == 0;
         };
-        return new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8), Children = { row, hint } };
+        DockPanel.SetDock(hint, Dock.Bottom);
+        return new DockPanel
+        {
+            VerticalSpacing = 6, Margin = new Thickness(0, 0, 0, 8),
+            Children = { hint, conditions is null ? row : new LogBar(conditions.Head, conditions.Fields, row) }
+        };
     }
 
     // ------------------------------------------------------------ 찾기
@@ -314,8 +332,8 @@ public sealed class LogView : UserControl
         // 줄이 늘어 범위만 커진 경우는 사용자가 움직인 것이 아니다 — 위치·창 크기가 바뀔 때만 다시 판단
         if (e.OffsetDelta.Y == 0 && e.ViewportDelta.Y == 0) return;
 
-        // 처음 배치되거나(줄이 먼저 도착했다) 창 크기만 바뀐 것이면 따라가던 것을 잇는다
-        if (e.OffsetDelta.Y == 0 && _startAtEnd && _followTail)
+        // 처음 배치되거나(줄이 먼저 도착했다) 창 크기가 바뀐 것이면 따라가던 것을 잇는다
+        if (e.ViewportDelta.Y != 0 && _startAtEnd && _followTail)
         {
             ScrollToTail();
             return;

@@ -23,6 +23,7 @@ public static class DisplayChecks
         c.Pump(500);
         if (c.Main is not null) await KeysAsync(c, home);
         await SettingAsync(c, home);
+        await LiveAsync(c, home);
         if (!c.Desktop) await WideAsync(c, home);
         if (c.Main is { } main) await SmallAsync(c, main, home);
         await ScreensAsync(c, home);
@@ -185,7 +186,7 @@ public static class DisplayChecks
         var (width, height) = (c.Window.Width, c.Window.Height);
         (c.Window.Width, c.Window.Height) = PlatformInfo.IsTouch ? (600, 960) : (900, 700);
         var bad = new List<string>();
-        void Look(string screen)
+        void Fits(string screen)
         {
             c.Pump(800);
             var periods = Visible<ListBoxItem>(c).Where(i => i.Parent is ListBox list && list.Classes.Contains("timeframes"));
@@ -193,9 +194,17 @@ public static class DisplayChecks
                 .Select(b => (Label: LabelOf(b) is { Length: > 0 } label ? label : ToolTip.GetTip(b) as string ?? b.Name, Right: b.TranslatePoint(new Point(b.Bounds.Width, 0), c.Window)!.Value.X, Area: DisplayAudit.VisibleRect(b)?.Deflate(1) ?? default))
                 .ToList();
             bad.AddRange(buttons.Where(b => b.Right > c.Window.Width).Select(b => $"{screen} '{b.Label}' {b.Right:0}px"));
+            bad.AddRange(Visible<Control>(c).Where(x => x is TextBox or ComboBox or CalendarDatePicker && x.FindAncestorOfType<DataGrid>() is null)
+                .Select(x => (Label: (x as TextBox)?.PlaceholderText ?? x.GetType().Name, Right: x.TranslatePoint(new Point(x.Bounds.Width, 0), c.Window)!.Value.X))
+                .Where(x => x.Right > c.Window.Width).Select(x => $"{screen} '{x.Label}' {x.Right:0}px"));
             bad.AddRange(buttons.SelectMany((a, i) => buttons.Skip(i + 1).Where(b => a.Area.Intersects(b.Area)).Select(b => $"{screen} '{a.Label}'·'{b.Label}' 겹침")));
             bad.AddRange(TextBlocks(c).Where(t => t.Classes.Contains("figure") && t.TextLayout.TextLines.Any(l => l.HasCollapsed))
                 .Select(t => $"{screen} '{t.Text}' 잘림"));
+        }
+
+        void Look(string screen)
+        {
+            Fits(screen);
             bad.AddRange(Visible<CheckBox>(c).SelectMany(box => box.GetVisualDescendants().OfType<TextBlock>()).Where(t => t.TextLayout.TextLines.Count > 1)
                 .Select(t => $"{screen} '{t.Text}' {t.TextLayout.TextLines.Count}줄"));
             bad.AddRange(DisplayAudit.CutLabels(c.Window).Select(x => $"{screen} {x} 끊김"));
@@ -230,6 +239,37 @@ public static class DisplayChecks
             Look($"{percent}% CT 관리 창");
             c.Shot($"display-small-{percent}-guest");
             await HomeAsync(c, home);
+
+            // 골라야 나오는 날짜 칸과 로그 찾기의 ↑ ↓
+            await OpenDatacenterAsync(c, "GuestTab_Tasks");
+            PickDates();
+            Look($"{percent}% 작업 기록");
+            await HomeAsync(c, home);
+            await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
+            PickDates();
+            Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("Tables_LogFind")).Text = "pve1";
+            Look($"{percent}% 로그");
+            c.Shot($"display-small-{percent}-log");
+            OpenTab(c, "NodeTab_Time");
+            Look($"{percent}% 시간");
+            OpenTab(c, "NodeTab_Certificates");
+            Look($"{percent}% 인증서");
+            await HomeAsync(c, home);
+        }
+
+        if (PlatformInfo.IsTouch) // 가장 큰 글자를 되돌리러 오는 화면
+        {
+            TextScale.UserPercent = AppSettings.MaxTextPercent;
+            await c.Wait(main.OpenAppSettingsCommand.ExecuteAsync(null));
+            Fits($"{AppSettings.MaxTextPercent}% 설정");
+            c.Shot("display-small-settings");
+            await HomeAsync(c, home);
+        }
+
+        void PickDates()
+        {
+            var period = Visible<ComboBox>(c).First(b => b.Items.Contains(L.T("Tables_PeriodPick")));
+            period.SelectedIndex = period.ItemCount - 1;
         }
 
         main.NavIndex = 0;
@@ -237,7 +277,31 @@ public static class DisplayChecks
         (c.Window.Width, c.Window.Height) = (width, height);
         c.Pump(800);
         await HomeAsync(c, home);
-        c.Check("작은 창", "단추가 화면 안에 겹치지 않게, 확인란은 한 줄, 고른 게스트의 이름·합계·파일 주소가 다 보임", string.Join(" / ", bad.Distinct()), bad.Count == 0);
+        c.Check("작은 창", "단추와 칸이 화면 안에 겹치지 않게, 확인란은 한 줄, 고른 게스트의 이름·합계·파일 주소가 다 보임", string.Join(" / ", bad.Distinct()), bad.Count == 0);
+    }
+
+    /// <summary>화면을 열어 둔 채 바꿔도 단추가 옛 폭에 남아 글자가 끊기지 않는다 — 탭 칩과, 앞서 한 번 떴던 확인 창.</summary>
+    private static async Task LiveAsync(CheckContext c, Page home)
+    {
+        var cut = new List<string>();
+        async Task AskAsync()
+        {
+            var asked = AppServices.Dialogs.ConfirmAsync(L.T("Action_Delete"), "web-01");
+            c.Pump(400);
+            cut.AddRange(DisplayAudit.CutLabels(c.Window).Select(x => $"확인 창 {x}"));
+            AppServices.Dialogs.HandleBack();
+            await c.Wait(asked);
+        }
+
+        await OpenAsync(c, 100, "backup");
+        await AskAsync();
+        TextScale.UserPercent = 130;
+        c.Pump(500);
+        cut.AddRange(DisplayAudit.CutLabels(c.Window).Select(x => $"탭 {x}"));
+        await AskAsync();
+        TextScale.UserPercent = AppSettings.DefaultTextPercent;
+        await HomeAsync(c, home);
+        c.Check("열어 둔 채 바꾼 글자 크기", "단추 글자가 끊기지 않음", string.Join(", ", cut), cut.Count == 0);
     }
 
     /// <summary>주요 화면에 늘어진 단추·칸, 12px 보다 작은 글(터치), 바탕과 4.5:1 이 안 되는 글, 글자 크기 설정을 따르지 않는 글이 없다.</summary>

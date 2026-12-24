@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Views.Controls;
@@ -42,7 +43,17 @@ public static class LowScreen
             if (now == low) return;
 
             low = now;
+            var typing = top.FocusManager?.GetFocusedElement() as TextBox;
+            var caret = typing?.CaretIndex ?? 0;
             lay(low);
+            if (typing is not { IsFocused: false }) return;
+
+            // 옮기는 동안 초점을 잃는다 — 다시 놓인 뒤 적던 자리로 돌려준다
+            Dispatcher.UIThread.Post(() =>
+            {
+                typing.Focus();
+                typing.CaretIndex = caret;
+            }, DispatcherPriority.Loaded);
         }
     }
 }

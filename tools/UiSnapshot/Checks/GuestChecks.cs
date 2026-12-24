@@ -75,11 +75,14 @@ public static class GuestChecks
 
         // 코어를 바꾸면 켜져 있는 게스트에는 대기로 남는다
         Type(c, Field(c, "CreateGuestWindow_08"), "6");
+        Field(c, "CreateGuestWindow_08").FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
         Click(c, "AppSettingsWindow_12");
         Confirm(c);
         c.WaitFor(() => Notice(c).Contains("4 → 6"));
+        c.Pump(300);
         c.Shot("settings-saved");
-        c.Check("저장 결과", "재부팅해야 적용된다고 알림", Notice(c), HasText(c, "Guest2_SavedAfterReboot", L.T("CreateGuestWindow_08")));
+        c.Check("저장 결과", "재부팅해야 적용된다고 알리고, 아래로 내려 두었어도 [지금 재부팅]이 보임", Notice(c),
+            HasText(c, "Guest2_SavedAfterReboot", L.T("CreateGuestWindow_08")) && IsWhole(Visible<Button>(c).First(b => LabelOf(b) == L.T("Guest2_RebootNow"))));
 
         ClearRequests(c);
         Click(c, "OptionsTab_Revert");

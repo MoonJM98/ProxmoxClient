@@ -48,7 +48,7 @@ public sealed class TaskHistoryTab : UserControl
     private readonly TextBox _user;
     private readonly CalendarDatePicker _from = DateBox("Tables_PeriodFrom");
     private readonly CalendarDatePicker _to = DateBox("Tables_PeriodTo");
-    private readonly Grid _dates;
+    private readonly Panel _dates;
     private readonly Button _clear = new() { Content = L.T("Tables_ClearConditions"), IsVisible = false };
     private readonly Button _conditions = new() { Content = L.T("Tables_Conditions") };
     private readonly Button _more = new() { Content = L.T("Common_More"), IsVisible = false };
@@ -77,12 +77,9 @@ public sealed class TaskHistoryTab : UserControl
         {
             VerticalAlignment = VerticalAlignment.Center, PlaceholderText = L.T("MainWindow_60")
         }.WidthOnPc(140);
-        _dates = new Grid
-        {
-            ColumnDefinitions = ColumnDefinitions.Parse(PlatformInfo.IsDesktop ? "Auto,Auto,Auto" : "*,Auto,*"),
-            Children = { _from.WidthOnPc(140), new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, _to.WidthOnPc(140) },
-            IsVisible = false
-        };
+        _dates = PlatformInfo.IsDesktop ? new FitWrapPanel { LineSpacing = 8 } : new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,*") };
+        _dates.IsVisible = false;
+        _dates.Children.AddRange([_from.WidthOnPc(140), new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, _to.WidthOnPc(140)]);
         Grid.SetColumn(_dates.Children[1], 1);
         Grid.SetColumn(_to, 2);
 
@@ -151,7 +148,7 @@ public sealed class TaskHistoryTab : UserControl
         }
 
         if (PlatformInfo.IsDesktop)
-            return new WrapPanel
+            return new FitWrapPanel
             {
                 ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 0, 0, 12),
                 Children = { _states, _type, _user, _period, _dates, _clear }

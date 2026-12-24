@@ -66,7 +66,9 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   바꾼다(`Views/AppShell.Size.cs`). 터미널의 글자 크기는 따로다. 쓰는 법은 [porting-guide](porting-guide.md)의 '글자 크기와 폭'.
 - 휴대폰 배치를 넓게 쓸 때(펼친 폴더블·가로): 본문은 가운데 720px, 하단 탭은 560px, 주 단추는 400px, 전원 타일은 140px 까지(`Themes/Phone.axaml`).
 - 눕힌 휴대폰(높이 480 미만): 목록 위의 단추·안내를 목록 안으로 옮겨 함께 민다(`Views/Controls/LowScreen.cs`) — 그대로 두면
-  목록이 한 줄도 보이지 않는다. 키보드가 떠 남는 높이가 240 이 안 되면 적는 동안 제목 줄도 감춘다(`AppShell.HideTitle`).
+  목록이 한 줄도 보이지 않는다. 키보드가 떠 남는 높이가 240 이 안 되면 적는 동안 제목 줄과 하단 탭도 감춘다(`AppShell.HideBars`).
+  로그는 조건과 찾기 칸을 한 줄에 놓는다(`Views/Shared/LogBar.cs`). 로그와 바깥을 함께 미는 두 겹은 쓰지 않는다 — 최신 줄이 화면 밖에
+  남고, 돌리면 읽던 자리를 잃는다.
 - 기기마다 다른 안내: 키 뒤에 `_Mobile`(휴대폰)·`_Mac` 을 붙인 문구가 있으면 `L.T` 가 그것을 먼저 쓴다. 단축키 글은
   XAML 에서 `{l:Keys Ctrl+1}` 로 적는다(맥은 ⌘).
 - 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·

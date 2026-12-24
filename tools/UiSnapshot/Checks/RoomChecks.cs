@@ -76,33 +76,59 @@ public static class RoomChecks
         await HomeAsync(c, home);
         await LogAsync();
 
-        // 로그 — 조건을 다 펼쳐도 끝까지 볼 수 있고, 밀어 올리면 로그가 화면을 채운다
+        // 로그 — 조건과 찾기가 한 줄이라 최신 줄까지 다 보이고, 돌려도 읽던 줄이 그대로다
         async Task LogAsync()
         {
-            (c.Window.Width, c.Window.Height) = (740, 360);
-            await OpenNodeAsync(c, "pve1", "GuestTab_Firewall");
-            c.WaitFor(() => SubTabs(c).Any());
-            ClickAt(c, SubTabs(c).Last());
-            c.WaitFor(() => Visible<LogView>(c).Any(v => v.Text.Length > 0));
-            c.Pump(500);
-            var log = Visible<LogView>(c).Single();
-            var lines = log.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Bounds.Height > 0 && s.FindAncestorOfType<TextBox>() is null);
+            Turn(c, 740, 360);
+            await NodeChecks.SetVersionAsync(c, "9.3.1"); // 조건이 가장 많다
+            await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
+            var log = LogOf(c);
+            c.Shot("room-low-log");
+            var last = Lines(log).Last();
+            var room = View(log).Bounds.Height;
             ClickAt(c, Visible<Button>(c).First(b => LabelOf(b) == L.T("Tables_Conditions")));
             c.Pump(400);
-            c.Shot("room-low-log");
-            var page = log.FindAncestorOfType<ScrollViewer>()!;
-            page.ScrollToEnd();
-            c.Pump(400);
-            c.Shot("room-low-log-scrolled");
-            var top = lines.TranslatePoint(default, c.Window)!.Value.Y;
-            var low = $"{lines.Bounds.Height:F0} · 화면 안 {top >= 0 && top + lines.Bounds.Height <= 360}";
-            var fits = lines.Bounds.Height >= 130 && top >= 0 && top + lines.Bounds.Height <= 360;
-            (c.Window.Width, c.Window.Height) = (412, 860);
-            c.Pump(700);
-            c.Shot("room-low-log-upright");
-            var upright = log.FindAncestorOfType<ScrollViewer>() is null && lines.TranslatePoint(new Point(0, lines.Bounds.Height), c.Window)!.Value.Y <= 860;
-            c.Check("눕힌 휴대폰의 로그", "조건을 펼친 채 밀어 올리면 로그가 화면을 채우고(130 이상), 세우면 처음 모양",
-                $"{low} · 세움 {upright}", fits && upright);
+            c.Shot("room-low-log-conditions");
+            var fields = log.GetVisualDescendants().OfType<FieldFlow>().First();
+            var shown = fields.Children.Where(x => x.IsVisible).ToList();
+            var open = View(log).Bounds.Height;
+            c.Check("눕힌 휴대폰의 로그", "조건·찾기와 함께 최신 줄까지 보이고(200 이상), 조건을 펼쳐도 다 보이며 로그가 남음",
+                $"높이 {room:F0} · 마지막 줄 {last} · 펼친 칸 {shown.Count(IsWhole)}/{shown.Count} · 남은 높이 {open:F0}",
+                room >= 200 && last == Count(log) - 1 && shown.Count == 4 && shown.All(IsWhole) && open >= 80);
+
+            var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
+            Visible<ComboBox>(c).First(fields.IsVisualAncestorOf).SelectedIndex = 3; // 기간 고르기 — 날짜 칸이 더 나온다
+            var program = Visible<TextBox>(c).First(b => b.PlaceholderText == L.T("Nh_LogProgram"));
+            program.Focus();
+            shell.ApplyKeyboardInset(200);
+            c.Pump(500);
+            c.Shot("room-low-log-program");
+            var typing = IsWhole(program);
+            shell.ApplyKeyboardInset(0);
+            c.Pump(300);
+            c.Shot("room-low-log-dates");
+            c.Check("펼친 조건에 적기", "키보드가 떠도 적는 칸이 보임", $"{typing}", typing);
+            await HomeAsync(c, home);
+            await NodeChecks.SetVersionAsync(c, "9.0.10");
+
+            await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
+            log = LogOf(c);
+            Turn(c, 412, 860);
+            var follows = Lines(log).Last() == Count(log) - 1;
+            View(log).Offset -= new Vector(0, 2500);
+            c.Pump(500);
+            var reading = Lines(log).First();
+            Turn(c, 740, 360);
+            var turned = Lines(log).First();
+            c.Shot("room-low-log-reading");
+            var button = Visible<Button>(c).First(b => LabelOf(b) == L.T("Tables_LogToEnd"));
+            var whole = IsWhole(button);
+            ClickAt(c, button);
+            c.Pump(800);
+            var end = Lines(log).Last() == Count(log) - 1;
+            Turn(c, 412, 860);
+            c.Check("로그를 보다가 돌리기", "맨 아래를 보면 계속 맨 아래, 위를 읽으면 그 줄 그대로, [맨 아래로]가 보이고 들음",
+                $"따라감 {follows} · 읽던 줄 {reading} → {turned} · 단추 {whole} · 끝 {end}", follows && Math.Abs(reading - turned) <= 1 && whole && end);
             await HomeAsync(c, home);
         }
 
@@ -134,39 +160,78 @@ public static class RoomChecks
         }
     }
 
+    private static void Turn(CheckContext c, double width, double height)
+    {
+        (c.Window.Width, c.Window.Height) = (width, height);
+        c.Pump(700);
+    }
+
+    private static LogView LogOf(CheckContext c)
+    {
+        c.WaitFor(() => Visible<LogView>(c).Any(v => v.Text.Length > 0));
+        c.Pump(500);
+        return Visible<LogView>(c).Single();
+    }
+
+    private static ScrollViewer View(LogView log) => log.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Content is ItemsControl);
+
+    /// <summary>화면에 다 보이는 줄 번호.</summary>
+    private static List<int> Lines(LogView log) =>
+        log.GetVisualDescendants().OfType<LogLine>().Where(l => l.IsEffectivelyVisible && IsWhole(l)).Select(l => l.Index).Order().ToList();
+
+    private static int Count(LogView log) => ((ItemsControl)View(log).Content!).ItemCount;
+
     /// <summary>눕힌 채 키보드가 올라오면 한두 줄만 남는다 — 그래도 적는 칸은 다 보이고, 세우면 적은 글이 남아 있다.</summary>
     private static async Task TypingAsync(CheckContext c, Page home)
     {
         var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
         var hidden = new List<string>();
-        Turn(740, 360);
+        var found = 0.0;
+        Turn(c, 740, 360);
         var search = Box("Cluster_SearchHint");
-        TypeInto("첫 화면", search, "web");
-        Turn(412, 860);
+        TypeInto("첫 화면", search, "we");
+        search.Focus();
+        search.CaretIndex = 2;
+        Turn(c, 412, 860);
+        c.Window.KeyTextInput("b"); // 칸을 다시 누르지 않고 이어 적는다
+        c.Pump(500);
         var rows = Visible<Button>(c).Count(b => b.Classes.Contains("row"));
-        c.Check("찾다가 세우기", "찾던 글과 거른 줄이 그대로", $"'{search.Text}' · 줄 {rows}", search.Text == "web" && rows == 1);
+        c.Check("찾다가 세우기", "이어 적은 글과 거른 줄", $"'{search.Text}' · 줄 {rows}", search.Text == "web" && rows == 1);
         search.Clear();
         c.Pump(300);
 
-        Turn(740, 360);
+        Turn(c, 740, 360);
         await OpenAsync(c, 100, "hardware");
         ClickAt(c, SubTabs(c).First());
         c.WaitFor(() => Visible<ListBoxItem>(c).Any(x => x.DataContext is TableRow));
         TypeInto("표", Box("TableTab_Filter"), "net0");
+        var filter = Box("TableTab_Filter");
+        filter.Focus();
+        c.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        c.Pump(400);
+        var opened = AppServices.Dialogs.IsSheetOpen;
+        var stops = Enumerable.Range(0, 5).Select(_ =>
+        {
+            c.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            c.Pump(50);
+            return c.Window.FocusManager!.GetFocusedElement()!.GetType().Name;
+        }).ToList();
+        c.Check("눕힌 표에서 Tab", "단추를 지나 목록의 줄까지", string.Join(" → ", stops), stops.Contains(nameof(ListBoxItem)));
+        filter.Focus();
+        Turn(c, 412, 860);
+        var upright = filter.IsFocused;
+        Turn(c, 740, 360);
+        c.Check("표를 거르다가", "화살표에 줄이 열리지 않고, 돌려도 적던 칸 그대로", $"열림 {opened} · 세움 {upright} · 다시 눕힘 {filter.IsFocused}",
+            !opened && upright && filter.IsFocused);
         await HomeAsync(c, home);
         await OpenAsync(c, 100, "firewall");
         ClickAt(c, SubTabs(c).Last());
         c.WaitFor(() => Visible<LogView>(c).Any(v => v.Text.Length > 0));
         TypeInto("로그", Box("Tables_LogFind"), "없는 글"); // 찾으면 그 줄이 보이게 밀린다
         await HomeAsync(c, home);
-        Turn(412, 860);
+        Turn(c, 412, 860);
         c.Check("눕힌 채 적기", "키보드가 떠 있어도 적는 칸이 다 보임", hidden.Count == 0 ? "모두" : string.Join(", ", hidden), hidden.Count == 0);
-
-        void Turn(double width, double height)
-        {
-            (c.Window.Width, c.Window.Height) = (width, height);
-            c.Pump(700);
-        }
+        c.Check("눕힌 채 찾기", "첫 화면에서 찾은 게스트의 이름이 키보드 위로 보임(40 이상)", $"{found:0}", found >= 40);
 
         TextBox Box(string key) => Visible<TextBox>(c).First(b => b.PlaceholderText == L.T(key));
 
@@ -179,6 +244,7 @@ public static class RoomChecks
             c.Pump(300);
             c.Shot($"room-typing-{name}");
             if (!IsWhole(box)) hidden.Add(name);
+            if (Visible<Button>(c).FirstOrDefault(b => b.Classes.Contains("row")) is { } row) found = c.Window.Height - 200 - row.TranslatePoint(default, c.Window)!.Value.Y;
             shell.ApplyKeyboardInset(0);
             c.Pump(300);
         }

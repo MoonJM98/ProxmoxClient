@@ -122,6 +122,7 @@ public sealed class FormRow : ContentControl
     protected override Size MeasureOverride(Size availableSize)
     {
         PseudoClasses.Set(":narrow", availableSize.Width < LabelWidth * 2.6);
+        if (Content is Control field) field.MaxWidth = availableSize.Width; // 글자를 아주 키우면 칸이 창보다 넓다
         return base.MeasureOverride(availableSize);
     }
 }

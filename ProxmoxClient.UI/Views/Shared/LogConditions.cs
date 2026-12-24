@@ -11,8 +11,11 @@ using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
-/// <summary>로그 위의 조건 — 칩(심각도)·기간·서비스. PC 는 한 줄에, 휴대폰은 칩만 보이고 나머지는 [조건]으로 펼친다.</summary>
-internal sealed class LogConditions : UserControl
+/// <summary>
+///     로그 위의 조건 — 칩(심각도)·기간·서비스. PC 는 한 줄에(<see cref="Bar" />), 휴대폰은 칩만 보이고(<see cref="Head" />)
+///     나머지는 [조건]으로 펼친다(<see cref="Fields" />).
+/// </summary>
+public sealed class LogConditions
 {
     private enum Period
     {
@@ -30,7 +33,7 @@ internal sealed class LogConditions : UserControl
     private readonly CalendarDatePicker _to = TaskHistoryTab.DateBox("Tables_PeriodTo");
     private readonly ComboBox _fromHour = Choice(Enumerable.Range(0, 24).Select(hour => $"{hour:00}:00"), 84);
     private readonly ComboBox _toHour = Choice(Enumerable.Range(1, 24).Select(hour => $"{hour:00}:00"), 84);
-    private readonly ComboBox _unit = Choice([L.T("Nh_LogAllServices")], 200);
+    private readonly ComboBox _unit = Choice([L.T("Nh_LogAllServices")], PlatformInfo.IsDesktop ? 200 : 160);
     private readonly TextBox _program = new()
     {
         VerticalAlignment = VerticalAlignment.Center, PlaceholderText = L.T("Nh_LogProgram")
@@ -38,7 +41,7 @@ internal sealed class LogConditions : UserControl
     private readonly CheckBox _kernel = new() { Content = L.T("Nh_LogKernelOnly"), VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _clear = new() { Content = L.T("Tables_ClearConditions"), IsVisible = false };
     private readonly Button _more = new() { Content = L.T("Tables_Conditions"), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Grid _dates;
+    private readonly Panel _dates;
     private string _level;
     private IDisposable? _typing;
     private bool _filling;
@@ -48,10 +51,10 @@ internal sealed class LogConditions : UserControl
         _source = source;
         _level = source.Levels.Count > 0 ? source.Levels[0].Value : string.Empty;
         _toHour.SelectedIndex = 23;
-        _program.WidthOnPc(180);
+        SetWidth(_program, 180);
         _dates = Dates();
         _dates.IsVisible = false;
-        Content = Layout();
+        Lay();
 
         _period.SelectionChanged += (_, _) =>
         {
@@ -86,6 +89,15 @@ internal sealed class LogConditions : UserControl
     }
 
     public event Action? Changed;
+
+    /// <summary>PC — 조건 모두.</summary>
+    public FitWrapPanel Bar { get; } = new() { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 0, 0, 10) };
+
+    /// <summary>휴대폰 — 늘 보이는 것.</summary>
+    public Grid Head { get; } = new();
+
+    /// <summary>휴대폰 — 펼쳐 보는 것.</summary>
+    public FieldFlow Fields { get; } = new() { IsVisible = false };
 
     /// <summary>기간을 골랐는지 — 그동안은 새 줄을 이어 받지 않는다.</summary>
     public bool HasPeriod => _period.SelectedIndex > 0;
@@ -136,13 +148,14 @@ internal sealed class LogConditions : UserControl
         var query = Query;
         var set = new[] { HasPeriod, query.Unit is not null, query.Program is not null, query.Kernel }.Count(on => on);
         _clear.IsVisible = set > 0;
+        if (_source.Levels.Count == 0) Fields.IsVisible = set > 0; // 기간 하나뿐이면 접어 둘 것이 없다
         _more.Content = set > 0 ? $"{L.T("Tables_Conditions")} {set}" : L.T("Tables_Conditions");
         Changed?.Invoke();
     }
 
     // ------------------------------------------------------------ 배치
 
-    private Control Layout()
+    private void Lay()
     {
         var levels = new WrapPanel { IsVisible = _source.Levels.Count > 0, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
         foreach (var (value, labelKey) in _source.Levels)
@@ -158,66 +171,66 @@ internal sealed class LogConditions : UserControl
             levels.Children.Add(chip);
         }
 
-        Control[] fields =
-        [
-            .. _source.HasPeriod ? new Control[] { _period, _dates } : [],
-            .. _source.HasServices ? new Control[] { _unit, _program, _kernel } : [], _clear
-        ];
+        Control[] services = _source.HasServices ? [_unit, _program, _kernel] : [];
+        Control[] period = _source.HasPeriod ? [_period, _dates] : [];
         if (PlatformInfo.IsDesktop)
         {
-            var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 0, 0, 10), Children = { levels } };
-            row.Children.AddRange(fields);
-            return row;
+            Bar.Children.AddRange([levels, .. period, .. services, _clear]);
         }
-
-        var more = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-        more.Children.AddRange(fields);
-        // 로그는 넓은 화면을 다 쓰지만 고르는 칸은 늘어지지 않게
-        var picks = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MaxWidth = 400 } }, Children = { more } };
-        if (_source.Levels.Count == 0) return picks; // 기간 하나뿐이면 접어 둘 것이 없다
-
-        more.IsVisible = false;
-        _more.IsVisible = _source.HasPeriod || _source.HasServices;
-        IconAssist.SetDropdown(_more, true);
-        _more.Click += (_, _) => more.IsVisible = !more.IsVisible;
-        DockPanel.SetDock(_more, Dock.Right);
-        return new StackPanel
+        else if (_source.Levels.Count == 0)
         {
-            Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { _more, levels } }, picks }
+            // 로그는 넓은 화면을 다 쓰지만 고르는 칸은 늘어지지 않게
+            Head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star) { MaxWidth = 400 });
+            Head.Children.Add(_period);
+            Fields.Children.AddRange([_dates, _clear]);
+        }
+        else
+        {
+            Head.ColumnDefinitions = ColumnDefinitions.Parse("*,Auto");
+            _more.IsVisible = _source.HasPeriod || _source.HasServices;
+            IconAssist.SetDropdown(_more, true);
+            _more.Click += (_, _) => Fields.IsVisible = !Fields.IsVisible;
+            Grid.SetColumn(_more, 1);
+            Head.Children.AddRange([levels, _more]);
+            Fields.Children.AddRange([.. period, .. services, _clear]);
+        }
+    }
+
+    /// <summary>[시작일][시각] ~ [종료일][시각] — 좁으면 줄을 바꾼다.</summary>
+    private Panel Dates()
+    {
+        _from.WidthOnPc(140);
+        _to.WidthOnPc(140);
+        _fromHour[!Layoutable.WidthProperty] = _toHour[!Layoutable.WidthProperty] = TextScale.Size(PlatformInfo.IsDesktop ? 92 : 80);
+        if (!PlatformInfo.IsDesktop) return new FieldFlow { Children = { Pair(_from, _fromHour), Pair(_to, _toHour) } };
+
+        return new FitWrapPanel
+        {
+            ItemSpacing = 6, LineSpacing = 8,
+            Children = { _from, _fromHour, new TextBlock { Text = "~", VerticalAlignment = VerticalAlignment.Center }, _to, _toHour }
         };
     }
 
-    /// <summary>[시작일][시각] ~ [종료일][시각] — 휴대폰은 두 줄.</summary>
-    private Grid Dates()
+    private static Grid Pair(Control date, Control hour)
     {
-        var desktop = PlatformInfo.IsDesktop;
-        var grid = new Grid
-        {
-            ColumnDefinitions = ColumnDefinitions.Parse(desktop ? "Auto,Auto,Auto,Auto,Auto" : "*,Auto"),
-            RowDefinitions = RowDefinitions.Parse(desktop ? "Auto" : "Auto,Auto"), ColumnSpacing = 6, RowSpacing = 8
-        };
-        var between = new TextBlock { Text = "~", VerticalAlignment = VerticalAlignment.Center, IsVisible = desktop };
-        foreach (var (control, row, column) in desktop
-                     ? new (Control, int, int)[] { (_from, 0, 0), (_fromHour, 0, 1), (between, 0, 2), (_to, 0, 3), (_toHour, 0, 4) }
-                     : [(_from, 0, 0), (_fromHour, 0, 1), (_to, 1, 0), (_toHour, 1, 1)])
-        {
-            Grid.SetRow(control, row);
-            Grid.SetColumn(control, column);
-            grid.Children.Add(control);
-        }
-
-        _from.WidthOnPc(140);
-        _to.WidthOnPc(140);
-        _fromHour[!WidthProperty] = _toHour[!WidthProperty] = TextScale.Size(92);
-        return grid;
+        Grid.SetColumn(hour, 1);
+        return new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"), ColumnSpacing = 6, Children = { date, hour } };
     }
 
     private static ComboBox Choice(IEnumerable<string> names, int width)
     {
-        return new ComboBox
+        var box = new ComboBox
         {
             ItemsSource = names.ToList(), SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center
-        }.WidthOnPc(width);
+        };
+        SetWidth(box, width);
+        return box;
+    }
+
+    /// <summary>휴대폰은 세우면 폭을 채우고, 눕히면 고른 것에 따라 폭이 흔들리지 않게 가장 좁은 폭만 정한다.</summary>
+    private static void SetWidth(Control input, int width)
+    {
+        input[PlatformInfo.IsDesktop ? !Layoutable.WidthProperty : !Layoutable.MinWidthProperty] = TextScale.Size(width);
     }
 }

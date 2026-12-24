@@ -30,7 +30,8 @@ public sealed class NodeTimeTab : UserControl
     private readonly TextBlock _device = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _difference = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _zone = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-    private readonly Border _card = new() { Classes = { "card" }, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Border _card = new()
+        { Classes = { "card" }, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private TimeSpan _skew; // 서버 시계 - 이 기기 시계
     private TimeSpan _offset; // 서버 시간대의 UTC 와의 차
 

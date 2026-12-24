@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -42,7 +43,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly PeriodicRefresher _refresher;
     private readonly TextBox _filter;
     private readonly CheckBox _showHidden = new() { Margin = new Thickness(12, 0, 0, 0), IsVisible = false };
-    private readonly WrapPanel _actionPanel = new();
+    private readonly FitWrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
     private readonly TextBlock _empty = new()
@@ -324,11 +325,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>눕힌 휴대폰에서는 단추와 안내를 목록 안으로 옮겨 함께 민다.</summary>
     private void Lay(ListBox list, bool low)
     {
+        // 목록은 Tab 이 한 번만 멈춘다 — 단추가 그 안에 있는 동안은 하나씩 지난다
+        KeyboardNavigation.SetTabNavigation(list, low ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.Once);
         if (low)
         {
             _root.Children.Remove(_top);
             _body.Children.Remove(_notice);
-            LowScreen.SetHeader(list, new StackPanel { Children = { _top, _notice } });
+            var header = new StackPanel { Children = { _top, _notice } };
+            // 목록이 화살표를 받으면 첫 줄이 골라져 열린다
+            header.KeyDown += (_, e) => e.Handled |= e.Key.ToNavigationDirection()?.IsDirectional() == true;
+            LowScreen.SetHeader(list, header);
         }
         else
         {
@@ -355,6 +361,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             VerticalAlignment = VerticalAlignment.Center, IsVisible = _filterable,
             IsTabStop = !PlatformInfo.IsTouch, // 화면을 열 때 첫 칸으로 초점이 가며 화면 키보드가 뜨지 않게
             PlaceholderText = L.T("TableTab_Filter"), InnerRightContent = clear,
+            [TextInputOptions.ContentTypeProperty] = TextInputContentType.Search,
             InnerLeftContent = new Avalonia.Controls.Shapes.Path
             {
                 Classes = { "icon" }, [!WidthProperty] = TextScale.Size(16), [!HeightProperty] = TextScale.Size(16), Margin = new Thickness(10, 0, 4, 0), Opacity = 0.7,
@@ -397,7 +404,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private static Button IconButton(string? label, string iconKey)
     {
-        var button = new Button { Content = label, Margin = new Thickness(0, 0, 8, 4), VerticalAlignment = VerticalAlignment.Top };
+        var button = new Button
+            { Content = label, Margin = new Thickness(0, 0, 8, 4), VerticalAlignment = VerticalAlignment.Top, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
         IconAssist.SetIcon(button, Icon(iconKey));
         if (label is not null)
         {

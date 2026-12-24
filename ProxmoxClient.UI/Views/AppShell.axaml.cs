@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -157,13 +158,14 @@ public partial class AppShell : UserControl
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
         Overlay.OnKeyboardChanged(inset > 0);
-        HideTitle(inset > 0 && Bounds.Height - inset < 240);
+        HideBars(inset > 0 && Bounds.Height - inset < 240);
         if (inset > 0) RevealFocused();
     }
 
-    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄을 감춰 적는 칸이 다 보이게 한다.</summary>
-    private void HideTitle(bool hide)
+    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml)을 감춘다.</summary>
+    private void HideBars(bool hide)
     {
+        Classes.Set("typing", hide);
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
         _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
@@ -177,13 +179,15 @@ public partial class AppShell : UserControl
         if (KeyboardInset > 0) RevealFocused();
     }
 
-    /// <summary>줄어든 화면이 다시 배치된 뒤 포커스 칸을 스크롤 영역 안으로(여백을 조금 둔다).</summary>
+    /// <summary>줄어든 화면이 다시 배치된 뒤 포커스 칸을 스크롤 영역 안으로(여백을 조금 둔다). 몇 줄만 남으면 찾기 칸은 맨 위로 — 바로 아래에 결과가 보이게.</summary>
     private void RevealFocused()
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
-                focused.BringIntoView(new Rect(-8, -8, focused.Bounds.Width + 16, focused.Bounds.Height + 24));
+            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused) return;
+
+            var finding = Classes.Contains("typing") && TextInputOptions.GetContentType(focused) == TextInputContentType.Search;
+            focused.BringIntoView(new Rect(-8, -8, focused.Bounds.Width + 16, finding ? Bounds.Height : focused.Bounds.Height + 24));
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
