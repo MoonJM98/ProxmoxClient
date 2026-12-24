@@ -463,6 +463,9 @@ public static class PhoneChecks
             $"줄 {inRow}, 상세 {Find(c, L.T("GuestPower_Stop")) is not null}, 스냅숏 잠김 {locked}, 다른 게스트 {otherFree}",
             inRow && locked && otherFree && Find(c, L.T("GuestPower_Stop")) is not null && web.RunningTask?.Upid == shutdown);
 
+        var doing = string.Join(", ", new[] { "vzdump", "qmsnapshot", "vzmigrate" }.Select(type => GuestTasks.Doing(new PveTask { Type = type })));
+        c.Check("전원이 아닌 작업", "그 작업의 이름", doing, !doing.Contains('_'));
+
         c.Fake("power_ms=1500");
         Tap(c, Find(c, L.T("GuestPower_Stop"))!);
         Answer(c);

@@ -1,4 +1,7 @@
+using System.Globalization;
+using Avalonia.Controls;
 using ProxmoxClient.Presentation.Shared;
+using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -18,6 +21,21 @@ public static class MobileListTests
         c.Equal(StatusLevel.Busy, StatusChip.LevelOf("migrate"), "HA 이동 중");
         c.Equal(StatusLevel.Neutral, StatusChip.LevelOf("stopped"), "멈춤은 중립");
         c.Equal(StatusLevel.Neutral, StatusChip.LevelOf(""), "빈 값");
+    }
+
+    /// <summary>앱이 이름을 붙인 상태는 칩에서 잘리지 않는다 — 자르는 것은 서버가 준 긴 문구뿐.</summary>
+    public static void ChipNames(Checker c)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        foreach (var language in new[] { "ko-KR", "en" })
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            var cut = L.Keys("Tables_State_").Concat(L.Keys("Status_")).Select(key => L.T(key))
+                .Where(name => ((TextBlock)StatusChip.Create(name, StatusLevel.Neutral).Child!).Text != name).ToList();
+            c.Is(cut.Count == 0, $"상태 이름({language})이 칩에 다 보인다", string.Join(" / ", cut));
+        }
+
+        CultureInfo.CurrentUICulture = before;
     }
 
     public static void VolumeTitles(Checker c)

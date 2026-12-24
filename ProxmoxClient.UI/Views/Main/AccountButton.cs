@@ -39,7 +39,7 @@ public sealed class AccountButton : Button
 
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         menu.Items.Add(new MenuItem { Header = new TextBlock { Text = name }, IsEnabled = false }); // 단추에서 줄었을 수 있다
-        foreach (var action in Presentation.Datacenter.AccountActions.Create(vm.Session.Api, vm.Session.Permissions.Has("User.Modify")))
+        foreach (var action in Presentation.Datacenter.AccountActions.Create(vm.Session.Api, vm.Session.Permissions))
             menu.Items.Add(ConsoleToolbar.Item(L.T(action.LabelKey), () => RunAsync(action), action.IconKey));
         menu.Items.Add(new Separator());
         menu.Items.Add(ConsoleToolbar.Item(L.T("MainWindow_01"), () => vm.LeaveServerCommand.ExecuteAsync(null), "IconSwitch"));
@@ -49,7 +49,7 @@ public sealed class AccountButton : Button
     /// <summary>휴대폰의 관리 탭 — 같은 항목을 시트에서 고른다.</summary>
     public static Task ShowSheetAsync(ServerSession session)
     {
-        return PhoneSheet.ChooseAsync(session.UserDisplay, Presentation.Datacenter.AccountActions.Create(session.Api, session.Permissions.Has("User.Modify"))
+        return PhoneSheet.ChooseAsync(session.UserDisplay, Presentation.Datacenter.AccountActions.Create(session.Api, session.Permissions)
             .Select(action => PhoneSheet.Action(L.T(action.LabelKey), action.IconKey, () => RunAsync(action))).ToList());
     }
 

@@ -838,22 +838,33 @@ public class BrokenPicker : DispatchProxy
 
     private static int _opens;
 
+    /// <summary>마지막으로 뜬 저장 창에 권한 것.</summary>
+    public static FilePickerSaveOptions? Saving { get; private set; }
+
     /// <param name="opens">열리지 않기 전에 열 수 있는 횟수.</param>
     public static void Use(TopLevel top, int opens = 0)
     {
         _opens = opens;
-        typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(top, Create<IStorageProvider, BrokenPicker>());
+        Set(top, Create<IStorageProvider, BrokenPicker>());
     }
+
+    /// <summary>원래 창으로 — 비워 두면 다시 만든다.</summary>
+    public static void Remove(TopLevel top) => Set(top, null);
+
+    private static void Set(TopLevel top, IStorageProvider? provider) =>
+        typeof(TopLevel).GetField("_storageProvider", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(top, provider);
 
     protected override object? Invoke(MethodInfo? method, object?[]? args)
     {
+        if (args is [FilePickerSaveOptions options]) Saving = options;
         return method!.Name switch
         {
-            "get_CanOpen" or "get_CanSave" => true,
+            "get_CanOpen" or "get_CanSave" or "get_CanPickFolder" => true,
             "get_Name" => "report.pdf",
             "get_Path" => new Uri("content://documents/1"),
             nameof(IStorageProvider.OpenFilePickerAsync) => Task.FromResult<IReadOnlyList<IStorageFile>>([Create<IStorageFile, BrokenPicker>()]),
+            nameof(IStorageProvider.OpenFolderPickerAsync) => Task.FromResult<IReadOnlyList<IStorageFolder>>([Create<IStorageFolder, BrokenPicker>()]),
+            nameof(IStorageFolder.GetItemsAsync) => throw new Exception(Reason),
             nameof(IStorageProvider.SaveFilePickerAsync) => Task.FromResult<IStorageFile?>(Create<IStorageFile, BrokenPicker>()),
             nameof(IStorageFile.OpenReadAsync) when _opens-- > 0 => Task.FromResult<Stream>(new MemoryStream([1])),
             nameof(IStorageFile.OpenReadAsync) or nameof(IStorageFile.OpenWriteAsync) => Task.FromException<Stream>(new Exception(Reason)),

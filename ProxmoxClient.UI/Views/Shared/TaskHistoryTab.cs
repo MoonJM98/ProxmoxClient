@@ -97,6 +97,7 @@ public sealed class TaskHistoryTab : UserControl
         ];
         _table = new TableTab(LoadAsync, columns.Where(c => node is null && guest is null || c.Key != "node").ToList(), "Tables_TasksHint",
             [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true, Footer = _more }.Embedded();
+        DialogFooter.Track(_more);
 
         var top = new StackPanel { Classes = { "body" }, Children = { Conditions(), _missing } };
         DockPanel.SetDock(top, Dock.Top);

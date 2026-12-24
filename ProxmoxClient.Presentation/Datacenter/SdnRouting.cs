@@ -204,7 +204,7 @@ internal static class SdnRouting
                 Advanced = true },
             new FormField { Key = "exit-action", LabelKey = "SdnRoute_ExitAction", Kind = FormFieldKind.Choice, Choices = ExitActions,
                 Initial = exit.Get("key"), Advanced = true },
-            new FormField { Key = "_target", LabelKey = "Dc2_RouteTarget", Initial = exit.Get("value"), Advanced = true,
+            new FormField { Key = "_target", LabelKey = "Dc2_RouteTarget", Required = true, Initial = exit.Get("value"), Advanced = true,
                 Number = new NumberRange(0, 65535), VisibleWhen = values => values["exit-action"] is not ("" or "on-match-next") }
         ]);
 
@@ -231,9 +231,7 @@ internal static class SdnRouting
             await api.SdnRouting.UpdateRouteMapEntryAsync(V("route-map-id"), V("order"), NonEmpty(form), match,
                 set, delete, DigestGuard.Of(row));
             return string.Empty;
-        }, "SdnRoute_Saved", titleIsKey: false, validate: values => values["exit-action"] == "on-match-goto" && values["_target"].Length == 0
-            ? UiText.T("FormDialog_Required", UiText.T("Dc2_RouteTarget"))
-            : null);
+        }, "SdnRoute_Saved", titleIsKey: false);
     }
 
     private static FormField PickRule(string target, string labelKey, string[] keys) =>

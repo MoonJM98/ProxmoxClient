@@ -26,26 +26,6 @@ public static class NodeNavigator
         }
     ]);
 
-    private static readonly Section Dns = new("dns",
-    [
-        new GuestOption { Key = "search", LabelKey = "GuestSettingsWindow_25", Kind = OptionKind.Text },
-        new GuestOption
-        {
-            Key = "dns1", LabelKey = "NodeDns_Server1", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        },
-        new GuestOption
-        {
-            Key = "dns2", LabelKey = "NodeDns_Server2", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        },
-        new GuestOption
-        {
-            Key = "dns3", LabelKey = "NodeDns_Server3", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        }
-    ]);
-
     private static readonly Section Time = new("time",
     [
         new GuestOption { Key = "timezone", LabelKey = "NodeTime_Timezone", Kind = OptionKind.Text }
@@ -82,7 +62,7 @@ public static class NodeNavigator
             () => NodeTables.Network(api, node, permissions.CanSysModify));
         tabs.Add("certificates", "NodeTab_Certificates", "IconShield", audit,
             () => NodeTables.Certificates(api, node, permissions.CanSysModify));
-        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => CreateSectionTab(api, node, Dns));
+        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => NodeSystemTabs.Dns(api, node, permissions.CanSysModify));
         tabs.Add("hosts", "NodeTab_Hosts", "IconList", audit,
             () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));

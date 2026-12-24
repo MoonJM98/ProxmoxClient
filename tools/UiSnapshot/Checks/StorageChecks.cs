@@ -37,7 +37,7 @@ public static class StorageChecks
                      ("edit", EditSettingsAsync), ("types", StorageTypesAsync), ("scan", ScanAsync), ("ceph-safety", CephSafetyAsync),
                      ("ceph-install", CephInstallAsync), ("ceph-setup", CephSetupAsync), ("ceph-status", CephStatusAsync), ("ceph-osd", CephOsdAsync),
                      ("ceph-flags", CephFlagsAsync), ("ceph-restart", CephRestartAsync), ("ceph-pools", CephPoolsAsync),
-                     ("guest-files", GuestFilesAsync), ("sftp", SftpSettingsAsync)
+                     ("broken-picks", BrokenPicksAsync), ("guest-files", GuestFilesAsync), ("sftp", SftpSettingsAsync)
                  })
         {
             if (only is not null && !only.Contains(name)) continue;
@@ -1222,6 +1222,84 @@ public static class StorageChecks
         c.Check("막힌 게스트에서 SFTP 를 고르다 그만둠", "에이전트 안내가 남지 않음", $"안내 {HasText(c, "GuestFiles_ExecBlockedTitle")}",
             !HasText(c, "GuestFiles_ExecBlockedTitle") && HasText(c, "Guest2_FilesNotConnected"));
         c.Fake("exec_blocked=0");
+    }
+
+    /// <summary>고른 파일이나 폴더를 열지 못함(오프라인인 클라우드 파일 등) — 화면은 그대로 있고 까닭을 알린다.</summary>
+    private static async Task BrokenPicksAsync(CheckContext c)
+    {
+        BrokenPicker.Use(c.Window);
+        await OpenGuestFilesAsync(c, 100);
+        c.WaitFor(() => Listed(c));
+        ClickAt(c, Tip(c, "GuestFiles_Upload"));
+        c.WaitFor(() => AppServices.Dialogs.ToastText is not null, 3000);
+        c.Shot("파일 — 올리기");
+        c.Check("파일 — 올리기", "까닭을 알림", $"{AppServices.Dialogs.ToastText}", AppServices.Dialogs.ToastText == L.T("FormDialog_FileReadFailed", BrokenPicker.Reason));
+        if (c.Desktop)
+        {
+            Refresh();
+            SelectRow(c, "README.txt");
+            c.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            c.Pump(300);
+            ClickAt(c, Tip(c, "GuestFiles_Download"));
+            Told("파일 — 여러 개 받기");
+        }
+
+        Refresh();
+        c.Fake("exec_empty=1"); // 받기는 곧 끝나고, 고른 곳에 쓰는 데서 실패한다
+        SelectRow(c, "notes.md");
+        ClickAt(c, Tip(c, "GuestFiles_Download"));
+        Told("파일 — 하나 받기");
+        if (c.Desktop) // 폴더는 tar 로 받는다
+        {
+            SelectRow(c, "etc");
+            ClickAt(c, Tip(c, "GuestFiles_Download"));
+            c.Pump(500);
+            var saving = $"{BrokenPicker.Saving?.SuggestedFileName} · {BrokenPicker.Saving?.DefaultExtension}";
+            c.Check("파일 — 폴더 받기", "권하는 이름과 형식이 모두 tar", saving, saving == "etc.tar · tar");
+        }
+
+        c.Fake("exec_empty=0");
+        await BackAsync(c);
+
+        _ = (Task)typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Views.Files.SftpProfilesWindow")!.GetMethod("ShowAsync")!.Invoke(null, [null, AppServices.Navigator])!;
+        c.Pump(800);
+        ClickAt(c, SubTab(c, "Sftp_Accounts"));
+        Click(c, "Sftp_Add");
+        Combo(c, "Sftp_Authentication").SelectedIndex = 1;
+        c.Pump(300);
+        Click(c, "Sftp_Browse");
+        Told("SFTP 설정 — 키 찾아보기");
+        BrokenPicker.Use(c.Window, opens: 2);
+        var picked = Enumerable.Range(0, 2).Select(_ =>
+        {
+            Click(c, "Sftp_Browse");
+            c.Pump(500);
+            return Visible<TextBox>(c).First(box => box.Text?.EndsWith("report.pdf") == true).Text!;
+        }).ToList();
+        c.Check("이름이 같은 키를 두 번 고르기", "앞에 고른 파일을 덮지 않음", string.Join(" · ", picked), picked.Distinct().Count() == 2 && picked.All(File.Exists));
+        BrokenPicker.Use(c.Window);
+        Click(c, "Sftp_KeySetup");
+        c.WaitFor(() => HasText(c, "SshSetup_GenerationTab"));
+        c.Pump(500);
+        ClickAt(c, SubTab(c, "SshSetup_RegistrationTab"));
+        c.Pump(300);
+        Click(c, "Sftp_Browse");
+        Told("SSH 키 설정 — 찾아보기");
+        BrokenPicker.Remove(c.Window);
+
+        void Refresh()
+        {
+            ClickAt(c, Tip(c, "GuestFiles_Refresh"));
+            c.WaitFor(() => !Shows(c, BrokenPicker.Reason));
+            c.Pump(500);
+        }
+
+        void Told(string name)
+        {
+            c.WaitFor(() => Shows(c, BrokenPicker.Reason), 3000);
+            c.Shot(name);
+            c.Check(name, "까닭을 알림", Shows(c, BrokenPicker.Reason) ? "알림" : "알리지 않음", Shows(c, BrokenPicker.Reason));
+        }
     }
 
     private static bool Listed(CheckContext c) => TextBlocks(c).Any(t => t.Text == "etc");

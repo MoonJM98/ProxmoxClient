@@ -91,14 +91,8 @@
   <data name="Rem_MiddleClick" xml:space="preserve">
     <value>Middle click</value>
   </data>
-  <data name="Rem_MiddleClickTip" xml:space="preserve">
-    <value>Click with the middle button</value>
-  </data>
   <data name="Rem_RightClick" xml:space="preserve">
     <value>Right click</value>
-  </data>
-  <data name="Rem_RightClickTip" xml:space="preserve">
-    <value>Click with the right button</value>
   </data>
   <data name="Rem_ClickNext" xml:space="preserve">
     <value>The next place you touch is clicked with this button.</value>

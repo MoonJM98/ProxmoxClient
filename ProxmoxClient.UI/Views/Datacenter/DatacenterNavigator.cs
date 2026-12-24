@@ -109,7 +109,7 @@ public static class DatacenterNavigator
         var access = permissions.CanAuditPermissions;
         tabs.GroupKey = "Tables_GroupAccess";
         tabs.Add("users", "DcTab_Users", "IconUser", true, () => DatacenterTables.Users(api, permissions));
-        tabs.Add("tokens", "DcTokens_Button", "IconTicket", true, () => TokenActions.All(api, permissions.Has("User.Modify")));
+        tabs.Add("tokens", "DcTokens_Button", "IconTicket", true, () => TokenActions.All(api, permissions));
         tabs.Add("groups", "DcTab_Groups", "IconUsers", access, () => DatacenterTables.Groups(api, permissions));
         tabs.Add("roles", "DcTab_Roles", "IconClipboard", access, () => DatacenterTables.Roles(api, permissions));
         tabs.Add("acl", "DcTab_Permissions", "IconLockOpen", access, () => DatacenterTables.Acl(api, permissions));

@@ -81,12 +81,6 @@ public sealed class UsersApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetFlattenedTableAsync("access/users?full=1", "tokens", ct, "userid");
     }
 
-    [PveApi("GET", "/access/users/{userid}/token")]
-    public Task<IReadOnlyList<Row>> ListTokensAsync(string userId, CancellationToken ct = default)
-    {
-        return Api.GetTableAsync($"access/users/{Seg(userId)}/token", ct);
-    }
-
     /// <summary>만든 토큰 — full-tokenid 와 비밀 값(value). 비밀은 이때 한 번만 받는다.</summary>
     [PveApi("POST", "/access/users/{userid}/token/{tokenid}")]
     public Task<Row> CreateTokenAsync(string userId, string tokenId, IReadOnlyDictionary<string, string> form,

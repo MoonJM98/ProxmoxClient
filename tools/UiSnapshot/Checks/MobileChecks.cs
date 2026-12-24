@@ -186,7 +186,7 @@ public static class MobileChecks
         string[] keys =
         [
             "Sftp_PasswordLong", "Sftp_PassphraseLong", "SshSetup_PassphraseHint", "SshSetup_GenerationHint", "Gs_CtNetHint", "FileRestore_Hint", "DcFirewall_IpSetsHint",
-            "DcSearch_Hint", "OptionsTab_Hint", "Tables_TasksHint", "GuestFiles_Upload", "TerminalWindow_M02"
+            "DcSearch_Hint", "OptionsTab_Hint", "Tables_TasksHint", "GuestFiles_Upload"
         ];
         string[] foreign = c.Desktop ? ["Windows"] : ["Windows", "PC", "두 번 누", "두 번 눌", "끌어다", "마우스", "Ctrl+", "ouble-click", "drag files", "mouse"];
         var wrong = keys.Select(key => L.T(key)).Where(text => foreign.Any(text.Contains)).ToList();

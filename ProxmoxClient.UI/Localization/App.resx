@@ -803,10 +803,6 @@
     <value>RAM 포함</value>
         <comment>SnapshotDialog.xaml · Header</comment>
   </data>
-    <data name="SnapshotDialog_06" xml:space="preserve">
-    <value>새 스냅숏</value>
-        <comment>SnapshotDialog.xaml · Text</comment>
-  </data>
     <data name="SnapshotDialog_08" xml:space="preserve">
     <value>스냅숏 만들기</value>
         <comment>SnapshotDialog.xaml · Content</comment>
@@ -1439,10 +1435,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>삭제됨: {0}</value>
         <comment>ServerManagerWindow.cs · 메시지</comment>
   </data>
-    <data name="TerminalWindow_M02" xml:space="preserve">
-    <value>복사할 글자를 먼저 고르세요. 끌거나 길게 눌러 고릅니다.</value>
-        <comment>TerminalWindow.cs · 메시지</comment>
-  </data>
     <data name="TerminalWindow_M03" xml:space="preserve">
     <value>선택한 텍스트를 복사했습니다.</value>
         <comment>TerminalWindow.cs · 메시지</comment>
@@ -1515,10 +1507,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
     <data name="MainWindow_TaskStart" xml:space="preserve">
     <value>시작(로컬)</value>
-        <comment>MainWindow.xaml</comment>
-  </data>
-    <data name="MainWindow_TaskEnd" xml:space="preserve">
-    <value>종료(로컬)</value>
         <comment>MainWindow.xaml</comment>
   </data>
     <data name="LoginWindow_Close" xml:space="preserve">
@@ -1713,10 +1701,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>로그인 유형: {0}</value>
         <comment>ProfileRegisterWindow.xaml.cs</comment>
   </data>
-    <data name="SnapshotDialog_Running" xml:space="preserve">
-    <value>{0} 작업 실행 중...</value>
-        <comment>SnapshotDialog.xaml.cs</comment>
-  </data>
     <data name="SnapshotDialog_Done" xml:space="preserve">
     <value>{0} 완료</value>
         <comment>SnapshotDialog.xaml.cs</comment>
@@ -1777,10 +1761,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>{0} · {1}</value>
     <comment>GuestWindow.xaml.cs</comment>
   </data>
-  <data name="GuestWindow_Header" xml:space="preserve">
-    <value>{0} {1}</value>
-    <comment>GuestWindow.xaml.cs</comment>
-  </data>
   <data name="SummaryTab_CpuUsage" xml:space="preserve">
     <value>{0:F1}% · {1} 코어</value>
     <comment>SummaryTab.xaml.cs</comment>
@@ -1788,14 +1768,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="SummaryTab_Usage" xml:space="preserve">
     <value>{0} / {1} ({2:F1}%)</value>
     <comment>SummaryTab.xaml.cs</comment>
-  </data>
-  <data name="TasksTab_Hint" xml:space="preserve">
-    <value>이 게스트와 관련된 작업만 표시합니다.</value>
-    <comment>TasksTab.xaml</comment>
-  </data>
-  <data name="TasksTab_Empty" xml:space="preserve">
-    <value>이 게스트의 작업 기록이 없습니다.</value>
-    <comment>TasksTab.xaml.cs</comment>
   </data>
   <data name="GuestOptions_NotSet" xml:space="preserve">
     <value>(설정 안 함)</value>
@@ -4514,16 +4486,8 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>로그</value>
     <comment>TasksPools</comment>
   </data>
-  <data name="TasksTab_Stop" xml:space="preserve">
-    <value>중지</value>
-    <comment>TasksPools</comment>
-  </data>
   <data name="TasksTab_LogTitle" xml:space="preserve">
     <value>작업 로그: {0} {1}</value>
-    <comment>TasksPools</comment>
-  </data>
-  <data name="TasksTab_NotRunning" xml:space="preserve">
-    <value>이미 끝난 작업입니다.</value>
     <comment>TasksPools</comment>
   </data>
   <data name="TasksTab_Stopped" xml:space="preserve">
@@ -6046,9 +6010,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="GuestFiles_Uploaded" xml:space="preserve">
     <value>{0}개 올렸습니다.</value>
   </data>
-  <data name="GuestFiles_UploadedSkipped" xml:space="preserve">
-    <value>{0}개 올렸습니다(폴더 {1}개는 건너뜀 - 파일만 올릴 수 있습니다).</value>
-  </data>
   <data name="GuestFiles_Working" xml:space="preserve">
     <value>처리 중...</value>
   </data>
@@ -6530,10 +6491,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   </data>
   <data name="BootOrder_Down" xml:space="preserve">
     <value>아래로</value>
-    <comment>Views/Guest/Tabs/OsTypes.cs</comment>
-  </data>
-  <data name="BootOrder_NeedOne" xml:space="preserve">
-    <value>부팅 장치를 하나 이상 체크하세요.</value>
     <comment>Views/Guest/Tabs/OsTypes.cs</comment>
   </data>
   <data name="FormDialog_Advanced" xml:space="preserve">

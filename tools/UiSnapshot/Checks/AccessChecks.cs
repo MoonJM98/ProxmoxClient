@@ -359,6 +359,24 @@ public static class AccessChecks
         Press(c, PhysicalKey.Escape);
         await c.Wait(cancelled);
         c.Check("입력 시트 Esc", "취소", cancelled.Result is null ? "취소됨" : "값 있음", cancelled.Result is null && !Dialogs.IsSheetOpen);
+
+        // 목록에서 고른 Enter 를 더 누르고 있으면 되풀이해 들어온다
+        var picking = FormDialog.ShowAsync("추가", [new FormField { Key = "node", LabelKey = "MainWindow_40", Kind = FormFieldKind.Choice, Choices = [("a", "A"), ("b", "B")], Initial = "a" }]);
+        c.Pump(300);
+        Dialogs.Sheet!.GetVisualDescendants().OfType<ComboBox>().Single().Focus();
+        Press(c, PhysicalKey.Space);
+        Press(c, PhysicalKey.ArrowDown);
+        for (var i = 0; i < 4; i++)
+        {
+            c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            c.Pump(60);
+        }
+
+        c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        var stays = Dialogs.IsSheetOpen;
+        Press(c, PhysicalKey.Enter);
+        await c.Wait(picking);
+        c.Check("고른 Enter 를 누르고 있기", "고르기만 하고, 떼었다 누르면 확인", $"{(stays ? "남음" : "닫힘")} → {picking.Result?["node"]}", stays && picking.Result?["node"] == "b");
     }
 
     /// <summary>터미널 위에 뜬 대화상자 — 키가 게스트로 새지 않고, 닫으면 다시 터미널로 간다.</summary>
@@ -449,6 +467,26 @@ public static class AccessChecks
         (Dialogs.Sheet as IDismissible)?.Dismiss();
         await c.Wait(form);
         c.Check("시트가 뜬 창을 닫으면", "남은 창이 이어받는다", $"둘째 창 {inSecond} · 이어받음 {handedOver}", inSecond && handedOver);
+
+        // 확인 줄이 있는 화면을 띄워 둔 창과 다른 창을 함께 쓴다
+        var saved = 0;
+        var save = new Button { Content = "저장" };
+        save.Click += (_, _) => saved++;
+        var here = new CheckBox();
+        await c.Wait(AppServices.Navigator.PushViewAsync("설정", new StackPanel { Children = { here, new DialogFooter { Primary = save, Cancel = new Button { Content = "취소" } } } }));
+        second = new Window { Width = 500, Height = 400, Content = new Panel { Children = { new CheckBox { Name = "Option" }, new DialogLayer() } } };
+        second.Show();
+        c.Pump(400);
+        Named<CheckBox>(second, "Option").Focus();
+        second.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        second.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        var elsewhere = saved;
+        second.Close();
+        here.Focus();
+        Press(c, PhysicalKey.Enter);
+        c.Check("다른 창의 확인란에서 Enter", "이 창의 주 단추를 누르지 않음", $"다른 창에서 {elsewhere}번 · 이 창에서 {saved}번", elsewhere == 0 && saved == 1);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
 
         // 누른 Enter 가 새 창을 열면 떼는 것은 그 창이 받는다
         c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);

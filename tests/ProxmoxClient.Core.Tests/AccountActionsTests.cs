@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Datacenter;
 
@@ -24,6 +25,6 @@ public class AccountActionsTests
     private static string Labels(ConnectionProfile profile)
     {
         using var api = new ProxmoxApiClient(profile);
-        return string.Join(' ', AccountActions.Create(api, canEditUsers: false).Select(action => action.LabelKey));
+        return string.Join(' ', AccountActions.Create(api, new PermissionsInfo()).Select(action => action.LabelKey));
     }
 }

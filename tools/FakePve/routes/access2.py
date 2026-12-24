@@ -145,7 +145,8 @@ def fw_refs(m, query, body):
 def users(m, query, body):
     more = {'root@pam': dict(keys='ccccccbcgujh'), 'alice@pve': dict(keys='x'), 'bob@pve': {'keys': 'x', 'totp-locked': 1}}
     if query.get('full') == '1':
-        more['alice@pve']['tokens'] = [dict(tokenid='ci', privsep=1, expire=0, comment='CI 배포'), dict(tokenid='monitor', privsep=0, expire=0)]
+        more['alice@pve']['tokens'] = [dict(r, expire=int(time.time()) + 10 * 86400) if r['expire'] and flag('token_policy') else r
+                                       for r in answer('GET', '/access/users/alice@pve/token', skip=lambda fn: fn is tokens)]
     rows = [dict(r, **more.get(r['userid'], {})) for r in answer('GET', m.string, query, body)]
     return rows + [{'userid': 'carol@corp-ldap', 'enable': 1, 'expire': 0, 'firstname': 'Carol', 'lastname': 'Park', 'keys': 'x!oath',
                     'email': 'carol@example.com', 'groups': 'devs', 'comment': '', 'tfa-locked-until': int(time.time()) + 3600}]
@@ -272,8 +273,7 @@ def cluster_options(m, query, body):
 def tokens(m, query, body):
     if flag('tokens_denied') == '1':
         raise STATE.PveError(403, 'Permission check failed')
-    rows = answer('GET', m.string, query, body)
-    return [dict(r, expire=int(time.time()) + 10 * 86400) if r['expire'] else r for r in rows] if flag('token_policy') else rows
+    return answer('GET', m.string, query, body)
 
 
 @route('POST', r'/access/users/([^/]+)/token/([^/]+)')

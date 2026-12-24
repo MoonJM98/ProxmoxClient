@@ -27,7 +27,6 @@ public partial class DialogLayer : UserControl
     private bool _busy;
     private Thickness _safeArea;
     private double _footerHeight;
-    private object? _footerAction;
 
     public DialogLayer()
     {
@@ -40,12 +39,10 @@ public partial class DialogLayer : UserControl
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();
         LayoutUpdated += (_, _) =>
         {
-            var action = DialogFooter.DefaultUnder(this)?.Content;
-            if (_footerHeight == DialogFooter.HeightUnder(this) && Equals(_footerAction, action)) return;
+            if (_footerHeight == DialogFooter.HeightUnder(this)) return;
 
-            _footerAction = action;
-            PlaceNotices(); // 확인 줄이 있는 화면이 열리거나 닫혔거나, 주 단추가 하는 일이 바뀌었다([다음] → [만들기])
-            if (IsInUse && _pressed is Key.Enter or Key.Escape) _ignoreHeld = true; // 그렇게 한 Enter 를 누르고 있으면 새 단추까지 누르지 않게
+            PlaceNotices(); // 확인 줄이 있는 화면이 열리거나 닫혔다
+            if (IsInUse && _pressed is Key.Enter or Key.Escape) _ignoreHeld = true; // 그렇게 한 키를 누르고 있으면 다음 화면까지 누르지 않게
         };
     }
 

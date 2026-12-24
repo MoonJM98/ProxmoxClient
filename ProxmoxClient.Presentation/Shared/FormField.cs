@@ -113,6 +113,9 @@ public sealed class FormField
     /// <summary>이 칸을 바꾸면 함께 바꿀 다른 칸의 값 — 지금 값들로 정한다. WPF 는 바꾸지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? FillOthers { get; init; }
 
+    /// <summary>고른 것을 다른 칸에 적어 주기만 하는 칸 — WPF 는 적어 주지 못하므로 두지 않는다.</summary>
+    public bool OnlyFills { get; init; }
+
     /// <summary>입력 앞뒤 공백을 자를지(기본). SSH 키처럼 원문 그대로 보내야 하는 칸은 끈다.</summary>
     public bool Trim { get; init; } = true;
 

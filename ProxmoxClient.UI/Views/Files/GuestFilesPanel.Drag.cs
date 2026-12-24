@@ -1,5 +1,4 @@
 using Avalonia.Input;
-using Avalonia.Platform.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
@@ -30,8 +29,6 @@ public partial class GuestFilesPanel
             return;
         }
 
-        var files = items.OfType<IStorageFile>().ToList();
-        if (files.Count < items.Length) AppServices.Dialogs.Toast(Loc.T("Transfer_NoFolders"));
-        if (files.Count > 0) await UploadItemsAsync(files);
+        await UploadAsync(await LocalFile.FromAsync(items));
     }
 }

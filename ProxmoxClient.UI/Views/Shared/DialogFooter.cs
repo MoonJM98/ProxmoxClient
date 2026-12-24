@@ -67,10 +67,10 @@ public sealed class DialogFooter : Border
         return Under(layer).OfType<DialogFooter>().Select(footer => footer.Primary).FirstOrDefault(button => button is { IsDefault: true });
     }
 
-    /// <summary>시트는 알림을 덮으므로 그 안의 것은 뺀다.</summary>
+    /// <summary>같은 창의 것만 — 시트는 알림을 덮으므로 그 안의 것은 뺀다.</summary>
     private static IEnumerable<Control> Under(Visual layer)
     {
-        return Attached.Where(footer => footer.IsEffectivelyVisible && !layer.IsVisualAncestorOf(footer));
+        return Attached.Where(footer => TopLevel.GetTopLevel(footer) == TopLevel.GetTopLevel(layer) && footer.IsEffectivelyVisible && !layer.IsVisualAncestorOf(footer));
     }
 
     /// <summary>확인 단추의 크기 — 입력 시트와 함께 쓴다. 손가락 화면의 높이(48 이상)는 테마가 정한다.</summary>

@@ -15,7 +15,7 @@ internal static class LinePicker
         var key = "_" + target;
         return new FormField
         {
-            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = choices, ChoicesFrom = from, Hint = UiText.T(hintKey),
+            Key = key, LabelKey = labelKey, Kind = FormFieldKind.Choice, Choices = choices, ChoicesFrom = from, Hint = UiText.T(hintKey), OnlyFills = true,
             FillOthers = values =>
             {
                 if (values[key] is not { Length: > 0 } picked) return new Dictionary<string, string>();

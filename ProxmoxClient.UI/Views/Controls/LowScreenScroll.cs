@@ -16,10 +16,10 @@ public sealed class LowScreenScroll : ScrollViewer
 
     private bool _whole;
 
-    public required ScrollViewer Middle { get; set; }
+    public required ScrollViewer Middle { get; init; }
 
     /// <summary>통째로 밀지 않을 때 <see cref="Middle" /> 의 최대 높이 — 글자와 함께 커진다.</summary>
-    public double MiddleMaxHeight { get; set; } = double.PositiveInfinity;
+    public double MiddleMaxHeight { get; init; } = double.PositiveInfinity;
 
     protected override Type StyleKeyOverride => typeof(ScrollViewer);
 

@@ -945,11 +945,30 @@ public static partial class TerminalChecks
         _c.Pump(1500);
         var args = Environment.GetCommandLineArgs();
         window.CaptureRenderedFrame()!.Save(Path.Combine(args[Array.IndexOf(args, "--out") + 1], "terminal-files-window.png"), PngBitmapEncoderOptions.Default);
-        var page = window.GetVisualDescendants().OfType<NavigationPage>().Single().CurrentPage;
-        _c.Check("따로 연 창의 파일 관리자", "그 창 안에서 열리고, 셸은 이어져 있다", $"{page?.Header} · 메인 {_c.Nav.CurrentPage?.GetType().Name} · 연결 {window.HasConnectedTerminal}",
-            $"{page?.Header}".Contains(guest.Name) && page is not TerminalPage && window.HasConnectedTerminal && _c.Nav.CurrentPage?.Header != page?.Header);
+        var (page, main) = (window.Navigator.CurrentPage, _c.Nav.CurrentPage);
+        _c.Check("따로 연 창의 파일 관리자", "그 창 안에서 열리고, 셸은 이어져 있다", $"{page?.Header} · 메인 {main?.GetType().Name} · 연결 {window.HasConnectedTerminal}",
+            $"{page?.Header}".Contains(guest.Name) && page is not TerminalPage && window.HasConnectedTerminal && main?.Header != page?.Header);
+
+        var method = window.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("Guest2_FilesMethod"));
+        ((MenuFlyout)method.Flyout!).Items.OfType<MenuItem>().First(i => i.Header as string == "SFTP").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Until(() => window.Navigator.CurrentPage != page);
+        _c.Pump(500);
+        foreach (var key in new[] { "Sftp_Add", "Sftp_ManageAccounts" }) Press(L.T(key));
+        var sftp = window.Navigator.CurrentPage?.Header;
+        Press(L.T("Sftp_KeySetup"));
+        Until(() => window.Navigator.CurrentPage?.Header != sftp);
+        _c.Check("그 파일 관리자의 SFTP 설정과 SSH 키 설정", "메인 창이 아니라 그 창에 열린다", $"{sftp} → {window.Navigator.CurrentPage?.Header} · 메인 그대로 {_c.Nav.CurrentPage == main}",
+            sftp as string == L.T("Sftp_Connect") && window.Navigator.CurrentPage?.Header as string == L.T("SshSetup_Title") && _c.Nav.CurrentPage == main);
         window.Close();
         ConsoleWindows.IsEnabled = false;
+
+        void Press(string label)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible && LabelOf(b) == label);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            button.Command?.Execute(button.CommandParameter);
+            _c.Pump(500);
+        }
     }
 
     /// <summary>처음 글자 크기 — 화면이 크면 크게, 직접 고른 것은 그대로, 창을 옮겨도 다시 접지 않는다.</summary>

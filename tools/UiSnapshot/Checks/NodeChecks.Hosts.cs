@@ -38,8 +38,18 @@ public static partial class NodeChecks
         c.Check("고친 뒤 새로 고침", "버릴지 묻고, 취소하면 글이 남음", $"{asked} · 저장 {CanSave(c)}",
             asked == L.T("Nh_DiscardText") && HostsEditor(c).Text!.EndsWith(line) && CanSave(c));
 
-        if (c.Desktop) // 다른 탭을 봐도 글은 남고, 거기서 떠나도 묻는다
+        if (c.Desktop)
         {
+            HostsEditor(c).Focus();
+            c.Window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.None, null);
+            c.Pump(300);
+            asked = Asked();
+            AppServices.Dialogs.HandleBack();
+            c.Pump(300);
+            c.Check("고친 뒤 F5", "[새로고침]과 같이 버릴지 묻고, 취소하면 글이 남음", $"{asked} · 저장 {CanSave(c)}",
+                asked == L.T("Nh_DiscardText") && HostsEditor(c).Text!.EndsWith(line) && CanSave(c));
+
+            // 다른 탭을 봐도 글은 남고, 거기서 떠나도 묻는다
             OpenTab(c, "NodeTab_Dns");
             c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "192.168.10.1"));
         }

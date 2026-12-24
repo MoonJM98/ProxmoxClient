@@ -98,6 +98,16 @@ public static partial class NodeChecks
             SubTabNames(c).SequenceEqual([L.T("NodeApt_Repositories")]) && WhyOff(c, "NodeApt_AddStandard") == Needs("Sys.Modify"));
 
         await HomeAsync(c, home);
+        await PrivilegeChecks.SignInAsync(c, "alice@pve", "Sys.Audit,Sys.Modify,Sys.Console");
+        await OpenNodeAsync(c, "pve1", "NodeTab_Updates");
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "libc6"));
+        c.Pump(300);
+        c.Shot("updates-not-root");
+        c.Check("root@pam 이 아닌 관리자", "[업그레이드]는 까닭을 알리며 꺼지고, 목록은 새로 받을 수 있음", $"{WhyOff(c, "NodeApt_Upgrade")} · {WhyOff(c, "NodeUpdates_RefreshRepo")}",
+            WhyOff(c, "NodeApt_Upgrade").Contains(Needs("root@pam")) && WhyOff(c, "NodeUpdates_RefreshRepo") == "켜짐");
+        await PrivilegeChecks.SignInAsync(c, "root@pam", "0");
+
+        await HomeAsync(c, home);
         await SetVersionAsync(c, "9.3.1");
         await OpenNodeAsAsync(c, "pve1", "NodeTab_Updates", "Sys.Audit");
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "libc6"));

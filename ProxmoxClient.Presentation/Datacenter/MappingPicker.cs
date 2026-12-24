@@ -17,7 +17,7 @@ internal static class MappingPicker
         var isDir = kind == "dir";
         var node = new FormField
         {
-            Key = NodeKey, LabelKey = "Table_Node", Kind = FormFieldKind.Choice,
+            Key = NodeKey, LabelKey = "Table_Node", Kind = FormFieldKind.Choice, OnlyFills = true,
             Choices = [("", "FormDialog_Pick"), .. await StorageActions.NodeChoicesAsync(api)],
             Hint = isDir ? UiText.T("Dc2_MapPickDirHint") : null, FillOthers = isDir ? Write : null
         };
@@ -28,7 +28,7 @@ internal static class MappingPicker
             node,
             new FormField
             {
-                Key = DeviceKey, LabelKey = "Table_Device", Kind = FormFieldKind.Choice, Hint = UiText.T("Dc2_MapPickHint"),
+                Key = DeviceKey, LabelKey = "Table_Device", Kind = FormFieldKind.Choice, OnlyFills = true, Hint = UiText.T("Dc2_MapPickHint"),
                 ChoicesFrom = new ChoiceSource(NodeKey, name => DevicesAsync(api, kind, name)), FillOthers = Write
             }
         ];

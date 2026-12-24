@@ -406,6 +406,7 @@ public static class HardwareChecks
 
     private static async Task TagsAsync(CheckContext c)
     {
+        c.Fake("tag_ordering=config");
         if (c.Desktop)
         {
             await OpenAsync(c, 100, "summary");
@@ -435,6 +436,20 @@ public static class HardwareChecks
         c.Shot("tags-sorted");
         c.Check("가나다순 데이터센터", "순서를 바꾸는 단추가 없음", "태그 창", !Visible<Button>(c).Any(b => ToolTip.GetTip(b) as string == L.T("BootOrder_Up")));
         CloseSheet(c);
+
+        FakeConfig(c, 100, "tags=web_server;prod");
+        var names = new List<string>();
+        foreach (var ordering in new[] { "config", "alphabetical" })
+        {
+            c.Fake("tag_ordering=" + ordering);
+            Click(c, "Guest2_TagsEdit");
+            WaitForm(c);
+            c.Shot("tags-underscore-" + ordering);
+            names.Add(string.Join(" ", Visible<CheckBox>(c).Select(MainChecks.Shown)));
+            CloseSheet(c);
+        }
+
+        c.Check("밑줄이 든 태그", "순서를 정하는 창에서도, 고르기만 하는 창에서도 그대로 보임", string.Join(" | ", names), names.All(text => text.Contains("web_server")));
         await BackAsync(c);
         FakeConfig(c, 100, "tags=web;prod");
 
@@ -645,7 +660,7 @@ public static class HardwareChecks
 
         // 이 앱만 여는 화면이라 이름으로 찾아 연다
         typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Views.Files.SshKeySetupWindow")!.GetMethod("ShowAsync")!
-            .Invoke(null, ["/home/me/.ssh/id_ed25519", null, "root", false, false]);
+            .Invoke(null, ["/home/me/.ssh/id_ed25519", null, "root", false, false, AppServices.Navigator]);
         c.Pump(600);
         c.Shot("key-path");
         var path = Visible<AutoCompleteBox>(c).Single();

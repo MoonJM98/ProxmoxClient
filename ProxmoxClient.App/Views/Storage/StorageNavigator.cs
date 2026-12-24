@@ -39,8 +39,7 @@ public static class StorageNavigator
             var upid = await api.UploadToStorageAsync(node, storage, content, dialog.FileName, progress.Progress,
                 progress.Token);
             progress.Close();
-            var status = upid.Length == 0 ? "OK" : (await api.WaitTaskAsync(upid)).Status;
-            return Loc.T("StorageUpload_Done", status);
+            return await FormHelpers.RunTaskAsync(api, Task.FromResult(upid), "StorageUpload_Done");
         }
         catch (OperationCanceledException)
         {

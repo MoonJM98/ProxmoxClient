@@ -33,10 +33,9 @@ internal static class TokenActions
     ];
 
     /// <summary>데이터센터의 'API 토큰' — 볼 수 있는 모든 사용자의 토큰을 만료가 빠른 것부터.</summary>
-    /// <param name="canEdit">User.Modify — 없으면 자기 토큰만 고친다.</param>
-    public static TableSpec All(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec All(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        return new TableSpec(async () => Rows(await api.Users.ListAllTokensAsync(), DateTime.Now), Columns, "Rs_TokensHint", Actions(api, canEdit));
+        return new TableSpec(async () => Rows(await api.Users.ListAllTokensAsync(), DateTime.Now), Columns, "Rs_TokensHint", Actions(api, permissions));
     }
 
     /// <summary>만료가 빠른 것부터, 만료가 없는 것은 뒤에 — 만료됐거나 곧 만료될 것은 상태로 알린다.</summary>
@@ -55,8 +54,7 @@ internal static class TokenActions
     private static string Id(Row token) => $"{token["userid"]}!{token["tokenid"]}";
 
     /// <summary>사용자 탭의 'API 토큰' 버튼 — 고른 사용자의 토큰을 따로 띄운 창에서 관리한다.</summary>
-    /// <param name="canEdit">User.Modify — 자기 토큰은 없어도 고친다.</param>
-    public static TableAction Open(ProxmoxApiClient api, bool canEdit)
+    public static TableAction Open(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableAction
         {
@@ -65,17 +63,18 @@ internal static class TokenActions
             {
                 var user = row!["userid"];
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcTokens_Title", user),
-                    new TableSpec(async () => Rows((await api.Users.ListTokensAsync(user))
-                            .Select(Row (token) => new Dictionary<string, string>(token) { ["userid"] = user }).ToList(), DateTime.Now),
-                        Columns.Where(column => column.Key != "userid").ToList(), "DcTokens_Hint", Actions(api, canEdit, user))));
+                    new TableSpec(async () => Rows((await api.Users.ListAllTokensAsync()).Where(token => token["userid"] == user).ToList(), DateTime.Now),
+                        Columns.Where(column => column.Key != "userid").ToList(), "DcTokens_Hint", Actions(api, permissions, user))));
             }
         };
     }
 
+    /// <summary>User.Modify 가 없으면 자기 토큰만 고친다.</summary>
     /// <param name="user">이 사용자의 토큰만 다루는 창. 없으면 줄의 사용자이고, 추가할 때 고른다.</param>
-    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, bool canEdit, string? user = null)
+    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, PermissionsInfo permissions, string? user = null)
     {
         var me = AccountActions.User(api);
+        var canEdit = permissions.Has("User.Modify");
         string? Needs(string owner) => canEdit || AccountActions.IsSelf(api, owner) ? null : "User.Modify";
         string? Lacks(Row? row) => row is null ? null : Needs(row["userid"]);
 
@@ -100,7 +99,7 @@ internal static class TokenActions
                 Run = async (row, owner) => await ShowSecretAsync(owner, Id(row!),
                     await api.Users.RegenerateTokenAsync(row!["userid"], row["tokenid"], new Dictionary<string, string>()))
             },
-            UserPermissions.Action(api, Id),
+            UserPermissions.Action(api, permissions, Id),
             DeleteAction(row => UiText.T("DcTokens_DeleteConfirm", Id(row)),
                 row => api.Users.DeleteTokenAsync(row["userid"], row["tokenid"]), "DcTokens_Deleted") with { Lacks = Lacks }
         ];

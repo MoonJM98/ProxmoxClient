@@ -272,7 +272,7 @@ public partial class GuestFilesPanel : UserControl
             ShowFailure(ex);
             if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesNotConnected"));
         }
-        catch (Exception ex) when (IsExpected(ex))
+        catch (Exception ex) // 고른 곳에 쓰는 오류까지 — 안드로이드에서는 IOException 이 아니다
         {
             System.Diagnostics.Debug.WriteLine($"[게스트 파일] {status} 실패: {ex}");
             ShowFailure(ex);
@@ -677,7 +677,6 @@ public partial class GuestFilesPanel : UserControl
         _guidance.BorderBrush = Brush("BrushBorder");
         _guidance.IsVisible = false;
         _guidance.Child = guidancePanel;
-        _guidanceCommands.IsReadOnly = true;
 
         var retry = RetryButton();
         retry.Margin = new Thickness(0);

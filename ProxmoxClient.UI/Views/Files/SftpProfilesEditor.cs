@@ -465,7 +465,11 @@ internal sealed class SftpProfilesEditor : UserControl
             Loc.T(certificate ? "Sftp_CertificatePath" : "Sftp_PrivateKeyPath"));
         if (file is null) return;
 
-        target.Text = await KeyFiles.LocalPathAsync(file);
+        try
+        {
+            target.Text = await KeyFiles.LocalPathAsync(file);
+        }
+        catch (Exception ex) { _status.Show(Loc.T("FormDialog_FileReadFailed", ex.Message), StatusLevel.Error); }
     }
 
     private async Task OpenKeySetupAsync()
@@ -476,7 +480,7 @@ internal sealed class SftpProfilesEditor : UserControl
         var passphrase = mode != SftpAuthenticationMode.Password && _passwordBox.Text is { Length: > 0 } typed
             ? typed : null;
         var result = await SshKeySetupWindow.ShowAsync(path, passphrase, _userBox.Text?.Trim() ?? string.Empty,
-            mode == SftpAuthenticationMode.Certificate, mode == SftpAuthenticationMode.DefaultKeys);
+            mode == SftpAuthenticationMode.Certificate, mode == SftpAuthenticationMode.DefaultKeys, Navigator.For(this));
         if (string.IsNullOrWhiteSpace(result.GeneratedPrivateKeyPath)) return;
 
         _sessionSecrets.Remove(_accountId);

@@ -176,8 +176,9 @@ internal static class UpdateTabs
                     return await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node), "NodeUpdates_Refreshed");
                 }
             }.NeedingModify(canEdit),
-            // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다)
-            AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => permissions.Missing("Sys.Console") },
+            // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다).
+            // 다른 계정에는 서버가 명령 대신 로그인 화면만 연다
+            AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => api.MissingRoot },
             new TableAction
             {
                 LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true, IsDefault = true,

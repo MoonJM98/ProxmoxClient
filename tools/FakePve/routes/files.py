@@ -75,7 +75,8 @@ def agent_exec(m, query, body):
 
 @route('GET', r'/nodes/([^/]+)/qemu/(\d+)/agent/exec-status')
 def agent_exec_status(m, query, body):
-    output = _outputs.get(int(query.get('pid', 0)), _listing_base64())
+    # exec_empty: 빈 답 — 받기가 바로 끝난다
+    output = '' if STATE.STATE_FLAGS.get('exec_empty') == '1' else _outputs.get(int(query.get('pid', 0)), _listing_base64())
     return {'exited': 1, 'exitcode': 0, 'out-data': output, 'err-data': '', 'out-truncated': 0, 'err-truncated': 0}
 
 

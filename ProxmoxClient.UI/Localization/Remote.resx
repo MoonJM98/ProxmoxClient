@@ -91,14 +91,8 @@
   <data name="Rem_MiddleClick" xml:space="preserve">
     <value>가운데 클릭</value>
   </data>
-  <data name="Rem_MiddleClickTip" xml:space="preserve">
-    <value>가운데 단추로 클릭</value>
-  </data>
   <data name="Rem_RightClick" xml:space="preserve">
     <value>오른쪽 클릭</value>
-  </data>
-  <data name="Rem_RightClickTip" xml:space="preserve">
-    <value>오른쪽 단추로 클릭</value>
   </data>
   <data name="Rem_ClickNext" xml:space="preserve">
     <value>다음에 누르는 자리를 이 단추로 클릭합니다.</value>

@@ -72,7 +72,7 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
 - 테마: `Themes/WpfTheme.axaml` — WPF DarkTheme 과 같은 색·이름(`BrushBg` `BrushPanel` `BrushControl` `BrushBorder`
   `BrushAccent` `BrushText` `BrushDim` `BrushOk` `BrushWarn` `BrushErr` `BrushSelection` `BrushHover`).
 - WPF `Style="{StaticResource X}"` → `Classes="X"` (같은 이름): `AccentButton` `DangerButton` `DialogButton`
-  `DialogPrimaryButton` `KeyToggle` `FormPanel` `DialogFooter` `SummaryLabel` `FormSection` `SectionHeader`
+  `DialogPrimaryButton` `KeyToggle` `FormPanel` `DialogFooter` `FormSection` `SectionHeader`
   `FieldLabel` `DialogStatus` `NavListBox` `NavListBoxItem` `SubTabs`(ListBox) / `SubTabItem` `PaneSplitterH` `PaneSplitterV`.
 - `ic:IconAssist.Icon` · `ic:IconAssist.Dropdown` · `ic:IconLabel` · `ic:FormRow` → `xmlns:c="using:ProxmoxClient.UI.Views.Controls"` 의 같은 이름.
 - WPF 의 `DataGrid` 는 Avalonia `DataGrid`(같은 열·같은 폭·같은 머리글)로 옮긴다 — 카드 목록으로 바꾸지 않는다.

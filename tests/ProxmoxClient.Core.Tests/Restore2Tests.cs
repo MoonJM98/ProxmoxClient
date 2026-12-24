@@ -100,11 +100,13 @@ public sealed class TokenListTests
             Host = "pve", UserName = "kim@pve", AuthMode = token is null ? AuthMode.Password : AuthMode.ApiToken, ApiTokenId = token
         });
         var row = new Dictionary<string, string> { ["userid"] = owner, ["tokenid"] = "ci" };
-        string? Lacks(bool canEdit, string key) => TokenActions.All(api, canEdit).Actions!.Single(a => a.LabelKey == key).Lacks!(row);
+        string? Lacks(bool canEdit, string key) =>
+            TokenActions.All(api, canEdit ? PermissionsInfo.Admin : new PermissionsInfo()).Actions!.Single(a => a.LabelKey == key).Lacks!(row);
 
         Assert.All(["Action_Edit", "Action_Delete"], key => Assert.Equal(lacking, Lacks(canEdit: false, key)));
         Assert.All(["Action_Add", "Action_Edit", "Action_Delete"], key => Assert.Null(Lacks(canEdit: true, key)));
         Assert.Equal(token is null ? null : "User.Modify", Lacks(canEdit: false, "Action_Add"));
+        Assert.Equal(lacking is null ? null : "Sys.Audit", Lacks(canEdit: false, "DcUsers_Permissions"));
     }
 }
 

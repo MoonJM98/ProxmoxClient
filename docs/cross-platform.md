@@ -37,7 +37,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   `SmallestScreenWidthDp`(키보드가 창을 줄여도, 화면을 돌려도 같은 값), 그 밖에는 앱 창으로 안다. 화면은 만들 때 `PlatformInfo` 를
   읽으므로 그 값을 `static` 에 담아 두지 않는다. 검사는 `--target check:layout --mode mobile`.
 - 태블릿 배치는 폭 600(반으로 나눈 창)에서도 다 쓸 수 있어야 한다: 단추 옆의 설명은 `ActionBar.StackWhenNarrow` 가 아래로 내리고,
-  표는 `Tables.HideWhenNarrow` 가 덜 급한 열을 뺀다. 같은 검사가 폭 600~884 에서 겹치거나 잘린 것을 찾는다.
+  표는 `Tables.KeepFitted` 가 덜 급한 열을 뺀다. 같은 검사가 폭 600~884 에서 겹치거나 잘린 것을 찾는다.
 - 기기의 글자 크기 설정(Android 글꼴 크기, iPhone·iPad 텍스트 크기)은 1.3배까지 따른다 — 헤드가 `TextScale.Device` 에 넣는다.
 - 콘솔·터미널: PC 는 새 창(`Views/Console/ConsoleWindows.cs`), 휴대폰·태블릿은 앱 화면 안의 페이지 — 페이지는 하나다.
   대화상자는 마지막으로 쓴 창에 뜨고(`DialogLayer.Windows.cs`), 창 안의 이동은 `Navigator.For(this)` 로 한다.
@@ -120,14 +120,14 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 터미널 끊김 | [다시 연결]만 — 새 셸이 열려 하던 작업이 이어진 것처럼 보이면 안 된다 |
 | 게스트가 꺼져 있음 | [시작]을 보이고, 켜지면 저절로 연결 |
 | IPv6 주소 | `[fe80::1]`·영역 구분자(`%eth0` → `%25`) 처리, IPv6 이면 인증 쿠키를 머리글로 |
-| API 토큰 로그인 | 콘솔 티켓이 없어 콘솔·터미널 단추를 끈다 |
+| API 토큰 로그인 | 콘솔 티켓이 없다 — 콘솔·터미널을 열려고 하면 까닭을 알린다 |
 
 ## 안전 규칙
 
 서버 상태를 바꾸는 작업(전원, 스냅숏 만들기·되돌리기·삭제 등)은 **모두 확인을 받는다.**
-작업을 시작하는 창(스냅숏·지금 백업·이전·올리기·VM/CT 만들기)은 그 창의 단추가 확인이라 다시 묻지 않고, 설정을 바꾸는 창은 무엇이 바뀌는지 한 번 더 보인다.
-뷰모델의 `ConfirmAndRunAsync(Confirmation, …)` 가 유일한 실행 경로이고, 확인 문구가 필수 인자라 확인 없이 실행되는 경로가 없다.
-새 작업을 추가할 때도 이 경로를 쓴다.
+작업을 시작하는 창(스냅숏·지금 백업·이전·올리기·VM/CT 만들기·저장소 갱신)은 그 창의 단추가 확인이라 다시 묻지 않고, 설정을 바꾸는 창은 무엇이 바뀌는지 한 번 더 보인다.
+통신 계층의 `WriteConfirmation` 이 확인받지 않은 쓰기 요청을 보내기 직전에 물으므로 확인 없이 실행되는 경로가 없다.
+화면이 먼저 물었으면 `WriteConfirmation.Begin(이름, confirmed: true)` 안에서 보낸다. 자세한 것은 [porting-guide.md](porting-guide.md).
 
 ## 이관 현황
 
@@ -152,8 +152,8 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
 | 셸·원격 화면 조작(고르기·복사·붙여넣기·끌기·그림 올리기·화면 키보드의 한글) | `--target check:terminal`·`check:remote`·`check:uploads` | 데스크톱·태블릿·모바일 통과 |
 | 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look` | 데스크톱·태블릿·모바일 통과 |
-| 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 708/708 |
-| Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 60/60 |
+| 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 모두 통과 |
+| Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 모두 통과 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |
 | 보안 키(USB, Linux) | GitHub 러너의 `/dev/uhid` 가상 FIDO 키(`tools/VirtualFido`) + 실제 `LinuxHidWebAuthnProvider` | CTAP2·PIN v1/v2·U2F·취소·뽑기·로그인 12개 통과. 실제 키·NFC·Windows/macOS 경로는 실물 확인 필요 |
 | 로그인 | `--target tfa`·`--target webauthn`(가짜 키)·`--target restore`·`--target check:login`(OpenID, 인증 기관은 흉내) | 통과 — 실제 보안 키와 실제 인증 기관은 미확인 |

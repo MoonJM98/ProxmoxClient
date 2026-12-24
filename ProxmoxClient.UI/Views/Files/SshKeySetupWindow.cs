@@ -98,7 +98,7 @@ internal sealed class SshKeySetupWindow : UserControl
         _generate.IsDefault = true;
         _generate.Click += async (_, _) => await GenerateAsync();
         var close = IconButton("Sftp_Close", "IconX");
-        close.Click += (_, _) => _ = AppServices.Navigator.PopAsync();
+        close.Click += (_, _) => _ = Navigator.For(this).PopAsync();
         _tabs = new SubTabsView([("SshSetup_RegistrationTab", RegistrationTab), ("SshSetup_GenerationTab", GenerationTab)]);
         _tabs.Changed += OnTabChanged;
         ClearPublicKey();
@@ -121,10 +121,10 @@ internal sealed class SshKeySetupWindow : UserControl
 
     /// <summary>키 설정 페이지를 열고 닫힐 때까지 기다린다.</summary>
     public static async Task<SshKeySetupResult> ShowAsync(string privateKeyPath, string? passphrase, string userName,
-        bool certificateMode, bool defaultKeysMode)
+        bool certificateMode, bool defaultKeysMode, Navigator navigator)
     {
         var view = new SshKeySetupWindow(privateKeyPath, passphrase, userName, certificateMode, defaultKeysMode);
-        await AppServices.Navigator.PushViewAsync(Loc.T("SshSetup_Title"), view);
+        await navigator.PushViewAsync(Loc.T("SshSetup_Title"), view);
         return await view._done.Task;
     }
 
@@ -285,7 +285,11 @@ internal sealed class SshKeySetupWindow : UserControl
         if (await StorageFiles.PickUploadAsync(this, Loc.T("Sftp_KeyFilter"), Loc.T("Sftp_PrivateKeyPath")) is not { } file)
             return;
 
-        _existingKey.Text = await KeyFiles.LocalPathAsync(file);
+        try
+        {
+            _existingKey.Text = await KeyFiles.LocalPathAsync(file);
+        }
+        catch (Exception ex) { _status.Show(Loc.T("FormDialog_FileReadFailed", ex.Message), StatusLevel.Error); }
     }
 
     private async Task ChooseNewPathAsync()
@@ -426,7 +430,8 @@ internal static class KeyFiles
     {
         if (file.TryGetLocalPath() is { } local) return local;
 
-        var folder = Path.Combine(Path.GetDirectoryName(ConsoleSettingsStore.DefaultPath)!, "keys");
+        // 고를 때마다 새 폴더 — 이름이 같은 다른 계정의 키를 덮지 않게
+        var folder = Path.Combine(Path.GetDirectoryName(ConsoleSettingsStore.DefaultPath)!, "keys", $"{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, StorageFiles.SafeFileName(file.Name));
         await using var source = await file.OpenReadAsync();

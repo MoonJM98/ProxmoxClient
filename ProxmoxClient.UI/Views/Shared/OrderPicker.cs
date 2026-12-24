@@ -14,7 +14,8 @@ internal sealed class OrderPicker : StackPanel
             var check = new CheckBox
             {
                 IsChecked = isPicked, Tag = value,
-                Content = detail.Length == 0 ? label : new StackPanel
+                // 밑줄 하나는 단축 글자 표시로 읽혀 안 보인다
+                Content = detail.Length == 0 ? label.Replace("_", "__") : new StackPanel
                 {
                     Children = { new TextBlock { Text = label }, new TextBlock { Text = detail, Classes = { "subtle" } } }
                 }

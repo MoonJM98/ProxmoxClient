@@ -1,8 +1,12 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Guest;
+using ProxmoxClient.UI.Views.Settings;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -42,6 +46,7 @@ public static class TasksChecks
         var notice = dialogs.Notices.FirstOrDefault();
         c.Check("실패 알림", "닫을 때까지 남고 까닭이 보임", $"{notice?.Title} / {notice?.Message}",
             notice is { IsWarning: false } && notice.Title.Contains("100 web-01") && notice.Message.Contains("timeout"));
+        if (c.Desktop) await UncoveredAsync(c);
 
         if (notice is not null) await c.Wait(notice.RunActionCommand.ExecuteAsync(null));
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel { IsLoaded: true });
@@ -52,6 +57,40 @@ public static class TasksChecks
         await c.Wait(AppServices.Navigator.PopAsync());
         c.Fake("power_fail=");
         await FollowingAsync(c);
+    }
+
+    /// <summary>닫을 때까지 남는 알림이 화면 아래에 붙은 단추를 덮지 않는다(내용은 덮어도 밀어서 볼 수 있다).</summary>
+    private static async Task UncoveredAsync(CheckContext c)
+    {
+        var (home, width, height) = (c.Nav.CurrentPage!, c.Window.Width, c.Window.Height);
+        var host = c.Window.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "NoticeHost");
+        var covered = new List<string>();
+        foreach (var (wide, high, percent) in new[] { (width, height, 100), (height, width, 100), (width, height, 150) })
+        {
+            (c.Window.Width, c.Window.Height, TextScale.UserPercent) = (wide, high, percent);
+            foreach (var (name, open) in new (string, Func<Task>)[]
+                     {
+                         ("작업 기록", () => OpenDatacenterAsync(c, "GuestTab_Tasks")),
+                         ("복제", () => c.Wait(AppServices.Navigator.PushViewAsync("복제", new CloneWindow(c.Session.Api, Guest(c, 100))))),
+                         ("지금 백업", async () => { await OpenAsync(c, 100, "backup"); Click(c, "BackupList_Now"); }),
+                         ("설정", () => c.Wait(AppServices.Navigator.PushViewAsync("설정", new AppSettingsPage(c.Session.Settings))))
+                     })
+            {
+                await open();
+                c.Pump(600);
+                var at = Area(host);
+                covered.AddRange(Visible<Button>(c).Where(b => b.FindAncestorOfType<ScrollViewer>() is null && b.FindAncestorOfType<DataGrid>() is null && Area(b).Intersects(at))
+                    .Select(b => $"{name} '{LabelOf(b)}' {wide:0}x{high:0} {percent}% {Area(b).Intersect(at).Height:0}px"));
+                c.Shot($"notice-{name}-{wide:0}-{percent}");
+                await HomeAsync(c, home);
+            }
+        }
+
+        (c.Window.Width, c.Window.Height, TextScale.UserPercent) = (width, height, 100);
+        c.Pump(500);
+        c.Check("남는 알림의 자리", "아래쪽 단추를 덮지 않음", $"덮은 단추 [{string.Join(" / ", covered)}]", covered.Count == 0);
+
+        Rect Area(Control control) => new(control.TranslatePoint(default, c.Window)!.Value, control.Bounds.Size);
     }
 
     /// <summary>표는 제가 시작한 작업만 따라간다 — 그 사이 다른 화면에서 시작한 작업과 섞이지 않는다. 입력 창에서 시작해도 같다.</summary>

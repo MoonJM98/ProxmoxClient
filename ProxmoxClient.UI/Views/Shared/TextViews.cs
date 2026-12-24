@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -14,7 +15,7 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>
 ///     설정 파일 같은 긴 텍스트를 읽고(저장 함수가 있으면) 고친다. 고친 글이 있으면 다시 읽거나 떠나기 전에 버릴지 묻는다.
 /// </summary>
-public sealed class TextEditTab : UserControl, IUnsavedChanges
+public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
 {
     private readonly Func<Task<(string Text, string Digest)>> _load;
     private readonly Func<string, string, Task>? _save;
@@ -98,6 +99,14 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
     {
         _busy = busy;
         Update();
+    }
+
+    bool IShortcutTarget.OnShortcut(KeyEventArgs e)
+    {
+        if (e.Key != Key.F5) return false;
+
+        _ = ReloadAsync();
+        return true;
     }
 
     private async Task ReloadAsync()

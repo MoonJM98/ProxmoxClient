@@ -618,9 +618,6 @@
     <data name="SnapshotDialog_03" xml:space="preserve">
     <value>With RAM</value>
   </data>
-    <data name="SnapshotDialog_06" xml:space="preserve">
-    <value>New snapshot</value>
-  </data>
     <data name="SnapshotDialog_08" xml:space="preserve">
     <value>Create snapshot</value>
   </data>
@@ -1102,9 +1099,6 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <data name="ServerManagerWindow_M06" xml:space="preserve">
     <value>Deleted: {0}</value>
   </data>
-    <data name="TerminalWindow_M02" xml:space="preserve">
-    <value>Select the text to copy first — drag, or press and hold.</value>
-  </data>
     <data name="TerminalWindow_M03" xml:space="preserve">
     <value>The selected text was copied.</value>
   </data>
@@ -1160,9 +1154,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
     <data name="MainWindow_TaskStart" xml:space="preserve">
     <value>Start (local)</value>
-  </data>
-    <data name="MainWindow_TaskEnd" xml:space="preserve">
-    <value>End (local)</value>
   </data>
     <data name="LoginWindow_Close" xml:space="preserve">
     <value>Exit</value>
@@ -1308,9 +1299,6 @@ Try again, or install it yourself with [Open download page].</value>
     <data name="ProfileRegister_AuthTypes" xml:space="preserve">
     <value>Sign-in types: {0}</value>
   </data>
-    <data name="SnapshotDialog_Running" xml:space="preserve">
-    <value>{0} in progress...</value>
-  </data>
     <data name="SnapshotDialog_Done" xml:space="preserve">
     <value>{0} finished</value>
   </data>
@@ -1356,20 +1344,11 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="GuestWindow_Title" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
-  <data name="GuestWindow_Header" xml:space="preserve">
-    <value>{0} {1}</value>
-  </data>
   <data name="SummaryTab_CpuUsage" xml:space="preserve">
     <value>{0:F1}% · {1} core(s)</value>
   </data>
   <data name="SummaryTab_Usage" xml:space="preserve">
     <value>{0} / {1} ({2:F1}%)</value>
-  </data>
-  <data name="TasksTab_Hint" xml:space="preserve">
-    <value>Shows only tasks related to this guest.</value>
-  </data>
-  <data name="TasksTab_Empty" xml:space="preserve">
-    <value>No task history for this guest.</value>
   </data>
   <data name="GuestOptions_NotSet" xml:space="preserve">
     <value>(not set)</value>
@@ -3420,14 +3399,8 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   <data name="TasksTab_Log" xml:space="preserve">
     <value>Log</value>
   </data>
-  <data name="TasksTab_Stop" xml:space="preserve">
-    <value>Stop</value>
-  </data>
   <data name="TasksTab_LogTitle" xml:space="preserve">
     <value>Task log: {0} {1}</value>
-  </data>
-  <data name="TasksTab_NotRunning" xml:space="preserve">
-    <value>The task has already finished.</value>
   </data>
   <data name="TasksTab_Stopped" xml:space="preserve">
     <value>Task stopped.</value>
@@ -4902,9 +4875,6 @@ Overwrite them?</value>
   <data name="GuestFiles_Uploaded" xml:space="preserve">
     <value>Uploaded {0}.</value>
   </data>
-  <data name="GuestFiles_UploadedSkipped" xml:space="preserve">
-    <value>Uploaded {0} (skipped {1} folders - only files can be uploaded).</value>
-  </data>
   <data name="GuestFiles_Working" xml:space="preserve">
     <value>Working...</value>
   </data>
@@ -5277,9 +5247,6 @@ Overwrite them?</value>
   </data>
   <data name="BootOrder_Down" xml:space="preserve">
     <value>Down</value>
-  </data>
-  <data name="BootOrder_NeedOne" xml:space="preserve">
-    <value>Check at least one boot device.</value>
   </data>
   <data name="FormDialog_Advanced" xml:space="preserve">
     <value>Advanced</value>

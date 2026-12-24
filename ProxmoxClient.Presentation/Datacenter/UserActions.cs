@@ -43,12 +43,9 @@ internal static class UserActions
                 Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.MissingForUsers,
                 Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
             },
-            TokenActions.Open(api, lacking is null),
+            TokenActions.Open(api, permissions),
             UnlockTfaAction(api) with { Lacks = _ => lacking },
-            UserPermissions.Action(api, row => row["userid"]) with
-            {
-                Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.Missing("Sys.Audit")
-            }
+            UserPermissions.Action(api, permissions, row => row["userid"])
         ];
     }
 

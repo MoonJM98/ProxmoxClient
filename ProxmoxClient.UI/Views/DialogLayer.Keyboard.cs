@@ -38,6 +38,8 @@ public partial class DialogLayer
 
     private Button DefaultButton => _dialog!.IsDestructive ? CancelButton : ConfirmButton;
 
+    private bool HasDefault => _modal is not null || DialogFooter.DefaultUnder(this) is not null;
+
     private InputElement? Focused => _top?.FocusManager?.GetFocusedElement() as InputElement;
 
     private void WatchKeys(TopLevel top)
@@ -208,9 +210,9 @@ public partial class DialogLayer
             _pressed = e.Key;
             _ignoreHeld = e.Handled; // 단축키가 이미 쓴 키
         }
-        else if (_ignoreHeld && e.Key is Key.Enter or Key.Escape)
+        else if (_ignoreHeld ? e.Key is Key.Enter or Key.Escape : e.Key == Key.Enter && HasDefault && e.Source is not TextBox { AcceptsReturn: true })
         {
-            // 누르고 있던 키의 반복 — 대화상자를 연 Enter 가 확인까지 누르거나, 닫은 Esc 가 뒤 화면으로 가지 않게
+            // 누르고 있던 키의 반복 — 대화상자를 열거나 목록에서 고른 Enter 가 주 단추까지 누르거나, 닫은 Esc 가 뒤 화면으로 가지 않게
             e.Handled = true;
         }
 

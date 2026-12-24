@@ -225,8 +225,8 @@ public partial class MainViewModel
                 UpsertTask(task);
             }
 
-            StatusMessage = task.IsOk
-                ? Loc.T("MainViewModel_M10", task.Type, task.Id)
+            StatusMessage = task.Succeeded
+                ? FormHelpers.DoneText(task, Loc.T("MainViewModel_M10", task.Type, task.Id))
                 : Loc.T("MainViewModel_M11", task.Type, task.Id, task.Status);
 
             // 전체 새로고침(진행 중이면 건너뜀)을 기다리지 않고 해당 게스트 상태부터 실시간으로 반영

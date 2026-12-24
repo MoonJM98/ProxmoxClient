@@ -151,6 +151,7 @@ public partial class TableTab : UserControl
             Content = action.IconOnly ? null : label, ToolTip = label, Margin = new Thickness(0, 0, 8, 4),
             Padding = action.IconOnly ? new Thickness(8, 6, 8, 6) : new Thickness(12, 6, 12, 6)
         };
+        ToolTipService.SetShowOnDisabled(button, true); // 꺼진 까닭
         if (TryFindResource(action.IconKey) is Geometry icon) IconAssist.SetIcon(button, icon);
         button.Click += async (_, _) => await RunActionAsync(action);
         ActionPanel.Children.Add(button);
@@ -213,7 +214,12 @@ public partial class TableTab : UserControl
 
     private void UpdateActionState()
     {
-        foreach (var (button, action) in _actions) button.IsEnabled = !_busy && (action is null || CanRun(action));
+        foreach (var (button, action) in _actions)
+        {
+            button.IsEnabled = !_busy && (action is null || CanRun(action));
+            if (action is not null)
+                button.ToolTip = action.Lacks?.Invoke((TableGrid.SelectedItem as TableRow)?.Source) is { } lacking ? Loc.T("Rs_NeedsPrivilege", lacking) : Loc.T(action.LabelKey);
+        }
     }
 
     /// <summary>고른 행에 할 수 있는 작업인지.</summary>

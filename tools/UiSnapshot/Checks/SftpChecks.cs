@@ -129,7 +129,7 @@ public static class SftpChecks
 
     private static async Task KeyPageAsync(CheckContext c)
     {
-        var result = Open(c, "SshKeySetupWindow", "", null, "root", false, false);
+        var result = Open(c, "SshKeySetupWindow", "", null, "root", false, false, AppServices.Navigator);
         ClickAt(c, SubTab(c, "SshSetup_GenerationTab"));
         c.Shot("ssh-generate");
         Footer(c, "SSH 새 키", "Sftp_Close", "SshSetup_Generate");

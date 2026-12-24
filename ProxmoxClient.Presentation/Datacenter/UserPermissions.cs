@@ -15,11 +15,12 @@ internal static class UserPermissions
     ];
 
     /// <param name="idOf">줄의 사용자(user@realm)나 토큰(user@realm!name).</param>
-    public static TableAction Action(ProxmoxApiClient api, Func<IReadOnlyDictionary<string, string>, string> idOf)
+    public static TableAction Action(ProxmoxApiClient api, PermissionsInfo permissions, Func<IReadOnlyDictionary<string, string>, string> idOf)
     {
         return new TableAction
         {
             LabelKey = "DcUsers_Permissions", IconKey = "IconLockOpen", NeedsSelection = true,
+            Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.Missing("Sys.Audit"),
             Run = (row, owner) =>
             {
                 var id = idOf(row!);

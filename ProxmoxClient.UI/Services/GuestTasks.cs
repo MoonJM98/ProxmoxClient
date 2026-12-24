@@ -51,7 +51,7 @@ public static class GuestTasks
     /// <summary>"종료 중…" — 줄에서 VM·CT 를 이미 보이므로 작업 이름만.</summary>
     public static string Doing(PveTask task)
     {
-        if (GuestPower.ActionOf(task.Type) is { } power) return GuestPower.Doing(power);
+        if (GuestPower.ActionOf(task.Type) is var power and not GuestPowerAction.None) return GuestPower.Doing(power);
 
         var name = TaskTypes.Name(task.Type);
         if (name.StartsWith("VM ", StringComparison.Ordinal) || name.StartsWith("CT ", StringComparison.Ordinal))

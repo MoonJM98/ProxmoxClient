@@ -53,7 +53,7 @@ public partial class FormDialog : Window
     /// <summary>서버가 쓸 수 있는 칸만 — 칸의 Requires, 그리고 보낼 요청(target)이 받는 파라미터인지.</summary>
     internal static IReadOnlyList<FormField> Available(IReadOnlyList<FormField> fields, ApiFeature? target)
     {
-        return fields.Where(f => f.Requires is not { IsAvailable: false } && (target?.Accepts(f.Key) ?? true))
+        return fields.Where(f => !f.OnlyFills && f.Requires is not { IsAvailable: false } && (target?.Accepts(f.Key) ?? true))
             .ToList();
     }
 

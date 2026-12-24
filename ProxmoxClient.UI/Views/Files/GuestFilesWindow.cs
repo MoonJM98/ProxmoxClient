@@ -40,6 +40,7 @@ public sealed class GuestFilesWindow : UserControl
             if (_shown) return; // 다른 탭이나 위에 떴던 화면에서 돌아왔다 — 연결은 그대로다
 
             _shown = true;
+            _connections.Navigator = Navigator.For(this);
             await _panel.ShowAsync();
         };
     }

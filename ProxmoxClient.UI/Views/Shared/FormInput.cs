@@ -310,9 +310,10 @@ internal sealed class FormInput : StackPanel
         }
 
         var panel = new WrapPanel();
+        // 밑줄 하나는 단축 글자 표시로 읽혀 안 보인다
         var checks = choices.Select(c => (Box: new CheckBox
         {
-            Content = L.T(c.Label), IsChecked = selected.Contains(c.Value), Margin = new Thickness(0, 0, 12, 0)
+            Content = L.T(c.Label).Replace("_", "__"), IsChecked = selected.Contains(c.Value), Margin = new Thickness(0, 0, 12, 0)
         }, c.Value)).ToList();
         foreach (var (box, _) in checks)
         {

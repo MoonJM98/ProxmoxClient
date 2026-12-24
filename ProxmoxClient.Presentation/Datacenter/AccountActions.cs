@@ -1,5 +1,6 @@
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -26,8 +27,7 @@ internal static class AccountActions
         new FormField { Key = key, LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password, Required = true, Hint = UiText.T("DcUsers_MyPasswordHint", User(api)) }
     ];
 
-    /// <param name="canEditUsers">User.Modify 가 있는지.</param>
-    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, bool canEditUsers)
+    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         var (token, user) = (Token(api), User(api));
         var actions = new List<TableAction>();
@@ -43,8 +43,8 @@ internal static class AccountActions
                 LabelKey = "DcTab_Tfa", IconKey = "IconShield", Requires = api.Tfa.Feature(nameof(TfaApi.ListAsync)),
                 Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("Mb_MyTfaTitle", user), Tfa(api, user)))
             });
-        actions.Add(For(TokenActions.Open(api, canEditUsers), user));
-        actions.Add(For(UserPermissions.Action(api, row => row["userid"]), token ?? user));
+        actions.Add(For(TokenActions.Open(api, permissions), user));
+        actions.Add(For(UserPermissions.Action(api, permissions, row => row["userid"]), token ?? user));
         return actions.Where(action => action.Requires is not { IsAvailable: false }).ToList();
     }
 

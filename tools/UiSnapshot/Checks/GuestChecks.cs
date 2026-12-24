@@ -1086,7 +1086,7 @@ public static class GuestChecks
         if (c.Desktop)
         {
             // 누르고 있는 Enter 는 되풀이해 들어온다
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < 4; i++)
             {
                 c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
                 c.Pump(300);
@@ -1094,8 +1094,7 @@ public static class GuestChecks
 
             c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             c.Shot("wizard-held-enter");
-            c.Check("Enter 를 누르고 있기", "남은 단계를 지나 확인 단계에서 멈추고 보내지 않음", $"{Step(c)} · 보낸 것 {Requests(c).Count}",
-                Step(c) == L.T("Wz_Confirm") && Requests(c).Count == 0);
+            c.Check("Enter 를 누르고 있기", "다음 단계로 한 번만", $"{Step(c)} · 보낸 것 {Requests(c).Count}", Step(c) == L.T("Wz_Memory") && Requests(c).Count == 0);
         }
 
         NextTo(c, "Wz_Confirm");
