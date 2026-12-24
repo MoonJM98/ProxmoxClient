@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Node;
 using ProxmoxClient.UI.Localization;
@@ -33,8 +34,7 @@ internal static class DatacenterOptions
     }
 
     /// <summary>웹 UI Options 목록 순서.</summary>
-    /// <param name="host">지금 접속한 주소.</param>
-    private static GuestOption[] All(string host) =>
+    private static GuestOption[] All(ProxmoxApiClient api) =>
     [
         new()
         {
@@ -57,10 +57,10 @@ internal static class DatacenterOptions
         Row("ha", "DcOptions_Ha", DatacenterOptionEditors.Ha(), "DcOpt_PolicyDefault"),
         Row("crs", "DcOpt_Crs", DatacenterOptionEditors.Crs(), "DcOpt_CrsDefault"),
         Row("u2f", "DcOpt_U2f", DatacenterOptionEditors.U2f(), "GuestOptions_NotSet"),
-        Row("webauthn", "DcOpt_WebAuthn", DatacenterOptionEditors.WebAuthn(host), "GuestOptions_NotSet"),
+        Row("webauthn", "DcOpt_WebAuthn", DatacenterOptionEditors.WebAuthn(api.Profile.Host), "GuestOptions_NotSet"),
         Row("bwlimit", "DcOptions_Bwlimit", DatacenterOptionEditors.Bwlimit(), "DcOpt_NoLimit"),
         Row("max_workers", "DcOptions_MaxWorkers", DatacenterOptionEditors.MaxWorkers(), DefaultIs("4")),
-        Row("next-id", "DcOptions_NextId", DatacenterOptionEditors.NextId(), DefaultIs("100 ~ 1000000")),
+        Row("next-id", "DcOptions_NextId", DatacenterOptionEditors.NextId(api.Supports(PveApiVersion.Parse("9.3"))), DefaultIs("100 ~ 1000000")),
         Row("tag-style", "DcOptions_TagStyle", DatacenterOptionEditors.TagStyle()),
         Row("user-tag-access", "DcOpt_UserTagAccess", DatacenterOptionEditors.UserTagAccess(), "DcOpt_UserAllowDefault"),
         Row("registered-tags", "DcOpt_RegisteredTags", DatacenterOptionEditors.RegisteredTags(), "DcOpt_NoTags"),
@@ -82,7 +82,7 @@ internal static class DatacenterOptions
     /// <param name="lacking">고치는 데 모자란 권한.</param>
     public static Control Create(ProxmoxApiClient api, string? lacking)
     {
-        return new OptionsTab(All(api.Profile.Host), async () => FromServer(await api.Cluster.GetOptionsAsync()),
+        return new OptionsTab(All(api), async () => FromServer(await api.Cluster.GetOptionsAsync()),
             changes => SaveAsync(api, changes), api.Cluster.Feature(nameof(ClusterApi.UpdateOptionsAsync))) { Lacks = _ => lacking };
     }
 

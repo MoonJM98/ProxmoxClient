@@ -632,6 +632,9 @@ Write it like '10.0.0.100 - 10.0.0.200'.</value>
   <data name="Dc2_TokenNoExtension" xml:space="preserve"><value>Expiration dates can't be moved later</value></data>
   <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>Allow a later date when the secret is regenerated</value></data>
   <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>Privilege separation required</value></data>
+  <data name="Dc2_NextIdUnique" xml:space="preserve"><value>Only suggest IDs that were never used</value></data>
+  <data name="Dc2_NextIdEnforce" xml:space="preserve"><value>Reject IDs that break these rules</value></data>
+  <data name="Dc2_NextIdEnforceHint" xml:space="preserve"><value>Guests cannot be created with an ID outside the range or, with the option above, with an ID that was used before.</value></data>
   <data name="Dc2_LogRate" xml:space="preserve"><value>Allowed log entries</value></data>
   <data name="Dc2_LogRateUnit" xml:space="preserve"><value>Period</value></data>
   <data name="Dc2_LogBurst" xml:space="preserve"><value>Burst</value></data>

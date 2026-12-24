@@ -8196,7 +8196,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/DatacenterOptions</comment>
   </data>
   <data name="DcOpt_NextIdOrder" xml:space="preserve">
-    <value>하한이 상한보다 클 수 없습니다.</value>
+    <value>상한은 하한보다 커야 합니다. 비우면 하한은 100, 상한은 1000000입니다.</value>
     <comment>Views/Datacenter/DatacenterOptions</comment>
   </data>
   <data name="DcOpt_NextIdLower" xml:space="preserve">

@@ -99,13 +99,15 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         // 키보드를 연 동안 화면을 만져도 키보드 유지 — 화면이 포커스를 가져가면(누르면 저절로) 키보드가 내려간다(사용자 요청)
         _input.GotFocus += (_, _) => UpdateSurfaceFocusable();
         _input.LostFocus += (_, _) => UpdateSurfaceFocusable();
+        Avalonia.Controls.Platform.IInputPane? pane = null; // 떨어질 때는 창을 찾을 수 없어 붙을 때 기억한다
         AttachedToVisualTree += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this)?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
+            pane = TopLevel.GetTopLevel(this)?.InputPane;
+            if (pane is not null) pane.StateChanged += OnInputPaneChanged;
         };
-        DetachedFromVisualTree += (_, e) =>
+        DetachedFromVisualTree += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(e.RootVisual)?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
+            if (pane is not null) pane.StateChanged -= OnInputPaneChanged;
         };
         _surface.KeySink = SendKey;
         _surface.KeyPressing = MatchLocks;

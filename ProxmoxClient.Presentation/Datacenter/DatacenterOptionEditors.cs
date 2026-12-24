@@ -241,8 +241,12 @@ internal static partial class DatacenterOptionEditors
         return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
-    /// <summary>다음 VMID 범위 — lower, upper (100~999999999, lower ≤ upper).</summary>
-    public static OptionEditor NextId()
+    private static readonly (string Key, string LabelKey, string? HintKey)[] NextIdRules =
+        [("unique", "Dc2_NextIdUnique", null), ("enforce", "Dc2_NextIdEnforce", "Dc2_NextIdEnforceHint")];
+
+    /// <summary>새 게스트에 권할 번호 — lower 부터 upper 앞까지.</summary>
+    /// <param name="rules">서버가 번호 규칙(unique·enforce)을 아는가 — 9.3 부터.</param>
+    public static OptionEditor NextId(bool rules = false)
     {
         const long Min = 100, Max = 1_000_000_000;
         const string DefaultLower = "100", DefaultUpper = "1000000";
@@ -254,9 +258,14 @@ internal static partial class DatacenterOptionEditors
                 return
                 [
                     new FormField { Key = "lower", LabelKey = "DcOpt_NextIdLower", Initial = p.Get("lower"),
-                        Trim = true, Hint = DefaultLower, Number = new NumberRange(Min, Max) },
+                        Trim = true, Hint = UiText.T("Lk_DefaultIs", DefaultLower), Number = new NumberRange(Min, Max) },
                     new FormField { Key = "upper", LabelKey = "DcOpt_NextIdUpper", Initial = p.Get("upper"),
-                        Trim = true, Hint = DefaultUpper, Number = new NumberRange(Min, Max) }
+                        Trim = true, Hint = UiText.T("Lk_DefaultIs", DefaultUpper), Number = new NumberRange(Min, Max) },
+                    .. rules ? NextIdRules.Select(rule => new FormField
+                    {
+                        Key = rule.Key, LabelKey = rule.LabelKey, Kind = FormFieldKind.Bool, Initial = p.IsOn(rule.Key) ? "1" : "0",
+                        Hint = rule.HintKey is { } hint ? UiText.T(hint) : null
+                    }) : []
                 ];
             },
             Validate = values =>
@@ -267,15 +276,18 @@ internal static partial class DatacenterOptionEditors
                 if ((V(values, "lower").Length > 0 && lower is not (>= Min and <= Max))
                     || (V(values, "upper").Length > 0 && upper is not (>= Min and <= Max)))
                     return UiText.T("DcOpt_BadNextId", Min, Max);
-                return lower > upper ? UiText.T("DcOpt_NextIdOrder") : null;
+                return (lower ?? long.Parse(DefaultLower)) >= (upper ?? long.Parse(DefaultUpper)) ? UiText.T("DcOpt_NextIdOrder") : null; // 상한은 범위에 들지 않는다
             },
             Build = (values, raw) => One("next-id", Merge(raw,
-                ("lower", V(values, "lower")), ("upper", V(values, "upper")))),
+            [
+                ("lower", V(values, "lower")), ("upper", V(values, "upper")),
+                .. rules ? NextIdRules.Select(rule => (rule.Key, V(values, rule.Key) == "1" ? "1" : "")) : []
+            ])),
             Display = raw => Summary(raw, null, (name, value) => name switch
             {
                 "lower" => $"{value} ~ {PropertyString.Parse(raw).Get("upper", DefaultUpper)}",
                 "upper" => PropertyString.Parse(raw).Has("lower") ? "" : $"{DefaultLower} ~ {value}",
-                _ => null
+                _ => Array.Find(NextIdRules, rule => rule.Key == name) is { LabelKey: { } label } ? WhenOn(label, value) : null
             })
         };
     }

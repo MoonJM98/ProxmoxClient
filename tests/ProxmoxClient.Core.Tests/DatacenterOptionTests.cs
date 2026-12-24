@@ -15,8 +15,26 @@ public class DatacenterOptionTests
     [Theory]
     [InlineData("lower=200,upper=300", "200 ~ 300")]
     [InlineData("lower=200", "200 ~ 1000000")]
-    [InlineData("upper=300,unique=1", "100 ~ 300 · unique=1")]
+    [InlineData("upper=300,unique=1,enforce=0,new=1", "100 ~ 300 · Dc2_NextIdUnique · new=1")]
     public void NextId(string raw, string shown) => Assert.Equal(shown, Shown(DatacenterOptionEditors.NextId(), raw));
+
+    /// <summary>번호 규칙은 아는 서버에만 — 상한은 범위에 들지 않으므로 하한과 같아도 안 된다.</summary>
+    [Theory]
+    [InlineData(true, "200", "300", null, "lower=200,upper=300,enforce=1")]
+    [InlineData(false, "200", "300", null, "lower=200,upper=300,unique=1")]
+    [InlineData(true, "300", "300", "DcOpt_NextIdOrder", null)]
+    [InlineData(true, "2000000", "", "DcOpt_NextIdOrder", null)] // 상한을 비우면 1000000
+    public void NextIdRules(bool rules, string lower, string upper, string? problem, string? saved)
+    {
+        const string raw = "lower=100,upper=300,unique=1";
+        var editor = DatacenterOptionEditors.NextId(rules);
+        var values = editor.Fields(raw, new Dictionary<string, string>()).ToDictionary(field => field.Key, field => field.Initial);
+        Assert.Equal(rules, values.ContainsKey("unique"));
+        (values["lower"], values["upper"]) = (lower, upper);
+        if (rules) (values["unique"], values["enforce"]) = ("0", "1");
+        Assert.Equal(problem, editor.Validate!(values));
+        if (saved is not null) Assert.Equal(saved, editor.Build(values, raw)["next-id"]);
+    }
 
     [Theory]
     [InlineData("ha=static,ha-rebalance-on-start=1", "Lk_CrsStatic · DcOpt_CrsRebalance")]

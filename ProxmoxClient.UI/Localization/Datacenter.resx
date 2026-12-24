@@ -632,6 +632,9 @@
   <data name="Dc2_TokenNoExtension" xml:space="preserve"><value>만료 늦추기 금지</value></data>
   <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>비밀 값을 새로 발급할 때는 늦추기 허용</value></data>
   <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>권한 분리 필수</value></data>
+  <data name="Dc2_NextIdUnique" xml:space="preserve"><value>쓴 적 없는 번호만 권하기</value></data>
+  <data name="Dc2_NextIdEnforce" xml:space="preserve"><value>규칙에 맞지 않는 번호는 거절</value></data>
+  <data name="Dc2_NextIdEnforceHint" xml:space="preserve"><value>범위 밖의 번호로는 만들지 못합니다. 위를 켰으면 쓴 적 있는 번호로도 만들지 못합니다.</value></data>
   <data name="Dc2_LogRate" xml:space="preserve"><value>허용할 로그 수</value></data>
   <data name="Dc2_LogRateUnit" xml:space="preserve"><value>기간</value></data>
   <data name="Dc2_LogBurst" xml:space="preserve"><value>한꺼번에 허용할 로그 수</value></data>

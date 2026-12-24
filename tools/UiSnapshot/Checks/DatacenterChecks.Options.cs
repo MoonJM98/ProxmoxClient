@@ -97,6 +97,17 @@ public static partial class DatacenterChecks
             needsExpiry && implied && Sent(c) == "PUT /cluster/options token-policy=max-lifetime=7776000,require-expiry=1,disallow-expiry-extension=1,allow-extension-on-regenerate=1" &&
             RowText(c, L.T("Dc2_TokenPolicy")).Any(text => text.Contains($"{L.T("Dc2_TokenMaxDays")} 90")));
 
+        await UseVersionAsync(c, "9.3.1");
+        await ReopenOptionsAsync(c);
+        EditOption(c, "DcOptions_NextId", "DcOpt_NextIdLower");
+        ClickAt(c, CheckBoxOf(c, "Dc2_NextIdUnique"));
+        ClickAt(c, CheckBoxOf(c, "Dc2_NextIdEnforce"));
+        c.Shot("options-next-id");
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => AppServices.Dialogs.Sheet is null);
+        c.Check("다음 번호의 규칙", "쓴 적 없는 번호만 권하기와 거절을 보냄", Sent(c), Sent(c) == "PUT /cluster/options next-id=lower=100,upper=100000,unique=1,enforce=1");
+
         await UseVersionAsync(c, "9.0.10");
         await ReopenOptionsAsync(c);
         c.Check("옛 서버의 옵션", "서버가 모르는 두 옵션은 두지 않음", $"{HasOption(c, "Dc2_TokenPolicy")} · {HasOption(c, "Lk_NodeLocation")}",

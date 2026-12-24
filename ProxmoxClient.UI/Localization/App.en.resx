@@ -6527,7 +6527,7 @@ Overwrite them?</value>
     <value>Range is {0}–{1}.</value>
   </data>
   <data name="DcOpt_NextIdOrder" xml:space="preserve">
-    <value>Lower cannot be greater than upper.</value>
+    <value>Upper must be greater than lower. When empty, lower is 100 and upper is 1000000.</value>
   </data>
   <data name="DcOpt_NextIdLower" xml:space="preserve">
     <value>Lower</value>
