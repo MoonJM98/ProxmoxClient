@@ -57,6 +57,7 @@ public sealed partial class HardwareView
             LabelKey = labelKey, IconKey = IconOf(item), MenuKey = "Hw_AddMenu", MenuIconKey = "IconPlus",
             Enabled = () => _ctx is { } ctx && hasRoom(ctx),
             Requires = key is null ? null : _api.Guests.Feature(nameof(GuestsApi.SetConfigAsync), key),
+            Lacks = _ => _session.Permissions.Lacking(item),
             Run = (_, _) => EditAsync(_ctx!, () => open(_ctx!))
         };
     }

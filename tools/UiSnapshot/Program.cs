@@ -996,7 +996,7 @@ if (target == "manage")
     // 스냅숏: CT 에는 RAM 포함 칸이 없고, 실행 중인 VM 에는 있다
     bool RamOption(ProxmoxClient.Core.Models.PveResource guest)
     {
-        var tab = new ProxmoxClient.UI.Views.Guest.Tabs.SnapshotsTab(mapi, guest);
+        var tab = new ProxmoxClient.UI.Views.Guest.Tabs.SnapshotsTab(mapi, guest, ProxmoxClient.Core.Models.PermissionsInfo.Admin);
         Wait(AppServices.Navigator.PushViewAsync("snap", tab)).GetAwaiter().GetResult();
         Pump(1200);
         Press(ToolButton(tab, "SnapshotDialog_08"));

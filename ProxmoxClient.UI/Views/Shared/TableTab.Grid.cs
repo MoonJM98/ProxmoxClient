@@ -12,6 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -81,6 +82,9 @@ public sealed partial class TableTab
             e.Handled = true; // 표는 Enter 로 다음 줄로 간다
             Activate(row);
         }, RoutingStrategies.Tunnel);
+        // 두 줄짜리 행이 있으면 DataGrid 가 높이를 잘못 어림해, 화살표로 간 맨 끝 줄이 화면 밖에 남는다
+        grid.AddHandler(KeyDownEvent, (_, _) => Dispatcher.UIThread.Post(() => grid.ScrollIntoView(grid.SelectedItem, null)),
+            RoutingStrategies.Bubble, handledEventsToo: true);
         LetColumnsShrink(grid);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;
@@ -158,7 +162,7 @@ public sealed partial class TableTab
     private Control CheckCell(TableRow? row, TableColumn column)
     {
         var on = row?[column.Key] == TableFormats.CheckValue;
-        if (row is not null && column.Press?.FirstOrDefault(a => Applies(a, row)) is { } press) return PressCell(row, column, on, press);
+        if (row is not null && column.Press?.FirstOrDefault(a => Allows(a, row)) is { } press) return PressCell(row, column, on, press);
 
         var mark = new TextBlock { Text = on ? "✓" : "–", Classes = { "dim" }, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         if (on && row is not null && !IsOff(row)) mark.Foreground = Brush("BrushOk");
@@ -374,6 +378,7 @@ public sealed partial class TableTab
         }
 
         AddItems(menu, _rowActions.Where(a => Applies(a, row)));
+        UpdateItems(menu);
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));

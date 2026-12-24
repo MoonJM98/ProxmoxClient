@@ -35,6 +35,7 @@
     <!-- 화면 맨 위의 제목 -->
     <Style Selector="NavigationPage /template/ ContentPresenter#PART_Header > TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource Font20}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="TextBlock.subtle">
         <Setter Property="FontSize" Value="{DynamicResource Font13}" />

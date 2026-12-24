@@ -24,17 +24,23 @@ internal static class StorageFiles
     }
 
     /// <summary>받을 위치를 고른다. 파일은 모든 형식, 폴더는 zip 으로 받는다(WPF 와 같은 제안 이름).</summary>
-    public static async Task<IStorageFile?> PickSaveAsync(object? owner, string suggestedName, bool zip)
+    public static Task<IStorageFile?> PickSaveAsync(object? owner, string suggestedName, bool zip)
+    {
+        return PickSaveAsync(owner, suggestedName, zip ? "zip" : null);
+    }
+
+    /// <param name="archive">폴더를 묶은 파일의 확장자(zip·tar.zst) — 파일을 그대로 받으면 null.</param>
+    public static async Task<IStorageFile?> PickSaveAsync(object? owner, string suggestedName, string? archive)
     {
         if (TopLevel.GetTopLevel(owner as Visual)?.StorageProvider is not { CanSave: true } provider) return null;
 
         return await provider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             SuggestedFileName = suggestedName,
-            DefaultExtension = zip ? "zip" : null,
-            FileTypeChoices = zip
-                ? [new FilePickerFileType("Zip (*.zip)") { Patterns = ["*.zip"] }]
-                : [FilePickerFileTypes.All]
+            DefaultExtension = archive?.Split('.')[^1],
+            FileTypeChoices = archive is null
+                ? [FilePickerFileTypes.All]
+                : [new FilePickerFileType($"{archive} (*.{archive})") { Patterns = [$"*.{archive}"] }]
         });
     }
 

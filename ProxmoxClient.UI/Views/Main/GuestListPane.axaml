@@ -50,9 +50,9 @@
             <MenuItem Header="{l:Tr GuestLife_Migrate}" Icon="{vm:MenuIcon IconSwitch}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Migrate" IsVisible="{Binding CanMigrate}" />
             <MenuItem Header="{l:Tr GuestTab_Firewall}" Icon="{vm:MenuIcon IconShield}"
-                      Command="{Binding OpenGuestTabCommand}" CommandParameter="firewall" IsVisible="{Binding Session.Permissions.CanConfigure}" />
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="firewall" IsVisible="{Binding Session.Permissions.CanViewConfig}" />
             <MenuItem Header="{l:Tr MainWindow_04}" Icon="{vm:MenuIcon IconSettings}"
-                      Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware" IsVisible="{Binding Session.Permissions.CanConfigure}" />
+                      Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware" IsVisible="{Binding Session.Permissions.CanViewConfig}" />
             <Separator />
             <MenuItem Header="{l:Tr Common_Copy}" Icon="{vm:MenuIcon IconClipboard}">
                 <MenuItem Header="{l:Tr Main2_CopyId}" Command="{Binding CopyGuestCommand}" CommandParameter="id" />

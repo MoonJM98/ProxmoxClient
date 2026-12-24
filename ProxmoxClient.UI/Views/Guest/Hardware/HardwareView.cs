@@ -115,6 +115,8 @@ public sealed partial class HardwareView : UserControl
         actions.Add(new TableAction
         {
             LabelKey = "OptionsTab_Revert", IconKey = "IconUndo",
+            Lacks = _ => _session.Permissions.LackingRevert(string.Join(", ",
+                _rows.Values.Where(row => row.HasPending).Select(row => _session.Permissions.Lacking(row.Item)).OfType<string>().Distinct())),
             Run = async (_, _) =>
             {
                 await RevertAsync(_rows.Values);
@@ -151,7 +153,7 @@ public sealed partial class HardwareView : UserControl
             {
                 await RevertAsync([row]);
                 return L.T("OptionsTab_Reverted", row.Header);
-            }),
+            }) with { Lacks = row => _session.Permissions.LackingRevert(Lacking(row)) },
             RowAction("Hw_Remove", "IconTrash", row => row is { IsUsedDisk: false, CanRemove: true } && !IsLocked(row), RemoveAsync)
         ];
     }
@@ -163,9 +165,13 @@ public sealed partial class HardwareView : UserControl
             LabelKey = labelKey, IconKey = iconKey, NeedsSelection = true,
             // 다시 읽는 사이에는 고른 줄이 이미 없을 수 있다
             AppliesTo = row => _rows.TryGetValue(row["_key"], out var item) && applies(item),
-            Run = (row, _) => run(Row(row!))
+            Lacks = Lacking, Run = (row, _) => run(Row(row!))
         };
     }
+
+    /// <summary>고른 장치를 바꾸는 데 모자란 권한.</summary>
+    private string? Lacking(IReadOnlyDictionary<string, string>? row) =>
+        row is not null && _rows.TryGetValue(row["_key"], out var item) ? _session.Permissions.Lacking(item.Item) : null;
 
     private static Dictionary<string, string> Without(HardwareRow row) => new() { [row.Key] = string.Empty };
 

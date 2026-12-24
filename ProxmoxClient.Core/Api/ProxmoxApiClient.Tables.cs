@@ -71,8 +71,9 @@ public sealed partial class ProxmoxApiClient
     ///     배열 응답의 각 항목 안에 든 하위 배열을 한 행씩 펼친다(예: 2단계 인증 — 사용자마다 entries).
     ///     하위 행에는 부모 항목의 단순 값 필드도 함께 담는다(같은 이름이면 하위 값이 우선).
     /// </summary>
+    /// <param name="parentField">부모에서는 이 필드만 담는다 — 같은 이름의 다른 뜻(사용자의 만료와 토큰의 만료)이 섞이지 않게.</param>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetFlattenedTableAsync(
-        string relativePath, string childProperty, CancellationToken ct = default)
+        string relativePath, string childProperty, CancellationToken ct = default, string? parentField = null)
     {
         var data = await GetJsonAsync(relativePath, ct).ConfigureAwait(false);
         if (data.ValueKind != JsonValueKind.Array) return [];
@@ -86,7 +87,7 @@ public sealed partial class ProxmoxApiClient
                 continue;
 
             var parentFields = parent.EnumerateObject()
-                .Where(p => p.Value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
+                .Where(p => p.Value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object) && (parentField ?? p.Name) == p.Name)
                 .ToDictionary(p => p.Name, p => ToText(p.Value), StringComparer.Ordinal);
 
             foreach (var child in children.EnumerateArray())

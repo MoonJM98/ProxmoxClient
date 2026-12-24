@@ -51,6 +51,30 @@ internal sealed class AvaloniaAppUi : IAppUi
         return TableWindow.ShowModal(owner as Control, title, ViewSpecs.Build(content));
     }
 
+    public async Task<IReadOnlyDictionary<string, string>?> PickAsync(object? owner, string title,
+        Func<Action<IReadOnlyDictionary<string, string>>, TableSpec> content)
+    {
+        IReadOnlyDictionary<string, string>? picked = null;
+        var closed = new TaskCompletionSource();
+        var page = new ContentPage
+        {
+            Header = title, Content = ViewSpecs.Build(content(row =>
+            {
+                picked = row;
+                _ = AppServices.Navigator.PopAsync();
+            }))
+        };
+        // 열면 바로 적어 찾을 수 있게 — 손가락 화면은 키보드가 목록을 가리므로 두지 않는다
+        if (!PlatformInfo.IsTouch) page.Loaded += (_, _) => (page.Content as TableTab)?.FocusFilter();
+        page.NavigatedFrom += (_, e) =>
+        {
+            if (e.NavigationType != NavigationType.Push) closed.TrySetResult();
+        };
+        await AppServices.Navigator.PushPageAsync(page);
+        await closed.Task;
+        return picked;
+    }
+
     public string? ShowText(object? owner, string title, string text)
     {
         return TextViewWindow.ShowModal(owner as Control, title, text);
@@ -69,6 +93,11 @@ internal sealed class AvaloniaAppUi : IAppUi
     public Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
     {
         return Datacenter.TokenSecretView.ShowAsync(tokenId, secret);
+    }
+
+    public Task ShowEncryptionKeyAsync(object? owner, string server, string storage, string key)
+    {
+        return Storage.EncryptionKeyView.ShowAsync($"pve-{server}-storage-{storage}", key);
     }
 
     public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText)

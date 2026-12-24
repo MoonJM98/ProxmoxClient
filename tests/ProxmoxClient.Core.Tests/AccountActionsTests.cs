@@ -24,6 +24,6 @@ public class AccountActionsTests
     private static string Labels(ConnectionProfile profile)
     {
         using var api = new ProxmoxApiClient(profile);
-        return string.Join(' ', AccountActions.Create(api).Select(action => action.LabelKey));
+        return string.Join(' ', AccountActions.Create(api, canEditUsers: false).Select(action => action.LabelKey));
     }
 }

@@ -50,7 +50,7 @@ public static class DatacenterNavigator
         tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
         tabs.Add("replication", "DcTab_Replication", "IconCopy", audit,
-            () => DatacenterTables.Replication(api, permissions.CanSysModify));
+            () => DatacenterTables.Replication(api, permissions.Missing(api.Jobs.ReplicationPrivilege) is null));
     }
 
     /// <summary>사용자·TFA·그룹·풀·역할·인증 영역·권한.</summary>

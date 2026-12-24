@@ -78,7 +78,7 @@ public sealed class UsersApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("GET", "/access/users")]
     public Task<IReadOnlyList<Row>> ListAllTokensAsync(CancellationToken ct = default)
     {
-        return Api.GetFlattenedTableAsync("access/users?full=1", "tokens", ct);
+        return Api.GetFlattenedTableAsync("access/users?full=1", "tokens", ct, "userid");
     }
 
     [PveApi("GET", "/access/users/{userid}/token")]

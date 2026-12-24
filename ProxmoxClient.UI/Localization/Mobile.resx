@@ -56,7 +56,7 @@
     <value>만료됨</value>
   </data>
   <data name="FileRestore_Hint_Mobile" xml:space="preserve">
-    <value>폴더를 누르면 들어가고, 파일을 누르면 내려받을 수 있습니다. 처음 열 때 서버가 복원용 가상 머신을 띄워 시간이 걸릴 수 있습니다.</value>
+    <value>폴더는 누르면 들어가고 길게 누르면 통째로 받습니다. 파일은 누르면 받습니다. 처음 열 때 서버가 복원용 가상 머신을 띄워 시간이 걸릴 수 있습니다.</value>
   </data>
   <data name="Mb_FilesUploadHint" xml:space="preserve">
     <value>올리기를 누르면 고른 파일을 지금 폴더로 올립니다.</value>

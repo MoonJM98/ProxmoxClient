@@ -25,7 +25,7 @@ public sealed class StorageFormTests
         ["rbd"] = "bwlimit content data-pool disable keyring krbd monhost namespace nodes pool username",
         ["zfs"] = "bwlimit comstar_hg comstar_tg content disable lio_tpg nodes nowritecache sparse",
         ["zfspool"] = "blocksize bwlimit content disable mountpoint nodes sparse",
-        ["pbs"] = "content disable fingerprint max-protected-backups namespace nodes password port prune-backups username",
+        ["pbs"] = "content disable encryption-key fingerprint max-protected-backups namespace nodes password port prune-backups username",
         ["esxi"] = "content disable nodes password port shared skip-cert-verification username"
     };
 
@@ -66,7 +66,7 @@ public sealed class StorageFormTests
         Func<FormField, string> change)
     {
         var fields = StorageActions.Fields(type, config, [("pve1", "pve1"), ("pve2", "pve2")]);
-        var values = fields.Where(f => f.Kind != FormFieldKind.Section).ToDictionary(f => f.Key, change);
+        var values = fields.Where(f => f.IsInput).ToDictionary(f => f.Key, change);
         return StorageActions.EditForm(type, config, fields, values);
     }
 
@@ -152,7 +152,7 @@ public sealed class StorageFormTests
     public void Create_sends_only_what_the_server_knows(string name)
     {
         var type = StorageType.All.Single(t => t.Type == name);
-        var values = StorageActions.Fields(type, null, []).Where(f => f.Kind != FormFieldKind.Section)
+        var values = StorageActions.Fields(type, null, []).Where(f => f.IsInput)
             .ToDictionary(f => f.Key, f => f.Kind == FormFieldKind.Bool ? "1" : "9");
         var known = $"{Editable[name]} {CreateOnly[name]} storage type".Split(' ');
 

@@ -49,7 +49,7 @@ internal static class GuestLifecycleActions
 
         var more = new List<TableAction>();
         if (permissions.CanSysConsole && !guest.IsTemplate) more.Add(HaActions.ForGuest(api, guest));
-        if (guest.Kind == ResourceKind.Qemu && permissions.CanConfigure) more.Add(UnlinkUnusedDisks(api, guest));
+        if (guest.Kind == ResourceKind.Qemu && permissions.Has("VM.Config.Disk")) more.Add(UnlinkUnusedDisks(api, guest));
         if (permissions.CanAllocate) more.AddRange([ConvertToTemplate(api, guest), Delete(api, guest)]);
         actions.AddRange(more.Select(action => action with { MenuKey = MoreMenu }));
         return actions;

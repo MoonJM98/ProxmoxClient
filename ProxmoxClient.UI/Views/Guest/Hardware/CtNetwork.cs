@@ -41,7 +41,7 @@ internal static partial class CtNetwork
         return values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
     }
 
-    public static TableTab Create(ProxmoxApiClient api, PveResource guest)
+    public static TableTab Create(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
     {
         // 표는 대기 중 변경까지 반영한 값(하드웨어 화면과 같다). 지우기는 이 목록을 읽을 때의 digest 로 보낸다
         var loaded = GuestPendingConfig.Empty;
@@ -50,7 +50,7 @@ internal static partial class CtNetwork
                 loaded = await api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId);
                 return ToRows(loaded.Effective, (await api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId)).Interfaces);
             },
-            Columns, "Gs_CtNetHint",
+            Columns, "Gs_CtNetHint", GuestPrivileges.Needing(
         [
             new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus",
                 Run = (_, _) => EditAsync(api, guest, null) },
@@ -67,7 +67,7 @@ internal static partial class CtNetwork
                     return Loc.T("Hw_Removed");
                 }
             }
-        ], refreshEvery: GuestNavigator.RefreshEvery);
+        ], permissions.Lacking(HardwareItem.Network)), refreshEvery: GuestNavigator.RefreshEvery);
     }
 
     /// <summary>netN 설정들을 표 행으로 — 주소·게이트웨이는 IPv4·IPv6 를 함께 보인다.</summary>

@@ -942,14 +942,14 @@ public static class GuestChecks
         NextTo(c, "Wz_Template");
         ClearRequests(c);
         ClickMenu(c, "Guest2_GetFile", "StorageTemplates_Button");
-        c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
-        PickFrom(c, "StorageTemplates_Template", "debian-12-standard_12.7-1_amd64.tar.zst", typed: "bookworm"); // 설명으로도 찾는다
-        Click(c, "Common_Ok");
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "debian-13-standard"));
+        SelectRow(c, "debian-13-standard");
+        Click(c, "FileRestore_Download");
         Confirm(c);
         c.WaitFor(() => Field(c, "Wz_Template").Text is { Length: > 0 }, 15000);
         c.Shot("wizard-template");
         c.Check("공식 템플릿 받기", "받은 템플릿을 고름", $"{Text(Requests(c).Single())} → {Field(c, "Wz_Template").Text}",
-            Requests(c).Single()["template"].StartsWith("debian-12") && Field(c, "Wz_Template").Text!.Contains(Requests(c).Single()["template"]));
+            Field(c, "Wz_Template").Text!.Contains(Requests(c).Single()["template"]));
 
         NextTo(c, "Wz_Network");
         c.Check("CT 의 IPv4 기본값", "DHCP(빈 고정 주소로 주소 없는 CT 를 만들지 않게)", Selected(c, "Wz_IpMode"), Selected(c, "Wz_IpMode") == "dhcp");

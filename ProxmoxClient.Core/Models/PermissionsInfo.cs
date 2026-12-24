@@ -25,8 +25,17 @@ public sealed class PermissionsInfo
     public bool CanBackup => Has("VM.Backup");
     public bool CanMigrate => Has("VM.Migrate");
 
+    /// <summary>게스트 설정을 하나라도 바꿀 수 있는지. 무엇을 바꾸느냐에 따라 필요한 권한은 저마다 다르다.</summary>
     public bool CanConfigure => HasAny("VM.Config.Options", "VM.Config.HWType", "VM.Config.Disk", "VM.Config.Network",
-        "VM.Config.CPU", "VM.Config.Memory");
+        "VM.Config.CPU", "VM.Config.Memory", "VM.Config.CDROM", "VM.Config.Cloudinit");
+
+    /// <summary>게스트의 하드웨어·옵션·방화벽을 볼 수 있는지.</summary>
+    public bool CanViewConfig => Has("VM.Audit") || CanConfigure;
+
+    public bool CanViewSnapshots => HasAny("VM.Audit", "VM.Snapshot", "VM.Snapshot.Rollback");
+
+    /// <summary>메모·태그·에이전트 사용을 바꿀 수 있는지.</summary>
+    public bool CanEditOptions => Has("VM.Config.Options");
 
     public bool CanAllocate => Has("VM.Allocate");
 
@@ -61,5 +70,11 @@ public sealed class PermissionsInfo
     public bool HasAny(params string[] privileges)
     {
         return privileges.Any(Has);
+    }
+
+    /// <summary>하나라도 있으면 null, 하나도 없으면 그 이름들 — 단추가 꺼진 까닭으로 보인다.</summary>
+    public string? Missing(params string[] privileges)
+    {
+        return HasAny(privileges) ? null : string.Join(" / ", privileges);
     }
 }

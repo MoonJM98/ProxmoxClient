@@ -176,34 +176,10 @@ public static class StorageTabs
             actions.Add(DownloadUrlAction.Create(api, node, storage, content));
         if (content == "vztmpl")
         {
-            actions.Add(new TableAction
-            {
-                LabelKey = "StorageTemplates_Button", IconKey = "IconBox",
-                Run = (_, owner) => DownloadTemplateAsync(api, node, storage, owner)
-            });
+            actions.Add(CtTemplates.Action(api, node, storage));
             if (canAccessNetwork) actions.Add(OciPullAction.Create(api, node, storage));
         }
 
         return actions;
-    }
-
-    /// <summary>Proxmox 가 제공하는 CT 템플릿 목록(aplinfo)에서 골라 저장소로 받는다.</summary>
-    private static async Task<string?> DownloadTemplateAsync(ProxmoxApiClient api, string node, string storage,
-        object? owner)
-    {
-        var templates = (await api.Storage.TemplatesAsync(node))
-            .OrderBy(t => Value(t, "section"), StringComparer.Ordinal)
-            .ThenBy(t => Value(t, "template"), StringComparer.Ordinal)
-            .Select(t => (Value(t, "template"), $"{Value(t, "template")}  {Value(t, "headline")}".Trim()))
-            .ToList();
-
-        return await SubmitTaskAsync(api, owner, UiText.T("StorageTemplates_Button"),
-        [
-            new FormField
-            {
-                Key = "template", LabelKey = "StorageTemplates_Template", Kind = FormFieldKind.Choice, CanFind = true,
-                Choices = templates, Required = true
-            }
-        ], values => api.Storage.DownloadTemplateAsync(node, storage, values["template"]), "StorageTemplates_Done");
     }
 }

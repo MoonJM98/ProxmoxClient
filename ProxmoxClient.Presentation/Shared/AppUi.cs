@@ -48,6 +48,16 @@ public interface IAppUi
     /// <summary>표 등 화면 하나를 띄운다(WPF 모달 창 · Avalonia 새 화면). 결과 문구(없으면 null).</summary>
     string? ShowView(object? owner, string title, ViewSpec content);
 
+    /// <summary>목록을 띄워 하나를 고르게 한다 — 고른 행, 그냥 닫으면 null. WPF 는 고른 뒤에도 창을 직접 닫아야 한다.</summary>
+    /// <param name="content">고른 행을 넘길 곳을 받아 목록을 만든다.</param>
+    Task<IReadOnlyDictionary<string, string>?> PickAsync(object? owner, string title,
+        Func<Action<IReadOnlyDictionary<string, string>>, TableSpec> content)
+    {
+        IReadOnlyDictionary<string, string>? picked = null;
+        ShowView(owner, title, content(row => picked = row));
+        return Task.FromResult(picked);
+    }
+
     /// <summary>긴 글을 보기 창으로. 결과 문구(없으면 null).</summary>
     string? ShowText(object? owner, string title, string text);
 
@@ -55,6 +65,13 @@ public interface IAppUi
     Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
     {
         ShowText(owner, UiText.T("DcTokens_SecretTitle"), UiText.T("DcTokens_Secret", tokenId, secret));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>서버가 만든 백업 암호화 키 — 지금만 볼 수 있다. 보관하고 닫을 때까지 기다린다. WPF 는 글 창이다.</summary>
+    Task ShowEncryptionKeyAsync(object? owner, string server, string storage, string key)
+    {
+        ShowText(owner, UiText.T("Rs_KeyTitle"), key);
         return Task.CompletedTask;
     }
 
@@ -148,6 +165,12 @@ public static class AppUi
         return Current.ShowView(owner, title, content);
     }
 
+    public static Task<IReadOnlyDictionary<string, string>?> PickAsync(object? owner, string title,
+        Func<Action<IReadOnlyDictionary<string, string>>, TableSpec> content)
+    {
+        return Current.PickAsync(owner, title, content);
+    }
+
     public static string? ShowText(object? owner, string title, string text)
     {
         return Current.ShowText(owner, title, text);
@@ -167,6 +190,11 @@ public static class AppUi
     public static Task ShowTokenSecretAsync(object? owner, string tokenId, string secret)
     {
         return Current.ShowTokenSecretAsync(owner, tokenId, secret);
+    }
+
+    public static Task ShowEncryptionKeyAsync(object? owner, string server, string storage, string key)
+    {
+        return Current.ShowEncryptionKeyAsync(owner, server, storage, key);
     }
 
     public static Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive = false,

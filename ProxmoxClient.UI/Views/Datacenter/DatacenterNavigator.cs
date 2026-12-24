@@ -95,7 +95,7 @@ public static class DatacenterNavigator
         tabs.Add("backup", "GuestTab_Backup", "IconArchive", audit,
             () => DatacenterTables.BackupJobs(api, permissions.CanSysModify));
         tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit,
-            () => DatacenterTables.Replication(api, permissions.CanSysModify));
+            () => DatacenterTables.Replication(api, permissions.Missing(api.Jobs.ReplicationPrivilege) is null));
     }
 
     private static void AddNetwork(NavTabList tabs, ProxmoxApiClient api, PermissionsInfo permissions)
@@ -113,6 +113,7 @@ public static class DatacenterNavigator
         tabs.GroupKey = "Tables_GroupAccess";
         tabs.Add("users", "DcTab_Users", "IconUser", true,
             () => DatacenterTables.Users(api, permissions.Has("User.Modify")));
+        tabs.Add("tokens", "DcTokens_Button", "IconTicket", true, () => TokenActions.All(api, permissions.Has("User.Modify")));
         tabs.Add("groups", "DcTab_Groups", "IconUsers", access,
             () => DatacenterTables.Groups(api, permissions.Has("Group.Allocate")));
         tabs.Add("roles", "DcTab_Roles", "IconClipboard", access,

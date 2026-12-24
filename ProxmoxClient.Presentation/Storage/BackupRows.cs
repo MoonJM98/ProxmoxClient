@@ -10,7 +10,8 @@ namespace ProxmoxClient.Presentation.Storage;
 /// <summary>백업 목록의 열과 줄 — 게스트의 백업 목록과 저장소의 백업 목록이 같이 쓴다.</summary>
 public static class BackupRows
 {
-    private const int KeyIdLength = 23; // 지문의 앞 8바이트 — 키를 알아보기에 넉넉하다
+    /// <summary>키 지문의 앞 8바이트 — 키를 알아보기에 넉넉하다. 지문이 아니면 null.</summary>
+    internal static string? KeyId(string fingerprint) => fingerprint.Length > 23 ? fingerprint[..23] : null;
 
     /// <param name="second">만든 시각 다음 열(저장소 또는 게스트). 휴대폰 카드의 제목이면 시각은 요약 줄로 간다.</param>
     public static IReadOnlyList<TableColumn> Columns(TableColumn second)
@@ -39,7 +40,7 @@ public static class BackupRows
             {
                 Key = "encrypted", HeaderKey = "Bk_Encryption", Width = 90, HideWhenEmpty = true, Mobile = MobileColumn.Detail,
                 Format = raw => raw.Length > 0 ? UiText.T("Bk_Encrypted") : raw,
-                Full = row => Value(row, "encrypted") is { Length: > KeyIdLength } key ? UiText.T("Bk_EncryptedWith", key[..KeyIdLength]) : null
+                Full = row => KeyId(Value(row, "encrypted")) is { } key ? UiText.T("Bk_EncryptedWith", key) : null
             },
             new() { Key = "notes", HeaderKey = "NodeTab_Notes", Width = 160, Mobile = MobileColumn.Summary },
             new() { Key = "format", HeaderKey = "StorageContent_Format", Width = 80, HideWhenEmpty = true, Mobile = MobileColumn.Detail },

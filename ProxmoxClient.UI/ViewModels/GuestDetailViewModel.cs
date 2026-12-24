@@ -199,7 +199,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
 
     [ObservableProperty] public partial bool HasMoreNote { get; private set; }
 
-    public bool CanEditNote => Session.Permissions.CanConfigure;
+    public bool CanEditNote => Session.Permissions.CanEditOptions;
 
     /// <summary>최근 스냅숏 몇 개 — 나머지는 '모두 보기'.</summary>
     public ObservableCollection<PveSnapshot> Snapshots { get; } = [];
@@ -218,6 +218,10 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     public partial string? NoSnapshotReason { get; private set; }
 
     public bool CanTakeSnapshot => NoSnapshotReason is null && !IsTaskRunning;
+
+    private bool CanRollbackSnapshot => Session.Permissions.HasAny("VM.Snapshot", "VM.Snapshot.Rollback");
+
+    private bool CanDeleteSnapshot => Session.Permissions.CanSnapshot;
 
     /// <summary>스냅숏 목록을 못 읽음(권한 없음 등) — "스냅숏 없음" 대신 보인다.</summary>
     [ObservableProperty]
@@ -424,7 +428,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         {
             var network = await Session.Api.GetGuestNetworkAsync(Guest.Node, Guest.Kind, Guest.VmId, Lifetime);
             ShowAddresses(network.Addresses, network.Addresses.Count > 0 ? string.Empty : GuestNetworkView.Hint(network));
-            CanTurnAgentOn = network.Reason == NoAddressReason.AgentOff && Session.Permissions.CanConfigure;
+            CanTurnAgentOn = network.Reason == NoAddressReason.AgentOff && Session.Permissions.CanEditOptions;
             HasNetworkCards = network.Interfaces.Count > 0;
         }
         catch (Exception ex) when (!Lifetime.IsCancellationRequested)
@@ -450,7 +454,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             : null;
     }
 
-    public bool CanEditTags => Session.Permissions.CanConfigure;
+    public bool CanEditTags => Session.Permissions.CanEditOptions;
 
     [RelayCommand]
     private async Task EditTagsAsync()
@@ -523,7 +527,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
     {
         if (Guest.IsTemplate) return; // 템플릿은 스냅숏을 만들 수 없다
 
-        NoSnapshotReason = await SnapshotForm.WhyNotAsync(Session.Api, Guest);
+        NoSnapshotReason = await SnapshotForm.WhyNotAsync(Session, Guest);
         try
         {
             // "current" 는 현재 상태를 나타내는 가상 항목 — 되돌리거나 지울 수 없다
@@ -607,7 +611,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
         return BackupNow.ShowAsync(Session.Api, Guest);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRollbackSnapshot))]
     private Task RollbackSnapshot(PveSnapshot snapshot)
     {
         return RunSnapshotAsync("rollback",
@@ -616,7 +620,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase, IReloadable
             () => Session.Api.RollbackSnapshotAsync(Guest.Node, Guest.Kind, Guest.VmId, snapshot.Name));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDeleteSnapshot))]
     private Task DeleteSnapshot(PveSnapshot snapshot)
     {
         return RunSnapshotAsync("delsnapshot",

@@ -29,30 +29,32 @@ public sealed class SnapshotsTab : UserControl
     private HashSet<string> _names = [];
     private bool _isSupported = true; // 디스크와 장치가 스냅숏을 지원하는가 — 읽기 전에는 막지 않는다
 
-    public SnapshotsTab(ProxmoxApiClient api, PveResource guest)
+    public SnapshotsTab(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
     {
         _api = api;
         _guest = guest;
+        var lacking = permissions.Missing("VM.Snapshot");
         Content = _table = new TableTab(LoadAsync, Columns, "SnapshotsTab_Hint",
         [
             new TableAction
             {
-                LabelKey = "SnapshotDialog_08", IconKey = "IconCamera", Enabled = () => _isSupported,
+                LabelKey = "SnapshotDialog_08", IconKey = "IconCamera", Enabled = () => _isSupported, Lacks = _ => lacking,
                 Run = (_, _) => CreateAsync()
             },
             new TableAction
             {
-                LabelKey = "SnapshotDialog_EditNote", IconKey = "IconPencil", NeedsSelection = true, IsDefault = true,
+                LabelKey = "SnapshotDialog_EditNote", IconKey = "IconPencil", NeedsSelection = true, IsDefault = true, Lacks = _ => lacking,
                 Run = EditNoteAsync
             },
             new TableAction
             {
                 LabelKey = "Snapshot_Rollback", IconKey = "IconUndo", NeedsSelection = true,
+                Lacks = _ => permissions.Missing("VM.Snapshot", "VM.Snapshot.Rollback"),
                 Run = RollbackAsync
             },
             new TableAction
             {
-                LabelKey = "Bk_CloneFromHere", IconKey = "IconCopy", NeedsSelection = true,
+                LabelKey = "Bk_CloneFromHere", IconKey = "IconCopy", NeedsSelection = true, Lacks = _ => permissions.Missing("VM.Clone"),
                 Run = async (row, _) =>
                 {
                     await AppServices.Navigator.PushViewAsync(Loc.T("CloneWindow_01"), new CloneWindow(_api, _guest, row!["_name"]));
@@ -67,7 +69,7 @@ public sealed class SnapshotsTab : UserControl
             },
             new TableAction
             {
-                LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Common_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => lacking,
                 Confirm = row => Loc.T("Snapshot_DeleteText", row!["_name"]),
                 Run = async (row, _) => await WaitAsync(
                     await _api.DeleteSnapshotAsync(_guest.Node, _guest.Kind, _guest.VmId, row!["_name"]),

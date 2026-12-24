@@ -1,20 +1,24 @@
 using System.Text;
-using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
+using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.UI.Views.Storage;
 
 /// <summary>
 ///     PBS 백업 속 파일 복원(웹 UI 의 File Restore) — 백업 안을 폴더처럼 둘러보고(두 번 눌러 들어가기·위로),
-///     고른 파일을 받거나 폴더를 zip 으로 받는다. 경로는 서버가 준 base64 값을 그대로 쓴다.
+///     고른 파일이나 폴더를 받는다. 경로는 서버가 준 base64 값을 그대로 쓴다.
 /// </summary>
 internal static class FileRestoreBrowser
 {
     /// <summary>맨 위 경로 — 서버 규칙상 base64 가 아닌 "/" 그대로.</summary>
     private const string Root = "/";
+
+    private const int MaxRetries = 10;
+    private static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(3);
 
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
@@ -24,19 +28,19 @@ internal static class FileRestoreBrowser
         new() { Key = "mtime", HeaderKey = "FileRestore_Modified", Width = 150, Format = TableFormats.EpochMinutes }
     ];
 
-    public static TableAction Create(ProxmoxApiClient api, string node, string storage)
+    /// <param name="place">이 줄의 백업이 있는 노드와 저장소.</param>
+    public static TableAction Create(ProxmoxApiClient api, Func<Row, (string Node, string Storage)> place)
     {
         return new TableAction
         {
             LabelKey = "FileRestore_Action", IconKey = "IconFolder", NeedsSelection = true,
+            AppliesTo = row => Value(row, "format").StartsWith("pbs-", StringComparison.Ordinal), BlockedKey = "FileRestore_PbsOnly",
             Run = (row, owner) =>
             {
+                var (node, storage) = place(row!);
                 var volume = row!["volid"];
-                // PBS 가 아닌 백업(vzdump-… 파일)은 서버가 거절한다 — 먼저 알려 준다
-                if (volume.Contains("/vzdump-", StringComparison.Ordinal))
-                    return Task.FromResult<string?>(Loc.T("FileRestore_PbsOnly"));
-
-                return Task.FromResult(TableWindow.ShowModal(owner, Loc.T("FileRestore_Title", volume),
+                // 저장소 이름까지 적으면 휴대폰에서 정작 언제의 백업인지가 잘린다
+                return Task.FromResult(TableWindow.ShowModal(owner, Loc.T("FileRestore_Title", volume[(volume.IndexOf('/') + 1)..]),
                     Browser(api, node, storage, volume)));
             }
         };
@@ -50,15 +54,16 @@ internal static class FileRestoreBrowser
         var goingUp = false;
         TableTab? tab = null;
 
-        async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> LoadAsync()
+        async Task<IReadOnlyList<Row>> LoadAsync()
         {
             try
             {
-                var rows = await api.Storage.FileRestoreListAsync(node, storage, volume, next ?? current);
+                var rows = await WhenReadyAsync(tab!, () => api.Storage.FileRestoreListAsync(node, storage, volume, next ?? current));
                 if (goingUp) trail.Pop();
                 else if (next is not null) trail.Push(current);
                 current = next ?? current;
-                return rows.Select(r => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(r)
+                if (current != Root) tab!.Say(Loc.T("FileRestore_Location", Display(current)));
+                return rows.Select(r => (Row)new Dictionary<string, string>(r)
                     {
                         ["kind"] = KindLabel(Value(r, "type"))
                     })
@@ -72,7 +77,7 @@ internal static class FileRestoreBrowser
         }
 
         // 두 번 누르면 들어간다 — WPF 는 열고 나서 목록을 다시 읽었으므로 여기서도 다시 읽는다
-        void Open(IReadOnlyDictionary<string, string> row)
+        void Open(Row row)
         {
             if (IsLeaf(row)) return; // 파일은 들어갈 수 없다 — 받기 버튼으로
             next = Value(row, "filepath");
@@ -95,6 +100,7 @@ internal static class FileRestoreBrowser
             new TableAction
             {
                 LabelKey = "FileRestore_Download", IconKey = "IconDownload", NeedsSelection = true,
+                AppliesTo = row => Value(row, "type") is "f" or "h" or "d", BlockedKey = "Rs_NotDownloadable",
                 Run = (row, owner) => DownloadAsync(api, node, storage, volume, row!, owner)
             }
         ], open: (row, _) => Open(row))
@@ -104,34 +110,38 @@ internal static class FileRestoreBrowser
         return tab;
     }
 
-    /// <summary>파일은 그대로, 폴더(또는 디스크·파티션)는 zip 으로 받는다 — 저장할 곳은 사용자가 고른다.</summary>
-    private static async Task<string?> DownloadAsync(ProxmoxApiClient api, string node, string storage,
-        string volume, IReadOnlyDictionary<string, string> row, object? owner)
+    /// <summary>가상 머신 백업은 복원용 가상 머신이 다 뜰 때까지 서버가 503 으로 답한다 — 준비될 때까지 다시 묻는다.</summary>
+    private static async Task<IReadOnlyList<Row>> WhenReadyAsync(TableTab tab, Func<Task<IReadOnlyList<Row>>> read)
     {
-        var isFile = IsLeaf(row);
-        var name = Value(row, "text").Trim('/');
-        if (name.Length == 0) name = "restore";
-        var suggested = StorageFiles.SafeFileName(isFile ? name : name + ".zip");
-        var target = await StorageFiles.PickSaveAsync(owner, suggested, zip: !isFile);
-        if (target is null) return null;
-
-        // 먼저 앱 임시 폴더에 다 받고, 다 받은 뒤에만 고른 곳에 쓴다 — 받다 실패하면 기존 파일은 그대로 남는다
-        using var temp = new TempFolder();
-        var partial = Path.Combine(temp.Folder, suggested);
-        await using (var file = File.Create(partial))
-            await api.Storage.FileRestoreDownloadAsync(node, storage, volume, Value(row, "filepath"), false, file);
-
-        if (target.TryGetLocalPath() is { } localPath) File.Copy(partial, localPath, overwrite: true);
-        else
+        try
         {
-            await using var input = File.OpenRead(partial);
-            await using var output = await target.OpenWriteAsync();
-            await input.CopyToAsync(output);
+            for (var attempt = 1;; attempt++)
+            {
+                try
+                {
+                    return await read();
+                }
+                catch (ProxmoxApiException ex) when (ex.StatusCode == 503 && attempt <= MaxRetries)
+                {
+                    tab.Say(Loc.T("Rs_Preparing", attempt, MaxRetries));
+                    await Task.Delay(RetryEvery);
+                    if (!tab.IsLoaded) throw; // 화면을 떠났다
+                }
+            }
         }
+        finally
+        {
+            tab.Say(null);
+        }
+    }
 
-        var size = new FileInfo(partial).Length;
-        return Loc.T("FileRestore_Saved", target.TryGetLocalPath() ?? target.Name,
-            TableFormats.Bytes(size.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    private static Task<string?> DownloadAsync(ProxmoxApiClient api, string node, string storage, string volume, Row row, object? owner)
+    {
+        var name = Value(row, "text").Trim('/');
+        var canTar = api.Storage.Feature(nameof(StorageApi.FileRestoreDownloadAsync), "tar").IsAvailable;
+        return RestoreDownloadSheet.ShowAsync(owner, new RestoreEntry(name.Length == 0 ? "restore" : name, Value(row, "type") == "d",
+            long.TryParse(Value(row, "size"), out var size) ? size : 0, canTar,
+            (tar, file, progress, ct) => api.Storage.FileRestoreDownloadAsync(node, storage, volume, Value(row, "filepath"), tar, file, progress, ct)));
     }
 
     /// <summary>base64 경로를 사람이 읽는 경로로(읽지 못하면 그대로).</summary>
@@ -148,7 +158,7 @@ internal static class FileRestoreBrowser
         }
     }
 
-    private static bool IsLeaf(IReadOnlyDictionary<string, string> row)
+    private static bool IsLeaf(Row row)
     {
         return Value(row, "leaf") is "1" or "true" || Value(row, "type") == "f";
     }
@@ -163,10 +173,5 @@ internal static class FileRestoreBrowser
             "v" => Loc.T("FileRestore_Volume"),
             _ => type
         };
-    }
-
-    private static string Value(IReadOnlyDictionary<string, string> row, string key)
-    {
-        return row.TryGetValue(key, out var v) ? v : string.Empty;
     }
 }

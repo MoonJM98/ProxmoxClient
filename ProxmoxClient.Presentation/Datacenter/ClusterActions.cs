@@ -101,67 +101,92 @@ internal static class ClusterActions
 
     // ------------------------------------------------------------ 복제
 
-    public static IReadOnlyList<TableAction> Replication(ProxmoxApiClient api)
+    /// <param name="node">이 노드의 게스트만 — 물을 때마다 읽는다. 없으면 모든 노드.</param>
+    /// <param name="guest">이 게스트의 작업만.</param>
+    /// <param name="lacks">필요한데 없는 권한.</param>
+    public static IReadOnlyList<TableAction> Replication(ProxmoxApiClient api, Func<string>? node = null, int? guest = null, string? lacks = null)
     {
         return
         [
             new TableAction
             {
-                LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddReplicationAsync(api, owner)
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacks,
+                Run = (_, owner) => AddReplicationAsync(api, node?.Invoke(), guest, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacks,
                 Run = (row, owner) => EditReplicationAsync(api, row!["id"], owner)
             },
             DeleteAction(row => UiText.T("DcReplication_DeleteConfirm", row["id"]),
-                row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted")
+                row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted") with { Lacks = _ => lacks }
         ];
     }
 
-    private static async Task<string?> AddReplicationAsync(ProxmoxApiClient api, object? owner)
+    private static async Task<string?> AddReplicationAsync(ProxmoxApiClient api, string? node, int? guest, object? owner)
     {
-        var nodes = await NodeChoicesAsync(api, null);
+        var nodes = await api.GetNodesAsync();
+        if (nodes.Count < 2) throw new InvalidOperationException(UiText.T("Rs_ReplicationNeedsTwoNodes"));
+
+        var targets = PlaceChoices.OnlineNodes(nodes, except: node);
+        if (targets.Count == 0) throw new InvalidOperationException(UiText.T("Rs_ReplicationNoOnlineNode"));
+
         var existing = await api.Jobs.ListReplicationAsync();
         // 게스트는 목록에서 — 그 게스트가 있는 노드는 대상이 될 수 없다(웹 UI 도 막는다)
-        var guests = (await api.Cluster.ResourcesAsync("vm"))
-            .Where(r => Value(r, "vmid").Length > 0 && Value(r, "template") is not "1")
+        var guests = guest is not null ? [] : (await api.Cluster.ResourcesAsync("vm"))
+            .Where(r => Value(r, "vmid").Length > 0 && Value(r, "template") is not "1" && (node is null || Value(r, "node") == node))
             .OrderBy(r => int.TryParse(Value(r, "vmid"), out var id) ? id : int.MaxValue)
             .ToList();
         var guestNode = guests.ToDictionary(r => Value(r, "vmid"), r => Value(r, "node"));
-
-        return await SubmitAsync(owner, "DcReplication_AddTitle",
+        IEnumerable<FormField> which = guest is not null ? [] :
         [
             new FormField
             {
                 Key = "guest", LabelKey = "Table_Guest", Kind = FormFieldKind.Choice, Required = true,
                 Choices = guests.Select(r => (Value(r, "vmid"),
                     $"{Value(r, "vmid")} ({Value(r, "name")}) - {Value(r, "node")}")).ToList()
-            },
-            new FormField { Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = nodes,
+            }
+        ];
+
+        return await SubmitAsync(owner, "DcReplication_AddTitle",
+        [
+            ..which,
+            new FormField { Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = targets,
                 Required = true },
-            ScheduleField.Create(api, ScheduleField.ReplicationDefault, required: false),
-            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Trim = true,
-                Hint = UiText.T("DcReplication_RateHint"), Number = new NumberRange(1, Decimals: true) },
-            new FormField { Key = "comment", LabelKey = "Table_Comment" },
-            new FormField { Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool, Initial = "1" }
+            ..ReplicationFields(api, new Dictionary<string, string>())
         ], values =>
         {
             var form = NonEmpty(values);
             form.Remove("guest");
             form.Remove("enabled");
-            form["id"] = NextReplicationId(existing, values["guest"]);
+            form["id"] = NextReplicationId(existing, guest?.ToString(CultureInfo.InvariantCulture) ?? values["guest"]);
             form["type"] = "local";
             if (values["enabled"] != "1") form["disable"] = "1";
             return api.Jobs.CreateReplicationAsync(form);
         }, "DcReplication_Added", validate: values =>
         {
-            if (values["guest"].Length == 0) return UiText.T("DcReplication_PickGuest");
+            if (guest is null && values["guest"].Length == 0) return UiText.T("DcReplication_PickGuest");
             if (values["target"].Length == 0) return UiText.T("DcReplication_PickTarget");
-            if (guestNode.TryGetValue(values["guest"], out var source) && source == values["target"])
+            if (guest is null && guestNode.TryGetValue(values["guest"], out var source) && source == values["target"])
                 return UiText.T("DcReplication_SameNode", source);
             return RateProblem(values["rate"]);
         });
+    }
+
+    private static IReadOnlyList<FormField> ReplicationFields(ProxmoxApiClient api, IReadOnlyDictionary<string, string> job)
+    {
+        return
+        [
+            ScheduleField.Create(api, ScheduleField.OfReplication(job), required: false),
+            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Trim = true, Initial = Value(job, "rate"),
+                Hint = UiText.T("DcReplication_RateHint"), Number = new NumberRange(1, Decimals: true) },
+            new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(job, "comment") },
+            new FormField
+            {
+                Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
+                Initial = Value(job, "disable") is "1" ? "0" : "1"
+            }
+        ];
     }
 
     /// <summary>속도 제한(MB/s) — 비우면 제한 없음, 있으면 1 이상의 숫자.</summary>
@@ -189,31 +214,12 @@ internal static class ClusterActions
     private static async Task<string?> EditReplicationAsync(ProxmoxApiClient api, string id, object? owner)
     {
         var job = await api.Jobs.GetReplicationAsync(id); // 목록에는 digest 가 없다
-        return await SubmitAsync(owner, UiText.T("DcReplication_EditTitle", id),
-        [
-            ScheduleField.Create(api, ScheduleField.OfReplication(job), required: false),
-            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Initial = Value(job, "rate"),
-                Number = new NumberRange(1, Decimals: true) },
-            new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(job, "comment") },
-            new FormField
-            {
-                Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
-                Initial = Value(job, "disable") is "1" ? "0" : "1"
-            }
-        ], values =>
+        return await SubmitAsync(owner, UiText.T("DcReplication_EditTitle", id), ReplicationFields(api, job), values =>
         {
             var edited = values.Where(kv => kv.Key != "enabled")
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
             edited["disable"] = values["enabled"] == "1" ? "0" : "1";
             return api.Jobs.UpdateReplicationAsync(id, UpdateForm(edited), DigestGuard.Of(job));
         }, "DcReplication_Updated", titleIsKey: false, validate: values => RateProblem(values["rate"]));
-    }
-
-    /// <summary>노드 선택지. allLabelKey 가 있으면 맨 앞에 '모든 노드'(빈 값)를 둔다.</summary>
-    private static async Task<List<(string, string)>> NodeChoicesAsync(ProxmoxApiClient api, string? allLabelKey)
-    {
-        var nodes = (await api.GetNodesAsync()).Select(n => (n.Node, n.Node)).OrderBy(n => n.Item1).ToList();
-        if (allLabelKey is not null) nodes.Insert(0, (string.Empty, allLabelKey));
-        return nodes;
     }
 }

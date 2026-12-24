@@ -65,7 +65,7 @@ internal sealed class AvaloniaAppParts : IAppParts
 
     public TableAction FileRestore(ProxmoxApiClient api, string node, string storage)
     {
-        return Storage.FileRestoreBrowser.Create(api, node, storage);
+        return Storage.FileRestoreBrowser.Create(api, _ => (node, storage));
     }
 
     public Task<string?> UploadAsync(ProxmoxApiClient api, string node, string storage, string content,

@@ -11,6 +11,7 @@ using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest.Tabs;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace UiSnapshot.Checks;
 
@@ -36,7 +37,8 @@ public static class DisplayAudit
                 // 글이 왼쪽에서 시작하는 단추는 목록의 줄이다 — 줄 어디를 눌러도 되게 넓다
                 case Button { HorizontalContentAlignment: HorizontalAlignment.Center } button when width > WideButton:
                     var isMain = button.Classes.Contains("wide") && width <= 400; // 휴대폰의 주 단추
-                    if (!isMain && width > ContentWidth(button) * 3) yield return $"단추 '{Screen.LabelOf(button)}' {width:0}px (글 {ContentWidth(button):0}px)";
+                    var isLastRow = button.FindAncestorOfType<RowDetailSheet>() is not null; // 작업 시트의 [닫기]는 위의 작업 줄과 폭을 맞춘다
+                    if (!isMain && !isLastRow && width > ContentWidth(button) * 3) yield return $"단추 '{Screen.LabelOf(button)}' {width:0}px (글 {ContentWidth(button):0}px)";
                     break;
                 // 모니터의 명령 줄은 터미널처럼 출력과 같은 폭이다
                 case ComboBox or NumericUpDown or TextBox { AcceptsReturn: false } when width > WideInput && control.TemplatedParent is null &&

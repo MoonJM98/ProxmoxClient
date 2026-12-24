@@ -14,15 +14,15 @@ internal static class UserPermissions
         new() { Key = "reach", HeaderKey = "Sec_PermReach", Width = 0 }
     ];
 
-    /// <param name="user">토큰이면 그 주인.</param>
-    public static TableAction Action(ProxmoxApiClient api, string idKey, string? user = null)
+    /// <param name="idOf">줄의 사용자(user@realm)나 토큰(user@realm!name).</param>
+    public static TableAction Action(ProxmoxApiClient api, Func<IReadOnlyDictionary<string, string>, string> idOf)
     {
         return new TableAction
         {
             LabelKey = "DcUsers_Permissions", IconKey = "IconLockOpen", NeedsSelection = true,
             Run = (row, owner) =>
             {
-                var id = user is null ? row![idKey] : $"{user}!{row![idKey]}";
+                var id = idOf(row!);
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcUsers_PermissionsTitle", id),
                     AppParts.Current.Permissions(api, id)));
             }

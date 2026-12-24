@@ -12,10 +12,15 @@ namespace ProxmoxClient.Presentation.Datacenter;
 /// </summary>
 internal static class AccountActions
 {
-    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api)
+    private static string? Token(ProxmoxApiClient api) => api.Profile.AuthMode == AuthMode.ApiToken ? api.Profile.ApiTokenId : null;
+
+    /// <summary>로그인한 사용자 — API 토큰으로 접속했으면 그 주인.</summary>
+    internal static string User(ProxmoxApiClient api) => Token(api)?.Split('!')[0] ?? api.AuthenticatedUser ?? api.Profile.UserName;
+
+    /// <param name="canEditUsers">User.Modify 가 있는지.</param>
+    public static IReadOnlyList<TableAction> Create(ProxmoxApiClient api, bool canEditUsers)
     {
-        var token = api.Profile.AuthMode == AuthMode.ApiToken ? api.Profile.ApiTokenId : null;
-        var user = token?.Split('!')[0] ?? api.AuthenticatedUser ?? api.Profile.UserName;
+        var (token, user) = (Token(api), User(api));
         var actions = new List<TableAction>();
         if (token is null && UserActions.CanChangePassword(user))
             actions.Add(new TableAction
@@ -29,8 +34,8 @@ internal static class AccountActions
                 LabelKey = "DcTab_Tfa", IconKey = "IconShield", Requires = api.Tfa.Feature(nameof(TfaApi.ListAsync)),
                 Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("Mb_MyTfaTitle", user), Tfa(api, user)))
             });
-        actions.Add(For(TokenActions.Open(api), user));
-        actions.Add(For(UserPermissions.Action(api, "userid"), token ?? user));
+        actions.Add(For(TokenActions.Open(api, canEditUsers), user));
+        actions.Add(For(UserPermissions.Action(api, row => row["userid"]), token ?? user));
         return actions.Where(action => action.Requires is not { IsAvailable: false }).ToList();
     }
 

@@ -47,7 +47,7 @@
                                      IsChecked="{Binding IsProxyHttp}" />
                         <RadioButton GroupName="ProxyMode" Content="HTTPS" Margin="0,4,14,4"
                                      IsChecked="{Binding IsProxyHttps}" />
-                        <RadioButton GroupName="ProxyMode" Content="SOCKS5" Margin="0,4,14,4"
+                        <RadioButton GroupName="ProxyMode" Content="SOCKS5" Margin="0,4"
                                      IsChecked="{Binding IsProxySocks5}" />
                     </WrapPanel>
                 </c:FormRow>

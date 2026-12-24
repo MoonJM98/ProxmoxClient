@@ -58,10 +58,17 @@ internal static partial class StorageActions
 
         var type = StorageType.All.First(t => t.Type == picked["type"]);
         var nodes = await NodeChoicesAsync(api);
-        return await SubmitAsync(owner, UiText.T("DcStorage_AddTitle", UiText.T(type.LabelKey)),
-            Fields(type, null, nodes, api, await StorageScans.NodeFieldAsync(api, type)), values => api.Storage.CreateAsync(CreateForm(type, values)),
+        var (storage, key) = (string.Empty, string.Empty);
+        var done = await SubmitAsync(owner, UiText.T("DcStorage_AddTitle", UiText.T(type.LabelKey)),
+            Fields(type, null, nodes, api, await StorageScans.NodeFieldAsync(api, type)), async values =>
+            {
+                storage = values["storage"];
+                return key = await api.Storage.CreateAsync(CreateForm(type, values));
+            },
             "DcStorage_Added", titleIsKey: false, validate: values => Validate(type, values, isCreate: true),
             target: api.Storage.Feature(nameof(StorageApi.CreateAsync)));
+        if (key.Length > 0) await AppUi.ShowEncryptionKeyAsync(owner, api.Profile.Host, storage, key);
+        return done;
     }
 
     private static async Task<string?> EditAsync(ProxmoxApiClient api, string storage, object? owner)
@@ -72,10 +79,13 @@ internal static partial class StorageActions
             return UiText.T("DcStorage_UnsupportedType", typeName);
 
         var fields = Fields(type, config, await NodeChoicesAsync(api));
-        return await SubmitAsync(owner, UiText.T("DcStorage_EditTitle", storage), fields,
-            values => api.Storage.UpdateAsync(storage, WithDigest(EditForm(type, config, fields, values), config)),
+        var key = string.Empty;
+        var done = await SubmitAsync(owner, UiText.T("DcStorage_EditTitle", storage), fields,
+            async values => key = await api.Storage.UpdateAsync(storage, WithDigest(EditForm(type, config, fields, values), config)),
             "DcStorage_Updated", titleIsKey: false, validate: values => Validate(type, values, isCreate: false),
             target: api.Storage.Feature(nameof(StorageApi.UpdateAsync)));
+        if (key.Length > 0) await AppUi.ShowEncryptionKeyAsync(owner, api.Profile.Host, storage, key);
+        return done;
     }
 
     /// <summary>
@@ -155,6 +165,7 @@ internal static partial class StorageActions
         if (type.HasRetention)
             fields.AddRange(RetentionFields(isCreate ? "keep-all=1" : V("prune-backups"),
                 V("max-protected-backups")));
+        if (type.Type == "pbs") fields.AddRange(PbsEncryption.Fields(config));
         return fields;
 
         // 설정에 모니터 주소가 없으면 이 클러스터의 Ceph 다 — 주소와 키는 서버가 안다

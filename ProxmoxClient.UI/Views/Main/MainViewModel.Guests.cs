@@ -97,8 +97,8 @@ public sealed partial class MainViewModel
 
     public bool ShowConsolePlainButton => CanOpenConsole && !IsSelectedVm;
 
-    /// <summary>스냅숏 버튼·메뉴 — 템플릿은 스냅숏을 만들 수 없다(WPF CanOpenSnapshots).</summary>
-    public bool CanOpenSnapshots => Session.Permissions.CanSnapshot && SelectedGuest is { IsTemplate: false };
+    /// <summary>스냅숏 버튼·메뉴 — 템플릿은 스냅숏을 만들 수 없다.</summary>
+    public bool CanOpenSnapshots => Session.Permissions.CanViewSnapshots && SelectedGuest is { IsTemplate: false };
 
     public bool ShowStart => AllowsPower(GuestPowerAction.Start, SelectedGuest);
 
@@ -220,7 +220,7 @@ public sealed partial class MainViewModel
         NoSnapshotReason = null;
         if (!CanOpenSnapshots || SelectedGuest is not { } guest) return;
 
-        var reason = await SnapshotForm.WhyNotAsync(Session.Api, guest);
+        var reason = await SnapshotForm.WhyNotAsync(Session, guest);
         if (ReferenceEquals(SelectedGuest, guest)) NoSnapshotReason = reason;
     }
 

@@ -114,7 +114,7 @@ public sealed class GraphLine : Control
                 var t = Text(labels[index]);
                 var px = Math.Max(_plot.Left, Math.Min(PointX(index, labels.Count) - t.Width / 2, _plot.Right - t.Width));
                 var box = new Rect(px, _plot.Bottom + 4, t.Width, t.Height);
-                if (drawn.Any(other => other.Inflate(4).Intersects(box))) continue;
+                if (drawn.Any(other => other.Inflate(12).Intersects(box))) continue;
 
                 dc.DrawText(t, box.Position);
                 drawn.Add(box);

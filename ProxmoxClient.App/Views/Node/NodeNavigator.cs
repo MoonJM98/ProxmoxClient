@@ -107,7 +107,7 @@ public static class NodeNavigator
                 () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify))));
         tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => NodeSdnTab.Create(api, node),
             api.Sdn.Feature(nameof(Core.Api.Domains.SdnApi.ZoneBridgesAsync)));
-        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, () => node));
+        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, permissions, () => node));
         tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TasksTab(
             async () => await api.GetNodeTasksAsync(node),
             "NodeTasks_Hint", "NodeTasks_Empty", api));

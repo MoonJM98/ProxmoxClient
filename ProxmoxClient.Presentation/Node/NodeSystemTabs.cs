@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
@@ -52,8 +53,9 @@ internal static class NodeSystemTabs
         },
         new() { Key = "next_sync", HeaderKey = "Table_NextRun", Width = 120, Format = TableFormats.NextRun },
         new() { Key = "duration", HeaderKey = "NodeReplication_Duration", Width = 80 },
-        new() { Key = "fail_count", HeaderKey = "NodeReplication_Failures", Width = 60 },
-        new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 0, Mobile = MobileColumn.Summary }
+        new() { Key = "fail_count", HeaderKey = "NodeReplication_Failures", Width = 60, HideWhenEmpty = true },
+        new() { Key = "error", HeaderKey = "NodeReplication_Error", Width = 160, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly (string Key, string LabelKey)[] DnsFields =
@@ -189,17 +191,17 @@ internal static class NodeSystemTabs
         }, KeyValueColumns, "NodeSubscription_Hint", actions);
     }
 
-    /// <summary>
-    ///     복제 상태 표. guest 를 주면 그 게스트의 작업만 보이고, 작업 추가·삭제 버튼도 붙는다(게스트 창의 복제 탭).
-    /// </summary>
+    /// <summary>복제 상태 표 — guest 를 주면 그 게스트의 작업만.</summary>
     /// <param name="node">물을 때마다 읽는다 — 화면을 연 채 게스트를 다른 노드로 옮길 수 있다.</param>
-    public static TableSpec Replication(ProxmoxApiClient api, Func<string> node, int? guest = null, bool canEdit = false)
+    public static TableSpec Replication(ProxmoxApiClient api, PermissionsInfo permissions, Func<string> node, int? guest = null)
     {
-        var actions = new List<TableAction>
-        {
+        var lacks = permissions.Missing(api.Jobs.ReplicationPrivilege);
+        List<TableAction> actions =
+        [
+            ..ClusterActions.Replication(api, node, guest, lacks),
             new()
             {
-                LabelKey = "NodeReplication_RunNow", IconKey = "IconPlay", NeedsSelection = true,
+                LabelKey = "NodeReplication_RunNow", IconKey = "IconPlay", NeedsSelection = true, Lacks = _ => lacks,
                 AppliesTo = row => Value(row, "disable") != "1", BlockedKey = "Nh_ReplicationOff",
                 Run = async (row, _) =>
                 {
@@ -209,7 +211,7 @@ internal static class NodeSystemTabs
             },
             new()
             {
-                LabelKey = "NodeReplication_Log", IconKey = "IconList", NeedsSelection = true, IsDefault = true,
+                LabelKey = "NodeReplication_Log", IconKey = "IconList", NeedsSelection = true,
                 Run = async (row, owner) =>
                 {
                     var lines = await api.Nodes.ReplicationLogAsync(node(), row!["id"]);
@@ -217,22 +219,12 @@ internal static class NodeSystemTabs
                         string.Join(Environment.NewLine, lines.Select(l => Value(l, "t"))));
                 }
             }
-        };
-
-        if (guest is { } id && canEdit)
-        {
-            actions.Insert(0, new TableAction
-            {
-                LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, owner) => AddGuestReplicationAsync(api, node(), id, owner)
-            });
-            actions.Add(DeleteAction(row => UiText.T("DcReplication_DeleteConfirm", row["id"]),
-                row => api.Jobs.DeleteReplicationAsync(row["id"]), "DcReplication_Deleted"));
-        }
+        ];
 
         return new TableSpec(
             async () => (await api.Nodes.ReplicationAsync(node(), guest)).Select(WithReplicationState).ToList(),
-            ReplicationColumns, "NodeReplication_Hint", actions) { IsLive = true };
+            guest is null ? ReplicationColumns : ReplicationColumns.Where(column => column.Key != "guest").ToList(),
+            "NodeReplication_Hint", actions) { IsLive = true };
     }
 
     /// <summary>
@@ -248,36 +240,8 @@ internal static class NodeSystemTabs
                 : off ? "disabled"
                 : Value(job, "error").Length > 0 ? "failed" : "ok",
             ["schedule"] = ScheduleField.OfReplication(job),
+            ["fail_count"] = Value(job, "fail_count") is "0" ? "" : Value(job, "fail_count"),
             ["next_sync"] = off ? UiText.T("Mb_NextRunOff") : Value(job, "next_sync")
         };
-    }
-
-    private static async Task<string?> AddGuestReplicationAsync(ProxmoxApiClient api, string node, int guest,
-        object? owner)
-    {
-        var targets = (await api.GetNodesAsync())
-            .Where(n => n.Node != node)
-            .Select(n => (n.Node, n.Node))
-            .ToList();
-        var existing = await api.Jobs.ListReplicationAsync();
-        var vmid = guest.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        return await SubmitAsync(owner, "DcReplication_AddTitle",
-        [
-            new FormField
-            {
-                Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = targets,
-                Required = true
-            },
-            ScheduleField.Create(api, ScheduleField.ReplicationDefault, required: false),
-            new FormField { Key = "rate", LabelKey = "DcReplication_Rate", Number = new NumberRange(1, Decimals: true) },
-            new FormField { Key = "comment", LabelKey = "Table_Comment" }
-        ], values =>
-        {
-            var form = NonEmpty(values);
-            form["id"] = ClusterActions.NextReplicationId(existing, vmid);
-            form["type"] = "local";
-            return api.Jobs.CreateReplicationAsync(form);
-        }, "DcReplication_Added");
     }
 }

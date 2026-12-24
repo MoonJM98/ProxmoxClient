@@ -83,6 +83,10 @@ public sealed class JobsApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ 복제
 
+    /// <summary>복제 작업을 만들고 고치는 데 필요한 권한 — 9.0 전에는 따로 없었다.</summary>
+    public string ReplicationPrivilege =>
+        Api.ServerVersion is { } v && v < PveApiVersion.Parse("9.0") ? "Datastore.Allocate" : "VM.Replicate";
+
     [PveApi("GET", "/cluster/replication")]
     public Task<IReadOnlyList<Row>> ListReplicationAsync(CancellationToken ct = default)
     {

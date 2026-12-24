@@ -35,16 +35,20 @@ internal static partial class FirewallRules
         new() { Key = "log", HeaderKey = "FwRule_Log", Width = 60, HideWhenEmpty = true, Format = level => level == "nolog" ? string.Empty : level }
     ];
 
-    public static TableSpec Create(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true)
+    /// <param name="canEdit">false 면 작업을 두지 않는다.</param>
+    /// <param name="lacking">바꾸는 데 모자란 권한 — 있으면 작업을 까닭과 함께 끈다.</param>
+    public static TableSpec Create(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true, string? lacking = null)
     {
+        var editable = canEdit && lacking is null;
         IReadOnlyList<IReadOnlyDictionary<string, string>> rules = [];
         IReadOnlyList<TableAction> switches = [Switch(api, scope, true), Switch(api, scope, false)];
         return new TableSpec(async () => rules = (await api.Firewall.ListRulesAsync(scope)).OrderBy(Pos).ToList(),
-            canEdit ? Columns.Select(c => c.Key == "enable" ? c with { Press = switches } : c).ToList() : Columns,
-            canEdit ? "FwRule_Hint" : "Sec_FwRulesHint", canEdit ? Actions(api, scope, switches, () => rules) : null)
+            editable ? Columns.Select(c => c.Key == "enable" ? c with { Press = switches } : c).ToList() : Columns,
+            editable ? "FwRule_Hint" : "Sec_FwRulesHint",
+            canEdit ? Actions(api, scope, switches, () => rules).Needing(lacking) : null)
         {
             Banner = () => Task.FromResult(Problems(rules)),
-            Reorder = canEdit ? (_, next) => MoveBefore(api, scope, next, rules.Count) : null
+            Reorder = editable ? (_, next) => MoveBefore(api, scope, next, rules.Count) : null
         };
     }
 

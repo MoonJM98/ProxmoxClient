@@ -69,7 +69,7 @@
                             IsVisible="{Binding CanOpenSnapshots}" />
 
                     <SplitButton x:Name="SettingsSplit" Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware"
-                                 IsVisible="{Binding Session.Permissions.CanConfigure}">
+                                 IsVisible="{Binding Session.Permissions.CanViewConfig}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Data="{StaticResource IconSettings}" VerticalAlignment="Center" />
                             <TextBlock Text="{l:Tr MainWindow_04}" VerticalAlignment="Center" />

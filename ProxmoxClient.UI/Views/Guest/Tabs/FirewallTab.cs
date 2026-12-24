@@ -30,12 +30,13 @@ public sealed class FirewallTab : UserControl
 
     /// <param name="canEdit">편집 권한 — 없으면 규칙 목록만 보이고 사용 여부도 바꿀 수 없다.</param>
     /// <param name="guest">게스트 방화벽이면 그 게스트 — 네트워크 장치마다 방화벽이 켜져 있는지 함께 본다.</param>
-    public FirewallTab(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true, PveResource? guest = null)
+    /// <param name="lacking">바꾸는 데 모자란 권한 — 있으면 단추를 숨기지 않고 까닭과 함께 끈다.</param>
+    public FirewallTab(ProxmoxApiClient api, FirewallScope scope, bool canEdit = true, PveResource? guest = null, string? lacking = null)
     {
         _api = api;
         _scope = scope;
         _guest = guest;
-        _canEdit = canEdit;
+        _canEdit = canEdit && lacking is null;
 
         _apply = ActionBar.IconButton(L.T("FirewallWindow_02"), "IconCheck", this);
         _apply.Margin = new Thickness(8, 0, 0, 0);
@@ -45,12 +46,14 @@ public sealed class FirewallTab : UserControl
         _optionsRow.Children.Add(_apply);
         _optionsRow.Children.Add(_toggle);
         _optionsRow.IsVisible = scope.HasOptions;
+        _toggle.DisableWithout(lacking);
+        _apply.DisableWithout(lacking);
         UpdateState();
 
         DockPanel.SetDock(_notice, Dock.Top);
         DockPanel.SetDock(_optionsRow, Dock.Top);
         DockPanel.SetDock(_status, Dock.Bottom);
-        var rules = new ContentControl { Content = ViewSpecs.Build(FirewallRules.Create(api, scope, canEdit)).Embedded() }; // 이 화면이 이미 여백을 둔다
+        var rules = new ContentControl { Content = ViewSpecs.Build(FirewallRules.Create(api, scope, canEdit, lacking)).Embedded() }; // 이 화면이 이미 여백을 둔다
         Content = new DockPanel
         {
             Margin = new Thickness(16),

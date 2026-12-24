@@ -219,10 +219,10 @@ public partial class TableTab : UserControl
     /// <summary>고른 행에 할 수 있는 작업인지.</summary>
     private bool CanRun(TableAction action)
     {
-        if (action.Enabled?.Invoke() == false) return false;
+        var row = TableGrid.SelectedItem as TableRow;
+        if (action.Enabled?.Invoke() == false || action.Lacks?.Invoke(row?.Source) is not null) return false;
 
-        return !action.NeedsSelection ||
-               (TableGrid.SelectedItem is TableRow row && action.AppliesTo?.Invoke(row.Source) != false);
+        return !action.NeedsSelection || (row is not null && action.AppliesTo?.Invoke(row.Source) != false);
     }
 
     /// <summary>목록을 다시 읽는다 — 실패하면 상태줄에 오류를 두고 false.</summary>

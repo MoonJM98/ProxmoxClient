@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -10,19 +11,53 @@ using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>사용자별 API 토큰. 비밀 값은 만들거나 다시 발급할 때 한 번만 받는다.</summary>
+/// <summary>API 토큰 — 사용자별 창과 모든 사용자의 표가 같은 작업을 쓴다. 비밀 값은 만들거나 다시 발급할 때 한 번만 받는다.</summary>
 internal static class TokenActions
 {
+    /// <summary>곧 만료된다고 알릴 남은 날.</summary>
+    private const int SoonDays = 30;
+
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "tokenid", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "privsep", HeaderKey = "DcTokens_PrivSep", Width = 90, Format = TableFormats.Flag },
-        new() { Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "userid", HeaderKey = "Mb_AclUser", Width = 150, Mobile = MobileColumn.Detail },
+        new() { Key = "tokenid", HeaderKey = "Rs_Token", Width = 140, Mobile = MobileColumn.Title, MobileText = Id },
+        new()
+        {
+            Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes,
+            Blank = _ => UiText.T("Rs_NeverExpires"), Mobile = MobileColumn.Summary,
+            MobileText = row => ExpireDate.Time(Value(row, "expire")) is null ? UiText.T("Rs_NeverExpires")
+                : $"{UiText.T("Table_Expires")} {TableFormats.EpochMinutes(row["expire"])}"
+        },
+        new() { Key = "_state", HeaderKey = "Table_State", Width = 100, HideWhenEmpty = true, Mobile = MobileColumn.Status },
+        new() { Key = "privsep", HeaderKey = "DcTokens_PrivSep", Width = 90, Format = TableFormats.Flag, Mobile = MobileColumn.Detail },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
+    /// <summary>데이터센터의 'API 토큰' — 볼 수 있는 모든 사용자의 토큰을 만료가 빠른 것부터.</summary>
+    /// <param name="canEdit">User.Modify — 없으면 자기 토큰만 고친다.</param>
+    public static TableSpec All(ProxmoxApiClient api, bool canEdit)
+    {
+        return new TableSpec(async () => Rows(await api.Users.ListAllTokensAsync(), DateTime.Now), Columns, "Rs_TokensHint", Actions(api, canEdit));
+    }
+
+    /// <summary>만료가 빠른 것부터, 만료가 없는 것은 뒤에 — 만료됐거나 곧 만료될 것은 상태로 알린다.</summary>
+    internal static IReadOnlyList<Row> Rows(IReadOnlyList<Row> tokens, DateTime now)
+    {
+        return tokens
+            .OrderBy(t => ExpireDate.Time(Value(t, "expire")) ?? DateTime.MaxValue)
+            .ThenBy(Id, StringComparer.OrdinalIgnoreCase)
+            .Select(Row (t) => new Dictionary<string, string>(t)
+            {
+                ["_state"] = ExpireDate.Time(Value(t, "expire")) is not { } end || end > now.AddDays(SoonDays) ? "" : end <= now ? "expired" : "expiring"
+            })
+            .ToList();
+    }
+
+    private static string Id(Row token) => $"{token["userid"]}!{token["tokenid"]}";
+
     /// <summary>사용자 탭의 'API 토큰' 버튼 — 고른 사용자의 토큰을 따로 띄운 창에서 관리한다.</summary>
-    public static TableAction Open(ProxmoxApiClient api)
+    /// <param name="canEdit">User.Modify — 자기 토큰은 없어도 고친다.</param>
+    public static TableAction Open(ProxmoxApiClient api, bool canEdit)
     {
         return new TableAction
         {
@@ -31,41 +66,58 @@ internal static class TokenActions
             {
                 var user = row!["userid"];
                 return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcTokens_Title", user),
-                    new TableSpec(() => api.Users.ListTokensAsync(user), Columns, "DcTokens_Hint", Actions(api, user))));
+                    new TableSpec(async () => Rows((await api.Users.ListTokensAsync(user))
+                            .Select(Row (token) => new Dictionary<string, string>(token) { ["userid"] = user }).ToList(), DateTime.Now),
+                        Columns.Where(column => column.Key != "userid").ToList(), "DcTokens_Hint", Actions(api, canEdit, user))));
             }
         };
     }
 
-    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string user)
+    /// <param name="user">이 사용자의 토큰만 다루는 창. 없으면 줄의 사용자이고, 추가할 때 고른다.</param>
+    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, bool canEdit, string? user = null)
     {
+        var me = AccountActions.User(api);
+        var own = api.Profile.AuthMode != AuthMode.ApiToken; // 토큰으로 접속하면 서버가 그 주인으로 치지 않는다
+        string? Needs(string owner) => canEdit || own && owner == me ? null : "User.Modify";
+        string? Lacks(Row? row) => row is null ? null : Needs(row["userid"]);
+
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, user, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => EditAsync(api, user, row!, owner)
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => Needs(user ?? me),
+                Run = (_, owner) => AddAsync(api, user ?? (canEdit ? null : me), owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = Lacks,
+                Run = (row, owner) => EditAsync(api, row!, owner)
             },
             // 같은 토큰 ID·권한을 둔 채 비밀 값만 바꾼다(PVE 9.1+ — 낮은 서버엔 버튼이 없다)
             new TableAction
             {
-                LabelKey = "DcTokens_Regenerate", IconKey = "IconRefresh", NeedsSelection = true,
+                LabelKey = "DcTokens_Regenerate", IconKey = "IconRefresh", NeedsSelection = true, Lacks = Lacks,
                 Requires = api.Users.Feature(nameof(UsersApi.RegenerateTokenAsync), "regenerate"),
-                Confirm = row => UiText.T("DcTokens_RegenerateConfirm", row!["tokenid"]),
-                Run = async (row, owner) => await ShowSecretAsync(owner, $"{user}!{row!["tokenid"]}",
-                    await api.Users.RegenerateTokenAsync(user, row["tokenid"], new Dictionary<string, string>()))
+                Confirm = row => UiText.T("DcTokens_RegenerateConfirm", Id(row!)),
+                Run = async (row, owner) => await ShowSecretAsync(owner, Id(row!),
+                    await api.Users.RegenerateTokenAsync(row!["userid"], row["tokenid"], new Dictionary<string, string>()))
             },
-            UserPermissions.Action(api, "tokenid", user),
-            DeleteAction(row => UiText.T("DcTokens_DeleteConfirm", row["tokenid"]),
-                row => api.Users.DeleteTokenAsync(user, row["tokenid"]), "DcTokens_Deleted")
+            UserPermissions.Action(api, Id),
+            DeleteAction(row => UiText.T("DcTokens_DeleteConfirm", Id(row)),
+                row => api.Users.DeleteTokenAsync(row["userid"], row["tokenid"]), "DcTokens_Deleted") with { Lacks = Lacks }
         ];
     }
 
-    private static async Task<string?> AddAsync(ProxmoxApiClient api, string user, object? owner)
+    /// <param name="user">없으면 창에서 고른다.</param>
+    private static async Task<string?> AddAsync(ProxmoxApiClient api, string? user, object? owner)
     {
         var policy = await PolicyAsync(api);
         var now = DateTime.Now;
-        List<FormField> fields = [new() { Key = "tokenid", LabelKey = "Table_Name", Required = true }];
+        List<FormField> fields = [];
+        if (user is null)
+            fields.Add(new FormField { Key = "userid", LabelKey = "Mb_AclUser", Kind = FormFieldKind.Choice, Initial = AccountActions.User(api),
+                Choices = (await api.Users.ListAsync()).Select(u => (u["userid"], u["userid"])).Order().ToList() });
+        fields.Add(new FormField { Key = "tokenid", LabelKey = "Table_Name", Required = true });
         fields.Add(policy.RequiresPrivsep
             ? FixedPrivsep()
             : new FormField { Key = "privsep", LabelKey = "DcTokens_PrivSep", Kind = FormFieldKind.Bool, Initial = "1" });
@@ -76,12 +128,13 @@ internal static class TokenActions
         fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment" });
 
         Row? created = null;
-        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_AddTitle", user), fields, async values =>
+        var title = user is null ? UiText.T("Rs_TokenAddTitle") : UiText.T("DcTokens_AddTitle", user);
+        var sent = await AppUi.SubmitFormAsync(owner, title, fields, async values =>
         {
             var form = new Dictionary<string, string> { ["privsep"] = values.GetValueOrDefault("privsep", "1") };
             if (values["comment"].Length > 0) form["comment"] = values["comment"];
             if (NewExpire(policy, values, "") is { } expire) form["expire"] = expire;
-            created = await api.Users.CreateTokenAsync(user, values["tokenid"], form);
+            created = await api.Users.CreateTokenAsync(user ?? values["userid"], values["tokenid"], form);
         }, values => ExpireProblem(policy, values, "", DateTime.Now));
         if (sent is null || created is null) return null;
 
@@ -89,10 +142,10 @@ internal static class TokenActions
         return UiText.T("DcTokens_Added");
     }
 
-    private static async Task<string?> EditAsync(ProxmoxApiClient api, string user, Row row, object? owner)
+    private static async Task<string?> EditAsync(ProxmoxApiClient api, Row row, object? owner)
     {
         var policy = await PolicyAsync(api);
-        var (id, epoch, privsep) = (row["tokenid"], Value(row, "expire"), Value(row, "privsep") is "0" ? "0" : "1");
+        var (user, id, epoch, privsep) = (row["userid"], row["tokenid"], Value(row, "expire"), Value(row, "privsep") is "0" ? "0" : "1");
         var (end, now) = (ExpireDate.Time(epoch), DateTime.Now);
 
         List<FormField> fields =
@@ -111,7 +164,7 @@ internal static class TokenActions
         fields.Add(new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value(row, "comment") });
 
         var secret = string.Empty;
-        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_EditTitle", id), fields, async values =>
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("DcTokens_EditTitle", Id(row)), fields, async values =>
         {
             var changed = fields.Where(f => f.Key is "privsep" or "comment" && values[f.Key] != f.Initial)
                 .ToDictionary(f => f.Key, f => values[f.Key]);
@@ -121,7 +174,7 @@ internal static class TokenActions
             else if (form.Count > 0) await api.Users.UpdateTokenAsync(user, id, form);
         }, values => ExpireProblem(policy, values, epoch, DateTime.Now));
         if (sent is null) return null;
-        return secret.Length > 0 ? await ShowSecretAsync(owner, $"{user}!{id}", secret) : UiText.T("DcTokens_Updated");
+        return secret.Length > 0 ? await ShowSecretAsync(owner, Id(row), secret) : UiText.T("DcTokens_Updated");
     }
 
     private static async Task<string> ShowSecretAsync(object? owner, string tokenId, string secret)

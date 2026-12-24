@@ -6,6 +6,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -26,12 +27,18 @@ public partial class OptionsTab : UserControl
     private readonly ApiFeature? _target;
     private readonly TableTab _table;
     private readonly TextBlock _lockText = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
-    private readonly Button _lockFix = new() { Classes = { "AccentButton" }, HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
+    private readonly Button _lockFix = new() { Classes = { "AccentButton" }, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _lockPanel;
     private readonly Dictionary<string, Func<Task<IReadOnlyList<(string Value, string Label)>>>> _choices = [];
     private GuestPendingConfig _config = GuestPendingConfig.Empty;
     private Dictionary<string, OptionRow> _rows = [];
     private Func<IReadOnlyDictionary<string, string>, string?>? _lockedReason;
+
+    /// <summary>그 항목(설정 키)을 바꾸는 데 모자란 권한의 이름, 있으면 null — 게스트 설정은 항목마다 필요한 권한이 다르다.</summary>
+    public Func<string, string?>? Lacks { get; init; }
+
+    /// <summary>대기 중인 변경을 되돌리는 데 모자란 권한.</summary>
+    public Func<string, string?>? LacksRevert { get; init; }
 
     /// <param name="options">보여 줄 설정 항목(호출자가 미리 걸러서 넘긴다).</param>
     /// <param name="load">현재 값·대기 중 변경을 읽어 오는 함수.</param>
@@ -91,14 +98,14 @@ public partial class OptionsTab : UserControl
     ///     읽어 온 설정으로는 쓸 수 없는 화면이면 목록 대신 까닭을 보인다 — 예: Cloud-Init 드라이브가 없는 VM.
     /// </summary>
     /// <param name="reason">쓸 수 없는 까닭, 쓸 수 있으면 null.</param>
-    /// <param name="fix">그 까닭을 없애는 작업. 할 수 없는 사용자면 null.</param>
-    public void LockWhen(Func<IReadOnlyDictionary<string, string>, string?> reason, TableAction? fix)
+    /// <param name="fix">그 까닭을 없애는 작업.</param>
+    public void LockWhen(Func<IReadOnlyDictionary<string, string>, string?> reason, TableAction fix)
     {
         _lockedReason = reason;
-        if (fix is null) return;
-
         _lockFix.Content = Loc.T(fix.LabelKey);
-        _lockFix.IsVisible = true;
+        var lacking = fix.Lacks?.Invoke(null);
+        _lockFix.DisableWithout(lacking);
+        if (lacking is not null && PlatformInfo.IsTouch) _lockPanel.Children.Add(PrivilegeTip.Line(lacking));
         _lockFix.Click += async (_, _) =>
         {
             _lockFix.IsEnabled = false;
@@ -153,7 +160,7 @@ public partial class OptionsTab : UserControl
         return new TableAction
         {
             LabelKey = "ServerManagerWindow_03", IconKey = "IconPencil", NeedsSelection = true, IsDefault = true,
-            Run = (row, _) => EditAsync(_rows[row!["_key"]])
+            Lacks = row => LackOf(row, Lacks), Run = (row, _) => EditAsync(_rows[row!["_key"]])
         };
     }
 
@@ -161,10 +168,14 @@ public partial class OptionsTab : UserControl
     {
         return new TableAction
         {
-            LabelKey = "OptionsTab_Revert", IconKey = "IconUndo", NeedsSelection = true,
+            LabelKey = "OptionsTab_Revert", IconKey = "IconUndo", NeedsSelection = true, Lacks = row => LackOf(row, LacksRevert),
             AppliesTo = row => _rows.GetValueOrDefault(row["_key"])?.HasPending == true, Run = (row, _) => RevertAsync(_rows[row!["_key"]])
         };
     }
+
+    /// <summary>읽기 전용 항목은 권한이 있어도 못 바꾼다 — 누르면 그렇게 알린다.</summary>
+    private string? LackOf(IReadOnlyDictionary<string, string>? row, Func<string, string?>? lacks) =>
+        row is not null && _rows.GetValueOrDefault(row["_key"])?.Option is { ReadOnly: false } option ? lacks?.Invoke(option.Key) : null;
 
     /// <summary>표의 단추를 거치지 않는 작업(잠긴 까닭을 없애는 단추) — 결과를 잠깐 띄우고 다시 읽는다.</summary>
     private async Task RunAsync(Func<Task<string?>> run)

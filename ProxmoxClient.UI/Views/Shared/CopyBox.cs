@@ -32,6 +32,11 @@ internal static class CopyBox
             await ClipboardHelper.SetTextAsync(value);
             copied?.Invoke();
         };
+        var box = new TextBox { Text = value, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = AppFonts.MonoText };
+        box.CopyingToClipboard += (_, _) =>
+        {
+            if (box.SelectedText == value) copied?.Invoke(); // Ctrl+C 로 전부 복사한 것도 같다
+        };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0),
@@ -50,8 +55,7 @@ internal static class CopyBox
                     ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
                     Children =
                     {
-                        new TextBox { Text = value, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = AppFonts.MonoText },
-                        buttons
+                        box, buttons
                     }
                 }
             }

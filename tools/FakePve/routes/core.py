@@ -3,6 +3,8 @@
 def permissions(m, query, body):
     privs = ['Sys.Audit', 'Sys.Syslog', 'Sys.Modify', 'Sys.Console', 'Sys.PowerMgmt', 'VM.PowerMgmt', 'VM.Audit', 'VM.Allocate',
              'VM.Migrate', 'VM.Snapshot', 'VM.Backup', 'VM.Console', 'VM.Config.Disk', 'VM.Config.Options',
+             'VM.Config.CDROM', 'VM.Config.CPU', 'VM.Config.Cloudinit', 'VM.Config.HWType', 'VM.Config.Memory', 'VM.Config.Network',
+             'VM.Clone', 'VM.Replicate', 'VM.Snapshot.Rollback',
              'Datastore.Allocate', 'Datastore.Audit', 'Datastore.AllocateSpace', 'User.Modify', 'Group.Allocate',
              'Pool.Allocate', 'Permissions.Modify', 'Realm.Allocate', 'SDN.Allocate', 'SDN.Audit',
              'Mapping.Modify', 'Mapping.Audit']

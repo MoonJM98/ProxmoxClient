@@ -104,6 +104,9 @@ public sealed record TableAction
     /// <summary><see cref="AppliesTo" />·<see cref="Enabled" /> 가 아니라고 한 까닭(리소스 키) — 꺼진 단추의 툴팁으로 보인다.</summary>
     public string? BlockedKey { get; init; }
 
+    /// <summary>이 작업에 필요한데 없는 권한의 이름(모두 있으면 null) — 단추를 끄고 이름을 보인다. 고른 행이 없으면 null 을 받는다.</summary>
+    public Func<IReadOnlyDictionary<string, string>?, string?>? Lacks { get; init; }
+
     /// <summary>되돌리기 어려운 작업 — 빨간 글자로 다른 단추와 떼어 둔다. 삭제·제거는 정하지 않아도 그렇다.</summary>
     public bool IsDanger
     {

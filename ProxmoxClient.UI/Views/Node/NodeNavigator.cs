@@ -104,7 +104,7 @@ public static class NodeNavigator
         tabs.Add("ceph", "DcTab_Ceph", "IconLifeBuoy", audit,
             () => CephGate.Wrap(api, node, permissions.CanSysModify, () => api.Ceph.StatusJsonAsync(node),
                 () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify, permissions.CanSyslog))));
-        tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit, () => NodeSystemTabs.Replication(api, () => node));
+        tabs.Add("replication", "DcTab_Replication", "IconRefresh", audit, () => NodeSystemTabs.Replication(api, permissions, () => node));
     }
 
     private static TableTab Certificates(ProxmoxApiClient api, string node, bool canEdit)

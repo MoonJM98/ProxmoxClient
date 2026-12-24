@@ -56,7 +56,7 @@
     <value>Expired</value>
   </data>
   <data name="FileRestore_Hint_Mobile" xml:space="preserve">
-    <value>Tap a folder to open it, tap a file to download it. The first listing can take a while while the server starts a restore VM.</value>
+    <value>Tap a folder to open it, or hold it to download the whole folder. Tap a file to download it. The first listing can take a while while the server starts a restore VM.</value>
   </data>
   <data name="Mb_FilesUploadHint" xml:space="preserve">
     <value>Upload puts the files you choose into the current folder.</value>

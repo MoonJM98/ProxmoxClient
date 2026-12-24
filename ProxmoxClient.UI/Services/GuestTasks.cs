@@ -173,7 +173,7 @@ public static class GuestTasks
                 () => ConsoleLauncher.OpenGuestAsync(session, guest), true));
         if (task is null && session.Permissions.CanSnapshot && !guest.IsTemplate)
             actions.Add(PhoneSheet.Action(L.T("Shell_TakeSnapshot"), "IconCamera",
-                () => SnapshotForm.ShowAsync(session.Api, guest)) with { WhyNot = SnapshotForm.WhyNotAsync(session.Api, guest) });
+                () => SnapshotForm.ShowAsync(session.Api, guest)) with { WhyNot = SnapshotForm.WhyNotAsync(session, guest) });
         if (task is null && session.Permissions.CanBackup)
             actions.Add(PhoneSheet.Action(L.T("Shell_BackupNow"), "IconArchive", () => BackupNow.ShowAsync(session.Api, guest)));
         if (task is { Upid.Length: > 0 })
@@ -194,7 +194,7 @@ public static class GuestTasks
     /// <summary>콘솔은 비밀번호로 로그인했을 때만 열린다(콘솔 표에 세션 티켓이 든다). 꺼져 있으면 콘솔 화면에서 켤 수 있다.</summary>
     public static bool CanOpenConsole(ServerSession session, PveResource guest)
     {
-        return !guest.IsTemplate && session.Api.AuthTicket is not null;
+        return session.Permissions.CanConsole && !guest.IsTemplate && session.Api.AuthTicket is not null;
     }
 
     /// <summary>서버가 쓰는 작업 이름 — VM 은 qm…, CT 는 vz….</summary>

@@ -4510,10 +4510,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>템플릿 받기</value>
     <comment>Storage</comment>
   </data>
-  <data name="StorageTemplates_Template" xml:space="preserve">
-    <value>템플릿</value>
-    <comment>Storage</comment>
-  </data>
   <data name="StorageTemplates_Done" xml:space="preserve">
     <value>템플릿을 받았습니다.</value>
     <comment>Storage</comment>

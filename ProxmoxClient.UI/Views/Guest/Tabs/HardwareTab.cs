@@ -57,6 +57,8 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly Control _rowIp;
     private readonly Button _save;
     private readonly NoticeBar _waiting;
+    private readonly List<string> _lacking = []; // 칸을 바꾸는 데 모자란 권한
+    private readonly bool _canSave;
     private bool _busy;
     /// <summary>
     ///     대기 중 변경까지 반영한 설정(…/pending 의 Effective) — 하드웨어 화면과 같다. 현재 값(config)으로 채우면
@@ -105,6 +107,14 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         revert.Click += async (_, _) => await RevertAsync();
         _waiting = new NoticeBar(reboot, revert) { Classes = { "body" } };
 
+        Lock(HardwareItem.Processors, _sockets, _cores, _cpuLimit);
+        Lock(HardwareItem.Memory, _memory, _balloon);
+        Lock(HardwareItem.Network, _bridge, _nicModel, _mac, _vlan, _ip, _nicFirewall);
+        _canSave = _lacking.Count < 3;
+        var lacking = string.Join(", ", _lacking);
+        if (!_canSave) _save.DisableWithout(lacking);
+        revert.DisableWithout(session.Permissions.LackingRevert(lacking));
+
         Content = BuildLayout();
         ApplyKindVisibility();
 
@@ -125,6 +135,15 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
 
     private bool IsVm => _guest.Kind == ResourceKind.Qemu;
 
+    /// <summary>권한이 모자라면 그 장치의 칸들을 끈다.</summary>
+    private void Lock(HardwareItem item, params Control[] inputs)
+    {
+        if (_session.Permissions.Lacking(item) is not { } lacking) return;
+
+        _lacking.Add(lacking);
+        foreach (var input in inputs) input.DisableWithout(lacking);
+    }
+
     public bool HasUnsavedChanges => Changes().Count > 0;
 
     public void DiscardChanges() => Fill();
@@ -140,6 +159,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
             Margin = desktop ? new Thickness(20, 16, 20, 10) : new Thickness(16, 12, 16, 10),
             Spacing = desktop ? 0 : 10
         };
+        if (_lacking.Count > 0 && PlatformInfo.IsTouch) body.Children.Add(PrivilegeTip.Line(string.Join(", ", _lacking)));
         body.Children.Add(Section(Loc.T("CreateGuestWindow_07")));
         body.Children.Add(_rowSockets);
         body.Children.Add(_rowCores);
@@ -288,7 +308,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         ParseNet0(Get("net0"));
         _loadedNet0 = BuildNet0();
         _loadedNic = NicFields(isEmpty: Get("net0").Length == 0);
-        _save.IsEnabled = true;
+        _save.IsEnabled = _canSave;
         ShowWaiting();
         _status.Show(Loc.T("GuestSettingsWindow_M02"));
     }

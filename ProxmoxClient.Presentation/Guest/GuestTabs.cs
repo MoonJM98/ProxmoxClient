@@ -16,7 +16,10 @@ internal sealed record GuestTab
     /// <summary>Icons.xaml 의 Geometry 키.</summary>
     public required string IconKey { get; init; }
 
-    /// <summary>이 탭을 볼 수 있는지 — 권한이 없으면 목록에서 숨긴다(웹 UI 와 같은 방식).</summary>
+    /// <summary>
+    ///     이 탭을 볼 수 있는지 — 권한이 없으면 목록에서 숨긴다(웹 UI 와 같은 방식). 바꾸는 단추는 탭 안에서 저마다의
+    ///     권한(<see cref="GuestPrivileges" />)으로 끈다.
+    /// </summary>
     public required Func<PermissionsInfo, PveResource, bool> IsVisible { get; init; }
 }
 
@@ -52,7 +55,7 @@ internal static class GuestTabs
             LabelKey = "GuestTab_Hardware",
             CtLabelKey = "GuestTab_Resources",
             IconKey = "IconBox",
-            IsVisible = (p, _) => p.CanConfigure
+            IsVisible = (p, _) => p.CanViewConfig
         },
         // CT 는 웹 UI 처럼 리소스 다음에 네트워크·DNS 탭이 따로 있다
         new()
@@ -60,14 +63,14 @@ internal static class GuestTabs
             Id = "network",
             LabelKey = "GuestTab_Network",
             IconKey = "IconSwitch",
-            IsVisible = (p, guest) => p.CanConfigure && guest.Kind == ResourceKind.Lxc
+            IsVisible = (p, guest) => p.CanViewConfig && guest.Kind == ResourceKind.Lxc
         },
         new()
         {
             Id = "dns",
             LabelKey = "GuestTab_Dns",
             IconKey = "IconServer",
-            IsVisible = (p, guest) => p.CanConfigure && guest.Kind == ResourceKind.Lxc
+            IsVisible = (p, guest) => p.CanViewConfig && guest.Kind == ResourceKind.Lxc
         },
         new()
         {
@@ -75,14 +78,14 @@ internal static class GuestTabs
             LabelKey = "GuestTab_CloudInit",
             IconKey = "IconCloud",
             // Cloud-Init 설정은 VM 설정에 들어가므로 VM 에서만 뜻이 있다
-            IsVisible = (p, guest) => p.CanConfigure && guest.Kind == ResourceKind.Qemu
+            IsVisible = (p, guest) => p.CanViewConfig && guest.Kind == ResourceKind.Qemu
         },
         new()
         {
             Id = "options",
             LabelKey = "GuestTab_Options",
             IconKey = "IconSettings",
-            IsVisible = (p, _) => p.CanConfigure
+            IsVisible = (p, _) => p.CanViewConfig
         },
         new()
         {
@@ -112,7 +115,7 @@ internal static class GuestTabs
             Id = "replication",
             LabelKey = "DcTab_Replication",
             IconKey = "IconRefresh",
-            IsVisible = (p, _) => p.CanConfigure
+            IsVisible = (p, _) => p.CanViewConfig || p.CanBackup
         },
         new()
         {
@@ -120,14 +123,14 @@ internal static class GuestTabs
             LabelKey = "GuestTab_Snapshots",
             IconKey = "IconCamera",
             // 템플릿은 스냅샷을 만들 수 없다(웹 UI 도 탭을 두지 않는다)
-            IsVisible = (p, guest) => p.CanSnapshot && !guest.IsTemplate
+            IsVisible = (p, guest) => p.CanViewSnapshots && !guest.IsTemplate
         },
         new()
         {
             Id = "firewall",
             LabelKey = "GuestTab_Firewall",
             IconKey = "IconShield",
-            IsVisible = (p, _) => p.CanConfigure
+            IsVisible = (p, _) => p.CanViewConfig
         },
         new()
         {

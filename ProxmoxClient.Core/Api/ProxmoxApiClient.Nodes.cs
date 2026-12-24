@@ -45,6 +45,7 @@ public sealed partial class ProxmoxApiClient
             KernelVersion = TryObject(data, "current-kernel", out var kernel)
                 ? GetString(kernel, "release")
                 : GetString(data, "kversion"),
+            Machine = TryObject(data, "current-kernel", out kernel) ? GetString(kernel, "machine") : string.Empty,
             // "pve-manager/9.0.10/3b4e1f5d8c9a"
             PveVersion = GetString(data, "pveversion").Split('/').ElementAtOrDefault(1) ?? string.Empty,
             BootMode = TryObject(data, "boot-info", out var boot) ? GetString(boot, "mode") : string.Empty,

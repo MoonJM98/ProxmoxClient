@@ -28,8 +28,10 @@ internal static class SnapshotForm
     }
 
     /// <summary>찍을 수 없는 까닭. 찍을 수 있거나 서버에 묻지 못했으면 null — 그때는 찍어 보고 서버의 답을 보인다.</summary>
-    public static async Task<string?> WhyNotAsync(ProxmoxApiClient api, PveResource guest)
+    public static async Task<string?> WhyNotAsync(ServerSession session, PveResource guest)
     {
-        return await SnapshotOptions.IsSupportedAsync(api, guest) ? null : L.T("Gs_NoSnapshot");
+        if (session.Permissions.Missing("VM.Snapshot") is { } lacking) return L.T("Rs_NeedsPrivilege", lacking);
+
+        return await SnapshotOptions.IsSupportedAsync(session.Api, guest) ? null : L.T("Gs_NoSnapshot");
     }
 }

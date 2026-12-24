@@ -545,7 +545,7 @@ public static class AccessChecks
         c.Pump(200);
         Shot(c, "settings-app");
         var autoStart = VisibleTexts(app).Contains(L.T("AppSettingsWindow_03"));
-        var language = app.GetVisualDescendants().OfType<ComboBox>().First();
+        var language = Screen.Combo(c, "AppSettingsWindow_05");
         language.Focus();
         Press(c, PhysicalKey.Enter);
         Press(c, PhysicalKey.End);

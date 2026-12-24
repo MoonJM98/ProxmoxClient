@@ -29,7 +29,7 @@ internal static class UserActions
                 AppliesTo = row => CanChangePassword(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
                 Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
             },
-            TokenActions.Open(api)
+            TokenActions.Open(api, canEdit)
         };
         if (!canEdit) return self;
 
@@ -46,7 +46,7 @@ internal static class UserActions
                 row => row["userid"] != "root@pam", "DcUsers_RootProtected"),
             ..self,
             UnlockTfaAction(api),
-            UserPermissions.Action(api, "userid")
+            UserPermissions.Action(api, row => row["userid"])
         ];
     }
 
@@ -212,12 +212,11 @@ internal static class UserActions
     /// </summary>
     internal static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
     {
-        var isRoot = string.Equals(api.Profile.UserName, "root@pam", StringComparison.Ordinal);
         // 내 암호 확인(confirmation-password)은 8.1+ — 낮은 서버엔 입력 창이 이 칸을 빼 준다(target)
         return await SubmitAsync(owner, UiText.T("DcUsers_PasswordTitle", userId),
         [
             new FormField { Key = "confirmation-password", LabelKey = "DcUsers_MyPassword",
-                Kind = FormFieldKind.Password, Required = !isRoot,
+                Kind = FormFieldKind.Password, Required = !api.IsRoot,
                 Hint = UiText.T("DcUsers_MyPasswordHint", api.Profile.UserName) },
             new FormField { Key = "password", LabelKey = "DcUsers_NewPassword", Kind = FormFieldKind.Password,
                 Required = true },

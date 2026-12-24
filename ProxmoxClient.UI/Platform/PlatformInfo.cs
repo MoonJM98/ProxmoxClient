@@ -60,6 +60,9 @@ public static class PlatformInfo
         return OperatingSystem.IsMacOS() ? keys.Replace("Ctrl+Shift+", "⌘").Replace("Ctrl+", "⌘") : keys;
     }
 
+    /// <summary>저장 창에서 고른 파일에만 쓸 수 있는 기기 — 경로를 알아도 그 옆에 다른 파일을 만들 수 없다.</summary>
+    public static bool WritesPickedFilesOnly { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
     /// <summary>SMB 공유를 열 수 있는지 — Windows 의 SMB 클라이언트를 쓴다.</summary>
     public static bool HasSmbClient { get; } = OperatingSystem.IsWindows();
 }

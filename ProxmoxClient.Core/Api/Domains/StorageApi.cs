@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ProxmoxClient.Core.Api.Versioning;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
@@ -40,7 +41,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("saferemove-stepsize", "9.0")]
     public Task<string> CreateAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
-        return Api.PostActionAsync("storage", Supported(form), ct);
+        return SendAsync(HttpMethod.Post, "storage", form, ct);
     }
 
     [PveApi("PUT", "/storage/{storage}")]
@@ -59,7 +60,23 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     public Task<string> UpdateAsync(string storage, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"storage/{Seg(storage)}", Supported(form), ct);
+        return SendAsync(HttpMethod.Put, $"storage/{Seg(storage)}", form, ct);
+    }
+
+    /// <summary>백업 서버 저장소의 암호화 키 — 읽을 때는 키 대신 지문이 온다.</summary>
+    public const string EncryptionKey = "encryption-key";
+
+    /// <summary><see cref="EncryptionKey" /> 를 서버가 만들게 하는 값.</summary>
+    public const string GenerateKey = "autogen";
+
+    /// <returns>서버가 새로 만든 암호화 키 — 이 답에서 한 번만 받는다. 만들지 않았으면 빈 글.</returns>
+    private async Task<string> SendAsync(HttpMethod method, string path, IReadOnlyDictionary<string, string> form, CancellationToken ct)
+    {
+        var answer = await Api.SendForObjectAsync(method, path, Supported(form), ct).ConfigureAwait(false);
+        if (form.GetValueOrDefault(EncryptionKey) != GenerateKey || !answer.TryGetValue("config", out var made)) return string.Empty;
+
+        using var config = JsonDocument.Parse(made);
+        return config.RootElement.TryGetProperty(EncryptionKey, out var key) ? key.GetString() ?? string.Empty : string.Empty;
     }
 
     [PveApi("DELETE", "/storage/{storage}")]
@@ -264,6 +281,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     ///     PBS 백업 안의 파일(또는 디렉터리를 zip 으로)을 destination 에 내려받는다. tar=true 면 디렉터리를 tar.zst 로.
     /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/file-restore/download")]
+    [PveParam("tar", "8.1")]
     public Task FileRestoreDownloadAsync(string node, string storage, string volume, string path, bool tar,
         Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {

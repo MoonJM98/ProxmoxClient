@@ -3417,9 +3417,6 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
   <data name="StorageTemplates_Button" xml:space="preserve">
     <value>Templates</value>
   </data>
-  <data name="StorageTemplates_Template" xml:space="preserve">
-    <value>Template</value>
-  </data>
   <data name="StorageTemplates_Done" xml:space="preserve">
     <value>Template downloaded.</value>
   </data>

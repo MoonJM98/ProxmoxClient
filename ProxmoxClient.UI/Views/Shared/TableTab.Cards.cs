@@ -239,7 +239,7 @@ public sealed partial class TableTab
         var actions = new List<SheetAction>();
         if (CanOpen(row)) actions.Add(new SheetAction(L.T("TableTab_Open"), "IconChevronRight", true, false, null));
         foreach (var action in _rowActions.Where(a => Applies(a, row)))
-            actions.Add(new SheetAction(LabelOf(action, row), action.IconKey, false, action.IsDanger, action));
+            actions.Add(new SheetAction(LabelOf(action, row), action.IconKey, false, action.IsDanger, action, Task.FromResult(LackOf([action], row))));
 
         var title = _columns[_titleColumn].MobileText?.Invoke(row.Source) ?? FullText(row, _columns[_titleColumn]);
         var status = StatusOf(row);

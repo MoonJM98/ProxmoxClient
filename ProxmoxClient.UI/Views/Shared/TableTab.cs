@@ -34,7 +34,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
     /// <summary>위의 단추와 그 작업 — 펼침 단추면 메뉴에 든 것 모두.</summary>
-    private readonly List<(Button Button, IReadOnlyList<TableAction> Actions)> _actions = [];
+    private readonly List<(Button Button, IReadOnlyList<TableAction> Actions, string Tip)> _actions = [];
     private readonly IReadOnlyList<TableColumn> _columns;
     private readonly Func<Task<IReadOnlyList<IReadOnlyDictionary<string, string>>>> _load;
     private readonly Action<IReadOnlyDictionary<string, string>, Control?>? _open;
@@ -58,6 +58,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new();
+    private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(4, 0, 0, 4) };
     private readonly Grid _root;
 
     /// <summary>고른 행에 하는 작업 — 휴대폰은 상세 시트에, PC 는 오른쪽 클릭 메뉴에도 나온다.</summary>
@@ -140,7 +141,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
-            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(hintKey), _rowFilters, _banner } }, body, bottom }
+            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(hintKey), _lacking, _rowFilters, _banner } }, body, bottom }
         };
         UpdateActionState();
 
@@ -223,7 +224,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     private bool CanOpen(TableRow row) => _open is not null && (OpenableIf?.Invoke(row.Source) ?? true);
 
-    private bool CanActivate(TableRow row) => CanOpen(row) || _default is not null && Applies(_default, row);
+    private bool CanActivate(TableRow row) => CanOpen(row) || _default is not null && Allows(_default, row);
 
     private static bool Applies(TableAction action, TableRow row) => action.AppliesTo?.Invoke(row.Source) ?? true;
 
@@ -231,13 +232,29 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private static string LabelOf(TableAction action, TableRow? row) =>
         L.T((row is null ? null : action.LabelFor?.Invoke(row.Source)) ?? action.LabelKey);
 
+    private static bool Allows(TableAction action, TableRow row) => Applies(action, row) && LackOf([action], row) is null;
+
+    /// <summary>모자란 권한이 있어 할 수 없으면 그 까닭 — 이름은 한 번씩만.</summary>
+    private static string? LackOf(IEnumerable<TableAction> actions, TableRow? row)
+    {
+        var names = actions.Select(action => action.Lacks?.Invoke(row?.Source)).OfType<string>()
+            .SelectMany(lacking => lacking.Split(", ")).Distinct().ToList();
+        return names.Count > 0 ? L.T("Rs_NeedsPrivilege", string.Join(", ", names)) : null;
+    }
+
     /// <summary>지금, 또는 고른 행에 할 수 없는 까닭 — 꺼진 단추의 툴팁.</summary>
-    private string? WhyBlocked(TableAction action) =>
-        action.BlockedKey is { } key && (action.Enabled?.Invoke() == false || Selected is { } row && !Applies(action, row)) ? L.T(key) : null;
+    private string? WhyBlocked(params TableAction[] actions)
+    {
+        var why = actions.Where(action => action.BlockedKey is not null
+                                          && (action.Enabled?.Invoke() == false || Selected is { } row && !Applies(action, row)))
+            .Select(action => L.T(action.BlockedKey!)).Prepend(LackOf(actions, Selected)).OfType<string>().Distinct().ToList();
+        return why.Count > 0 ? string.Join('\n', why) : null;
+    }
 
     /// <summary>지금, 고른 행으로 이 작업을 할 수 있는지.</summary>
     private bool CanRun(TableAction action) =>
-        action.Enabled?.Invoke() != false && (!action.NeedsSelection || Selected is { } row && Applies(action, row));
+        action.Enabled?.Invoke() != false && LackOf([action], Selected) is null
+                                          && (!action.NeedsSelection || Selected is { } row && Applies(action, row));
 
     /// <summary>다른 화면 안에 넣을 때 바깥 여백을 없앤다.</summary>
     public TableTab Embedded()
@@ -296,7 +313,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         AutomationProperties.SetName(clear, L.T("Tables_ClearText"));
         var box = new TextBox
         {
-            Margin = PlatformInfo.IsDesktop ? new Thickness(8, 0, 8, 4) : new Thickness(0, 2, 0, 6),
+            Margin = PlatformInfo.IsDesktop ? new Thickness(0, 0, 8, 4) : new Thickness(0, 2, 0, 6),
             VerticalAlignment = VerticalAlignment.Center, IsVisible = _filterable,
             IsTabStop = !PlatformInfo.IsTouch, // 화면을 열 때 첫 칸으로 초점이 가며 화면 키보드가 뜨지 않게
             PlaceholderText = L.T("TableTab_Filter"), InnerRightContent = clear,
@@ -332,11 +349,13 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     public bool OnShortcut(KeyEventArgs e)
     {
         if (e.Key == Key.F5) _ = ReloadAsync();
-        else if (IShortcutTarget.IsFind(e) && _filter.IsVisible) _filter.Focus();
+        else if (IShortcutTarget.IsFind(e) && _filter.IsVisible) FocusFilter();
         else return false;
 
         return true;
     }
+
+    internal void FocusFilter() => _filter.Focus();
 
     private static Button IconButton(string? label, string iconKey)
     {
@@ -382,7 +401,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             if (action.IsDanger) ActionBar.MarkDanger(button, apart: _actionPanel.Children.Count > 0);
             button.Click += async (_, _) => await RunActionAsync(action, Selected);
             _actionPanel.Children.Add(button);
-            _actions.Add((button, [action]));
+            _actions.Add((button, [action], label));
         }
     }
 
@@ -408,22 +427,26 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var label = L.T(menuKey);
         var button = IconButton(label, items.FirstOrDefault(item => item.MenuIconKey is not null)?.MenuIconKey ?? "IconMore");
         IconAssist.SetDropdown(button, true);
-        ToolTip.SetTip(button, $"{label}: {string.Join(", ", items.Select(item => L.T(item.LabelKey)))}");
         var menu = new MenuFlyout();
         AddItems(menu, items);
-        menu.Opening += (_, _) =>
-        {
-            foreach (var item in menu.Items.OfType<MenuItem>())
-            {
-                var action = (TableAction)item.Tag!;
-                item.Header = LabelOf(action, Selected);
-                item.IsEnabled = CanRun(action);
-                ToolTip.SetTip(item, WhyBlocked(action));
-            }
-        };
+        menu.Opening += (_, _) => UpdateItems(menu);
+        ToolTip.SetShowOnDisabled(button, true);
         button.Flyout = menu;
         _actionPanel.Children.Add(button);
-        _actions.Add((button, items));
+        _actions.Add((button, items, $"{label}: {string.Join(", ", items.Select(item => L.T(item.LabelKey)))}"));
+    }
+
+    private void UpdateItems(MenuFlyout menu)
+    {
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            if (item.Tag is not TableAction action) continue;
+
+            var (label, why) = (LabelOf(action, Selected), WhyBlocked(action));
+            item.Header = PlatformInfo.IsTouch && why is not null ? $"{label}\n{why}" : label;
+            item.IsEnabled = CanRun(action);
+            ToolTip.SetTip(item, why);
+        }
     }
 
     /// <summary>작업들을 메뉴에 — 되돌리기 어려운 것은 구분선 아래 빨간 글자로.</summary>
@@ -453,15 +476,25 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private void UpdateActionState()
     {
         _banner.IsEnabled = !_running;
-        foreach (var (button, actions) in _actions)
+        foreach (var (button, actions, tip) in _actions)
         {
-            button.IsEnabled = !_running && actions.Any(CanRun);
-            if (actions is not [var action]) continue;
+            var canRun = actions.Any(CanRun);
+            button.IsEnabled = !_running && canRun;
+            var label = tip;
+            if (actions is [var action])
+            {
+                label = LabelOf(action, Selected);
+                if (!action.IconOnly) CompactButton.SetLabel(button, label);
+            }
 
-            var label = LabelOf(action, Selected);
-            if (!action.IconOnly) CompactButton.SetLabel(button, label);
-            ToolTip.SetTip(button, WhyBlocked(action) ?? label);
+            ToolTip.SetTip(button, canRun ? label : WhyBlocked([.. actions]) ?? label);
         }
+
+        if (!PlatformInfo.IsTouch) return;
+
+        // 손가락으로는 꺼진 단추의 툴팁을 볼 수 없다
+        _lacking.Text = LackOf(_actions.Where(entry => !entry.Actions.Any(CanRun)).SelectMany(entry => entry.Actions), Selected);
+        _lacking.IsVisible = _lacking.Text is not null;
     }
 
     // ------------------------------------------------------------ 읽기 · 거르기
@@ -547,6 +580,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var button = new Button { Content = L.T(action.LabelKey), Margin = new Thickness(0, 0, 8, 0) };
         IconAssist.SetIcon(button, Icon(action.IconKey));
         if (action.IsDanger) button.Classes.Add("danger");
+        button.DisableWithout(action.Lacks?.Invoke(null));
         button.Click += async (_, _) =>
         {
             if (_shownBanner?.Actions.FirstOrDefault(a => a.LabelKey == action.LabelKey) is { } latest) await RunActionAsync(latest, null);

@@ -31,7 +31,7 @@ public static class StatusChip
                 or "drop" or "reject" or "disarmed" or "conflict")
             return StatusLevel.Error;
         if (value.StartsWith("warning", StringComparison.Ordinal) ||
-            value is "in_the_past" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused"
+            value is "in_the_past" or "expiring" or "health_warn" or "degraded" or "pending" or "stale" or "suspended" or "paused"
                 or "notfound" or "invalid" or "unknown" or "out" or "new" or "changed" or "deleted" or "maintenance mode"
                 or "disarming" or "disarm mode" or "not ok")
             return StatusLevel.Warning;

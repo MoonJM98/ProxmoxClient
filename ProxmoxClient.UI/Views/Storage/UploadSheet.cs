@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -25,9 +24,6 @@ public sealed record UploadTarget(ProxmoxApiClient Api, string Node, string Stor
 /// </summary>
 public sealed class UploadSheet : FormSheet
 {
-    private static readonly TimeSpan SpeedWindow = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan TextInterval = TimeSpan.FromMilliseconds(500);
-
     private readonly UploadTarget _target;
     private readonly UploadFile _file;
     private readonly FormInput _name;
@@ -35,10 +31,8 @@ public sealed class UploadSheet : FormSheet
     private readonly AdvancedToggle _advanced = new();
     private readonly NoticeBar _warning = new();
     private readonly TextBlock _space = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
-    private readonly Queue<(TimeSpan At, long Sent)> _recent = new();
     private HashSet<string> _existing = [];
     private readonly List<string> _shortages = [];
-    private TimeSpan _shownAt;
     private string? _upid;
 
     private UploadSheet(UploadTarget target, UploadFile file) : base(L.T("StorageUpload_Button"), "StorageUpload_Button")
@@ -83,15 +77,13 @@ public sealed class UploadSheet : FormSheet
     {
         using var cancel = new CancellationTokenSource();
         CancelSending = cancel.Cancel;
-        _recent.Clear();
-        _shownAt = TimeSpan.Zero;
-        var clock = Stopwatch.StartNew();
+        var meter = new TransferMeter(_file.Length);
         (string, string)? checksum = _checksum.Value is { Length: > 0 } text ? (text, TransferFields.Algorithm(text)!) : null;
         using var flow = WriteConfirmation.Begin(L.T("StorageUpload_Button"), confirmed: true);
         try
         {
             _upid = await _target.Api.UploadToStorageAsync(_target.Node, _target.Storage, _target.Content, await _file.OpenAsync(),
-                _file.Length, _name.Value, checksum, new Progress<double>(sent => ShowSent(clock.Elapsed, sent)), cancel.Token);
+                _file.Length, _name.Value, checksum, new Progress<double>(sent => ShowSent(meter, sent)), cancel.Token);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -99,34 +91,11 @@ public sealed class UploadSheet : FormSheet
         }
     }
 
-    /// <summary>비율 · 보낸 양 · 최근 몇 초의 속도 · 남은 시간.</summary>
-    private void ShowSent(TimeSpan at, double fraction)
+    private void ShowSent(TransferMeter meter, double fraction)
     {
         var sent = (long)(fraction * _file.Length);
-        if (sent >= _file.Length)
-        {
-            ShowProgress(1, L.T("St_UploadFinishing"));
-            return;
-        }
-
-        if (_recent.Count > 0 && at - _shownAt < TextInterval) return;
-
-        _shownAt = at;
-        _recent.Enqueue((at, sent));
-        while (at - _recent.Peek().At > SpeedWindow) _recent.Dequeue();
-        var (since, before) = _recent.Peek();
-        var speed = at > since ? (sent - before) / (at - since).TotalSeconds : 0;
-        var text = $"{Format.Percent(fraction * 100)} · {Format.UsedOf(sent, _file.Length)}";
-        if (speed > 0)
-            text += $" · {L.T("St_PerSecond", Format.Bytes((long)speed))} · {L.T("St_TimeLeft", TimeLeft((_file.Length - sent) / speed))}";
-        ShowProgress(fraction, text);
-    }
-
-    /// <summary>5초·1분 단위로 올린다 — 속도가 조금 흔들려도 글자가 따라 흔들리지 않게.</summary>
-    private static string TimeLeft(double seconds)
-    {
-        var rounded = (long)Math.Ceiling(seconds / 5) * 5;
-        return rounded < 60 ? Format.Duration(TimeSpan.FromSeconds(rounded)) : Format.Uptime(rounded + 59);
+        if (sent >= _file.Length) ShowProgress(1, L.T("St_UploadFinishing"));
+        else if (meter.Describe(sent) is { } text) ShowProgress(fraction, text);
     }
 
     /// <summary>올린 뒤에야 알게 될 것을 먼저 본다 — 저장소와 서버의 남은 공간, 같은 이름의 파일. 못 읽은 것은 건너뛴다.</summary>

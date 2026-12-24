@@ -156,16 +156,16 @@
             <!-- 가로 탭 -->
             <ListBox Grid.Row="0" Classes="NavListBox" SelectedIndex="{Binding NavIndex, Mode=TwoWay}"
                      Background="Transparent" BorderThickness="0" Margin="0,0,0,10">
-                <ListBoxItem MinWidth="100" ToolTip.Tip="{l:Keys Ctrl+1}">
+                <ListBoxItem MinWidth="100" HorizontalContentAlignment="Center" ToolTip.Tip="{l:Keys Ctrl+1}">
                     <c:IconLabel Icon="{StaticResource IconMonitor}" Text="{l:Tr Tab_Guests}" />
                 </ListBoxItem>
-                <ListBoxItem MinWidth="100" ToolTip.Tip="{l:Keys Ctrl+2}">
+                <ListBoxItem MinWidth="100" HorizontalContentAlignment="Center" ToolTip.Tip="{l:Keys Ctrl+2}">
                     <c:IconLabel Icon="{StaticResource IconServer}" Text="{l:Tr Tab_Nodes}" />
                 </ListBoxItem>
-                <ListBoxItem MinWidth="100" ToolTip.Tip="{l:Keys Ctrl+3}">
+                <ListBoxItem MinWidth="100" HorizontalContentAlignment="Center" ToolTip.Tip="{l:Keys Ctrl+3}">
                     <c:IconLabel Icon="{StaticResource IconDatabase}" Text="{l:Tr MainWindow_07}" />
                 </ListBoxItem>
-                <ListBoxItem MinWidth="100" ToolTip.Tip="{l:Keys Ctrl+4}">
+                <ListBoxItem MinWidth="100" HorizontalContentAlignment="Center" ToolTip.Tip="{l:Keys Ctrl+4}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <c:IconLabel Icon="{StaticResource IconList}" Text="{l:Tr Tab_Tasks}" />
                         <!-- 위아래 -1: 나타날 때 탭 줄이 높아져 아래가 밀리지 않게 -->

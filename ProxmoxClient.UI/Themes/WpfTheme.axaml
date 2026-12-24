@@ -110,12 +110,15 @@
         <Setter Property="Background" Value="#2D2D30" />
         <Setter Property="BorderBrush" Value="#333337" />
     </Style>
-    <Style Selector="Button:disabled /template/ Path#icon">
+    <Style Selector="Button:disabled /template/ Path#icon, Button:disabled Path.icon, MenuItem:disabled Path.icon">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
     <!-- 투명 버튼(목록 줄·아이콘 버튼)은 올렸을 때 테두리 없이 옅은 배경만 -->
     <Style Selector="Button.row:pointerover /template/ Border#hover, Button.icon:pointerover /template/ Border#hover">
         <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.icon:disabled /template/ Border#bd">
+        <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <!-- 강조 버튼(파랑) — WPF AccentButton. 예전 이름 accent 도 같다 -->

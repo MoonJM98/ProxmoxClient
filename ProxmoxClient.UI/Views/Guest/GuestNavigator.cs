@@ -111,18 +111,18 @@ public static class GuestNavigator
         return tabId switch
         {
             "summary" => new SummaryTab(api, guest, GuestLifecycleActions.Create(api, guest, permissions),
-                permissions.CanConfigure ? GuestOptionsTab(session, guest, GuestOptions.All) : null),
+                permissions.CanEditOptions ? GuestOptionsTab(session, guest, GuestOptions.All) : null),
             "hardware" => new HardwareSubTabs(session, guest),
-            "network" => CtNetwork.Create(api, guest),
+            "network" => CtNetwork.Create(api, guest, permissions),
             "dns" => GuestOptionsTab(session, guest, GuestOptions.CtDns),
             "cloudinit" => CloudInitTab(session, guest),
             "options" => GuestOptionsTab(session, guest, GuestOptions.All),
             "tasks" => Tasks(session, guest),
             "monitor" => new MonitorTab(api, guest),
             "backup" => Backups(session, guest),
-            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, () => guest.Node, guest.VmId, canEdit: true)),
+            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, permissions, () => guest.Node, guest.VmId)),
             "snapshots" => Snapshots(session, guest),
-            "firewall" => FirewallTabs.ForGuest(api, guest, permissions.CanConfigure, permissions.CanConsole),
+            "firewall" => FirewallTabs.ForGuest(api, guest, permissions.Missing("VM.Config.Network"), permissions.CanConsole),
             "permissions" => PermissionsTab(api, guest, permissions),
             _ => throw new ArgumentOutOfRangeException(nameof(tabId), tabId, "알 수 없는 게스트 탭")
         };
@@ -137,7 +137,7 @@ public static class GuestNavigator
 
     private static SnapshotsTab Snapshots(ServerSession session, PveResource guest)
     {
-        var view = new SnapshotsTab(session.Api, guest);
+        var view = new SnapshotsTab(session.Api, guest, session.Permissions);
         GuestTasks.Watch(view, session.Tasks, guest, view.OnTaskChanged);
         return view;
     }
@@ -187,7 +187,11 @@ public static class GuestNavigator
             changes => api.UpdateGuestConfigAsync(guest.Node, kind, vmid, FormHelpers.UpdateForm(changes)),
             keys => api.RevertGuestPendingAsync(guest.Node, kind, vmid, keys),
             extraActions,
-            api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)), RefreshEvery);
+            api.Guests.Feature(nameof(GuestsApi.SetConfigAsync)), RefreshEvery)
+        {
+            Lacks = key => session.Permissions.LackingOption(kind, key),
+            LacksRevert = key => session.Permissions.LackingRevert(session.Permissions.LackingOption(kind, key))
+        };
         tab.ChooseFrom("vmstatestorage", async () =>
             [("", "VmState_Auto"), .. PlaceChoices.ForNewVolume(await StorageInfo.LoadAsync(api, guest.Node, "vm-state"))]);
         GuestTasks.Watch(tab, session.Tasks, guest, task =>
@@ -205,13 +209,12 @@ public static class GuestNavigator
     {
         var api = session.Api;
         var tab = GuestOptionsTab(session, guest, CloudInitOptions.All,
-            [RegenerateCloudInit(api, guest), ..CloudInitViews.Actions(api, guest)]);
-        tab.LockWhen(config => HasCloudInitDrive(config) ? null : Loc.T("CloudInit_NoDrive"), session.Permissions.CanConfigure
-            ? new TableAction
-            {
-                LabelKey = "Gs_AddCloudInitDrive", IconKey = "IconPlus", Run = (_, _) => HardwareView.AddCloudInitDriveAsync(session, guest)
-            }
-            : null);
+            [RegenerateCloudInit(session, guest), ..CloudInitViews.Actions(api, guest)]);
+        tab.LockWhen(config => HasCloudInitDrive(config) ? null : Loc.T("CloudInit_NoDrive"), new TableAction
+        {
+            LabelKey = "Gs_AddCloudInitDrive", IconKey = "IconPlus", Lacks = _ => session.Permissions.Lacking(HardwareItem.CloudInit),
+            Run = (_, _) => HardwareView.AddCloudInitDriveAsync(session, guest)
+        });
         return tab;
     }
 
@@ -222,14 +225,14 @@ public static class GuestNavigator
     }
 
     /// <summary>Cloud-Init 이미지 다시 만들기(PUT …/cloudinit) — 바꾼 설정을 드라이브에 바로 반영한다.</summary>
-    private static TableAction RegenerateCloudInit(ProxmoxApiClient api, PveResource guest)
+    private static TableAction RegenerateCloudInit(ServerSession session, PveResource guest)
     {
         return new TableAction
         {
-            LabelKey = "CloudInit_Regenerate", IconKey = "IconRotate",
+            LabelKey = "CloudInit_Regenerate", IconKey = "IconRotate", Lacks = _ => session.Permissions.Missing("VM.Config.Cloudinit"),
             Run = async (_, _) =>
             {
-                await api.Guests.RegenerateCloudInitAsync(guest.Node, guest.VmId);
+                await session.Api.Guests.RegenerateCloudInitAsync(guest.Node, guest.VmId);
                 return Loc.T("CloudInit_Regenerated");
             }
         };

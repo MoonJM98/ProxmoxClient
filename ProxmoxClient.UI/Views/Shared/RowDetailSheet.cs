@@ -164,7 +164,10 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         if (await whyNot is not { } reason) return;
 
         button.IsEnabled = false;
-        _list.Children.Add(new TextBlock { Text = reason, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap });
+        button.ClearValue(ForegroundProperty); // 지우기의 빨간 글자는 눌러질 것처럼 보인다
+        if (_list.Children.OfType<TextBlock>().Any(shown => shown.Text == reason)) return; // 앞 단추와 같은 까닭
+
+        _list.Children.Add(new TextBlock { Text = reason, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
     }
 
     /// <summary>고른 작업(닫기·바깥 누름·뒤로 가기면 null).</summary>

@@ -26,6 +26,9 @@ public sealed class PveNodeStatus
     /// <summary>커널 버전(예: 6.14.8-2-pve). 옛 서버는 빌드 정보까지 붙은 긴 글을 준다.</summary>
     public string KernelVersion { get; init; } = string.Empty;
 
+    /// <summary>커널이 도는 CPU 종류(uname -m, 예: x86_64). 옛 서버는 주지 않는다.</summary>
+    public string Machine { get; init; } = string.Empty;
+
     /// <summary>pve-manager 버전(예: 9.0.10).</summary>
     public string PveVersion { get; init; } = string.Empty;
 

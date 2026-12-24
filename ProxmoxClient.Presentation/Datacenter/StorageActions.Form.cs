@@ -10,7 +10,9 @@ internal static partial class StorageActions
     /// <summary>추가(POST storage) — 빈 칸은 보내지 않는다.</summary>
     internal static Dictionary<string, string> CreateForm(StorageType type, IReadOnlyDictionary<string, string> values)
     {
-        var form = NonEmpty(Settings(type, values));
+        var settings = Settings(type, values);
+        PbsEncryption.Add(settings, values);
+        var form = NonEmpty(settings);
         foreach (var key in form.Where(kv => kv.Value == "0" && IsFlag(type, kv.Key)).Select(kv => kv.Key).ToList())
             form.Remove(key); // 끈 체크 칸은 서버 기본값(0)이라 보내지 않는다
         form["type"] = type.Type;
@@ -28,8 +30,10 @@ internal static partial class StorageActions
         var options = Value(config, "options");
         var before = Settings(type, fields.Where(f => f.IsInput)
             .ToDictionary(f => f.Key, f => f.Initial, StringComparer.Ordinal), options);
-        return UpdateForm(Settings(type, values, options).Where(kv => Value(before, kv.Key) != kv.Value)
-            .ToDictionary(StringComparer.Ordinal));
+        var changed = Settings(type, values, options).Where(kv => Value(before, kv.Key) != kv.Value)
+            .ToDictionary(StringComparer.Ordinal);
+        PbsEncryption.Add(changed, values, config);
+        return UpdateForm(changed);
     }
 
     /// <summary>창의 값 → 서버 설정. 사용 끔은 disable, 보존은 prune-backups 하나로.</summary>
@@ -56,7 +60,8 @@ internal static partial class StorageActions
     /// <summary>화면 전용 칸 — 서버로 보내지 않고 다른 값으로 바꾼다.</summary>
     private static bool IsLocal(string key)
     {
-        return key is "enable" or "keep-all" or NfsOptions.VersionKey or NfsOptions.OthersKey or StorageScans.NodeKey || KeepKeys.Contains(key);
+        return key is "enable" or "keep-all" or NfsOptions.VersionKey or NfsOptions.OthersKey or StorageScans.NodeKey || KeepKeys.Contains(key) ||
+               PbsEncryption.IsLocal(key);
     }
 
     /// <summary>고른 차례와 상관없이 같은 글 — 서버도 이 차례로 적는다.</summary>

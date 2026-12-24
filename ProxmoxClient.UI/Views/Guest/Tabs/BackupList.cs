@@ -4,6 +4,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Storage;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
+using ProxmoxClient.UI.Views.Storage;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
@@ -50,10 +51,11 @@ internal static class BackupList
     /// <param name="loaded">목록을 읽을 때마다 부른다.</param>
     public static TableTab Create(ProxmoxApiClient api, PveResource guest, bool canRestore, Action<GuestBackups>? loaded = null)
     {
+        var place = (Row row) => (row["node"], row["storage"]);
         List<TableAction> actions =
         [
             ..canRestore ? new[] { BackupRestore.Action(api, row => row["node"]) } : [],
-            ..BackupActions.Create(api, row => (row["node"], row["storage"]), canChange: true)
+            FileRestoreBrowser.Create(api, place), ..BackupActions.Create(api, place, canChange: true)
         ];
         return new TableTab(async () =>
         {

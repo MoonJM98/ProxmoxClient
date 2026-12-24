@@ -144,11 +144,11 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         Error.Text = ErrorText.Describe(ex);
     }
 
-    /// <summary>보내는 동안 얼마나 보냈는지(0~1) 보인다 — 알리지 않으면 끝을 모르는 막대다.</summary>
-    protected void ShowProgress(double fraction, string text)
+    /// <summary>보내는 동안 얼마나 보냈는지(0~1) 보인다 — 알리지 않거나 null 이면 끝을 모르는 막대다.</summary>
+    protected void ShowProgress(double? fraction, string text)
     {
-        _bar.IsIndeterminate = false;
-        _bar.Value = fraction;
+        _bar.IsIndeterminate = fraction is null;
+        _bar.Value = fraction ?? 0;
         _doing.Text = text;
     }
 
@@ -161,7 +161,8 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         return _accepted;
     }
 
-    private async Task SubmitAsync()
+    /// <summary>[확인]을 누른 것과 같다.</summary>
+    protected async Task SubmitAsync()
     {
         Error.Text = null;
         if (IsBusy || !Check()) return;
