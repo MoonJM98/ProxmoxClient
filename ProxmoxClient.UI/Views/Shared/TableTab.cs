@@ -133,14 +133,14 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var status = new WrapPanel { Children = { _status, _retry, _log }, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(_footer, Dock.Right);
         DockPanel.SetDock(_showHidden, Dock.Right);
-        var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _showHidden, status } };
+        var bottom = new DockPanel { Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _footer, _showHidden, status } };
         Grid.SetRow(body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
-            Children = { new StackPanel { Children = { TopBar(hintKey), _rowFilters, _banner } }, body, bottom }
+            Children = { new StackPanel { Classes = { "body" }, Children = { TopBar(hintKey), _rowFilters, _banner } }, body, bottom }
         };
         UpdateActionState();
 
@@ -281,10 +281,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         refresh.Padding = new Thickness(8, 6);
         refresh.Click += async (_, _) => await ReloadAsync();
         _actionPanel.Children.AddRange([refresh, _filter]);
-        DockPanel.SetDock(_actionPanel, Dock.Left);
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { _actionPanel, hint } };
-        ActionBar.StackWhenNarrow(bar);
-        return bar;
+        return new HintBar(_actionPanel, hint) { Margin = new Thickness(0, 0, 0, 6) };
     }
 
     private TextBox FilterBox()
@@ -299,17 +296,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         AutomationProperties.SetName(clear, L.T("Tables_ClearText"));
         var box = new TextBox
         {
-            Width = PlatformInfo.IsDesktop ? 220 : double.NaN,
             Margin = PlatformInfo.IsDesktop ? new Thickness(8, 0, 8, 4) : new Thickness(0, 2, 0, 6),
             VerticalAlignment = VerticalAlignment.Center, IsVisible = _filterable,
             IsTabStop = !PlatformInfo.IsTouch, // 화면을 열 때 첫 칸으로 초점이 가며 화면 키보드가 뜨지 않게
             PlaceholderText = L.T("TableTab_Filter"), InnerRightContent = clear,
             InnerLeftContent = new Avalonia.Controls.Shapes.Path
             {
-                Classes = { "icon" }, Width = 16, Height = 16, Margin = new Thickness(10, 0, 4, 0), Opacity = 0.7,
+                Classes = { "icon" }, [!WidthProperty] = TextScale.Size(16), [!HeightProperty] = TextScale.Size(16), Margin = new Thickness(10, 0, 4, 0), Opacity = 0.7,
                 Data = Icon("IconSearch")
             }
-        };
+        }.WidthOnPc(220);
         clear.Click += (_, _) => box.Text = string.Empty;
         box.TextChanged += (_, _) =>
         {
@@ -450,7 +446,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private static Avalonia.Controls.Shapes.Path? MenuIcon(string key)
     {
         return Icon(key) is { } icon
-            ? new Avalonia.Controls.Shapes.Path { Data = icon, Classes = { "icon" }, Width = 14, Height = 14 }
+            ? new Avalonia.Controls.Shapes.Path { Data = icon, Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14) }
             : null;
     }
 

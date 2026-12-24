@@ -325,7 +325,7 @@ internal sealed class FormInput : StackPanel
             var picked = value.Split(',');
             foreach (var check in checks) check.Box.IsChecked = picked.Contains(check.Value);
         };
-        if (checks.Count == 0) panel.Children.Add(new TextBlock { Text = L.T("FormDialog_NoChoices"), Opacity = 0.7 });
+        if (checks.Count == 0) panel.Children.Add(new TextBlock { Text = L.T("FormDialog_NoChoices"), Classes = { "dim" } });
         AddLabeled(panel);
         return () => string.Join(",", checks.Where(c => c.Box.IsChecked == true).Select(c => c.Value));
     }
@@ -371,7 +371,7 @@ internal sealed class FormInput : StackPanel
     {
         var box = new TextBox
         {
-            Text = Field.Initial, AcceptsReturn = true, Height = 20 * Field.Rows + 20,
+            Text = Field.Initial, AcceptsReturn = true, [!HeightProperty] = TextScale.Size(20 * Field.Rows + 20),
             // 손으로 적는 글(메모 등)은 긴 줄이 옆으로 숨지 않게 접는다
             TextWrapping = Field.CanLoadFile ? TextWrapping.NoWrap : TextWrapping.Wrap,
             VerticalContentAlignment = VerticalAlignment.Top, FontFamily = AppFonts.MonoText
@@ -520,7 +520,7 @@ internal sealed class FormInput : StackPanel
 
     private static TextBlock Small(IBrush? color)
     {
-        var text = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        var text = new TextBlock { [!TextBlock.FontSizeProperty] = TextScale.Font(12), TextWrapping = TextWrapping.Wrap };
         if (color is null) text.Classes.Add("subtle");
         else text.Foreground = color;
         text.TextTrimming = TextTrimming.None;

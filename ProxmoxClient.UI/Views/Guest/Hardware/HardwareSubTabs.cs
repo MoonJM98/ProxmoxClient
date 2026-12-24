@@ -18,7 +18,7 @@ public sealed class HardwareSubTabs : DockPanel, IUnsavedChanges
     private readonly ContentControl _body = new();
     private readonly ListBox _bar = new()
     {
-        Classes = { "SubTabs" }, Margin = new Thickness(16, 10, 16, 4), BorderThickness = new Thickness(0, 0, 0, 1),
+        Classes = { "SubTabs", "body" }, Margin = new Thickness(16, 10, 16, 4), BorderThickness = new Thickness(0, 0, 0, 1),
         BorderBrush = HardwareInput.Brush("BrushBorder"), ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel())
     };
 

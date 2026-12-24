@@ -13,7 +13,7 @@
             <Setter Property="Spacing" Value="6" />
         </Style>
         <Style Selector="TextBlock.figure">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="{DynamicResource Font15}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
@@ -65,10 +65,10 @@
                                 <Button Command="{Binding $parent[vm:ClusterSummary].((vm:MainViewModel)DataContext).OpenProblemCommand}"
                                         CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
-                                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconAlertTriangle}"
+                                        <Path Classes="icon" Width="{c:Size 14}" Height="{c:Size 14}" Data="{StaticResource IconAlertTriangle}"
                                               Stroke="{Binding Level, Converter={x:Static vm:MainConv.LevelToBrush}}" />
                                         <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
-                                        <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconChevronRight}"
+                                        <Path Classes="icon" Width="{c:Size 12}" Height="{c:Size 12}" Data="{StaticResource IconChevronRight}"
                                               Stroke="{StaticResource BrushDim}" />
                                     </StackPanel>
                                 </Button>

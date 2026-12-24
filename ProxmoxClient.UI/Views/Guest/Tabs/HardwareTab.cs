@@ -37,9 +37,9 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly TextBox _cpuLimit = HardwareInput.Numeric(true, 140);
     private readonly TextBox _memory = HardwareInput.Numeric(false, 140);
     private readonly TextBox _balloon = HardwareInput.Numeric(false, 140);
-    private readonly SuggestBox _bridge = new() { Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign };
-    private readonly ComboBox _nicModel = new() { Width = HardwareInput.PcWidth(260), HorizontalAlignment = HardwareInput.PcAlign };
-    private readonly TextBox _mac = new() { Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign };
+    private readonly SuggestBox _bridge = new SuggestBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
+    private readonly ComboBox _nicModel = new ComboBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(260);
+    private readonly TextBox _mac = new TextBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
     private readonly TextBox _ip = new();
     private readonly CheckBox _nicFirewall = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -103,7 +103,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         reboot.Click += async (_, _) => await RebootAsync();
         var revert = ActionBar.IconButton(Loc.T("OptionsTab_Revert"), "IconUndo", this);
         revert.Click += async (_, _) => await RevertAsync();
-        _waiting = new NoticeBar(reboot, revert);
+        _waiting = new NoticeBar(reboot, revert) { Classes = { "body" } };
 
         Content = BuildLayout();
         ApplyKindVisibility();
@@ -136,6 +136,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         var desktop = PlatformInfo.IsDesktop;
         var body = new StackPanel
         {
+            Classes = { "body" },
             Margin = desktop ? new Thickness(20, 16, 20, 10) : new Thickness(16, 12, 16, 10),
             Spacing = desktop ? 0 : 10
         };
@@ -156,10 +157,10 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
             body.Children.Add(new TextBlock
             {
                 Text = Loc.T("GuestSettingsWindow_26"), Classes = { "subtle" },
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
             });
 
-        var footer = new DockPanel { Margin = desktop ? new Thickness(20, 0, 20, 16) : new Thickness(16, 0, 16, 12) };
+        var footer = new DockPanel { Classes = { "body" }, Margin = desktop ? new Thickness(20, 0, 20, 16) : new Thickness(16, 0, 16, 12) };
         DockPanel.SetDock(_save, Dock.Right);
         footer.Children.Add(_save);
         if (desktop)

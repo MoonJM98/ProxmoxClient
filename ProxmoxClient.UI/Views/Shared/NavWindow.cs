@@ -22,7 +22,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
     private readonly ContentControl _targets = new();
-    private readonly ContentControl _headerContent = new() { IsVisible = false };
+    private readonly ContentControl _headerContent = new() { Classes = { "body" }, IsVisible = false };
     private readonly ContentControl _footer = new();
     private readonly MenuList _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
     private readonly string? _kind;
@@ -64,7 +64,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
             DockPanel.SetDock(_footer, Dock.Bottom);
             var side = new Border
             {
-                Width = 230, BorderThickness = new Thickness(0, 0, 1, 0),
+                MinWidth = 230, [!WidthProperty] = TextScale.Size(190), BorderThickness = new Thickness(0, 0, 1, 0),
                 Child = new DockPanel
                 {
                     Children =
@@ -316,7 +316,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 MinWidth = PlatformInfo.IsTouch ? 44 : 30, MinHeight = 0, VerticalAlignment = VerticalAlignment.Stretch,
                 Content = new Avalonia.Controls.Shapes.Path
                 {
-                    Classes = { "icon" }, Width = 13, Height = 13, Data = RowDetailSheet.Icon("IconChevronDown")
+                    Classes = { "icon" }, [!WidthProperty] = TextScale.Size(13), [!HeightProperty] = TextScale.Size(13), Data = RowDetailSheet.Icon("IconChevronDown")
                 }
             };
             ToolTip.SetTip(more, L.T("Shell_OpenAs"));
@@ -327,7 +327,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         // 휴대폰은 새 페이지로 열린다 — 게스트 '관리' 목록처럼 꺾쇠를 둔다
         var chevron = new Avalonia.Controls.Shapes.Path
         {
-            Classes = { "icon" }, Width = 14, Height = 14, Data = RowDetailSheet.Icon("IconChevronRight"), Opacity = 0.5
+            Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14), Data = RowDetailSheet.Icon("IconChevronRight"), Opacity = 0.5
         };
         DockPanel.SetDock(chevron, Dock.Right);
         return new DockPanel { Children = { chevron, row } };
@@ -419,6 +419,7 @@ public sealed class SubTabsView : UserControl, IUnsavedChanges
             {
                 Top(new ScrollViewer
                 {
+                    Classes = { "body" },
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                     Content = _bar

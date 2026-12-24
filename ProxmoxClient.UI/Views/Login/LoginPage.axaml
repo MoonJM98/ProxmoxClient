@@ -33,7 +33,7 @@
     <!-- WPF LoginWindow 과 같은 배치: 470 폭 한 칸을 가운데에 둔다(창 머리글 대신 브랜드 머리글). 낮은 창에서는 스크롤.
          로그인하다 접으면 좁은 화면에 남으므로 그때는 줄어든다 -->
     <ScrollViewer>
-        <StackPanel MaxWidth="470" VerticalAlignment="Center">
+        <StackPanel MaxWidth="{DynamicResource Size470}" VerticalAlignment="Center">
             <!-- 브랜드 머리글 -->
             <Border Padding="0,26,0,22">
                 <Border.Background>
@@ -57,9 +57,9 @@
                             </Border.RenderTransform>
                         </Border>
                     </Grid>
-                    <TextBlock Text="{l:Tr LoginWindow_02}" FontSize="19" FontWeight="SemiBold"
+                    <TextBlock Text="{l:Tr LoginWindow_02}" FontSize="{DynamicResource Font19}" FontWeight="SemiBold"
                                HorizontalAlignment="Center" />
-                    <TextBlock Text="{l:Tr LoginWindow_03}" FontSize="11" Foreground="{StaticResource BrushDim}"
+                    <TextBlock Text="{l:Tr LoginWindow_03}" FontSize="{DynamicResource Font11}" Foreground="{StaticResource BrushDim}"
                                HorizontalAlignment="Center" Margin="0,3,0,0" />
                 </StackPanel>
             </Border>
@@ -72,7 +72,7 @@
                         <Path Classes="icon" Width="32" Height="32" Data="{StaticResource IconServer}"
                               Stroke="{StaticResource BrushDim}" HorizontalAlignment="Center" />
                         <TextBlock Text="{l:Tr Profiles_EmptyTitle}" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        <TextBlock Text="{l:Tr Access_NoServersText}" Foreground="{StaticResource BrushDim}" FontSize="12"
+                        <TextBlock Text="{l:Tr Access_NoServersText}" Foreground="{StaticResource BrushDim}" FontSize="{DynamicResource Font12}"
                                    TextWrapping="Wrap" TextAlignment="Center" />
                         <Button c:IconAssist.Icon="{StaticResource IconPlus}" Content="{l:Tr ProfileRegisterWindow_01}"
                                 Classes="AccentButton" HorizontalAlignment="Center" Margin="0,6,0,0"
@@ -88,7 +88,7 @@
                             <DataTemplate x:DataType="vm:ProfileItem">
                                 <StackPanel Margin="2,2">
                                     <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                                    <TextBlock Foreground="{StaticResource BrushDim}" FontSize="11">
+                                    <TextBlock Foreground="{StaticResource BrushDim}" FontSize="{DynamicResource Font11}">
                                         <Run Text="{Binding Profile.Host}" /><Run Text=":" /><Run
                                             Text="{Binding Profile.Port, StringFormat='{}{0}'}" />
                                     </TextBlock>
@@ -138,7 +138,7 @@
                                       Command="{Binding ToggleRememberCommand}" IsVisible="{Binding CanRememberSecret}"
                                       Margin="0,6,0,0" />
                             <!-- 로그인 때마다 보여 안심시키는 안내라 아이콘 툴팁 대신 글로 둔다 -->
-                            <TextBlock Text="{Binding SecretNote}" Foreground="{StaticResource BrushDim}" FontSize="11"
+                            <TextBlock Text="{Binding SecretNote}" Foreground="{StaticResource BrushDim}" FontSize="{DynamicResource Font11}"
                                        TextWrapping="Wrap" Margin="0,4,0,8" />
                         </StackPanel>
 
@@ -159,9 +159,9 @@
                             </DockPanel>
                         </StackPanel>
                         <TextBlock Text="{Binding OpenIdHint}" IsVisible="{Binding IsOpenIdRealm}" TextWrapping="Wrap"
-                                   FontSize="11" Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
+                                   FontSize="{DynamicResource Font11}" Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
                         <TextBlock Text="{l:Tr Access_TokenLimits}" IsVisible="{Binding IsTokenLogin}" TextWrapping="Wrap"
-                                   FontSize="11" Foreground="{StaticResource BrushDim}" />
+                                   FontSize="{DynamicResource Font11}" Foreground="{StaticResource BrushDim}" />
                     </StackPanel>
                 </Border>
 
@@ -180,7 +180,7 @@
                                 Classes="DialogButton" Click="OnCloseClick" />
                     </StackPanel>
                     <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"
-                                     FontSize="12" Command="{Binding OpenServerManagerCommand}"
+                                     FontSize="{DynamicResource Font12}" Command="{Binding OpenServerManagerCommand}"
                                      IsEnabled="{Binding !IsSigningIn}" ToolTip.Tip="{l:Tr LoginWindow_11}">
                         <TextBlock Classes="link" Text="{l:Tr Login_ServerManager}" />
                     </HyperlinkButton>

@@ -75,13 +75,12 @@ public sealed class TaskHistoryTab : UserControl
         _period = Choice(Periods.Select(p => L.T(p.LabelKey)), 140);
         _user = new TextBox
         {
-            Width = PlatformInfo.IsDesktop ? 140 : double.NaN, VerticalAlignment = VerticalAlignment.Center,
-            PlaceholderText = L.T("MainWindow_60")
-        };
+            VerticalAlignment = VerticalAlignment.Center, PlaceholderText = L.T("MainWindow_60")
+        }.WidthOnPc(140);
         _dates = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse(PlatformInfo.IsDesktop ? "140,Auto,140" : "*,Auto,*"),
-            Children = { _from, new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, _to },
+            ColumnDefinitions = ColumnDefinitions.Parse(PlatformInfo.IsDesktop ? "Auto,Auto,Auto" : "*,Auto,*"),
+            Children = { _from.WidthOnPc(140), new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, _to.WidthOnPc(140) },
             IsVisible = false
         };
         Grid.SetColumn(_dates.Children[1], 1);
@@ -99,7 +98,7 @@ public sealed class TaskHistoryTab : UserControl
         _table = new TableTab(LoadAsync, columns.Where(c => node is null && guest is null || c.Key != "node").ToList(), "Tables_TasksHint",
             [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10)) { TapOpens = true, Footer = _more }.Embedded();
 
-        var top = new StackPanel { Children = { Conditions(), _missing } };
+        var top = new StackPanel { Classes = { "body" }, Children = { Conditions(), _missing } };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel
         {
@@ -174,13 +173,13 @@ public sealed class TaskHistoryTab : UserControl
         };
     }
 
-    private static ComboBox Choice(IEnumerable<string> names, double width)
+    private static ComboBox Choice(IEnumerable<string> names, int width)
     {
         return new ComboBox
         {
-            ItemsSource = names.ToList(), SelectedIndex = 0, Width = PlatformInfo.IsDesktop ? width : double.NaN,
+            ItemsSource = names.ToList(), SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center
-        };
+        }.WidthOnPc(width);
     }
 
     /// <summary>날짜 칸 — 옆의 고르는 칸(ComboBox)과 같은 모양으로.</summary>
@@ -188,7 +187,7 @@ public sealed class TaskHistoryTab : UserControl
     {
         var box = new CalendarDatePicker
         {
-            PlaceholderText = L.T(labelKey), MinHeight = PlatformInfo.IsTouch ? 44 : 28, Padding = new Thickness(6, 2),
+            PlaceholderText = L.T(labelKey), [!MinHeightProperty] = TextScale.InputHeight, Padding = new Thickness(6, 2),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center,
             [AutomationProperties.NameProperty] = L.T(labelKey)
         };
@@ -212,7 +211,7 @@ public sealed class TaskHistoryTab : UserControl
             box.Styles.Add(Style(x => x.OfType<CalendarItem>().Template().Name(part),
                 new Setter(HorizontalContentAlignmentProperty, HorizontalAlignment.Center),
                 new Setter(PaddingProperty, new Thickness(0)), new Setter(AutomationProperties.NameProperty, L.T(name))));
-        box.Styles.Add(Style(x => x.OfType<CalendarDayButton>(), new Setter(FontSizeProperty, 13d)));
+        box.Styles.Add(Style(x => x.OfType<CalendarDayButton>(), new Setter(FontSizeProperty, TextScale.Font(13))));
         return box;
 
         static Style Style(Func<Selector?, Selector> selector, params SetterBase[] setters)

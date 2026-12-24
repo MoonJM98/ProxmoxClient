@@ -24,20 +24,20 @@
     <!-- 게스트 -->
     <ContentPage Header="{l:Tr Cluster_TabGuests}" Icon="IconMonitor" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-            <Border Classes="banner" Margin="16,10,16,0" IsVisible="{Binding HasError}">
+            <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
             </Border>
             <!-- 지금 볼 문제 — 있을 때만. 하나면 바로 그 화면을, 여럿이면 목록을 연다 -->
-            <Button Grid.Row="1" Classes="problem" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
+            <Button Grid.Row="1" Classes="problem body" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
                     IsVisible="{Binding HasProblems}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Path Classes="icon" Data="{StaticResource IconAlertTriangle}" />
                     <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding ProblemText}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
-                    <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Data="{StaticResource IconChevronRight}" />
+                    <Path Grid.Column="2" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconChevronRight}" />
                 </Grid>
             </Button>
-            <StackPanel Grid.Row="2" Margin="16,12,16,0" Spacing="10">
+            <StackPanel Grid.Row="2" Classes="body" Margin="16,12,16,0" Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="subtle" Text="{Binding Subtitle}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding GuestSummary}"
@@ -47,13 +47,13 @@
                     <TextBox Text="{Binding SearchText}" PlaceholderText="{l:Tr Cluster_SearchHint}"
                              TextInputOptions.ContentType="Search">
                         <TextBox.InnerLeftContent>
-                            <Path Classes="icon" Width="16" Height="16" Margin="10,0,0,0" Opacity="0.6"
+                            <Path Classes="icon" Width="{DynamicResource Size16}" Height="{DynamicResource Size16}" Margin="10,0,0,0" Opacity="0.6"
                                   Data="{StaticResource IconSearch}" />
                         </TextBox.InnerLeftContent>
                         <TextBox.InnerRightContent>
                             <Button Classes="icon" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
                                     IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconX}" />
+                                <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
                             </Button>
                         </TextBox.InnerRightContent>
                     </TextBox>
@@ -63,7 +63,7 @@
                     </Button>
                 </Grid>
             </StackPanel>
-            <StackPanel Grid.Row="3" Margin="16,4,16,0">
+            <StackPanel Grid.Row="3" Classes="body" Margin="16,4,16,0">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
                                  Content="{l:Tr Cluster_FilterAll}" />
@@ -89,7 +89,7 @@
             </StackPanel>
             <RefreshContainer Grid.Row="4" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
-                    <StackPanel Margin="16,8,16,24">
+                    <StackPanel Classes="body" Margin="16,8,16,24">
                         <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
                                       v:RowMenu.Command="{Binding ShowGuestMenuCommand}"
                                       ItemsPanel="{StaticResource CardListPanel}">
@@ -123,12 +123,12 @@
     <!-- 노드 -->
     <ContentPage Header="{l:Tr Cluster_TabNodes}" Icon="IconServer" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
-            <Border Classes="banner" Margin="16,10,16,0" IsVisible="{Binding HasError}">
+            <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
-                    <StackPanel Margin="16,12,16,24" Spacing="10">
+                    <StackPanel Classes="body" Margin="16,12,16,24" Spacing="10">
                         <TextBlock Classes="subtle" Text="{Binding NodeSummary}" Margin="4,0" />
                         <ItemsControl ItemsSource="{Binding Nodes}" ItemTemplate="{StaticResource NodeRowTemplate}"
                                       Tag="{Binding OpenNodeCommand}" ItemsPanel="{StaticResource CardListPanel}" />
@@ -144,12 +144,12 @@
     <!-- 스토리지 -->
     <ContentPage Header="{l:Tr Cluster_TabStorage}" Icon="IconDatabase" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
-            <Border Classes="banner" Margin="16,10,16,0" IsVisible="{Binding HasError}">
+            <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
-                    <StackPanel Margin="16,12,16,24">
+                    <StackPanel Classes="body" Margin="16,12,16,24">
                         <ItemsControl ItemsSource="{Binding Storages}" ItemTemplate="{StaticResource StorageRowTemplate}"
                                       Tag="{Binding OpenStorageCommand}" ItemsPanel="{StaticResource CardListPanel}" />
                         <TextBlock Classes="subtle" Margin="0,40,0,0" HorizontalAlignment="Center"
@@ -166,7 +166,7 @@
         <ContentPage.IconTemplate>
             <DataTemplate x:DataType="vm:ClusterViewModel">
                 <Panel>
-                    <Path Classes="icon" Width="20" Height="20" Data="{StaticResource IconList}" />
+                    <Path Classes="icon" Width="{v:Size 20}" Height="{v:Size 20}" Data="{StaticResource IconList}" />
                     <Border Classes="badge" IsVisible="{Binding HasRunningTasks}">
                         <TextBlock Text="{Binding RunningTaskCount}" />
                     </Border>
@@ -174,14 +174,14 @@
             </DataTemplate>
         </ContentPage.IconTemplate>
         <Grid RowDefinitions="Auto,Auto,Auto,*">
-            <Border Classes="banner" Margin="16,10,16,0" IsVisible="{Binding HasError}">
+            <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
             </Border>
             <!-- 작업 목록만 못 읽음(권한 없음 등) — 나머지 탭은 정상 -->
-            <Border Grid.Row="1" Classes="banner" Margin="16,10,16,0" IsVisible="{Binding HasTasksError}">
+            <Border Grid.Row="1" Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasTasksError}">
                 <TextBlock Text="{Binding TasksErrorMessage}" TextWrapping="Wrap" />
             </Border>
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="16,8,16,0">
+            <StackPanel Grid.Row="2" Classes="body" Orientation="Horizontal" Margin="16,8,16,0">
                 <RadioButton Classes="chip" GroupName="tasks" IsChecked="{Binding TaskFilterAll}"
                              Content="{l:Tr Cluster_FilterAll}" />
                 <RadioButton Classes="chip" GroupName="tasks" IsChecked="{Binding TaskFilterRunning}"
@@ -191,7 +191,7 @@
             </StackPanel>
             <RefreshContainer Grid.Row="3" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
-                    <StackPanel Margin="16,8,16,24">
+                    <StackPanel Classes="body" Margin="16,8,16,24">
                         <ItemsControl ItemsSource="{Binding Tasks}" ItemTemplate="{StaticResource TaskRowTemplate}"
                                       Tag="{Binding OpenTaskCommand}" v:RowMenu.Command="{Binding ShowTaskMenuCommand}"
                                       ItemsPanel="{StaticResource CardListPanel}" />
@@ -209,7 +209,7 @@
     <!-- 관리(데이터센터·만들기) -->
     <ContentPage Header="{l:Tr Cluster_TabManage}" Icon="IconSettings" IconTemplate="{StaticResource TabIconTemplate}">
         <ScrollViewer>
-            <StackPanel Margin="16,12,16,24" Spacing="16">
+            <StackPanel Classes="body" Margin="16,12,16,24" Spacing="16">
                 <Border Classes="card" Padding="0">
                     <Button Classes="row" Padding="14,12" Command="{Binding OpenAccountCommand}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
@@ -218,7 +218,7 @@
                                 <TextBlock Text="{Binding Session.UserDisplay}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Classes="subtle" Text="{l:Tr Mb_Account}" />
                             </StackPanel>
-                            <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                            <Path Grid.Column="2" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Opacity="0.5"
                                   Data="{StaticResource IconChevronRight}" />
                         </Grid>
                     </Button>

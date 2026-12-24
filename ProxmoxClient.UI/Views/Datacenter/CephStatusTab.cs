@@ -22,7 +22,7 @@ public sealed class CephStatusTab : UserControl
     private readonly PeriodicRefresher _refresher;
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Conv.ErrorBrush, IsVisible = false };
     private readonly TextBlock _notice = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
-    private readonly TilePanel _cards = new() { MinTileWidth = 380 };
+    private readonly TilePanel _cards = new() { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340 };
     private readonly Border _health = new() { Classes = { "card" } };
     private readonly Border _services = new() { Classes = { "card" } };
     private readonly Border _data = new() { Classes = { "card" } };
@@ -54,7 +54,7 @@ public sealed class CephStatusTab : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
                 Children =
                 {
                     new TextBlock { Text = L.T(spec.HintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },
@@ -135,7 +135,7 @@ public sealed class CephStatusTab : UserControl
         var muted = ceph.Checks.Where(check => check.Muted).ToList();
         if (muted.Count > 0)
         {
-            var list = new StackPanel { Opacity = 0.75 };
+            var list = new StackPanel();
             foreach (var check in muted) list.Children.Add(Foldable(check.Code, CheckTitle(check), Details(check)));
             card.Children.Add(Foldable("muted", new TextBlock { Text = L.T("St_CephMuted", muted.Count), Classes = { "subtle" } }, list));
         }
@@ -151,7 +151,7 @@ public sealed class CephStatusTab : UserControl
             Children =
             {
                 new TextBlock { Text = check.Message, TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = check.Code, Classes = { "subtle" }, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }
+                new TextBlock { Text = check.Code, Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(12), VerticalAlignment = VerticalAlignment.Center }
             }
         };
         Grid.SetColumn(text, 1);
@@ -206,7 +206,7 @@ public sealed class CephStatusTab : UserControl
     {
         var arrow = new Avalonia.Controls.Shapes.Path
         {
-            Classes = { "icon" }, Width = 14, Height = 14, Opacity = 0.5,
+            Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14), Opacity = 0.5,
             Data = RowDetailSheet.Icon("IconChevronRight")
         };
         Grid.SetColumn(arrow, 1);

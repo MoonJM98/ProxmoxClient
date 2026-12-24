@@ -90,9 +90,28 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
 - 휴대폰 규칙(검사 도구가 확인):
   - 단추 줄은 **한 줄** — 넘치면 가로로 밀어 보는 줄(`ScrollViewer` 가로 + `StackPanel` 가로). `WrapPanel` 로 두 줄로 꺾지 않는다
     (콘솔·터미널 특수 키 막대). 선택지가 많으면 칩 대신 목록(`ComboBox`).
-  - 입력 칸은 **오른쪽 끝까지** — PC 고정 폭은 `HardwareInput.PcWidth(폭)`·`PcAlign`(휴대폰이면 남은 폭), 숫자 칸은
+  - 입력 칸은 **오른쪽 끝까지** — PC 고정 폭은 `.WidthOnPc(폭)`·`HardwareInput.PcAlign`(휴대폰이면 남은 폭), 숫자 칸은
     `HardwareInput.Numeric` 이 휴대폰에서 폭을 무시한다.
   - 단추 글자는 한 줄 — 좁으면 아이콘만(`CompactButton`).
   - 검사: `AUDIT=1 dotnet tools/UiSnapshot/... --mode mobile --target <화면>` → `AUDIT` 줄(두 줄 글자·잘림·화면 밖·
     두 줄 단추 줄·좁은 입력)이 없어야 한다.
 - 데스크톱 표는 WPF TableTab 과 같이 행 사이 가로선.
+
+## 글자 크기와 폭
+
+- 글자 크기를 숫자로 박지 않는다 — XAML 은 `{DynamicResource Font13}`, 코드는 `[!TextBlock.FontSizeProperty] = TextScale.Font(13)`.
+  글자와 함께 커져야 하는 폭·높이·아이콘은 `{DynamicResource Size88}`·`TextScale.Size(88)`. 13·88 은 배율이 1일 때의 크기이고,
+  배율이 바뀌면(설정·모니터 이동·폴더블) 열려 있는 화면이 따라간다. 터치 기기의 글자는 12px 보다 작아지지 않는다.
+- `DataTemplate`·`ControlTemplate` 안에서는 `{v:Font 12}`·`{v:Size 14}`(`Views/Controls/ScaleExtensions.cs`) — 틀 안의
+  `DynamicResource` 는 스타일(`TextBlock.subtle` 등)이 정한 크기에 져서 듣지 않는다.
+- 걸 수 없는 것(표의 열, 직접 그리는 그래프)은 `TextScale.Of(…)` 로 구하고 `TextScale.Watch(컨트롤, 비율 => …)` 로 따라간다.
+  표의 줄은 `RowHeight`, 입력 칸은 `InputHeight`(터치 기기에서는 누를 만한 크기보다 작아지지 않는다).
+- 보조 글은 `subtle`·`dim` — 바탕과 4.5:1 이상인 색이다. `Opacity` 로 글을 흐리게 하지 않는다(꺼진 단추·입력 칸은 예외).
+- 휴대폰 배치의 본문에는 `Classes="body"` — 넓은 화면(펼친 폴더블·가로)에서 가운데 720px 까지만 쓴다(`Themes/Phone.axaml`).
+  스크롤 막대는 화면 끝에 남게 `ScrollViewer` 가 아니라 그 안의 것에 붙인다. 화면의 주 단추는 `Button.wide`(400px 까지).
+  글을 줄 바꿈 없이 보는 화면(로그·모니터·그래프)은 끝까지 쓴다.
+- PC·태블릿의 입력 화면은 `LeftColumn` 으로 왼쪽에 모은다 — 넓은 창에서 칸이 늘어지지 않는다. 좁으면 `FormRow` 가 이름을 칸 위로 올린다.
+- 창의 폭으로 배치를 가를 때도 `TextScale.Of(960)` 과 견준다 — 작은 태블릿(짧은 변 600)과 글자를 키운 PC 는 자리가 똑같이 모자란다.
+- 검사: `AUDIT=1` 은 화면마다 `넓음`(글 폭의 3배이면서 240px 보다 넓은 단추, 520px 보다 넓은 한 줄 입력 칸)·`작은 글자`·`대비`·
+  `박힌 글자`(배율을 바꿔도 그대로인 글자)도 적는다. `--size 884x1104`·`--text 150` 으로 창 크기와 배율을 바꿔 보고, 설정·단축키는
+  `--target check:display`.

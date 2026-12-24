@@ -28,6 +28,9 @@ public sealed class AppSettingsPage : UserControl
         ("en", "AppSettings_LangEn")
     ];
 
+    private static readonly (int Percent, string LabelKey)[] TextSizes =
+        [(90, "Disp_TextSmall"), (100, "Disp_TextNormal"), (115, "Disp_TextLarge"), (130, "Disp_TextLargest")];
+
     private static readonly (string Value, string Label)[] ByteUnitChoices =
     [
         (nameof(ByteDisplayUnit.Auto), "AppSettings_ByteAuto"),
@@ -45,9 +48,11 @@ public sealed class AppSettingsPage : UserControl
     private readonly Border _footer;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private AppSettings _current;
+    private int _textPercent = TextScale.UserPercent; // 저장된 글자 크기 — 저장하지 않고 나가면 이 크기로 돌아간다
 
     private TextBox _interval = null!;
     private CheckBox _autoRefresh = null!;
+    private ComboBox _textSize = null!;
     private ComboBox _language = null!;
     private ComboBox _byteUnit = null!;
     private CheckBox? _secureScreen;
@@ -96,6 +101,7 @@ public sealed class AppSettingsPage : UserControl
         DockPanel.SetDock(_footer, Dock.Bottom);
 
         Content = new DockPanel { Children = { _footer, _tabs } };
+        Navigator.OnClosed(this, () => TextScale.UserPercent = _textPercent);
     }
 
     private Control BuildGeneral()
@@ -114,12 +120,17 @@ public sealed class AppSettingsPage : UserControl
 
         panel.Children.Add(Section("AppSettingsWindow_04"));
 
+        _textSize = TextSizeBox();
+        _textSize.WidthOnPc(200);
+        panel.Children.Add(HardwareInput.Form(Loc.T("Disp_TextSize"), _textSize, PlatformInfo.IsTouch ? null
+            : Loc.T("Disp_TextSizeHint", PlatformInfo.Shortcut("Ctrl+="), PlatformInfo.Shortcut("Ctrl+-"), PlatformInfo.Shortcut("Ctrl+0"))));
+
         _language = ChoiceBox.Create(LanguageChoices, _current.Language, stretch: !PlatformInfo.IsDesktop);
-        _language.Width = PlatformInfo.IsDesktop ? 200 : double.NaN;
+        _language.WidthOnPc(200);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_05"), _language, Loc.T("AppSettingsWindow_06")));
 
         _byteUnit = ChoiceBox.Create(ByteUnitChoices, _current.ByteUnit.ToString(), stretch: !PlatformInfo.IsDesktop);
-        _byteUnit.Width = PlatformInfo.IsDesktop ? 200 : double.NaN;
+        _byteUnit.WidthOnPc(200);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_07"), _byteUnit, Loc.T("AppSettingsWindow_08")));
 
         // 화면 보호 — 지원하는 플랫폼(Android)에서만
@@ -147,6 +158,17 @@ public sealed class AppSettingsPage : UserControl
         panel.Children.Add(HardwareInput.Form(Loc.T("Settings_Log"), logButtons, Loc.T("Settings_LogHint")));
 
         return panel;
+    }
+
+    /// <summary>글자 크기 — 고르면 바로 그 크기로 보인다.</summary>
+    private ComboBox TextSizeBox()
+    {
+        var sizes = TextSizes.Select(size => (size.Percent, Label: $"{Loc.T(size.LabelKey)} ({size.Percent}%)")).ToList();
+        if (sizes.All(size => size.Percent != _textPercent)) sizes.Add((_textPercent, $"{_textPercent}%")); // 단축키로 고른 사이 값
+        var box = ChoiceBox.Create([.. sizes.OrderBy(size => size.Percent).Select(size => ($"{size.Percent}", size.Label))],
+            $"{_textPercent}", stretch: !PlatformInfo.IsDesktop);
+        box.SelectionChanged += (_, _) => TextScale.UserPercent = int.Parse(ComboChoices.Selected(box));
+        return box;
     }
 
     /// <summary>앱 기록 끝부분을 대화상자로(글은 선택·복사할 수 있다).</summary>
@@ -229,6 +251,7 @@ public sealed class AppSettingsPage : UserControl
         {
             RefreshIntervalSeconds = seconds,
             AutoRefreshOnStart = _autoRefresh.IsChecked == true,
+            TextPercent = TextScale.UserPercent,
             ByteUnit = Enum.TryParse<ByteDisplayUnit>(ComboChoices.Selected(_byteUnit), out var unit) ? unit : ByteDisplayUnit.Auto,
             Language = ComboChoices.Selected(_language) is { Length: > 0 } language ? language : AppSettings.AutoLanguage,
             SecureScreen = _secureScreen?.IsChecked == true || (_secureScreen is null && _current.SecureScreen)
@@ -246,6 +269,7 @@ public sealed class AppSettingsPage : UserControl
             await _store.SaveAsync(settings);
             if (settings.Language != _current.Language) AppServices.Dialogs.Toast(Loc.T("AppSettingsWindow_06"));
             _current = settings;
+            _textPercent = settings.TextPercent;
             ByteFormatter.DisplayUnit = settings.ByteUnit;
             if (ScreenSecurity.IsSupported) ScreenSecurity.Set(settings.SecureScreen);
             if (_saved is not null) await _saved();

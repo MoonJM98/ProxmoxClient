@@ -4,6 +4,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Datacenter;
@@ -38,7 +39,7 @@ public sealed class PermissionsView : UserControl
         }, UserPermissions.Columns, "DcUsers_PermissionsHint", filterable: true);
         _paths.SelectionChanged += (_, _) => table.Narrow = Chosen is { } path ? row => row["path"] == path : null;
 
-        var side = new Border { Width = 250, BorderThickness = new Thickness(0, 0, 1, 0), Child = new ScrollViewer { Content = _paths } };
+        var side = new Border { [!WidthProperty] = TextScale.Size(250), BorderThickness = new Thickness(0, 0, 1, 0), Child = new ScrollViewer { Content = _paths } };
         side.Bind(Border.BackgroundProperty, side.GetResourceObservable("CardBackgroundBrush"));
         side.Bind(Border.BorderBrushProperty, side.GetResourceObservable("CardBorderBrush"));
         DockPanel.SetDock(side, Dock.Left);

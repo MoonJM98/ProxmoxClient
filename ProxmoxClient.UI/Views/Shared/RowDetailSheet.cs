@@ -41,14 +41,14 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         {
             var chip = StatusChip.Create(status, level, full: status.Length <= 40);
             chip.Margin = new Thickness(10, 0, 0, 0);
-            chip.MaxWidth = 200;
+            chip[!MaxWidthProperty] = TextScale.Size(200);
             DockPanel.SetDock(chip, Dock.Right);
             header.Children.Add(chip);
         }
 
         header.Children.Add(new SelectableTextBlock
         {
-            Text = title, Classes = { "headline" }, TextWrapping = TextWrapping.Wrap, FontSize = 17,
+            Text = title, Classes = { "headline" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(17),
             FontWeight = FontWeight.SemiBold
         });
 

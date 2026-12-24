@@ -19,9 +19,9 @@ public sealed class AccountButton : Button
     /// <summary>좁은 창에서는 이름을 줄이고, 더 좁으면(세로로 든 태블릿) 아이콘만 — 옆의 연결 상태가 가려지지 않게.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
-        const double others = 370; // 이 단추의 아이콘·화살표와 연결 상태·자동 새로고침
+        var others = TextScale.Of(370); // 이 단추의 아이콘·화살표와 연결 상태·자동 새로고침
         var room = availableSize.Width - others;
-        _name.MaxWidth = room < 48 ? 0 : Math.Min(room, 180);
+        _name.MaxWidth = room < 48 ? 0 : Math.Min(room, TextScale.Of(180));
         return base.MeasureOverride(availableSize);
     }
 

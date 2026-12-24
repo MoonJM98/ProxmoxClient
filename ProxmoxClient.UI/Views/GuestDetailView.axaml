@@ -18,7 +18,7 @@
     </UserControl.Styles>
 
     <ScrollViewer>
-        <StackPanel Margin="16,12,16,32" Spacing="12">
+        <StackPanel Classes="body" Margin="16,12,16,32" Spacing="12">
 
             <!-- 상태를 새로 고치지 못함(권한·연결) — 화면은 마지막 값을 유지 -->
             <Border Classes="banner" IsVisible="{Binding HasError}">
@@ -75,7 +75,7 @@
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    FontFamily="fonts:App#JetBrains Mono, fonts:App#Pretendard" />
-                                        <Path Grid.Column="1" Classes="icon" Width="15" Height="15" Margin="10,0,0,0" Opacity="0.7"
+                                        <Path Grid.Column="1" Classes="icon" Width="{v:Size 15}" Height="{v:Size 15}" Margin="10,0,0,0" Opacity="0.7"
                                               Data="{StaticResource IconCopy}" />
                                     </Grid>
                                 </Button>
@@ -164,7 +164,8 @@
             </Border>
 
             <!-- 전원 — 지금 할 수 있는 것만. 작업이 도는 동안은 같은 자리에 진행 상황 -->
-            <ItemsControl ItemsSource="{Binding PowerEntries}" IsVisible="{Binding HasPowerEntries}" Margin="-4,0">
+            <ItemsControl ItemsSource="{Binding PowerEntries}" IsVisible="{Binding HasPowerEntries}" Margin="-4,0"
+                          MaxWidth="{Binding PowerEntries.Count, Converter={x:Static c:PhoneConv.TilesWidth}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="1" />
@@ -175,7 +176,7 @@
                         <Button Classes="tile" Classes.danger="{Binding IsDanger}" Classes.accent="{Binding IsPrimary}"
                                 Command="{Binding Command}" CommandParameter="{Binding Parameter}">
                             <StackPanel Spacing="6">
-                                <Path Classes="icon" Width="20" Height="20" Data="{Binding IconKey, Converter={x:Static c:Conv.Icon}}" />
+                                <Path Classes="icon" Width="{v:Size 20}" Height="{v:Size 20}" Data="{Binding IconKey, Converter={x:Static c:Conv.Icon}}" />
                                 <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -289,7 +290,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ConfigEntry">
                                 <StackPanel Margin="0,4" Spacing="1">
-                                    <TextBlock Classes="subtle" FontSize="12" Text="{Binding Key}" />
+                                    <TextBlock Classes="subtle" FontSize="{v:Font 12}" Text="{Binding Key}" />
                                     <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>

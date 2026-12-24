@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Main;
 
 namespace ProxmoxClient.UI.Views.Shared;
@@ -105,8 +106,8 @@ public sealed class TagList : Decorator
     {
         return new Border
         {
-            Background = back, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0),
-            Child = new TextBlock { Text = tag, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = text }
+            Background = back, CornerRadius = new CornerRadius(99), Padding = new Thickness(7, 0),
+            Child = new TextBlock { Text = tag, [!TextBlock.FontSizeProperty] = TextScale.Font(11), FontWeight = FontWeight.SemiBold, Foreground = text }
         };
     }
 }

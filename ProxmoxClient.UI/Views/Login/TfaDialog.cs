@@ -29,7 +29,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     private readonly TextBox _code = new() { MinHeight = 40 };
     private readonly TextBox _pin = new() { MinHeight = 40, PasswordChar = '•', IsVisible = false, MaxLength = 63 };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+    private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12) };
     private readonly Button _ok = new() { Content = L.T("Common_Ok"), MinWidth = 88, MinHeight = 40 };
     private readonly Button _cancel = new() { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
     private TfaKind _kind;
@@ -110,7 +110,7 @@ public sealed class TfaDialog : UserControl, IDismissible
             body.Children.Add(new TextBlock
             {
                 Text = note, Classes = { "subtle" },
-                TextWrapping = TextWrapping.Wrap, FontSize = 12
+                TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
             });
         body.Children.Add(_status);
         body.Children.Add(new StackPanel

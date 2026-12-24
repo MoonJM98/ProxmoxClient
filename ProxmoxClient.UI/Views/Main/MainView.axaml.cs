@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
+using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Settings;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
@@ -32,11 +34,17 @@ public partial class MainView : ContentPage
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        SizeChanged += (_, _) =>
-        {
-            ApplyDockHeight();
-            FitToolbar();
-        };
+        SizeChanged += (_, _) => FitSize();
+        TextScale.Watch(this, _ => FitSize());
+    }
+
+    private void FitSize()
+    {
+        ApplyDockHeight();
+        Layout.Classes.Set("narrow", Bounds.Width < TextScale.Of(NarrowWidth));
+        SettingsButton.Classes.Set("short", Bounds.Width < TextScale.Of(FoldableWidth));
+        foreach (var button in new[] { SwitchButton, DatacenterButton })
+            button.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -45,13 +53,13 @@ public partial class MainView : ContentPage
         // 초점이 이 화면 밖(막 열렸을 때의 창)에 있어도 듣도록 창에 건다
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnShortcut);
-        TextScale.Changed += FitToolbar;
-        FitToolbar();
+        // 글자 크기는 이 위에 연 화면에서도 바꾼다 — 떨어질 때 떼지 않으므로, 다시 붙을 때 두 번 걸리지 않게 먼저 뗀다
+        _top?.RemoveHandler(KeyDownEvent, OnTextSizeKey);
+        _top?.AddHandler(KeyDownEvent, OnTextSizeKey);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        TextScale.Changed -= FitToolbar;
         _top?.RemoveHandler(KeyDownEvent, OnShortcut);
         _top = null;
         base.OnDetachedFromVisualTree(e);
@@ -71,14 +79,6 @@ public partial class MainView : ContentPage
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.ShowTaskDock)) ApplyDockHeight();
-    }
-
-    private void FitToolbar()
-    {
-        Layout.Classes.Set("narrow", Bounds.Width < NarrowWidth);
-        SettingsButton.Classes.Set("short", Bounds.Width < TextScale.Of(FoldableWidth));
-        foreach (var button in new[] { SwitchButton, DatacenterButton })
-            button.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
     }
 
     /// <summary>작은 창에서는 정한 높이보다 낮춘다 — 창을 키우면 돌아온다.</summary>
@@ -141,5 +141,29 @@ public partial class MainView : ContentPage
             default:
                 return false;
         }
+    }
+
+    /// <summary>글자 크기 — Ctrl+= 크게 · Ctrl+- 작게 · Ctrl+0 보통. 설정 화면에서는 그 화면의 칸으로 바꾼다.</summary>
+    private static void OnTextSizeKey(object? sender, KeyEventArgs e)
+    {
+        var navigator = AppServices.Navigator;
+        if ((e.KeyModifiers & ~KeyModifiers.Shift) != AppKeys.Command // "Ctrl++" 는 Shift 와 함께 눌린다
+            || navigator.Home is not MainViewModel vm || navigator.CurrentPage is ContentPage { Content: AppSettingsPage })
+            return;
+
+        var percent = e.Key switch
+        {
+            Key.OemPlus or Key.Add => TextScale.UserPercent + AppSettings.TextPercentStep,
+            Key.OemMinus or Key.Subtract => TextScale.UserPercent - AppSettings.TextPercentStep,
+            Key.D0 or Key.NumPad0 => AppSettings.DefaultTextPercent,
+            _ => 0
+        };
+        if (percent == 0) return;
+
+        e.Handled = true;
+        percent = Math.Clamp(percent, AppSettings.MinTextPercent, AppSettings.MaxTextPercent);
+        TextScale.UserPercent = percent;
+        AppServices.Dialogs.Toast(L.T("Disp_TextPercent", percent));
+        _ = vm.UpdateSettingsAsync(s => s with { TextPercent = percent });
     }
 }

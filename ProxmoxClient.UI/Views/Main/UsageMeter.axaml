@@ -22,7 +22,7 @@
                      Foreground="{Binding #Root.Bar.Percent, Converter={x:Static vm:MainConv.UsageBrush}}"
                      IsVisible="{Binding #Root.Bar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes.unknown="{Binding #Root.Bar.Percent, Converter={x:Static ObjectConverters.IsNull}}"
-                   FontSize="12" VerticalAlignment="Center"
+                   FontSize="{DynamicResource Font12}" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" Width="{Binding #Root.TextWidth}" Text="{Binding #Root.Bar.Text}"
                    IsVisible="{Binding #Root.ShowText}" />
     </Grid>

@@ -30,7 +30,7 @@ public sealed class GuestHeader : UserControl
     private readonly ServerSession _session;
     private readonly PveResource _guest;
     private readonly Ellipse _dot = new() { Classes = { "dot" } };
-    private readonly Path _lock = new() { Classes = { "icon" }, Width = 13, Height = 13 };
+    private readonly Path _lock = new() { Classes = { "icon" }, [!WidthProperty] = TextScale.Size(13), [!HeightProperty] = TextScale.Size(13) };
     private readonly TextBlock _state = new() { FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _where = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _ha = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -162,7 +162,7 @@ public sealed class GuestHeader : UserControl
         var button = ActionBar.IconButton(label, iconKey, this);
         button.Margin = new Thickness(0);
         button.Padding = new Thickness(6);
-        button.FontSize = 12; // 좁은 칸에 영어 "Shut down" 까지 들어가게
+        button[!FontSizeProperty] = TextScale.Font(12); // 좁은 칸에 영어 "Shut down" 까지 들어가게
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         return button;
     }

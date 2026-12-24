@@ -50,7 +50,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
             Children =
             {
                 new TextBlock { Text = title, Classes = { "headline" }, Margin = new Thickness(20, 18, 20, 8) },
-                InRow(1, new ScrollViewer { MaxHeight = 520, Padding = new Thickness(20, 4, 20, 4), Content = _body }),
+                InRow(1, new ScrollViewer { [!MaxHeightProperty] = TextScale.Size(520), Padding = new Thickness(20, 4, 20, 4), Content = _body }),
                 InRow(2, new StackPanel
                 {
                     Margin = new Thickness(20, 8, 20, 16), Spacing = 10,

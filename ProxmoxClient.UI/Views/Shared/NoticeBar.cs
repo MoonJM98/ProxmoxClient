@@ -16,14 +16,11 @@ public sealed class NoticeBar : UserControl
     private readonly Border _box;
     private readonly Avalonia.Controls.Shapes.Path _icon = new()
     {
-        Classes = { "icon" }, Data = RowDetailSheet.Icon("IconAlertTriangle"), Width = 18, Height = 18, Margin = new Thickness(0, 0, 10, 0)
+        Classes = { "icon" }, Data = RowDetailSheet.Icon("IconAlertTriangle"), [!WidthProperty] = TextScale.Size(18), [!HeightProperty] = TextScale.Size(18), Margin = new Thickness(0, 0, 10, 0)
     };
 
     public NoticeBar(params Button[] actions)
     {
-        // PC 는 글 오른쪽에, 휴대폰은 글 아래에 단추를 둔다
-        DockPanel.SetDock(_buttons, PlatformInfo.IsDesktop ? Dock.Right : Dock.Bottom);
-        _buttons.Margin = PlatformInfo.IsDesktop ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
         Content = _box = new Border
         {
             Classes = { "card" }, Padding = new Thickness(12, 10),
@@ -32,6 +29,9 @@ public sealed class NoticeBar : UserControl
         Buttons = actions;
         IsError = false;
         Text = null;
+        PlaceButtons();
+        SizeChanged += (_, _) => PlaceButtons();
+        TextScale.Watch(this, _ => PlaceButtons());
     }
 
     public string? Text
@@ -68,5 +68,13 @@ public sealed class NoticeBar : UserControl
             _buttons.Children.AddRange(value);
             _buttons.IsVisible = value.Count > 0;
         }
+    }
+
+    /// <summary>글 오른쪽에, 폭이 좁거나 휴대폰이면 글 아래에 단추를 둔다.</summary>
+    private void PlaceButtons()
+    {
+        var beside = PlatformInfo.IsDesktop && Bounds.Width >= TextScale.Of(480);
+        DockPanel.SetDock(_buttons, beside ? Dock.Right : Dock.Bottom);
+        _buttons.Margin = beside ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
     }
 }

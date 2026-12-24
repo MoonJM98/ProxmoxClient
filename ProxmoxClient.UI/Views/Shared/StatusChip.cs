@@ -56,6 +56,13 @@ public static class StatusChip
         return Brushes[(int)level];
     }
 
+    /// <summary>앱 바탕에 글자색을 옅게 섞은 색 — 비치게 두면 고른 줄의 파란 바탕에서 글이 읽히지 않는다.</summary>
+    private static Color Tint(Color color)
+    {
+        static byte Mix(byte value) => (byte)(value * 0.16 + 0x1E * 0.84);
+        return Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B));
+    }
+
     public static Border Create(string text, StatusLevel level, bool full = false)
     {
         var brush = (ISolidColorBrush)BrushOf(level);
@@ -67,7 +74,7 @@ public static class StatusChip
             : text;
         return new Border
         {
-            Background = new SolidColorBrush(brush.Color, 0.16),
+            Background = new SolidColorBrush(Tint(brush.Color)),
             BorderBrush = new SolidColorBrush(brush.Color, 0.45),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
@@ -76,7 +83,7 @@ public static class StatusChip
             HorizontalAlignment = HorizontalAlignment.Right,
             Child = new TextBlock
             {
-                Text = shown, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = brush,
+                Text = shown, [!TextBlock.FontSizeProperty] = TextScale.Font(12), FontWeight = FontWeight.SemiBold, Foreground = brush,
                 TextWrapping = full ? TextWrapping.Wrap : TextWrapping.NoWrap
             }
         };

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -59,6 +60,8 @@ public static partial class DatacenterChecks
         Click(c, "Common_Ok");
         c.Check("알림 규칙 — 시간대 형식", "보내기 전에 칸 아래에서 알림", SheetError(c), SheetError(c) == L.T("Dc2_BadTimeRange"));
         Type(c, Field(c, "Dc2_TimeRange"), "21:00-23:30");
+        Visible<CheckPicker>(c).First().BringIntoView(); // 화면 밖의 줄은 만들어져 있지 않다
+        c.Pump(200);
         ClickAt(c, Visible<CheckBox>(c).First(b => (b.Content as string ?? LabelOf(b)).Contains(L.T("Dc2_NotifyType_fencing"))));
         c.Shot("notify-matcher-edited");
         Click(c, "Common_Ok");

@@ -14,6 +14,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Main;
@@ -24,6 +25,7 @@ public partial class GuestListPane : UserControl
     private const int PageRows = 10;
     private const double SearchMinWidth = 120;
 
+    private readonly Action _fitColumns;
     private MainViewModel? _vm;
     /// <summary>뷰모델에 맞춰 표의 선택을 바꾸는 중 — 되돌아온 선택 알림은 무시한다.</summary>
     private bool _syncing;
@@ -45,11 +47,9 @@ public partial class GuestListPane : UserControl
         GuestGrid.PointerCaptureLost += (_, _) => EndTouch();
         GuestGrid.Tapped += OnTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
-        Tables.KeepFitted(GuestGrid, FitColumns);
+        _fitColumns = Tables.KeepFitted(GuestGrid, ExtraColumns);
         SizeChanged += (_, _) => FitHeader();
-        // 글자 크기가 바뀌면 목록의 폭은 그대로여도 단추가 넓어진다
-        Tools.SizeChanged += (_, _) => FitHeader();
-        BulkBar.SizeChanged += (_, _) => FitHeader();
+        TextScale.Watch(this, _ => FitHeader());
     }
 
     public void FocusSearch()
@@ -112,27 +112,38 @@ public partial class GuestListPane : UserControl
         }
     }
 
-    /// <summary>좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀 다음 단추를 아이콘만 남긴다.</summary>
+    /// <summary>
+    ///     좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀다. 그래도 넘치면(작은 태블릿, 큰 글자)
+    ///     단추를 아랫줄로 내려 다시 다 보이고, 아랫줄에서도 넘치는 단추는 아이콘만 남긴다.
+    /// </summary>
     private void FitHeader()
     {
-        var several = _vm?.IsMultiSelect == true;
-        FilterChips.IsVisible = !several || Bounds.Width >= 1060;
-        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 되도록 남기고 템플릿 표시를 먼저 뺀다
-        Control[] extras = several ? [SearchBox]
-            : _vm?.GroupingIndex > 0 ? [CountText, TemplateCheck, GroupPicker] : [CountText, GroupPicker, TemplateCheck];
-        Button[] buttons = several ? [ClearButton, ..BulkPower.Children.OfType<Button>().Reverse()] : [CreateButton];
-        SearchBox.IsVisible = CountText.IsVisible = TemplateCheck.IsVisible = GroupPicker.IsVisible = true;
+        var bar = _vm?.IsMultiSelect == true ? BulkBar : Tools;
+        FilterChips.IsVisible = bar == Tools || Bounds.Width >= TextScale.Of(1060);
+        Button[] buttons = [ClearButton, ..BulkPower.Children.OfType<Button>().Reverse()];
         foreach (var button in buttons) Shorten(button, false);
-        foreach (var extra in extras.TakeWhile(_ => !Fits())) extra.IsVisible = false;
-        foreach (var button in buttons.TakeWhile(_ => !Fits())) Shorten(button, true);
-        Header.ColumnDefinitions[0].MinWidth = SearchBox.IsVisible ? SearchMinWidth : 0;
+        PlaceBelow(false);
+        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 남기고 템플릿 표시를 뺀다
+        Control[] extras = [CountText, _vm?.GroupingIndex > 0 ? TemplateCheck : GroupPicker];
+        foreach (var extra in extras) extra.IsVisible = true;
+        if (Fits()) return;
 
-        bool Fits()
+        foreach (var extra in extras)
         {
-            var bar = several ? BulkBar : Tools;
-            FilterChips.Measure(Size.Infinity);
-            bar.Measure(Size.Infinity);
-            return (SearchBox.IsVisible ? SearchMinWidth : 0) + FilterChips.DesiredSize.Width + bar.DesiredSize.Width <= Bounds.Width;
+            extra.IsVisible = false;
+            if (Fits()) return;
+        }
+
+        foreach (var extra in (Control[])[FilterChips, .. extras]) extra.IsVisible = true;
+        PlaceBelow(true);
+        foreach (var button in buttons.TakeWhile(_ => WidthOf(bar) > Bounds.Width)) Shorten(button, true);
+
+        bool Fits() => SearchMinWidth + WidthOf(FilterChips) + WidthOf(bar) <= Bounds.Width;
+
+        static double WidthOf(Control control)
+        {
+            control.Measure(Size.Infinity);
+            return control.DesiredSize.Width;
         }
 
         static void Shorten(Button button, bool on)
@@ -141,6 +152,14 @@ public partial class GuestListPane : UserControl
             // 단추 안이 바뀐 것은 다음 배치 때에야 바깥에 알려진다 — 바로 잴 수 있게 사이의 것도 다시 재게 한다
             foreach (var part in button.GetVisualDescendants().Concat(button.GetSelfAndVisualAncestors().TakeWhile(x => x is not Grid)))
                 (part as Layoutable)?.InvalidateMeasure();
+        }
+
+        void PlaceBelow(bool below)
+        {
+            Grid.SetRow(bar, below ? 1 : 0);
+            Grid.SetColumn(bar, below ? 0 : 3);
+            Grid.SetColumnSpan(bar, below ? 4 : 1);
+            bar.Margin = below ? new Thickness(0, 8, 0, 0) : new Thickness(14, 0, 0, 0);
         }
     }
 
@@ -252,7 +271,7 @@ public partial class GuestListPane : UserControl
         _rowsChanged = false;
         _syncing = false;
         SyncSelection();
-        FitColumns();
+        _fitColumns();
     }
 
     /// <summary>표의 묶음을 뷰모델에 맞춘다 — 차례를 정해 주므로 접어서 줄이 없는 묶음도 제목은 남는다.</summary>
@@ -283,11 +302,11 @@ public partial class GuestListPane : UserControl
     }
 
     /// <summary>풀 열은 풀을 쓰는 서버에서만 보인다.</summary>
-    private void FitColumns()
+    private string[][] ExtraColumns()
     {
         var usesPools = _vm?.UsesPools == true;
         if (!usesPools) GuestGrid.Columns.First(c => c.SortMemberPath == "Pool").IsVisible = false;
-        Tables.FitColumns(GuestGrid, ["MemBytes"], ["Kind"], ["Node"], ["MaxDiskBytes"], ["UptimeSeconds"], usesPools ? ["Pool"] : [], ["NodeCpuPercent", "NodeMemPercent"]);
+        return [["MemBytes"], ["Kind"], ["Node"], ["MaxDiskBytes"], ["UptimeSeconds"], usesPools ? ["Pool"] : [], ["NodeCpuPercent", "NodeMemPercent"]];
     }
 
     private void ApplySort(AppSettings settings)

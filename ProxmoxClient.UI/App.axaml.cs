@@ -25,11 +25,16 @@ public partial class App : Application
         ApplyRefreshLimits();
 
         // 휴대폰·태블릿은 같은 모양에 손가락 크기만 키운다(데스크톱은 WPF 와 같은 크기)
-        if (PlatformInfo.IsTouch)
-            Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
-            {
-                Source = new Uri("avares://ProxmoxClient.UI/Themes/Mobile.axaml")
-            });
+        if (PlatformInfo.IsTouch) AddStyles("Mobile");
+        if (!PlatformInfo.IsDesktop) AddStyles("Phone");
+    }
+
+    private void AddStyles(string theme)
+    {
+        Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
+        {
+            Source = new Uri($"avares://ProxmoxClient.UI/Themes/{theme}.axaml")
+        });
     }
 
     /// <summary>휴대폰은 덜 자주 새로 고친다 — 배치가 바뀔 때도 부른다.</summary>

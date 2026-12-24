@@ -21,7 +21,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="{l:Tr MainWindow_40}" Width="1.5*" MinWidth="140" Binding="{Binding Storage}" />
                 <DataGridTextColumn Header="{l:Tr MainWindow_41}" Width="*" MinWidth="80" Binding="{Binding Node}" />
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="110" SortMemberPath="Status">
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="110" MinWidth="20" SortMemberPath="Status">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveStorage">
                             <vm:CellPanel>
@@ -36,7 +36,7 @@
                 <DataGridTemplateColumn Header="{l:Tr MainWindow_56}" Width="2*" MinWidth="220" SortMemberPath="UsagePercent">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveStorage">
-                            <vm:UsageMeter TextWidth="125">
+                            <vm:UsageMeter TextWidth="{DynamicResource Size125}">
                                 <vm:UsageMeter.Bar>
                                     <MultiBinding Converter="{x:Static vm:MainConv.StorageBar}">
                                         <Binding Path="IsActive" />

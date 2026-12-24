@@ -31,7 +31,7 @@ internal sealed class NavTargetBar : UserControl
     private readonly Button _pick;
     private readonly Button _previous;
     private readonly Button _next;
-    private readonly FindList _find = new() { Hint = L.T("Shell_TargetHint"), Width = 340, MaxHeight = 420 };
+    private readonly FindList _find = new() { Hint = L.T("Shell_TargetHint"), [!WidthProperty] = TextScale.Size(340), [!MaxHeightProperty] = TextScale.Size(420) };
     private readonly Flyout _picker;
     private List<FindItem> _items = [];
 

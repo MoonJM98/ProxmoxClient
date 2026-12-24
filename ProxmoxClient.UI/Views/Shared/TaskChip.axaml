@@ -7,7 +7,7 @@
         x:DataType="s:RecentTasks"
         Classes="link" ToolTip.Tip="{l:Tr Shell_RecentTasksHint}">
     <StackPanel Orientation="Horizontal" Spacing="8">
-        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconList}" Stroke="{StaticResource BrushDim}" />
+        <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconList}" Stroke="{StaticResource BrushDim}" />
         <TextBlock Text="{l:Tr Tab_Tasks}" Foreground="{StaticResource BrushDim}" IsVisible="{Binding IsQuiet}" />
         <TextBlock x:Name="RunningText" Foreground="{StaticResource BrushLink}" IsVisible="{Binding HasRunning}">
             <Run Text="{l:Tr TaskStatus_Running}" />

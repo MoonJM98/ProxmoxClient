@@ -27,7 +27,7 @@ public sealed class BackupView : UserControl
         _list = BackupList.Create(api, guest, canRestore, backups => _ = ShowAsync(backups));
 
         var side = PlatformInfo.IsDesktop ? 20 : 12;
-        var top = new StackPanel { Margin = new Thickness(side, 16, side, 0), Children = { _last, _notice } };
+        var top = new StackPanel { Classes = { "body" }, Margin = new Thickness(side, 16, side, 0), Children = { _last, _notice } };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel
         {

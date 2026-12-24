@@ -116,8 +116,8 @@
                     </Grid>
                     <TextBlock Classes="subtle" Text="{Binding CertificateStatus}" TextWrapping="Wrap"
                                TextTrimming="None" />
-                    <Button Content="{l:Tr ProfileDialog_08}" Command="{Binding VerifyCertificateCommand}"
-                            IsEnabled="{Binding CanVerifyCertificate}" HorizontalAlignment="Stretch" />
+                    <Button Classes="wide" Content="{l:Tr ProfileDialog_08}" Command="{Binding VerifyCertificateCommand}"
+                            IsEnabled="{Binding CanVerifyCertificate}" />
                     <TextBlock Classes="subtle" Text="{Binding Status}" TextWrapping="Wrap" TextTrimming="None"
                                Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}"
                                IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

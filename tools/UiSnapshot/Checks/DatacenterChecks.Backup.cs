@@ -76,6 +76,8 @@ public static partial class DatacenterChecks
     private static (string Shown, string Picked) Guests(CheckContext c)
     {
         var picker = Visible<CheckPicker>(c).First();
+        picker.BringIntoView(); // 화면 밖의 줄은 만들어져 있지 않다
+        c.Pump(200);
         var shown = picker.GetVisualDescendants().OfType<ItemsControl>().First().ItemsSource!.Cast<PickItem>().Select(i => i.Value);
         return (string.Join(",", shown.Order()), picker.Value);
     }

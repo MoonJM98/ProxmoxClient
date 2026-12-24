@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="using:ProxmoxClient.UI.Services"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:ui="using:ProxmoxClient.UI.Views.Controls"
              x:Class="ProxmoxClient.UI.Views.DialogLayer"
              x:DataType="s:DialogService">
     <!--
@@ -14,7 +15,7 @@
                    TextWrapping="Wrap" VerticalAlignment="Bottom" MaxHeight="1" />
 
         <!-- 남는 알림(작업 실패 등) — 닫거나 단추를 누를 때까지. 데스크톱은 오른쪽 아래, 휴대폰은 화면 아래에 자리를 낸다 -->
-        <ItemsControl x:Name="NoticeHost" VerticalAlignment="Bottom" MaxWidth="440">
+        <ItemsControl x:Name="NoticeHost" VerticalAlignment="Bottom" MaxWidth="{DynamicResource Size440}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:Notice">
                     <Border Classes="notice" Classes.warning="{Binding IsWarning}">
@@ -29,7 +30,7 @@
                             <Button Grid.Column="1" Classes="icon" VerticalAlignment="Top" Margin="8,-4,-6,0"
                                     Command="{Binding CloseCommand}" ToolTip.Tip="{l:Tr Notice_Close}"
                                     AutomationProperties.Name="{l:Tr Notice_Close}">
-                                <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconX}" />
+                                <Path Classes="icon" Width="{ui:Size 14}" Height="{ui:Size 14}" Data="{StaticResource IconX}" />
                             </Button>
                         </Grid>
                     </Border>
@@ -41,7 +42,7 @@
         <Border x:Name="BusyOverlay" Background="{StaticResource ScrimBrush}" IsVisible="False" Focusable="True"
                 FocusAdorner="{x:Null}" KeyboardNavigation.IsTabStop="False" KeyboardNavigation.TabNavigation="Cycle">
             <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32"
-                    Padding="24,20" MaxWidth="360">
+                    Padding="24,20" MaxWidth="{DynamicResource Size360}">
                 <StackPanel Spacing="14">
                     <ProgressBar IsIndeterminate="True" MinWidth="220" />
                     <TextBlock Text="{Binding BusyText}" TextWrapping="Wrap" HorizontalAlignment="Center"
@@ -68,7 +69,7 @@
         <!-- 대화상자 — 낮은 화면(가로로 든 휴대폰)에서도 단추는 늘 보이고 내용만 스크롤된다 -->
         <Border x:Name="DialogOverlay" Background="{StaticResource ScrimBrush}" IsVisible="False"
                 KeyboardNavigation.TabNavigation="Cycle">
-            <Border x:Name="DialogCard" Classes="card" VerticalAlignment="Center" Margin="24" Padding="20" MaxWidth="480"
+            <Border x:Name="DialogCard" Classes="card" VerticalAlignment="Center" Margin="24" Padding="20" MaxWidth="{DynamicResource Size480}"
                     DataContext="{x:Null}" x:DataType="s:DialogRequest">
                 <DockPanel>
                     <TextBlock x:Name="DialogTitle" DockPanel.Dock="Top" Classes="headline" Text="{Binding Title}" />
@@ -92,13 +93,13 @@
                     <ScrollViewer MaxHeight="360" Margin="0,14,0,0" IsVisible="{Binding HasMessage}"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="8" Margin="0,0,10,0">
-                            <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="21"
+                            <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="{DynamicResource Size21}"
                                                  KeyboardNavigation.IsTabStop="False" />
                             <ToggleButton x:Name="DetailsButton" Classes="link" IsVisible="{Binding HasDetails}"
                                           AutomationProperties.Name="{l:Tr Dialog_Details}">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock Text="{l:Tr Dialog_Details}" />
-                                    <Path Classes="icon" Width="12" Height="12" />
+                                    <Path Classes="icon" Width="{DynamicResource Size12}" Height="{DynamicResource Size12}" />
                                 </StackPanel>
                             </ToggleButton>
                             <SelectableTextBlock Classes="subtle" Text="{Binding Details}" TextWrapping="Wrap"

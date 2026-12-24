@@ -14,6 +14,9 @@ public static class PhoneConv
     /// <summary>"종료 중…" 칩 색.</summary>
     public static readonly IBrush BusyBrush = StatusChip.BrushOf(StatusLevel.Busy);
 
+    /// <summary>한 줄에 놓는 전원 단추 → 줄의 최대 폭(넓은 화면에서 단추가 늘어지지 않게).</summary>
+    public static readonly IValueConverter TilesWidth = new FuncValueConverter<int, double>(count => count * 140);
+
     /// <summary>게스트·노드·스토리지 상태 → 상태 칩 색(휴대폰 표의 칩과 같은 색).</summary>
     public static readonly IValueConverter StatusChipBrush =
         new FuncValueConverter<string?, IBrush>(status => StatusChip.BrushOf(StatusNames.ResourceLevel(status)));

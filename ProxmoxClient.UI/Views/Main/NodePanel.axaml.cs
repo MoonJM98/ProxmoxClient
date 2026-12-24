@@ -21,15 +21,21 @@ public partial class NodePanel : UserControl
         {
             if (Vm is { } vm) Layout.ColumnDefinitions[0].Width = new GridLength((await vm.LoadSettingsAsync()).NodeListWidth);
         };
-        // 큰 창에서 넓혀 둔 목록이 작은 창에서 오른쪽을 화면 밖으로 밀어내지 않게 막는다
-        SizeChanged += (_, _) =>
-        {
-            var columns = Layout.ColumnDefinitions;
-            columns[0].MaxWidth = Math.Max(columns[0].MinWidth, Bounds.Width - columns[1].ActualWidth - columns[2].MinWidth);
-        };
+        SizeChanged += (_, _) => LimitWidth();
+        TextScale.Watch(this, _ => LimitWidth());
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    /// <summary>큰 창에서 넓혀 둔 목록이 작은 창에서 오른쪽을 화면 밖으로 밀어내지 않게 막는다.</summary>
+    private void LimitWidth()
+    {
+        var columns = Layout.ColumnDefinitions;
+        // 작은 태블릿에서 글자를 키우면 둘 다 최소 폭을 지킬 수 없다 — 그때는 오른쪽이 남는 폭을 쓴다
+        columns[0].MinWidth = Math.Max(180, TextScale.Of(150));
+        columns[2].MinWidth = Math.Min(TextScale.Of(320), Math.Max(0, Bounds.Width - columns[0].MinWidth - columns[1].ActualWidth));
+        columns[0].MaxWidth = Math.Max(columns[0].MinWidth, Bounds.Width - columns[1].ActualWidth - columns[2].MinWidth);
+    }
 
     private void Open(RoutedEventArgs e, bool wanted)
     {

@@ -80,7 +80,7 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
     {
         panel.Children.Add(new TextBlock
         {
-            Text = text, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 13,
+            Text = text, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(13),
             Margin = new Thickness(0, 0, 0, 10)
         });
     }
@@ -268,9 +268,9 @@ internal sealed class WizardPage(StackPanel panel, bool showAdvanced, bool showP
 
     private void SummaryRow(string label, string value)
     {
-        var name = new TextBlock { Text = label, Classes = { "subtle" }, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var name = new TextBlock { Text = label, Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(13), [!Layoutable.WidthProperty] = TextScale.Size(120), TextWrapping = TextWrapping.Wrap };
         var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
         Grid.SetColumn(text, 1);
-        panel.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), Margin = new Thickness(0, 4), Children = { name, text } });
+        panel.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 4), Children = { name, text } });
     }
 }

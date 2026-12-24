@@ -22,7 +22,7 @@ public sealed class SpiceSetupPage : UserControl
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 14, IsVisible = false };
     private readonly TextBlock _progressText = new()
     {
-        Classes = { "subtle" }, FontSize = 11, IsVisible = false, TextWrapping = TextWrapping.Wrap
+        Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(11), IsVisible = false, TextWrapping = TextWrapping.Wrap
     };
     private readonly Button? _install;
     private readonly Button _rescan;
@@ -42,7 +42,7 @@ public sealed class SpiceSetupPage : UserControl
         var body = new StackPanel { Spacing = 12, MaxWidth = 720, Margin = new Thickness(16, 14, 16, 14) };
         body.Children.Add(new TextBlock
         {
-            Text = Loc.T(guide.TitleKey), FontSize = 15, FontWeight = FontWeight.SemiBold,
+            Text = Loc.T(guide.TitleKey), [!TextBlock.FontSizeProperty] = TextScale.Font(15), FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap
         });
 
@@ -59,7 +59,7 @@ public sealed class SpiceSetupPage : UserControl
             body.Children.Add(new TextBlock
             {
                 Text = Loc.T(stepKey), Foreground = BrushOf("BrushDim"), TextWrapping = TextWrapping.Wrap,
-                FontSize = 12
+                [!TextBlock.FontSizeProperty] = TextScale.Font(12)
             });
 
         body.Children.Add(_progress);

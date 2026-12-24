@@ -4,6 +4,7 @@
              xmlns:s="using:ProxmoxClient.UI.Services"
              xmlns:v="using:ProxmoxClient.UI.Views.Shared"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:ui="using:ProxmoxClient.UI.Views.Controls"
              x:Class="ProxmoxClient.UI.Views.Shared.FindList">
     <UserControl.Styles>
         <!-- 줄에서 바로 하는 단추 — 고른 줄과 마우스를 올린 줄에만. 자리는 늘 있어 옆의 글이 움직이지 않는다 -->
@@ -17,22 +18,22 @@
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
         <TextBox x:Name="Query" TextInputOptions.ContentType="Search">
             <TextBox.InnerLeftContent>
-                <Path Classes="icon" Width="15" Height="15" Margin="10,0,2,0" Opacity="0.6" Data="{StaticResource IconSearch}" />
+                <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Margin="10,0,2,0" Opacity="0.6" Data="{StaticResource IconSearch}" />
             </TextBox.InnerLeftContent>
         </TextBox>
         <ListBox Grid.Row="1" x:Name="List">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="s:FindItem">
                     <Grid ColumnDefinitions="Auto,27,*,Auto,Auto" Background="Transparent">
-                        <Path Classes="icon" Width="15" Height="15" Data="{Binding Icon}" Opacity="0.8" />
+                        <Path Classes="icon" Width="{ui:Size 15}" Height="{ui:Size 15}" Data="{Binding Icon}" Opacity="0.8" />
                         <Ellipse Grid.Column="1" Width="9" Height="9" Fill="{Binding Dot}" IsVisible="{Binding HasDot}" />
                         <DockPanel Grid.Column="2" Margin="0,0,12,0" ClipToBounds="True">
                             <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <v:TagList Tags="{Binding Tags}" Margin="8,0,0,0" />
                         </DockPanel>
-                        <TextBlock Grid.Column="3" Classes="subtle" FontSize="12" MaxWidth="{Binding $parent[v:FindList].DetailWidth}"
+                        <TextBlock Grid.Column="3" Classes="subtle" FontSize="{ui:Font 12}" MaxWidth="{Binding $parent[v:FindList].DetailWidth}"
                                    Text="{Binding Detail}" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                        <ItemsControl Grid.Column="4" Classes="actions" Width="56" Margin="10,-4,-4,-4" ItemsSource="{Binding Actions}"
+                        <ItemsControl Grid.Column="4" Classes="actions" Width="{DynamicResource Size56}" Margin="10,-4,-4,-4" ItemsSource="{Binding Actions}"
                                       IsVisible="{Binding $parent[v:FindList].ShowsActions}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -43,7 +44,7 @@
                                 <DataTemplate x:DataType="s:FindAction">
                                     <Button Background="Transparent" BorderThickness="0" Padding="6,5" Focusable="False" Click="OnActionClick"
                                             ToolTip.Tip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
-                                        <Path Classes="icon" Width="15" Height="15" Data="{Binding Icon}" />
+                                        <Path Classes="icon" Width="{ui:Size 15}" Height="{ui:Size 15}" Data="{Binding Icon}" />
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

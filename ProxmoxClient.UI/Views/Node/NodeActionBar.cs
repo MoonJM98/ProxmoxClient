@@ -85,7 +85,7 @@ public sealed class NodeActionBar : UserControl
         if (!_fill) return button;
 
         button.Padding = new Thickness(6);
-        button.FontSize = 12;
+        button[!FontSizeProperty] = TextScale.Font(12);
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         return button;
     }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
@@ -23,6 +24,11 @@ public sealed class UsageGraphs : Panel
     {
         get => GetValue(HistoryProperty);
         set => SetValue(HistoryProperty, value);
+    }
+
+    public UsageGraphs()
+    {
+        TextScale.Watch(this, _ => InvalidateMeasure());
     }
 
     /// <summary>한 장이 이보다 좁아지면 옆에 두는 수를 줄인다.</summary>
@@ -60,17 +66,21 @@ public sealed class UsageGraphs : Panel
     /// <summary>한 줄에 다 놓이면 한 줄, 아니면 두 장씩, 좁으면 한 장씩.</summary>
     private int ColumnsIn(double width)
     {
-        var fit = (int)((width + Gap) / (MinGraphWidth + Gap));
+        var fit = (int)((width + Gap) / (Least(MinGraphWidth) + Gap));
         return Math.Max(1, fit >= Children.Count ? Children.Count : Math.Min(fit, 2));
     }
+
+    /// <summary>축의 글자 사이에 여유가 있어 글자가 조금 커진 것은 그대로 두고 받는다.</summary>
+    private static double Least(double size) => Math.Max(size, TextScale.Of(size * 0.8));
 
     private int RowsOf(int columns) => (Children.Count + columns - 1) / columns;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var columns = ColumnsIn(availableSize.Width);
-        foreach (var child in Children) child.Measure(new Size((availableSize.Width - Gap * (columns - 1)) / columns, MinGraphHeight));
-        return new Size(0, Children.Count == 0 ? 0 : RowsOf(columns) * (MinGraphHeight + Gap) - Gap);
+        var height = Least(MinGraphHeight);
+        foreach (var child in Children) child.Measure(new Size((availableSize.Width - Gap * (columns - 1)) / columns, height));
+        return new Size(0, Children.Count == 0 ? 0 : RowsOf(columns) * (height + Gap) - Gap);
     }
 
     protected override Size ArrangeOverride(Size finalSize)

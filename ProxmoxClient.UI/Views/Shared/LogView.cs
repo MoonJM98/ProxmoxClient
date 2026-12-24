@@ -10,6 +10,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -78,6 +79,10 @@ public sealed class LogView : UserControl
             Content = _list
         };
         _scroll.ScrollChanged += OnScrollChanged;
+        TextScale.Watch(this, _ =>
+        {
+            if (_startAtEnd && _followTail) ScrollToTail(); // 줄 높이가 바뀌면 보던 자리가 어긋난다
+        });
         _list.PointerPressed += OnPointerPressed;
         _list.PointerMoved += OnPointerMoved;
         _list.PointerReleased += (_, _) => _selecting = false;
@@ -188,15 +193,14 @@ public sealed class LogView : UserControl
     {
         var left = new WrapPanel();
         left.Children.AddRange(buttons);
-        _find.Width = 200;
+        _find[!WidthProperty] = TextScale.Size(200);
         _find.Margin = new Thickness(0, 0, 0, 4);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { _find, _count, _previous, _next } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { _find, _count, _previous, _next } };
         _next.Margin = new Thickness(0, 0, 0, 4);
         hint.Margin = new Thickness(4, 0, 12, 4);
-        DockPanel.SetDock(left, Dock.Left);
-        DockPanel.SetDock(right, Dock.Right);
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { left, right, hint } };
-        ActionBar.StackWhenNarrow(bar);
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { right, new HintBar(left, hint) } };
+        // 좁으면 찾기 칸을 단추 아래로 내린다
+        bar.SizeChanged += (_, _) => DockPanel.SetDock(right, bar.Bounds.Width >= TextScale.Of(480) ? Dock.Right : Dock.Bottom);
         return bar;
     }
 
@@ -204,7 +208,7 @@ public sealed class LogView : UserControl
     private StackPanel MobileBar(IReadOnlyList<Button> buttons, TextBlock hint)
     {
         _find.InnerRightContent = _count;
-        var row = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star)], Children = { _find } };
+        var row = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star) { MaxWidth = 400 }], Children = { _find } };
         foreach (var button in (IEnumerable<Button>)[.. buttons, _previous, _next])
         {
             button.Margin = new Thickness(6, 0, 0, 0);
@@ -522,7 +526,7 @@ public sealed class LogLine : TextBlock
     {
         _marks = marks;
         FontFamily = AppFonts.MonoText;
-        FontSize = 12;
+        this[!FontSizeProperty] = TextScale.Font(12);
         TextWrapping = PlatformInfo.IsDesktop ? TextWrapping.NoWrap : TextWrapping.Wrap;
         // 줄을 바꾸는 화면에서는 어디서 다음 줄이 시작하는지 보이게 조금 띄운다
         if (!PlatformInfo.IsDesktop) Padding = new Thickness(0, 0, 0, 5);

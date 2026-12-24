@@ -27,7 +27,7 @@ internal static class GuestFormRow
         if (hintKey is not null)
             row.Children.Add(new TextBlock
             {
-                Text = Loc.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12
+                Text = Loc.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
             });
         return row;
     }

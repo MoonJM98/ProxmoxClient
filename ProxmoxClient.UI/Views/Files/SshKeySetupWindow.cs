@@ -35,12 +35,12 @@ internal sealed class SshKeySetupWindow : UserControl
     private readonly bool _certificateMode;
     private readonly TabControl _tabs = new();
     private readonly SuggestBox _existingKey = new();
-    private readonly TextBox _publicKey = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 85, FontFamily = Mono };
+    private readonly TextBox _publicKey = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, [!HeightProperty] = TextScale.Size(85), FontFamily = Mono };
     private readonly Button _copyPublicKey = new() { Content = null, IsEnabled = false };
     private readonly Button _savePublicKey = new() { IsEnabled = false };
     private readonly TextBlock _registrationDescription = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" } };
     private readonly StackPanel _registrationCommands = new();
-    private readonly TextBox _commandBox = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Height = 205, FontFamily = Mono };
+    private readonly TextBox _commandBox = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, [!HeightProperty] = TextScale.Size(205), FontFamily = Mono };
     private readonly Button _copyCommand = new() { IsEnabled = false };
     private readonly TextBlock _certificateDescription = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, IsVisible = false };
     private readonly ComboBox _keyType = new() { MinWidth = 200 };
@@ -132,7 +132,7 @@ internal sealed class SshKeySetupWindow : UserControl
         var border = new Border { Classes = { "DialogFooter" }, Child = footer };
 
         var grid = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto") };
-        grid.Children.Add(new Border { Margin = new Thickness(16), Child = _tabs });
+        grid.Children.Add(new Border { Classes = { "body" }, Margin = new Thickness(16), Child = _tabs });
         Grid.SetRow(border, 1);
         grid.Children.Add(border);
         return grid;

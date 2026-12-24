@@ -23,8 +23,8 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
     public MemoTab(Func<Task<IReadOnlyDictionary<string, string>>> load, Func<IReadOnlyDictionary<string, string>, Task> save, bool canEdit)
     {
         _load = load;
-        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var status = new TextBlock { Classes = { "DialogStatus" }, Margin = new Thickness(0, 10, 0, 0) };
+        var bar = new WrapPanel { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 8) };
+        var status = new TextBlock { Classes = { "DialogStatus", "body" }, Margin = new Thickness(0, 10, 0, 0) };
         var editor = new OptionsTab([new GuestOption { Key = Key, LabelKey = "NodeTab_Notes", Editor = OptionEditors.Notes(Key, "NodeTab_Notes", 64) }], load, save);
         if (canEdit)
             ActionBar.Populate(bar, [new TableAction
@@ -46,7 +46,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
         Content = new DockPanel
         {
             Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12),
-            Children = { bar, status, new ScrollViewer { Content = new Border { Classes = { "card" }, Child = _memo, VerticalAlignment = VerticalAlignment.Top } } }
+            Children = { bar, status, new ScrollViewer { Content = new Border { Classes = { "card", "body" }, Child = _memo, VerticalAlignment = VerticalAlignment.Top } } }
         };
         AttachedToVisualTree += async (_, _) => await ReloadAsync();
     }

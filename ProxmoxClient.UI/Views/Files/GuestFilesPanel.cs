@@ -71,7 +71,7 @@ public partial class GuestFilesPanel : UserControl
         MaxWidth = 520, Margin = new Thickness(20), Spacing = 12, IsVisible = false
     };
     private readonly Border _guidance = new();
-    private readonly TextBlock _guidanceTitle = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _guidanceTitle = new() { [!TextBlock.FontSizeProperty] = TextScale.Font(14), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _guidanceText = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, Margin = new Thickness(0, 0, 0, 10) };
     private readonly TextBox _guidanceCommands = new() { IsReadOnly = true, TextWrapping = TextWrapping.NoWrap, Padding = new Thickness(8), FontFamily = ProxmoxClient.UI.AppFonts.MonoText };
     private readonly TextBlock _guidanceNote = new() { TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, Margin = new Thickness(0, 8, 0, 0) };
@@ -366,7 +366,7 @@ public partial class GuestFilesPanel : UserControl
 
         _hiddenButton.Content = new Avalonia.Controls.Shapes.Path
         {
-            Classes = { "icon" }, Data = Icon("IconEye"), Width = 15, Height = 15, Stretch = Stretch.Uniform
+            Classes = { "icon" }, Data = Icon("IconEye"), [!WidthProperty] = TextScale.Size(15), [!HeightProperty] = TextScale.Size(15), Stretch = Stretch.Uniform
         };
         _hiddenButton.Margin = new Thickness(4, 0, 6, 0);
         _hiddenButton.Padding = new Thickness(8, 5);
@@ -410,7 +410,7 @@ public partial class GuestFilesPanel : UserControl
         _addressBar.BorderBrush = Brush("BrushBorder");
         _addressBar.BorderThickness = new Thickness(1);
         _addressBar.CornerRadius = new CornerRadius(4);
-        _addressBar.MinHeight = 30;
+        _addressBar[!MinHeightProperty] = TextScale.Size(30);
         _addressBar.VerticalAlignment = VerticalAlignment.Center;
         ToolTip.SetTip(_addressBar, Loc.T("GuestFiles_BreadcrumbHint"));
         _addressBar.PointerPressed += OnAddressPressed;
@@ -431,8 +431,8 @@ public partial class GuestFilesPanel : UserControl
         _grid.GridLinesVisibility = DataGridGridLinesVisibility.Horizontal;
         _grid.HorizontalGridLinesBrush = Brush("BrushBorder");
         _grid.SelectionMode = DataGridSelectionMode.Extended;
-        _grid.FontSize = 13;
-        _grid.RowHeight = 26; // WPF FileGrid 와 같은 줄 높이
+        _grid[!FontSizeProperty] = TextScale.Font(13);
+        _grid[!DataGrid.RowHeightProperty] = PlatformInfo.IsTouch ? TextScale.RowHeight : TextScale.Size(26); // WPF FileGrid 와 같은 줄 높이
         _grid.ContextFlyout = _menu;
         _grid.SelectionChanged += (_, _) => UpdateButtons();
         // 머리글 정렬을 기억한다 — 목록을 통째로 바꿀 때(폴더를 옮길 때) 다시 건다. 처음 누르면 오름차순, 다시 누르면 내림차순
@@ -482,7 +482,7 @@ public partial class GuestFilesPanel : UserControl
             Header = Loc.T("GuestFiles_Owner"), Width = new DataGridLength(140), Binding = new Binding("OwnerText"),
             SortMemberPath = "OwnerText"
         });
-        Tables.HideWhenNarrow(_grid, ["SortModified"], ["OwnerText"], ["Entry.Mode"]);
+        Tables.KeepFitted(_grid, () => [["SortModified"], ["OwnerText"], ["Entry.Mode"]]);
     }
 
     private void BuildCards()
@@ -506,7 +506,7 @@ public partial class GuestFilesPanel : UserControl
         if (row is null) return panel;
 
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var iconGrid = new Grid { Width = 14, Height = 14, Margin = new Thickness(0, 0, 0, 0) };
+        var iconGrid = new Grid { [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14) };
         iconGrid.Children.Add(new Avalonia.Controls.Shapes.Path
         {
             Data = row.Icon, Stretch = Stretch.Uniform, Stroke = row.IconBrush, StrokeThickness = 1.6,
@@ -530,8 +530,9 @@ public partial class GuestFilesPanel : UserControl
         var name = new TextBlock
         {
             Text = row.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-            Opacity = row.RowOpacity, FontWeight = card ? FontWeight.SemiBold : FontWeight.Normal, FontSize = card ? 14 : 13
+            FontWeight = card ? FontWeight.SemiBold : FontWeight.Normal, [!TextBlock.FontSizeProperty] = TextScale.Font(card ? 14 : 13)
         };
+        if (row.Entry.IsHidden) name.Classes.Add("dim");
         ToolTip.SetTip(name, row.NameTip);
         line.Children.Add(name);
         panel.Children.Add(line);
@@ -539,7 +540,7 @@ public partial class GuestFilesPanel : UserControl
         {
             var detail = string.Join("  ", new[] { row.SizeText, row.ModifiedText }.Where(t => t.Length > 0));
             if (detail.Length > 0)
-                panel.Children.Add(new TextBlock { Text = detail, Classes = { "subtle" }, FontSize = 12, Margin = new Thickness(22, 2, 0, 0), Opacity = row.RowOpacity });
+                panel.Children.Add(new TextBlock { Text = detail, Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(12), Margin = new Thickness(22, 2, 0, 0) });
         }
 
         return panel;
@@ -615,7 +616,7 @@ public partial class GuestFilesPanel : UserControl
     }
 
     private static Avalonia.Controls.Shapes.Path? Glyph(string iconKey) => Icon(iconKey) is { } data
-        ? new Avalonia.Controls.Shapes.Path { Data = data, Classes = { "icon" }, Width = 14, Height = 14 }
+        ? new Avalonia.Controls.Shapes.Path { Data = data, Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14) }
         : null;
 
     private Control BuildLayout()
@@ -652,12 +653,12 @@ public partial class GuestFilesPanel : UserControl
             navigation.Children.Add(_method);
             toolbar.Children.Add(navigation);
             toolbar.Children.Add(actions);
-            var stack = new StackPanel { Spacing = 6, Children = { toolbar, _addressBar } };
+            var stack = new StackPanel { Classes = { "body" }, Spacing = 6, Children = { toolbar, _addressBar } };
             top = new Border { Padding = new Thickness(8, 6), Background = Brush("BrushPanel"), BorderBrush = Brush("BrushBorder"), BorderThickness = new Thickness(0, 0, 0, 1), Child = stack };
         }
 
         // 아래 줄: 취소 · 진행 막대 · 상태 줄
-        var bottomDock = new DockPanel();
+        var bottomDock = new DockPanel { Classes = { "body" } };
         DockPanel.SetDock(_cancelButton, Dock.Right);
         DockPanel.SetDock(_progress, Dock.Right);
         bottomDock.Children.Add(_cancelButton);

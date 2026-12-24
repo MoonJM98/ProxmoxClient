@@ -97,7 +97,7 @@ public sealed class GuestFilesWindow : UserControl
     {
         var item = new MenuItem { Header = label };
         if (iconKey is not null)
-            item.Icon = new Avalonia.Controls.Shapes.Path { Data = StorageFiles.Icon(iconKey), Classes = { "icon" }, Width = 14, Height = 14 };
+            item.Icon = new Avalonia.Controls.Shapes.Path { Data = StorageFiles.Icon(iconKey), Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14) };
         item.Click += async (_, _) => await run();
         menu.Items.Add(item);
     }

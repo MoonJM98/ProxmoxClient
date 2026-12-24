@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Main;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -23,6 +24,7 @@ public sealed partial class TableTab
 {
     private const double MaxStatusWidth = 210; // 실패 까닭은 길다 — 전체는 툴팁으로
     private const double MinFillColumnWidth = 200;
+    private const double SqueezedColumnWidth = 120;
     private const double MinColumnWidth = 40; // 손으로 줄일 수 있는 데까지
     private const double ResizeEdge = 5; // DataGrid 가 열 경계로 보는 머리글 양 끝
     private static readonly Thickness CellMargin = new(2, 0); // 칸 여백 6 과 더해 머리글 글자와 왼쪽을 맞춘다
@@ -43,7 +45,7 @@ public sealed partial class TableTab
     {
         var grid = new DataGrid
         {
-            CanUserSortColumns = true, CanUserResizeColumns = true, FontSize = 13, ItemsSource = _view,
+            CanUserSortColumns = true, CanUserResizeColumns = true, [!FontSizeProperty] = TextScale.Font(13), ItemsSource = _view,
             GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, HorizontalGridLinesBrush = Brush("BrushBorder")
         };
         grid.Styles.Add(new Style(x => x.OfType<DataGridCell>().Descendant().OfType<TextBlock>())
@@ -54,16 +56,19 @@ public sealed partial class TableTab
                 new Setter(MarginProperty, CellMargin)
             }
         });
-        if (_columns.Any(c => c.NoteKey is not null)) FitRowHeights(grid);
+        if (_columns.Any(c => c.NoteKey is not null)) grid.RowHeight = double.NaN; // 덧붙는 글이 있는 행만 두 줄 높이로
         for (var i = 0; i < _columns.Count; i++) grid.Columns.Add(CreateColumn(_columns[i], i == _statusColumn));
         grid.LoadingRow += (_, e) =>
         {
-            var row = e.Row.DataContext as TableRow;
-            e.Row.Classes.Set("off", row is not null && IsOff(row));
-            // 두 줄로 나눈 값(IPv4·IPv6 주소)이 있으면 한 줄만큼 높게
-            var isTall = row is not null && _columns.Any(column => row[column.Key].TrimEnd().Contains('\n'));
-            e.Row.Height = isTall ? grid.RowHeight + LineHeight : double.NaN;
+            e.Row.Classes.Set("off", e.Row.DataContext is TableRow row && IsOff(row));
+            FitHeight(e.Row);
         };
+        TextScale.Watch(grid, ratio =>
+        {
+            foreach (var row in grid.GetVisualDescendants().OfType<DataGridRow>()) FitHeight(row);
+            FitColumns(ratio);
+        });
+        grid.SizeChanged += (_, _) => FitFillColumns();
         grid.SelectionChanged += (_, _) => UpdateActionState();
         grid.DoubleTapped += (_, e) =>
         {
@@ -81,6 +86,13 @@ public sealed partial class TableTab
         grid.ContextRequested += ShowCellMenu;
         AddDragging(grid);
         return grid;
+    }
+
+    /// <summary>두 줄로 나눈 값(IPv4·IPv6 주소)이 있으면 한 줄만큼 높게.</summary>
+    private void FitHeight(DataGridRow row)
+    {
+        var isTall = row.DataContext is TableRow data && _columns.Any(column => data[column.Key].TrimEnd().Contains('\n'));
+        row.Height = isTall ? _grid!.RowHeight + TextScale.Of(LineHeight) : double.NaN;
     }
 
     /// <summary>
@@ -138,7 +150,6 @@ public sealed partial class TableTab
         created.Header = L.T(column.HeaderKey);
         created.IsVisible = IsShown(column, []); // 읽기 전에도 쓰지 않을 열을 보이지 않는다
         created.Width = fill ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(column.Width);
-        created.MinWidth = fill ? MinFillColumnWidth : 0;
         created.CustomSortComparer = new RowComparer(column, _owners);
         created.CanUserSort = true; // 정하지 않으면 그려서 보이는 열(상태·체크·막대)은 눌러도 정렬되지 않는다
         return created;
@@ -149,11 +160,9 @@ public sealed partial class TableTab
         var on = row?[column.Key] == TableFormats.CheckValue;
         if (row is not null && column.Press?.FirstOrDefault(a => Applies(a, row)) is { } press) return PressCell(row, column, on, press);
 
-        return new TextBlock
-        {
-            Text = on ? "✓" : "–", Foreground = Brush(on ? "BrushOk" : "BrushDim"),
-            FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center
-        };
+        var mark = new TextBlock { Text = on ? "✓" : "–", Classes = { "dim" }, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        if (on && row is not null && !IsOff(row)) mark.Foreground = Brush("BrushOk");
+        return mark;
     }
 
     /// <summary>누르면 바뀌는 체크 칸 — 표시는 서버가 바꾼 뒤 다시 읽을 때 바뀐다.</summary>
@@ -172,7 +181,7 @@ public sealed partial class TableTab
     }
 
     /// <summary>뜻을 색으로도 보이는 값, 비었으면 그 뜻을 흐리게.</summary>
-    private static TextBlock MeaningCell(TableRow? row, TableColumn column)
+    private TextBlock MeaningCell(TableRow? row, TableColumn column)
     {
         if (row is null) return new TextBlock();
 
@@ -181,7 +190,7 @@ public sealed partial class TableTab
         {
             cell.Classes.Add("subtle");
         }
-        else if (LevelOf(row, column) is not StatusLevel.Neutral and var level)
+        else if (!IsOff(row) && LevelOf(row, column) is not StatusLevel.Neutral and var level)
         {
             cell.Foreground = StatusChip.BrushOf(level);
         }
@@ -245,40 +254,88 @@ public sealed partial class TableTab
         return new DockPanel { Margin = CellMargin, Children = { dot, name } };
     }
 
-    /// <summary>열 폭을 내용에 맞춘다(지정 폭 이상 · MaxWidth 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.</summary>
-    private void FitColumns()
+    /// <summary>
+    ///     열 폭을 내용에 맞춘다(지정 폭 이상 · MaxWidth 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.
+    ///     글자 크기가 바뀌었으면(<paramref name="ratio" />) 처음부터 다시 맞추고, 사용자가 바꾼 열은 그 비율로 바꾼다.
+    /// </summary>
+    private void FitColumns(double ratio = 1)
     {
-        if (_grid is null) return;
+        if (_grid is null || !_grid.IsAttachedToVisualTree()) return; // 떨어져 있는 동안 읽은 줄은 다시 붙을 때 맞춘다
 
-        // 체크 열은 머리글만큼이면 된다
-        if (_fitted.Length == 0) _fitted = _columns.Select(c => TableFormats.IsCheck(c.Format) ? 0 : c.Width).ToArray();
+        if (_fitted.Length == 0) _fitted = new double[_columns.Count];
         // 표가 실제로 쓰는 글꼴(앱 글꼴 Pretendard)로 잰다 — 기본 글꼴로 재면 한글 머리글이 몇 px 모자라 잘렸다
         var face = new Typeface(_grid.FontFamily);
         var headerFace = new Typeface(_grid.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
         for (var i = 0; i < _columns.Count; i++)
         {
             var column = _columns[i];
-            _grid.Columns[i].IsVisible = IsShown(column, _rows);
-            if (column.Width <= 0 || _fitted[i] > 0 && Math.Abs(_grid.Columns[i].Width.Value - _fitted[i]) > 0.5) continue;
+            var shown = _grid.Columns[i];
+            shown.IsVisible = IsShown(column, _rows);
+            if (column.Width <= 0) continue;
 
+            if (IsResized(i))
+            {
+                if (ratio == 1) continue;
+
+                _fitted[i] *= ratio;
+                shown.MinWidth *= ratio;
+                shown.Width = new DataGridLength(shown.Width.Value * ratio);
+                continue;
+            }
+
+            // 체크 열은 머리글만큼이면 된다. 글자가 커져도 지정 폭은 그대로 — 모자란 열만 내용이 넓힌다
+            var least = TableFormats.IsCheck(column.Format) ? 0 : Math.Min(column.Width, TextScale.Of(column.Width));
+            if (ratio == 1) least = Math.Max(least, _fitted[i]);
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
             var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
             var isStatus = i == _statusColumn && !TableFormats.IsCheck(column.Format);
-            var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : column.Icon is not null ? IconWidth : 0);
+            var padding = CellPadding + (isStatus ? DotWidth : IsUsage(column) ? BarWidth : column.Icon is not null ? TextScale.Of(IconWidth) : 0);
             foreach (var row in _rows)
                 widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding
                     + (IsTags(column) ? TagPadding * GuestTags.Split(RawOf(row, column)).Length : 0));
-            _fitted[i] = Math.Clamp(Math.Ceiling(widest), _fitted[i], Math.Max(_fitted[i], isStatus ? MaxStatusWidth : column.MaxWidth));
-            _grid.Columns[i].MinWidth = _fitted[i]; // 없으면 좁은 창에서 옆으로 밀리지 않고 열이 눌려 글자가 안 보인다
-            _grid.Columns[i].Width = new DataGridLength(_fitted[i]);
+            SetWidth(i, Math.Clamp(Math.Ceiling(widest), least, Math.Max(least, TextScale.Of(LimitOf(i)))));
         }
+
+        FitFillColumns();
+    }
+
+    private void SetWidth(int column, double width)
+    {
+        _fitted[column] = width;
+        _grid!.Columns[column].MinWidth = width; // 없으면 좁은 창에서 옆으로 밀리지 않고 열이 눌려 글자가 안 보인다
+        _grid.Columns[column].Width = new DataGridLength(width);
+    }
+
+    private bool IsResized(int column) => _fitted[column] > 0 && Math.Abs(_grid!.Columns[column].Width.Value - _fitted[column]) > 0.5;
+
+    private double LimitOf(int column) =>
+        column == _statusColumn && !TableFormats.IsCheck(_columns[column].Format) ? MaxStatusWidth : _columns[column].MaxWidth;
+
+    /// <summary>
+    ///     조금 모자라면 글자와 함께 넓힌 긴 값의 열을 원래 한도로, 그다음 채움 열을 좁혀 모든 열을 보인다 —
+    ///     그래도 모자라 옆으로 밀어야 하면 채움 열까지만이라도 처음에 보이게 하고, 그것도 안 되면 읽을 만한 폭을 둔다.
+    /// </summary>
+    private void FitFillColumns()
+    {
+        var shown = _grid!.Columns.Where(c => c.IsVisible).ToList();
+        var fills = shown.Where(c => c.Width.IsStar).ToList();
+        double Room(int columns) =>
+            (_grid.Bounds.Width - Tables.ChromeWidth - shown.Take(columns).Except(fills).Sum(c => c.Width.Value)) / fills.Count;
+
+        for (var i = 0; i < _fitted.Length && Room(shown.Count) < SqueezedColumnWidth; i++)
+            if (_fitted[i] > LimitOf(i) && !IsResized(i)) SetWidth(i, LimitOf(i));
+
+        var room = Room(shown.Count);
+        if (room < SqueezedColumnWidth) room = Room(shown.FindLastIndex(c => c.Width.IsStar));
+        foreach (var column in fills)
+            column.MinWidth = room < SqueezedColumnWidth ? MinFillColumnWidth : Math.Min(room, MinFillColumnWidth);
     }
 
     private static double TextWidth(string text, Typeface face)
     {
         return text.Length == 0
             ? 0
-            : new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, 13, Brushes.Black)
+            : new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, TextScale.Of(13), Brushes.Black)
                 .WidthIncludingTrailingWhitespace;
     }
 

@@ -46,7 +46,7 @@
     <Style Selector=":is(TopLevel)">
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
     </Style>
     <Style Selector="ContentPage">
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
@@ -60,7 +60,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
@@ -78,12 +78,12 @@
                     <DockPanel Margin="{TemplateBinding Padding}"
                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                        <Path Name="icon" DockPanel.Dock="Left" Classes="icon" Width="15" Height="15"
+                        <Path Name="icon" DockPanel.Dock="Left" Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}"
                               Margin="{TemplateBinding Content, Converter={x:Static c:IconAssist.IconMarginConverter}}"
                               VerticalAlignment="Center"
                               Data="{TemplateBinding c:IconAssist.Icon}"
                               IsVisible="{TemplateBinding c:IconAssist.Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <Path Name="chevron" DockPanel.Dock="Right" Classes="icon" Width="12" Height="12"
+                        <Path Name="chevron" DockPanel.Dock="Right" Classes="icon" Width="{DynamicResource Size12}" Height="{DynamicResource Size12}"
                               Margin="6,1,0,0" Data="{StaticResource IconChevronDown}"
                               IsVisible="{TemplateBinding c:IconAssist.Dropdown}" />
                         <ContentPresenter Name="content" Content="{TemplateBinding Content}"
@@ -170,17 +170,17 @@
     <Style Selector="TextBlock.SummaryLabel">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="Margin" Value="0,0,14,5" />
-        <Setter Property="MinWidth" Value="88" />
+        <Setter Property="MinWidth" Value="{DynamicResource Size88}" />
     </Style>
     <Style Selector="TextBlock.FormSection">
         <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{DynamicResource Font12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,6,0,10" />
     </Style>
     <Style Selector="TextBlock.SectionHeader">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{DynamicResource Font12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,10,0,4" />
     </Style>
@@ -230,7 +230,7 @@
         <Setter Property="CaretBrush" Value="{StaticResource BrushText}" />
         <Setter Property="SelectionBrush" Value="{StaticResource BrushAccent}" />
         <Setter Property="Padding" Value="6,2" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="{DynamicResource InputHeight}" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -246,7 +246,7 @@
         <Setter Property="Background" Value="{StaticResource BrushControl}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="{DynamicResource InputHeight}" />
         <Setter Property="Padding" Value="8,2" />
         <Setter Property="CornerRadius" Value="4" />
     </Style>
@@ -265,7 +265,7 @@
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="ListBoxItem">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="8,5" />
@@ -288,7 +288,7 @@
         </Setter>
     </Style>
     <Style Selector="ListBox.NavListBox > ListBoxItem, ListBoxItem.NavListBoxItem">
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{DynamicResource Font14}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="16,8" />
     </Style>
@@ -351,7 +351,7 @@
 
     <!-- ===================================================================== 표(DataGrid) -->
     <Style Selector="DataGrid">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
@@ -362,23 +362,24 @@
         <Setter Property="AutoGenerateColumns" Value="False" />
         <Setter Property="IsReadOnly" Value="True" />
         <Setter Property="SelectionMode" Value="Single" />
-        <Setter Property="RowHeight" Value="30" />
+        <Setter Property="RowHeight" Value="{DynamicResource RowHeight}" />
         <Setter Property="CanUserReorderColumns" Value="False" />
         <Setter Property="CanUserResizeColumns" Value="True" />
     </Style>
-    <!-- 꺼 둔 항목(사용하지 않는 작업·사용자 등) -->
-    <Style Selector="DataGridRow.off DataGridCell">
-        <Setter Property="Opacity" Value="0.55" />
+    <!-- 보조 글자, 꺼 둔 항목(사용하지 않는 작업·사용자 등) -->
+    <Style Selector="TextBlock.dim, DataGridRow.off TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
     </Style>
     <!-- 고른 줄의 파란 바탕에서도 읽히게 -->
-    <Style Selector="ListBoxItem:selected TextBlock.dim, ListBoxItem:selected TextBlock.subtle, DataGridRow:selected TextBlock.dim, DataGridRow:selected TextBlock.subtle">
+    <Style Selector="ListBoxItem:selected TextBlock.dim, ListBoxItem:selected TextBlock.subtle, DataGridRow:selected TextBlock.dim, DataGridRow:selected TextBlock.subtle, DataGridRow.off:selected TextBlock">
         <Setter Property="Foreground" Value="#C8C8C8" />
     </Style>
     <Style Selector="DataGridRow:nth-child(2n)">
         <Setter Property="Background" Value="#2A2A2C" />
     </Style>
     <Style Selector="DataGridColumnHeader">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
+        <Setter Property="MinHeight" Value="{DynamicResource Size32}" />
         <Setter Property="Background" Value="#2D2D30" />
         <Setter Property="Foreground" Value="#E7E7E7" />
         <Setter Property="Padding" Value="8,6" />
@@ -399,7 +400,8 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="DataGridCell">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
+        <Setter Property="MinHeight" Value="{DynamicResource Size32}" />
         <Setter Property="Padding" Value="6,0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -453,20 +455,26 @@
 
     <!-- 이름 + 입력 한 줄(WPF FormRow) -->
     <Style Selector="c|FormRow">
+        <Setter Property="LabelWidth" Value="{DynamicResource Size110}" />
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="Auto,*">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                     <TextBlock Classes="FieldLabel" Width="{TemplateBinding LabelWidth}"
                                Text="{TemplateBinding Label}" TextWrapping="Wrap" />
-                    <StackPanel Grid.Column="1">
+                    <StackPanel Name="input" Grid.Column="1">
                         <ContentPresenter Content="{TemplateBinding Content}" />
-                        <TextBlock Text="{TemplateBinding Hint}" Foreground="{StaticResource BrushDim}" FontSize="11"
+                        <TextBlock Text="{TemplateBinding Hint}" Foreground="{StaticResource BrushDim}" FontSize="{DynamicResource Font11}"
                                    TextWrapping="Wrap" Margin="0,3,0,0"
                                    IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                 </Grid>
             </ControlTemplate>
         </Setter>
+    </Style>
+    <Style Selector="c|FormRow:narrow /template/ StackPanel#input">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
 </Styles>

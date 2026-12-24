@@ -18,9 +18,6 @@ public sealed class GuestFileRow(GuestFileEntry entry)
     public DateTime SortModified => Entry.Modified ?? DateTime.MinValue;
     public string SizeText => Entry.Kind == GuestFileKind.File ? ByteFormatter.Format(Entry.Size) : string.Empty;
 
-    /// <summary>숨김·시스템 항목은 흐리게.</summary>
-    public double RowOpacity => Entry.IsHidden ? 0.5 : 1;
-
     public string ModifiedText => Entry.Modified is { } time ? TimeFormatter.Minutes(time) : string.Empty;
 
     public string OwnerText => Entry.Owner.Length == 0 ? string.Empty

@@ -10,6 +10,6 @@ public partial class StoragePanel : UserControl
         InitializeComponent();
         Tables.OpenRows(StorageGrid, () => (DataContext as MainViewModel)?.OpenStorageCommand);
         Tables.KeepSorted(StorageGrid);
-        Tables.HideWhenNarrow(StorageGrid, ["Status"], ["PluginType"], ["Content"]);
+        Tables.KeepFitted(StorageGrid, () => [["Status"], ["PluginType"], ["Content"]]);
     }
 }

@@ -161,7 +161,7 @@ public sealed partial class TableTab
             var title = TableFormats.VolumeName(CardTextOf(row, _columns[_titleColumn]));
             var heading = new TextBlock
             {
-                Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, FontSize = 15,
+                Text = title.Length > 0 ? title : "—", FontWeight = FontWeight.SemiBold, [!TextBlock.FontSizeProperty] = TextScale.Font(15),
                 TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center, [Grid.ColumnProperty] = 1
             };
@@ -184,7 +184,7 @@ public sealed partial class TableTab
             {
                 var line = new TextBlock
                 {
-                    Text = summary, Foreground = Brush("BrushDim"), FontSize = 13, TextWrapping = TextWrapping.Wrap,
+                    Text = summary, Foreground = Brush("BrushDim"), [!TextBlock.FontSizeProperty] = TextScale.Font(13), TextWrapping = TextWrapping.Wrap,
                     MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0)
                 };
                 if (_summaryColumns.Exists(i => _columns[i].IsStruck?.Invoke(row.Source) == true))
@@ -211,7 +211,7 @@ public sealed partial class TableTab
 
             var chevron = new Avalonia.Controls.Shapes.Path
             {
-                Classes = { "icon" }, Width = 14, Height = 14, Data = Icon("IconChevronRight"), Opacity = 0.5,
+                Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14), Data = Icon("IconChevronRight"), Opacity = 0.5,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0)
             };
             Grid.SetColumn(chevron, 3);

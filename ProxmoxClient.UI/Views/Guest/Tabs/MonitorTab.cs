@@ -38,7 +38,7 @@ public sealed class MonitorTab : UserControl
         _output = new TextBox
         {
             IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
-            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, FontSize = 12,
+            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, [!FontSizeProperty] = TextScale.Font(12),
             MinHeight = 220, VerticalContentAlignment = VerticalAlignment.Top
         };
         _command = new TextBox

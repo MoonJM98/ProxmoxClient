@@ -17,21 +17,21 @@
         </Style>
         <Style Selector="Border.head TextBlock">
             <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource Font12}" />
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,*">
         <Border Classes="head" Padding="12,6" Background="{StaticResource BrushPanel}" BorderBrush="{StaticResource BrushBorder}"
                 BorderThickness="0,0,0,1">
-            <Grid Classes="columns" ColumnDefinitions="90,3*,3*,80,Auto,104,64">
-                <TextBlock Text="{l:Tr MainWindow_42}" />
+            <Grid Classes="columns" ColumnDefinitions="Auto,3*,3*,Auto,Auto,Auto,Auto">
+                <TextBlock Width="{DynamicResource Size78}" Text="{l:Tr MainWindow_42}" />
                 <TextBlock Grid.Column="1" Text="{l:Tr Main2_TaskName}" />
                 <TextBlock Grid.Column="2" Text="{l:Tr Main2_Reason}" />
-                <TextBlock Grid.Column="3" Text="{l:Tr MainWindow_41}" />
-                <TextBlock Grid.Column="4" Width="118" Text="{l:Tr MainWindow_60}"
+                <TextBlock Grid.Column="3" Width="{DynamicResource Size68}" Text="{l:Tr MainWindow_41}" />
+                <TextBlock Grid.Column="4" Width="{DynamicResource Size118}" Text="{l:Tr MainWindow_60}"
                            IsVisible="{Binding $parent[v:RecentTaskList].ShowsUser}" />
-                <TextBlock Grid.Column="5" Text="{l:Tr Main2_TaskStart}" />
-                <TextBlock Grid.Column="6" Text="{l:Tr Main2_Elapsed}" />
+                <TextBlock Grid.Column="5" Width="{DynamicResource Size92}" Text="{l:Tr Main2_TaskStart}" />
+                <TextBlock Grid.Column="6" Width="{DynamicResource Size52}" Text="{l:Tr Main2_Elapsed}" />
             </Grid>
         </Border>
         <TextBlock Grid.Row="1" Margin="12,8" Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource BrushErr}"
@@ -39,8 +39,8 @@
         <ListBox Grid.Row="2" x:Name="List" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="m:PveTask">
-                    <Grid Classes="columns" ColumnDefinitions="90,3*,3*,80,Auto,104,64" Margin="4,0" Background="Transparent">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Grid Classes="columns" ColumnDefinitions="Auto,3*,3*,Auto,Auto,Auto,Auto" Margin="4,0" Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Width="{DynamicResource Size90}">
                             <Ellipse Width="9" Height="9" VerticalAlignment="Center"
                                      Fill="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
                             <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskStatusName}}" VerticalAlignment="Center" />
@@ -49,11 +49,11 @@
                         <TextBlock Grid.Column="2" Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
                                    ToolTip.Tip="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
                                    Foreground="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
-                        <TextBlock Grid.Column="3" Text="{Binding Node}" />
-                        <TextBlock Grid.Column="4" Width="118" Text="{Binding User}"
+                        <TextBlock Grid.Column="3" Width="{DynamicResource Size68}" Text="{Binding Node}" />
+                        <TextBlock Grid.Column="4" Width="{DynamicResource Size118}" Text="{Binding User}"
                                    IsVisible="{Binding $parent[v:RecentTaskList].ShowsUser}" />
-                        <TextBlock Grid.Column="5" Text="{Binding StartTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
-                        <TextBlock Grid.Column="6">
+                        <TextBlock Grid.Column="5" Width="{DynamicResource Size92}" Text="{Binding StartTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
+                        <TextBlock Grid.Column="6" Width="{DynamicResource Size52}">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{x:Static vm:MainConv.Elapsed}">
                                     <Binding Path="StartTimeUtc" />

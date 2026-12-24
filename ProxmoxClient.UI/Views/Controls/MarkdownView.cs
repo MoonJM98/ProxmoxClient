@@ -76,8 +76,8 @@ public sealed class MarkdownView : StackPanel
         {
             case MarkdownKind.Heading:
                 var heading = TextOf(block.Spans);
-                heading.FontSize = block.Level switch { 1 => 18, 2 => 16, _ => 14 };
-                heading.LineHeight = 24;
+                heading[!TextBlock.FontSizeProperty] = TextScale.Font(block.Level switch { 1 => 18, 2 => 16, _ => 14 });
+                heading[!TextBlock.LineHeightProperty] = TextScale.Size(24);
                 heading.FontWeight = FontWeight.SemiBold;
                 return heading;
             case MarkdownKind.Item:
@@ -86,7 +86,7 @@ public sealed class MarkdownView : StackPanel
                 return new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                    Children = { new TextBlock { Text = block.Marker, LineHeight = 20, MinWidth = 12, Margin = new Thickness(0, 0, 4, 0) }, text }
+                    Children = { new TextBlock { Text = block.Marker, [!TextBlock.LineHeightProperty] = TextScale.Size(20), MinWidth = 12, Margin = new Thickness(0, 0, 4, 0) }, text }
                 };
             case MarkdownKind.Code:
                 return new Border
@@ -103,7 +103,7 @@ public sealed class MarkdownView : StackPanel
 
     private SelectableTextBlock TextOf(IReadOnlyList<MarkdownSpan> spans)
     {
-        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20, HorizontalAlignment = HorizontalAlignment.Left };
+        var text = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, [!TextBlock.LineHeightProperty] = TextScale.Size(20), HorizontalAlignment = HorizontalAlignment.Left };
         text.Inlines!.AddRange(spans.Select(RunOf));
         AutomationProperties.SetName(text, string.Concat(spans.Select(span => span.Text))); // 조각으로 만든 글은 낭독기가 읽지 못한다
         if (spans.All(span => span.Link is null)) return text;

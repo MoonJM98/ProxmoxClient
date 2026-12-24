@@ -26,7 +26,7 @@
                                  Command="{Binding PowerCommand}" CommandParameter="{x:Static g:GuestPowerAction.Shutdown}"
                                  IsVisible="{Binding ShowShutdownButton}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconPower}"
+                            <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Data="{StaticResource IconPower}"
                                   Stroke="{StaticResource BrushWarn}" VerticalAlignment="Center" />
                             <TextBlock Text="{l:Tr MainWindow_35}" VerticalAlignment="Center" />
                         </StackPanel>
@@ -56,7 +56,7 @@
                     <SplitButton x:Name="ConsoleSplit" Classes="AccentButton" Command="{Binding OpenConsoleCommand}"
                                  ToolTip.Tip="{l:Tr Main2_ConsoleHint}" IsVisible="{Binding ShowConsoleMenuButton}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconMonitor}" VerticalAlignment="Center" />
+                            <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Data="{StaticResource IconMonitor}" VerticalAlignment="Center" />
                             <TextBlock Text="{l:Tr MainWindow_09}" VerticalAlignment="Center" />
                         </StackPanel>
                     </SplitButton>
@@ -64,14 +64,14 @@
                             Content="{l:Tr MainWindow_09}" ToolTip.Tip="{l:Tr Main2_ConsoleHint}"
                             Command="{Binding OpenConsoleCommand}" IsVisible="{Binding ShowConsolePlainButton}" />
 
-                    <Button c:IconAssist.Icon="{StaticResource IconCamera}" Content="{l:Tr Guest_Snapshots}"
+                    <Button Classes="short" c:IconAssist.Icon="{StaticResource IconCamera}" Content="{l:Tr Guest_Snapshots}" ToolTip.Tip="{l:Tr Guest_Snapshots}"
                             Command="{Binding OpenGuestTabCommand}" CommandParameter="snapshots"
                             IsVisible="{Binding CanOpenSnapshots}" />
 
                     <SplitButton x:Name="SettingsSplit" Command="{Binding OpenGuestTabCommand}" CommandParameter="hardware"
                                  IsVisible="{Binding Session.Permissions.CanConfigure}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Path Classes="icon" Width="15" Height="15" Data="{StaticResource IconSettings}" VerticalAlignment="Center" />
+                            <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Data="{StaticResource IconSettings}" VerticalAlignment="Center" />
                             <TextBlock Text="{l:Tr MainWindow_04}" VerticalAlignment="Center" />
                         </StackPanel>
                         <SplitButton.Flyout>
@@ -110,12 +110,12 @@
                             ToolTip.Tip="{l:Tr Main2_CloseDetail}" Command="{Binding ClearSelectionCommand}" />
                 </StackPanel>
 
-                <Path Classes="icon" Width="22" Height="22" Margin="0,0,12,0"
+                <Path Classes="icon" Width="{DynamicResource Size22}" Height="{DynamicResource Size22}" Margin="0,0,12,0"
                       Data="{Binding SelectedGuest.Kind, Converter={x:Static vm:MainConv.KindIcon}}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" Margin="0,0,16,0">
-                    <TextBlock x:Name="GuestName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="GuestName" FontSize="{DynamicResource Font15}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Text="{Binding SelectedGuest.Name}" />
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <DockPanel Background="Transparent">
                         <ToolTip.Tip>
                             <MultiBinding Converter="{x:Static vm:MainConv.GuestHint}">
                                 <Binding Path="SelectedGuest.Status" />
@@ -132,7 +132,7 @@
                                 </MultiBinding>
                             </Ellipse.Fill>
                         </Ellipse>
-                        <Path Classes="icon" Width="12" Height="12" Margin="0,0,4,0" Data="{StaticResource IconLock}">
+                        <Path Classes="icon" Width="{DynamicResource Size12}" Height="{DynamicResource Size12}" Margin="0,0,4,0" Data="{StaticResource IconLock}">
                             <Path.IsVisible>
                                 <MultiBinding Converter="{x:Static vm:MainConv.IsLocked}">
                                     <Binding Path="PowerActivity" />
@@ -141,7 +141,7 @@
                                 </MultiBinding>
                             </Path.IsVisible>
                         </Path>
-                        <TextBlock x:Name="StateText" FontSize="12">
+                        <TextBlock x:Name="StateText" FontSize="{DynamicResource Font12}">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{x:Static vm:MainConv.GuestState}">
                                     <Binding Path="PowerActivity" />
@@ -151,10 +151,11 @@
                                 </MultiBinding>
                             </TextBlock.Text>
                         </TextBlock>
-                        <TextBlock Classes="dim" FontSize="12" Text="{Binding GuestIdentity}" />
-                        <TextBlock x:Name="HaText" FontSize="12" Margin="8,0,0,0" Foreground="{StaticResource BrushErr}"
-                                   Text="{Binding SelectedGuest.HaState, Converter={x:Static vm:MainConv.HaProblem}}" />
-                    </StackPanel>
+                        <TextBlock x:Name="HaText" FontSize="{DynamicResource Font12}" Margin="8,0,0,0" Foreground="{StaticResource BrushErr}"
+                                   Text="{Binding SelectedGuest.HaState, Converter={x:Static vm:MainConv.HaProblem}}"
+                                   IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Classes="dim" FontSize="{DynamicResource Font12}" Text="{Binding GuestIdentity}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                 </StackPanel>
             </Grid>
             <ProgressBar Grid.Row="0" VerticalAlignment="Bottom" Height="2" MinHeight="2" IsIndeterminate="True"
@@ -165,50 +166,56 @@
                     IsVisible="{Binding IsDetailOpen}">
                 <Grid x:Name="Body" Margin="14,10,14,12">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="340" />
+                        <ColumnDefinition Width="*" MinWidth="{DynamicResource Size280}" MaxWidth="{DynamicResource Size340}" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <ScrollViewer Margin="0,0,20,0" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="7">
-                            <Grid ColumnDefinitions="70,*">
+                            <StackPanel.Styles>
+                                <!-- 이름 칸 -->
+                                <Style Selector="Grid > TextBlock.dim">
+                                    <Setter Property="Width" Value="{DynamicResource Size70}" />
+                                </Style>
+                            </StackPanel.Styles>
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="CPU" />
-                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestCpuBar}" TextWidth="118"
+                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestCpuBar}" TextWidth="{DynamicResource Size118}"
                                                ToolTip.Tip="{Binding SelectedGuest.NodeCpuPercent, Converter={x:Static vm:MainConv.NodeShare}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*">
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="{l:Tr MainWindow_19}" />
-                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestMemBar}" TextWidth="118"
+                                <vm:UsageMeter Classes="form" Grid.Column="1" Bar="{Binding GuestMemBar}" TextWidth="{DynamicResource Size118}"
                                                ToolTip.Tip="{Binding SelectedGuest.NodeMemPercent, Converter={x:Static vm:MainConv.NodeShare}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*">
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="{Binding GuestDiskLabel}" />
-                                <vm:UsageMeter Classes="form" Grid.Column="1" x:Name="DiskMeter" Bar="{Binding GuestDiskBar}" TextWidth="118" />
+                                <vm:UsageMeter Classes="form" Grid.Column="1" x:Name="DiskMeter" Bar="{Binding GuestDiskBar}" TextWidth="{DynamicResource Size118}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*">
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="{l:Tr MainWindow_21}" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding SelectedGuest.UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*,Auto">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
                                 <TextBlock Classes="dim" Text="IP" />
                                 <TextBlock x:Name="AddressText" Grid.Column="1" Text="{Binding GuestAddressText}"
                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" />
                                 <Button x:Name="CopyAddressButton" Grid.Column="2" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}"
                                         Command="{Binding CopyGuestCommand}" CommandParameter="ip"
                                         IsVisible="{Binding HasGuestAddress}">
-                                    <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconCopy}" />
+                                    <Path Classes="icon" Width="{DynamicResource Size13}" Height="{DynamicResource Size13}" Data="{StaticResource IconCopy}" />
                                 </Button>
                             </Grid>
-                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding HasGuestNote}">
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasGuestNote}">
                                 <TextBlock Classes="dim" Text="{l:Tr NodeTab_Notes}" />
                                 <TextBlock x:Name="NoteText" Grid.Column="1" Text="{Binding GuestNoteLine}"
                                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestNote}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding SelectedGuest.Pool, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding SelectedGuest.Pool, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}">
                                 <TextBlock Classes="dim" Text="{l:Tr MainWindow_22}" />
                                 <TextBlock Grid.Column="1" Text="{Binding SelectedGuest.Pool}" />
                             </Grid>
-                            <Grid ColumnDefinitions="70,*" IsVisible="{Binding !!SelectedGuest.Tags.Length, FallbackValue=False}">
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !!SelectedGuest.Tags.Length, FallbackValue=False}">
                                 <TextBlock Classes="dim" Text="{l:Tr MainWindow_23}" />
                                 <v:TagList Grid.Column="1" Tags="{Binding SelectedGuest.Tags}" Wraps="True" Command="{Binding FilterByTagCommand}" />
                             </Grid>
@@ -220,7 +227,7 @@
                             <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
                                      DisplayMemberBinding="{Binding Label}"
                                      SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
-                            <TextBlock Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="GraphTitle" Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <!-- 높으면 그래프도 높이를 채우고, 낮으면 굴려서 본다 -->
                         <ScrollViewer x:Name="GraphScroll" Grid.Row="1">

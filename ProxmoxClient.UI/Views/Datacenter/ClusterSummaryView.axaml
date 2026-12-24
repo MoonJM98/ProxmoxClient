@@ -11,7 +11,7 @@
     <Panel>
         <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" />
         <ScrollViewer>
-            <StackPanel x:Name="Body" Spacing="12">
+            <StackPanel x:Name="Body" Classes="body" Spacing="12">
                 <Border Classes="banner" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
                 </Border>
@@ -47,7 +47,7 @@
                                                 <Ellipse Classes="dot" Fill="{Binding Level, Converter={x:Static dc:ClusterSummaryView.LevelBrush}}" />
                                                 <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding Text}"
                                                            TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                                <Path Grid.Column="2" Classes="icon" Width="{v:Size 14}" Height="{v:Size 14}" Opacity="0.5"
                                                       Data="{StaticResource IconChevronRight}" />
                                             </Grid>
                                         </Button>
@@ -78,12 +78,12 @@
                     <ItemsControl ItemsSource="{Binding Tiles}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <shared:TilePanel />
+                                <shared:TilePanel MinTileWidth="{DynamicResource Size170}" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="dc:SummaryTile">
-                                <Border Classes="card">
+                                <Border Classes="card" Padding="12,14">
                                     <StackPanel Spacing="4">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Classes="subtle" Text="{Binding Label}" />
@@ -124,7 +124,7 @@
                                                 <TextBlock Grid.Column="2" Foreground="{x:Static c:Conv.ErrorBrush}" VerticalAlignment="Center"
                                                            Text="{Binding Node.Status, Converter={x:Static c:Conv.StatusName}}"
                                                            IsVisible="{Binding !Node.IsOnline}" />
-                                                <Path Grid.Column="3" Classes="icon" Width="14" Height="14" Opacity="0.5" Margin="10,0,0,0"
+                                                <Path Grid.Column="3" Classes="icon" Width="{v:Size 14}" Height="{v:Size 14}" Opacity="0.5" Margin="10,0,0,0"
                                                       Data="{StaticResource IconChevronRight}" />
                                                 <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,6,0,0"
                                                       ColumnDefinitions="*,*" ColumnSpacing="20" IsVisible="{Binding Node.IsOnline}">
@@ -170,7 +170,7 @@
                                         </StackPanel>
                                         <TextBlock Classes="subtle" Text="{Binding Ha.Detail}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <Path Grid.Column="1" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                    <Path Grid.Column="1" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Opacity="0.5"
                                           Data="{StaticResource IconChevronRight}" />
                                 </Grid>
                             </Button>
@@ -186,7 +186,7 @@
                                         </StackPanel>
                                         <TextBlock Classes="subtle" Text="{Binding Ceph.Detail}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <Path Grid.Column="1" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                                    <Path Grid.Column="1" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Opacity="0.5"
                                           Data="{StaticResource IconChevronRight}" />
                                 </Grid>
                             </Button>

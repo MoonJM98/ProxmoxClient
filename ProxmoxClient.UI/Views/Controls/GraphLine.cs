@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
@@ -28,10 +29,8 @@ public sealed class GraphLine : Control
     public static readonly StyledProperty<int?> HoverProperty = AvaloniaProperty.Register<GraphLine, int?>(nameof(Hover));
 
     private const double FontSize = 11;
-    private const double HeaderHeight = 24;
-    private const double XLabelHeight = 18;
     private const double MinAxisWidth = 58; // 위아래로 놓인 그래프의 시간축이 맞게
-    private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#8A8A8A"));
+    private static readonly IBrush TextBrush = new SolidColorBrush(Color.Parse("#9E9E9E"));
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#338A8A8A")), 1);
     private static readonly IPen AxisPen = new Pen(new SolidColorBrush(Color.Parse("#668A8A8A")), 1);
     private Rect _plot;
@@ -43,8 +42,8 @@ public sealed class GraphLine : Control
 
     public GraphLine()
     {
-        MinHeight = 160;
         ClipToBounds = true;
+        TextScale.Watch(this, _ => InvalidateVisual());
     }
 
     /// <summary>왼쪽 위 제목 — 있으면 선이 하나일 때 범례를 따로 두지 않는다.</summary>
@@ -93,9 +92,10 @@ public sealed class GraphLine : Control
         var unit = series[0].Unit;
         var (step, divisions) = Scale(Max ?? series.SelectMany(s => s.Values).Max() ?? 0, unit);
         var ticks = Enumerable.Range(0, divisions + 1).Select(i => Text(FormatValue(step * i, unit))).ToList();
-        var axisWidth = Math.Max(MinAxisWidth, ticks.Max(t => t.Width) + 6);
-        _plot = new Rect(axisWidth, HeaderHeight + 4, Math.Max(10, bounds.Width - axisWidth - 8),
-            Math.Max(10, bounds.Height - HeaderHeight - XLabelHeight - 6));
+        var axisWidth = Math.Max(TextScale.Of(MinAxisWidth), ticks.Max(t => t.Width) + 6);
+        var top = TextScale.Of(24) + 4; // 제목·범례
+        _plot = new Rect(axisWidth, top, Math.Max(10, bounds.Width - axisWidth - 8),
+            Math.Max(10, bounds.Height - top - TextScale.Of(18) - 2)); // 아래는 시간
 
         DrawHeader(dc, series);
         for (var i = 0; i <= divisions; i++)
@@ -105,15 +105,21 @@ public sealed class GraphLine : Control
             dc.DrawText(ticks[i], new Point(_plot.Left - ticks[i].Width - 6, y - ticks[i].Height / 2));
         }
 
-        // 가로축 이름(처음·가운데·끝)
+        // 가로축 이름(처음·끝·가운데) — 좁으면 앞의 것과 겹치는 것은 뺀다
         if (XLabels is { Count: > 0 } labels)
-            foreach (var index in new[] { 0, labels.Count / 2, labels.Count - 1 }.Distinct())
+        {
+            var drawn = new List<Rect>();
+            foreach (var index in new[] { 0, labels.Count - 1, labels.Count / 2 }.Distinct())
             {
                 var t = Text(labels[index]);
-                var px = PointX(index, labels.Count) - t.Width / 2;
-                px = Math.Clamp(px, _plot.Left, _plot.Right - t.Width);
-                dc.DrawText(t, new Point(px, _plot.Bottom + 4));
+                var px = Math.Max(_plot.Left, Math.Min(PointX(index, labels.Count) - t.Width / 2, _plot.Right - t.Width));
+                var box = new Rect(px, _plot.Bottom + 4, t.Width, t.Height);
+                if (drawn.Any(other => other.Inflate(4).Intersects(box))) continue;
+
+                dc.DrawText(t, box.Position);
+                drawn.Add(box);
             }
+        }
 
         foreach (var s in series) DrawSeries(dc, s, step * divisions);
 
@@ -160,8 +166,8 @@ public sealed class GraphLine : Control
 
         foreach (var s in series)
         {
-            dc.FillRectangle(new SolidColorBrush(s.Color), new Rect(x, 5, 10, 10), 2);
             var name = Text(s.Name);
+            dc.FillRectangle(new SolidColorBrush(s.Color), new Rect(x, 3 + Math.Round((name.Height - 10) / 2), 10, 10), 2);
             dc.DrawText(name, new Point(x + 14, 3));
             x += 14 + name.Width + 12;
         }
@@ -269,6 +275,6 @@ public sealed class GraphLine : Control
     private static FormattedText Text(string text, IBrush? brush = null, double size = FontSize, FontWeight weight = FontWeight.Normal)
     {
         return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: weight),
-            size, brush ?? TextBrush);
+            TextScale.FontOf(size), brush ?? TextBrush);
     }
 }

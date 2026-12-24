@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -13,7 +14,7 @@ public partial class GuestPanel : UserControl
     private const double MinDetailHeight = 110;
 
     private MainViewModel? _vm;
-    private double _detailHeight = AppSettings.DefaultGuestDetailHeight;
+    private double _detailHeight = AppSettings.DefaultGuestDetailHeight; // 배율을 곱하기 전의 높이
     private PveResource? _pressed;
 
     public GuestPanel()
@@ -21,6 +22,7 @@ public partial class GuestPanel : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         SizeChanged += (_, _) => ApplyHeight();
+        TextScale.Watch(this, _ => ApplyHeight());
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
     }
 
@@ -80,7 +82,10 @@ public partial class GuestPanel : UserControl
     {
         var open = _vm?.IsDetailOpen == true;
         var rows = Layout.RowDefinitions;
-        rows[0].Height = open ? new GridLength(_detailHeight) : GridLength.Auto;
+        // 글자가 커진 만큼 높이되, 그 때문에 목록이 절반보다 낮아지지는 않게
+        rows[0].Height = open
+            ? new GridLength(Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2)))
+            : GridLength.Auto;
         rows[0].MinHeight = open ? MinDetailHeight : 0;
         rows[0].MaxHeight = open
             ? Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - rows[2].MinHeight)
@@ -89,7 +94,8 @@ public partial class GuestPanel : UserControl
 
     private void OnSplitterDragCompleted(object? sender, VectorEventArgs e)
     {
-        _detailHeight = Layout.RowDefinitions[0].ActualHeight;
+        var height = Layout.RowDefinitions[0].ActualHeight;
+        _detailHeight = height > Bounds.Height / 2 ? height : height / Math.Max(1, TextScale.Current);
         _ = _vm?.UpdateSettingsAsync(s => s with { GuestDetailHeight = _detailHeight });
     }
 }

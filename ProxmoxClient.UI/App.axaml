@@ -30,6 +30,13 @@
                     <!-- 꺼진 입력 칸 — 테마의 밝은 회색은 켜진 칸보다 눈에 띈다 -->
                     <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#252526" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#252526" />
+                    <!-- 입력 칸의 안내 글 — 테마의 색(흰색의 30%)은 읽기 어렵다 -->
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9E9E9E" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#9E9E9E" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9E9E9E" />
+                    <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+                    <!-- 휴대폰 하단의 고른 탭 — 강조색 글자는 검은 바탕에서 어둡다 -->
+                    <SolidColorBrush x:Key="TabbedPageTabItemHeaderForegroundSelected" Color="#4FA8EE" />
                     <!-- 접는 구역의 제목 — 테마의 검은 바탕 대신 단추와 같은 색 -->
                     <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#333337" />
                     <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#333337" />

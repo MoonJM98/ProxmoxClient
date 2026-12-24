@@ -166,6 +166,13 @@ public static class Screen
     /// </summary>
     public static void SelectRow(CheckContext c, string text)
     {
+        // 화면 밖의 카드는 아직 만들어지지 않았다 — 나올 때까지 내린다
+        for (var i = 0; i < 20 && !Shows(c, text) && Visible<ListBox>(c).FirstOrDefault(l => l.Classes.Contains("cards")) is { } cards; i++)
+        {
+            c.Window.MouseWheel(cards.TranslatePoint(new Point(cards.Bounds.Width / 2, cards.Bounds.Height / 2), c.Window)!.Value, new Vector(0, -2));
+            c.Pump(100);
+        }
+
         ClickAt(c, TextBlocks(c).Where(t => t.Text?.Contains(text) == true)
             .OrderByDescending(t => t.FindAncestorOfType<DataGridRow>() is not null || t.FindAncestorOfType<ListBoxItem>() is not null)
             .ThenByDescending(t => t.Text == text).First());

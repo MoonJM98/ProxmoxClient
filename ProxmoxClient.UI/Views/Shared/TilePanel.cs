@@ -6,9 +6,20 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>카드를 폭에 맞는 만큼 나란히 놓는다 — 모자라는 마지막 줄은 남은 카드가 폭을 나눠 채운다.</summary>
 public sealed class TilePanel : Panel
 {
+    public static readonly StyledProperty<double> MinTileWidthProperty = AvaloniaProperty.Register<TilePanel, double>(nameof(MinTileWidth));
+
     private const double Gap = 10;
 
-    public double MinTileWidth { get; set; } = 170;
+    static TilePanel()
+    {
+        AffectsMeasure<TilePanel>(MinTileWidthProperty);
+    }
+
+    public double MinTileWidth
+    {
+        get => GetValue(MinTileWidthProperty);
+        set => SetValue(MinTileWidthProperty, value);
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -29,7 +40,12 @@ public sealed class TilePanel : Panel
         {
             var width = TileWidth(finalSize.Width, row);
             var height = row.Max(tile => tile.DesiredSize.Height);
-            for (var i = 0; i < row.Length; i++) row[i].Arrange(new Rect(i * (width + Gap), y, width, height));
+            for (var i = 0; i < row.Length; i++)
+            {
+                var x = Math.Round(i * (width + Gap)); // 반 픽셀이 남으면 마지막 카드의 오른쪽 테두리가 잘린다
+                row[i].Arrange(new Rect(x, y, Math.Round((i + 1) * (width + Gap)) - Gap - x, height));
+            }
+
             y += height + Gap;
         }
 

@@ -4,6 +4,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Login;
 
@@ -17,8 +18,6 @@ public sealed class InfoTip : Panel
     public static readonly StyledProperty<string?> TextProperty =
         AvaloniaProperty.Register<InfoTip, string?>(nameof(Text));
 
-    private const double IconSize = 16;
-
     private static readonly IBrush DimBrush = new SolidColorBrush(Color.Parse("#9E9E9E"));
 
     // Icons.axaml 의 IconInfo 와 같은 그림
@@ -26,11 +25,11 @@ public sealed class InfoTip : Panel
         "M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z M12,16 V12 M12,8 H12.01");
 
     private readonly TextBlock _text = new()
-        { FontSize = 11, Foreground = DimBrush, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        { [!TextBlock.FontSizeProperty] = TextScale.Font(11), Foreground = DimBrush, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
 
     private readonly Avalonia.Controls.Shapes.Path _icon = new()
     {
-        Width = IconSize, Height = IconSize, Stretch = Stretch.Uniform, Data = InfoGeometry,
+        [!WidthProperty] = TextScale.Size(16), [!HeightProperty] = TextScale.Size(16), Stretch = Stretch.Uniform, Data = InfoGeometry,
         Stroke = DimBrush, StrokeThickness = 1.5, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round
     };
 

@@ -4,6 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Settings;
 
@@ -14,7 +15,7 @@ namespace ProxmoxClient.UI.Views.Settings;
 internal sealed class SettingsTabs : DockPanel
 {
     private readonly ListBox _bar = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
-    private readonly Grid _body = new();
+    private readonly Grid _body = new() { Classes = { "body" } };
 
     /// <param name="tabs">탭 이름 키와 내용.</param>
     /// <param name="vertical">true: 왼쪽 세로 목록(170px, 데스크톱 앱 설정) · false: 위쪽 밑줄 탭.</param>
@@ -23,7 +24,7 @@ internal sealed class SettingsTabs : DockPanel
         if (vertical)
         {
             _bar.Classes.Add("nav"); // 세로 목록(테마의 nav 는 세로로 쌓는다 — NavListBox 는 위쪽 가로 탭)
-            _bar.Width = 170;
+            _bar[!WidthProperty] = TextScale.Size(170);
             _bar.Background = BrushOf("BrushPanel");
             _bar.BorderBrush = BrushOf("BrushBorder");
             _bar.BorderThickness = new Thickness(0, 0, 1, 0);
@@ -32,7 +33,7 @@ internal sealed class SettingsTabs : DockPanel
         }
         else
         {
-            _bar.Classes.Add("SubTabs");
+            _bar.Classes.AddRange(["SubTabs", "body"]);
             _bar.Margin = new Thickness(20, 12, 20, 0);
             _bar.ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel());
             _bar.BorderBrush = BrushOf("BrushBorder");

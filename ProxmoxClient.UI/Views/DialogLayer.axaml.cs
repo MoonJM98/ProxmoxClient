@@ -187,7 +187,7 @@ public partial class DialogLayer : UserControl
             SheetOverlay.Padding = safe;
             SheetCard.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center;
             SheetCard.Margin = top ? new Thickness(12, PlatformInfo.IsDesktop ? 60 : 8, 12, 24) : new Thickness(16, 24);
-            SheetCard.MaxWidth = _sheet is IWideSheet ? 900 : top ? 640 : 560;
+            SheetCard[!MaxWidthProperty] = TextScale.Size(_sheet is IWideSheet ? 900 : top ? 640 : 560);
             SheetCard.ClearValue(Border.CornerRadiusProperty);
             SheetCard.Padding = new Thickness(0);
         }

@@ -58,7 +58,7 @@
                                         <Grid ColumnDefinitions="Auto,*">
                                             <Border Width="42" Height="42" CornerRadius="21"
                                                     Background="{StaticResource AccentBrush}">
-                                                <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="18"
+                                                <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="{DynamicResource Font18}"
                                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                                            VerticalAlignment="Center" />
                                             </Border>
@@ -100,7 +100,7 @@
 
         <Button Classes="fab accent" Command="{Binding AddCommand}" ToolTip.Tip="{l:Tr Profile_AddTitle}"
                 AutomationProperties.Name="{l:Tr Profile_AddTitle}">
-            <Path Classes="icon" Width="22" Height="22" Data="{StaticResource IconPlus}" />
+            <Path Classes="icon" Width="{DynamicResource Size22}" Height="{DynamicResource Size22}" Data="{StaticResource IconPlus}" />
         </Button>
     </Grid>
 </ContentPage>

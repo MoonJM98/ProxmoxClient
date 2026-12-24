@@ -14,12 +14,16 @@ public partial class GuestDetailPane : UserControl
     /// <summary>머리글에 이름과 상태가 들어가는 폭.</summary>
     private const double NameWidth = 230;
 
+    /// <summary>이보다 좁으면 정보 옆에 그래프를 놓을 자리가 없다.</summary>
+    private const double MinGraphBodyWidth = 460;
+
     public GuestDetailPane()
     {
         InitializeComponent();
         Header.SizeChanged += (_, _) => FitHeader();
         Actions.SizeChanged += (_, _) => FitHeader();
-        Body.SizeChanged += (_, e) => GraphArea.IsVisible = e.NewSize.Height >= MinGraphHeight;
+        Body.SizeChanged += (_, e) => FitGraph(e.NewSize);
+        GraphArea.SizeChanged += (_, e) => GraphTitle.IsVisible = e.NewSize.Width >= TextScale.Of(250);
         DataContextChanged += (_, _) =>
             ConsoleSplit.Flyout = DataContext is MainViewModel vm ? new ConsoleMenu(vm.Session, () => vm.SelectedGuest) : null;
     }
@@ -32,5 +36,12 @@ public partial class GuestDetailPane : UserControl
         Grid.SetColumn(Actions, below ? 0 : 2);
         Grid.SetColumnSpan(Actions, below ? 4 : 1);
         Actions.Margin = new Thickness(0, below ? 10 : 0, 0, 0);
+    }
+
+    /// <summary>그래프가 빠지면 정보가 폭을 다 쓴다.</summary>
+    private void FitGraph(Size size)
+    {
+        GraphArea.IsVisible = size.Height >= TextScale.Of(MinGraphHeight) && size.Width >= TextScale.Of(MinGraphBodyWidth);
+        Body.ColumnDefinitions[1].Width = GraphArea.IsVisible ? GridLength.Star : GridLength.Auto;
     }
 }

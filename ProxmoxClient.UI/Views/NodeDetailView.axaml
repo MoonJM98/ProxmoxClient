@@ -9,7 +9,7 @@
              x:DataType="vm:NodeDetailViewModel">
 
     <ScrollViewer>
-        <StackPanel Margin="16,12,16,32" Spacing="12">
+        <StackPanel Classes="body" Margin="16,12,16,32" Spacing="12">
             <Border Classes="banner" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
             </Border>

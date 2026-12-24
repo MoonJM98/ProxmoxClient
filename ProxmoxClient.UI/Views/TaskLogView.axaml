@@ -24,7 +24,7 @@
                     <ToggleButton x:Name="DetailsButton" Classes="link" AutomationProperties.Name="{l:Tr Dialog_Details}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <TextBlock Text="{l:Tr Dialog_Details}" />
-                            <Path Classes="icon" Width="12" Height="12" />
+                            <Path Classes="icon" Width="{DynamicResource Size12}" Height="{DynamicResource Size12}" />
                         </StackPanel>
                     </ToggleButton>
                 </StackPanel>
@@ -35,20 +35,20 @@
                     <ItemsControl ItemsSource="{Binding Details}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ConfigEntry">
-                                <Grid ColumnDefinitions="88,*" Margin="0,3">
-                                    <TextBlock Classes="subtle" Text="{Binding Key}" />
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                                    <TextBlock Classes="subtle" Width="{DynamicResource Size88}" Text="{Binding Key}" />
                                     <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Grid ColumnDefinitions="88,*,Auto" HorizontalAlignment="Left">
-                        <TextBlock Classes="subtle" Text="{l:Tr Mb_TaskNumber}" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
+                        <TextBlock Classes="subtle" Width="{DynamicResource Size88}" Text="{l:Tr Mb_TaskNumber}" VerticalAlignment="Center" />
                         <SelectableTextBlock Grid.Column="1" Text="{Binding TaskItem.Upid}" TextWrapping="Wrap"
                                              VerticalAlignment="Center" />
                         <Button Grid.Column="2" Classes="icon" Command="{Binding CopyUpidCommand}"
                                 ToolTip.Tip="{l:Tr Mb_CopyTaskNumber}" AutomationProperties.Name="{l:Tr Mb_CopyTaskNumber}">
-                            <Path Classes="icon" Width="16" Height="16" Data="{StaticResource IconCopy}" />
+                            <Path Classes="icon" Width="{DynamicResource Size16}" Height="{DynamicResource Size16}" Data="{StaticResource IconCopy}" />
                         </Button>
                     </Grid>
                 </StackPanel>

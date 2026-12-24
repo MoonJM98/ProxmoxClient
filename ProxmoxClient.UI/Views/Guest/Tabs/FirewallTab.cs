@@ -20,11 +20,11 @@ public sealed class FirewallTab : UserControl
     private readonly FirewallScope _scope;
     private readonly PveResource? _guest;
     private readonly bool _canEdit;
-    private readonly NoticeBar _notice = new() { Margin = new Thickness(0, 0, 0, 12) };
+    private readonly NoticeBar _notice = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 12) };
     private readonly CheckBox _toggle = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _apply;
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
-    private readonly DockPanel _optionsRow = new() { Margin = new Thickness(0, 0, 0, 10) };
+    private readonly TextBlock _status = new() { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap };
+    private readonly DockPanel _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10) };
     private IReadOnlyDictionary<string, string>? _options; // 서버의 지금 값 — 읽지 못했으면 null
     private bool _busy;
 

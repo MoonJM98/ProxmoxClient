@@ -133,7 +133,7 @@ public sealed class SdnPreviewView : UserControl
 
     private static SelectableTextBlock DiffText()
     {
-        return new SelectableTextBlock { FontFamily = AppFonts.MonoText, FontSize = 13 };
+        return new SelectableTextBlock { FontFamily = AppFonts.MonoText, [!TextBlock.FontSizeProperty] = TextScale.Font(13) };
     }
 
     private static DockPanel Section(string titleKey, SelectableTextBlock text)

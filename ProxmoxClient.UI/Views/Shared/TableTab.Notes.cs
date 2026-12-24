@@ -1,8 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Styling;
-using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -13,16 +12,6 @@ public sealed partial class TableTab
 
     private static string NoteOf(TableRow row, TableColumn column) =>
         column.NoteKey is { } key ? row.Source.GetValueOrDefault(key, string.Empty) : string.Empty;
-
-    /// <summary>덧붙는 글이 있는 행만 두 줄 높이로.</summary>
-    private static void FitRowHeights(DataGrid grid)
-    {
-        grid.RowHeight = double.NaN;
-        grid.Styles.Add(new Style(x => x.OfType<DataGridRow>())
-        {
-            Setters = { new Setter(MinHeightProperty, PlatformInfo.IsTouch ? 40.0 : 30.0) }
-        });
-    }
 
     private static Control NotedCell(TableRow? row, TableColumn column)
     {
@@ -41,7 +30,7 @@ public sealed partial class TableTab
 
     private static TextBlock NoteLine(string text)
     {
-        return new TextBlock { Text = text, Foreground = Brush("BrushWarn"), FontSize = 13, Margin = new(0, 2, 0, 0) };
+        return new TextBlock { Text = text, Foreground = Brush("BrushWarn"), [!TextBlock.FontSizeProperty] = TextScale.Font(13), Margin = new(0, 2, 0, 0) };
     }
 
     private static Avalonia.Controls.Shapes.Path? RowIcon(TableRow row, TableColumn column)
@@ -49,8 +38,8 @@ public sealed partial class TableTab
         return column.Icon is { } icon
             ? new Avalonia.Controls.Shapes.Path
             {
-                Classes = { "icon" }, Data = Icon(icon(row.Source)), Width = 16, Height = 16, Opacity = 0.7,
-                Margin = new(0, 0, IconWidth - 16, 0), VerticalAlignment = VerticalAlignment.Center
+                Classes = { "icon" }, Data = Icon(icon(row.Source)), [!WidthProperty] = TextScale.Size(16), [!HeightProperty] = TextScale.Size(16), Opacity = 0.7,
+                Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center
             }
             : null;
     }

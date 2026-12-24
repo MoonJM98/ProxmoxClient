@@ -39,7 +39,7 @@ public sealed class QuickFind : UserControl, ITopSheet
             var keys = new TextBlock
             {
                 Text = L.T("Shell_FindKeys", AppKeys.Command == KeyModifiers.Meta ? "⌘" : "Ctrl+"),
-                Classes = { "subtle" }, FontSize = 12, Margin = new Thickness(8, 8, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis
+                Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(12), Margin = new Thickness(8, 8, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis
             };
             DockPanel.SetDock(keys, Dock.Bottom);
             panel.Children.Add(keys);

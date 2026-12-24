@@ -22,7 +22,8 @@ public partial class RecentTaskList : UserControl
     public RecentTaskList()
     {
         InitializeComponent();
-        SizeChanged += (_, e) => ShowsUser = e.NewSize.Width >= UserMinWidth;
+        SizeChanged += (_, _) => FitColumns();
+        TextScale.Watch(this, _ => FitColumns());
         if (PlatformInfo.IsTouch) List.Tapped += (_, e) => Open(e);
         else List.DoubleTapped += (_, e) => Open(e);
         List.AddHandler(KeyDownEvent, (_, e) =>
@@ -40,6 +41,8 @@ public partial class RecentTaskList : UserControl
         get => GetValue(ShowsUserProperty);
         private set => SetValue(ShowsUserProperty, value);
     }
+
+    private void FitColumns() => ShowsUser = Bounds.Width >= TextScale.Of(UserMinWidth);
 
     /// <summary>작업을 열었다 — 로그를 보인다.</summary>
     public event Action<PveTask>? Opened;
@@ -59,7 +62,7 @@ public sealed class RecentTasksSheet : UserControl, IDismissible, IWideSheet
     {
         var close = new Button { Content = L.T("Common_Close"), IsCancel = true };
         close.Click += (_, _) => Dismiss();
-        var list = new RecentTaskList { DataContext = session.RecentTasks, Height = ListHeight };
+        var list = new RecentTaskList { DataContext = session.RecentTasks, Height = TextScale.Of(ListHeight) };
         list.Opened += task =>
         {
             Dismiss();
@@ -80,7 +83,7 @@ public sealed class RecentTasksSheet : UserControl, IDismissible, IWideSheet
         };
         AttachedToVisualTree += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this) is { } top) list.Height = Math.Min(ListHeight, Math.Max(160, top.Bounds.Height - 160));
+            if (TopLevel.GetTopLevel(this) is { } top) list.Height = Math.Min(TextScale.Of(ListHeight), Math.Max(160, top.Bounds.Height - 160));
         };
     }
 

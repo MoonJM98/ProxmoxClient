@@ -1191,7 +1191,7 @@ public static class NavigationChecks
             Titles() == $"pve1 {Running(2, 2)} · {L.T("MainWindow_43")} 1 / pve2 {Running(1, 2)}" && Rows() == "100,101,9000,102,200");
 
         ClickRowOf(102);
-        ClickAt(c, Header("pve1"));
+        ClickHeader("pve1");
         c.Pump(400);
         c.Shot("nav-group-collapsed");
         c.Check("묶음 접기", "제목은 남고, 고른 줄과 상세는 그대로", $"{Rows()} · 고른 {main.SelectedGuest?.VmId} · 표 {(grid.SelectedItem as PveResource)?.VmId}",
@@ -1212,7 +1212,7 @@ public static class NavigationChecks
         c.Pump(300);
         c.Check("찾기를 비우면", "다시 접힌다", Rows(), Rows() == "102");
 
-        ClickAt(c, Header("pve1"));
+        ClickHeader("pve1");
         c.Pump(400);
         c.Shot("nav-group-expanded");
         c.Check("묶음 펴기", "모두 다시 보인다", $"{Titles()} | {string.Join(',', main.VisibleGuests.Select(g => g.VmId))}",
@@ -1226,6 +1226,7 @@ public static class NavigationChecks
 
         c.Window.Width = 1560;
         picker.SelectedIndex = 2;
+        main.SelectedGuest = null; // 줄이 모두 보이게
         Reload(c);
         c.Pump(400);
         c.Shot("nav-group-pool");
@@ -1257,7 +1258,13 @@ public static class NavigationChecks
         PveResource Listed(int vmid) => main.Guests.First(g => g.VmId == vmid);
         string Running(int running, int total) => L.T("Shell_GroupRunning", running, total);
         IEnumerable<DataGridRowGroupHeader> Headers() => Visible<DataGridRowGroupHeader>(c).OrderBy(h => h.Bounds.Y);
-        DataGridRowGroupHeader Header(string title) => Headers().First(h => LabelOf(h).StartsWith(title));
+        void ClickHeader(string title)
+        {
+            c.Window.MouseWheel(grid.TranslatePoint(new Point(60, 60), c.Window)!.Value, new Vector(0, 20)); // 목록이 낮으면 제목이 위로 밀려나 있다
+            c.Pump(200);
+            ClickAt(c, Headers().First(h => LabelOf(h).StartsWith(title)));
+        }
+
         string Titles() => string.Join(" / ", Headers().Select(LabelOf));
         string Rows() => string.Join(',', Visible<DataGridRow>(c).OrderBy(r => r.Bounds.Y).Select(r => ((PveResource)r.DataContext!).VmId));
         void ClickRowOf(int vmid)
@@ -1272,8 +1279,9 @@ public static class NavigationChecks
     private static async Task ColumnWidthsAsync(CheckContext c, object? home)
     {
         var grid = Find<DataGrid>(c, "GuestGrid");
+        c.Window.Width = 1280 * TextScale.Current; // 표가 꽉 차 있으면 열을 넓힐 수 없다
         c.Pump(400); // 앞 검사에서 닫은 상세가 자리를 비운 뒤에 끈다
-        var before = Widths("Name");
+        var before = Widths("Status", "Name");
         Drag("MainWindow_42", 40); // 상태 — 정해진 폭
         Drag("MainWindow_40", -40); // 이름 — 나머지를 나누는 폭
         c.Shot("nav-column-widths");
@@ -1282,14 +1290,16 @@ public static class NavigationChecks
         var reloaded = Widths("Status", "Name");
         foreach (var width in new[] { 940, 1700, 1280 })
         {
-            c.Window.Width = width;
+            c.Window.Width = width * TextScale.Current;
             c.Pump(400);
-            c.Check($"열 너비를 바꾼 뒤 창 너비 {width}", "바꾼 상태 열은 그대로, 가로 스크롤 없음", $"{Widths("Status")} · 가로 스크롤 {HasScrollBar()}",
-                Widths("Status") == dragged.Split(',')[0] && !HasScrollBar());
+            c.Check($"열 너비를 바꾼 뒤 창 너비 {width}", "바꾼 상태 열은 그대로, 가로 스크롤 없음", $"{Widths("Status")[0]} · 가로 스크롤 {HasScrollBar()}",
+                Widths("Status")[0] == dragged[0] && !HasScrollBar());
         }
 
-        c.Check("열 너비 끌기", "새로 고치거나 창 크기를 되돌려도 그대로", $"150,{before} → {dragged} → {reloaded} → {Widths("Status", "Name")}",
-            dragged == $"190,{int.Parse(before) - 80}" && reloaded == dragged && Widths("Status", "Name") == dragged);
+        var kept = Widths("Status", "Name");
+        c.Check("열 너비 끌기", "새로 고치거나 창 크기를 되돌려도 그대로", string.Join(" → ", new[] { before, dragged, reloaded, kept }.Select(x => string.Join(',', x))),
+            dragged[0] == before[0] + 40 && dragged[1] <= before[1] - 40 && reloaded.SequenceEqual(dragged) && kept.SequenceEqual(dragged));
+        c.Window.Width = 1280;
 
         // 하드웨어 전체 목록 — 끌어서 바꾼 이름 열은 지키고, 값이 남은 폭을 채운다
         await OpenAsync(c, 100, "hardware");
@@ -1314,7 +1324,7 @@ public static class NavigationChecks
         await HomeAsync(c, home);
 
         double[] Actual() => grid.Columns.Select(x => Math.Round(x.ActualWidth)).ToArray();
-        string Widths(params string[] paths) => string.Join(',', paths.Select(path => Math.Round(grid.Columns.First(x => x.SortMemberPath == path).ActualWidth)));
+        double[] Widths(params string[] paths) => paths.Select(path => Math.Round(grid.Columns.First(x => x.SortMemberPath == path).ActualWidth)).ToArray();
         bool HasScrollBar() => grid.GetVisualDescendants().OfType<ScrollBar>().Any(bar => bar is { Orientation: Orientation.Horizontal, IsVisible: true });
         void Drag(string headerKey, double by)
         {

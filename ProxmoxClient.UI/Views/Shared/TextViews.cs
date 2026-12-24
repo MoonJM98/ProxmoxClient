@@ -39,7 +39,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         {
             AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top, // WPF 처럼 글은 위에서부터
-            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, FontSize = 13
+            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, [!FontSizeProperty] = TextScale.Font(13)
         };
         _editor.PropertyChanged += (_, e) =>
         {
@@ -68,7 +68,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges
         };
         _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel { Margin = new Thickness(12), Children = { top, _editor } };
+        Content = new DockPanel { Classes = { "body" }, Margin = new Thickness(12), Children = { top, _editor } };
         Update();
         AttachedToVisualTree += async (_, _) =>
         {

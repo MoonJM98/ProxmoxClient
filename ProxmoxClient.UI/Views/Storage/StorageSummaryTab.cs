@@ -48,8 +48,8 @@ public sealed class StorageSummaryTab : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
-                Children = { _error, new TilePanel { MinTileWidth = 380, Children = { _overview, _graphCard } } }
+                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Children = { _error, new TilePanel { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340, Children = { _overview, _graphCard } } }
             }
         };
     }

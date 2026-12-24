@@ -49,6 +49,8 @@ Dispatcher.UIThread.UnhandledException += (_, e) =>
     e.Handled = true;
 };
 
+// --text 150: 설정의 글자 크기(%)
+if (options.TryGetValue("text", out var text)) TextScale.UserPercent = int.Parse(text);
 // --size 884x1104: 창 크기를 바꿔 본다(펼친 폴더블·태블릿 가로세로·큰 창)
 var size = options.GetValueOrDefault("size", desktop ? "1280x820" : "412x860").Split('x');
 var window = new Window
@@ -3600,6 +3602,8 @@ void Shot(string name)
 void AuditButtons(string screen)
 {
     foreach (var unnamed in UiSnapshot.Checks.AccessChecks.Unnamed(window)) Console.WriteLine($"AUDIT {screen} | 이름 없음 | {unnamed}");
+    foreach (var bad in UiSnapshot.Checks.DisplayAudit.All(window)) Console.WriteLine($"AUDIT {screen} | {bad}");
+    foreach (var bad in UiSnapshot.Checks.DisplayAudit.NotScaled(window, Pump)) Console.WriteLine($"AUDIT {screen} | 박힌 글자 | {bad}");
 
     var winWidth = window.Bounds.Width;
     // 휴대폰에서 고정 폭으로 좁은 입력 칸(규칙: 모바일 입력은 오른쪽 끝까지)

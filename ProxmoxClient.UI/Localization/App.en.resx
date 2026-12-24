@@ -2002,10 +2002,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Strict</value>
   </data>
   <data name="DcHaRules_AddNode" xml:space="preserve">
-    <value>Add node affinity rule</value>
+    <value>Add node affinity</value>
   </data>
   <data name="DcHaRules_AddResource" xml:space="preserve">
-    <value>Add resource affinity rule</value>
+    <value>Add resource affinity</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
     <value>Edit HA rule: {0}</value>

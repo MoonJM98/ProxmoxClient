@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -1535,10 +1536,13 @@ public static class HardwareChecks
         Cards(c)?.ScrollIntoView(row);
         c.Pump(200);
         Control Cell() => TextBlocks(c).First(t => t.DataContext == row && t.Text?.Contains(text) == true);
-        // 높이가 다른 줄이 섞이면 마지막 줄까지 다 굴리지 못한다
-        if (grid is not null && Cell().TranslatePoint(new Point(0, Cell().Bounds.Height), grid)!.Value.Y > grid.Bounds.Height)
+        // 높이가 다른 줄이 섞이면 줄이 다 나오게 굴리지 못한다
+        if (grid is not null)
         {
-            c.Window.MouseWheel(grid.TranslatePoint(new Point(50, 100), c.Window)!.Value, new Vector(0, -3));
+            var top = Cell().TranslatePoint(default, grid)!.Value.Y;
+            var header = grid.GetVisualDescendants().OfType<DataGridColumnHeadersPresenter>().First().Bounds.Height;
+            var step = top < header ? 3 : top + Cell().Bounds.Height > grid.Bounds.Height ? -3 : 0;
+            c.Window.MouseWheel(grid.TranslatePoint(new Point(50, 100), c.Window)!.Value, new Vector(0, step));
             c.Pump(200);
         }
 

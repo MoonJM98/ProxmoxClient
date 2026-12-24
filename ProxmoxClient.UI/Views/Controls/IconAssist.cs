@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
@@ -49,7 +50,7 @@ public sealed class IconLabel : StackPanel
     public static readonly StyledProperty<string?> TextProperty =
         AvaloniaProperty.Register<IconLabel, string?>(nameof(Text));
 
-    private readonly Avalonia.Controls.Shapes.Path _icon = new() { Width = 15, Height = 15, Classes = { "icon" } };
+    private readonly Avalonia.Controls.Shapes.Path _icon = new() { [!WidthProperty] = TextScale.Size(15), [!HeightProperty] = TextScale.Size(15), Classes = { "icon" } };
     private readonly TextBlock _text = new() { VerticalAlignment = VerticalAlignment.Center };
 
     public IconLabel()
@@ -115,5 +116,12 @@ public sealed class FormRow : ContentControl
     {
         get => GetValue(HintProperty);
         set => SetValue(HintProperty, value);
+    }
+
+    /// <summary>자리가 좁아(세로로 든 태블릿 · 큰 글자) 이름 옆에 칸 하나가 들어가지 않으면 이름을 위에 둔다.</summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        PseudoClasses.Set(":narrow", availableSize.Width < LabelWidth * 2.6);
+        return base.MeasureOverride(availableSize);
     }
 }

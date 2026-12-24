@@ -15,7 +15,7 @@ public sealed class CardsView : UserControl
     private readonly CardsSpec _spec;
     private readonly ProgressBar _busy = new() { IsIndeterminate = true };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Conv.ErrorBrush, IsVisible = false };
-    private readonly TilePanel _cards = new() { MinTileWidth = 380, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TilePanel _cards = new() { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _raw;
 
     public CardsView(CardsSpec spec)
@@ -29,7 +29,7 @@ public sealed class CardsView : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
                 Children = { _busy, _error, _cards, _raw }
             }
         };

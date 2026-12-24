@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -34,7 +35,7 @@ internal sealed class SuggestBox : DockPanel
         var open = new Button
         {
             Classes = { "icon" }, [ToolTip.TipProperty] = L.T(tip), Margin = new Thickness(0, -4), // 글자 칸보다 커서 줄이 벌어지지 않게
-            Content = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon(icon), Width = 16, Height = 16 }
+            Content = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = RowDetailSheet.Icon(icon), [!WidthProperty] = TextScale.Size(16), [!HeightProperty] = TextScale.Size(16) }
         };
         AutomationProperties.SetName(open, L.T(tip));
         open.Click += async (_, _) =>
@@ -83,7 +84,7 @@ internal sealed class SuggestBox : DockPanel
             return new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                Inlines = [new Run(Value), new Run(note) { Foreground = RowDetailSheet.Brush("SubtleTextBrush"), FontSize = 12 }]
+                Inlines = [new Run(Value), new Run(note) { Foreground = RowDetailSheet.Brush("SubtleTextBrush"), [!TextBlock.FontSizeProperty] = TextScale.Font(12) }]
             };
         }
 

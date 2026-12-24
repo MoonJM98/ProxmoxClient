@@ -109,6 +109,7 @@ public sealed class BackupTab : UserControl
 
         var form = new StackPanel
         {
+            Classes = { "body" },
             Margin = new Thickness(16), Spacing = 12,
             Children =
             {
@@ -151,7 +152,7 @@ public sealed class BackupTab : UserControl
             }
         };
         var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        var scroll = new ScrollViewer { Content = form };
+        var scroll = new ScrollViewer { Content = new LeftColumn(form, 540) };
         Grid.SetRow(scroll, 0);
         Grid.SetRow(bottom, 1);
         grid.Children.Add(scroll);
@@ -374,6 +375,6 @@ public sealed class BackupTab : UserControl
 
     private static TextBlock Hint(string? text = null)
     {
-        return new TextBlock { Text = text, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+        return new TextBlock { Text = text, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12) };
     }
 }

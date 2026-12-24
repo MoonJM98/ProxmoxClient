@@ -96,11 +96,11 @@ internal sealed class SftpProfilesEditor : UserControl
             Children = { _useConnection, close }
         };
         var grid = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto,Auto") };
-        grid.Children.Add(new Border { Margin = new Thickness(PlatformInfo.IsTouch ? 8 : 16), Child = _tabs });
+        grid.Children.Add(new Border { Classes = { "body" }, Margin = new Thickness(PlatformInfo.IsTouch ? 8 : 16), Child = _tabs });
         Grid.SetRow(_status, 1);
         _status.Margin = new Thickness(20, 0, 20, 12);
         grid.Children.Add(_status);
-        var border = new Border { Classes = { "DialogFooter" }, Child = footer };
+        var border = new Border { Classes = { "DialogFooter" }, Child = new Panel { Children = { footer } } };
         Grid.SetRow(border, 2);
         grid.Children.Add(border);
         Content = grid;
@@ -245,14 +245,17 @@ internal sealed class SftpProfilesEditor : UserControl
         foreach (var button in buttons) bar.Children.Add(button);
         if (PlatformInfo.IsDesktop)
         {
-            var left = new DockPanel { Width = 230 };
+            var left = new DockPanel();
             DockPanel.SetDock(bar, Dock.Bottom);
             left.Children.Add(bar);
             left.Children.Add(list);
-            var grid = new Grid { ColumnDefinitions = ColumnDefinitions.Parse("230,20,*"), Margin = new Thickness(10) };
+            var side = new ColumnDefinition(2, GridUnitType.Star); // 좁으면 목록도 함께 줄어 입력 칸이 남게
+            var grid = new Grid { ColumnDefinitions = { side, new ColumnDefinition(20, GridUnitType.Pixel), new ColumnDefinition(3, GridUnitType.Star) }, Margin = new Thickness(10) };
+            TextScale.Watch(grid, _ => side.MaxWidth = TextScale.Of(230));
             grid.Children.Add(left);
-            Grid.SetColumn(form, 2);
-            grid.Children.Add(form);
+            var fields = new LeftColumn(form, 480);
+            Grid.SetColumn(fields, 2);
+            grid.Children.Add(fields);
             return new ScrollViewer { Content = grid, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         }
 

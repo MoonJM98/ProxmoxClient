@@ -40,8 +40,8 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="n:NodeInfoLine">
-                            <Grid ColumnDefinitions="96,*">
-                                <TextBlock Classes="subtle" Text="{Binding Label}" />
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock Classes="subtle" Width="{DynamicResource Size96}" Text="{Binding Label}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" TextTrimming="None" />
                             </Grid>
                         </DataTemplate>

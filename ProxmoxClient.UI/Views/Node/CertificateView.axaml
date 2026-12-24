@@ -9,8 +9,8 @@
         <StackPanel Margin="16" Spacing="12" MaxWidth="900">
             <Border Classes="card">
                 <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="110,*">
-                        <TextBlock Classes="subtle" Text="{l:Tr Table_State}" VerticalAlignment="Center" />
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Classes="subtle" Width="{DynamicResource Size110}" Text="{l:Tr Table_State}" VerticalAlignment="Center" />
                         <ContentControl x:Name="State" Grid.Column="1" HorizontalAlignment="Left" />
                     </Grid>
                     <ItemsControl x:Name="Details">
@@ -21,8 +21,8 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="n:NodeInfoLine">
-                                <Grid ColumnDefinitions="110,*">
-                                    <TextBlock Classes="subtle" Text="{Binding Label}" TextWrapping="Wrap" />
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Classes="subtle" Width="{DynamicResource Size110}" Text="{Binding Label}" TextWrapping="Wrap" />
                                     <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
                                 </Grid>
                             </DataTemplate>

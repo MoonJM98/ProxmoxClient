@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
@@ -31,8 +32,7 @@ internal sealed class LogConditions : UserControl
     private readonly ComboBox _unit = Choice([L.T("Nh_LogAllServices")], 200);
     private readonly TextBox _program = new()
     {
-        Width = PlatformInfo.IsDesktop ? 180 : double.NaN, VerticalAlignment = VerticalAlignment.Center,
-        PlaceholderText = L.T("Nh_LogProgram")
+        VerticalAlignment = VerticalAlignment.Center, PlaceholderText = L.T("Nh_LogProgram")
     };
     private readonly CheckBox _kernel = new() { Content = L.T("Nh_LogKernelOnly"), VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _clear = new() { Content = L.T("Tables_ClearConditions"), IsVisible = false };
@@ -47,6 +47,7 @@ internal sealed class LogConditions : UserControl
         _source = source;
         _level = source.Levels.Count > 0 ? source.Levels[0].Value : string.Empty;
         _toHour.SelectedIndex = 23;
+        _program.WidthOnPc(180);
         _dates = Dates();
         _dates.IsVisible = false;
         Content = Layout();
@@ -170,7 +171,9 @@ internal sealed class LogConditions : UserControl
 
         var more = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
         more.Children.AddRange(fields);
-        if (_source.Levels.Count == 0) return more; // 기간 하나뿐이면 접어 둘 것이 없다
+        // 로그는 넓은 화면을 다 쓰지만 고르는 칸은 늘어지지 않게
+        var picks = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MaxWidth = 400 } }, Children = { more } };
+        if (_source.Levels.Count == 0) return picks; // 기간 하나뿐이면 접어 둘 것이 없다
 
         more.IsVisible = false;
         _more.IsVisible = _source.HasPeriod || _source.HasServices;
@@ -179,7 +182,7 @@ internal sealed class LogConditions : UserControl
         DockPanel.SetDock(_more, Dock.Right);
         return new StackPanel
         {
-            Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { _more, levels } }, more }
+            Children = { new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { _more, levels } }, picks }
         };
     }
 
@@ -189,7 +192,7 @@ internal sealed class LogConditions : UserControl
         var desktop = PlatformInfo.IsDesktop;
         var grid = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse(desktop ? "140,Auto,Auto,140,Auto" : "*,Auto"),
+            ColumnDefinitions = ColumnDefinitions.Parse(desktop ? "Auto,Auto,Auto,Auto,Auto" : "*,Auto"),
             RowDefinitions = RowDefinitions.Parse(desktop ? "Auto" : "Auto,Auto"), ColumnSpacing = 6, RowSpacing = 8
         };
         var between = new TextBlock { Text = "~", VerticalAlignment = VerticalAlignment.Center, IsVisible = desktop };
@@ -202,16 +205,18 @@ internal sealed class LogConditions : UserControl
             grid.Children.Add(control);
         }
 
-        _fromHour.Width = _toHour.Width = 92;
+        _from.WidthOnPc(140);
+        _to.WidthOnPc(140);
+        _fromHour[!WidthProperty] = _toHour[!WidthProperty] = TextScale.Size(92);
         return grid;
     }
 
-    private static ComboBox Choice(IEnumerable<string> names, double width)
+    private static ComboBox Choice(IEnumerable<string> names, int width)
     {
         return new ComboBox
         {
-            ItemsSource = names.ToList(), SelectedIndex = 0, Width = PlatformInfo.IsDesktop ? width : double.NaN,
+            ItemsSource = names.ToList(), SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center
-        };
+        }.WidthOnPc(width);
     }
 }

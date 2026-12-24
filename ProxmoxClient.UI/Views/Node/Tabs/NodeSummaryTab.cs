@@ -48,7 +48,7 @@ public sealed class NodeSummaryTab : UserControl
         {
             Content = new StackPanel
             {
-                Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(16),
+                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(16),
                 Children = { actionPanel, _repositories, _view, _actionStatus, _status }
             }
         };

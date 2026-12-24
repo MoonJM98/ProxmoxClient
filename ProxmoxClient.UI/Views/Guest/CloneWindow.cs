@@ -83,11 +83,12 @@ public sealed class CloneWindow : UserControl
 
         var header = new TextBlock
         {
-            Text = $"{guest.Kind.Label()} {guest.VmId} - {guest.Name}", FontSize = 15,
+            Text = $"{guest.Kind.Label()} {guest.VmId} - {guest.Name}", [!TextBlock.FontSizeProperty] = TextScale.Font(15),
             FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14)
         };
         _form = new StackPanel
         {
+            Classes = { "body" },
             Margin = new Thickness(20, 16, 20, 10), Spacing = 12,
             Children =
             {
@@ -109,7 +110,7 @@ public sealed class CloneWindow : UserControl
         var footer = new Border
         {
             Classes = { "DialogFooter" },
-            Child = new DockPanel { Children = { buttons, _status } }
+            Child = new LeftColumn(new DockPanel { Children = { buttons, _status } }, 680)
         };
 
         Content = new DockPanel
@@ -117,7 +118,7 @@ public sealed class CloneWindow : UserControl
             Children =
             {
                 footer,
-                new ScrollViewer { Content = new StackPanel { Children = { _form, _task } }, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }
+                new ScrollViewer { Content = new LeftColumn(new StackPanel { Children = { _form, _task } }, 720), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto }
             }
         };
         DockPanel.SetDock(footer, Dock.Bottom);

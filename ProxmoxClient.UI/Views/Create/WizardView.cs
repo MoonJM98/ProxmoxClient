@@ -49,12 +49,12 @@ internal sealed class WizardView : UserControl
     private readonly ServerSession _session;
     private readonly IReadOnlyList<WizardStep> _steps;
     private readonly Func<Task<PveResource>> _finish;
-    private readonly TextBlock _stepCount = new() { Classes = { "subtle" }, FontSize = 13 };
+    private readonly TextBlock _stepCount = new() { Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(13) };
     private readonly TextBlock _stepTitle = new() { Classes = { "headline" }, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal }; // 단계는 한 줄(넘치면 옆으로 민다)
     private readonly ScrollViewer _scroll;
-    private readonly StackPanel _page = new() { Margin = new Thickness(16, 0, 16, 16) };
-    private readonly ProgressBar _progress = new() { IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
+    private readonly StackPanel _page = new() { Classes = { "body" }, Margin = new Thickness(16, 0, 16, 16) };
+    private readonly ProgressBar _progress = new() { Classes = { "body" }, IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(16, 0, 16, 6) };
     private readonly GuestTaskRow _task;
     private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly AdvancedToggle _advanced = new();
@@ -80,14 +80,9 @@ internal sealed class WizardView : UserControl
         _finish = finish;
         _task = new GuestTaskRow(session.Api);
 
-        _scroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            // 넓은 화면에서도 칸이 늘어지지 않게 — 왼쪽 끝은 단계 표시와 맞춘다
-            Content = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MaxWidth = 720 } }, Children = { _page } }
-        };
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = new LeftColumn(_page, 540) };
 
-        var header = new StackPanel { Spacing = 6, Margin = new Thickness(16, 12, 16, 8) };
+        var header = new StackPanel { Classes = { "body" }, Spacing = 6, Margin = new Thickness(16, 12, 16, 8) };
         header.Children.Add(_stepCount);
         header.Children.Add(_stepTitle);
         header.Children.Add(new ScrollViewer
@@ -105,7 +100,7 @@ internal sealed class WizardView : UserControl
         buttons.Children.Add(_next);
         buttons.Children.Add(_create);
         buttons.Children.Add(_cancel);
-        var footer = new StackPanel { Spacing = 8, Margin = new Thickness(16, 8, 16, 12) };
+        var footer = new StackPanel { Classes = { "body" }, Spacing = 8, Margin = new Thickness(16, 8, 16, 12) };
         footer.Children.Add(_task);
         footer.Children.Add(_status);
         footer.Children.Add(buttons);
@@ -292,7 +287,7 @@ internal sealed class WizardView : UserControl
             var current = i == _current;
             var chip = new Button
             {
-                Content = $"{i + 1}. {Loc.T(_steps[i].TitleKey)}", Padding = new Thickness(10, 4), FontSize = 13,
+                Content = $"{i + 1}. {Loc.T(_steps[i].TitleKey)}", Padding = new Thickness(10, 4), [!FontSizeProperty] = TextScale.Font(13),
                 Margin = new Thickness(0, 0, 6, 6), IsEnabled = idle && i <= _reached
             };
             if (current)
