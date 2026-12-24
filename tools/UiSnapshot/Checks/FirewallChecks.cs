@@ -298,7 +298,7 @@ public static class FirewallChecks
         c.WaitFor(() => HasRow(c, "monitoring"));
         SelectRow(c, "monitoring");
         Act(c, "DcFirewall_Rules");
-        c.WaitFor(() => HasRow(c, "8006"));
+        c.WaitFor(() => HasRow(c, "9100"));
         c.Shot("fw-group-rules");
         var group = CanInsert();
         Open();

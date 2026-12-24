@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
@@ -30,6 +31,9 @@ public partial class DialogLayer : UserControl
     public DialogLayer()
     {
         InitializeComponent();
+        var content = DialogCard.Child;
+        DialogCard.Child = null;
+        DialogCard.Child = new LowScreenScroll { Middle = DialogText, MiddleMaxHeight = 520, Content = content };
         DataContext = _dialogs;
         SheetOverlay.PointerPressed += OnSheetScrimPressed;
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();

@@ -27,7 +27,7 @@ internal static partial class DatacenterOptionEditors
                 [
                     new FormField
                     {
-                        Key = "max-lifetime", LabelKey = "Dc2_TokenMaxDays", Initial = Days(p.Get("max-lifetime")), Trim = true,
+                        Key = "max-lifetime", LabelKey = "Dc2_TokenMaxDays", Initial = Days(p.Get("max-lifetime")),
                         Number = new NumberRange(0.01, Decimals: true), Hint = UiText.T("Dc2_TokenMaxDaysHint")
                     },
                     .. TokenRules.Select(rule => new FormField
@@ -80,10 +80,10 @@ internal static partial class DatacenterOptionEditors
                 return
                 [
                     new FormField { Key = "enable", LabelKey = "DcFirewall_LogRateLimit", Kind = FormFieldKind.Bool, Initial = on ? "1" : "0" },
-                    new FormField { Key = "rate", LabelKey = "Dc2_LogRate", Initial = count, Required = true, Trim = true, Number = new NumberRange(1), VisibleWhen = whenOn },
+                    new FormField { Key = "rate", LabelKey = "Dc2_LogRate", Initial = count, Required = true, Number = new NumberRange(1), VisibleWhen = whenOn },
                     new FormField { Key = "unit", LabelKey = "Dc2_LogRateUnit", Kind = FormFieldKind.Choice, Initial = unit,
                         Choices = [.. RateUnits.Select(u => (u, "Dc2_Per_" + u))], VisibleWhen = whenOn },
-                    new FormField { Key = "burst", LabelKey = "Dc2_LogBurst", Initial = burst, Required = true, Trim = true, Number = new NumberRange(1), VisibleWhen = whenOn }
+                    new FormField { Key = "burst", LabelKey = "Dc2_LogBurst", Initial = burst, Required = true, Number = new NumberRange(1), VisibleWhen = whenOn }
                 ];
             },
             Build = (values, raw) => One("log_ratelimit", (V(values, "enable") == "1"

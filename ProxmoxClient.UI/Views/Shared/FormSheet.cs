@@ -8,6 +8,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -23,7 +24,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     private readonly ProgressBar _bar = new() { Maximum = 1, IsIndeterminate = true };
     private readonly StackPanel _progress;
     private readonly Button _cancel = Button(L.T("Common_Cancel"));
-    private readonly StackPanel _submits = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly WrapPanel _submits = new() { ItemSpacing = 8, LineSpacing = 8, ItemsAlignment = WrapPanelItemsAlignment.End };
     private readonly Action<PveTask>? _following = TaskTracker.Following; // 단추를 누른 흐름에는 없다
     private ProxmoxApiException? _outdated;
     private bool _accepted;
@@ -39,29 +40,34 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         };
         UseSubmits([(L.T(okKey), () => { })]);
         _progress = new StackPanel { Spacing = 6, IsVisible = false, Children = { _bar, _doing } };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _cancel, _submits } };
-        Grid.SetColumn(buttons, 1);
+        var buttons = new WrapPanel
+        {
+            ItemSpacing = 8, LineSpacing = 8, ItemsAlignment = WrapPanelItemsAlignment.End,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { _cancel, _submits }
+        };
+        var fields = new ScrollViewer { Padding = new Thickness(20, 4, 20, 4), Content = _body };
         Error.Bind(IsVisibleProperty, Error.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
 
         // 화면 순서 = Tab 순서: 입력 칸 → 고급 → 취소 → 확인
-        Content = new Grid
+        var layout = new Grid
         {
             RowDefinitions = RowDefinitions.Parse("Auto,*,Auto"),
             Children =
             {
                 new TextBlock { Text = title, Classes = { "headline" }, Margin = new Thickness(20, 18, 20, 8) },
-                InRow(1, new ScrollViewer { [!MaxHeightProperty] = TextScale.Size(520), Padding = new Thickness(20, 4, 20, 4), Content = _body }),
+                InRow(1, fields),
                 InRow(2, new StackPanel
                 {
                     Margin = new Thickness(20, 8, 20, 16), Spacing = 10,
                     Children =
                     {
                         Error, _progress,
-                        new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"), Children = { _options, buttons } }
+                        new DockPanel { Children = { _options, buttons } }
                     }
                 })
             }
         };
+        Content = new LowScreenScroll { Middle = fields, MiddleMaxHeight = 520, Content = layout };
     }
 
     /// <summary>보내는 중 — 닫히지 않는다.</summary>
@@ -99,6 +105,9 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     /// <summary>창 아래의 붉은 글.</summary>
     protected TextBlock Error { get; } = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
 
+    /// <summary>기본 단추(처음에는 [확인]).</summary>
+    protected Button Submit => (Button)_submits.Children[^1];
+
     /// <summary>[확인] 대신 놓을 단추들 — 누르면 <paramref name="submits" /> 의 일을 하고 보낸다. 마지막이 기본 단추다.</summary>
     protected void UseSubmits(IEnumerable<(string Label, Action Choose)> submits)
     {
@@ -114,7 +123,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
             _submits.Children.Add(button);
         }
 
-        _submits.Children[^1].Classes.Add("accent");
+        Submit.Classes.Add("accent");
     }
 
     /// <summary>닫기 전에 버릴지 물을 글이 있는가.</summary>

@@ -59,7 +59,8 @@ internal static class MappingActions
     {
         var config = id is null ? new Dictionary<string, string>() : await api.Mappings.GetAsync(kind, id);
         var title = id is null ? UiText.T("DcMapping_AddTitle") : UiText.T("DcMapping_EditTitle", id);
-        return await SubmitAsync(owner, title, Fields(kind, config, isCreate: id is null), async values =>
+        var fields = Fields(kind, config, await MappingPicker.FieldsAsync(api, kind), isCreate: id is null);
+        return await SubmitAsync(owner, title, fields, async values =>
         {
             if (kind != "pci") return await SaveAsync(values);
 
@@ -82,14 +83,15 @@ internal static class MappingActions
             : api.Mappings.UpdateAsync(kind, id, values, DigestGuard.Of(config));
     }
 
-    private static List<FormField> Fields(string kind, IReadOnlyDictionary<string, string> config, bool isCreate)
+    private static List<FormField> Fields(string kind, IReadOnlyDictionary<string, string> config, IReadOnlyList<FormField> pickers, bool isCreate)
     {
         var fields = new List<FormField>();
         if (isCreate) fields.Add(new FormField { Key = "id", LabelKey = "Table_Name", Required = true });
+        fields.AddRange(pickers);
         fields.Add(new FormField
         {
             Key = "map", LabelKey = "DcMapping_Map", Kind = FormFieldKind.Multiline, CanLoadFile = false, Required = true,
-            Initial = Value(config, "map"),
+            Initial = Value(config, "map"), Check = LinePicker.MissingValue,
             Hint = UiText.T(kind switch
             {
                 "pci" => "DcMapping_MapHintPci",

@@ -363,7 +363,7 @@ internal static class HaActions
 
     /// <summary>넣는 창과 고치는 창이 함께 쓰는 칸.</summary>
     /// <param name="newState">새로 넣을 때의 요청 상태.</param>
-    /// <param name="states">게스트를 이 창에서 고를 때 — 고른 게스트의 요청 상태를 맨 앞에 둔다.</param>
+    /// <param name="states">게스트를 이 창에서 고를 때 — 고른 게스트의 요청 상태를 맨 앞에 둔다. 못 읽어 비면 서버가 '시작'으로 넣으므로 꼭 고르게 한다.</param>
     private static async Task<List<FormField>> SettingsAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row, bool rules,
         string newState = "started", ChoiceSource? states = null)
     {

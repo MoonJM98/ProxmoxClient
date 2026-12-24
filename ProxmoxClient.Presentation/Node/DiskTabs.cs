@@ -240,7 +240,7 @@ internal static class DiskTabs
                     return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_WipeTitle", device, node),
                         [
                             new FormField { Key = "_disk", LabelKey = device, Kind = FormFieldKind.Section, Hint = DiskChoices.Describe(row) },
-                            TypeToConfirmField()
+                            TypeToConfirmField("NodeDisks_Wipe")
                         ],
                         _ => api.Disks.WipeAsync(node, device),
                         "NodeDisks_WipeDone", TypedMatches(device));

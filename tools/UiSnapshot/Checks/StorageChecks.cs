@@ -143,11 +143,11 @@ public static class StorageChecks
         DeleteRow(c, "vm-150-disk-0");
         c.WaitFor(() => Dialogs.Sheet is not null);
         c.Shot("storage-disk-unused");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Pump(300);
         var early = Requests(c).Count;
         Type(c, Visible<TextBox>(c).First(), "150");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => Requests(c).Count > 0);
         c.WaitFor(() => TextBlocks(c).All(t => t.Text?.Contains("vm-150-disk-0") != true));
         var sent = Requests(c).Select(Text).ToList();
@@ -604,7 +604,7 @@ public static class StorageChecks
         Confirm(c);
         c.WaitFor(() => Dialogs.Sheet is not null);
         Type(c, Visible<TextBox>(c).First(), "pve1");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => Dialogs.Sheet is null && Requests(c).Count > 0);
         var sent = Requests(c).Select(Text).ToList();
         c.Check("모니터 삭제 진행", "요청 한 번, 더 묻지 않음", string.Join(", ", sent),

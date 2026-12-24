@@ -13,8 +13,8 @@ namespace ProxmoxClient.UI.Views;
 
 public partial class AppShell : UserControl
 {
-    /// <summary>마지막으로 연 메뉴나 펼친 목록.</summary>
-    private static Popup? _menu;
+    /// <summary>열린 메뉴와 펼친 목록 — 맨 뒤가 마지막에 연 것. 닫힌 것을 두면 지나간 화면이 버려지지 않는다.</summary>
+    private static readonly List<Popup> Menus = [];
 
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
@@ -23,7 +23,8 @@ public partial class AppShell : UserControl
     {
         Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) =>
         {
-            if (popup is { IsOpen: true, IsLightDismissEnabled: true }) _menu = popup;
+            Menus.Remove(popup);
+            if (popup is { IsOpen: true, IsLightDismissEnabled: true }) Menus.Add(popup);
         });
     }
 
@@ -186,7 +187,7 @@ public partial class AppShell : UserControl
     /// <summary>길게 눌러 연 메뉴는 손을 떼면 초점을 잃어 Esc 를 받지 못한다 — 뒤의 화면이 받기 전에 메뉴를 닫는다.</summary>
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && _menu?.Child?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
+        if (e.Key == Key.Escape && Menus.LastOrDefault()?.Child?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
     }
 
     /// <summary>뒤로 가기 — 메뉴나 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
@@ -197,7 +198,7 @@ public partial class AppShell : UserControl
 
     private static bool CloseMenu()
     {
-        if (_menu is not { IsOpen: true } menu) return false;
+        if (Menus.LastOrDefault() is not { } menu) return false;
 
         menu.Close();
         return true;

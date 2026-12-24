@@ -174,6 +174,12 @@ public sealed class FormDialog : FormSheet
         foreach (var input in _inputs)
             input.IsVisible = input.IsNeeded && (!input.Field.Advanced || _advanced.IsChecked == true);
         CanSend = !_inputs.Exists(i => i.IsNeeded && i.Field.IsBlocking);
+        if (_submits.Count > 0) return;
+
+        // 이름을 적어 확인하는 일은 되돌릴 수 없다 — 단추에 하는 일을 적고 붉게
+        var confirm = _inputs.Find(i => i.IsNeeded && i.Field.IsConfirmation)?.Field;
+        Submit.Content = L.T(confirm?.SubmitKey ?? "Common_Ok");
+        Submit.Classes.Set("destructive", confirm is not null);
     }
 
     private void Reveal(FormInput input)

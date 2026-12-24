@@ -31,9 +31,10 @@ public static class FormHelpers
     /// <summary>
     ///     되돌릴 수 없는 작업용 확인 칸 — 대상 이름을 그대로 입력해야 확인이 눌린다.
     /// </summary>
-    public static FormField TypeToConfirmField()
+    /// <param name="submitKey">단추에 적을 하는 일.</param>
+    public static FormField TypeToConfirmField(string submitKey = "Action_Delete")
     {
-        return new FormField { Key = ConfirmKey, LabelKey = "Action_TypeToConfirm", Required = true, IsConfirmation = true };
+        return new FormField { Key = ConfirmKey, LabelKey = "Action_TypeToConfirm", Required = true, IsConfirmation = true, SubmitKey = submitKey };
     }
 
     public static Func<IReadOnlyDictionary<string, string>, string?> TypedMatches(string expected)

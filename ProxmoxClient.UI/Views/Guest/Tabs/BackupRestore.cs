@@ -178,7 +178,7 @@ internal static partial class BackupRestore
                 ? new[] { new FormField { Key = "other", LabelKey = "Bk_OtherGuest", Kind = FormFieldKind.Notice, Hint = Loc.T("Bk_OtherGuestText") } }
                 : [],
             ..other != false ? new[] { new FormField { Key = AllowOtherGuest, LabelKey = "Bk_AllowOtherGuest", Kind = FormFieldKind.Bool } } : [],
-            TypeToConfirmField()
+            TypeToConfirmField("Guest2_Overwrite")
         ], values => other == true && values[AllowOtherGuest] != "1" ? Loc.T("Bk_AllowOtherGuestNeeded") : typed(values));
     }
 

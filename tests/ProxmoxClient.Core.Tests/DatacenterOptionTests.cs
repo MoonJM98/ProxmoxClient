@@ -36,15 +36,15 @@ public class DatacenterOptionTests
 
     /// <summary>서버는 초, 화면은 일 — 고치지 않은 기간은 서버의 값 그대로, 하루보다 짧아도 0 으로 보이지 않는다.</summary>
     [Theory]
-    [InlineData("", "90", "max-lifetime=7776000,require-expiry=1")]
-    [InlineData("max-lifetime=100,new=1", "0.01", "max-lifetime=100,new=1,require-expiry=1")]
-    [InlineData("max-lifetime=100,require-expiry=1", "", "require-expiry=1")]
-    [InlineData("max-lifetime=86400", "", "")]
-    public void TokenPolicy(string raw, string days, string saved)
+    [InlineData("", "", "90", "max-lifetime=7776000,require-expiry=1")]
+    [InlineData("max-lifetime=100,new=1", "0.01", "0.01", "max-lifetime=100,new=1,require-expiry=1")]
+    [InlineData("max-lifetime=100,require-expiry=1", "0.01", "", "require-expiry=1")]
+    [InlineData("max-lifetime=86400", "1", "", "")]
+    public void TokenPolicy(string raw, string shown, string days, string saved)
     {
         var editor = DatacenterOptionEditors.TokenPolicy();
         var values = editor.Fields(raw, new Dictionary<string, string>()).ToDictionary(field => field.Key, field => field.Initial);
-        Assert.Equal(raw.StartsWith("max-lifetime=100") ? "0.01" : raw.Length > 0 ? "1" : "", values["max-lifetime"]);
+        Assert.Equal(shown, values["max-lifetime"]);
         values["max-lifetime"] = days;
         Assert.Equal(saved, editor.Build(values, raw)["token-policy"]);
     }

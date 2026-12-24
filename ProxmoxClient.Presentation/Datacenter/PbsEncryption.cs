@@ -54,7 +54,7 @@ internal static class PbsEncryption
             },
             new FormField
             {
-                Key = ConfirmKey, LabelKey = UiText.T("St_TypeToConfirm", storage), Required = true, IsConfirmation = true,
+                Key = ConfirmKey, LabelKey = UiText.T("St_TypeToConfirm", storage), Required = true, IsConfirmation = true, SubmitKey = "Common_Ok",
                 VisibleWhen = values => Value(values, Mode).Length > 0,
                 Check = typed => typed == storage ? null : UiText.T("Action_TypeToConfirmMismatch", storage)
             }

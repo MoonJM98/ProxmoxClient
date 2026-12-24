@@ -10,6 +10,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 using ProxmoxClient.UI.Views.Login;
@@ -141,6 +142,8 @@ public static partial class LookChecks
             Type(c, Field(c, "CloneWindow_03"), "150");
             Press(PhysicalKey.Enter);
             c.Check("휴대폰에서 적다가 누른 Enter", "복제를 시작하지 않음", $"물음 {AppServices.Dialogs.IsDialogOpen} · 보낸 것 {Requests(c).Count}", !AppServices.Dialogs.IsDialogOpen && Requests(c).Count == 0);
+            Press(PhysicalKey.Escape);
+            c.Check("휴대폰에 이어 둔 키보드의 Esc", "[취소]가 없어도 화면을 나감", c.Nav.CurrentPage == home ? "나감" : "남음", c.Nav.CurrentPage == home);
             await HomeAsync(c, home);
             return;
         }
@@ -225,7 +228,7 @@ public static partial class LookChecks
         var cancel = footer.Cancel is { IsEffectivelyVisible: true } button ? Box(c, button) : (Rect?)null;
         var inputs = Inputs(c).DefaultIfEmpty(column).ToList();
         var (left, right) = (inputs.Min(box => box.Left), inputs.Max(box => box.Right));
-        ok = LabelOf(footer.Primary!) == L.T(primaryKey) && footer.Primary!.FindAncestorOfType<ScrollViewer>() is null &&
+        ok = LabelOf(footer.Primary!) == L.T(primaryKey) && footer.Primary!.GetVisualAncestors().OfType<ScrollViewer>().All(s => s is LowScreenScroll) &&
              Box(c, footer).Bottom <= c.Window.Height && left >= column.Left - 1 && right <= column.Right + 1 && Math.Abs(primary.Right - column.Right) <= 1;
         if (c.Desktop) ok &= (cancel is null || cancel.Value.Right <= primary.Left) && column.Width <= TextScale.Of(680) + 1;
         else ok &= cancel is null && primary.Height >= 48 && (footer.Left.Count > 0 || Math.Abs(primary.Left - column.Left) <= 1);

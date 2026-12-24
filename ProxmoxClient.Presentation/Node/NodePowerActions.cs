@@ -98,7 +98,7 @@ internal static class NodePowerActions
         {
             LabelKey = labelKey, IconKey = iconKey, IsDanger = true,
             Run = (_, owner) => SubmitAsync(owner, UiText.T("NodePower_CommandTitle", UiText.T(labelKey), node),
-                [TypeToConfirmField()],
+                [TypeToConfirmField(labelKey)],
                 _ => api.Nodes.PowerAsync(node, command),
                 "NodePower_CommandSent", titleIsKey: false, validate: TypedMatches(node))
         };

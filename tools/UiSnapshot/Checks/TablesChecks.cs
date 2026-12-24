@@ -272,11 +272,28 @@ public static class TablesChecks
             offset > 0 && Math.Abs(offset - scroll.Value) < 1 && Rows(c)[0]["name"] == top && Selected(grid) == "disk-30" &&
             Rows(c)[0]["used"] == "1" && delete.IsEnabled);
 
+        // 고른 줄(30)에서 멀리 떨어진 맨 위를 보는 동안
+        var moved = new List<string>();
+        foreach (var (key, modifiers) in new[]
+                 { (Avalonia.Input.Key.LeftCtrl, RawInputModifiers.None), (Avalonia.Input.Key.LeftAlt, RawInputModifiers.None),
+                     (Avalonia.Input.Key.C, RawInputModifiers.Control), (Avalonia.Input.Key.F5, RawInputModifiers.None) })
+        {
+            grid.ScrollIntoView(RowNamed(grid, "disk-1"), null);
+            c.Pump(200);
+            Key(c, key, modifiers);
+            c.Pump(300);
+            if (scroll.Value > 1) moved.Add($"{key} {scroll.Value:0}");
+        }
+
+        Key(c, Avalonia.Input.Key.Down);
+        c.Check("보던 자리와 키", "Ctrl·Alt·복사·F5 는 그대로 두고, 화살표는 고른 줄로", $"튄 키 [{string.Join(", ", moved)}] · ↓ {Selected(grid)} {scroll.Value:0}",
+            moved.Count == 0 && Selected(grid) == "disk-31" && scroll.Value > 1);
+
         Type(c, table, "disk-3");
         var kept = Selected(grid);
         Type(c, table, "disk-1");
         c.Check("거르기와 고른 줄", "남아 있으면 그대로, 걸러지면 고르지 않은 상태(삭제 못 누름)", $"{kept} → {Selected(grid) ?? "없음"} · 삭제 {delete.IsEnabled}",
-            kept == "disk-30" && Selected(grid) is null && !delete.IsEnabled);
+            kept == "disk-31" && Selected(grid) is null && !delete.IsEnabled);
         Type(c, table, "");
 
         // 잘린 값 — 마우스를 올리면 전체 글
@@ -755,6 +772,28 @@ public static class TablesChecks
         await CloseTabAsync(c);
     }
 
+    /// <summary>좁은 휴대폰에서 글자를 키워도 상태 칩이 [조건] 단추를 덮지 않는다.</summary>
+    private static void Narrow(CheckContext c, Control tab, Button conditions)
+    {
+        var width = c.Window.Width;
+        c.Window.Width = 360;
+        var covered = new List<string>();
+        foreach (var percent in new[] { 100, 130, 170 })
+        {
+            TextScale.UserPercent = percent;
+            c.Pump(300);
+            covered.AddRange(tab.GetVisualDescendants().OfType<RadioButton>().Where(chip => At(chip).Intersects(At(conditions))).Select(chip => $"{chip.Content} {percent}%"));
+            if (percent == 130) c.Shot("tasks-narrow");
+        }
+
+        TextScale.UserPercent = 100;
+        c.Window.Width = width;
+        c.Pump(300);
+        c.Check("좁은 화면의 상태 칩", "넘치면 다음 줄로 내려가고 [조건]을 덮지 않음", $"덮은 칩 [{string.Join(", ", covered)}]", covered.Count == 0);
+
+        Rect At(Control control) => new(control.TranslatePoint(default, c.Window)!.Value, control.Bounds.Size);
+    }
+
     /// <summary>작업 기록 — 요약의 '실패한 작업'에서 들어와 조건을 바꾸고, 더 보고, 로그를 연다.</summary>
     private static async Task TaskHistoryAsync(CheckContext c)
     {
@@ -772,7 +811,9 @@ public static class TablesChecks
         var tab = Find<TaskHistoryTab>(c)!;
         if (!c.Desktop)
         {
-            Click(c, Find<Button>(c, b => b.Content as string == L.T("Tables_Conditions") + " 1")!);
+            var conditions = Find<Button>(c, b => b.Content as string == L.T("Tables_Conditions") + " 1")!;
+            Narrow(c, tab, conditions);
+            Click(c, conditions);
             c.Shot("tasks-conditions");
         }
 

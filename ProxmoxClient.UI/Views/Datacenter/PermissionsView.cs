@@ -5,6 +5,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Datacenter;
@@ -20,7 +21,7 @@ public sealed class PermissionsView : UserControl
         new() { Key = "here", HeaderKey = "Sec_AclPathOnly", Mobile = MobileColumn.Detail }
     ];
 
-    private readonly ListBox _paths = new() { Classes = { "nav" }, Margin = new Thickness(8) };
+    private readonly TabList _paths = new() { Classes = { "nav" }, Margin = new Thickness(8) };
 
     public PermissionsView(ProxmoxApiClient api, string id)
     {

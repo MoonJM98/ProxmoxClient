@@ -569,7 +569,7 @@ public static class BackupChecks
         OpenOverwrite(c);
         ClearRequests(c);
         Type(c, Field(c, "Action_TypeToConfirm"), "dns");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Pump(300);
         c.Shot("restore-other-guest");
         c.Check("다른 게스트의 백업", "까닭을 알리고, 허용하기 전에는 보내지 않음", $"{SheetError(c)} · 요청 {Requests(c).Count}건",
@@ -607,7 +607,7 @@ public static class BackupChecks
     {
         ClearRequests(c);
         Type(c, Field(c, "Action_TypeToConfirm"), "dns");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         return Text(Requests(c).Last());
     }
@@ -675,7 +675,7 @@ public static class BackupChecks
         await OpenDeleteAsync(c, 100);
         Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => SheetError(c).Length > 0, 15000);
         c.Shot("stopped-refused");
         c.Check("끈 뒤에 거절", "까닭과 함께 꺼져 있다고 알림", $"{SheetError(c).Replace("\n", " / ")} · {string.Join(" → ", Requests(c).Select(r => r["path"]))}",
@@ -722,7 +722,7 @@ public static class BackupChecks
         OpenOverwrite(c);
         ClearRequests(c);
         Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         var sent = Text(Requests(c).Last());
         c.Check("원래 게스트에 덮어쓰기", "끄고 나서 force", sent, Requests(c).Count == 2 && sent.Contains(" vmid=100") && sent.Contains(" force=1"));
@@ -737,6 +737,7 @@ public static class BackupChecks
         c.Check("지워진 게스트", "되살릴 수 없는 까닭을 알림", "", Shows(c, L.T("Bk_RestoreNeedsAllocate", 150)) && !AppServices.Dialogs.IsSheetOpen);
         await BackAsync(c);
         await Restore2Checks.UsePrivilegesAsync(c, "0");
+        await DoAsync(c, api => api.StartGuestAsync("pve1", ResourceKind.Qemu, 100));
 
         void CheckUnknown(string name)
         {
@@ -1179,7 +1180,7 @@ public static class BackupChecks
         ClearRequests(c);
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
         Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("delete-leftovers");
         var asked = AppServices.Dialogs.Current?.Message ?? string.Empty;
@@ -1190,7 +1191,7 @@ public static class BackupChecks
             && Field(c, "Action_TypeToConfirm").Text == "web-01");
 
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
-        Click(c, "Common_Ok");
+        Submit(c);
         var sent = Deleted(c);
         c.Check("끈 채 삭제", "purge=0, destroy-unreferenced-disks=0", sent, sent.EndsWith("/qemu/100 purge=0 destroy-unreferenced-disks=0"));
         c.WaitFor(() => c.Nav.CurrentPage == home, 15000);
@@ -1202,7 +1203,7 @@ public static class BackupChecks
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
         Type(c, Field(c, "Action_TypeToConfirm"), "db-01");
         c.Fake("guest_storage_down=local-lvm");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         asked = AppServices.Dialogs.Current?.Message ?? string.Empty;
         c.Check("읽지 못한 저장소", "이름을 알리고 묻는다", asked, asked == L.T("Bk_LeftoverUnread", "local-lvm"));

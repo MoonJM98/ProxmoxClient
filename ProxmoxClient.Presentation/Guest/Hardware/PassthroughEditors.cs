@@ -111,10 +111,7 @@ internal static partial class PassthroughEditors
         var mode = key is null || host == "spice" ? "spice"
             : usb.Has("mapping") ? "mapped"
             : UsbPort().IsMatch(host) ? "port" : "device";
-        var devices = (await HostDevicesAsync(ctx, "usb"))
-            .Where(d => FormHelpers.Value(d, "usbpath").Length > 0 && FormHelpers.Value(d, "prodid").Length > 0
-                        && FormHelpers.Value(d, "class") != "9")
-            .Select(UsbChoice).ToList();
+        var devices = UsbChoices(await HostDevicesAsync(ctx, "usb"));
         var fields = new List<FormField>
         {
             new() { Key = "mode", LabelKey = "HwEd_UsbMode", Kind = FormFieldKind.Choice, Initial = mode,
@@ -145,6 +142,14 @@ internal static partial class PassthroughEditors
 
     /// <summary>다른 계정에는 고를 수 없는 방식을 빼고 까닭을 알린다.</summary>
     private static string? RootOnlyHint(HardwareContext ctx) => ctx.Api.IsRoot ? null : UiText.T("Gs_RawDeviceRoot");
+
+    /// <summary>꽂혀 있는 장치 — 허브는 뺀다.</summary>
+    internal static List<(string Value, string Label)> UsbChoices(IEnumerable<IReadOnlyDictionary<string, string>> devices)
+    {
+        return devices.Where(d => FormHelpers.Value(d, "usbpath").Length > 0 && FormHelpers.Value(d, "prodid").Length > 0
+                                  && FormHelpers.Value(d, "class") != "9")
+            .Select(UsbChoice).ToList();
+    }
 
     private static (string, string) UsbChoice(IReadOnlyDictionary<string, string> d)
     {

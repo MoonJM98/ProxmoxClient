@@ -38,14 +38,14 @@ public sealed class StatusCard : Border
                     Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
                     Children =
                     {
-                        Action("GuestPower_Start", nameof(ConsoleViewModelBase.CanStart),
-                            vm => vm.RunPowerAsync(GuestPowerAction.Start), true),
-                        Action("Console_Reconnect", nameof(ConsoleViewModelBase.CanReconnect), vm => vm.ReconnectAsync(), true),
                         Action("Con_StopRetry", nameof(ConsoleViewModelBase.IsRetrying), vm =>
                         {
                             vm.CancelRetry();
                             return Task.CompletedTask;
-                        })
+                        }),
+                        Action("GuestPower_Start", nameof(ConsoleViewModelBase.CanStart),
+                            vm => vm.RunPowerAsync(GuestPowerAction.Start), true),
+                        Action("Console_Reconnect", nameof(ConsoleViewModelBase.CanReconnect), vm => vm.ReconnectAsync(), true)
                     }
                 }
             }

@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
@@ -348,7 +349,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     }
 
     /// <summary>메뉴 목록 — 바로 하는 항목(<see cref="NavTab.Run" />)은 고르지 않고 알린다.</summary>
-    private sealed class MenuList : ListBox
+    private sealed class MenuList : TabList
     {
         private object? _last;
 
@@ -364,18 +365,11 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 
         public event Action<NavTab>? Pressed;
 
-        protected override Type StyleKeyOverride => typeof(ListBox);
-
         public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs e)
         {
             if (container is not ListBoxItem { Tag: NavTab { Run: not null } tab }) return base.UpdateSelectionFromEvent(container, e);
 
-            var pressed = e switch
-            {
-                PointerEventArgs pointer => !pointer.Properties.IsRightButtonPressed && ShouldTriggerSelection(container, pointer),
-                KeyEventArgs key => ShouldTriggerSelection(container, key),
-                _ => false
-            };
+            var pressed = IsPicking(container, e);
             if (pressed) Pressed?.Invoke(tab);
             return pressed;
         }
@@ -383,18 +377,12 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 }
 
 /// <summary>밑줄 탭 한 줄.</summary>
-internal sealed class SubTabBar : ListBox
+internal sealed class SubTabBar : TabList
 {
     public SubTabBar()
     {
         Classes.AddRange(["SubTabs", "body"]);
     }
-
-    protected override Type StyleKeyOverride => typeof(ListBox);
-
-    /// <summary>고른 탭을 Ctrl 과 함께 누르면 선택이 풀린다 — 탭은 늘 하나가 골라져 있어야 한다.</summary>
-    public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs e) =>
-        container is not ListBoxItem { IsSelected: true } && base.UpdateSelectionFromEvent(container, e);
 }
 
 /// <summary>위쪽의 밑줄 하위 탭 — WPF SubTabsView 와 같은 생성자. 내용은 처음 고를 때 만든다.</summary>

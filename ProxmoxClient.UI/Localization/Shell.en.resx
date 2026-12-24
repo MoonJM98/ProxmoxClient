@@ -107,13 +107,13 @@
     <value>Create snapshot…</value>
   </data>
   <data name="Shell_TakeSnapshotTitle" xml:space="preserve">
-    <value>Create snapshot — {0}</value>
+    <value>Create snapshot - {0}</value>
   </data>
   <data name="Shell_BackupNow" xml:space="preserve">
     <value>Back up now…</value>
   </data>
   <data name="Shell_BackupNowTitle" xml:space="preserve">
-    <value>Back up now — {0}</value>
+    <value>Back up now - {0}</value>
   </data>
   <data name="Shell_SnapshotList" xml:space="preserve">
     <value>Snapshots</value>

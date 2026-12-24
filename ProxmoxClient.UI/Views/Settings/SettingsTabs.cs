@@ -1,21 +1,20 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Settings;
 
 /// <summary>
-///     설정 화면의 탭 — WPF 앱 설정은 왼쪽 세로 목록(NavListBox), 콘솔 설정은 위쪽 밑줄 탭(SubTabItem)이다.
-///     두 모양 모두 같은 스타일 클래스를 쓰고, 고른 탭만 보인다.
+///     설정 화면의 탭 — PC 의 앱 설정은 왼쪽 세로 목록, 나머지는 위쪽 밑줄 탭이다. 고른 탭만 보인다.
 /// </summary>
 internal sealed class SettingsTabs : DockPanel
 {
-    private readonly ListBox _bar = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+    private readonly TabList _bar;
     private readonly Grid _body = new();
 
     /// <param name="tabs">탭 이름 키와 내용.</param>
@@ -23,26 +22,15 @@ internal sealed class SettingsTabs : DockPanel
     /// <param name="footer">내용 아래에 늘 보일 것.</param>
     public SettingsTabs(IReadOnlyList<(string LabelKey, Control Panel)> tabs, bool vertical, Control footer)
     {
-        if (vertical)
-        {
-            _bar.Classes.Add("nav"); // 세로 목록(테마의 nav 는 세로로 쌓는다 — NavListBox 는 위쪽 가로 탭)
-            _bar[!WidthProperty] = TextScale.Size(170);
-            _bar.Background = BrushOf("BrushPanel");
-            _bar.BorderBrush = BrushOf("BrushBorder");
-            _bar.BorderThickness = new Thickness(0, 0, 1, 0);
-            DockPanel.SetDock(_bar, Dock.Left);
-            Children.Add(_bar);
-        }
-        else
-        {
-            _bar.Classes.AddRange(["SubTabs", "body"]);
-            _bar.Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 0);
-            _bar.ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel());
-            _bar.BorderBrush = BrushOf("BrushBorder");
-            _bar.BorderThickness = new Thickness(0, 0, 0, 1);
-            DockPanel.SetDock(_bar, Dock.Top);
-            Children.Add(_bar);
-        }
+        _bar = vertical
+            ? new TabList
+            {
+                Classes = { "nav" }, [!WidthProperty] = TextScale.Size(170),
+                Background = BrushOf("BrushPanel"), BorderBrush = BrushOf("BrushBorder"), BorderThickness = new Thickness(0, 0, 1, 0)
+            }
+            : new SubTabBar();
+        SetDock(_bar, vertical ? Dock.Left : Dock.Top);
+        Children.Add(_bar);
 
         foreach (var (labelKey, _) in tabs)
             _bar.Items.Add(new ListBoxItem { Content = Loc.T(labelKey) });

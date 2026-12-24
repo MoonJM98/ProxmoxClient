@@ -91,7 +91,7 @@
 
                 <!-- 꺼진 노드의 그래프는 읽을 수 없다 -->
                 <DockPanel Margin="2,0,0,6" IsVisible="{Binding SelectedNode.IsOnline, FallbackValue=False}">
-                    <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
+                    <c:TabList DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
                              DisplayMemberBinding="{Binding Label}" SelectedItem="{Binding NodeTimeframeOption, Mode=TwoWay}" />
                     <TextBlock Text="{l:Tr Main2_NodeGraph}" Classes="SectionHeader" VerticalAlignment="Center" Margin="0" />
                 </DockPanel>

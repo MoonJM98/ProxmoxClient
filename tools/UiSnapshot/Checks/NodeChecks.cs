@@ -180,7 +180,7 @@ public static partial class NodeChecks
     internal static IReadOnlyDictionary<string, string> Send(CheckContext c, bool typed = false)
     {
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         if (!typed) Confirm(c);
         c.WaitFor(() => AppServices.Dialogs.Sheet is null);
         c.Pump(500);

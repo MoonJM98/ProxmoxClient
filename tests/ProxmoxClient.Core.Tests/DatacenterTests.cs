@@ -333,4 +333,25 @@ public sealed class DatacenterTests
         Assert.Equal(expected, form["verify-certificate"]);
         Assert.Equal("0", form["disable"]);
     }
+
+    /// <summary>고른 장치를 매핑의 줄로 적는다 — USB 는 노드마다 하나, PCI 는 여럿. 있던 줄의 값과 적어 둔 경로는 지우지 않는다.</summary>
+    [Theory]
+    [InlineData("pci", "", "0000:01:00.0", "node=pve1,path=0000:01:00.0")]
+    [InlineData("pci", "node=pve1,path=0000:01:00.0,id=10de:1c82", "0000:01:00.0", "node=pve1,path=0000:01:00.0,id=10de:1c82")]
+    [InlineData("pci", "node=pve1,path=0000:01:00.0", "0000:02:00.0", "node=pve1,path=0000:01:00.0\nnode=pve1,path=0000:02:00.0")]
+    [InlineData("usb", "node=pve1,id=046d:c52b\nnode=pve2,id=046d:c52b", "1050:0407", "node=pve1,id=1050:0407\nnode=pve2,id=046d:c52b")]
+    [InlineData("dir", "node=pve2,path=/mnt/a", "", "node=pve2,path=/mnt/a\nnode=pve1,path=")]
+    [InlineData("dir", "node=pve1,path=/mnt/a", "", "node=pve1,path=/mnt/a")]
+    public void PickedDevicesBecomeMappingLines(string kind, string map, string device, string expected)
+    {
+        Assert.Equal(expected, MappingPicker.AddLine(kind, map, "pve1", device));
+    }
+
+    [Fact]
+    public void CardWithSeveralFunctionsCanBeMappedWhole()
+    {
+        Assert.Equal(["0000:01:00", "0000:01:00.0", "0000:01:00.1", "0000:02:00.0"],
+            MappingPicker.PciChoices([("0000:01:00.0", "0000:01:00.0 - GPU"), ("0000:01:00.1", "0000:01:00.1 - Audio"), ("0000:02:00.0", "0000:02:00.0 - NIC")])
+                .Select(choice => choice.Value));
+    }
 }

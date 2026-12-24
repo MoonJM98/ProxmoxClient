@@ -157,9 +157,9 @@ public sealed class ConsoleSettingsPage : UserControl
 
         _font = new ComboBox
         {
-            IsEditable = true, ItemsSource = FontChoices, Width = HardwareInput.PcWidth(260), HorizontalAlignment = HardwareInput.PcAlign,
+            IsEditable = true, ItemsSource = FontChoices, HorizontalAlignment = HardwareInput.PcAlign,
             Text = s.TerminalFontFamily == ConsoleSettings.DefaultFontFamily ? AppFont : s.TerminalFontFamily
-        };
+        }.WidthOnPc(260);
         panel.Children.Add(HardwareInput.Form(Loc.T("ConsoleSettingsWindow_15"), _font,
             Loc.T("ConsoleSettingsWindow_16")));
 

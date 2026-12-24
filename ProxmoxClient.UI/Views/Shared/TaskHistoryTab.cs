@@ -42,7 +42,7 @@ public sealed class TaskHistoryTab : UserControl
     private readonly string? _node;
     private readonly PveResource? _guest;
     private readonly List<string> _types;
-    private readonly StackPanel _states = new() { Orientation = Orientation.Horizontal };
+    private readonly WrapPanel _states = new();
     private readonly ComboBox _type;
     private readonly ComboBox _period;
     private readonly TextBox _user;

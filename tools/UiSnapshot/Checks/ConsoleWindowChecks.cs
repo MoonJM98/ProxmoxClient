@@ -389,6 +389,8 @@ public static class ConsoleWindowChecks
         _c.WaitFor(() => vm.IsRetrying);
         _c.Pump(100);
         Shot(window, "reconnect-countdown");
+        double stop = ButtonOf(window, L.T("Con_StopRetry")).Bounds.X, again = ButtonOf(window, L.T("Console_Reconnect")).Bounds.X;
+        _c.Check("다시 연결하는 동안의 단추", "[그만] 오른쪽에 [다시 연결]", $"{stop:0} · {again:0}", stop < again);
         var status = vm.Status;
         _c.WaitFor(() => vm.IsConnected);
         _c.Check("콘솔 끊김", "몇 초 뒤 저절로 다시 연결", $"{status?.ReplaceLineEndings(" ")} → 연결 {vm.IsConnected}", vm.IsConnected && status?.Contains("1/5") == true);

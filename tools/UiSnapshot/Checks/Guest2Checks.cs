@@ -199,6 +199,25 @@ public static class Guest2Checks
         c.Shot("ha-edit");
         c.Check("HA 에 있는 게스트", "같은 자리에서 설정을 고치거나 뺄 수 있음", "",
             HasText(c, "Gs_HaEdit", "102 win11-test") && HasText(c, "Dc2_HaRemove") && HasText(c, "Common_Save"));
+        if (!c.Desktop)
+        {
+            var width = c.Window.Width;
+            c.Window.Width = 360;
+            var cut = new List<string>();
+            foreach (var percent in new[] { 100, 130, 170 })
+            {
+                TextScale.UserPercent = percent;
+                c.Pump(300);
+                cut.AddRange(Visible<Button>(c).Where(b => b.Content is string && !IsWhole(b)).Select(b => $"{b.Content} {percent}%"));
+            }
+
+            c.Shot("ha-edit-large-text");
+            TextScale.UserPercent = 100;
+            c.Window.Width = width;
+            c.Pump(300);
+            c.Check("좁은 화면에 단추 셋", "글자를 키워도 다 보임", $"잘린 단추 {string.Join(", ", cut)}", cut.Count == 0);
+        }
+
         Type(c, Field(c, "Table_MaxRestart"), "3");
         ClearRequests(c);
         Click(c, "Common_Save");

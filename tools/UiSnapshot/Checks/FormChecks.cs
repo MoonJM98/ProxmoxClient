@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -7,6 +8,7 @@ using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -39,6 +41,12 @@ public static class FormChecks
 
         await FieldsAsync(c);
         await GuestsAsync(c);
+        if (!c.Desktop)
+        {
+            await LyingAsync(c);
+            await NarrowAsync(c);
+        }
+
         await ExpiredAsync(c); // 되돌릴 수 없어 맨 끝에
     }
 
@@ -369,6 +377,84 @@ public static class FormChecks
         Click(c, "Common_Ok");
         await c.Wait(form);
         c.Check("돌려준 게스트", running, form.Result?["vms"] ?? "취소됨", form.Result?["vms"] == running);
+    }
+
+    /// <summary>눕힌 휴대폰에 키보드가 뜨면 남는 높이가 단추 몇 줄뿐이다 — 그래도 적는 칸은 다 보인다.</summary>
+    private static async Task LyingAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage!;
+        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().Single();
+        var cut = new List<string>();
+        Write("검색", home);
+        foreach (var box in Visible<TextBox>(c)) box.Clear();
+
+        var asked = Dialogs.PromptAsync("pve1", L.T("Connect_PasswordPrompt", "root@pam"), isPassword: true, checkLabel: L.T("Profile_RememberSecret"));
+        c.Pump(300);
+        Write("비밀번호", c.Window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "DialogCard"));
+        Dialogs.HandleBack();
+        await c.Wait(asked);
+
+        await GuestChecks.OpenWizardAsync(c, "create-vm");
+        Write("마법사", c.Nav.CurrentPage!);
+        var left = AppServices.Navigator.PopAsync();
+        Confirm(c); // 적은 것을 버릴지 묻는다
+        await c.Wait(left);
+        await HomeAsync(c, home);
+
+        await OpenDatacenterAsync(c, "DcTab_Users");
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is not null);
+        Write("입력 창", Dialogs.Sheet!, () => Click(c, "Common_Ok"));
+        var refused = SheetErrors(c).Count;
+        Dialogs.HandleBack();
+        await HomeAsync(c, home);
+        c.Check("눕힌 휴대폰에서 적기", "키보드가 떠도 적는 칸이 다 보이고, 입력 창의 [확인]도 누를 수 있음", $"잘린 칸 [{string.Join(", ", cut)}] · 붉은 글 {refused}개", cut.Count == 0 && refused > 0);
+
+        void Write(string name, Visual root, Action? then = null)
+        {
+            var (width, height) = (c.Window.Width, c.Window.Height);
+            foreach (var (wide, low, keyboard) in new[] { (844, 390, 200), (780, 360, 190) })
+            {
+                (c.Window.Width, c.Window.Height) = (wide, low);
+                shell.ApplyKeyboardInset(keyboard);
+                c.Pump(300);
+                foreach (var (i, box) in root.GetVisualDescendants().OfType<TextBox>().Where(b => b.IsEffectivelyVisible).ToList().Index())
+                {
+                    Type(c, box, "1");
+                    c.Pump(100);
+                    if (!IsWhole(box)) cut.Add($"{name} {i + 1} {wide}x{low}");
+                }
+
+                c.Shot($"lying-{wide}-{name}");
+            }
+
+            then?.Invoke();
+            shell.ApplyKeyboardInset(0);
+            (c.Window.Width, c.Window.Height) = (width, height);
+            c.Pump(300);
+        }
+    }
+
+    /// <summary>좁은 휴대폰에서 글자를 키운 확인 창 — 단추가 창 밖으로 나가면 답할 수 없다.</summary>
+    private static async Task NarrowAsync(CheckContext c)
+    {
+        var width = c.Window.Width;
+        c.Window.Width = 360;
+        var cut = new List<string>();
+        var asked = Dialogs.ConfirmAsync(L.T("Cert_NewTitle"), "pve1", L.T("Cert_Trust"));
+        foreach (var percent in new[] { 100, 130, 170 })
+        {
+            TextScale.UserPercent = percent;
+            c.Pump(300);
+            cut.AddRange(c.Window.GetVisualDescendants().OfType<Button>().Where(b => b is { Name: "CancelButton" or "ConfirmButton" } && !IsWhole(b)).Select(b => $"{b.Content} {percent}%"));
+        }
+
+        c.Shot("ask-large-text");
+        TextScale.UserPercent = 100;
+        c.Window.Width = width;
+        Dialogs.HandleBack();
+        await c.Wait(asked);
+        c.Check("좁은 화면의 확인 창", "글자를 키워도 두 단추가 다 보임", $"잘린 단추 [{string.Join(", ", cut)}]", cut.Count == 0);
     }
 
     private static DialogService Dialogs => AppServices.Dialogs;

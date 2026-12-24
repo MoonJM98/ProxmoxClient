@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Platform;
@@ -16,6 +17,8 @@ public sealed class DialogFooter : Border
 {
     /// <summary>화면에 붙은 것들 — 남는 알림이 이 위로 비킨다.</summary>
     private static readonly List<Control> Attached = [];
+
+    private TopLevel? _top;
 
     public DialogFooter()
     {
@@ -112,5 +115,30 @@ public sealed class DialogFooter : Border
             DockPanel.SetDock(control, dock);
             row.Children.Add(control);
         }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Cancel is not { IsCancel: false }) return;
+
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(KeyDownEvent, OnTopKeyDown);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _top?.RemoveHandler(KeyDownEvent, OnTopKeyDown);
+        _top = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>휴대폰은 [취소]를 감췄어도, 이어 둔 키보드의 Esc 로 나간다.</summary>
+    private void OnTopKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !IsEffectivelyVisible) return;
+
+        e.Handled = true;
+        _ = Navigator.For(this).PopAsync();
     }
 }

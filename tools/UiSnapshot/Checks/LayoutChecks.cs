@@ -75,7 +75,7 @@ public static class LayoutChecks
             PlatformInfo.FormFactor == FormFactor.Desktop && c.Nav.CurrentPage == home);
     }
 
-    /// <summary>어느 배치로 켰든 지금 배치의 모양 — 가로로 든 휴대폰은 본문을 720 까지만 펴고, 편 화면의 설정은 단추 줄을 끝까지 편다.</summary>
+    /// <summary>어느 배치로 켰든 지금 배치의 모양 — 가로로 든 휴대폰은 본문을 720 까지만 펴고, 편 화면의 설정은 태블릿 여백을 쓴다.</summary>
     private static async Task Shapes(CheckContext c)
     {
         Resize(c, 860, 412);
@@ -86,12 +86,11 @@ public static class LayoutChecks
         await c.Wait(Tablet(c).OpenAppSettingsCommand.ExecuteAsync(null));
         c.Pump(600);
         c.Shot("shape-tablet-settings");
-        var footer = Visible<Border>(c).First(b => b.Classes.Contains("DialogFooter"));
-        var (row, room) = (footer.Child!.Bounds.Width, footer.Bounds.Width);
+        var side = Visible<DialogFooter>(c).Single().Padding.Left;
         await BackAsync(c);
         Fold(c);
-        c.Check("켤 때와 다른 배치", "휴대폰 가로의 줄은 720 까지, 태블릿 설정의 단추 줄은 창 폭", $"줄 {line:F0} · 단추 줄 {row:F0}/{room:F0}",
-            line <= 720 && row > 800);
+        c.Check("켤 때와 다른 배치", "휴대폰 가로의 줄은 720 까지, 태블릿 설정의 단추 줄은 태블릿 여백", $"줄 {line:F0} · 여백 {side}",
+            line <= 720 && side == 20);
     }
 
     /// <summary>경계·회전·키보드, 그리고 크기가 잇달아 바뀔 때.</summary>

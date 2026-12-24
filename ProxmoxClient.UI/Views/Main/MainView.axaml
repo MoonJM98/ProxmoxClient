@@ -157,7 +157,7 @@
         <Grid Grid.Row="1" Margin="14,10,14,6" RowDefinitions="Auto,*">
 
             <!-- 가로 탭 -->
-            <ListBox Grid.Row="0" Classes="NavListBox" SelectedIndex="{Binding NavIndex, Mode=TwoWay}"
+            <c:TabList Grid.Row="0" Classes="NavListBox" SelectedIndex="{Binding NavIndex, Mode=TwoWay}"
                      Background="Transparent" BorderThickness="0" Margin="0,0,0,10">
                 <ListBoxItem MinWidth="100" HorizontalContentAlignment="Center" ToolTip.Tip="{l:Keys Ctrl+1}">
                     <c:IconLabel Icon="{StaticResource IconMonitor}" Text="{l:Tr Tab_Guests}" />
@@ -179,7 +179,7 @@
                         </Border>
                     </StackPanel>
                 </ListBoxItem>
-            </ListBox>
+            </c:TabList>
 
             <!-- 같은 칸에 탭별 화면을 겹쳐 두고 고른 것만 보인다 -->
             <vm:GuestPanel Grid.Row="1" x:Name="Guests" IsVisible="{Binding ShowGuestsPanel}" />

@@ -30,9 +30,10 @@ public static partial class NodeChecks
         ChooseIn(c, "Guest_Power", "NodePower_Reboot", "actions-power");
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
         c.Shot("actions-reboot");
+        c.Check("재부팅 창의 단추", "하는 일이 적힘", $"{SubmitButton().Content}", SubmitButton().Content as string == L.T("NodePower_Reboot"));
         Type(c, Field(c, "Action_TypeToConfirm"), "pve2");
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Check("다른 이름을 적으면", "알리고 보내지 않음", $"{SheetError(c)} · 요청 {Requests(c).Count}",
             SheetError(c) == L.T("Action_TypeToConfirmMismatch", "pve1") && Requests(c).Count == 0);
         Type(c, Field(c, "Action_TypeToConfirm"), "pve1");

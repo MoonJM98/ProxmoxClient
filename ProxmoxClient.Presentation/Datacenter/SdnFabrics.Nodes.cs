@@ -49,7 +49,7 @@ internal static partial class SdnFabrics
         [
             new FormField { Key = "node_id", LabelKey = "Table_Node", Kind = FormFieldKind.Choice, Choices = nodes,
                 Initial = nodes.Count > 0 ? nodes[0].Item1 : string.Empty, Required = true },
-            ..NodeFields(protocol, new Dictionary<string, string>())
+            ..NodeFields(protocol, new Dictionary<string, string>(), PickInterface(null, new ChoiceSource("node_id", name => InterfacesAsync(api, name))))
         ];
         return await SubmitAsync(owner, "DcFabric_NodeAddTitle", fields, values =>
         {
@@ -64,17 +64,37 @@ internal static partial class SdnFabrics
         var config = await api.Sdn.GetFabricNodeAsync(fabric, nodeId);
         var node = Value(config, "node_id");
         return await SubmitAsync(owner, UiText.T("DcFabric_NodeEditTitle", node),
-            NodeFields(protocol, config).ToList(),
+            NodeFields(protocol, config, PickInterface(await InterfacesAsync(api, node), null)).ToList(),
             values => api.Sdn.UpdateFabricNodeAsync(fabric, nodeId, NodePairs(values, protocol), DigestGuard.Of(config)),
             "DcFabric_NodeUpdated", false, values => ValidateNode(values, protocol));
     }
 
-    private static IEnumerable<FormField> NodeFields(string protocol, IReadOnlyDictionary<string, string> config)
+    /// <summary>노드의 인터페이스 — 첫 항목은 '골라 주세요'. 꺼진 노드처럼 읽지 못하면 비운다(이름을 적을 수는 있다).</summary>
+    private static async Task<IReadOnlyList<(string Value, string Label)>> InterfacesAsync(ProxmoxApiClient api, string node)
+    {
+        try
+        {
+            var names = (await api.Nodes.NetworkAsync(node)).Interfaces.Select(row => Value(row, "iface")).Order(StringComparer.Ordinal);
+            return [("", "FormDialog_Pick"), .. names.Select(name => (name, name))];
+        }
+        catch (ProxmoxApiException ex)
+        {
+            PresentationLog.Warn($"[SDN] {node} 인터페이스 조회 실패: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static FormField PickInterface(IReadOnlyList<(string, string)>? choices, ChoiceSource? from) =>
+        LinePicker.Create("interfaces", "Dc2_FabricPick", "Dc2_FabricPickHint",
+            (lines, name) => lines.Exists(line => Interface(line).Get("name") == name) ? null : $"name={name}", choices, from);
+
+    private static IEnumerable<FormField> NodeFields(string protocol, IReadOnlyDictionary<string, string> config, FormField picker)
     {
         yield return new FormField { Key = "ip", LabelKey = "DcFabric_NodeIp", Initial = Value(config, "ip"),
             Hint = UiText.T("DcFabric_NodeIpHint") };
         if (protocol == "openfabric")
             yield return new FormField { Key = "ip6", LabelKey = "DcFabric_NodeIp6", Initial = Value(config, "ip6") };
+        yield return picker;
         yield return new FormField { Key = "interfaces", LabelKey = "DcFabric_Interfaces",
             Kind = FormFieldKind.Multiline, CanLoadFile = false, Required = true,
             Initial = string.Join('\n', Lines(Value(config, "interfaces")).Select(PropertyString.FromJsonObject)),
@@ -85,12 +105,14 @@ internal static partial class SdnFabrics
     internal static List<KeyValuePair<string, string>> NodePairs(IReadOnlyDictionary<string, string> values,
         string protocol)
     {
-        var normalized = values.ToDictionary(kv => kv.Key,
+        var normalized = values.Where(kv => !kv.Key.StartsWith('_')).ToDictionary(kv => kv.Key,
             kv => kv.Key == "interfaces"
-                ? string.Join('\n', Lines(kv.Value).Select(l => l.Contains('=') ? l : $"name={l}"))
+                ? string.Join('\n', Lines(kv.Value).Select(Interface))
                 : kv.Value, StringComparer.Ordinal);
         return UpdatePairs(normalized, protocol, NodeArrays);
     }
+
+    private static PropertyString Interface(string line) => PropertyString.Parse(line.Contains('=') ? line : $"name={line}");
 
     internal static string? ValidateNode(IReadOnlyDictionary<string, string> values, string protocol)
     {
@@ -98,7 +120,7 @@ internal static partial class SdnFabrics
             return UiText.T("DcFabric_NeedNodeIp");
         foreach (var line in Lines(Value(values, "interfaces")))
         {
-            var p = PropertyString.Parse(line.Contains('=') ? line : $"name={line}");
+            var p = Interface(line);
             if (p.Get("name").Length == 0) return UiText.T("DcFabric_BadInterface", line);
             if (protocol == "ospf" && p.Get("ip6").Length > 0) return UiText.T("DcFabric_BadInterface", line);
         }

@@ -38,11 +38,7 @@ internal static partial class PassthroughEditors
         var host = pci.Get("host");
         if (host.Length > 0 && host.Count(c => c == ':') == 1) host = "0000:" + host; // 도메인 없는 옛 값
         var multifunction = host.Length > 0 && !host.Contains('.');
-        var devices = (await HostDevicesAsync(ctx, "pci"))
-            .Select(d => (FormHelpers.Value(d, "id"),
-                $"{FormHelpers.Value(d, "id")} - {FormHelpers.Value(d, "vendor_name")} "
-                + FormHelpers.Value(d, "device_name")))
-            .Where(d => d.Item1.Length > 0).ToList();
+        var devices = PciChoices(await HostDevicesAsync(ctx, "pci"));
         var hostChoice = multifunction ? host + ".0" : host;
         var isQ35 = ctx.Get("machine").Contains("q35", StringComparison.Ordinal);
         var mappings = await MappingsAsync(ctx, "pci");
@@ -78,6 +74,13 @@ internal static partial class PassthroughEditors
             Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "hostpci") : ValidatePci(values, isQ35),
             Build = values => One(target!, FormatPci(values, pci))
         };
+    }
+
+    internal static List<(string Value, string Label)> PciChoices(IEnumerable<IReadOnlyDictionary<string, string>> devices)
+    {
+        return devices.Select(d => (FormHelpers.Value(d, "id"),
+                $"{FormHelpers.Value(d, "id")} - {FormHelpers.Value(d, "vendor_name")} {FormHelpers.Value(d, "device_name")}"))
+            .Where(d => d.Item1.Length > 0).ToList();
     }
 
     private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false,

@@ -10,27 +10,29 @@ using static UiSnapshot.Checks.SecurityChecks;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>SDN — 적용하지 않은 변경이 보이는지, 고친 것만 보내는지, 적용하기 전에 무엇이 바뀌는지 알리는지.</summary>
+/// <summary>
+///     SDN — 적용하지 않은 변경이 보이는지, 고친 것만 보내는지, 적용하기 전에 무엇이 바뀌는지 알리는지.
+///     <c>ONLY=routing,forms</c> 처럼 몇 묶음만 볼 수 있다.
+/// </summary>
 public static class SdnChecks
 {
     public static async Task RunAsync(CheckContext c)
     {
         var home = c.Nav.CurrentPage;
-        if (Environment.GetEnvironmentVariable("ONLY") == "forms")
+        var only = Environment.GetEnvironmentVariable("ONLY")?.Split(',');
+        (string Name, Func<Task> Run)[] groups =
+        [
+            ("old", () => OldServersAsync(c, home)), ("changes", () => ChangesAsync(c, home)), ("underlay", () => UnderlayAsync(c, home)),
+            ("routing", () => RoutingAsync(c, home)), ("apply", () => ApplyAsync(c)), ("forms", () => FormsAsync(c, home))
+        ];
+        foreach (var (name, run) in groups)
         {
-            await FormsAsync(c, home);
-            return;
+            if (only?.Contains(name) == false) continue;
+            c.Fake("version=9.1.2");
+            await c.Wait(c.Session.Api.GetVersionAsync());
+            await run();
+            await HomeAsync(c, home);
         }
-
-        await OldServersAsync(c, home);
-        c.Fake("version=9.1.2");
-        await c.Wait(c.Session.Api.GetVersionAsync());
-        await ChangesAsync(c, home);
-        await UnderlayAsync(c, home);
-        await RoutingAsync(c, home);
-        await ApplyAsync(c);
-        await HomeAsync(c, home);
-        await FormsAsync(c, home);
     }
 
     /// <summary>추가 창과 편집 창의 칸이 같다 — 추가에는 이름과 유형·노드만 더 있다. 웹에서 만든 QinQ 의 값도 목록에 있다.</summary>
@@ -103,6 +105,32 @@ public static class SdnChecks
         Open("Common_Ok", "exitnodes");
         c.Shot("sdn-add-evpn-zone");
         Close();
+
+        Click(c, "DcSdn_Fabrics");
+        c.WaitFor(() => HasRow(c, "fab1"));
+        SelectRow(c, "fab1");
+        Act(c, "DcFabric_Nodes");
+        c.WaitFor(() => HasRow(c, "pve1"));
+        var written = new List<string>();
+        foreach (var action in new[] { "Action_Add", "Action_Edit" })
+        {
+            if (action == "Action_Edit") SelectRow(c, "pve1");
+            Open(action, "interfaces");
+            if (Fields().Exists(field => field.LabelKey == "Dc2_FabricPick"))
+            {
+                c.WaitFor(() => Combo(c, "Dc2_FabricPick").Items.Count > 1);
+                PickItem(c, "Dc2_FabricPick", "eno1");
+                PickItem(c, "Dc2_FabricPick", "eno1"); // 두 번 골라도 한 줄
+            }
+
+            c.Shot($"sdn-fabric-node-{action}");
+            written.Add($"{Field(c, "DcFabric_Interfaces").Text}".Replace("\n", " + "));
+            Close();
+            if (Dialogs.Current is not null) Confirm(c); // 적은 글을 버릴지 묻는다
+        }
+
+        c.Check("패브릭 노드의 인터페이스", "노드의 인터페이스를 골라 한 줄을 적음", string.Join(" | ", written),
+            written[0] == "name=eno1" && written[1].Contains("name=ens19") && written[1].EndsWith(" + name=eno1"));
         await HomeAsync(c, home);
 
         c.Fake("version=8.0.4"); // dhcp 는 8.1, fingerprint 는 8.3 부터
@@ -360,7 +388,39 @@ public static class SdnChecks
             edited.StartsWith("PUT /cluster/sdn/route-maps/entries/rm-out/entry/10 action=deny match=key=ip-address-prefix-list,value=pl-internal\nkey=metric,value=5 " +
             "set=key=metric,value=7 delete=call\nexit-action digest=") &&
             deleted == $"{L.T("SdnRoute_DeleteMapConfirm", "rm-new", 20)} / DELETE /cluster/sdn/route-maps/entries/rm-new/entry/20" && !HasRow(c, "rm-new"));
+
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is FormSheet);
+        c.Pump(200);
+        var written = Fields().Exists(field => field.LabelKey == "Dc2_RoutePickMatch") ? PickRules(c) : "고르는 칸이 없음";
+        c.Check("라우트 맵 — 골라서 적기", "조건과 설정의 이름을 고르고 값만 이어 적음. 값을 안 적으면 알리고, 끝난 뒤 동작도 고름", written,
+            written == $"{L.T("Dc2_NoValue", "key=vni,value=")} | POST /cluster/sdn/route-maps/entries route-map-id=rm-vni order=30 action=permit exit-action=key=on-match-goto,value=50 " +
+            "match=key=vni,value=100 set=key=ip-next-hop-unchanged\nkey=metric,value=5");
         await HomeAsync(c, home);
+    }
+
+    private static string PickRules(CheckContext c)
+    {
+        Type(c, Field(c, "Table_Name"), "rm-vni");
+        Type(c, Field(c, "SdnRoute_Seq"), "30");
+        PickItem(c, "Dc2_RoutePickMatch", "vni", "sdn-route-pick");
+        PickItem(c, "Dc2_RoutePickSet", "ip-next-hop-unchanged");
+        PickItem(c, "Dc2_RoutePickSet", "metric");
+        Field(c, "SdnRoute_Set").Text += "5";
+        Click(c, "Common_Ok");
+        c.Pump(300);
+        var refused = string.Join(" ", SheetErrors(c));
+        Field(c, "SdnRoute_Match").Text += "100";
+        CheckBoxOf(c, "FormDialog_Advanced").IsChecked = true;
+        c.Pump(200);
+        PickItem(c, "SdnRoute_ExitAction", "on-match-goto");
+        Type(c, Field(c, "Dc2_RouteTarget"), "50");
+        c.Shot("sdn-route-map-add");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        Confirm(c);
+        c.WaitFor(() => Dialogs.Sheet is null);
+        return $"{refused} | {Text(Requests(c, clear: true).Single())}";
     }
 
     /// <summary>적용 미리 보기와 적용 — 노드마다 바뀌는 것을 보이고, 함께 적용되는 노드 설정을 알린 뒤 묻는다.</summary>

@@ -25,6 +25,9 @@
   <data name="Guest2_BadVmId" xml:space="preserve">
     <value>The guest ID must be a number of 100 or higher.</value>
   </data>
+  <data name="Guest2_Overwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
   <data name="Guest2_OverwriteWarning" xml:space="preserve">
     <value>This cannot be undone</value>
   </data>

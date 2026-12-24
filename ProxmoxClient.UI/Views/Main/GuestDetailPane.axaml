@@ -231,7 +231,7 @@
                                 </Style>
                             </c:FitPanel.Styles>
                             <DockPanel>
-                                <ListBox DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
+                                <c:TabList DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
                                          DisplayMemberBinding="{Binding Label}"
                                          SelectedItem="{Binding GuestTimeframeOption, Mode=TwoWay}" />
                                 <TextBlock x:Name="GraphTitle" Classes="dim" Text="{l:Tr MainWindow_29}" VerticalAlignment="Center" />

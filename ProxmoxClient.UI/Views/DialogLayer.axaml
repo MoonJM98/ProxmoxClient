@@ -80,7 +80,7 @@
                                  PlaceholderText="{Binding InputWatermark}" RevealPassword="False" />
                         <CheckBox IsVisible="{Binding HasCheck}" IsChecked="{Binding IsChecked}"
                                   Content="{Binding CheckLabel}" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <WrapPanel HorizontalAlignment="Right" ItemsAlignment="End" ItemSpacing="8" LineSpacing="8">
                             <Button x:Name="CancelButton" IsVisible="{Binding HasCancel}" Command="{Binding CancelCommand}"
                                     Content="{Binding CancelText}" MinWidth="88" MinHeight="44"
                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
@@ -88,9 +88,9 @@
                                     Content="{Binding ConfirmText}" MinWidth="88" MinHeight="44"
                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                     Classes.destructive="{Binding IsDestructive}" />
-                        </StackPanel>
+                        </WrapPanel>
                     </StackPanel>
-                    <ScrollViewer MaxHeight="{DynamicResource Size520}" Margin="0,14,0,0" IsVisible="{Binding HasMessage}"
+                    <ScrollViewer x:Name="DialogText" Margin="0,14,0,0" IsVisible="{Binding HasMessage}"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="8" Margin="0,0,10,0">
                             <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" LineHeight="{DynamicResource Size21}"

@@ -11,6 +11,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Datacenter;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Hardware;
@@ -101,7 +102,7 @@ internal sealed class WizardView : UserControl
         Grid.SetRow(_scroll, 2);
         Grid.SetRow(task, 3);
         Grid.SetRow(footer, 4);
-        Content = grid;
+        Content = new LowScreenScroll { Middle = _scroll, Content = grid };
 
         _back.Click += (_, _) =>
         {

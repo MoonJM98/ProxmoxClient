@@ -108,7 +108,7 @@ internal static partial class StorageActions
         return shown;
     }
 
-    private static async Task<IReadOnlyList<(string, string)>> NodeChoicesAsync(ProxmoxApiClient api)
+    internal static async Task<IReadOnlyList<(string, string)>> NodeChoicesAsync(ProxmoxApiClient api)
     {
         return (await api.GetNodesAsync()).Select(n => (n.Node, n.Node))
             .OrderBy(n => n.Item1, StringComparer.OrdinalIgnoreCase).ToList();

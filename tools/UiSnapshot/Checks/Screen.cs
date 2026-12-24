@@ -115,6 +115,10 @@ public static class Screen
         _ => string.Join(" ", control.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text))
     };
 
+    /// <summary>창·스크롤 영역에 잘리지 않고 다 보이는가.</summary>
+    public static bool IsWhole(Control control) =>
+        control.GetTransformedBounds() is { } shown && shown.Clip.Contains(shown.Bounds.TransformToAABB(shown.Transform).Deflate(1));
+
     /// <summary>글자(문구 키)로 단추를 찾아 실제 마우스로 누른다.</summary>
     public static void Click(CheckContext c, string labelKey)
     {
@@ -125,15 +129,20 @@ public static class Screen
         ClickAt(c, target);
     }
 
-    public static void ClickAt(CheckContext c, Control target)
+    /// <summary>열린 입력 창의 기본 단추 — 이름을 적어 확인하는 창은 [확인] 대신 하는 일이 적혀 있다.</summary>
+    public static Button SubmitButton() => AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<Button>().Last(b => b.Classes.Contains("accent"));
+
+    public static void Submit(CheckContext c) => ClickAt(c, SubmitButton());
+
+    public static void ClickAt(CheckContext c, Control target, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         target.BringIntoView();
         c.Window.MouseMove(default); // 열려 있던 툴팁이 누르기를 가로챈다(헤드리스는 툴팁을 같은 창에 그린다)
         c.Pump(100);
         var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), c.Window)!.Value;
         c.Window.MouseMove(at);
-        c.Window.MouseDown(at, MouseButton.Left);
-        c.Window.MouseUp(at, MouseButton.Left);
+        c.Window.MouseDown(at, MouseButton.Left, modifiers);
+        c.Window.MouseUp(at, MouseButton.Left, modifiers);
         c.Pump(400);
     }
 
@@ -349,6 +358,16 @@ public static class Screen
 
     public static ComboBox Combo(CheckContext c, string labelKey) =>
         TextBlocks(c).Where(t => t.Text == L.T(labelKey)).SelectMany(t => t.GetVisualParent()!.GetVisualDescendants().OfType<ComboBox>()).First();
+
+    /// <summary>고르는 칸의 목록을 펼쳐, 그 글로 시작하는 줄을 누른다.</summary>
+    public static void PickItem(CheckContext c, string labelKey, string start, string? shot = null)
+    {
+        ClickAt(c, Combo(c, labelKey));
+        c.Pump(200);
+        if (shot is not null) c.Shot(shot);
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<ComboBoxItem>().First(item => item.IsEffectivelyVisible && $"{item.Content}".StartsWith(start)));
+        c.Pump(300);
+    }
 
     public static bool HasText(CheckContext c, string key, params object[] args) => TextBlocks(c).Any(t => t.Text == L.T(key, args));
 }

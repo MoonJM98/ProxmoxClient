@@ -23,71 +23,76 @@
 
     <!-- 게스트 -->
     <ContentPage Header="{l:Tr Cluster_TabGuests}" Icon="IconMonitor" IconTemplate="{StaticResource TabIconTemplate}">
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-            <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
-            </Border>
-            <!-- 지금 볼 문제 — 있을 때만. 하나면 바로 그 화면을, 여럿이면 목록을 연다 -->
-            <Button Grid.Row="1" Classes="problem body" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
-                    IsVisible="{Binding HasProblems}">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Path Classes="icon" Data="{StaticResource IconAlertTriangle}" />
-                    <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding ProblemText}" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                    <Path Grid.Column="2" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconChevronRight}" />
-                </Grid>
-            </Button>
-            <StackPanel Grid.Row="2" Classes="body" Margin="16,12,16,0" Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="subtle" Text="{Binding Subtitle}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding GuestSummary}"
-                               VerticalAlignment="Center" />
-                </Grid>
-                <Grid ColumnDefinitions="*,8,Auto">
-                    <TextBox Text="{Binding SearchText}" PlaceholderText="{l:Tr Cluster_SearchHint}"
-                             TextInputOptions.ContentType="Search">
-                        <TextBox.InnerLeftContent>
-                            <Path Classes="icon" Width="{DynamicResource Size16}" Height="{DynamicResource Size16}" Margin="10,0,0,0" Opacity="0.6"
-                                  Data="{StaticResource IconSearch}" />
-                        </TextBox.InnerLeftContent>
-                        <TextBox.InnerRightContent>
-                            <Button Classes="icon" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
-                                    IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
-                            </Button>
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-                    <Button Grid.Column="2" Padding="0" Classes.accent="{Binding HasFilterChips}" Command="{Binding ShowFilterCommand}"
-                            ToolTip.Tip="{l:Tr Phone_Filter}">
-                        <Path Classes="icon" Data="{StaticResource IconFilter}" />
+        <DockPanel>
+            <!-- 눕힌 휴대폰에 키보드가 뜨면 여기만으로 꽉 찬다 — 검색 칸이 보이게 밀 수 있다 -->
+            <ScrollViewer DockPanel.Dock="Top">
+                <StackPanel>
+                    <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                    </Border>
+                    <!-- 지금 볼 문제 — 있을 때만. 하나면 바로 그 화면을, 여럿이면 목록을 연다 -->
+                    <Button Classes="problem body" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
+                            IsVisible="{Binding HasProblems}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Path Classes="icon" Data="{StaticResource IconAlertTriangle}" />
+                            <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding ProblemText}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Path Grid.Column="2" Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconChevronRight}" />
+                        </Grid>
                     </Button>
-                </Grid>
-            </StackPanel>
-            <StackPanel Grid.Row="3" Classes="body" Margin="16,4,16,0">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
-                                 Content="{l:Tr Cluster_FilterAll}" />
-                    <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
-                                 Content="{l:Tr Cluster_FilterRunning}" />
-                    <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
-                                 Content="{l:Tr Cluster_FilterStopped}" />
+                    <StackPanel Classes="body" Margin="16,12,16,0" Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="subtle" Text="{Binding Subtitle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding GuestSummary}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Text="{Binding SearchText}" PlaceholderText="{l:Tr Cluster_SearchHint}"
+                                     TextInputOptions.ContentType="Search">
+                                <TextBox.InnerLeftContent>
+                                    <Path Classes="icon" Width="{DynamicResource Size16}" Height="{DynamicResource Size16}" Margin="10,0,0,0" Opacity="0.6"
+                                          Data="{StaticResource IconSearch}" />
+                                </TextBox.InnerLeftContent>
+                                <TextBox.InnerRightContent>
+                                    <Button Classes="icon" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
+                                            IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
+                                    </Button>
+                                </TextBox.InnerRightContent>
+                            </TextBox>
+                            <Button Grid.Column="2" Padding="0" Classes.accent="{Binding HasFilterChips}" Command="{Binding ShowFilterCommand}"
+                                    ToolTip.Tip="{l:Tr Phone_Filter}">
+                                <Path Classes="icon" Data="{StaticResource IconFilter}" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Classes="body" Margin="16,4,16,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
+                                         Content="{l:Tr Cluster_FilterAll}" />
+                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
+                                         Content="{l:Tr Cluster_FilterRunning}" />
+                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
+                                         Content="{l:Tr Cluster_FilterStopped}" />
+                        </StackPanel>
+                        <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
+                        <ItemsControl ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterChip">
+                                    <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
+                                            Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </StackPanel>
-                <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
-                <ItemsControl ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FilterChip">
-                            <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
-                                    Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-            <RefreshContainer Grid.Row="4" RefreshRequested="OnRefreshRequested">
+            </ScrollViewer>
+            <RefreshContainer RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
                     <StackPanel Classes="body" Margin="16,8,16,24">
                         <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
@@ -117,7 +122,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </RefreshContainer>
-        </Grid>
+        </DockPanel>
     </ContentPage>
 
     <!-- 노드 -->

@@ -20,6 +20,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Node;
@@ -390,7 +391,10 @@ public static class NavigationChecks
     private static async Task TargetsAsync(CheckContext c, MainViewModel main)
     {
         main.SelectedGuest = main.Guests.First(g => g.VmId == 100);
+        c.Pump(300);
+        CheckTabsStay(c, "메인 화면");
         await OpenAsync(c, 100, "hardware");
+        CheckTabsStay(c, "관리 창");
         var first = c.Nav.CurrentPage!;
         c.Shot("nav-target");
         Press(c, Key.Down, KeyModifiers.Alt);
@@ -934,6 +938,15 @@ public static class NavigationChecks
         await HomeAsync(c, home);
     }
 
+    /// <summary>보이는 탭 목록마다 고른 것을 Ctrl 과 함께 눌러 본다 — 풀리면 보일 내용이 없다.</summary>
+    private static void CheckTabsStay(CheckContext c, string where)
+    {
+        var lists = Visible<TabList>(c).ToList();
+        foreach (var list in lists) ClickAt(c, list.ContainerFromIndex(list.SelectedIndex)!, RawInputModifiers.Control);
+        c.Check($"{where} — 고른 탭을 Ctrl 과 함께 누르기", "그대로 골라져 있음", $"탭 목록 {lists.Count}개 · [{string.Join(", ", lists.Select(list => list.SelectedIndex))}]",
+            lists.Count > 0 && lists.TrueForAll(list => list.SelectedIndex >= 0));
+    }
+
     /// <summary>앱 설정의 콘솔 탭 — 그 자리에서 고치고 [저장] 하나로 일반 설정과 함께 저장한다.</summary>
     private static async Task SettingsAsync(CheckContext c, object? home)
     {
@@ -949,6 +962,7 @@ public static class NavigationChecks
             c.WaitFor(() => HasTextExact(c, L.T("ConsoleSettingsWindow_03")));
             c.Pump(300);
             c.Shot("nav-settings-console");
+            CheckTabsStay(c, "설정");
             var saves = Visible<Button>(c).Count(b => LabelOf(b) == L.T("AppSettingsWindow_12"));
             ClickAt(c, Visible<CheckBox>(c).First());
             Click(c, "AppSettingsWindow_12");

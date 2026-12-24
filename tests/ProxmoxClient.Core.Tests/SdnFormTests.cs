@@ -40,4 +40,16 @@ public sealed class SdnFormTests
         var fields = SdnFabrics.FabricFields(protocol, new Dictionary<string, string>());
         Assert.Equal(required, fields.Single(field => field.Key == "ip_prefix").Required);
     }
+
+    /// <summary>이름만 적은 줄에는 name= 을 붙이고, 고르는 데만 쓴 칸은 보내지 않는다.</summary>
+    [Fact]
+    public void FabricNodeSendsOnlyItsOwnValues()
+    {
+        var pairs = SdnFabrics.NodePairs(new Dictionary<string, string>
+        {
+            ["ip"] = "10.0.0.1", ["_interfaces"] = "", ["interfaces"] = "ens19\nname=ens20,ip=10.0.1.1/31"
+        }, "ospf");
+        Assert.Equal(["protocol=ospf", "ip=10.0.0.1", "interfaces=name=ens19", "interfaces=name=ens20,ip=10.0.1.1/31"],
+            pairs.Select(pair => $"{pair.Key}={pair.Value}"));
+    }
 }

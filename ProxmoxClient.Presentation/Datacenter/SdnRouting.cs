@@ -3,6 +3,7 @@ using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
@@ -41,6 +42,21 @@ internal static class SdnRouting
     ];
 
     private static readonly (string, string)[] Actions = [("permit", "permit"), ("deny", "deny")];
+
+    private static readonly string[] MatchKeys =
+    [
+        "route-type", "vni", "ip-address-prefix-list", "ip6-address-prefix-list", "ip-next-hop-prefix-list", "ip6-next-hop-prefix-list",
+        "ip-next-hop-address", "ip6-next-hop-address", "metric", "local-preference", "peer", "tag"
+    ];
+
+    /// <summary>값 없이 이름만 적는 설정.</summary>
+    private static readonly string[] BareKeys =
+        ["ip-next-hop-peer-address", "ip-next-hop-unchanged", "ip6-next-hop-peer-address", "ip6-next-hop-prefer-global"];
+
+    private static readonly string[] SetKeys = ["ip-next-hop", "ip6-next-hop", ..BareKeys, "local-preference", "metric", "weight", "tag", "src"];
+
+    private static readonly (string, string)[] ExitActions =
+        [("", "StorageField_Default"), ("on-match-next", "on-match-next"), ("on-match-goto", "on-match-goto"), ("continue", "continue")];
 
     public static SubTabSpec Tab(ProxmoxApiClient api, string? lacking)
     {
@@ -165,6 +181,7 @@ internal static class SdnRouting
         object? owner)
     {
         string V(string key) => row is null ? string.Empty : Value(row, key);
+        var exit = PropertyString.Parse(V("exit-action"));
         var fields = new List<FormField>();
         if (row is null)
             fields.AddRange(
@@ -177,24 +194,29 @@ internal static class SdnRouting
         [
             new FormField { Key = "action", LabelKey = "FirewallWindow_08", Kind = FormFieldKind.Choice,
                 Choices = Actions, Initial = row is null ? "permit" : V("action") },
-            new FormField { Key = "match", LabelKey = "SdnRoute_Match", Kind = FormFieldKind.Multiline,
+            PickRule("match", "Dc2_RoutePickMatch", MatchKeys),
+            new FormField { Key = "match", LabelKey = "SdnRoute_Match", Kind = FormFieldKind.Multiline, Check = LinePicker.MissingValue,
                 CanLoadFile = false, Initial = Lines(V("match")), Hint = UiText.T("SdnRoute_MatchHint") },
-            new FormField { Key = "set", LabelKey = "SdnRoute_Set", Kind = FormFieldKind.Multiline,
+            PickRule("set", "Dc2_RoutePickSet", SetKeys),
+            new FormField { Key = "set", LabelKey = "SdnRoute_Set", Kind = FormFieldKind.Multiline, Check = LinePicker.MissingValue,
                 CanLoadFile = false, Initial = Lines(V("set")), Hint = UiText.T("SdnRoute_SetHint") },
             new FormField { Key = "call", LabelKey = "SdnRoute_Call", Initial = V("call"), Trim = true,
                 Advanced = true },
-            new FormField { Key = "exit-action", LabelKey = "SdnRoute_ExitAction", Initial = V("exit-action"),
-                Trim = true, Advanced = true }
+            new FormField { Key = "exit-action", LabelKey = "SdnRoute_ExitAction", Kind = FormFieldKind.Choice, Choices = ExitActions,
+                Initial = exit.Get("key"), Advanced = true },
+            new FormField { Key = "_target", LabelKey = "Dc2_RouteTarget", Initial = exit.Get("value"), Advanced = true,
+                Number = new NumberRange(0, 65535), VisibleWhen = values => values["exit-action"] is not ("" or "on-match-next") }
         ]);
 
         return SubmitAsync(owner, row is null
             ? UiText.T("SdnRoute_AddMap")
             : UiText.T("SdnRoute_EditMap", V("route-map-id"), V("order")), fields, async values =>
         {
-            var match = Split(values["match"]);
-            var set = Split(values["set"]);
-            var form = values.Where(kv => kv.Key is not ("match" or "set"))
+            var match = LinePicker.Lines(values["match"]);
+            var set = LinePicker.Lines(values["set"]);
+            var form = values.Where(kv => kv.Key is not ("match" or "set") && !kv.Key.StartsWith('_'))
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            form["exit-action"] = PropertyString.Empty.With("key", values["exit-action"]).With("value", values["_target"]).Format();
             if (row is null)
             {
                 await api.SdnRouting.CreateRouteMapEntryAsync(NonEmpty(form), match, set);
@@ -209,17 +231,18 @@ internal static class SdnRouting
             await api.SdnRouting.UpdateRouteMapEntryAsync(V("route-map-id"), V("order"), NonEmpty(form), match,
                 set, delete, DigestGuard.Of(row));
             return string.Empty;
-        }, "SdnRoute_Saved", titleIsKey: false);
+        }, "SdnRoute_Saved", titleIsKey: false, validate: values => values["exit-action"] == "on-match-goto" && values["_target"].Length == 0
+            ? UiText.T("FormDialog_Required", UiText.T("Dc2_RouteTarget"))
+            : null);
     }
+
+    private static FormField PickRule(string target, string labelKey, string[] keys) =>
+        LinePicker.Create(target, labelKey, "Dc2_RoutePickHint", (_, key) => BareKeys.Contains(key) ? $"key={key}" : $"key={key},value=",
+            [("", "FormDialog_Pick"), .. keys.Select(key => (key, key))]);
 
     /// <summary>서버가 쉼표로 이어 준 목록 값을 줄마다 하나로 — 항목 안의 쉼표(key=…,value=…)는 key= 로 나눈다.</summary>
     private static string Lines(string joined)
     {
         return string.Join('\n', joined.Split(", key=").Select((part, i) => i == 0 ? part : "key=" + part));
-    }
-
-    private static List<string> Split(string text)
-    {
-        return text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 }

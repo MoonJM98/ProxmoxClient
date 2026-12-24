@@ -63,9 +63,6 @@ internal static class HardwareInput
         return button;
     }
 
-    /// <summary>PC 폭 — 휴대폰이면 NaN(남은 폭을 채운다).</summary>
-    public static double PcWidth(double width) => PlatformInfo.IsDesktop ? TextScale.Of(width) : double.NaN;
-
     public static HorizontalAlignment PcAlign => PlatformInfo.IsDesktop ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
 
     /// <summary>테마 자원(아이콘 기하·브러시) 찾기 — 없으면 null.</summary>

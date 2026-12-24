@@ -446,8 +446,7 @@ public sealed partial class ProfilesViewModel
             return last.Realm;
         if (SelectedServer?.Profile.OpenIdRealm is { } openId) return openId;
 
-        var at = fullUserName.LastIndexOf('@');
-        return at >= 0 && at < fullUserName.Length - 1 ? fullUserName[(at + 1)..] : null;
+        return UserId.Split(fullUserName).Realm is { Length: > 0 } realm ? realm : null;
     }
 
     /// <summary>로그인 방식과 아이디(토큰 ID)·영역·연결 시각을 기억한다.</summary>
@@ -460,9 +459,8 @@ public sealed partial class ProfilesViewModel
         stored.ApiTokenId = runtime.ApiTokenId;
         await AppServices.Profiles.MarkConnectedAsync(stored);
 
-        var at = runtime.UserName.LastIndexOf('@');
-        var realm = at >= 0 ? runtime.UserName[(at + 1)..] : SelectedRealm?.Realm ?? string.Empty;
-        var lastLogin = new LastLogin(stored.Id, realm);
+        var realm = UserId.Split(runtime.UserName).Realm;
+        var lastLogin = new LastLogin(stored.Id, realm.Length > 0 ? realm : SelectedRealm?.Realm ?? string.Empty);
 
         try
         {

@@ -723,7 +723,7 @@ public static class GuestChecks
         Open();
         FakeConfig(c, 100, "unused0=local-lvm:vm-100-disk-77"); // 다른 곳에서 붙이고 떼어 같은 번호에 다른 디스크가 들었다
         FakeConfig(c, 100, "digest=abd");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => SheetErrors(c).Count > 0 || !AppServices.Dialogs.IsSheetOpen);
         c.Pump(300);
         c.Shot("unlink-outdated");
@@ -738,7 +738,7 @@ public static class GuestChecks
         while (AppServices.Dialogs.HandleBack()) c.Pump(300);
 
         Open();
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => Requests(c).Count > 0 && !AppServices.Dialogs.IsSheetOpen);
         c.Pump(800);
         c.Shot("unlink-done");
@@ -876,14 +876,16 @@ public static class GuestChecks
         Confirm(c);
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
         Type(c, Field(c, "Action_TypeToConfirm"), "db");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Shot("delete-name");
+        c.Check("삭제 창의 단추", "[확인] 대신 붉은 [삭제]", $"{SubmitButton().Content} · 붉음 {SubmitButton().Classes.Contains("destructive")}",
+            SubmitButton().Content as string == L.T("Action_Delete") && SubmitButton().Classes.Contains("destructive"));
         c.Check("이름 확인", "다르면 아무것도 보내지 않음", $"요청 {Requests(c).Count}건 · {SheetError(c)}", Requests(c).Count == 0 && SheetError(c).Contains("db-01"));
 
         // 정지하지 못하면 지우지 않는다
         c.Fake("power_fail=101");
         Type(c, Field(c, "Action_TypeToConfirm"), "db-01");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("timeout") == true), 15000);
         c.Shot("delete-stop-failed");
         c.Check("정지 실패", "까닭을 보이고 삭제는 보내지 않음", string.Join(" → ", Requests(c).Select(Text)),
@@ -892,7 +894,7 @@ public static class GuestChecks
 
         // 창이 남아 있어 그대로 다시 누르면 된다. 경고와 함께 꺼져도 이어서 지운다
         ClearRequests(c);
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => Requests(c).Count == 2, 15000);
         var sent = Requests(c);
         c.Check("끄고 삭제", "정지 → 삭제(고르지 않은 purge·남은 디스크는 0)", string.Join(" → ", sent.Select(Text)),
@@ -910,7 +912,7 @@ public static class GuestChecks
         Act(c, "GuestLife_Delete");
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
         Type(c, Field(c, "Action_TypeToConfirm"), "old");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => c.Nav.NavigationStack.Count == pages, 6000);
         c.Shot("delete-warned");
         c.Check("경고와 함께 지워지면", "그래도 그 게스트의 화면에서 나옴", $"쌓인 화면 {pages} → {c.Nav.NavigationStack.Count}", c.Nav.NavigationStack.Count == pages);
@@ -955,12 +957,13 @@ public static class GuestChecks
         Click(c, "Common_Ok");
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
         Type(c, Field(c, "Action_TypeToConfirm"), "100");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.Shot("restore-overwrite");
+        c.Check("덮어쓰기 창의 단추", "하는 일이 적힘", $"{SubmitButton().Content}", SubmitButton().Content as string == L.T("Guest2_Overwrite"));
         c.Check("덮어쓰기 확인", "이름이 다르면 진행하지 않음", $"요청 {Requests(c).Count}건 · {SheetError(c)}",
             Requests(c).Count == 0 && SheetError(c).Contains("web-01"));
         Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
-        Click(c, "Common_Ok");
+        Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         var all = Requests(c);
         sent = all.Last();

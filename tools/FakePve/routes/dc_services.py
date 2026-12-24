@@ -82,6 +82,11 @@ def fw_groups(m, query, body):
     return [dict(group='web', comment='웹 서버 규칙'), dict(group='monitoring', comment='모니터링 에이전트')]
 
 
+@route('GET', r'/cluster/firewall/groups/([^/]+)')
+def fw_group_rules(m, query, body):
+    return [dict(pos=0, enable=1, type='in', action='ACCEPT', proto='tcp', dport='9100', comment='node_exporter', digest='fwgroup1')]
+
+
 @route('GET', r'/cluster/firewall/aliases')
 def fw_aliases(m, query, body):
     return [

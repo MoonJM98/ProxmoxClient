@@ -83,8 +83,11 @@ public sealed partial class TableTab
             Activate(row);
         }, RoutingStrategies.Tunnel);
         // 두 줄짜리 행이 있으면 DataGrid 가 높이를 잘못 어림해, 화살표로 간 맨 끝 줄이 화면 밖에 남는다
-        grid.AddHandler(KeyDownEvent, (_, _) => Dispatcher.UIThread.Post(() => grid.ScrollIntoView(grid.SelectedItem, null)),
-            RoutingStrategies.Bubble, handledEventsToo: true);
+        grid.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End)
+                Dispatcher.UIThread.Post(() => grid.ScrollIntoView(grid.SelectedItem, null));
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         LetColumnsShrink(grid);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;

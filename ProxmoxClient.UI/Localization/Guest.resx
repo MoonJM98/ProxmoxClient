@@ -25,6 +25,9 @@
   <data name="Guest2_BadVmId" xml:space="preserve">
     <value>게스트 번호는 100 이상의 숫자입니다.</value>
   </data>
+  <data name="Guest2_Overwrite" xml:space="preserve">
+    <value>덮어쓰기</value>
+  </data>
   <data name="Guest2_OverwriteWarning" xml:space="preserve">
     <value>되돌릴 수 없습니다</value>
   </data>
