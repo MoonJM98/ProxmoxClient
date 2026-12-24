@@ -41,13 +41,13 @@
     <value>While you use the console window, text copied on one side can be pasted on the other right away. Needs the VM display clipboard set to VNC and spice-vdagent in the guest.</value>
   </data>
   <data name="Rem_Typing" xml:space="preserve">
-    <value>Typing — {0} of {1} characters</value>
+    <value>Typing — {0} of {1} characters (Esc stops)</value>
   </data>
   <data name="Rem_TypeStopped" xml:space="preserve">
     <value>Stopped after {0} of {1} characters.</value>
   </data>
   <data name="Rem_TypeInstead" xml:space="preserve">
-    <value>The text can be typed key by key instead. You will not be asked again in this console.</value>
+    <value>The text can be typed key by key instead. This notice is not shown again in this console.</value>
   </data>
   <data name="Rem_TypeLong" xml:space="preserve">
     <value>{0} characters — this takes about {1}.</value>
@@ -111,5 +111,17 @@
   </data>
   <data name="Rem_ViewModeTip" xml:space="preserve">
     <value>View mode — fit (all) · fill (no bars) · actual size (1:1). Zoom with Ctrl+wheel; when zoomed in, move the mouse to an edge to move the view.</value>
+  </data>
+  <data name="Rem_PasteFiles" xml:space="preserve">
+    <value>Ctrl+V does not paste pictures and files copied on the PC. Upload them to the guest instead.</value>
+  </data>
+  <data name="Rem_Typing_Mobile" xml:space="preserve">
+    <value>Typing — {0} of {1} characters</value>
+  </data>
+  <data name="Rem_TypeLines" xml:space="preserve">
+    <value>Enter is pressed at each line break ({0}). In a shell, that runs the line right away.</value>
+  </data>
+  <data name="Rem_TypeTabs" xml:space="preserve">
+    <value>Tabs are typed with the Tab key. In a shell, that completes names and can change the text.</value>
   </data>
 </root>

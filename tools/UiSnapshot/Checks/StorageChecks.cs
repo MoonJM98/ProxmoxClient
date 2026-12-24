@@ -10,8 +10,10 @@ using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Datacenter;
+using ProxmoxClient.UI.Views.Files;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.UI.Views.Storage;
 using static UiSnapshot.Checks.Screen;
@@ -1115,7 +1117,25 @@ public static class StorageChecks
     {
         await OpenGuestFilesAsync(c, 100);
         c.WaitFor(() => Listed(c));
-        if (c.Desktop) FileKeys(c);
+        if (c.Desktop)
+        {
+            var panel = Visible<GuestFilesPanel>(c).Single();
+            var other = new Window { Content = new DialogLayer() };
+            other.Show();
+            var answer = Drop(c, panel, await DraggedAsync(c, "a.txt"));
+            c.WaitFor(() => Dialogs.IsDialogOpen);
+            c.Check("다른 창을 쓰다가 파일을 놓기", "놓은 창에서 올릴지 묻고, 원본에는 복사했다고만 알린다", $"놓은 창 {DialogLayer.IsOpenIn(c.Window)} · 다른 창 {DialogLayer.IsOpenIn(other)} · {answer}",
+                DialogLayer.IsOpenIn(c.Window) && answer == DragDropEffects.Copy);
+            Dialogs.TryCancelCurrent();
+            other.Close();
+            Drop(c, panel, await DraggedAsync(c, "사진/"));
+            c.Pump(500);
+            c.Check("폴더만 놓기", "0개를 올릴지 묻지 않고, 폴더는 올릴 수 없다고 알린다", $"묻는 창 {Dialogs.IsDialogOpen} · {Dialogs.ToastText}",
+                !Dialogs.IsDialogOpen && Dialogs.ToastText == L.T("Transfer_NoFolders"));
+            if (Dialogs.IsDialogOpen) Dialogs.TryCancelCurrent();
+            c.Pump(300);
+            FileKeys(c);
+        }
 
         ClickMenuItem(c, Tip(c, "Guest2_FilesMethod"), L.T("Files_Ftp"));
         c.WaitFor(() => Dialogs.Sheet is not null);

@@ -42,7 +42,7 @@ public interface IConsoleSession : IDisposable
     /// <summary>연결 종료. null=정상, 아니면 오류.</summary>
     event Action<Exception?>? Closed;
 
-    /// <summary>게스트 클립보드가 바뀌었다(VNC 확장 클립보드).</summary>
+    /// <summary>게스트 클립보드가 바뀌었다(VNC 확장 클립보드) — 그림처럼 글이 아니면 빈 글.</summary>
     event Action<string>? ClipboardReceived;
 
     /// <summary>콘솔을 연다(QEMU VM).</summary>

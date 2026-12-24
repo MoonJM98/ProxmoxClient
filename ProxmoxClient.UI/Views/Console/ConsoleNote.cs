@@ -15,6 +15,7 @@ internal sealed class ConsoleNote : Border
     private readonly ProgressBar _progress = new() { Margin = new Thickness(0, 8, 0, 0), MinWidth = 0 };
     private readonly WrapPanel _buttons = new() { HorizontalAlignment = HorizontalAlignment.Right };
     private int _shown;
+    private Action? _kept;
 
     public ConsoleNote()
     {
@@ -27,29 +28,39 @@ internal sealed class ConsoleNote : Border
         Child = new StackPanel { Children = { _text, _progress, _buttons } };
     }
 
-    /// <summary>
-    ///     이어서 할 일이 있으면 단추와 함께 알린다. 단추를 누르거나 닫으면 사라지고, <paramref name="seconds" /> 를 주면
-    ///     그 뒤에 저절로 사라진다.
-    /// </summary>
-    public void Show(string text, int? seconds, params (string Label, Func<Task> Run)[] actions)
+    /// <summary>알린다 — 이어서 할 일이 있으면 단추와 함께. 단추를 누르거나 <paramref name="seconds" /> 가 지나면 사라진다.</summary>
+    public void Show(string text, int seconds, params (string Label, Func<Task> Run)[] actions)
     {
-        Open(text);
-        IsHitTestVisible = actions.Length > 0; // 단추가 없으면 뒤의 원격 화면이 눌린다
-        foreach (var (label, run) in actions) AddButton(label, run);
-        if (actions.Length > 0)
-        {
-            _buttons.Children[0].Classes.Add("AccentButton");
-            AddButton(L.T("Common_Close"), () => Task.CompletedTask);
-        }
-
-        if (seconds is not { } delay) return;
+        Open(text, actions);
+        if (actions.Length > 0) AddButton(L.T("Common_Close"), () => Task.CompletedTask);
 
         var shown = _shown;
         // 헤드리스 검사에서도 돌도록 타이머 대신 Task.Delay + Post
-        _ = Task.Delay(delay * 1000).ContinueWith(_ => Dispatcher.UIThread.Post(() =>
+        _ = Task.Delay(seconds * 1000).ContinueWith(_ => Dispatcher.UIThread.Post(() =>
         {
             if (shown == _shown) Close();
         }), TaskScheduler.Default);
+    }
+
+    /// <summary>[닫기]나 <see cref="Release" /> 까지 남는 알림 — 다른 알림이나 진행이 덮어도 그 뒤에 다시 보인다.</summary>
+    public void Keep(string text, params (string Label, Func<Task> Run)[] actions)
+    {
+        _kept = () =>
+        {
+            Open(text, actions);
+            AddButton(L.T("Common_Close"), () =>
+            {
+                Release();
+                return Task.CompletedTask;
+            });
+        };
+        _kept();
+    }
+
+    public void Release()
+    {
+        _kept = null;
+        Close();
     }
 
     /// <summary>진행을 보인다 — 끝나면 <see cref="Close" />.</summary>
@@ -66,6 +77,8 @@ internal sealed class ConsoleNote : Border
         });
     }
 
+    public bool ShowsProgress => IsVisible && _progress.IsVisible;
+
     public void Report(string text, double percent)
     {
         _text.Text = text;
@@ -76,14 +89,18 @@ internal sealed class ConsoleNote : Border
     {
         _shown++;
         IsVisible = false;
+        _kept?.Invoke();
     }
 
-    private void Open(string text)
+    private void Open(string text, params (string Label, Func<Task> Run)[] actions)
     {
         _shown++;
         _text.Text = text;
         _progress.IsVisible = false;
         _buttons.Children.Clear();
+        foreach (var (label, run) in actions) AddButton(label, run);
+        if (actions.Length > 0) _buttons.Children[0].Classes.Add("AccentButton");
+        IsHitTestVisible = actions.Length > 0; // 단추가 없으면 뒤의 원격 화면이 눌린다
         IsVisible = true;
     }
 

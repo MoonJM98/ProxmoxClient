@@ -43,7 +43,7 @@ internal sealed class DropHint : Border
         DragDrop.AddDragLeaveHandler(screen, (_, _) => Show(null));
         DragDrop.AddDropHandler(screen, async (_, e) =>
         {
-            e.Handled = true;
+            Accept(screen, e);
             Show(null);
             if (place() is null) return;
 
@@ -58,5 +58,16 @@ internal sealed class DropHint : Border
     {
         _text.Text = text;
         IsVisible = text is not null;
+    }
+
+    /// <summary>
+    ///     놓은 것을 받는다 — 원본에는 '복사'라고 답하고(그대로 두면 '이동'도 답해, 원본을 지우는 프로그램이 있다: Windows)
+    ///     이어서 묻는 창은 놓은 창에 뜨게 한다.
+    /// </summary>
+    public static void Accept(Control target, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.DragEffects = DragDropEffects.Copy;
+        if (TopLevel.GetTopLevel(target) is Window window) DialogLayer.BringToFront(window);
     }
 }

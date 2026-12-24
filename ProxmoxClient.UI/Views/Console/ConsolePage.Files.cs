@@ -38,14 +38,19 @@ public sealed partial class ConsolePage
             ? paths.Take(MaxListedPaths).Append(L.T("Transfer_More", paths.Count - MaxListedPaths))
             : paths;
         var text = string.Join(' ', paths.Select(GuestPaths.Quote));
-        _note.Show($"{L.T("Rem_Uploaded")}\n{string.Join('\n', listed)}", null,
-            (L.T("GuestFiles_CopyPath"), () => CopyPathAsync(text)), (L.T("Rem_TypePath"), () => TypeAsync(text)));
+        _note.Keep($"{L.T("Rem_Uploaded")}\n{string.Join('\n', listed)}",
+            (L.T("GuestFiles_CopyPath"), () => CopyPathAsync(text)), (L.T("Rem_TypePath"), TypePathAsync));
+
+        async Task TypePathAsync()
+        {
+            if (await TypeAsync(text)) _note.Release();
+        }
     }
 
     /// <summary>경로를 이 기기의 클립보드에, 게스트와 이어져 있으면 게스트에도 — 게스트에서 바로 붙여넣게.</summary>
     private async Task CopyPathAsync(string path)
     {
         if (_vm is { IsConnected: true } vm && await vm.Clipboard == ClipboardLink.Linked) await SendToGuestAsync(path);
-        await ClipboardHelper.SetTextAsync(path);
+        await CopyHereAsync(path);
     }
 }

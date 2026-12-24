@@ -23,13 +23,15 @@ public partial class GuestFilesPanel
     {
         if (e.DataTransfer.TryGetFiles() is not { } items) return;
 
-        e.Handled = true;
+        DropHint.Accept(this, e);
         if (_files is null)
         {
             _status.Show(Loc.T("GuestFiles_NotReady"), StatusLevel.Warning);
             return;
         }
 
-        await UploadItemsAsync(items.OfType<IStorageFile>().ToList());
+        var files = items.OfType<IStorageFile>().ToList();
+        if (files.Count < items.Length) AppServices.Dialogs.Toast(Loc.T("Transfer_NoFolders"));
+        if (files.Count > 0) await UploadItemsAsync(files);
     }
 }

@@ -2861,6 +2861,8 @@ async Task ConsoleUsabilityCheck()
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "aB\r\n");
         Events();
         ClickClipboard("Console_TypeClipboard");
+        Pump(300);
+        AppServices.Dialogs.Current?.ConfirmCommand.Execute(null); // 줄바꿈이 있어 묻는다
         soft = Events();
         Check("키 입력으로 넣기", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
             SoftCodes(soft) == "↓0x1e ↑0x1e ↓0x2a ↓0x30 ↑0x30 ↑0x2a ↓0x1c ↑0x1c");

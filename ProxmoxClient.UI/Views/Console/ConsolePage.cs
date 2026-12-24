@@ -52,7 +52,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
         // 소프트 키보드 입력 받기 — 보이지 않는 입력 칸(포커스를 주면 모바일 키보드가 올라온다)
         _input = new TextBox
         {
-            Width = 1, Height = 1, Opacity = 0.01, AcceptsReturn = false, HorizontalAlignment = HorizontalAlignment.Left,
+            Width = 1, Height = 1, Opacity = 0.01, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Bottom, Text = string.Empty
         };
         Controls.SoftKeyboard.Configure(_input); // Enter 로 키보드가 닫히지 않게
@@ -96,6 +96,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
             if (TopLevel.GetTopLevel(e.RootVisual)?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         };
         _surface.KeySink = SendKey;
+        _surface.KeyPressing = MatchLocks;
         _bellFlash = new Border
         {
             BorderBrush = new SolidColorBrush(Color.Parse("#D0FFD24A")), BorderThickness = new Thickness(6),
@@ -262,7 +263,7 @@ public sealed partial class ConsolePage : ContentPage, Services.IOwnsTouchDrag
     {
         bool Current() => _vm?.Vnc == session;
 
-        _guestClipboard = _synced = null;
+        _guestClipboard = _missed = _seen = _sent = null;
         Interlocked.Exchange(ref _resizePending, 0);
         // 새 연결에는 아무 키도, 마우스 단추도 눌려 있지 않다
         ReleaseModifiers();

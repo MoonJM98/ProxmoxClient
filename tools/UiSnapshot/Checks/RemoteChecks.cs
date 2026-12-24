@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Input.Raw;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Vnc;
@@ -213,27 +212,21 @@ public static partial class RemoteChecks
 
     private static void Pick(string itemKey, string? shot = null) => Pick("Con_Clipboard", itemKey, shot);
 
-    /// <summary>끌어다 놓기 — 놓기 직전 화면을 저장한다.</summary>
-    private static void Drop(IDataTransfer data, string? shot = null)
+    /// <summary>끌어다 놓기 — 놓기 직전 화면을 저장한다. 돌려주는 것은 원본이 받는 답.</summary>
+    private static DragDropEffects Drop(IDataTransfer data, string? shot = null) => Screen.Drop(_c, Surface, data, () =>
     {
-        var at = Surface.TranslatePoint(new Point(200, 160), _window)!.Value;
-        _window.DragDrop(at, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
-        _window.DragDrop(at, RawDragEventType.DragOver, data, DragDropEffects.Copy);
-        _c.Pump(200);
         if (shot is not null) Shot(shot);
-        _window.DragDrop(at, RawDragEventType.Drop, data, DragDropEffects.Copy);
-        _c.Pump(300);
-    }
+    });
 
-    private static async Task<DataTransfer> FileAsync(string name, string content)
+    /// <summary>게스트에서 Ctrl+V — 보낸 키.</summary>
+    private static string PressPaste()
     {
-        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_out, "drop")).FullName, name);
-        File.WriteAllText(path, content);
-        var file = _c.Window.StorageProvider.TryGetFileFromPathAsync(new Uri(path));
-        await _c.Wait(file);
-        var data = new DataTransfer();
-        data.Add(DataTransferItem.CreateFile(file.Result!));
-        return data;
+        ServerLog("RFB");
+        _window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+        _window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
+        _window.KeyRelease(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
+        _window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+        return Keys();
     }
 
     private static DataTransfer TextData(string text)
@@ -247,11 +240,11 @@ public static partial class RemoteChecks
         .GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(window)!;
 
     /// <summary>창을 오간다 — 헤드리스 창은 다른 창이 앞으로 와도 저절로 물러나지 않는다.</summary>
-    private static void Switch(Window from, Window to)
+    private static void Switch(Window from, Window to, int wait = 600)
     {
         var impl = Impl(from);
         ((Action?)impl.GetType().GetProperty("Deactivated")!.GetValue(impl))?.Invoke();
         to.Activate();
-        _c.Pump(600);
+        _c.Pump(wait);
     }
 }

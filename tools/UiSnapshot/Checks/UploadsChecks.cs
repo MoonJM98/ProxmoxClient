@@ -192,6 +192,7 @@ public static class UploadsChecks
         var copied = await Clipboard.TryGetTextAsync() ?? string.Empty;
         _c.Check("끊긴 뒤 올리기", "올린 곳을 보이고 경로를 복사할 수 있다", $"{told.ReplaceLineEndings(" ")} · 복사 '{copied}'",
             copied.StartsWith("/tmp/paste-") && told.Contains(copied) && Describe(copied) == "240x120");
+        if (File.Exists(copied)) File.Delete(copied);
 
         await Clipboard.SetTextAsync("글");
         Dialogs.Toast("-");
@@ -251,13 +252,13 @@ public static class UploadsChecks
         const string share = @"\\127.0.0.1\share";
         const string local = @"C:\Users\Public\Downloads";
         var guest = Guest(_c, 100);
-        var smb = GuestFileTransport.Smb;
-        await _c.Wait(new ConsoleSettingsStore().UpdateAsync(s => s with
+        Task UseShareAsync(string user) => _c.Wait(new ConsoleSettingsStore().UpdateAsync(s => s with
         {
             GuestFileConnections = new Dictionary<string, GuestFileConnection>(s.GuestFileConnections)
             {
-                [GuestFileConnection.GuestKey(_c.Session.Api.Profile.Id, guest.Kind.ToString(), guest.VmId)] = new GuestFileConnection()
-                    .WithTransport(smb).WithRemote(smb, new RemoteFileSettings { Host = "127.0.0.1", Share = "share" })
+                [GuestFileConnection.GuestKey(_c.Session.Api.Profile.Id, guest.Kind.ToString(), guest.VmId)] =
+                    new GuestFileConnection().WithTransport(GuestFileTransport.Smb).WithRemote(GuestFileTransport.Smb,
+                        new RemoteFileSettings { Host = "127.0.0.1", Share = "share", UserName = user })
             }
         }));
         var pc = Path.Combine(Path.GetTempPath(), $"fakepve-pc-{_c.Port}");
@@ -270,6 +271,26 @@ public static class UploadsChecks
         {
             await OpenAsync(ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), "100", guest);
             await Clipboard.SetBitmapAsync(Picture());
+
+            // 비밀번호부터 물어야 하는 곳
+            await UseShareAsync("admin");
+            Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
+            Until(() => Dialogs.Sheet is not null);
+            _c.Pump(300);
+            var password = Field(_c, "Remote_Password");
+            var at = password.TranslatePoint(new Point(20, 10), _c.Window)!.Value;
+            _c.Window.MouseDown(at, MouseButton.Left);
+            _c.Window.MouseUp(at, MouseButton.Left);
+            _c.Window.KeyTextInput("secret");
+            _c.Shot("uploads-password");
+            var typed = password.Text;
+            Key(Avalonia.Input.Key.Escape, RawInputModifiers.None);
+            Until(() => Dialogs.Sheet is null && !Dialogs.IsBusyVisible);
+            _c.Pump(500);
+            _c.Check("비밀번호를 묻는 곳", "연결 중 표시 위에서 받고, 취소하면 그만둔다", $"'{typed}' · 창 {Dialogs.Sheet is not null} · 터미널로 {_page.Terminal.IsInputFocused}",
+                typed == "secret" && Dialogs.Sheet is null && _page.Terminal.IsInputFocused);
+
+            await UseShareAsync("");
             Key(Avalonia.Input.Key.V, RawInputModifiers.Control);
             Until(() => Dialogs.Sheet is not null);
             _c.Pump(300);

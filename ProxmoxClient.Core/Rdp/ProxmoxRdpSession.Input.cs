@@ -128,7 +128,7 @@ public sealed partial class ProxmoxRdpSession
         await SendKeyAsync(ScanControlL, false).ConfigureAwait(false);
     }
 
-    /// <summary>RDP 클립보드는 아직 연결하지 않는다.</summary>
+    /// <summary>할 일이 없다 — RDP 는 백엔드가 PC 클립보드를 직접 나눠 쓴다(ProxmoxRdpSession.Clipboard.cs).</summary>
     public Task SendClipboardAsync(string text)
     {
         return Task.CompletedTask;

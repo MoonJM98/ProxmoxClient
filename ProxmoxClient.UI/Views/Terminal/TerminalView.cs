@@ -54,7 +54,7 @@ public sealed partial class TerminalView : Grid
         _input = new TextBox
         {
             Width = 2, Height = 2, Opacity = 0.01, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
-            BorderThickness = new Thickness(0), AcceptsReturn = false, AcceptsTab = true,
+            BorderThickness = new Thickness(0), AcceptsTab = true,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             Text = string.Empty, ContextFlyout = null
         };

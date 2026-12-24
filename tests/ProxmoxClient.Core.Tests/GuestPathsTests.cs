@@ -24,6 +24,7 @@ public sealed class GuestPathsTests
     [InlineData("B.png", "B.png")]
     [InlineData("README", "README-2")]
     [InlineData("a/b\n.txt", "a_b_.txt")]
+    [InlineData("\u1100\u1161.txt", "가.txt")] // 맥의 파일 이름은 자모로 풀려 있다
     public void FreeName(string name, string expected)
     {
         var taken = new HashSet<string> { "b.png", "b-2.png", "README" };
@@ -50,6 +51,12 @@ public sealed class GuestPathsTests
     public void Native(string path, string expected)
     {
         Assert.Equal(expected, GuestPaths.Native(path));
+    }
+
+    [Fact]
+    public void FreeNameWithBrokenLetter()
+    {
+        Assert.Equal("\ufffd.txt", GuestPaths.FreeName("\ud800.txt", new HashSet<string>()));
     }
 
     [Fact]

@@ -299,6 +299,7 @@ public static partial class RemoteChecks
         Swipe(Center(), new Vector(0, _window.Height));
         await Clipboard.SetTextAsync(string.Concat(Enumerable.Repeat(Script, 3)));
         Pick("Console_TypeClipboard");
+        Answer("Console_TypeClipboard");
         Click(bubble); // 메뉴를 닫는다
         Shot("remote-typing-bubble");
         Click(ButtonIn(Note!, L.T("Con_StopRetry")));
@@ -372,5 +373,13 @@ public static partial class RemoteChecks
         var guest = Ask();
         _c.Check("그림을 붙여넣기", "올리고 경로를 알린다. [경로 복사]는 이어진 게스트의 클립보드에도", $"{note} · 기기 {DeviceText()} · 게스트 {guest.Got}",
             note.Contains("/tmp/paste-") && DeviceText().StartsWith("/tmp/paste-") && guest.Got == DeviceText());
+
+        CopyInGuest("올린 뒤에 복사한 글");
+        var covered = NoteText;
+        ClickNote("Rem_CopyHere");
+        var back = NoteText;
+        ClickNote("Common_Close");
+        _c.Check("올린 경로 위에 뜬 다른 알림", "닫히면 경로가 다시 보이고, [닫기]를 눌러야 사라진다", $"{covered} → {back} → {NoteText}",
+            covered.Contains(L.T("Rem_GuestCopied")) && back == note && Note is null);
     }
 }

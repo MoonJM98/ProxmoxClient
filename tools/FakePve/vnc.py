@@ -63,6 +63,8 @@ US_KEYS = {xt: pair for row, first in ((['`~'], 0x29), ('1! 2@ 3# 4$ 5% 6^ 7& 8*
                                        ('zZ xX cC vV bB nN mM ,< .> /?'.split(), 0x2C))
            for xt, pair in enumerate(row, first)}
 US_KEYS.update({0x39: '  ', 0x1C: '\n\n', 0x0F: '\t\t', 0xF2: '[한/영]'})
+KEYPAD = dict(zip(range(0x47, 0x54), '[Home]7 [Up]8 [PgUp]9 -- [Left]4 [Begin]5 [Right]6 ++ [End]1 [Down]2 [PgDn]3 [Ins]0 [Del].'.split()))
+NUM_LOCK, CAPS_LOCK = 2, 4  # LED 비트
 
 
 class Guest:
@@ -76,6 +78,7 @@ class Guest:
         self.got = []     # 기기가 보낸 글
         self.typed, self.dropped, self.held = '', 0, []
         self.queue, self.last = 0.0, 0.0
+        self.leds, self.screens = None, []  # 잠금 키의 상태(None 이면 알리지 않는다)와 그것을 알 만한 기기들
 
     def linked(self, node):
         """지금 켜진 VM 의 디스플레이가 clipboard=vnc 여야 vdagent 가 붙는다(바꾼 설정은 껐다 켜야 적용된다)."""
@@ -92,10 +95,16 @@ class Guest:
         log('cut %r' % data)
 
     def copy(self, text):
-        """게스트에서 복사했다 — 붙어 있는 기기에 알린다."""
+        """게스트에서 복사했다(글이 아니면 None) — 붙어 있는 기기에 알린다."""
         self.clip = text
         for ws in list(self.sessions):
-            ws.send(clipboard_message(NOTIFY | TEXT))
+            ws.send(clipboard_message(NOTIFY | (0 if text is None else TEXT)))
+
+    def light(self, leds):
+        """게스트가 잠금 키의 LED 를 바꿨다 — QEMU 처럼 붙어 있는 기기에 알린다."""
+        self.leds = leds
+        for ws in list(self.screens):
+            ws.send(led_state(leds))
 
     def key(self, down, xt):
         now = time.monotonic()
@@ -112,9 +121,14 @@ class Guest:
         shift = 0x2A in self.held or 0x36 in self.held
         shortcut = 0x1D in self.held or 0x38 in self.held  # Ctrl·Alt 와 함께 누른 것은 글자가 아니다
         self.held.append(xt)
+        leds = self.leds or 0
+        if self.leds is not None and xt in (0x3A, 0x45):
+            self.light(leds ^ (CAPS_LOCK if xt == 0x3A else NUM_LOCK))
+        elif self.leds is not None and xt in KEYPAD:
+            self.typed += KEYPAD[xt][-1] if leds & NUM_LOCK else KEYPAD[xt][:-1]
         pair = US_KEYS.get(xt)
         if pair and not shortcut:
-            self.typed += pair if len(pair) > 2 else pair[shift]
+            self.typed += pair if len(pair) > 2 else pair[shift != (pair[0].isalpha() and bool(leds & CAPS_LOCK))]
 
 
 GUESTS = {}
@@ -126,6 +140,10 @@ def guest(vmid):
 
 def clipboard_message(flags, payload=b''):
     return struct.pack('>B3xiI', 3, -(4 + len(payload)), flags) + payload
+
+
+def led_state(leds):
+    return struct.pack('>BBHHHHHiB', 0, 0, 1, 0, 0, 1, 1, -261, leds)
 
 
 class WebSocket:
@@ -235,6 +253,10 @@ def serve(handler):
                 if -258 in encs:  # QEMU 확장 키 이벤트를 안다고 알린다(의사 영역 -258)
                     ws.send(struct.pack('>BBH', 0, 0, 1) + struct.pack('>HHHHi', 0, 0, 0, 0, -258))
                     log('qemu-ext-key on')
+                if -261 in encs:  # 잠금 키의 LED
+                    vm.screens.append(ws)
+                    if vm.leds is not None:
+                        ws.send(led_state(vm.leds))
                 if EXT_CLIPBOARD in encs:  # QEMU 는 게스트에 이어져 있지 않아도 클립보드를 안다고 알린다
                     ws.send(clipboard_message(CAPS | REQUEST | PEEK | NOTIFY | PROVIDE | TEXT, struct.pack('>I', 1 << 20)))
                     if linked:
@@ -277,7 +299,8 @@ def serve(handler):
                 break
     except (EOFError, ConnectionError, OSError):
         pass
-    if ws in vm.sessions:
-        vm.sessions.remove(ws)
+    for joined in (vm.sessions, vm.screens):
+        if ws in joined:
+            joined.remove(ws)
     vm.held = []  # QEMU 는 기기가 떠나면 눌린 키를 모두 뗀다
     log('closed')

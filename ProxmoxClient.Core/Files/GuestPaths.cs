@@ -65,9 +65,13 @@ public static class GuestPaths
         return posix ? "'" + path.Replace("'", "'\\''") + "'" : $"\"{path}\"";
     }
 
-    /// <summary>폴더에 없는 이름 — 있으면 확장자 앞에 -2, -3 … 을 붙인다. 제어 문자는 뺀다.</summary>
+    /// <summary>
+    ///     폴더에 없는 이름 — 있으면 확장자 앞에 -2, -3 … 을 붙인다. 제어 문자는 빼고, 자모로 풀린 한글(맥의 파일 이름)은
+    ///     합친다 — Linux 는 이름을 바이트로 견주므로 키로 친 경로와 달라진다.
+    /// </summary>
     public static string FreeName(string name, IReadOnlySet<string> taken)
     {
+        name = string.Concat(name.EnumerateRunes()).Normalize(); // 짝이 깨진 글자는 먼저 바꿔 둔다 — 있으면 Normalize 가 실패한다
         name = string.Concat(name.Select(c => char.IsControl(c) || c is '/' or '\\' ? '_' : c));
         var extension = Path.GetExtension(name);
         var stem = name[..^extension.Length];

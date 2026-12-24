@@ -1,5 +1,6 @@
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using ProxmoxClient.Core.Rdp;
 using ProxmoxClient.Core.Vnc;
@@ -22,7 +23,7 @@ public sealed partial class ConsolePage
     /// <summary>게스트에 달라고 한 글을 기다리는 시간.</summary>
     private const int ClipboardWaitMs = 700;
 
-    /// <summary>마지막으로 받은 게스트 클립보드.</summary>
+    /// <summary>게스트에서 복사한 글 — 그 뒤에 이 기기가 글을 보냈거나 게스트가 그림을 복사했으면 비어 있다.</summary>
     private string? _guestClipboard;
 
     private TaskCompletionSource<string>? _clipboardWait;
@@ -54,7 +55,7 @@ public sealed partial class ConsolePage
         else AppServices.Dialogs.Toast(L.T("Console_ClipboardEmpty"));
     }
 
-    /// <summary>클립보드 대신 키 입력으로 넣기로 했다 — 이 콘솔에서는 다시 묻지 않는다.</summary>
+    /// <summary>클립보드 대신 키 입력으로 넣기로 했다 — 이 콘솔에서는 까닭을 다시 알리지 않는다.</summary>
     private bool _typesInstead;
 
     /// <summary>글을 게스트 클립보드로 — 이어져 있지 않으면 까닭을 알리고 키 입력으로 넣을지 묻는다.</summary>
@@ -64,7 +65,7 @@ public sealed partial class ConsolePage
 
         if (await ClipboardProblemAsync() is { } problem)
         {
-            _typesInstead = await TypeAsync(text, _typesInstead ? null : problem) || _typesInstead;
+            await TypeAsync(text, _typesInstead ? null : problem);
             return;
         }
 
@@ -80,6 +81,7 @@ public sealed partial class ConsolePage
             return;
         }
 
+        if (await SyncsClipboardAsync()) await NewTextAsync(); // PC 에 있던 글이 창을 누를 때 이 글을 덮지 않게
         await SendToGuestAsync(text);
         var linked = await vm.Clipboard == ClipboardLink.Linked;
         var message = L.T(linked ? "Console_PastedToGuest" : "Rem_SentUnknown");
@@ -92,7 +94,8 @@ public sealed partial class ConsolePage
 
     private async Task SendToGuestAsync(string text)
     {
-        _synced = Lines(text);
+        _sent = Lines(text);
+        _guestClipboard = _missed = null;
         await _vm!.SendClipboardAsync(text);
     }
 
@@ -132,10 +135,10 @@ public sealed partial class ConsolePage
         else await CopyHereAsync(text);
     }
 
-    /// <summary>게스트에서 온 글을 이 기기의 클립보드로.</summary>
+    /// <summary>글을 이 기기의 클립보드로 — 게스트로 되돌려 보내지 않는다.</summary>
     private Task CopyHereAsync(string text)
     {
-        _synced = Lines(text);
+        _seen = Lines(text);
         return ClipboardHelper.SetTextAsync(text.ReplaceLineEndings());
     }
 
@@ -146,24 +149,32 @@ public sealed partial class ConsolePage
     private async Task OnGuestClipboardAsync(string text)
     {
         _guestClipboard = text;
+        _missed = null;
         if (_clipboardWait is { } wait)
         {
             wait.TrySetResult(text);
             return;
         }
 
-        if (text.Length == 0 || Lines(text) == _synced) return;
+        if (text.Length == 0 || Lines(text) == _sent) return;
 
+        _sent = null;
         if (!PlatformInfo.IsTouch) await SyncFromGuestAsync(text);
         else if (!IsTyping) _note.Show(L.T("Rem_GuestCopied"), NoteSeconds, (L.T("Rem_CopyHere"), () => CopyHereAsync(text)));
     }
 
     // ------------------------------------------------------------- PC 창의 자동 맞춤
 
-    /// <summary>마지막으로 양쪽을 맞춘 글 — 같은 글을 되돌려 보내지 않는다.</summary>
-    private string? _synced;
+    /// <summary>마지막으로 본 PC 클립보드의 글 — 이것과 달라야 새로 복사한 것이다.</summary>
+    private string? _seen;
 
-    /// <summary>창을 떠난 때 — 그때 달라고 한 글은 이미 다른 창을 보고 있어도 받는다.</summary>
+    /// <summary>게스트에 보낸 글 — 게스트의 클립보드 관리 프로그램이 되돌려 보내기도 한다.</summary>
+    private string? _sent;
+
+    /// <summary>이 창을 보지 않는 동안 게스트에서 복사한 글 — 다음에 창을 떠날 때 PC 로 옮긴다.</summary>
+    private string? _missed;
+
+    /// <summary>창을 떠난 때 — 떠나기 직전에 복사한 글은 조금 늦게 온다.</summary>
     private long _leftAt = -ClipboardWaitMs;
 
     private bool IsActiveWindow => TopLevel.GetTopLevel(this) is Window { IsActive: true };
@@ -184,34 +195,50 @@ public sealed partial class ConsolePage
             await LoadSettingsAsync(); // 다른 창에서 자동 맞춤을 껐을 수 있다
             await SyncToGuestAsync();
         }
-        else if (await SyncsClipboardAsync())
+        else
         {
             _leftAt = Environment.TickCount64;
-            await _vm!.Vnc.RequestClipboardAsync(); // 답은 OnGuestClipboardAsync 로 온다
+            if (_missed is { } text) await SyncFromGuestAsync(text);
         }
     }
 
-    private async Task SyncToGuestAsync()
+    internal async Task SyncToGuestAsync()
     {
-        if (!await SyncsClipboardAsync() || !IsActiveWindow || DeviceClipboard is not { } clipboard) return;
+        if (await SyncsClipboardAsync() && IsActiveWindow && await NewTextAsync() is { } text &&
+            Encoding.UTF8.GetByteCount(text) <= MaxClipboardBytes)
+            await SendToGuestAsync(text);
+    }
 
+    /// <summary>지난번에 본 뒤로 PC 에서 새로 복사한 글 — 없으면 null.</summary>
+    private async Task<string?> NewTextAsync()
+    {
         try
         {
-            if (await clipboard.TryGetTextAsync() is { Length: > 0 } text && Lines(text) != _synced &&
-                Encoding.UTF8.GetByteCount(text) <= MaxClipboardBytes)
-                await SendToGuestAsync(text);
+            if (DeviceClipboard is not { } clipboard || await clipboard.TryGetTextAsync() is not { Length: > 0 } text ||
+                Lines(text) == _seen)
+                return null;
+
+            _seen = Lines(text);
+            return text;
         }
         catch (Exception ex) when (ClipboardHelper.IsBusy(ex))
         {
             Presentation.PresentationLog.Warn($"[콘솔] 클립보드를 읽지 못함: {ex.Message}");
+            return null;
         }
     }
 
     /// <summary>보고 있는 창이나 막 떠난 창의 것만 — 콘솔 창 여럿이 PC 클립보드를 서로 덮지 않게.</summary>
     private async Task SyncFromGuestAsync(string text)
     {
-        if (!IsActiveWindow && Environment.TickCount64 - _leftAt > ClipboardWaitMs || !await SyncsClipboardAsync()) return;
-        if (DeviceClipboard is not { } clipboard) return;
+        if (!IsActiveWindow && Environment.TickCount64 - _leftAt > ClipboardWaitMs)
+        {
+            _missed = text;
+            return;
+        }
+
+        _missed = null;
+        if (!await SyncsClipboardAsync() || DeviceClipboard is not { } clipboard) return;
 
         try
         {
@@ -220,19 +247,32 @@ public sealed partial class ConsolePage
         catch (Exception ex) when (ClipboardHelper.IsBusy(ex))
         {
             Presentation.PresentationLog.Warn($"[콘솔] 클립보드에 넣지 못함: {ex.Message}");
+            _missed = text; // 창을 떠날 때 다시
             return;
         }
 
-        _synced = Lines(text);
+        _seen = Lines(text);
         HintOnce("Console_ClipFromGuest");
+        if (!IsActiveWindow) ConsoleWindows.All.FirstOrDefault(w => w.IsActive)?.SyncClipboard(); // 그사이 옮겨 간 콘솔의 게스트에도
     }
 
     /// <summary>
-    ///     게스트에서 Ctrl+V 를 눌렀는데 PC 클립보드와 이어져 있지 않다 — 키는 그대로 게스트로 가고, 처음 한 번만 다른 길을 알린다.
+    ///     게스트에서 Ctrl+V 를 눌렀는데 PC 에서 복사한 것은 붙지 않는다(그림·파일이거나 이어져 있지 않다) — 키는 그대로 게스트로
+    ///     가고, 처음 한 번만 다른 길을 알린다.
     /// </summary>
     private async Task HintPasteAsync()
     {
-        if (_vm is { IsConnected: true } && await ClipboardProblemAsync() is not null)
+        if (_vm is not { IsConnected: true } vm || DeviceClipboard is not { } clipboard) return;
+
+        var linked = await ClipboardProblemAsync() is null;
+        if (linked && vm.Protocol == ConsoleProtocol.Rdp) return; // 그림도 저절로 나눠 쓴다
+
+        IReadOnlyList<DataFormat> copied = [];
+        if (!await ClipboardHelper.UseAsync(async () => copied = await clipboard.GetDataFormatsAsync())) return;
+
+        if (copied.Contains(DataFormat.File) || !copied.Contains(DataFormat.Text) && copied.Contains(DataFormat.Bitmap))
+            HintOnce("Rem_PasteFiles", (L.T("Rem_UploadCopied"), UploadCopiedAsync));
+        else if (!linked)
             HintOnce("Rem_PasteNotLinked", (L.T("Console_TypeClipboard"), TypeClipboardAsync));
     }
 }

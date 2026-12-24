@@ -80,12 +80,18 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
         });
         session.LedState += leds => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (session == Vnc) GuestCapsLock = leds.CapsLock;
+            if (session == Vnc) (GuestLeds, AwaitsLeds) = (leds, false);
         });
     }
 
-    /// <summary>게스트 CapsLock 이 켜져 있다(VNC — 서버가 LED 상태를 알릴 때) — 화면 키보드 글자의 Shift 를 맞춘다.</summary>
-    public bool GuestCapsLock { get; private set; }
+    /// <summary>게스트의 CapsLock·NumLock — 서버가 알려 준 것(VNC). 모르면 null.</summary>
+    public KeyboardLeds? GuestLeds { get; private set; }
+
+    /// <summary>잠금 키를 눌렀고, 어떻게 됐는지 게스트가 아직 알리지 않았다.</summary>
+    public bool AwaitsLeds { get; set; }
+
+    /// <summary>게스트 CapsLock 이 켜져 있다 — 글로 넣는 글자의 Shift 를 맞춘다.</summary>
+    public bool GuestCapsLock => GuestLeds is { CapsLock: true };
 
     /// <summary>다시 연결로 세션이 바뀌었다(UI 스레드) — 화면이 새 세션의 이벤트를 받도록 다시 잇는다.</summary>
     public event Action<IConsoleSession>? SessionChanged;
@@ -108,7 +114,7 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
     /// </summary>
     private void RenewSession()
     {
-        GuestCapsLock = false;
+        GuestLeds = null;
         var old = Vnc;
         Vnc = _createSession();
         HookSession(Vnc);

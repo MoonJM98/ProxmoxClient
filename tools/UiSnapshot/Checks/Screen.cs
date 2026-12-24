@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
@@ -218,6 +219,51 @@ public static class Screen
 
     public static CheckBox CheckBoxOf(CheckContext c, string labelKey) =>
         Visible<CheckBox>(c).First(b => b.Content as string == L.T(labelKey));
+
+    /// <summary>이 기기의 파일을 끌어온 것 — 이름이 / 로 끝나면 폴더.</summary>
+    public static async Task<DataTransfer> DraggedAsync(CheckContext c, params string[] names)
+    {
+        var storage = c.Window.StorageProvider;
+        var data = new DataTransfer();
+        foreach (var name in names)
+        {
+            var path = Path.Combine(AppServices.ProfilesDirectory!, "drag", name); // 검사가 끝나면 함께 지우는 폴더
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (name.EndsWith('/'))
+            {
+                var folder = storage.TryGetFolderFromPathAsync(new Uri(path));
+                await c.Wait(folder);
+                data.Add(DataTransferItem.CreateFile(folder.Result!));
+                continue;
+            }
+
+            File.WriteAllText(path, "내용");
+            var file = storage.TryGetFileFromPathAsync(new Uri(path));
+            await c.Wait(file);
+            data.Add(DataTransferItem.CreateFile(file.Result!));
+        }
+
+        return data;
+    }
+
+    /// <summary>옮기기도 허락하는 원본(탐색기)에서 끌어다 놓는다. 돌려주는 것은 원본이 받는 답 — '이동'이면 지우는 원본이 있다.</summary>
+    public static DragDropEffects Drop(CheckContext c, Control target, IDataTransfer data, Action? over = null)
+    {
+        const DragDropEffects allowed = DragDropEffects.Copy | DragDropEffects.Move;
+        var window = TopLevel.GetTopLevel(target)!;
+        var at = target.TranslatePoint(new Point(200, 160), window)!.Value;
+        window.DragDrop(at, RawDragEventType.DragEnter, data, allowed);
+        window.DragDrop(at, RawDragEventType.DragOver, data, allowed);
+        c.Pump(200);
+        over?.Invoke();
+        var answer = allowed;
+        void Read(object? sender, DragEventArgs e) => answer = e.DragEffects;
+        window.AddHandler(DragDrop.DropEvent, Read, RoutingStrategies.Bubble, handledEventsToo: true);
+        window.DragDrop(at, RawDragEventType.Drop, data, allowed);
+        window.RemoveHandler(DragDrop.DropEvent, Read);
+        c.Pump(300);
+        return answer;
+    }
 
     /// <summary>입력 폼 아래의 오류 문구.</summary>
     public static string SheetError(CheckContext c) => SheetErrors(c).FirstOrDefault() ?? string.Empty;

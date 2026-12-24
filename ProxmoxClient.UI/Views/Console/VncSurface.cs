@@ -482,6 +482,9 @@ public sealed class VncSurface : Control, IRemotePointer
     ///     포커스를 잃으면 모두 뗀다(게스트에 키가 눌린 채 남지 않게).
     ///     소프트 키보드(IME)는 물리 키 정보가 없어 글자(TextInput)로 보낸다.
     /// </summary>
+    /// <summary>물리 키를 새로 누른다(자동 반복은 아니다) — 그 키를 보내기 바로 전.</summary>
+    public Action<KeyEventArgs>? KeyPressing { get; set; }
+
     private readonly Dictionary<PhysicalKey, (int Xt, int Keysym)> _pressed = [];
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -493,7 +496,7 @@ public sealed class VncSurface : Control, IRemotePointer
 
         if (e.PhysicalKey != PhysicalKey.None && xt != 0)
         {
-            if (!_pressed.ContainsKey(e.PhysicalKey)) _pressed[e.PhysicalKey] = (xt, keysym);
+            if (_pressed.TryAdd(e.PhysicalKey, (xt, keysym))) KeyPressing?.Invoke(e);
             else keysym = _pressed[e.PhysicalKey].Keysym; // 자동 반복 — 처음 누를 때와 같은 keysym
             KeySink?.Invoke(xt, keysym, true);
             e.Handled = true;

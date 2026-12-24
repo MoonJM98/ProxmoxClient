@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -27,6 +28,7 @@ public static partial class RemoteChecks
         await OpenAsync(100);
         await NotLinkedAsync();
         await TypingAsync();
+        LockKeys();
         await FilesAsync();
         await MouseAsync();
         await SyncAsync();
@@ -47,18 +49,25 @@ public static partial class RemoteChecks
     /// <summary>게스트 클립보드가 이어져 있지 않다 — 보냈다고 하지 않고, 까닭과 다른 길을 알린다.</summary>
     private static async Task NotLinkedAsync()
     {
+        const string ctrlV = "↓0x1d ↓0x2f ↑0x2f ↑0x1d";
         Clear();
-        ServerLog("RFB");
         await Clipboard.SetTextAsync("echo Hi!");
-        _window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
-        _window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
-        _window.KeyRelease(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
-        _window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
-        var keys = Keys();
+        var keys = PressPaste();
         Shot("remote-hint");
         _c.Check("이어지지 않은 게스트에서 Ctrl+V", "키는 그대로 게스트로, 띠로 다른 길을 알린다", $"{keys} · {NoteText}",
-            keys == "↓0x1d ↓0x2f ↑0x2f ↑0x1d" && NoteText.Contains(L.T("Rem_PasteNotLinked")));
+            keys == ctrlV && NoteText.Contains(L.T("Rem_PasteNotLinked")));
         ClickNote("Common_Close");
+
+        await Clipboard.SetBitmapAsync(Picture());
+        keys = PressPaste();
+        Shot("remote-hint-picture");
+        var hint = NoteText;
+        ClickNote("Rem_UploadCopied");
+        _c.WaitFor(() => DialogLayer.IsOpenIn(_window));
+        _c.Check("그림을 복사해 두고 Ctrl+V", "키는 그대로, 올려서 보내라고 알리고 바로 올릴 수 있다", $"{keys} · {hint} · 올리기 창 {DialogLayer.IsOpenIn(_window)}",
+            keys == ctrlV && hint.Contains(L.T("Rem_PasteFiles")) && DialogLayer.IsOpenIn(_window));
+        Answer("Common_Cancel");
+        await Clipboard.SetTextAsync("echo Hi!");
 
         Pick("Console_PasteToGuest", "remote-menu-off");
         Until(() => DialogLayer.IsOpenIn(_window));
@@ -92,10 +101,22 @@ public static partial class RemoteChecks
 
     private static async Task TypingAsync()
     {
+        void TypeScript()
+        {
+            Clear();
+            Pick("Console_TypeClipboard");
+            Answer("Console_TypeClipboard");
+        }
+
         Clear();
         await Clipboard.SetTextAsync(Script);
         ServerLog("RFB");
         Pick("Console_TypeClipboard");
+        Shot("remote-lines");
+        var dialog = DialogText();
+        _c.Check("여러 줄을 키 입력으로 넣기", "줄마다 Enter 를 누르고 탭은 자동 완성이 된다고 알리고 묻는다", dialog,
+            dialog.Contains(L.T("Rem_TypeLines", Script.Count(c => c == '\n'))) && dialog.Contains(L.T("Rem_TypeTabs")));
+        Answer("Console_TypeClipboard");
         _c.WaitFor(() => Note is not null, 1000);
         _c.Pump(1200);
         Shot("remote-typing");
@@ -103,21 +124,20 @@ public static partial class RemoteChecks
         _window.KeyPress(Key.Q, RawInputModifiers.None, PhysicalKey.Q, "q"); // 넣는 동안 친 키
         _window.KeyRelease(Key.Q, RawInputModifiers.None, PhysicalKey.Q, "q");
         var guest = Typed();
-        _c.Check("넣는 동안", "진행과 [그만]", note, note.Contains($" {Script.Length}") && note.Contains(L.T("Con_StopRetry")));
+        _c.Check("넣는 동안", "진행과 [그만], Esc 로도 멈춘다는 안내", note,
+            note.Contains($" {Script.Length}") && note.Contains(L.T("Con_StopRetry")) && note.Contains("Esc"));
         _c.Check($"여러 줄 {Script.Length}자", "빠짐없이 그대로, 그동안 친 q 는 섞이지 않고 뒤에, 눌린 채 남는 키 없음, 띠는 닫힘",
             $"빠진 키 {guest.Dropped} · 눌린 키 '{guest.Held}' · {guest.Typed.Length}자 · 끝 {guest.Typed[^3..]} · 띠 {NoteText}",
             guest.Typed == Script + "q" && guest is { Dropped: 0, Held: "" } && Note is null);
 
-        Clear();
-        Pick("Console_TypeClipboard");
+        TypeScript();
         _c.Pump(800);
         ClickNote("Con_StopRetry");
         guest = Typed();
         _c.Check("[그만]", "넣던 데서 멈추고 몇 자까지 넣었는지 알림", $"{guest.Typed.Length}자 · 눌린 키 '{guest.Held}' · {Toast}",
             guest.Typed.Length is > 5 and < 80 && Script.StartsWith(guest.Typed) && guest.Held == "" && Toast == L.T("Rem_TypeStopped", guest.Typed.Length, Script.Length));
 
-        Clear();
-        Pick("Console_TypeClipboard");
+        TypeScript();
         _c.Pump(800);
         _window.KeyPress(Key.Q, RawInputModifiers.None, PhysicalKey.Q, "q"); // 누른 채로 그만둔다
         _window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -127,8 +147,7 @@ public static partial class RemoteChecks
         _c.Check("Esc", "그만둔다(게스트에 Esc 를 누르지 않는다)", $"{guest.Typed.Length}자 · 눌린 키 '{guest.Held}'",
             guest.Typed.Length is > 5 and < 80 && Script.StartsWith(guest.Typed) && guest.Held == "" && !Keys().Contains("↓0x1 "));
 
-        Clear();
-        Pick("Console_TypeClipboard");
+        TypeScript();
         _c.Pump(800);
         _c.Fake("console_drop=1");
         Until(() => !_page.IsTyping);
@@ -138,12 +157,25 @@ public static partial class RemoteChecks
         Until(() => Vm.IsConnected);
         _c.Pump(500);
 
+        // 1초가 안 걸리는 글은 띠 없이 들어간다 — 그동안 누른 Esc 는 게스트의 것이다(vim)
+        const string command = "iset number relativenumber hlsearch";
+        Clear();
+        await Clipboard.SetTextAsync(command);
+        ServerLog("RFB");
+        Click(OpenMenu("Con_Clipboard").First(i => i.Header as string == L.T("Console_TypeClipboard")));
+        _window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        _window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        guest = Typed();
+        var keys = Keys();
+        _c.Check("짧은 글을 넣는 중에 누른 Esc", "글이 잘리지 않고, Esc 는 그 뒤에 게스트로", $"{guest.Typed} · 마지막 키 {keys[^11..]}",
+            guest.Typed == command && keys.EndsWith("↓0x1 ↑0x1"));
+
         // 물어야 할 것은 창 하나에서 한 번에
         Clear();
         await Clipboard.SetTextAsync(string.Concat(Enumerable.Repeat("0123456789", 401)) + "é");
         Pick("Console_TypeClipboard");
         Shot("remote-long");
-        var dialog = DialogText();
+        dialog = DialogText();
         _c.Check("4,010자", "글자 수와 걸리는 시간, 빼고 넣을 글자를 알리고 묻는다", dialog,
             dialog.Contains("4,010") && dialog.Contains(L.T("Rem_TypeSkips", "é")));
         Answer("Common_Cancel");
@@ -164,6 +196,14 @@ public static partial class RemoteChecks
         guest = Typed();
         _c.Check("한글 다시", "한 번 알렸으면 바로 넣는다", $"{guest.Typed} · {dialog}", guest.Typed == "ls [한/영]gksrmf.[한/영]txt" && dialog == "(없음)");
 
+        Clear();
+        await Clipboard.SetTextAsync(string.Concat(Enumerable.Repeat("가나다라 ", 30)));
+        Pick("Console_TypeClipboard");
+        _c.Pump(800);
+        ClickNote("Con_StopRetry");
+        guest = Typed();
+        _c.Check("한글을 넣다가 [그만]", "게스트 입력기를 영문으로 되돌린다", guest.Typed, guest.Typed.Split("[한/영]").Length == 3 && guest.Typed.EndsWith("[한/영]"));
+
         await Clipboard.SetTextAsync("漢字");
         Pick("Console_TypeClipboard");
         dialog = DialogText();
@@ -171,14 +211,67 @@ public static partial class RemoteChecks
         Answer("Common_Ok");
     }
 
+    /// <summary>게스트의 CapsLock·NumLock 이 PC 와 다르다 — 다른 창에서 바꾸고 왔거나 게스트가 바꿨다.</summary>
+    private static void LockKeys()
+    {
+        void Press(Key key, PhysicalKey at, string? symbol, RawInputModifiers held = RawInputModifiers.None)
+        {
+            var (modifier, side) = held == RawInputModifiers.Shift ? (Key.LeftShift, PhysicalKey.ShiftLeft) : (Key.LeftCtrl, PhysicalKey.ControlLeft);
+            if (held != RawInputModifiers.None) _window.KeyPress(modifier, held, side, null);
+            _window.KeyPress(key, held, at, symbol);
+            _window.KeyRelease(key, held, at, symbol);
+            if (held != RawInputModifiers.None) _window.KeyRelease(modifier, RawInputModifiers.None, side, null);
+        }
+
+        string With(string leds, Action press)
+        {
+            Ask($"&clear=1&leds={leds}");
+            _c.Pump(100);
+            ServerLog("RFB");
+            press();
+            _c.Pump(100);
+            return $"{Ask().Typed} · 누른 CapsLock {Keys().Split("↓0x3a").Length - 1}번";
+        }
+
+        const string capsLock = "4", numLock = "2";
+        var typed = With(capsLock, () =>
+        {
+            Press(Key.R, PhysicalKey.R, "r");
+            Press(Key.O, PhysicalKey.O, "O", RawInputModifiers.Shift);
+            _c.Pump(100); // 여기까지는 게스트의 답이 오기 전에 친 것이다
+            Press(Key.NumPad1, PhysicalKey.NumPad1, "1");
+        });
+        _c.Check("게스트만 CapsLock 이 켜지고 NumLock 이 꺼짐", "게스트의 것을 먼저 눌러 맞춘다", typed, typed == "rO1 · 누른 CapsLock 1번");
+        typed = With(numLock, () =>
+        {
+            Press(Key.CapsLock, PhysicalKey.CapsLock, null);
+            Press(Key.A, PhysicalKey.A, "A");
+            _c.Pump(100);
+            Press(Key.B, PhysicalKey.B, "b", RawInputModifiers.Shift);
+            Press(Key.C, PhysicalKey.C, "c", RawInputModifiers.Control);
+            Press(Key.NumPad7, PhysicalKey.NumPad7, "7");
+        });
+        _c.Check("PC 에서 CapsLock 을 누름", "누른 것만 가고, 같을 때는 건드리지 않는다", typed, typed == "Ab7 · 누른 CapsLock 1번");
+        typed = With(numLock, () => Press(Key.End, PhysicalKey.NumPad1, null));
+        _c.Check("PC 의 NumLock 만 꺼짐", "키패드가 PC 처럼 End 로", typed, typed.StartsWith("[End]"));
+        Ask("&leds=0");
+        _c.Pump(200);
+    }
+
     private static async Task FilesAsync()
     {
         Clear();
         ClearRequests(_c);
-        var file = await FileAsync("보고서 1.txt", "내용");
-        Drop(file, "remote-drop");
-        Until(() => DialogLayer.IsOpenIn(_window));
-        _c.Pump(300);
+        Drop(await DraggedAsync(_c, "사진/"));
+        _c.Check("폴더를 끌어다 놓기", "올릴 수 없다고 알린다", $"{Toast} · 묻는 창 {DialogText()}", Toast == L.T("Transfer_NoFolders"));
+
+        // 다른 창을 쓰다가 놓는다. 맥에서 온 파일은 이름의 한글이 자모로 풀려 있다
+        Switch(_window, _c.Window);
+        var answer = Drop(await DraggedAsync(_c, "보고서 1.txt".Normalize(NormalizationForm.FormD)), "remote-drop");
+        _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        _c.Check("다른 창을 쓰다가 파일을 놓기", "놓은 창에서 묻고, 원본에는 복사했다고만 알린다", $"이 창 {DialogLayer.IsOpenIn(_window)} · 주 창 {DialogLayer.IsOpenIn(_c.Window)} · {answer}",
+            DialogLayer.IsOpenIn(_window) && answer == DragDropEffects.Copy);
+        Switch(_c.Window, _window);
         Shot("remote-upload");
         var sheet = DialogText();
         _c.Check("파일을 끌어다 놓기", "어디에 올릴지 묻고, 콘솔에 맞는 안내를 보인다", sheet,
@@ -189,18 +282,40 @@ public static partial class RemoteChecks
         Shot("remote-uploaded");
         var path = "'/tmp/보고서 1.txt'";
         var sent = Requests(_c).Any(r => Text(r).Contains(Convert.ToBase64String("내용"u8)));
-        _c.Check("올린 뒤", "게스트의 경로와 [경로 복사]·[경로 입력]", $"{NoteText} · 보냄 {sent}",
-            sent && NoteText.Contains("/tmp/보고서 1.txt") && NoteText.Contains(L.T("GuestFiles_CopyPath")) && NoteText.Contains(L.T("Rem_TypePath")));
+        var note = NoteText;
+        _c.Check("올린 뒤", "게스트의 경로(한글은 합친 글자)와 [경로 복사]·[경로 입력]", $"{note} · 보냄 {sent}",
+            sent && note.Contains("/tmp/보고서 1.txt") && note.Contains(L.T("GuestFiles_CopyPath")) && note.Contains(L.T("Rem_TypePath")));
         ClickNote("GuestFiles_CopyPath");
-        _c.Check("[경로 복사]", path, DeviceText(), DeviceText() == path);
+        _c.Check("[경로 복사]", $"{path}, 띠는 남는다", $"{DeviceText()} · {NoteText}", DeviceText() == path && NoteText.Contains(L.T("Rem_TypePath")));
 
+        await Clipboard.SetTextAsync(new string('x', 60));
+        Pick("Console_TypeClipboard");
+        var covered = NoteText;
+        Typed();
+        _c.Check("경로가 떠 있을 때 긴 글 넣기", "진행이 잠시 덮고, 끝나면 경로가 다시 보인다", $"{covered} → {NoteText}",
+            covered.Contains(" 60") && NoteText.Contains(L.T("Rem_TypePath")));
+
+        _c.Fake("console_drop=2");
+        Until(() => !Vm.IsConnected);
+        ClickNote("Rem_TypePath");
+        note = NoteText;
+        _c.Fake("console_drop=0");
+        Until(() => Vm.IsConnected);
+        _c.Pump(500);
+        Clear();
+        ClickNote("Rem_TypePath");
+        var guest = Typed();
+        _c.Check("[경로 입력]", "끊긴 동안 누르면 띠가 남고, 다시 연결한 뒤 누르면 넣고 닫힌다", $"{note} → {guest.Typed} · 띠 {NoteText}",
+            note.Contains(L.T("Rem_TypePath")) && guest.Typed == "'/tmp/[한/영]qhrhtj 1.[한/영]txt'" && Note is null);
+
+        Clear();
         await Clipboard.SetBitmapAsync(Picture());
         Pick("Rem_UploadCopied");
         Answer("Transfer_Send");
         Until(() => Note is not null);
         _c.Pump(200);
         ClickNote("Rem_TypePath");
-        var guest = Typed();
+        guest = Typed();
         _c.Check("클립보드의 그림 올리기 → [경로 입력]", "/tmp/paste-….png 를 키로", guest.Typed, guest.Typed.StartsWith("/tmp/paste-") && guest.Typed.EndsWith(".png"));
 
         await Clipboard.SetTextAsync("글");
@@ -211,6 +326,13 @@ public static partial class RemoteChecks
         Drop(TextData("uname -a"), "remote-drop-text");
         guest = Typed();
         _c.Check("글을 끌어다 놓기", "붙여넣기와 같다(키 입력으로 넣기로 해 둔 콘솔)", guest.Typed, guest.Typed == "uname -a");
+
+        Clear();
+        Drop(TextData("systemctl stop nginx\nreboot\n"));
+        var dialog = DialogText();
+        if (dialog != "(없음)") Answer("Common_Cancel");
+        guest = Typed();
+        _c.Check("여러 줄을 끌어다 놓기", "키 입력으로 넣기로 해 둔 콘솔도 먼저 묻는다", $"{dialog} · 들어간 것 '{guest.Typed}'", dialog.Contains(L.T("Rem_TypeLines", 2)) && guest.Typed == "");
     }
 
     private static async Task MouseAsync()
@@ -320,6 +442,19 @@ public static partial class RemoteChecks
         guest = Ask();
         _c.Check("이어진 게스트에 붙여넣기", "묻지 않고 보낸다", $"{guest.Got} · {Toast}", guest.Got == "PC 에서 복사" && Toast == L.T("Console_PastedToGuest"));
 
+        // 끌어다 놓은 글은 PC 클립보드에 없다
+        Switch(_window, _c.Window);
+        await Clipboard.SetTextAsync("방금 복사한 비밀번호");
+        Clear();
+        Drop(TextData("끌어온 글"));
+        Switch(_c.Window, _window);
+        guest = Ask();
+        CopyInGuest("끌어온 글"); // 게스트의 클립보드 관리 프로그램이 되돌려 보낸다
+        _c.Check("글을 끌어다 놓고 창을 누름", "PC 에 있던 글이 놓은 글을 덮지 않고, 되돌아온 글도 PC 를 바꾸지 않는다", $"게스트 {guest.Got} · PC {DeviceText()}",
+            guest.Got == "끌어온 글" && DeviceText() == "방금 복사한 비밀번호");
+
+        await GuestCopyAsync();
+
         // 설정에서 끄면 저절로는 맞추지 않는다
         Click(ButtonIn(_page, L.T("MainWindow_04")));
         _c.Pump(500);
@@ -367,13 +502,57 @@ public static partial class RemoteChecks
 
         // 콘솔 창이 여럿이면 앞에 있는 창만
         var behind = _window;
+        _c.Fake("vnc_linked=1");
         await OpenAsync(101);
         Switch(behind, _window);
         _c.Pump(800);
         CopyInGuest("뒤에 있는 창의 것");
         _c.Check("뒤에 있는 콘솔 창", "PC 클립보드를 건드리지 않는다", DeviceText(), DeviceText() == "a\nb");
+        Switch(_window, behind);
+        Clear(101);
+        Switch(behind, _window, 0);
+        CopyInGuest("막 떠난 창에서 복사");
+        guest = Ask(vmid: 101);
+        _c.Check("복사하고 바로 다른 콘솔로", "늦게 온 글도 PC 를 거쳐 지금 보는 게스트로", $"PC {DeviceText()} · 게스트 {guest.Got}",
+            DeviceText() == "막 떠난 창에서 복사" && guest.Got.EndsWith("막 떠난 창에서 복사"));
+        await Clipboard.SetBitmapAsync(Picture());
+        PressPaste();
+        _c.Check("이어진 게스트에서 그림을 두고 Ctrl+V", "올려서 보내라고 알린다", NoteText, NoteText.Contains(L.T("Rem_PasteFiles")));
         _window.Close();
         _c.Pump(300);
+    }
+
+    /// <summary>게스트에서 복사한 것이 지금 무엇인가 — 옛 글을 새 것처럼 주지 않고, 같은 글이라도 새로 복사했으면 가져온다.</summary>
+    private static async Task GuestCopyAsync()
+    {
+        void CopyFromGuest()
+        {
+            Pick("Console_CopyFromGuest");
+            _c.Pump(900);
+        }
+
+        var none = L.T("Console_GuestClipboardEmpty");
+        CopyInGuest("예전에 게스트에서 복사한 글");
+        await Clipboard.SetTextAsync("PC 에서 새로 복사한 글");
+        Switch(_window, _c.Window);
+        Switch(_c.Window, _window);
+        CopyFromGuest();
+        _c.Check("PC 가 준 글뿐인 게스트에서 복사", "옛 글을 주지 않고 없다고 알린다", $"{DeviceText()} · {Toast}", DeviceText() == "PC 에서 새로 복사한 글" && Toast == none);
+
+        CopyInGuest("그림보다 먼저 복사한 글");
+        await Clipboard.SetTextAsync("PC 의 글");
+        Ask("&picture=1");
+        CopyFromGuest();
+        _c.Check("게스트가 그림을 복사한 뒤 복사", "먼저 받은 글을 주지 않는다", $"{DeviceText()} · {Toast}", DeviceText() == "PC 의 글" && Toast == none);
+
+        CopyInGuest("/srv/app/config.yml");
+        await Clipboard.SetBitmapAsync(Picture()); // 화면 캡처
+        Switch(_window, _c.Window);
+        Switch(_c.Window, _window);
+        var left = DeviceText();
+        CopyInGuest("/srv/app/config.yml");
+        _c.Check("같은 글을 다시 복사", "창을 오갈 때는 PC 의 그림을 덮지 않고, 새로 복사하면 가져온다", $"{left} → {DeviceText()}",
+            left == "(없음)" && DeviceText() == "/srv/app/config.yml");
     }
 
     /// <summary>VM 설정을 볼 권한이 없다 — 보내 보고, 붙지 않을 때의 길을 함께 준다.</summary>
@@ -436,12 +615,14 @@ public static partial class RemoteChecks
         _window.MouseUp(shell, MouseButton.Left);
         await Clipboard.SetTextAsync($"echo 'Ab1 {{typed}} ~!' > {path}\n");
         Pick("Console_TypeClipboard");
+        Answer("Console_TypeClipboard");
         _c.WaitFor(() => File.Exists(path) && new FileInfo(path).Length > 0, 8000);
         var typed = File.Exists(path) ? File.ReadAllText(path).Trim() : "(파일 없음)";
         Shot("remote-rdp");
         _c.Check("RDP 키 입력으로 넣기", "게스트 셸이 그대로 받는다", typed, typed == "Ab1 {typed} ~!");
         await Clipboard.SetTextAsync($"rm -f {path}; clear\n");
         Pick("Console_TypeClipboard");
+        Answer("Console_TypeClipboard");
         _c.Pump(500);
 
         void View(string mode) => Click(ButtonIn(_page, L.T("Con_View", L.T(mode))));

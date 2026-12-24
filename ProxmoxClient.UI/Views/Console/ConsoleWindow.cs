@@ -52,6 +52,12 @@ public sealed class ConsoleWindow : Window
         if (Console is ConsoleViewModelBase { CanReconnect: true } console) _ = console.ReconnectAsync();
     }
 
+    /// <summary>다른 콘솔에서 복사한 글이 PC 클립보드에 들어왔다 — 지금 보고 있는 이 게스트에도 보낸다.</summary>
+    public void SyncClipboard()
+    {
+        _ = (_page as ConsolePage)?.SyncToGuestAsync();
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);

@@ -526,6 +526,17 @@ public static class ConsoleWindowChecks
         _c.Check("떠 있는 대화상자", "다른 창을 눌러도 그 창에 그대로", $"web {DialogIn(web)} · db {DialogIn(db)}", DialogIn(web) && !DialogIn(db));
         _c.Check("대화상자가 떠 있는 창 닫기", "먼저 답해야 닫힌다", $"닫힘 {UserClose(web)}", ConsoleWindows.All.Contains(web));
         Answer(web, L.T("Console_CadSend"));
+        web.Activate();
+        _c.Pump(200);
+        var view = shell.GetVisualDescendants().OfType<TerminalView>().Single();
+        var answer = Screen.Drop(_c, view, await Screen.DraggedAsync(_c, "a.txt", "사진/"));
+        _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        _c.Check("다른 창을 쓰다가 터미널에 파일과 폴더를 놓기", "놓은 창에서 묻고, 폴더는 올릴 수 없다고 알린다. 원본에는 복사했다고만",
+            $"shell {DialogIn(shell)} · web {DialogIn(web)} · {AppServices.Dialogs.ToastText} · {answer}",
+            DialogIn(shell) && !DialogIn(web) && AppServices.Dialogs.ToastText == L.T("Transfer_NoFolders") && answer == DragDropEffects.Copy);
+        Answer(shell, L.T("Common_Cancel"));
+        web.Activate();
+        _c.Pump(200);
         var keys = ServerLog("RFB qkey");
         _c.Check("Ctrl+Alt+Del", "Ctrl·Alt·Del 을 누르고 뗌", string.Join(" ", keys.Select(KeyCode)),
             keys.Count == 6 && KeyCode(keys[2]) == "↓0xd3");
