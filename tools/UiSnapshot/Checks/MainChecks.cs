@@ -375,10 +375,12 @@ public static class MainChecks
 
         ClickRow(100);
         _c.Fake("tasks_late=1"); // 강제 정지가 끝나도 서버의 목록에서는 한동안 종료가 도는 중이다
+        _c.Session.Api.TaskStopping += Busy;
         Click(Find<Button>("StopButton"));
         var asked = Dialogs.Current?.Message ?? "";
         Confirm();
         _c.WaitFor(() => _main.SelectedGuest is { Status: "stopped" }, 15000);
+        _c.Session.Api.TaskStopping -= Busy;
         _c.Pump(500);
         _c.Shot("main-force-stopped");
         var aborted = _main.Tasks.FirstOrDefault(t => t is { Type: "qmshutdown", Id: "100" })?.Status;
@@ -408,6 +410,9 @@ public static class MainChecks
             notice?.Message.Contains("timeout") == true && Visible("ShutdownSplit") && _main.PowerActivity.Count == 0);
         notice?.CloseCommand.Execute(null);
         _c.Fake("power_fail=");
+
+        // 멈추기를 보낸 사이 화면이 바쁘다 — 그동안 멈춘 종료의 결과가 온다
+        static void Busy(string upid, bool stopping) => Dispatcher.UIThread.Post(() => Thread.Sleep(1200), DispatcherPriority.Send);
     }
 
     /// <summary>결과를 읽지 못한 작업 — 그 뒤로는 서버의 목록이 아는 대로 보인다.</summary>
