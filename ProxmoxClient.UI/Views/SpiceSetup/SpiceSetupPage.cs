@@ -119,8 +119,8 @@ public sealed class SpiceSetupPage : UserControl
         try
         {
             var exit = await installer.InstallAsync(
-                state => Dispatcher.UIThread.Post(() => _progressText.Text = state),
-                (read, total) => Dispatcher.UIThread.Post(() => ShowDownload(read, total)),
+                state => Report(() => _progressText.Text = state),
+                (read, total) => Report(() => ShowDownload(read, total)),
                 CancellationToken.None);
 
             _progress.IsVisible = false;
@@ -147,6 +147,15 @@ public sealed class SpiceSetupPage : UserControl
             if (_openPage is not null) _openPage.IsEnabled = true;
             Refresh();
         }
+    }
+
+    /// <summary>진행을 보인다 — 끝난 뒤에 늦게 온 것은 결과를 덮으므로 버린다.</summary>
+    private void Report(Action show)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_busy) show();
+        });
     }
 
     private void ShowDownload(long read, long total)

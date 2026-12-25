@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,10 +8,12 @@ using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Settings;
+using ProxmoxClient.UI.Views.SpiceSetup;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -24,6 +27,7 @@ public static partial class RemoteChecks
     {
         ConsoleWindows.IsEnabled = true;
         ConsoleWindows.FollowMain(_c.Window); // 앱에서는 App 이 건다
+        await SpiceInstallAsync();
         await OpenAsync(100);
         await NotLinkedAsync();
         await TypingAsync();
@@ -43,6 +47,35 @@ public static partial class RemoteChecks
         _page = _window.GetVisualDescendants().OfType<ConsolePage>().Single();
         _c.WaitFor(() => Vm.IsConnected, 30000);
         _c.Pump(500);
+    }
+
+    /// <summary>SPICE 프로그램 설치 — 설치 파일을 열지 못하면 까닭이 남는다(먼저 보낸 진행 글이 덮지 않는다).</summary>
+    private static async Task SpiceInstallAsync()
+    {
+        var home = _c.Nav.CurrentPage;
+        await _c.Wait(AppServices.Navigator.PushViewAsync("SPICE", new SpiceSetupPage(new BlockedInstaller())));
+        Screen.Click(_c, "VirtViewerSetupWindow_06");
+        _c.Pump(500);
+        _c.Shot("remote-spice-install");
+        var line = TextBlocks(_c).FirstOrDefault(t => t.Text is "설치 파일 실행 중" || t.Text?.Contains("막힘") == true)?.Text;
+        _c.Check("SPICE 프로그램을 설치하지 못함", "까닭이 남음", line ?? "", line == L.T("VirtViewerSetupWindow_M09", "막힘"));
+        await HomeAsync(_c, home);
+    }
+
+    private sealed class BlockedInstaller : ISpiceLauncher, ISpiceViewerInstaller
+    {
+        public SpiceSetupGuide Guide => SpiceLaunchers.Current.Guide;
+        public ISpiceViewerInstaller Installer => this;
+        public SpiceViewerStatus Probe() => new(false, null);
+
+        public Task<SpiceOpenResult> OpenAsync(string vvContent, string title, Action<string> report) => throw new NotSupportedException();
+
+        public async Task<int> InstallAsync(Action<string> state, Action<long, long> progress, CancellationToken ct)
+        {
+            await Task.Delay(50, ct);
+            state("설치 파일 실행 중");
+            throw new Win32Exception("막힘");
+        }
     }
 
     /// <summary>게스트 클립보드가 이어져 있지 않다 — 보냈다고 하지 않고, 까닭과 다른 길을 알린다.</summary>
