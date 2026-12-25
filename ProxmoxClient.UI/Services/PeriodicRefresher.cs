@@ -83,10 +83,11 @@ public sealed class PeriodicRefresher : IDisposable
     {
         lock (_gate)
         {
+            // 이미 도는 중이면 끝난 뒤 한 번만 더 돈다. 그것이 시작할 때까지 들어온 요청은 모두 그 한 번을 같이 기다린다
+            if (_pending is not null) return _pending;
             if (_current is null) return Run();
 
-            // 이미 도는 중 — 끝난 뒤 한 번만 더 돈다. 그사이 들어온 요청은 모두 그 한 번을 같이 기다린다
-            return _pending ??= RunAfter(_current);
+            return _pending = RunAfter(_current);
         }
     }
 
@@ -105,7 +106,7 @@ public sealed class PeriodicRefresher : IDisposable
         lock (_gate)
         {
             _pending = null;
-            next = _current ?? Run(); // 그사이 다른 쪽(타이머)이 이미 시작했으면 그것을 같이 기다린다
+            next = Run();
         }
 
         await next;

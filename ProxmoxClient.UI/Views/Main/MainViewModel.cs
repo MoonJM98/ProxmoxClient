@@ -31,6 +31,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     private AppSettings _settings = new();
     private Task<AppSettings>? _settingsTask;
     private Task _refresh = Task.CompletedTask;
+    private Task? _nextRefresh; // 도는 것이 끝나면 한 번 더 — 그사이 들어온 요청이 함께 기다린다
     private DateTime _refreshedAt;
     private PveResource? _watchedGuest;
     private PveNode? _watchedNode;
@@ -312,11 +313,20 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         await LoadGuestNoteAsync(); // 설정 화면에서 메모를 고쳤거나, 다른 노드로 옮기고 돌아왔을 수 있다 — 옮긴 곳은 목록을 읽어야 안다
     }
 
-    /// <summary>클러스터 현황과 최근 작업을 다시 읽는다. 이미 읽는 중이면 그것을 함께 기다린다.</summary>
+    /// <summary>클러스터 현황과 최근 작업을 다시 읽는다. 이미 읽는 중이면 끝난 뒤 한 번 더 — 읽던 것은 방금 바꾸기 전 값일 수 있다.</summary>
     public Task RefreshDataAsync()
     {
-        if (_refresh.IsCompleted) _refresh = RefreshCoreAsync();
-        return _refresh;
+        if (_nextRefresh is not null) return _nextRefresh; // 아직 시작하지 않았다 — 이 요청 뒤에 읽는다
+        if (_refresh.IsCompleted) return _refresh = RefreshCoreAsync();
+
+        return _nextRefresh = RefreshAgainAsync();
+    }
+
+    private async Task RefreshAgainAsync()
+    {
+        await _refresh.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        _nextRefresh = null;
+        await (_refresh = RefreshCoreAsync());
     }
 
     private async Task RefreshCoreAsync()

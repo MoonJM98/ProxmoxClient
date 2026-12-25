@@ -52,6 +52,7 @@ public static class MainChecks
             }
 
             Overview();
+            RefreshAgain();
             Tabs();
             Search();
             Detail(store);
@@ -93,6 +94,36 @@ public static class MainChecks
         _c.Check("문제 누르기", "작업 탭의 실패한 작업만", $"탭 {_main.NavIndex} · {_main.TaskFilter} · {_main.VisibleTasks.Count}줄",
             _main is { NavIndex: 3, TaskFilter: TaskFilter.Failed, VisibleTasks.Count: 1 });
         Press(Key.Escape);
+    }
+
+    /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
+    private static void RefreshAgain()
+    {
+        var auto = _main.AutoRefresh;
+        _main.AutoRefresh = false;
+        Reload();
+        _ = _main.RefreshDataAsync();
+        Thread.Sleep(500); // 답이 와 있지만 화면은 아직 받지 않았다
+        _c.Fake("vmid=200&node=pve1", "main2");
+        Finish(_main.RefreshDataAsync());
+        var node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("읽는 중에 새로 고침", "끝난 뒤 한 번 더 읽어 방금 옮긴 노드가 보임", node, node == "pve1");
+
+        // 읽기가 막 끝나고 기다리던 것은 아직 깨어나지 않은 순간
+        var last = Task.CompletedTask;
+        _ = _main.RefreshDataAsync().ContinueWith(_ =>
+        {
+            _main.RefreshDataAsync();
+            Thread.Sleep(500);
+            _c.Fake("vmid=200&node=pve2", "main2");
+            last = _main.RefreshDataAsync();
+        }, TaskContinuationOptions.ExecuteSynchronously);
+        Finish(_main.RefreshDataAsync());
+        Finish(last);
+        node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("읽기가 막 끝난 순간에 새로 고침", "그 뒤에 다시 읽어 방금 옮긴 노드가 보임", node, node == "pve2");
+        _main.AutoRefresh = auto;
+        Reload();
     }
 
     private static void Tabs()
@@ -1110,10 +1141,9 @@ public static class MainChecks
         _c.Pump(300);
     }
 
-    /// <summary>바꾼 값을 화면에 옮긴다 — 이미 도는 새로 고침은 바꾸기 전 값을 읽었을 수 있어 두 번 한다.</summary>
+    /// <summary>바꾼 값을 화면에 옮긴다.</summary>
     private static void Reload()
     {
-        Finish(_main.RefreshDataAsync());
         Finish(_main.RefreshDataAsync());
         _c.Pump(200);
     }

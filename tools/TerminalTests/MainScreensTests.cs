@@ -42,6 +42,51 @@ public static class MainScreensTests
         c.Equal(1, maxRunning, "동시에 둘 이상 돌지 않는다");
     }
 
+    /// <summary>도는 것이 막 끝나고 기다리던 요청은 아직 깨어나지 않은 순간 — 이때 온 요청도 그 뒤에 시작한 새로 고침이 답한다.</summary>
+    public static void RefreshNowJustAfter(Checker c)
+    {
+        var previous = SynchronizationContext.Current;
+        var screen = new QueuedContext();
+        SynchronizationContext.SetSynchronizationContext(screen);
+        try
+        {
+            var runs = new List<TaskCompletionSource>();
+            using var refresher = new PeriodicRefresher(TimeSpan.FromHours(1), () =>
+            {
+                runs.Add(new TaskCompletionSource());
+                return runs[^1].Task;
+            });
+            _ = refresher.RefreshNowAsync();
+            _ = refresher.RefreshNowAsync(); // 기다린다
+            runs[0].SetResult();
+            _ = refresher.RefreshNowAsync();
+            var before = runs.Count;
+            var last = refresher.RefreshNowAsync();
+            screen.Run();
+            runs[^1].SetResult();
+            screen.Run();
+            c.Is(last.IsCompleted, "끝난다");
+            c.Is(runs.Count > before, "요청한 뒤에 시작한 새로 고침이 답한다", $"요청할 때 {before}번째, 답한 것 {runs.Count}번째");
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    /// <summary>화면 스레드 흉내 — 이어지는 일을 모아 두었다가 부를 때 돌린다.</summary>
+    private sealed class QueuedContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Run, object? State)> _jobs = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => _jobs.Enqueue((d, state));
+
+        public void Run()
+        {
+            while (_jobs.TryDequeue(out var job)) job.Run(job.State);
+        }
+    }
+
     /// <summary>진행 표시의 취소 — 단추·뒤로 가기가 취소를 한 번만 부르고, 겹친 진행 표시는 바깥 것의 취소로 돌아간다.</summary>
     public static void BusyCancel(Checker c)
     {

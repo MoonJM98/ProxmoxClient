@@ -1645,15 +1645,11 @@ public static class NavigationChecks
 
     private static T Find<T>(CheckContext c, string name) where T : Control => Visible<T>(c).First(x => x.Name == name);
 
-    /// <summary>바꾼 값을 화면에 옮긴다 — 이미 도는 새로 고침은 바꾸기 전 값을 읽었을 수 있어 두 번 한다.</summary>
+    /// <summary>바꾼 값을 화면에 옮긴다.</summary>
     private static void Reload(CheckContext c)
     {
-        for (var i = 0; i < 2; i++)
-        {
-            var read = c.Main?.RefreshDataAsync() ?? c.Cluster.RefreshAsync(false);
-            c.WaitFor(() => read.IsCompleted, 15000);
-        }
-
+        var read = c.Main?.RefreshDataAsync() ?? c.Cluster.RefreshAsync(false);
+        c.WaitFor(() => read.IsCompleted, 15000);
         c.Pump(300);
     }
 
