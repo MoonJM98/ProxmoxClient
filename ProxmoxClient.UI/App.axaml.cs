@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using Avalonia.Styling;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -12,20 +13,39 @@ namespace ProxmoxClient.UI;
 
 public partial class App : Application
 {
+    private readonly IStyle _phone = Theme("Phone");
+
     public override void Initialize()
     {
         // 처리하지 못한 예외(앱이 죽는 원인)를 기록 파일에 남긴다 — 설정 > 일반 > 진단에서 보거나 저장한다
         AppLog.InstallGlobalHandlers();
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.LogDispatcherException(e.Exception);
-        L.InitializeCulture();
+        var settings = new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
+        L.InitializeCulture(settings.Language);
         AccessibleNames.Install();
         AvaloniaXamlLoader.Load(this);
+        TextScale.Install(this, settings.TextPercent);
+
         // 휴대폰·태블릿은 같은 모양에 손가락 크기만 키운다(데스크톱은 WPF 와 같은 크기)
-        if (PlatformInfo.IsTouch)
-            Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
-            {
-                Source = new Uri("avares://ProxmoxClient.UI/Themes/Mobile.axaml")
-            });
+        if (PlatformInfo.IsTouch) Styles.Add(Theme("Mobile"));
+        ApplyLayout();
+    }
+
+    private static IStyle Theme(string name)
+    {
+        return new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://ProxmoxClient.UI/"))
+        {
+            Source = new Uri($"avares://ProxmoxClient.UI/Themes/{name}.axaml")
+        };
+    }
+
+    /// <summary>휴대폰은 본문을 가운데로 모으고 덜 자주 새로 고친다 — 배치가 바뀔 때도 부른다.</summary>
+    internal void ApplyLayout()
+    {
+        Styles.Remove(_phone);
+        if (!PlatformInfo.IsDesktop) Styles.Add(_phone);
+        Core.Settings.AppSettings.MinRefreshIntervalSeconds = PlatformInfo.IsDesktop ? 1 : 2;
+        Core.Settings.AppSettings.DefaultRefreshIntervalSeconds = PlatformInfo.IsDesktop ? 1 : 5;
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -58,6 +78,7 @@ public partial class App : Application
                     Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://ProxmoxClient.UI/Assets/app.ico"))),
                     Content = new AppShell()
                 };
+                Views.Console.ConsoleWindows.FollowMain(desktop.MainWindow);
                 break;
         }
 

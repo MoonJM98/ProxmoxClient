@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Status_Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="Status_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="Status_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Status_Available" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="Status_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Status_Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="Status_Prelaunch" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="Status_Io-error" xml:space="preserve">
+    <value>Halted, disk error</value>
+  </data>
+  <data name="TaskStatus_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="TaskStatus_Ok" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="TaskStatus_Warning" xml:space="preserve">
+    <value>Warnings</value>
+  </data>
+  <data name="TaskStatus_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="TaskStatus_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="TaskNotice_Failed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="TaskNotice_Warning" xml:space="preserve">
+    <value>{0} finished with warnings</value>
+  </data>
+  <data name="TaskNotice_Unknown" xml:space="preserve">
+    <value>{0} — could not read the result</value>
+  </data>
+  <data name="TaskNotice_OpenLog" xml:space="preserve">
+    <value>View log</value>
+  </data>
+  <data name="Notice_Close" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Problem_NodeOffline" xml:space="preserve">
+    <value>Node {0} is offline</value>
+  </data>
+  <data name="Problem_NodeMemory" xml:space="preserve">
+    <value>Node {0} memory at {1}%</value>
+  </data>
+  <data name="Problem_StorageInactive" xml:space="preserve">
+    <value>Storage {0} ({1}) is unavailable</value>
+  </data>
+  <data name="Problem_StorageFull" xml:space="preserve">
+    <value>Storage {0} is {1}% full</value>
+  </data>
+  <data name="Problem_TasksFailed" xml:space="preserve">
+    <value>Failed among recent tasks: {0}</value>
+  </data>
+  <data name="Status_Internal-error" xml:space="preserve">
+    <value>Internal error</value>
+  </data>
+  <data name="Status_Guest-panicked" xml:space="preserve">
+    <value>Guest OS crashed</value>
+  </data>
+  <data name="Status_Shutdown" xml:space="preserve">
+    <value>Shutting down</value>
+  </data>
+  <data name="Status_Save-vm" xml:space="preserve">
+    <value>Saving state</value>
+  </data>
+  <data name="Status_Restore-vm" xml:space="preserve">
+    <value>Restoring state</value>
+  </data>
+  <data name="Status_Inmigrate" xml:space="preserve">
+    <value>Migrating in</value>
+  </data>
+  <data name="Status_Finish-migrate" xml:space="preserve">
+    <value>Ending migration</value>
+  </data>
+  <data name="Status_Postmigrate" xml:space="preserve">
+    <value>Ending migration</value>
+  </data>
+  <data name="TaskStatus_Aborted" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="TaskNotice_Aborted" xml:space="preserve">
+    <value>{0} was stopped</value>
+  </data>
+  <data name="Problem_Guest" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+</root>

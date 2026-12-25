@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Services;
 
@@ -66,18 +67,48 @@ public static class MainScreensTests
         c.Is(!dialogs.IsBusyVisible && !dialogs.HandleBack(), "진행 표시가 닫히면 뒤로 가기는 화면으로 넘어간다");
     }
 
+    /// <summary>멈춘 작업은 실패가 아니지만, 결과를 못 남기고 죽은 작업은 실패다. 꺼진 노드의 저장소는 문제로 세지 않는다.</summary>
+    public static void Problems(Checker c)
+    {
+        c.Equal(StatusLevel.Neutral, StatusNames.TaskLevel("received interrupt"), "누군가 멈춤");
+        c.Equal(StatusLevel.Error, StatusNames.TaskLevel("unexpected status"), "결과 없이 끝남");
+
+        PveNode[] nodes = [new() { Node = "pve1", Status = "online" }, new() { Node = "pve2", Status = "offline" }];
+        PveStorage[] storages =
+        [
+            new() { Id = "a", Storage = "a", Node = "pve1", Status = "unknown" }, new() { Id = "b", Storage = "b", Node = "pve2", Status = "unknown" }
+        ];
+        var problems = ClusterTotals.From([], nodes, storages, []).Problems;
+        c.Is(problems.Count == 2 && problems.Any(p => p.Target == storages[0]) && problems.All(p => p.Target != storages[1]),
+            "꺼진 노드 하나와 켜진 노드의 저장소 하나", string.Join(" / ", problems.Select(p => p.Text)));
+    }
+
+    /// <summary>노드가 많아 그 뒤에 끝난 작업이 100개를 넘어도, 몇 시간째 도는 백업과 실패가 목록과 배지에 남는다.</summary>
+    public static void ManyRecentTasks(Checker c)
+    {
+        using var session = Session(AuthMode.Password);
+        var now = DateTime.UtcNow;
+        var tasks = Enumerable.Range(1, 120).Select(i => new PveTask { Upid = $"새것{i}", Type = "qmstart", Status = "OK", StartTimeUtc = now.AddMinutes(-i) }).ToList();
+        tasks.Add(new PveTask { Upid = "도는 것", Type = "vzdump", Status = "running", StartTimeUtc = now.AddHours(-5) });
+        tasks.Add(new PveTask { Upid = "실패", Type = "vzdump", Status = "job errors", StartTimeUtc = now.AddHours(-6) });
+        var recent = session.RecentTasks;
+        recent.Apply(tasks);
+        c.Equal((1, 1), (recent.RunningCount, recent.FailedCount), "진행 중 1 · 실패 1");
+        c.Equal(tasks.Count, recent.Items.Count, "서버가 준 것을 모두 보인다");
+    }
+
     /// <summary>API 토큰 세션이 거부되면 비밀번호 세션과 다른 안내(토큰 확인)를 보인다.</summary>
     public static void ExpiryTextByAuthMode(Checker c)
     {
-        static ServerSession Make(AuthMode mode)
-        {
-            var profile = new ConnectionProfile { Name = "lab", Host = "127.0.0.1", AuthMode = mode, ApiTokenId = "root@pam!t" };
-            return new ServerSession(new ProxmoxApiClient(profile), profile, "9.0");
-        }
-
-        using var password = Make(AuthMode.Password);
-        using var token = Make(AuthMode.ApiToken);
+        using var password = Session(AuthMode.Password);
+        using var token = Session(AuthMode.ApiToken);
         c.Is(password.ExpiryText() != token.ExpiryText(), "토큰·비밀번호 문구가 다르다", token.ExpiryText());
         c.Is(token.ExpiryText().Contains("lab"), "서버 이름이 들어간다", token.ExpiryText());
+    }
+
+    private static ServerSession Session(AuthMode mode)
+    {
+        var profile = new ConnectionProfile { Name = "lab", Host = "127.0.0.1", AuthMode = mode, ApiTokenId = "root@pam!t" };
+        return new ServerSession(new ProxmoxApiClient(profile), profile, "9.0");
     }
 }

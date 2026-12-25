@@ -21,9 +21,19 @@ internal sealed class AvaloniaAppParts : IAppParts
 
     public IGuestSecretStore GuestSecrets { get; } = new SecretStore();
 
-    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit)
+    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking)
     {
-        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, canEdit));
+        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, lacking));
+    }
+
+    public ViewSpec SdnPreview(ProxmoxApiClient api)
+    {
+        return new NativeView(() => new SdnPreviewView(api));
+    }
+
+    public ViewSpec Permissions(ProxmoxApiClient api, string id)
+    {
+        return new NativeView(() => new PermissionsView(api, id));
     }
 
     public IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node)
@@ -44,14 +54,18 @@ internal sealed class AvaloniaAppParts : IAppParts
             : null;
     }
 
-    public ViewSpec StorageGraph(ProxmoxApiClient api, string node, string storage)
+    public IReadOnlyList<NavTabSpec> StorageSummary(ProxmoxApiClient api, string node, string storage)
     {
-        return new NativeView(() => new Storage.StorageGraphTab(api, node, storage));
+        return
+        [
+            new NavTabSpec("summary", "GuestTab_Summary", "IconDashboard",
+                () => new NativeView(() => new Storage.StorageSummaryTab(api, node, storage)))
+        ];
     }
 
     public TableAction FileRestore(ProxmoxApiClient api, string node, string storage)
     {
-        return Storage.FileRestoreBrowser.Create(api, node, storage);
+        return Storage.FileRestoreBrowser.Create(api, _ => (node, storage));
     }
 
     public Task<string?> UploadAsync(ProxmoxApiClient api, string node, string storage, string content,
@@ -60,25 +74,11 @@ internal sealed class AvaloniaAppParts : IAppParts
         return Storage.StorageNavigator.UploadAsync(api, node, storage, content, owner);
     }
 
-    /// <summary>Ceph 설치 — 웹 UI 처럼 터미널에서 설치 마법사(pveceph install)를 띄운다(먼저 확인).</summary>
-    public TableAction CephInstall(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephTab_Install", IconKey = "IconTerminal",
-            Run = async (_, _) =>
-            {
-                await OpenCephInstallerAsync(api, node);
-                return null;
-            }
-        };
-    }
-
-    /// <summary>확인을 받고 노드 셸에서 pveceph install 을 연다.</summary>
+    /// <summary>Ceph 설치 — 버전·패키지 저장소를 고르고 터미널에서 pveceph install 을 띄운다.</summary>
     public static async Task OpenCephInstallerAsync(ProxmoxApiClient api, string node)
     {
-        if (await Ask.ConfirmAsync(Loc.T("Terminal_ConfirmCephInstall", node), Loc.T("CephTab_Install")))
-            await Services.ConsoleLauncher.OpenNodeShellAsync(api, node, "ceph_install");
+        if (await Presentation.Node.CephInstall.AskAsync(api, node, null) is { } options)
+            await Services.ConsoleLauncher.OpenNodeShellAsync(api, node, "ceph_install", options);
     }
 
     /// <summary>

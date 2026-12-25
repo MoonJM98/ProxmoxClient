@@ -5,115 +5,100 @@
                     xmlns:l="using:ProxmoxClient.UI.Localization"
                     xmlns:vm="using:ProxmoxClient.UI.ViewModels"
                     xmlns:mv="using:ProxmoxClient.UI.Views.Main"
+                    xmlns:v="using:ProxmoxClient.UI.Views.Controls"
+                    xmlns:s="using:ProxmoxClient.UI.Views.Shared"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
+    <!-- 아이콘(Icons.axaml 과 같은 Lucide 모양) -->
+    <StreamGeometry x:Key="IconChart">M0,0 M24,24 M3,3 V19 A2,2 0 0 0 5,21 H21 M19,9 L14,14 L10,10 L7,13</StreamGeometry>
+    <StreamGeometry x:Key="IconFilter">M0,0 M24,24 M3,6 H21 M7,12 H17 M10,18 H14</StreamGeometry>
+    <StreamGeometry x:Key="IconStar">M0,0 M24,24 M12,2 L15.09,8.26 L22,9.27 L17,14.14 L18.18,21.02 L12,17.77 L5.82,21.02 L7,14.14 L2,9.27 L8.91,8.26 Z</StreamGeometry>
+
+    <!-- 하단 탭 아이콘 — 데이터는 아이콘 이름 -->
+    <DataTemplate x:Key="TabIconTemplate" x:DataType="sys:String">
+        <Path Classes="icon" Width="{v:Size 20}" Height="{v:Size 20}" Data="{Binding Converter={x:Static c:Conv.Icon}}" />
+    </DataTemplate>
+
+    <!-- 게스트 상태 칩 — 템플릿은 켜고 끄는 것이 아니라 상태 대신 '템플릿' -->
+    <DataTemplate x:Key="GuestChipTemplate" x:DataType="m:PveResource">
+        <Panel>
+            <ContentControl Classes="status" IsVisible="{Binding IsTemplate}" Content="{l:Tr Guest_Template}"
+                            Foreground="{DynamicResource SubtleTextBrush}" />
+            <ContentControl Classes="status" IsVisible="{Binding !IsTemplate}"
+                            Foreground="{Binding Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}">
+                <ContentControl.Content>
+                    <MultiBinding Converter="{x:Static c:PhoneConv.GuestState}">
+                        <Binding Path="Status" />
+                        <Binding Path="Lock" />
+                    </MultiBinding>
+                </ContentControl.Content>
+            </ContentControl>
+        </Panel>
+    </DataTemplate>
+
+    <!-- 묶은 게스트 목록의 제목 — "⌄ pve1  실행 3 / 8" -->
+    <DataTemplate x:Key="GuestGroupTemplate" x:DataType="vm:GuestGroup">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Panel>
+                <Path Classes="icon" Width="{v:Size 12}" Height="{v:Size 12}" Data="{StaticResource IconChevronDown}" IsVisible="{Binding !IsCollapsed}" />
+                <Path Classes="icon" Width="{v:Size 12}" Height="{v:Size 12}" Data="{StaticResource IconChevronRight}" IsVisible="{Binding IsCollapsed}" />
+            </Panel>
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+            <TextBlock Classes="subtle" Text="{Binding Summary}" />
+        </StackPanel>
+    </DataTemplate>
+
     <!--
-        게스트 한 줄 — 누르면 목록(ItemsControl)의 Tag 에 넣은 명령을 실행한다(클러스터·노드 화면 공용).
+        게스트 한 줄 — 누르면 목록(ItemsControl)의 Tag 에 넣은 명령을, ⋯ 이나 길게 누르면 RowMenu.Command 를 실행한다
+        (클러스터·노드 화면 공용). 작업이 도는 동안은 상태 칩 자리에 "종료 중…".
+        목록에 byNode 클래스를 두면 막대 아래에 노드에서 차지하는 몫도 보인다.
     -->
     <DataTemplate x:Key="GuestRowTemplate" x:DataType="m:PveResource">
         <Border Classes="card" Padding="0" Margin="0,0,0,10">
-            <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                    <Ellipse Classes="dot" Margin="0,0,12,0"
-                             Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                    <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock Classes="title" Text="{Binding Name}" />
-                        <TextBlock Classes="subtle">
+            <Border.Styles>
+                <Style Selector="TextBlock.share">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+                <Style Selector="ItemsControl.byNode TextBlock.share">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+            </Border.Styles>
+            <Panel>
+                <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
+                    <StackPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,40,0">
+                            <Path Classes="icon favorite" Width="{v:Size 14}" Height="{v:Size 14}" Margin="0,0,6,0" Data="{StaticResource IconStar}"
+                                  IsVisible="{Binding IsFavorite}" />
+                            <TextBlock Grid.Column="1" Classes="title" Text="{Binding Name}" />
+                            <Panel Grid.Column="2" VerticalAlignment="Top" Margin="8,1,0,0">
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GuestChipTemplate}"
+                                                IsVisible="{Binding RunningTask, Converter={x:Static ObjectConverters.IsNull}}" />
+                                <ContentControl Classes="status" Foreground="{x:Static c:PhoneConv.BusyBrush}"
+                                                Content="{Binding RunningTask, Converter={x:Static c:PhoneConv.Doing}}"
+                                                IsVisible="{Binding RunningTask, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </Panel>
+                        </Grid>
+                        <TextBlock Classes="subtle" Margin="0,2,40,0">
                             <Run Text="{Binding VmId}" />
                             <Run Text="·" />
                             <Run Text="{Binding Kind, Converter={x:Static c:Conv.KindLabel}}" />
                             <Run Text="·" />
                             <Run Text="{Binding Node}" />
+                            <Run Text="{Binding HaState, Converter={x:Static mv:MainConv.HaProblem}}"
+                                 Foreground="{Binding HaState, Converter={x:Static c:PhoneConv.HaBrush}}" />
                         </TextBlock>
-                        <!-- 태그 — 태그마다 늘 같은 색 알약(데스크톱 표와 같은 팔레트), 많으면 다음 줄로 -->
-                        <ItemsControl ItemsSource="{Binding Tags}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="sys:String">
-                                    <Border Background="{Binding Converter={x:Static mv:MainConv.TagBrush}}"
-                                            CornerRadius="9" Padding="8,1" Margin="0,5,5,0">
-                                        <TextBlock Text="{Binding}" FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="White" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Border IsVisible="{Binding IsTemplate}" CornerRadius="6" Padding="6,2"
-                                Background="{DynamicResource TrackBrush}">
-                            <TextBlock Text="{l:Tr Guest_Template}" FontSize="11" />
-                        </Border>
-                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconChevronRight}"
-                              Opacity="0.5" />
-                    </StackPanel>
-
-                    <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,16,*"
-                          Margin="0,10,0,0" IsVisible="{Binding IsRunning}">
-                        <StackPanel Spacing="4">
-                            <TextBlock Classes="subtle" FontSize="11">
-                                <Run Text="CPU" />
-                                <Run Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
-                            </TextBlock>
-                            <ProgressBar Classes="usage" Value="{Binding CpuUsagePercent}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="4">
-                            <TextBlock Classes="subtle" FontSize="11">
-                                <Run Text="{l:Tr Common_Memory}" />
-                                <Run>
-                                    <Run.Text>
-                                        <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
-                                            <Binding Path="MemBytes" />
-                                            <Binding Path="MaxMemBytes" />
-                                        </MultiBinding>
-                                    </Run.Text>
-                                </Run>
-                            </TextBlock>
-                            <ProgressBar Classes="usage">
-                                <ProgressBar.Value>
-                                    <MultiBinding Converter="{x:Static c:Conv.Ratio}">
-                                        <Binding Path="MemBytes" />
-                                        <Binding Path="MaxMemBytes" />
-                                    </MultiBinding>
-                                </ProgressBar.Value>
-                            </ProgressBar>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Button>
-        </Border>
-    </DataTemplate>
-
-    <DataTemplate x:Key="NodeRowTemplate" x:DataType="m:PveNode">
-            <Border Classes="card" Padding="0" Margin="0,0,0,10">
-                <Button Classes="row"
-                        Command="{Binding $parent[ItemsControl].Tag}"
-                        CommandParameter="{Binding}">
-                    <StackPanel Spacing="10">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Ellipse Classes="dot" Margin="0,0,12,0"
-                                     Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                            <TextBlock Grid.Column="1" Classes="title" Text="{Binding Node}" />
-                            <TextBlock Grid.Column="2" Classes="subtle"
-                                       Text="{Binding UptimeSeconds, Converter={x:Static c:Conv.Uptime}}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding IsOnline}">
+                        <s:TagList Tags="{Binding Tags}" IsCompact="True" Wraps="True" Margin="0,5,0,0" />
+                        <Grid ColumnDefinitions="*,16,*" Margin="0,10,0,0" IsVisible="{Binding IsRunning}">
                             <StackPanel Spacing="4">
-                                <TextBlock Classes="subtle" FontSize="11">
+                                <TextBlock Classes="subtle" FontSize="{v:Font 11}">
                                     <Run Text="CPU" />
                                     <Run Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
-                                    <Run Text="·" />
-                                    <Run Text="{Binding CpuCount}" />
-                                    <Run Text="{l:Tr Common_Cores}" />
                                 </TextBlock>
-                                <ProgressBar Classes="usage" Value="{Binding CpuUsagePercent}" />
+                                <ProgressBar Classes="usage level" Value="{Binding CpuUsagePercent}" />
+                                <TextBlock Classes="subtle share" FontSize="{v:Font 11}" Text="{Binding NodeCpuPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" Spacing="4">
-                                <TextBlock Classes="subtle" FontSize="11">
+                                <TextBlock Classes="subtle" FontSize="{v:Font 11}">
                                     <Run Text="{l:Tr Common_Memory}" />
                                     <Run>
                                         <Run.Text>
@@ -124,7 +109,7 @@
                                         </Run.Text>
                                     </Run>
                                 </TextBlock>
-                                <ProgressBar Classes="usage">
+                                <ProgressBar Classes="usage level">
                                     <ProgressBar.Value>
                                         <MultiBinding Converter="{x:Static c:Conv.Ratio}">
                                             <Binding Path="MemBytes" />
@@ -132,83 +117,162 @@
                                         </MultiBinding>
                                     </ProgressBar.Value>
                                 </ProgressBar>
+                                <TextBlock Classes="subtle share" FontSize="{v:Font 11}" Text="{Binding NodeMemPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Button>
-            </Border>
-        </DataTemplate>
+                <Button Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                        Command="{Binding $parent[ItemsControl].(v:RowMenu.Command)}" CommandParameter="{Binding}"
+                        ToolTip.Tip="{l:Tr Phone_Menu}">
+                    <Path Classes="icon" Data="{StaticResource IconMore}" />
+                </Button>
+            </Panel>
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NodeRowTemplate" x:DataType="m:PveNode">
+        <Border Classes="card" Padding="0" Margin="0,0,0,10">
+            <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="title" Text="{Binding Node}" />
+                            <TextBlock Classes="subtle" IsVisible="{Binding IsOnline}">
+                                <Run Text="{l:Tr Node_Uptime}" />
+                                <Run Text="{Binding UptimeSeconds, Converter={x:Static c:Conv.Uptime}}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <ContentControl Grid.Column="1" Classes="status" VerticalAlignment="Top" Margin="8,1,0,0"
+                                        Content="{Binding Status, Converter={x:Static c:Conv.StatusName}}"
+                                        Foreground="{Binding Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding IsOnline}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="subtle" FontSize="{v:Font 11}">
+                                <Run Text="CPU" />
+                                <Run Text="{Binding CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                                <Run Text="·" />
+                                <Run Text="{Binding CpuCount}" />
+                                <Run Text="{l:Tr Common_Cores}" />
+                            </TextBlock>
+                            <ProgressBar Classes="usage level" Value="{Binding CpuUsagePercent}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                            <TextBlock Classes="subtle" FontSize="{v:Font 11}">
+                                <Run Text="{l:Tr Common_Memory}" />
+                                <Run>
+                                    <Run.Text>
+                                        <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
+                                            <Binding Path="MemBytes" />
+                                            <Binding Path="MaxMemBytes" />
+                                        </MultiBinding>
+                                    </Run.Text>
+                                </Run>
+                            </TextBlock>
+                            <ProgressBar Classes="usage level">
+                                <ProgressBar.Value>
+                                    <MultiBinding Converter="{x:Static c:Conv.Ratio}">
+                                        <Binding Path="MemBytes" />
+                                        <Binding Path="MaxMemBytes" />
+                                    </MultiBinding>
+                                </ProgressBar.Value>
+                            </ProgressBar>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Button>
+        </Border>
+    </DataTemplate>
 
     <DataTemplate x:Key="StorageRowTemplate" x:DataType="m:PveStorage">
-            <Border Classes="card" Padding="0" Margin="0,0,0,10">
+        <Border Classes="card" Padding="0" Margin="0,0,0,10">
             <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
                 <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Ellipse Classes="dot" Margin="0,0,12,0"
-                                 Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
                             <TextBlock Classes="title" Text="{Binding Storage}" />
                             <TextBlock Classes="subtle">
                                 <Run Text="{Binding Node}" />
                                 <Run Text="·" />
-                                <Run Text="{Binding PluginType}" />
+                                <Run Text="{Binding PluginType, Converter={x:Static mv:MainConv.StorageTypeName}}" />
                             </TextBlock>
                         </StackPanel>
-                        <TextBlock Grid.Column="2" Classes="subtle" VerticalAlignment="Top"
-                                   Text="{Binding UsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                        <ContentControl Grid.Column="1" Classes="status" VerticalAlignment="Top" Margin="8,1,0,0"
+                                        Content="{Binding Status, Converter={x:Static c:Conv.StatusName}}"
+                                        Foreground="{Binding Status, Converter={x:Static c:PhoneConv.StatusChipBrush}}" />
                     </Grid>
-                    <ProgressBar Classes="usage" Value="{Binding UsagePercent}" />
-                    <TextBlock Classes="subtle" FontSize="12">
-                        <Run>
-                            <Run.Text>
+                    <ProgressBar Classes="usage level" Value="{Binding UsagePercent}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="subtle" FontSize="{v:Font 12}">
+                            <TextBlock.Text>
                                 <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
                                     <Binding Path="DiskBytes" />
                                     <Binding Path="MaxDiskBytes" />
                                 </MultiBinding>
-                            </Run.Text>
-                        </Run>
-                    </TextBlock>
-                    <TextBlock Classes="subtle" FontSize="12" Text="{Binding Content}"
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock Grid.Column="1" Classes="subtle" FontSize="{v:Font 12}"
+                                   Text="{Binding UsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                    </Grid>
+                    <TextBlock Classes="subtle" FontSize="{v:Font 12}" Text="{Binding Content, Converter={x:Static mv:MainConv.StorageContent}}"
                                TextWrapping="Wrap" TextTrimming="None" />
                 </StackPanel>
             </Button>
-            </Border>
-        </DataTemplate>
+        </Border>
+    </DataTemplate>
 
     <DataTemplate x:Key="TaskRowTemplate" x:DataType="m:PveTask">
-            <Border Classes="card" Padding="0" Margin="0,0,0,8">
-                <Button Classes="row"
-                        Command="{Binding $parent[ItemsControl].Tag}"
-                        CommandParameter="{Binding}">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <Ellipse Classes="dot" Margin="0,0,12,0" VerticalAlignment="Top"
-                                 Fill="{Binding Status, Converter={x:Static c:Conv.TaskBrush}}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Classes="title" FontSize="15"
-                                       Text="{Binding Converter={x:Static c:Conv.TaskTitle}}" />
-                            <TextBlock Classes="subtle">
-                                <Run Text="{Binding Node}" />
-                                <Run Text="·" />
-                                <Run Text="{Binding User}" />
-                                <Run Text="·" />
-                                <Run Text="{Binding StartTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
-                            </TextBlock>
-                            <TextBlock Classes="subtle" Foreground="{StaticResource DangerBrush}"
-                                       Text="{Binding Status}" IsVisible="{Binding IsFailed}"
-                                       TextWrapping="Wrap" TextTrimming="None" />
-                        </StackPanel>
-                    </Grid>
+        <Border Classes="card" Padding="0" Margin="0,0,0,8">
+            <Panel>
+                <Button Classes="row" Command="{Binding $parent[ItemsControl].Tag}" CommandParameter="{Binding}">
+                    <StackPanel Spacing="2">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,40,0">
+                            <TextBlock Classes="title" FontSize="{v:Font 15}" Text="{Binding Converter={x:Static c:Conv.TaskTitle}}" />
+                            <ContentControl Grid.Column="1" Classes="status" VerticalAlignment="Top" Margin="8,0,0,0"
+                                            Content="{Binding Status, Converter={x:Static c:Conv.TaskStatusName}}"
+                                            Foreground="{Binding Status, Converter={x:Static c:PhoneConv.TaskChipBrush}}" />
+                        </Grid>
+                        <TextBlock Classes="subtle" Margin="0,0,40,0">
+                            <Run Text="{Binding StartTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
+                            <Run Text="·" />
+                            <!-- 걸린 시간(진행 중이면 지금까지) -->
+                            <Run>
+                                <Run.Text>
+                                    <MultiBinding Converter="{x:Static c:PhoneConv.TaskDuration}">
+                                        <Binding Path="StartTimeUtc" />
+                                        <Binding Path="EndTimeUtc" />
+                                        <Binding Path="$parent[ItemsControl].((vm:ClusterViewModel)DataContext).Now" />
+                                    </MultiBinding>
+                                </Run.Text>
+                            </Run>
+                        </TextBlock>
+                        <TextBlock Classes="subtle">
+                            <Run Text="{Binding Node}" />
+                            <Run Text="·" />
+                            <Run Text="{Binding User}" />
+                        </TextBlock>
+                        <TextBlock Classes="subtle" Foreground="{Binding Status, Converter={x:Static c:PhoneConv.TaskChipBrush}}"
+                                   Text="{Binding Status}" IsVisible="{Binding IsFailed}" />
+                    </StackPanel>
                 </Button>
-            </Border>
-        </DataTemplate>
+                <Button Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                        Command="{Binding $parent[ItemsControl].(v:RowMenu.Command)}" CommandParameter="{Binding}"
+                        ToolTip.Tip="{l:Tr Phone_Menu}">
+                    <Path Classes="icon" Data="{StaticResource IconMore}" />
+                </Button>
+            </Panel>
+        </Border>
+    </DataTemplate>
 
     <!-- 관리 목록 한 줄 — 아이콘 + 이름 + 화살표 -->
     <DataTemplate x:Key="MenuEntryTemplate" x:DataType="vm:MenuEntry">
-        <Button Classes="row" Padding="14,12" Command="{Binding Command}" CommandParameter="{Binding Parameter}">
+        <Button Classes="row" Classes.danger="{Binding IsDanger}" Padding="14,12" Command="{Binding Command}"
+                CommandParameter="{Binding Parameter}">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <Path Classes="icon" Data="{Binding IconKey, Converter={x:Static c:Conv.Icon}}" />
                 <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding Label}" VerticalAlignment="Center" />
-                <Path Grid.Column="2" Classes="icon" Width="14" Height="14" Opacity="0.5"
+                <Path Grid.Column="2" Classes="icon" Width="{v:Size 14}" Height="{v:Size 14}" Opacity="0.5"
                       Data="{StaticResource IconChevronRight}" />
             </Grid>
         </Button>

@@ -22,6 +22,11 @@ EOF
 # 노드 네트워크 화면에 다리가 보이게(실제 설치처럼) — 이미 만들어 둔 vmbr0 를 설정 파일에도
 grep -q vmbr0 /etc/network/interfaces 2>/dev/null || printf '\nauto vmbr0\niface vmbr0 inet manual\n\tbridge-ports none\n\tbridge-stp off\n\tbridge-fd 0\n' >> /etc/network/interfaces
 
+# DNS 화면이 바꿔 쓸 수 있게 — Docker 가 얹은 파일 대신 같은 서버를 적은 보통 파일로
+dns=$(grep -m1 '^nameserver' /etc/resolv.conf)
+umount /etc/resolv.conf && printf 'search e2e.lan\n%s\nnameserver 1.1.1.1\n' "$dns" > /etc/resolv.conf
+cat /etc/resolv.conf
+
 # VM 100: 작은 디스크 + Alpine virt ISO 로 부팅(VGA 콘솔에 로그인 프롬프트). 시작은 앱이 한다
 kvm=1
 [ -w /dev/kvm ] || { kvm=0; log "WARNING: /dev/kvm 없음 — TCG(느림)"; }

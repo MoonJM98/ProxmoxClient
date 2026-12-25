@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ProxmoxClient.Core.Api;
 
 namespace ProxmoxClient.Core.Settings;
 
@@ -16,9 +17,14 @@ public enum ByteDisplayUnit
 /// <summary>앱 전역 설정 — 불변 record, 외부 입력은 항상 <see cref="Normalize" /> 를 거친다.</summary>
 public sealed record AppSettings
 {
-    public const int MinRefreshIntervalSeconds = 1;
     public const int MaxRefreshIntervalSeconds = 60;
-    public const int DefaultRefreshIntervalSeconds = 1;
+
+    /// <summary>고를 수 있는 가장 짧은 간격 — 휴대폰 배치에서는 데이터·배터리를 아끼려고 늘린다.</summary>
+    public static int MinRefreshIntervalSeconds { get; set; } = 1;
+
+    /// <summary>저장한 설정이 없을 때의 간격.</summary>
+    /// <inheritdoc cref="MinRefreshIntervalSeconds" />
+    public static int DefaultRefreshIntervalSeconds { get; set; } = 1;
 
     /// <summary>시스템 언어를 따르는 값.</summary>
     public const string AutoLanguage = "auto";
@@ -35,8 +41,11 @@ public sealed record AppSettings
     /// <summary>표시 언어 코드("auto" = Windows 표시 언어, 그 외 "ko"·"en" 등 문화권 이름).</summary>
     public string Language { get; init; } = AutoLanguage;
 
-    /// <summary>게스트 목록에 템플릿을 보일지 — 숨기면 템플릿 열도 숨긴다.</summary>
+    /// <summary>게스트 목록에 템플릿을 보일지.</summary>
     public bool ShowTemplates { get; init; } = true;
+
+    /// <summary>글자 크기(%) — 화면 크기에 맞춘 크기에 곱한다.</summary>
+    public int TextPercent { get; init; } = DefaultTextPercent;
 
     /// <summary>화면 보호(모바일) — 최근 앱 미리보기를 가리고 화면 캡처·녹화를 막는다(Android FLAG_SECURE).</summary>
     public bool SecureScreen { get; init; }
@@ -44,11 +53,33 @@ public sealed record AppSettings
     /// <summary>메인 창 게스트 화면의 위쪽 상세 영역 높이(손잡이로 조절, px).</summary>
     public double GuestDetailHeight { get; init; } = DefaultGuestDetailHeight;
 
+    /// <summary>메인 창 게스트 상세를 접어 둘지 — 접으면 이름·전원 줄만 남고 목록이 넓어진다.</summary>
+    public bool GuestDetailCollapsed { get; init; }
+
+    /// <summary>메인 창 게스트 목록을 정렬하는 열(값 이름, 예: "Name"). 비어 있으면 번호 순.</summary>
+    public string GuestSortColumn { get; init; } = string.Empty;
+
+    public bool GuestSortDescending { get; init; }
+
     /// <summary>메인 창 노드 화면의 왼쪽 노드 목록 너비(손잡이로 조절, px).</summary>
     public double NodeListWidth { get; init; } = DefaultNodeListWidth;
 
+    /// <summary>메인 창 아래에 최근 작업을 펼쳐 둘지와 그 높이(손잡이로 조절, px).</summary>
+    public bool TaskPanelOpen { get; init; }
+
+    public double TaskPanelHeight { get; init; } = DefaultTaskPanelHeight;
+
+    /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
+    public bool ShowAdvancedFields { get; init; }
+
+    /// <summary>지난번에 쓴 2단계 인증 방식 — 다음에 먼저 고른다.</summary>
+    public TfaKind? LastTfaKind { get; init; }
+
+    public const int DefaultTextPercent = 100, MinTextPercent = 80, MaxTextPercent = 150, TextPercentStep = 10;
     public const double DefaultGuestDetailHeight = 300;
     public const double DefaultNodeListWidth = 290;
+    public const double DefaultTaskPanelHeight = 200;
+    public const double MinTaskPanelHeight = 120;
 
     [JsonIgnore] public TimeSpan RefreshInterval => TimeSpan.FromSeconds(RefreshIntervalSeconds);
 
@@ -56,13 +87,19 @@ public sealed record AppSettings
     {
         return this with
         {
-            RefreshIntervalSeconds =
-            Math.Clamp(RefreshIntervalSeconds, MinRefreshIntervalSeconds, MaxRefreshIntervalSeconds),
+            // 너무 짧으면 기본값 — 예전 휴대폰 앱은 쓰지도 않는 1초를 저장해 두었다
+            RefreshIntervalSeconds = RefreshIntervalSeconds < MinRefreshIntervalSeconds
+                ? DefaultRefreshIntervalSeconds
+                : Math.Min(RefreshIntervalSeconds, MaxRefreshIntervalSeconds),
             ByteUnit = Enum.IsDefined(ByteUnit) ? ByteUnit : ByteDisplayUnit.Auto,
             Language = string.IsNullOrWhiteSpace(Language) ? AutoLanguage : Language.Trim(),
+            GuestSortColumn = GuestSortColumn ?? string.Empty,
+            LastTfaKind = LastTfaKind is { } kind && Enum.IsDefined(kind) ? kind : null,
+            TextPercent = TextPercent is >= MinTextPercent and <= MaxTextPercent ? TextPercent : DefaultTextPercent,
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,
-            NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth
+            NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth,
+            TaskPanelHeight = TaskPanelHeight is >= MinTaskPanelHeight and <= 2000 ? TaskPanelHeight : DefaultTaskPanelHeight
         };
     }
 }

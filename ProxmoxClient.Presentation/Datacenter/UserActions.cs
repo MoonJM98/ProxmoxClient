@@ -1,7 +1,8 @@
-using System.Globalization;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Formatting;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -16,70 +17,37 @@ namespace ProxmoxClient.Presentation.Datacenter;
 internal static class UserActions
 {
     public const int MinPasswordLength = 8;
-    private const string DateFormat = "yyyy-MM-dd";
 
-    /// <param name="canEdit">User.Modify — 없으면 자기 암호 변경과 자기 API 토큰만(웹 UI 도 누구에게나 보인다).</param>
-    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, bool canEdit)
+    /// <summary>자기 암호와 API 토큰은 권한이 없어도 다룬다.</summary>
+    public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        var self = new List<TableAction>
-        {
-            new()
-            {
-                LabelKey = "DcUsers_Password", IconKey = "IconKey", NeedsSelection = true,
-                Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
-            },
-            AccessExtras.TokensAction(api)
-        };
-        if (!canEdit) return self;
-
+        var lacking = permissions.Missing("User.Modify");
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => permissions.MissingForUsers, Run = (_, owner) => AddAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!["userid"], owner)
             },
+            DeleteAction(row => UiText.T("DcUsers_DeleteConfirm", row["userid"]),
+                row => api.Users.DeleteAsync(row["userid"]), "DcUsers_Deleted",
+                row => row["userid"] != "root@pam", "DcUsers_RootProtected") with { Lacks = _ => permissions.MissingForUsers },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
-                Confirm = row => UiText.T("DcUsers_DeleteConfirm", row!["userid"]),
-                Run = async (row, _) =>
-                {
-                    // root@pam 은 서버가 지울 수 없게 막는다 — 요청 전에 알려 준다
-                    if (row!["userid"] == "root@pam") return UiText.T("DcUsers_RootProtected");
-                    await api.Users.DeleteAsync(row["userid"]);
-                    return UiText.T("DcUsers_Deleted");
-                }
+                LabelKey = "DcUsers_Password", IconKey = "IconKey", NeedsSelection = true,
+                AppliesTo = row => CanChangePassword(row["userid"]), BlockedKey = "DcUsers_PasswordRealmOnly",
+                Lacks = row => row is null || AccountActions.IsSelf(api, row["userid"]) ? null : permissions.MissingForUsers,
+                Run = (row, owner) => ChangePasswordAsync(api, row!["userid"], owner)
             },
-            ..self,
-            UnlockTfaAction(api),
-            PermissionsAction(api, "userid")
+            TokenActions.Open(api, permissions),
+            UnlockTfaAction(api) with { Lacks = _ => lacking },
+            UserPermissions.Action(api, permissions, row => row["userid"])
         ];
     }
-
-    /// <summary>
-    ///     실제 권한 보기(access/permissions?userid=) — 경로별 권한 목록. 토큰 창에서도 쓴다(<paramref name="idKey" />).
-    /// </summary>
-    public static TableAction PermissionsAction(ProxmoxApiClient api, string idKey, string? userPrefix = null)
-    {
-        return new TableAction
-        {
-            LabelKey = "DcUsers_Permissions", IconKey = "IconCheck", NeedsSelection = true,
-            Run = (row, owner) =>
-            {
-                var id = userPrefix is null ? row![idKey] : $"{userPrefix}!{row![idKey]}";
-                return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcUsers_PermissionsTitle", id),
-                    new TableSpec(() => PermissionRowsAsync(api, id), PermissionColumns, "DcUsers_PermissionsHint")));
-            }
-        };
-    }
-
-    private static readonly IReadOnlyList<TableColumn> PermissionColumns =
-    [
-        new() { Key = "path", HeaderKey = "Table_Path", Width = 200 },
-        new() { Key = "privs", HeaderKey = "DcRoles_Privs", Width = 0 }
-    ];
 
     /// <summary>2단계 인증 잠금 풀기(PVE 8.0+ — 낮은 서버엔 버튼이 없다).</summary>
     private static TableAction UnlockTfaAction(ProxmoxApiClient api)
@@ -87,6 +55,7 @@ internal static class UserActions
         return new TableAction
         {
             LabelKey = "DcUsers_UnlockTfa", IconKey = "IconShield", NeedsSelection = true,
+            AppliesTo = TfaState.IsLocked, BlockedKey = "Sec_TfaNotLocked",
             Requires = api.Users.Feature(nameof(UsersApi.UnlockTfaAsync)),
             Confirm = row => UiText.T("DcUsers_UnlockTfaConfirm", row!["userid"]),
             Run = async (row, _) =>
@@ -95,25 +64,6 @@ internal static class UserActions
                 return UiText.T("DcUsers_TfaUnlocked", row["userid"]);
             }
         };
-    }
-
-    /// <summary>응답은 {경로: {권한: 1|0}} — 경로마다 한 줄, 권한은 이름순(전파 안 되는 권한은 * 표시 없음).</summary>
-    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> PermissionRowsAsync(
-        ProxmoxApiClient api, string id)
-    {
-        var map = await api.Users.PermissionsAsync(id);
-        return map.OrderBy(kv => kv.Key, StringComparer.Ordinal)
-            .Select(kv => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
-            {
-                ["path"] = kv.Key, ["privs"] = PrivilegeList(kv.Value)
-            }).ToList();
-    }
-
-    /// <summary>{"VM.Audit":1,"Sys.Audit":1} → "Sys.Audit, VM.Audit".</summary>
-    private static string PrivilegeList(string json)
-    {
-        var props = Core.Models.PropertyString.Parse(Core.Models.PropertyString.FromJsonObject(json));
-        return string.Join(", ", props.Items.Select(i => i.Key).OrderBy(k => k, StringComparer.Ordinal));
     }
 
     // ------------------------------------------------------------ 추가
@@ -125,10 +75,15 @@ internal static class UserActions
 
         return await SubmitAsync(owner, "DcUsers_AddTitle",
         [
-            new FormField { Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true },
             new FormField
             {
-                Key = "realm", LabelKey = "DcTab_Realms", Kind = FormFieldKind.Choice, Choices = realms,
+                Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true,
+                // 이메일 아이디에도 영역이 붙는다 — 영역까지 적은 것이면 두 번 붙은 것이 보인다
+                LiveHint = values => values["name"].Contains('@') ? UiText.T("Sec_FullUserId", $"{values["name"]}@{values["realm"]}") : null
+            },
+            new FormField
+            {
+                Key = "realm", LabelKey = "Realm_Label", Kind = FormFieldKind.Choice, Choices = realms,
                 Initial = realms.Any(r => r.Item1 == "pve") ? "pve" : realms.FirstOrDefault().Item1 ?? ""
             },
             new FormField { Key = "password", LabelKey = "DcUsers_InitialPassword", Kind = FormFieldKind.Password,
@@ -141,9 +96,7 @@ internal static class UserActions
             new FormField { Key = "comment", LabelKey = "Table_Comment" },
             new FormField { Key = "firstname", LabelKey = "Table_FirstName" },
             new FormField { Key = "lastname", LabelKey = "Table_LastName" },
-            new FormField { Key = "email", LabelKey = "Table_Email", Trim = true },
-            new FormField { Key = "keys", LabelKey = "DcUsers_KeyIds", Advanced = true, Trim = true,
-                Hint = UiText.T("DcUsers_KeyIdsHint") }
+            new FormField { Key = "email", LabelKey = "Table_Email", Trim = true }
         ], values =>
         {
             var form = NonEmpty(values);
@@ -152,14 +105,13 @@ internal static class UserActions
             form["enable"] = values["enable"];
             // 암호는 PVE 영역만 — PAM·LDAP 등은 그 인증 시스템의 암호를 쓴다
             if (values["realm"] == "pve" && values["password"].Length > 0) form["password"] = values["password"];
-            if (ExpireEpoch(values["expire"]) is { } expire && expire != "0") form["expire"] = expire;
+            if (ExpireDate.Changed(values["expire"], "") is { } expire) form["expire"] = expire;
             return api.Users.CreateAsync(form);
         }, "DcUsers_Added", validate: values => ValidateNew(values));
     }
 
     private static string? ValidateNew(IReadOnlyDictionary<string, string> values)
     {
-        if (values["name"].Trim().Contains('@')) return UiText.T("DcUsers_NameNoRealm");
         if (values["realm"] == "pve" && PasswordProblem(values["password"], values["confirm"]) is { } problem)
             return problem;
         return ValidateCommon(values);
@@ -167,8 +119,8 @@ internal static class UserActions
 
     private static string? ValidateCommon(IReadOnlyDictionary<string, string> values)
     {
-        if (ExpireEpoch(values["expire"]) is null) return UiText.T("DcUsers_BadExpire", DateFormat);
-        return values["email"].Trim() is { Length: > 0 } email && !email.Contains('@') ? UiText.T("DcOpt_BadEmail") : null;
+        return ExpireProblem(values["expire"]) ??
+               (values["email"].Trim() is { Length: > 0 } email && !email.Contains('@') ? UiText.T("DcOpt_BadEmail") : null);
     }
 
     /// <summary>웹 UI 와 같이 8자 이상 + 확인 칸 일치.</summary>
@@ -188,27 +140,32 @@ internal static class UserActions
         var currentGroups = NormalizeList(Value("groups"));
         var groups = await GroupChoicesAsync(api);
 
-        return await SubmitAsync(owner, UiText.T("DcUsers_EditTitle", userId),
+        List<FormField> fields =
         [
-            new FormField { Key = "groups", LabelKey = "DcTab_Groups", Kind = FormFieldKind.MultiChoice,
+            new() { Key = "groups", LabelKey = "DcTab_Groups", Kind = FormFieldKind.MultiChoice,
                 Choices = groups, Initial = currentGroups },
             ExpireField(Value("expire")),
-            new FormField { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
+            new() { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
                 Initial = Value("enable") is "0" ? "0" : "1" },
-            new FormField { Key = "comment", LabelKey = "Table_Comment", Initial = Value("comment") },
-            new FormField { Key = "firstname", LabelKey = "Table_FirstName", Initial = Value("firstname") },
-            new FormField { Key = "lastname", LabelKey = "Table_LastName", Initial = Value("lastname") },
-            new FormField { Key = "email", LabelKey = "Table_Email", Initial = Value("email"), Trim = true },
-            new FormField { Key = "keys", LabelKey = "DcUsers_KeyIds", Advanced = true, Trim = true,
-                Initial = Value("keys"), Hint = UiText.T("DcUsers_KeyIdsHint") }
-        ], values =>
+            new() { Key = "comment", LabelKey = "Table_Comment", Initial = Value("comment") },
+            new() { Key = "firstname", LabelKey = "Table_FirstName", Initial = Value("firstname") },
+            new() { Key = "lastname", LabelKey = "Table_LastName", Initial = Value("lastname") },
+            new() { Key = "email", LabelKey = "Table_Email", Initial = Value("email"), Trim = true }
+        ];
+        if (TfaState.KeyIds(Value("keys")) is { } keys)
+            fields.Add(new FormField { Key = "_keys", LabelKey = $"{UiText.T("DcUsers_KeyIds")}: {keys}", Kind = FormFieldKind.Section });
+
+        return await SubmitAsync(owner, UiText.T("DcUsers_EditTitle", userId), fields, async values =>
         {
-            var form = values.Where(kv => kv.Key is not ("groups" or "expire"))
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+            // 고친 것만 보낸다 — 이 API 에는 digest 가 없어, 그사이 다른 사람이 바꾼 칸을 되돌리지 않게.
+            // delete 도 없다 — 비운 칸은 빈 문자열로 보내 지운다(웹 UI 와 같다)
+            var form = fields.Where(f => f.IsInput && values[f.Key] != f.Initial)
+                .ToDictionary(f => f.Key, f => values[f.Key], StringComparer.Ordinal);
+            form.Remove("expire");
+            if (ExpireDate.Changed(values["expire"], Value("expire")) is { } expire) form["expire"] = expire;
+            form.Remove("groups");
             if (NormalizeList(values["groups"]) != currentGroups) form["groups"] = NormalizeList(values["groups"]);
-            form["expire"] = ExpireEpoch(values["expire"]) ?? "0";
-            // 이 API 에는 delete 가 없다 — 비운 칸은 빈 문자열로 보내 지운다(웹 UI 와 같다)
-            return api.Users.UpdateAsync(userId, form);
+            return form.Count == 0 ? string.Empty : await api.Users.UpdateAsync(userId, form);
         }, "DcUsers_Updated", titleIsKey: false, validate: ValidateCommon);
     }
 
@@ -227,44 +184,38 @@ internal static class UserActions
 
     // ------------------------------------------------------------ 만료일
 
-    private static FormField ExpireField(string epoch)
+    /// <summary>만료 칸 — 날짜로만 고치므로 지금 끝나는 시각을 안내에 적는다.</summary>
+    /// <param name="initial">권하는 날짜 — 없으면 지금 만료.</param>
+    /// <param name="rules">지킬 것이 더 있으면 다음 줄에 적는다.</param>
+    internal static FormField ExpireField(string epoch, bool required = false, string? initial = null, string? rules = null)
     {
-        var initial = long.TryParse(epoch, out var seconds) && seconds > 0
-            ? DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime
-                .ToString(DateFormat, CultureInfo.InvariantCulture)
-            : string.Empty;
-        return new FormField { Key = "expire", LabelKey = "Table_Expires", Initial = initial, Trim = true,
-            Hint = UiText.T("DcUsers_ExpireHint", DateFormat) };
+        var hint = required ? ExpireDate.Format : UiText.T("DcUsers_ExpireHint", ExpireDate.Format);
+        if (ExpireDate.Time(epoch) is { } now) hint += $" · {UiText.T("Sec_ExpiresNow", TimeFormatter.Minutes(now))}";
+        if (rules is not null) hint += $"\n{rules}";
+        return new FormField { Key = "expire", LabelKey = "Table_Expires", Required = required, Initial = initial ?? ExpireDate.Text(epoch), Hint = hint };
     }
 
-    /// <summary>"2026-12-31" → 그날 0시(현지)의 epoch 초, 빈칸 → "0"(만료 없음), 형식 오류 → null.</summary>
-    internal static string? ExpireEpoch(string text)
+    /// <summary>형식이 틀렸으면 그 까닭.</summary>
+    internal static string? ExpireProblem(string text)
     {
-        if (text.Trim().Length == 0) return "0";
-        return DateTime.TryParseExact(text.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None,
-            out var date)
-            ? new DateTimeOffset(date).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)
-            : null;
+        return ExpireDate.Epoch(text) is null ? UiText.T("DcUsers_BadExpire", ExpireDate.Format) : null;
     }
 
     // ------------------------------------------------------------ 암호
 
-    /// <summary>
-    ///     암호 변경(PUT access/password) — PAM·PVE 영역만. root@pam 이 아니면 내 암호(confirmation-password)가
-    ///     필요하다(서버 규칙). 새 암호는 8자 이상 + 확인.
-    /// </summary>
-    private static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
+    /// <summary>암호를 서버가 가진 영역(PAM·PVE)인지 — 다른 영역의 암호는 그 인증 서버에 있다.</summary>
+    internal static bool CanChangePassword(string userId)
     {
-        var realm = userId[(userId.LastIndexOf('@') + 1)..];
-        if (realm is not ("pam" or "pve")) return UiText.T("DcUsers_PasswordRealmOnly", realm);
+        return userId.EndsWith("@pam", StringComparison.Ordinal) || userId.EndsWith("@pve", StringComparison.Ordinal);
+    }
 
-        var isRoot = string.Equals(api.Profile.UserName, "root@pam", StringComparison.Ordinal);
+    /// <summary>암호 변경(PUT access/password) — PAM·PVE 영역만. 새 암호는 8자 이상 + 확인.</summary>
+    internal static async Task<string?> ChangePasswordAsync(ProxmoxApiClient api, string userId, object? owner)
+    {
         // 내 암호 확인(confirmation-password)은 8.1+ — 낮은 서버엔 입력 창이 이 칸을 빼 준다(target)
         return await SubmitAsync(owner, UiText.T("DcUsers_PasswordTitle", userId),
         [
-            new FormField { Key = "confirmation-password", LabelKey = "DcUsers_MyPassword",
-                Kind = FormFieldKind.Password, Required = !isRoot,
-                Hint = UiText.T("DcUsers_MyPasswordHint", api.Profile.UserName) },
+            ..AccountActions.PasswordField(api, "confirmation-password"),
             new FormField { Key = "password", LabelKey = "DcUsers_NewPassword", Kind = FormFieldKind.Password,
                 Required = true },
             new FormField { Key = "confirm", LabelKey = "DcUsers_ConfirmPassword", Kind = FormFieldKind.Password,

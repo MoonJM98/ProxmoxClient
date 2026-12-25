@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="ProxmoxClient.UI.App"
+             Name="Proxmox Client"
              RequestedThemeVariant="Dark">
     <!-- WPF 앱과 같은 어두운 테마(항상) -->
 
@@ -27,10 +28,30 @@
                     <SolidColorBrush x:Key="SubtleTextBrush" Color="#9E9E9E" />
                     <SolidColorBrush x:Key="TrackBrush" Color="#333337" />
                     <SolidColorBrush x:Key="BannerBackgroundBrush" Color="#3A1F1C" />
+                    <!-- 꺼진 입력 칸 — 테마의 밝은 회색은 켜진 칸보다 눈에 띈다 -->
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#252526" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#252526" />
+                    <!-- 입력 칸의 안내 글 — 테마의 색(흰색의 30%)은 읽기 어렵다 -->
+                    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9E9E9E" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#9E9E9E" />
+                    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9E9E9E" />
+                    <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+                    <!-- 휴대폰 하단의 고른 탭 — 강조색 글자는 검은 바탕에서 어둡다 -->
+                    <SolidColorBrush x:Key="TabbedPageTabItemHeaderForegroundSelected" Color="#4FA8EE" />
+                    <!-- 접는 구역의 제목 — 테마의 검은 바탕 대신 단추와 같은 색 -->
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#333337" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#3F3F46" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#007ACC" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="#007ACC" />
+                    <SolidColorBrush x:Key="ExpanderContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#3F3F46" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="AccentBrush" Color="#007ACC" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#E5534B" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#FF7B72" />
+            <SolidColorBrush x:Key="DangerFillBrush" Color="#C4372C" />
             <SolidColorBrush x:Key="ScrimBrush" Color="#99000000" />
         </ResourceDictionary>
     </Application.Resources>

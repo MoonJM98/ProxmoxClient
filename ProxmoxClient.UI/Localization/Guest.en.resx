@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Guest2_RestoreTitle" xml:space="preserve">
+    <value>Restore {0} {1} backup ({2})</value>
+  </data>
+  <data name="Guest2_RestoreUnknown" xml:space="preserve">
+    <value>This backup cannot be restored here because its guest type is unknown.</value>
+  </data>
+  <data name="Guest2_RestoreIdNew" xml:space="preserve">
+    <value>Creates a new guest and leaves {0} {1} as it is. Enter {0} to overwrite that guest.</value>
+  </data>
+  <data name="Guest2_RestoreIdFree" xml:space="preserve">
+    <value>This guest was deleted, so it is restored with its original ID {0}. Entering an ID in use overwrites that guest.</value>
+  </data>
+  <data name="Guest2_RestoreUniqueHint" xml:space="preserve">
+    <value>Avoids address conflicts when both guests run. Not used when overwriting.</value>
+  </data>
+  <data name="Guest2_RestoreStarted" xml:space="preserve">
+    <value>Restoring as {0}. You will be notified when it finishes.</value>
+  </data>
+  <data name="Guest2_BadVmId" xml:space="preserve">
+    <value>The guest ID must be a number of 100 or higher.</value>
+  </data>
+  <data name="Guest2_Overwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="Guest2_OverwriteWarning" xml:space="preserve">
+    <value>This cannot be undone</value>
+  </data>
+  <data name="Guest2_OverwriteText" xml:space="preserve">
+    <value>All current disks and settings are erased and replaced with the backup.</value>
+  </data>
+  <data name="Guest2_OverwriteRunning" xml:space="preserve">
+    <value>It is running, so it is force-stopped first. Unsaved work is lost.</value>
+  </data>
+  <data name="Guest2_OverwriteOtherKind" xml:space="preserve">
+    <value>{0} {1} is a {2}, so this backup cannot overwrite it. Enter another ID.</value>
+  </data>
+  <data name="Guest2_OverwriteOtherNode" xml:space="preserve">
+    <value>{0} {1} is on node {2}, so it cannot be overwritten from here. Enter another ID.</value>
+  </data>
+  <data name="Guest2_Stopping" xml:space="preserve">
+    <value>Stopping {0} {1}...</value>
+  </data>
+  <data name="Guest2_StopFailed" xml:space="preserve">
+    <value>Could not stop {0} {1}: {2}</value>
+  </data>
+  <data name="Guest2_OverwriteTitle" xml:space="preserve">
+    <value>Overwrite {0} {1}</value>
+  </data>
+  <data name="Guest2_Template" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="Guest2_TaskLog" xml:space="preserve">
+    <value>Show task log</value>
+  </data>
+  <data name="Guest2_TaskRunning" xml:space="preserve">
+    <value>{0} in progress</value>
+  </data>
+  <data name="Guest2_StopAndDeleteTitle" xml:space="preserve">
+    <value>Stop and delete</value>
+  </data>
+  <data name="Guest2_StopAndDelete" xml:space="preserve">
+    <value>{0} {1} is running. Force-stop it and delete it?
+
+You must type its name on the next screen to delete it.</value>
+  </data>
+  <data name="Guest2_AfterReboot" xml:space="preserve">
+    <value>Applied after a reboot: {0}</value>
+  </data>
+  <data name="Guest2_RebootNow" xml:space="preserve">
+    <value>Reboot now</value>
+  </data>
+  <data name="Guest2_Rebooting" xml:space="preserve">
+    <value>Rebooting. The applied values are reloaded when it finishes.</value>
+  </data>
+  <data name="Guest2_Reverted" xml:space="preserve">
+    <value>The pending changes were reverted.</value>
+  </data>
+  <data name="Guest2_Default" xml:space="preserve">
+    <value>default</value>
+  </data>
+  <data name="Guest2_SavedNow" xml:space="preserve">
+    <value>Saved and applied right away.</value>
+  </data>
+  <data name="Guest2_SavedAfterReboot" xml:space="preserve">
+    <value>Saved. Applied after a reboot: {0}</value>
+  </data>
+  <data name="Guest2_FirewallDatacenterOff" xml:space="preserve">
+    <value>The datacenter firewall is off, so the rules below are not applied. Turn it on in Datacenter &gt; Firewall.</value>
+  </data>
+  <data name="Guest2_FirewallGuestOff" xml:space="preserve">
+    <value>The firewall of this guest is off, so the rules below are not applied.</value>
+  </data>
+  <data name="Guest2_FirewallNicOff" xml:space="preserve">
+    <value>Not applied to network devices with the firewall off: {0}</value>
+  </data>
+  <data name="Guest2_Gone" xml:space="preserve">
+    <value>Deleted</value>
+  </data>
+  <data name="Guest2_FilesMethod" xml:space="preserve">
+    <value>Connection method</value>
+  </data>
+  <data name="Guest2_FilesNotConnected" xml:space="preserve">
+    <value>Not connected. Reconnect, or change the connection method above.</value>
+  </data>
+  <data name="Guest2_FilesDetecting" xml:space="preserve">
+    <value>Looking for the guest address and open ports...</value>
+  </data>
+  <data name="Guest2_SmbWindowsOnly" xml:space="preserve">
+    <value>SMB is only available on Windows. Choose another connection method.</value>
+  </data>
+  <data name="Guest2_FilesConnectFailed" xml:space="preserve">
+    <value>Could not connect.
+{0}</value>
+  </data>
+  <data name="Guest2_FilesCount" xml:space="preserve">
+    <value>Items: {0}</value>
+  </data>
+  <data name="Guest2_FilesCountHidden" xml:space="preserve">
+    <value>Items: {0} ({1} hidden)</value>
+  </data>
+  <data name="Guest2_DaysAgo" xml:space="preserve">
+    <value>{0}d ago</value>
+  </data>
+  <data name="Guest2_HoursAgo" xml:space="preserve">
+    <value>{0}h ago</value>
+  </data>
+  <data name="Guest2_JustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Guest2_LastBackup" xml:space="preserve">
+    <value>Last backup: {0}</value>
+  </data>
+  <data name="Guest2_LastBackupLabel" xml:space="preserve">
+    <value>Last backup</value>
+  </data>
+  <data name="Guest2_BackupMissing" xml:space="preserve">
+    <value>This guest has no backups.</value>
+  </data>
+  <data name="Guest2_BackupStale" xml:space="preserve">
+    <value>The last backup is {0} days old.</value>
+  </data>
+  <data name="Guest2_BackupNotScheduled" xml:space="preserve">
+    <value>It is not in any scheduled backup either. Create a schedule in Datacenter &gt; Backup.</value>
+  </data>
+  <data name="Guest2_BackupUnread" xml:space="preserve">
+    <value>Some storages could not be read: {0}. Backups stored there are not listed.</value>
+  </data>
+  <data name="Guest2_BackupRunning" xml:space="preserve">
+    <value>Backing up.</value>
+  </data>
+  <data name="Guest2_BackupDone" xml:space="preserve">
+    <value>Backup finished.</value>
+  </data>
+  <data name="Guest2_BackupFailed" xml:space="preserve">
+    <value>The backup failed: {0}</value>
+  </data>
+  <data name="Guest2_StorageFree" xml:space="preserve">
+    <value>{0} · {1} free</value>
+  </data>
+  <data name="Guest2_CloneRunning" xml:space="preserve">
+    <value>Cloning as {0}. It continues if you close this page.</value>
+  </data>
+  <data name="Guest2_Cloned" xml:space="preserve">
+    <value>Cloned as {0}.</value>
+  </data>
+  <data name="Guest2_SnapshotNow" xml:space="preserve">
+    <value>{0}  ← now</value>
+  </data>
+  <data name="Guest2_TagsEdit" xml:space="preserve">
+    <value>Edit tags</value>
+  </data>
+  <data name="Guest2_TagsNew" xml:space="preserve">
+    <value>New tags</value>
+  </data>
+  <data name="Guest2_TagInvalid" xml:space="preserve">
+    <value>"{0}" is not a valid tag. Start with a letter or digit and use only letters, digits, and _ - + .</value>
+  </data>
+  <data name="Guest2_NotesEdit" xml:space="preserve">
+    <value>Edit notes</value>
+  </data>
+  <data name="Guest2_NoNotes" xml:space="preserve">
+    <value>No notes.</value>
+  </data>
+  <data name="Guest2_BadName" xml:space="preserve">
+    <value>Use only letters, digits, hyphens (-) and dots (.). The name must start and end with a letter or digit.</value>
+  </data>
+  <data name="Guest2_VmIdInUse" xml:space="preserve">
+    <value>ID {0} is already in use. Next free ID: {1}</value>
+  </data>
+  <data name="Guest2_BadCidr" xml:space="preserve">
+    <value>Enter the address in the form {0}.</value>
+  </data>
+  <data name="Guest2_NoIpHint" xml:space="preserve">
+    <value>Example: {0} - no address if empty</value>
+  </data>
+  <data name="Guest2_BadDomain" xml:space="preserve">
+    <value>Not a valid DNS domain: {0}</value>
+  </data>
+  <data name="Guest2_BadDns" xml:space="preserve">
+    <value>Enter DNS servers as IP addresses: {0}</value>
+  </data>
+  <data name="Guest2_NodeFree" xml:space="preserve">
+    <value>{0} · {1} memory free</value>
+  </data>
+  <data name="Guest2_GetFile" xml:space="preserve">
+    <value>Download or upload</value>
+  </data>
+  <data name="Guest2_GettingFile" xml:space="preserve">
+    <value>Getting the file. It appears in the list when it finishes.</value>
+  </data>
+  <data name="Guest2_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Guest2_DiscardText" xml:space="preserve">
+    <value>Your input will be lost. Leave this page?</value>
+  </data>
+  <data name="Guest2_ServerValues" xml:space="preserve">
+    <value>Values sent to the server</value>
+  </data>
+  <data name="Guest2_Privileged" xml:space="preserve">
+    <value>Privileged container</value>
+  </data>
+  <data name="Guest2_BadNetName" xml:space="preserve">
+    <value>Use up to 15 letters, digits, "_", "-" or ".", such as eth0.</value>
+  </data>
+  <data name="Guest2_RollbackWarning" xml:space="preserve">
+    <value>The current state will be lost</value>
+  </data>
+  <data name="CloudInit_PasswordClear" xml:space="preserve">
+    <value>Remove password</value>
+  </data>
+</root>

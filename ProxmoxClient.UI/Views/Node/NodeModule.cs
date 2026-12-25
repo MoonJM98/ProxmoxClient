@@ -18,12 +18,11 @@ internal static class NodeModule
     [SuppressMessage("Usage", "CA2255", Justification = "진입점·검증 등록은 모듈 초기화에서 하도록 정해진 방식(porting-guide 5항)")]
     internal static void Register()
     {
-        FeatureRegistry.Node = (session, node) => NodeNavigator.Create(session.Api, node.Node, session.Permissions);
+        FeatureRegistry.Node = (session, node) => NodeNavigator.Create(session, node.Node);
 
         const string area = "node";
         Add(area, "summary", "GuestTab_Summary", "IconList");
         Add(area, "notes", "NodeTab_Notes", "IconPencil");
-        Add(area, "shell", "NodeTab_Shell", "IconTerminal");
         Add(area, "network", "NodeTab_Network", "IconSwitch");
         Add(area, "certificates", "NodeTab_Certificates", "IconShield");
         Add(area, "dns", "NodeTab_Dns", "IconServer");
@@ -37,7 +36,7 @@ internal static class NodeModule
         Add(area, "disks", "NodeTab_Disks", "IconDatabase");
         Add(area, "ceph", "DcTab_Ceph", "IconDatabase");
         Add(area, "sdn", "DcTab_Sdn", "IconSwitch");
-        Add(area, "replication", "DcTab_Replication", "IconCopy");
+        Add(area, "replication", "DcTab_Replication", "IconRefresh");
         Add(area, "tasks", "GuestTab_Tasks", "IconArchive");
         Add(area, "subscription", "NodeTab_Subscription", "IconCheck");
     }
@@ -50,6 +49,6 @@ internal static class NodeModule
     /// <summary>미리보기 대상 노드(pve1)의 탭 하나 — 탐색 창과 같은 목록에서 고른다.</summary>
     private static Control Tab(PreviewContext ctx, string id)
     {
-        return NodeNavigator.Tabs(ctx.Api, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create();
+        return NodeNavigator.Tabs(ctx.Session, ctx.Node.Node, PermissionsInfo.Admin).First(t => t.Id == id).Create!();
     }
 }

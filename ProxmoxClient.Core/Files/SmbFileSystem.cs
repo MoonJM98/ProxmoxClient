@@ -94,7 +94,7 @@ public sealed class SmbFileSystem : IGuestFileSystem
         {
             var entries = new List<GuestFileEntry>();
             var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
-            foreach (var info in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
+            foreach (var info in new DirectoryInfo(Inside(directory)).EnumerateFileSystemInfos("*", options))
             {
                 ct.ThrowIfCancellationRequested();
                 entries.Add(ToEntry(info));
@@ -303,7 +303,16 @@ public sealed class SmbFileSystem : IGuestFileSystem
         return cut < _root.Length ? _root : trimmed[..cut];
     }
 
-    public string Combine(string directory, string name) => directory.TrimEnd('\\') + "\\" + name;
+    public string Combine(string directory, string name) => Inside(directory) + "\\" + name;
+
+    /// <summary>공유 안의 폴더만 받는다 — 그 밖의 경로(C:\… 등)는 게스트가 아니라 이 PC 의 것이다.</summary>
+    private string Inside(string directory)
+    {
+        var path = directory.Replace('/', '\\').TrimEnd('\\');
+        return (path + "\\").StartsWith(_root + "\\", StringComparison.OrdinalIgnoreCase)
+            ? path
+            : throw new GuestFileException(Res.T("Smb_OutsideShare", _root));
+    }
 
     private static string CheckName(string name)
     {

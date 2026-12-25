@@ -4,12 +4,14 @@ using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Login;
 
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>첫 화면 — 저장한 서버 목록. 누르면 로그인해 클러스터 화면으로 간다.</summary>
-public sealed partial class ProfilesViewModel : ViewModelBase
+public sealed partial class ProfilesViewModel : StatusViewModelBase
 {
     /// <summary>한 번의 연결에서 인증서 확인을 묻는 최대 횟수(재시도 사이에 또 바뀌는 비정상 상황 대비).</summary>
     private const int MaxCertificatePrompts = 2;
@@ -34,7 +36,7 @@ public sealed partial class ProfilesViewModel : ViewModelBase
         var profiles = await AppServices.Profiles.LoadAsync();
         Profiles.Clear();
         foreach (var profile in profiles)
-            Profiles.Add(new ProfileItem(profile, AppServices.Profiles.GetSecret(profile) is not null));
+            Profiles.Add(new ProfileItem(profile));
 
         IsEmpty = Profiles.Count == 0;
         RefreshPendingRestores();
@@ -91,54 +93,125 @@ public sealed partial class ProfilesViewModel : ViewModelBase
     {
         if (IsBusy) return;
 
-        var profile = item.Profile.Clone();
-        var secret = AppServices.Profiles.GetSecret(profile);
-        var remember = false;
-        if (secret is null)
+        if (item.Profile is { AuthMode: AuthMode.Password, OpenIdRealm: { } realm })
         {
-            var isToken = profile.AuthMode == AuthMode.ApiToken;
-            var answer = await AppServices.Dialogs.PromptAsync(
-                item.DisplayName,
-                isToken ? L.T("Connect_TokenPrompt", profile.ApiTokenId) : L.T("Connect_PasswordPrompt", profile.UserName),
-                isPassword: true,
-                watermark: isToken ? L.T("Profile_TokenSecret") : L.T("Profile_Password"),
-                checkLabel: AppServices.Profiles.CanRememberSecrets ? L.T("Profile_RememberSecret") : null,
-                isChecked: true);
-            if (answer is null || answer.Text.Length == 0) return;
-
-            secret = answer.Text;
-            remember = answer.IsChecked;
+            await ConnectOpenIdAsync(item, realm);
+            return;
         }
 
-        if (profile.AuthMode == AuthMode.ApiToken)
-            profile.ApiTokenSecret = SecureStringHelper.FromString(secret);
-        else
-            profile.Password = SecureStringHelper.FromString(secret);
-
+        var saved = AppServices.Profiles.GetSecret(item.Profile);
+        PromptResult? typed = null;
         ServerSession? session = null;
-        using var connecting = new CancellationTokenSource(); // 진행 표시의 취소·뒤로 가기
+        var rejected = string.Empty; // 앞에서 거절된 까닭 — 비밀번호를 바로 다시 묻는다
+        while (session is null)
+        {
+            if (saved is null || rejected.Length > 0)
+            {
+                typed = await AskSecretAsync(item, rejected);
+                if (typed is null || typed.Text.Length == 0) return;
+            }
+
+            var profile = item.Profile.Clone();
+            var secret = SecureStringHelper.FromString(typed?.Text ?? saved);
+            if (profile.AuthMode == AuthMode.ApiToken) profile.ApiTokenSecret = secret;
+            else profile.Password = secret;
+
+            rejected = string.Empty;
+            using var connecting = new CancellationTokenSource(); // 진행 표시의 취소·뒤로 가기
+            var ok = await TryAsync(async () =>
+                {
+                    await VpnTunnel.EnsureAsync(profile, ct: connecting.Token); // VPN 을 쓰는 서버는 터널부터(지원 안 하는 기기면 안내 오류)
+                    try
+                    {
+                        session = await LoginAsync(profile, item, connecting.Token);
+                    }
+                    catch (ProxmoxApiException ex) when (ex.StatusCode == 401)
+                    {
+                        rejected = typed is null && profile.AuthMode == AuthMode.Password
+                            ? L.T("Access_SavedPasswordRejected")
+                            : ex.Message;
+                    }
+                },
+                L.T("Connect_Busy", item.DisplayName), connecting);
+            if (connecting.IsCancellationRequested) session?.Dispose(); // 끝나는 순간 취소함 — 미리 받던 요청도 취소됐다
+            if (!ok || connecting.IsCancellationRequested) return;
+        }
+
+        if (typed is { IsChecked: true }) await StoreSecretAsync(item.Profile, typed.Text);
+        else if (typed is not null && saved is not null) await StoreSecretAsync(item.Profile, null); // 틀린 값을 남기지 않는다
+        await EnterAsync(item, session);
+    }
+
+    private async Task ConnectOpenIdAsync(ProfileItem item, string realm)
+    {
+        ServerSession? session = null;
+        using var connecting = new CancellationTokenSource();
         var ok = await TryAsync(async () =>
-            {
-                await VpnTunnel.EnsureAsync(profile, ct: connecting.Token); // VPN 을 쓰는 서버는 터널부터(지원 안 하는 기기면 안내 오류)
-                session = await LoginAsync(profile, item, connecting.Token);
-            },
-            L.T("Connect_Busy", item.DisplayName), connecting);
-        if (connecting.IsCancellationRequested) session?.Dispose(); // 끝나는 순간 취소함 — 미리 받던 요청도 취소됐다
-        if (!ok || session is null || connecting.IsCancellationRequested) return;
+        {
+            var runtime = await SignInWithBrowserAsync(item, realm, connecting.Token);
+            session = await LoginAsync(runtime, item, connecting.Token);
+            item.Profile.UserName = runtime.UserName; // 서버가 정한 아이디 — 목록에 보인다
+        }, L.T("OpenId_Waiting"), connecting);
+        if (connecting.IsCancellationRequested) session?.Dispose();
+        if (ok && !connecting.IsCancellationRequested) await EnterAsync(item, session!);
+    }
 
-        if (remember)
-            try
-            {
-                AppServices.Profiles.RememberSecret(item.Profile, secret);
-            }
-            catch (Exception ex)
-            {
-                await AppServices.Dialogs.AlertAsync(L.T("Error_Title"), ex.Message); // 연결은 그대로 진행
-            }
+    /// <summary>브라우저로 로그인하고, 받은 티켓을 "비밀번호"로 넣은 이번 연결용 프로필을 돌려준다.</summary>
+    private static async Task<ConnectionProfile> SignInWithBrowserAsync(ProfileItem item, string realm, CancellationToken ct)
+    {
+        if (!BrowserSignIn.IsSupported) throw new InvalidOperationException(L.T("OpenId_NotOnDevice"));
 
+        var runtime = item.Profile.Clone();
+        runtime.AuthMode = AuthMode.Password;
+        runtime.OpenIdRealm = realm;
+        using var client = new ProxmoxApiClient(runtime);
+        await LoginTrust.RunAsync(
+            () => OpenIdFlow.RunAsync(client, realm, ct, BrowserSignIn.Open),
+            rejection => LoginTrust.ConfirmAsync(rejection, runtime),
+            () =>
+            {
+                item.Profile.CertificateThumbprint = runtime.CertificateThumbprint;
+                return PersistTrustAsync(item.Profile);
+            });
+        runtime.Password = SecureStringHelper.FromString(client.AuthTicket ?? string.Empty);
+        return runtime;
+    }
+
+    private async Task EnterAsync(ProfileItem item, ServerSession session)
+    {
+        await AppServices.Profiles.MarkConnectedAsync(item.Profile);
         await AppServices.Navigator.PushAsync(new ClusterViewModel(session));
         await TerminalRestore.OfferAsync(session); // 앱이 죽어 끊긴 터미널이 이 서버에 있으면 다시 열지 묻는다
         RefreshPendingRestores();
+    }
+
+    private static Task<PromptResult?> AskSecretAsync(ProfileItem item, string rejected)
+    {
+        var isToken = item.Profile.AuthMode == AuthMode.ApiToken;
+        var prompt = isToken
+            ? L.T("Connect_TokenPrompt", item.Profile.ApiTokenId)
+            : L.T("Connect_PasswordPrompt", item.Profile.UserName);
+        return AppServices.Dialogs.PromptAsync(
+            item.DisplayName,
+            rejected.Length > 0 ? $"{rejected}\n{prompt}" : prompt,
+            isPassword: true,
+            watermark: isToken ? L.T("Profile_TokenSecret") : L.T("Profile_Password"),
+            checkLabel: AppServices.Profiles.CanRememberSecrets ? L.T("Profile_RememberSecret") : null,
+            isChecked: true);
+    }
+
+    /// <summary>비밀값을 보안 저장소에 두거나 지운다(null) — 못 해도 연결은 그대로 진행한다.</summary>
+    private static async Task StoreSecretAsync(ConnectionProfile profile, string? secret)
+    {
+        try
+        {
+            if (secret is null) AppServices.Profiles.ForgetSecret(profile);
+            else AppServices.Profiles.RememberSecret(profile, secret);
+        }
+        catch (Exception ex)
+        {
+            await AppServices.Dialogs.AlertAsync(L.T("Error_Title"), L.T("Access_StoreFailed", ex.Message));
+        }
     }
 
     /// <summary>
@@ -161,13 +234,14 @@ public sealed partial class ProfilesViewModel : ViewModelBase
                 catch (TfaRequiredException tfa)
                 {
                     // 2단계 인증 계정 — 코드를 받아 마저 로그인한다. 취소하면 조용히 끝낸다(사용자 취소와 같게)
-                    if (!await Views.Login.TfaDialog.RunAsync(api, tfa.Challenge))
+                    if (!await TfaDialog.RunAsync(api, tfa.Challenge))
                         throw new WriteCancelledException("POST", "/access/ticket");
                 }
                 // 버전 확인과 첫 화면 데이터를 동시에 요청한다(화면 전환을 기다리지 않고 미리 받기 시작)
                 var overview = api.GetClusterOverviewAsync(ct);
                 _ = overview.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
                 var permissionsTask = api.GetPermissionsSummaryAsync(ct);
+                var tagsTask = GuestTags.LoadAsync(api, ct); // 첫 목록부터 데이터센터의 태그 색으로
                 var version = await api.GetVersionAsync(ct);
                 var session = new ServerSession(api, profile, version.Version);
                 session.WatchExpiry();
@@ -179,17 +253,22 @@ public sealed partial class ProfilesViewModel : ViewModelBase
                 {
                     // 권한 요약을 못 읽어도 로그인은 진행 — 서버가 요청마다 권한을 다시 확인한다
                 }
+                await tagsTask;
                 session.Prefetch(overview);
                 return session;
             }
             catch (CertificateTrustException ex) when (prompt < MaxCertificatePrompts)
             {
                 api.Dispose();
-                if (!await ConfirmCertificateAsync(ex.Rejection)) throw;
+                if (!await LoginTrust.ConfirmAsync(ex.Rejection, profile)) throw;
 
-                profile.CertificateThumbprint = ex.Rejection.Thumbprint;
-                item.Profile.CertificateThumbprint = ex.Rejection.Thumbprint;
+                item.Profile.CertificateThumbprint = profile.CertificateThumbprint;
                 await AppServices.Profiles.SaveAsync(item.Profile);
+            }
+            catch (ProxmoxApiException ex) when (ex.StatusCode == 401 && profile.AuthMode == AuthMode.ApiToken)
+            {
+                api.Dispose();
+                throw new ProxmoxApiException(ex.StatusCode, ex.ResponseExcerpt, L.T("Access_TokenRejected"));
             }
             catch
             {
@@ -197,23 +276,6 @@ public sealed partial class ProfilesViewModel : ViewModelBase
                 throw;
             }
         }
-    }
-
-    private static Task<bool> ConfirmCertificateAsync(CertificateRejection rejection)
-    {
-        var details = L.T("Cert_Details",
-            rejection.Host,
-            ServerCertificateValidator.FormatThumbprint(rejection.Thumbprint),
-            rejection.Subject,
-            rejection.Issuer,
-            rejection.Expires);
-
-        return rejection.IsMismatch
-            ? AppServices.Dialogs.ConfirmAsync(L.T("Cert_MismatchTitle"),
-                L.T("Cert_MismatchText", ServerCertificateValidator.FormatThumbprint(rejection.PinnedThumbprint!),
-                    details),
-                L.T("Cert_Trust"), true)
-            : AppServices.Dialogs.ConfirmAsync(L.T("Cert_NewTitle"), L.T("Cert_NewText", details), L.T("Cert_Trust"));
     }
 }
 
@@ -226,7 +288,7 @@ public sealed class TerminalRestoreItem(ProfileItem item, int count)
 }
 
 /// <summary>목록의 프로필 한 줄.</summary>
-public sealed class ProfileItem(ConnectionProfile profile, bool hasSavedSecret)
+public sealed class ProfileItem(ConnectionProfile profile)
 {
     public ConnectionProfile Profile { get; } = profile;
 
@@ -234,9 +296,14 @@ public sealed class ProfileItem(ConnectionProfile profile, bool hasSavedSecret)
 
     public string Address => Profile.Port == 8006 ? Profile.Host : $"{Profile.Host}:{Profile.Port}";
 
-    public string Account => Profile.AuthMode == AuthMode.ApiToken ? Profile.ApiTokenId ?? string.Empty : Profile.UserName;
+    public string Account => Profile.AuthMode == AuthMode.ApiToken ? Profile.ApiTokenId ?? string.Empty
+        : Profile is { OpenIdRealm: { } realm, UserName.Length: 0 } ? L.T("OpenId_Account", realm)
+        : Profile.UserName;
 
-    public bool HasSavedSecret { get; } = hasSavedSecret;
+    public string LastConnected => Profile.LastConnectedUtc is { } at ? L.T("Access_LastConnected", Format.LocalTime(at)) : string.Empty;
 
     public string Initial => DisplayName.Length > 0 ? char.ToUpperInvariant(DisplayName[0]).ToString() : "?";
+
+    /// <summary>화면 낭독기가 읽는 글자.</summary>
+    public override string ToString() => $"{DisplayName}, {Address}";
 }

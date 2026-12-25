@@ -14,7 +14,7 @@ public sealed class TasksApi(ProxmoxApiClient api) : PveDomainApi(api)
         CancellationToken ct = default)
     {
         var from = start > 0 ? $"&start={start}" : string.Empty;
-        return Api.GetTableAsync($"{T(node, upid)}/log?limit={limit}{from}", ct);
+        return Api.GetLogAsync($"{T(node, upid)}/log?limit={limit}{from}", ct);
     }
 
     /// <summary>작업 상태 — status(running·stopped), 끝났으면 exitstatus(OK 또는 오류 문구).</summary>
@@ -25,8 +25,17 @@ public sealed class TasksApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     [PveApi("DELETE", "/nodes/{node}/tasks/{upid}")]
-    public Task<string> StopAsync(string node, string upid, CancellationToken ct = default)
+    public async Task<string> StopAsync(string node, string upid, CancellationToken ct = default)
     {
-        return Api.DeleteActionAsync(T(node, upid), ct);
+        Api.NoteStopping(upid, true); // 응답보다 작업이 먼저 끝날 수 있다
+        try
+        {
+            return await Api.DeleteActionAsync(T(node, upid), ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            Api.NoteStopping(upid, false);
+            throw;
+        }
     }
 }

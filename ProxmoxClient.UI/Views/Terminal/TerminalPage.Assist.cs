@@ -108,7 +108,13 @@ public sealed partial class TerminalPage
     {
         if (_history is null) return;
 
-        var typed = TerminalAssist.CommandFrom(TerminalAssist.CursorLine(_terminal.Buffer).Text) ?? string.Empty;
+        if (_terminal.Buffer.IsAlternateScreen)
+        {
+            AppServices.Dialogs.Toast(L.T("Term_HistoryShellOnly")); // 고른 명령이 편집기의 키로 먹힌다
+            return;
+        }
+
+        var typed = TerminalAssist.CommandFrom(TerminalAssist.CursorLine(_terminal.Buffer).Text)?.TrimStart() ?? string.Empty;
         var items = _history.Items.Where(c => typed.Length == 0 || c.Contains(typed, StringComparison.Ordinal)).ToList();
         if (items.Count == 0)
         {
@@ -196,12 +202,4 @@ public sealed partial class TerminalPage
             }
         }
     }
-
-    private void AttachHistory(TerminalViewModelKey key)
-    {
-        _history = new TerminalHistory(key.Value);
-    }
 }
-
-/// <summary>기록 묶음 이름 — 서버(주소:포트) + 대상 경로(노드 셸·CT 콘솔).</summary>
-public readonly record struct TerminalViewModelKey(string Value);

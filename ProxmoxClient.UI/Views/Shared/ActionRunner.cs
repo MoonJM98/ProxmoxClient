@@ -20,9 +20,7 @@ public static class ActionRunner
         var confirmed = false;
         if (action.Confirm is { } confirm)
         {
-            if (!await AppServices.Dialogs.ConfirmAsync(Loc.T("TableTab_ConfirmTitle"), confirm(row), label,
-                    action.LabelKey.Contains("Delete", StringComparison.OrdinalIgnoreCase) ||
-                    action.IconKey is "IconTrash"))
+            if (!await AppServices.Dialogs.ConfirmAsync(Loc.T("TableTab_ConfirmTitle"), confirm(row), label, action.IsDanger))
                 return null;
 
             confirmed = true;
@@ -46,6 +44,12 @@ public static class Ask
     public static Task<bool> ConfirmAsync(string text, string? title = null, bool destructive = false)
     {
         return AppServices.Dialogs.ConfirmAsync(title ?? Loc.T("TableTab_ConfirmTitle"), text, null, destructive);
+    }
+
+    /// <summary>저장하지 않은 것을 버릴지.</summary>
+    public static Task<bool> DiscardAsync(string title)
+    {
+        return AppServices.Dialogs.ConfirmAsync(title, Loc.T("Nh_DiscardText"), Loc.T("Guest2_Discard"), destructive: true);
     }
 
     public static Task InfoAsync(string text, string? title = null)

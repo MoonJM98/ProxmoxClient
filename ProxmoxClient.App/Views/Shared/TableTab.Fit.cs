@@ -28,8 +28,9 @@ public partial class TableTab
 
             var widest = TextWidth(Localization.Loc.T(column.HeaderKey), headerFace, dpi);
             foreach (var row in rows) widest = Math.Max(widest, TextWidth(row[column.Key], typeface, dpi));
-            TableGrid.Columns[i].Width = new DataGridLength(
-                Math.Clamp(widest + CellPadding, column.Width, Math.Max(column.Width, MaxAutoColumnWidth)));
+            var width = Math.Clamp(widest + CellPadding, column.Width, Math.Max(column.Width, MaxAutoColumnWidth));
+            TableGrid.Columns[i].MinWidth = width; // 없으면 WPF 가 스크롤 대신 열을 눌러 창에 맞춘다
+            TableGrid.Columns[i].Width = new DataGridLength(width);
         }
     }
 

@@ -1,28 +1,45 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views;
 
 public partial class AppShell : UserControl
 {
+    /// <summary>열린 메뉴와 펼친 목록 — 맨 뒤가 마지막에 연 것. 닫힌 것을 두면 지나간 화면이 버려지지 않는다.</summary>
+    private static readonly List<Popup> Menus = [];
+
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
+    private Page? _untitled; // 제목 줄을 잠깐 감춘 화면
+
+    static AppShell()
+    {
+        Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) =>
+        {
+            Menus.Remove(popup);
+            if (popup is { IsOpen: true, IsLightDismissEnabled: true }) Menus.Add(popup);
+        });
+    }
 
     public AppShell()
     {
         InitializeComponent();
-        DataContext = AppServices.Dialogs;
         // 안전 영역(상태 표시줄·탐색 막대)은 페이지(PageNavigationHost)와 아래 가림막이 각자 피한다 —
         // 최상위가 셸 전체에 또 여백을 주면 두 번 띄워진다
         TopLevel.SetAutoSafeAreaPadding(this, false);
         AddHandler(GotFocusEvent, OnFocusChanged, RoutingStrategies.Bubble);
+        Overlay.NoticeSpaceChanged += space => Host.Margin = new Thickness(0, 0, 0, space);
         AppServices.Navigator.Attach(_navigation);
+        _navigation.PropertyChanged += OnNavigationChanged;
         Host.Page = _navigation;
     }
 
@@ -59,6 +76,9 @@ public partial class AppShell : UserControl
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         if (_topLevel is not null) _topLevel.BackRequested += OnBackRequested;
+        _topLevel?.AddHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.AddHandler(KeyDownEvent, OnTextSizeKey);
+        _topLevel?.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets)
         {
@@ -66,21 +86,25 @@ public partial class AppShell : UserControl
             ApplySafeArea(insets.SafeAreaPadding);
         }
 
-        AppServices.Dialogs.PropertyChanged += OnDialogsChanged;
-        SheetOverlay.PointerPressed += OnSheetScrimPressed;
-        PlaceSheet();
         ClipboardHelper.TopLevel = _topLevel;
+        if (_topLevel is not null) FollowSize(_topLevel);
 
         if (_navigation.CurrentPage is null) await AppServices.Navigator.PushAsync(new ProfilesViewModel());
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_topLevel is not null) _topLevel.BackRequested -= OnBackRequested;
+        if (_topLevel is not null)
+        {
+            _topLevel.BackRequested -= OnBackRequested;
+            UnfollowSize(_topLevel);
+        }
+
+        _topLevel?.RemoveHandler(KeyDownEvent, OnKeyDown);
+        _topLevel?.RemoveHandler(KeyDownEvent, OnTextSizeKey);
+        _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
-        AppServices.Dialogs.PropertyChanged -= OnDialogsChanged;
-        SheetOverlay.PointerPressed -= OnSheetScrimPressed;
         if (ReferenceEquals(ClipboardHelper.TopLevel, _topLevel)) ClipboardHelper.TopLevel = null;
         _topLevel = null;
         ApplyKeyboardInset(0); // 새 화면에 붙을 때 이전 키보드 여백이 남지 않게
@@ -90,72 +114,25 @@ public partial class AppShell : UserControl
         Host.SetCurrentValue(ContentProperty, null);
     }
 
-    /// <summary>입력 대화상자가 열리면 입력란에 바로 포커스(키보드가 올라온다).</summary>
-    private void OnDialogsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(DialogService.Sheet)) PlaceSheet();
-        if (e.PropertyName == nameof(DialogService.Current) && AppServices.Dialogs.Current is { HasInput: true })
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                DialogInput.Focus();
-                DialogInput.SelectAll();
-            }, Avalonia.Threading.DispatcherPriority.Input);
-    }
-
     private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e)
     {
         ApplySafeArea(e.SafeAreaPadding);
+        // Android 는 움직임 없이 사라지거나 높이만 바뀐 키보드(다른 키보드 앱으로 바꿀 때)를 이것으로만 알린다
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_topLevel?.InputPane is { } pane) FollowKeyboard(pane.State, pane.OccludedRect);
+        });
     }
 
-    /// <summary>안전 영역 — 가림막 안의 카드·알림을 상태 표시줄·탐색 막대·노치 밖으로.</summary>
+    /// <summary>안전 영역(상태 표시줄·탐색 막대·노치) — 겹침 층과 키보드 여백이 함께 쓴다.</summary>
     private void ApplySafeArea(Thickness safe)
     {
         _safeArea = safe;
-        BusyOverlay.Padding = safe;
-        DialogOverlay.Padding = safe;
-        PlaceSheet();
-        ToastBubble.Margin = new Thickness(24 + safe.Left, 0, 24 + safe.Right, 48 + safe.Bottom);
+        Overlay.ApplySafeArea(safe);
         if (KeyboardInset > 0) ApplyKeyboardInset(KeyboardInset);
     }
 
     private Thickness _safeArea;
-
-    /// <summary>
-    ///     시트 자리 — 바텀 시트(<see cref="IBottomSheet" />)는 화면 아래 끝에 붙여 위 모서리만 둥글게(탐색 막대 몫은 안쪽 여백),
-    ///     나머지는 가운데 카드.
-    /// </summary>
-    private void PlaceSheet()
-    {
-        var safe = _safeArea;
-        if (AppServices.Dialogs.Sheet is IBottomSheet)
-        {
-            SheetOverlay.Padding = new Thickness(safe.Left, safe.Top + 24, safe.Right, 0);
-            SheetCard.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
-            SheetCard.Margin = new Thickness(0);
-            SheetCard.MaxWidth = 640;
-            SheetCard.CornerRadius = new CornerRadius(16, 16, 0, 0);
-            SheetCard.Padding = new Thickness(0, 0, 0, safe.Bottom);
-        }
-        else
-        {
-            SheetOverlay.Padding = safe;
-            SheetCard.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-            SheetCard.Margin = new Thickness(16, 24);
-            SheetCard.MaxWidth = 560;
-            SheetCard.ClearValue(Border.CornerRadiusProperty);
-            SheetCard.Padding = new Thickness(0);
-        }
-    }
-
-    /// <summary>바텀 시트 바깥(어두운 곳)을 누르면 닫는다 — 휴대폰 관례.</summary>
-    private void OnSheetScrimPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-    {
-        if (ReferenceEquals(e.Source, SheetOverlay) && AppServices.Dialogs.Sheet is IBottomSheet sheet)
-        {
-            sheet.Dismiss();
-            e.Handled = true;
-        }
-    }
 
     /// <summary>
     ///     화면 키보드가 올라오거나 내려갔다. 앱은 화면 끝까지 그리므로(edge-to-edge) Android 가 창을 줄여 주지 않는다 —
@@ -163,8 +140,13 @@ public partial class AppShell : UserControl
     /// </summary>
     private void OnInputPaneChanged(object? sender, InputPaneStateEventArgs e)
     {
-        var inset = e.NewState == InputPaneState.Open ? Math.Max(0, Bounds.Height - e.EndRect.Top) : 0;
-        ApplyKeyboardInset(inset);
+        FollowKeyboard(e.NewState, e.EndRect);
+    }
+
+    private void FollowKeyboard(InputPaneState state, Rect covered)
+    {
+        var inset = state == InputPaneState.Open ? Math.Max(0, Bounds.Height - covered.Top) : 0;
+        if (Math.Abs(inset - KeyboardInset) > 0.5) ApplyKeyboardInset(inset);
     }
 
     /// <summary>
@@ -175,7 +157,18 @@ public partial class AppShell : UserControl
     {
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
+        Overlay.OnKeyboardChanged(inset > 0);
+        HideBars(inset > 0 && Bounds.Height - inset < 240);
         if (inset > 0) RevealFocused();
+    }
+
+    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml)을 감춘다.</summary>
+    private void HideBars(bool hide)
+    {
+        Classes.Set("typing", hide);
+        if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
+        _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
+        if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
     }
 
     public double KeyboardInset { get; private set; }
@@ -186,19 +179,44 @@ public partial class AppShell : UserControl
         if (KeyboardInset > 0) RevealFocused();
     }
 
-    /// <summary>줄어든 화면이 다시 배치된 뒤 포커스 칸을 스크롤 영역 안으로(여백을 조금 둔다).</summary>
+    /// <summary>줄어든 화면이 다시 배치된 뒤 포커스 칸을 스크롤 영역 안으로(여백을 조금 둔다). 몇 줄만 남으면 찾기 칸은 맨 위로 — 바로 아래에 결과가 보이게.</summary>
     private void RevealFocused()
     {
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused)
-                focused.BringIntoView(new Rect(-8, -8, focused.Bounds.Width + 16, focused.Bounds.Height + 24));
+            if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control focused) return;
+
+            var finding = Classes.Contains("typing") && TextInputOptions.GetContentType(focused) == TextInputContentType.Search;
+            focused.BringIntoView(new Rect(-8, -8, focused.Bounds.Width + 16, finding ? Bounds.Height : focused.Bounds.Height + 24));
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>뒤로 가기 — 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
+    /// <summary>바로 찾기 — 콘솔·터미널에서는 그 키를 서버가 받아야 하므로 열지 않는다(PC 의 콘솔 창은 이 셸 밖에 있다).</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!AppKeys.IsQuickFind(e) || _navigation.CurrentPage is IOwnsTouchDrag) return;
+
+        e.Handled = true;
+        _ = QuickFind.ShowAsync();
+    }
+
+    /// <summary>길게 눌러 연 메뉴는 손을 떼면 초점을 잃어 Esc 를 받지 못한다 — 뒤의 화면이 받기 전에 메뉴를 닫는다.</summary>
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Menus.LastOrDefault()?.Child?.IsKeyboardFocusWithin == false && CloseMenu()) e.Handled = true;
+    }
+
+    /// <summary>뒤로 가기 — 메뉴나 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (AppServices.Dialogs.HandleBack()) e.Handled = true;
+        if (CloseMenu() || Overlay.GoBack()) e.Handled = true;
+    }
+
+    private static bool CloseMenu()
+    {
+        if (Menus.LastOrDefault() is not { } menu) return false;
+
+        menu.Close();
+        return true;
     }
 }

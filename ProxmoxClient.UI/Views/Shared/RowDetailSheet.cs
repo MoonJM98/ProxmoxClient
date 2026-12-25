@@ -18,9 +18,16 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     /// <summary>시트가 화면을 덮는 최대 비율 — 위에 원래 화면이 조금 보여 시트임을 알 수 있게.</summary>
     private const double MaxSheetFraction = 0.88;
 
-    private readonly Grid _layout;
+    /// <summary>이보다 낮으면(눕힌 휴대폰) 단추가 다 들어가지 않는다.</summary>
+    private const double LowScreen = 520;
 
-    public RowDetailSheet(string title, string? status, StatusChip.Tone? tone, IReadOnlyList<(string Label, string Value)> fields,
+    private readonly Grid _layout;
+    private readonly StackPanel _list = new();
+    private readonly StackPanel _scrolled;
+    private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0), [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
+    private TopLevel? _screen;
+
+    public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
         IReadOnlyList<(string Key, string Value)> extra, IReadOnlyList<SheetAction> actions)
     {
         var handle = new Border
@@ -32,44 +39,43 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         if (!string.IsNullOrEmpty(status))
         {
-            var chip = StatusChip.Create(status, full: status.Length <= 40, tone: tone);
+            var chip = StatusChip.Create(status, level, full: status.Length <= 40);
             chip.Margin = new Thickness(10, 0, 0, 0);
-            chip.MaxWidth = 200;
+            chip[!MaxWidthProperty] = TextScale.Size(200);
             DockPanel.SetDock(chip, Dock.Right);
             header.Children.Add(chip);
         }
 
         header.Children.Add(new SelectableTextBlock
         {
-            Text = title, Classes = { "headline" }, TextWrapping = TextWrapping.Wrap, FontSize = 17,
+            Text = title, Classes = { "headline" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(17),
             FontWeight = FontWeight.SemiBold
         });
 
-        var list = new StackPanel { Spacing = 0 };
-        foreach (var (label, value) in fields) list.Children.Add(FieldRow(label, value));
+        foreach (var (label, value) in fields) _list.Children.Add(FieldRow(label, value));
 
         if (extra.Count > 0)
         {
             var raw = new StackPanel();
             foreach (var (key, value) in extra) raw.Children.Add(FieldRow(key, value));
-            list.Children.Add(new Expander
+            _list.Children.Add(new Expander
             {
                 Header = L.T("TableTab_RawFields", extra.Count), Content = raw, Margin = new Thickness(0, 8, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             });
         }
 
+        _scrolled = new StackPanel { Children = { _list } };
         var body = new ScrollViewer
         {
-            Content = list, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            Content = _scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         };
 
         // 작업 단추: 열기(강조)는 한 줄 전체, 나머지는 두 칸씩(단추가 많아도 정보 칸이 좁아지지 않게),
         // 지우기처럼 되돌릴 수 없는 작업은 맨 아래 한 줄 전체·빨간 글자
-        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(0, 12, 0, 0) };
         var normal = actions.Where(a => !a.Primary && !a.Danger).ToList();
         var pairs = new Avalonia.Controls.Primitives.UniformGrid { Columns = normal.Count > 1 ? 2 : 1 };
-        foreach (var action in actions.Where(a => a.Primary)) buttons.Children.Add(ActionButton(action));
+        foreach (var action in actions.Where(a => a.Primary)) _buttons.Children.Add(ActionButton(action));
         for (var i = 0; i < normal.Count; i++)
         {
             var button = ActionButton(normal[i]);
@@ -78,8 +84,8 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             pairs.Children.Add(button);
         }
 
-        if (normal.Count > 0) buttons.Children.Add(pairs);
-        foreach (var action in actions.Where(a => a.Danger && !a.Primary)) buttons.Children.Add(ActionButton(action));
+        if (normal.Count > 0) _buttons.Children.Add(pairs);
+        foreach (var action in actions.Where(a => a.Danger && !a.Primary)) _buttons.Children.Add(ActionButton(action));
 
         var close = new Button
         {
@@ -87,45 +93,81 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             HorizontalContentAlignment = HorizontalAlignment.Center, MinHeight = 48, Margin = new Thickness(0, 6, 0, 0)
         };
         close.Click += (_, _) => Dismiss();
-        buttons.Children.Add(close);
 
-        // 손잡이 · 머리 · 정보(남는 높이, 넘치면 스크롤) · 단추(늘 보임)
+        // 손잡이 · 머리 · 정보(남는 높이, 넘치면 스크롤) · 단추와 닫기(늘 보임)
         _layout = new Grid
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto"), Margin = new Thickness(16, 10, 16, 12)
+            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(16, 10, 16, 12)
         };
         Grid.SetRow(header, 1);
         Grid.SetRow(body, 2);
-        Grid.SetRow(buttons, 3);
+        Grid.SetRow(_buttons, 3);
+        Grid.SetRow(close, 4);
         _layout.Children.Add(handle);
         _layout.Children.Add(header);
         _layout.Children.Add(body);
-        _layout.Children.Add(buttons);
+        _layout.Children.Add(_buttons);
+        _layout.Children.Add(close);
         Content = _layout;
+    }
 
-        AttachedToVisualTree += (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(this) is { } top) _layout.MaxHeight = top.Bounds.Height * MaxSheetFraction;
-        };
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _screen = TopLevel.GetTopLevel(this)!;
+        _screen.SizeChanged += OnScreenSizeChanged; // 시트를 연 채 눕히기도 한다
+        Fit(_screen.Bounds.Height);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _screen!.SizeChanged -= OnScreenSizeChanged;
+    }
+
+    private void OnScreenSizeChanged(object? sender, SizeChangedEventArgs e) => Fit(e.NewSize.Height);
+
+    /// <summary>화면이 낮으면 작업 단추도 정보와 함께 민다 — [닫기]는 늘 보인다.</summary>
+    private void Fit(double screenHeight)
+    {
+        _layout.MaxHeight = screenHeight * MaxSheetFraction;
+        Panel place = screenHeight < LowScreen ? _scrolled : _layout;
+        if (_buttons.Parent == place) return;
+
+        ((Panel)_buttons.Parent!).Children.Remove(_buttons);
+        place.Children.Add(_buttons);
     }
 
     private Button ActionButton(SheetAction action)
     {
         var button = new Button
         {
-            Content = action.Label, HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = action.Label, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 48, Padding = new Thickness(14, 8)
         };
         if (action.Primary) button.Classes.Add("accent");
         if (action.Danger) button.Foreground = Brush("BrushErr");
         IconAssist.SetIcon(button, Icon(action.IconKey));
         ToolTip.SetTip(button, action.Label);
+        if (action.WhyNot is { } whyNot) _ = LockAsync(button, whyNot);
         button.Click += (_, _) =>
         {
             Chosen = action;
             AppServices.Dialogs.CloseSheet();
         };
         return button;
+    }
+
+    /// <summary>할 수 없는 작업이면 단추를 잠그고 까닭을 위에 보인다 — 시트는 아래에 붙어 있어 단추 자리는 그대로다.</summary>
+    private async Task LockAsync(Button button, Task<string?> whyNot)
+    {
+        if (await whyNot is not { } reason) return;
+
+        button.IsEnabled = false;
+        button.ClearValue(ForegroundProperty); // 지우기의 빨간 글자는 눌러질 것처럼 보인다
+        if (_list.Children.OfType<TextBlock>().Any(shown => shown.Text == reason)) return; // 앞 단추와 같은 까닭
+
+        _list.Children.Add(new TextBlock { Text = reason, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
     }
 
     /// <summary>고른 작업(닫기·바깥 누름·뒤로 가기면 null).</summary>
@@ -176,4 +218,5 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 }
 
 /// <summary>상세 시트의 작업 단추 하나 — Primary 는 강조색(열기), Danger 는 빨간 글자로 맨 아래.</summary>
-public sealed record SheetAction(string Label, string IconKey, bool Primary, bool Danger, object? Tag);
+/// <param name="WhyNot">할 수 없는 까닭(할 수 있으면 null) — 서버의 답이 오면 단추를 잠근다.</param>
+public sealed record SheetAction(string Label, string IconKey, bool Primary, bool Danger, object? Tag, Task<string?>? WhyNot = null);

@@ -131,6 +131,9 @@ internal static class DebugTestHook
             case "dialog":
                 _ = AppServices.Dialogs.PromptAsync("E2E", "Dialog overlay safe-area check", watermark: "input");
                 break;
+            case "confirm":
+                AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
+                break;
             case "dismiss":
                 AppServices.Dialogs.TryCancelCurrent();
                 AppServices.Dialogs.CloseSheet();

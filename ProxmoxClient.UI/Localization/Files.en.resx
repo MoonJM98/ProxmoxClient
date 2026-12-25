@@ -19,4 +19,18 @@
   <data name="GuestFiles_ContainerReadConfirm" xml:space="preserve">
     <value>Read the files of "{0}" through the node shell (pct exec)? Listing files runs commands inside the container. Continue?</value>
   </data>
+  <data name="Files_Select" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="Files_Unselect" xml:space="preserve">
+    <value>Deselect</value>
+  </data>
+  <data name="Files_NoSftpConnections" xml:space="preserve">
+    <value>No saved connection profiles.
+Save a server address and account once, then just pick it next time.</value>
+  </data>
+  <data name="Files_NoSftpAccounts" xml:space="preserve">
+    <value>No saved accounts.
+One account can be used by several connection profiles.</value>
+  </data>
 </root>

@@ -6,24 +6,10 @@ namespace ProxmoxClient.UI.Services;
 /// <summary>숫자 표시 형식(용량·비율·가동 시간).</summary>
 public static class Format
 {
-    private static readonly string[] Units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-
+    /// <summary>용량 — PC 목록·표와 같은 모양이고 앱 설정의 용량 단위를 따른다.</summary>
     public static string Bytes(long bytes)
     {
-        if (bytes <= 0) return "0 B";
-
-        double value = bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < Units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return unit == 0
-            ? $"{bytes} B"
-            : value.ToString(value >= 100 ? "0" : value >= 10 ? "0.0" : "0.00", CultureInfo.CurrentCulture) + " " +
-              Units[unit];
+        return ByteFormatter.Format(Math.Max(0, bytes));
     }
 
     public static string UsedOf(long used, long total)
@@ -51,13 +37,19 @@ public static class Format
         return L.T("Format_UptimeMinutes", Math.Max(1, span.Minutes));
     }
 
+    /// <summary>걸린 시간 — 한 시간까지는 초도 보인다.</summary>
+    public static string Duration(TimeSpan span)
+    {
+        if (span < TimeSpan.Zero) span = TimeSpan.Zero; // 서버와 이 기기의 시계가 조금 다를 수 있다
+        if (span.TotalHours >= 1) return Uptime((long)span.TotalSeconds);
+
+        return span.TotalMinutes >= 1
+            ? L.T("Phone_MinutesSeconds", span.Minutes, span.Seconds)
+            : L.T("Phone_Seconds", span.Seconds);
+    }
+
     public static string LocalTime(DateTime utc)
     {
-        if (utc == default) return "-";
-
-        var local = utc.ToLocalTime();
-        return local.Date == DateTime.Today
-            ? local.ToString("T", CultureInfo.CurrentCulture)
-            : local.ToString("g", CultureInfo.CurrentCulture);
+        return utc == default ? "-" : TimeFormatter.Short(utc);
     }
 }

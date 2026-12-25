@@ -82,6 +82,9 @@ internal static class NetworkActions
 
         fields.Add(new FormField { Key = "cidr", LabelKey = "Table_Cidr", Initial = Initial("cidr") });
         fields.Add(new FormField { Key = "gateway", LabelKey = "Table_Gateway", Initial = Initial("gateway") });
+        // 서버는 보내지 않은 주소를 설정에서 뺀다
+        fields.Add(new FormField { Key = "cidr6", LabelKey = "NodeNetwork_Cidr6", Initial = Initial("cidr6") });
+        fields.Add(new FormField { Key = "gateway6", LabelKey = "NodeNetwork_Gateway6", Initial = Initial("gateway6") });
 
         if (type == "bridge")
         {
@@ -117,8 +120,10 @@ internal static class NetworkActions
             ? Loc.T(type == "bond" ? "NodeNetwork_AddBond" : "NodeNetwork_AddBridge")
             : Loc.T("NodeNetwork_EditTitle", row["iface"]);
 
-        return SubmitAsync(owner, title, fields, values =>
+        return SubmitAsync(owner, title, fields, input =>
         {
+            // 서버는 VLAN 인식 값이 오기만 하면(0 이어도) 켠다 — 끈 것은 빈 값으로 두어 빼거나 지운다
+            var values = input.ToDictionary(kv => kv.Key, kv => kv is { Key: "bridge_vlan_aware", Value: "0" } ? "" : kv.Value);
             if (row is null)
             {
                 var form = NonEmpty(values);

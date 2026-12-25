@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Gs_AgentSyncTime" xml:space="preserve">
+    <value>Synchronize the guest clock after resume, snapshot, rollback or migration</value>
+  </data>
+  <data name="Gs_AgentSyncTimeHint" xml:space="preserve">
+    <value>Sets the guest clock to the node's time after the VM was paused and its clock fell behind.</value>
+  </data>
+  <data name="Gs_AgentTrim" xml:space="preserve">
+    <value>TRIM after move</value>
+  </data>
+  <data name="Gs_AgentNoFreeze" xml:space="preserve">
+    <value>no freeze</value>
+  </data>
+  <data name="Gs_AgentSync" xml:space="preserve">
+    <value>sync clock</value>
+  </data>
+  <data name="Gs_PickAboveFirst" xml:space="preserve">
+    <value>Choose the field above first</value>
+  </data>
+  <data name="Gs_GuestChoice" xml:space="preserve">
+    <value>{0} · {1} · {2}</value>
+  </data>
+  <data name="Gs_TargetSlot" xml:space="preserve">
+    <value>Attach as</value>
+  </data>
+  <data name="Gs_TargetSlotHint" xml:space="preserve">
+    <value>Only free slots on the target guest are listed.</value>
+  </data>
+  <data name="Gs_SlotUnused" xml:space="preserve">
+    <value>{0} (hand over without attaching)</value>
+  </data>
+  <data name="Gs_ReassignSummary" xml:space="preserve">
+    <value>Hands the disk {0} ({1}) over from {2} to {3} as {4}.</value>
+  </data>
+  <data name="Gs_CtCoresHint" xml:space="preserve">
+    <value>Leave empty to use all cores of this node ({0}). A larger number is capped at {0}.</value>
+  </data>
+  <data name="Gs_AfterRestart" xml:space="preserve">
+    <value>After restart: {0}</value>
+  </data>
+  <data name="Gs_Gone" xml:space="preserve">
+    <value>removed</value>
+  </data>
+  <data name="Gs_DefaultOf" xml:space="preserve">
+    <value>default ({0})</value>
+  </data>
+  <data name="Gs_GraphUsed" xml:space="preserve">
+    <value>Used</value>
+  </data>
+  <data name="Gs_GraphTotal" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Gs_GraphReceived" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="Gs_GraphSent" xml:space="preserve">
+    <value>Sent</value>
+  </data>
+  <data name="Gs_GraphRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="Gs_GraphWritten" xml:space="preserve">
+    <value>Written</value>
+  </data>
+  <data name="Gs_AgentOff" xml:space="preserve">
+    <value>Agent off</value>
+  </data>
+  <data name="Gs_AgentOffHint" xml:space="preserve">
+    <value>The guest agent is off, so the IP is unknown. Turn it on in Options, then reboot.</value>
+  </data>
+  <data name="Gs_AgentOffHint_Mobile" xml:space="preserve">
+    <value>The guest agent is off, so the IP is unknown. Turn it on, then reboot.</value>
+  </data>
+  <data name="Gs_AgentPending" xml:space="preserve">
+    <value>Reboot needed</value>
+  </data>
+  <data name="Gs_AgentPendingHint" xml:space="preserve">
+    <value>The guest agent is turned on. Reboot the guest to apply it.</value>
+  </data>
+  <data name="Gs_AgentSilent" xml:space="preserve">
+    <value>Agent not responding</value>
+  </data>
+  <data name="Gs_AgentSilentHint" xml:space="preserve">
+    <value>The guest agent is not responding. Install and start qemu-guest-agent inside the guest.</value>
+  </data>
+  <data name="Gs_NoAddress" xml:space="preserve">
+    <value>No address</value>
+  </data>
+  <data name="Gs_NetworkRefused" xml:space="preserve">
+    <value>Couldn't read</value>
+  </data>
+  <data name="Gs_VmNetworkTitle" xml:space="preserve">
+    <value>VM {0} network</value>
+  </data>
+  <data name="Gs_NetworkDetails" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Gs_TurnAgentOn" xml:space="preserve">
+    <value>Turn on agent</value>
+  </data>
+  <data name="Gs_Ip" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="Gs_AddCloudInitDrive" xml:space="preserve">
+    <value>Add Cloud-Init drive</value>
+  </data>
+  <data name="Gs_MdevFree" xml:space="preserve">
+    <value>{0} available</value>
+  </data>
+  <data name="Gs_NoSnapshot" xml:space="preserve">
+    <value>A disk or device does not support snapshots (for example, plain LVM or a raw file), so you cannot take a new one.</value>
+  </data>
+  <data name="Gs_SnapshotConfig" xml:space="preserve">
+    <value>Settings then</value>
+  </data>
+  <data name="Gs_SnapshotConfigTitle" xml:space="preserve">
+    <value>Settings in snapshot {0}</value>
+  </data>
+  <data name="Gs_SnapshotThen" xml:space="preserve">
+    <value>Value then</value>
+  </data>
+  <data name="Gs_SnapshotNow" xml:space="preserve">
+    <value>Now {0}</value>
+  </data>
+  <data name="Gs_SnapshotConfigHint" xml:space="preserve">
+    <value>The settings when the snapshot was made. Items that differ from now come first. Rolling back brings these values back.</value>
+  </data>
+  <data name="Gs_SnapshotRam" xml:space="preserve">
+    <value>Also saves the memory contents (about {0}), which takes more time and space.</value>
+  </data>
+  <data name="Gs_SnapshotFiles" xml:space="preserve">
+    <value>Files in use may be left inconsistent</value>
+  </data>
+  <data name="Gs_SnapshotFilesHint" xml:space="preserve">
+    <value>Include the memory or turn on the guest agent.</value>
+  </data>
+  <data name="Gs_CtNetHint" xml:space="preserve">
+    <value>While running, the IP addresses in use are shown. Double-click or Edit to change.</value>
+  </data>
+  <data name="Gs_CtNetHint_Mobile" xml:space="preserve">
+    <value>While running, the IP addresses in use are shown. Tap to change.</value>
+  </data>
+  <data name="Gs_CloudInitIpHint" xml:space="preserve">
+    <value>Example: {0} - DHCP if both IPv4 and IPv6 are empty</value>
+  </data>
+  <data name="Gs_GatewayNeedsIp" xml:space="preserve">
+    <value>A gateway needs an IP address of the same type.</value>
+  </data>
+  <data name="Gs_AddressNow" xml:space="preserve">
+    <value>{0} (now {1})</value>
+  </data>
+  <data name="Gs_FormatSnapshots" xml:space="preserve">
+    <value>{0} (supports snapshots)</value>
+  </data>
+  <data name="Gs_StorageSkipped" xml:space="preserve">
+    <value>Left out because new volumes cannot be created there: {0}</value>
+  </data>
+  <data name="Gs_ExistingVolume" xml:space="preserve">
+    <value>Volume to attach</value>
+  </data>
+  <data name="Gs_ExistingVolumeHint" xml:space="preserve">
+    <value>New volumes cannot be created on this storage, so an existing one is attached.</value>
+  </data>
+  <data name="Gs_TotalCores" xml:space="preserve">
+    <value>Total cores: {0}</value>
+  </data>
+  <data name="Gs_MonitorConfirm" xml:space="preserve">
+    <value>This command runs on {0}.
+
+{1}</value>
+  </data>
+  <data name="Gs_MonitorStops" xml:space="preserve">
+    <value>The VM shuts down or restarts. Unsaved work may be lost.</value>
+  </data>
+  <data name="Gs_MonitorHistory" xml:space="preserve">
+    <value>Use the up/down arrows for history.</value>
+  </data>
+  <data name="HwEd_StorageUnread" xml:space="preserve">
+    <value>Could not read the files on storage '{0}': {1}</value>
+  </data>
+  <data name="HwDisk_SizeNow" xml:space="preserve">
+    <value>The current size is {0} GiB.</value>
+  </data>
+  <data name="HwDisk_SizeAfter" xml:space="preserve">
+    <value>{0} GiB now → {1} GiB after</value>
+  </data>
+</root>

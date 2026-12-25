@@ -3,10 +3,7 @@ using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Guest.Tabs;
 
-/// <summary>
-///     digest 로 지키는 쓰기 — 읽은 뒤 다른 곳에서 설정이 바뀌어 서버가 거절하면(<see cref="ProxmoxApiException.IsDigestMismatch" />)
-///     실패 대신 "다시 불러왔으니 확인 후 다시 하라" 는 문구를 돌려준다. 표(TableTab)는 문구가 오면 목록을 다시 읽는다.
-/// </summary>
+/// <summary>digest 로 지키는 쓰기 — 읽은 뒤 다른 곳에서 설정이 바뀌었으면 서버가 거절한다. 표(TableTab)의 작업은 표가 알린다.</summary>
 internal static class DigestGuard
 {
     /// <summary>
@@ -21,6 +18,7 @@ internal static class DigestGuard
             : null;
     }
 
+    /// <summary>표 밖의 쓰기 — 거절되면(<see cref="ProxmoxApiException.IsDigestMismatch" />) 실패 대신 다시 불러왔다는 문구를 돌려준다.</summary>
     public static async Task<string?> RunAsync(Func<Task<string?>> work)
     {
         try
@@ -31,12 +29,5 @@ internal static class DigestGuard
         {
             return UiText.T("Digest_Changed");
         }
-    }
-
-    /// <summary>표 단추의 실행을 감싼다(확인 문구 등 나머지는 그대로).</summary>
-    public static TableAction Wrap(TableAction action)
-    {
-        var run = action.Run;
-        return action with { Run = (row, owner) => RunAsync(() => run(row, owner)) };
     }
 }

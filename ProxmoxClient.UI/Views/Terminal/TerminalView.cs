@@ -15,48 +15,28 @@ namespace ProxmoxClient.UI.Views.Terminal;
 ///     <list type="bullet">
 ///         <item>출력: 수신 스레드에서 <see cref="Write" /> → 버퍼 해석 → 화면 갱신은 한 프레임에 한 번으로 모은다.</item>
 ///         <item>입력: 보이지 않는 입력 칸(IME·소프트 키보드)을 커서 위치에 두고, 조합 중인 글자(한글)는 커서 자리에 그린다.</item>
-///         <item>마우스: 끌어 선택·두 번 눌러 단어·세 번 눌러 줄, 오른쪽 단추는 선택이 있으면 복사·없으면 붙여넣기(Windows 터미널).
-///             프로그램이 마우스 보고를 켜면(mc·htop) 클릭·휠을 그대로 보낸다(Shift 를 누르면 선택).</item>
-///         <item>터치: 끌어 스크롤, 길게 눌러 선택, 두 손가락 벌려 글자 크기, 탭하면 키보드.</item>
 ///     </list>
+///     마우스는 TerminalView.Mouse.cs, 손가락은 Touch.cs, 고르기는 Selection.cs, 스크롤은 Scroll.cs, 링크는 Links.cs, 그림·파일은 Files.cs.
 /// </summary>
-public sealed class TerminalView : Grid
+public sealed partial class TerminalView : Grid
 {
     private const double MinFont = 8;
     private const double MaxFont = 32;
-    private static readonly Thickness Pad = new(6, 4);
+
+    /// <summary>글 둘레 — PC 는 오른쪽에 스크롤 막대 자리를 비운다. 손가락 화면의 막대는 올려 볼 때만 글 위에 나온다.</summary>
+    private static readonly Thickness Pad = new(6, 4, Platform.PlatformInfo.IsTouch ? 6 : BarWidth, 4);
 
     private readonly Surface _surface;
     private readonly TextBox _input;
+
+    /// <summary>화면 키보드로 치는 글(터치 기기만).</summary>
+    private readonly Controls.SoftText? _soft;
+
     private readonly DispatcherTimer _longPress = new() { Interval = TimeSpan.FromMilliseconds(450) };
-    private readonly Dictionary<IPointer, Point> _touches = [];
     private TerminalRenderer _renderer;
     private int _redrawQueued;
     private long _seenScrolled;
     private string? _preedit;
-
-    // 선택(절대 줄 번호 · 칸)
-    private (long Row, int Col)? _anchor;
-    private (long Row, int Col) _caret;
-    private bool _selecting;
-
-    // 터치
-    private Point _touchStart;
-    private DateTime _touchStartTime;
-    private double _scrollRemainder;
-    private bool _touchMoved;
-    private bool _touchSelecting;
-    private bool _touchHandles; // 손가락으로 만든 선택 — 양 끝에 손잡이를 그리고, 손잡이를 끌어 넓히거나 줄인다
-    private Point _touchPos;
-    private double _pinchDistance;
-    private double _pinchFont;
-
-    // 마우스 보고 — 누른 단추(비트 0 왼쪽 1 가운데 2 오른쪽), 마지막으로 보고한 칸, 휠 나머지(터치패드의 잘게 나뉜 휠)
-    private int _mouseButtons;
-    private (int Col, int Row) _lastMouseCell = (-1, -1);
-    private double _wheelX;
-    private double _wheelY;
-    private double _wheelLines;
 
     // 포커스 보고(?1004) — 마지막으로 알린 상태
     private bool _focusReported;
@@ -65,32 +45,62 @@ public sealed class TerminalView : Grid
     // 바탕(OSC 11·화면 반전을 따른다)
     private readonly SolidColorBrush _background = new(Color.FromUInt32(0xFF000000 | TerminalRenderer.DefaultBackground));
 
-    public TerminalView(double fontSize = 14)
+    public TerminalView()
     {
         Buffer = new TerminalBuffer(80, 24);
-        _renderer = new TerminalRenderer(fontSize);
+        _renderer = new TerminalRenderer(DefaultFontSize);
         Background = _background;
         ClipToBounds = true;
         Focusable = false;
 
-        _surface = new Surface(this);
-        _surface.Cursor = new Cursor(StandardCursorType.Ibeam); // 실제 마우스 — 글자를 고르는 곳
+        _surface = new Surface(this) { Cursor = TextCursor };
+        _toBottom = BuildToBottom();
         _input = new TextBox
         {
             Width = 2, Height = 2, Opacity = 0.01, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
-            BorderThickness = new Thickness(0), AcceptsReturn = false, AcceptsTab = true,
+            BorderThickness = new Thickness(0), AcceptsTab = true,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Text = string.Empty
+            Text = string.Empty, ContextFlyout = null
         };
         Controls.SoftKeyboard.Configure(_input); // Enter 로 키보드가 닫히지 않게
         _input.TextChanged += OnInputText;
         _input.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _input.GotFocus += (_, _) => OnInputFocusChanged();
+        _input.AddHandler(KeyUpEvent, OnLinkKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        if (Platform.PlatformInfo.IsTouch) // 위의 키 처리보다 나중에 — 터널은 나중에 단 것이 먼저 받는다
+        {
+            _soft = new Controls.SoftText(_input)
+            {
+                AsKeys = () => ((StickyModifiers?.Invoke() ?? 0) & (KeyModifiers.Control | KeyModifiers.Alt)) != 0
+            };
+            _soft.Typed += OnTyped;
+            _soft.Erased += () => SendKey(Key.Back);
+            _soft.ComposingChanged += () =>
+            {
+                _preedit = _soft.Composing;
+                ScrollOffset = 0;
+                _surface.InvalidateVisual();
+            };
+        }
+
+        _input.GotFocus += (_, _) =>
+        {
+            Focusable = false; // 키보드를 닫아 둔 동안만 이 화면이 포커스를 맡는다
+            OnInputFocusChanged();
+        };
         _input.LostFocus += (_, _) => OnInputFocusChanged();
         _input.TemplateApplied += (_, _) => WatchPreedit();
 
         Children.Add(_surface);
         Children.Add(_input);
+        Children.Add(_toBottom);
+        Children.Add(_overlay);
+        var drop = new Files.DropHint();
+        drop.Attach(this, () => DropPlace?.Invoke(), SendFilesAsync, async text =>
+        {
+            await PasteAsync(text);
+            FocusInput();
+        });
+        Children.Add(drop);
 
         _longPress.Tick += (_, _) => OnLongPress();
     }
@@ -106,13 +116,13 @@ public sealed class TerminalView : Grid
     /// <summary>Enter 로 명령 한 줄을 실행했다(프롬프트 뒤 글자).</summary>
     public event Action<string>? LineSubmitted;
 
-    /// <summary>선택이 생기거나 없어졌다.</summary>
-    public event Action<bool>? SelectionChanged;
-
     /// <summary>스크롤백을 거슬러 본 줄 수(0 = 맨 아래, 새 출력이 보인다).</summary>
     public int ScrollOffset { get; private set; }
 
     public double TerminalFontSize => _renderer.FontSize;
+
+    /// <summary>글자 크기를 고른 적이 없을 때(px) — 화면이 클수록 크게. 휴대폰은 한 줄이 들어가게 작게 잡는다.</summary>
+    public static int DefaultFontSize => (int)Math.Round((Platform.PlatformInfo.IsDesktop ? 14 : 12) * Services.TextScale.Current);
 
     /// <summary>이 글자를 그리는 글꼴 이름(없으면 null — 검사용).</summary>
     public string? FontFor(int rune) => _renderer.FontFor(rune);
@@ -126,14 +136,24 @@ public sealed class TerminalView : Grid
     /// <summary>고정 키를 푼다(입력을 보냈다).</summary>
     public Action? ClearStickyModifiers { get; set; }
 
-    public bool HasSelection => _anchor is { } a && a != _caret;
-
     // ------------------------------------------------------------ 출력
 
     /// <summary>서버 출력(아무 스레드). 상태 질의 응답은 바로 <see cref="Input" /> 으로 보낸다.</summary>
     public void Write(ReadOnlySpan<char> text)
     {
         if (Buffer.Feed(text) is { } reply) Input?.Invoke(reply);
+        QueueRedraw();
+    }
+
+    /// <summary><inheritdoc cref="TerminalBuffer.StartOver" /> (아무 스레드)</summary>
+    public void StartOver()
+    {
+        Buffer.StartOver();
+        QueueRedraw();
+    }
+
+    private void QueueRedraw()
+    {
         if (Interlocked.Exchange(ref _redrawQueued, 1) == 0)
             Dispatcher.UIThread.Post(Redraw, DispatcherPriority.Render);
     }
@@ -165,15 +185,20 @@ public sealed class TerminalView : Grid
             }
 
             _syncTimer?.Stop();
-            // 위로 올려 보던 중이면 새 줄만큼 따라 올려 같은 내용을 보이게 한다
-            var scrolled = Buffer.ScrolledLines - _seenScrolled;
-            _seenScrolled = Buffer.ScrolledLines;
-            if (ScrollOffset > 0) ScrollOffset = (int)Math.Clamp(ScrollOffset + scrolled, 0, Buffer.ScrollbackCount);
-            if (Buffer.IsAlternateScreen) ScrollOffset = 0;
+            FollowOutput();
         }
 
         UpdateBackground();
         PlaceInput();
+        Refresh();
+    }
+
+    /// <summary>보이는 곳이나 고른 것이 바뀌었다 — 떠 있는 단추를 맞추고 다시 그린다.</summary>
+    private void Refresh()
+    {
+        UpdateToBottom();
+        PlaceBar();
+        if (_pointer is not null) UpdatePointer();
         _surface.InvalidateVisual();
     }
 
@@ -204,6 +229,8 @@ public sealed class TerminalView : Grid
         var rows = Math.Max(2, (int)((size.Height - Pad.Top - Pad.Bottom) / _renderer.CellHeight));
         if (columns == Buffer.Columns && rows == Buffer.Rows) return;
 
+        // 선택·찾은 곳은 절대 줄 번호라 다시 접으면 어긋난다. 높이만 바뀐 것(키보드가 올라옴)은 그대로다
+        var refolds = columns != Buffer.Columns || Buffer.IsAlternateScreen;
         lock (Buffer.Gate)
         {
             // 위로 올려 보던 중이면 같은 내용이 맨 위에 오게 — 아직 반영 못 한 새 줄을 먼저 더하고, 다시 접은 뒤 기준을 새로 잡는다
@@ -212,12 +239,18 @@ public sealed class TerminalView : Grid
             var offset = Buffer.Resize(columns, rows, ScrollOffset);
             ScrollOffset = Buffer.IsAlternateScreen ? 0 : offset;
             _seenScrolled = Buffer.ScrolledLines;
+            _cursorRow = Buffer.AbsoluteRow(Buffer.CursorY, 0);
         }
 
-        ClearSelection(); // 선택은 절대 줄 번호라 다시 접으면 어긋난다
+        if (refolds)
+        {
+            ClearSelection();
+            _found = null;
+        }
+
         SizeChanged2?.Invoke(columns, rows);
         PlaceInput();
-        _surface.InvalidateVisual();
+        Refresh();
     }
 
     private string? _fontFamily;
@@ -243,12 +276,54 @@ public sealed class TerminalView : Grid
         _surface.InvalidateVisual();
     }
 
+    /// <summary>사용자가 글자 크기를 바꿨다(단추·Ctrl+휠·Ctrl+=/-/0·손가락).</summary>
+    public event Action? Zoomed;
+
+    public void Zoom(double size)
+    {
+        SetFontSize(size);
+        Zoomed?.Invoke();
+    }
+
+    /// <summary>Ctrl(⌘)+=/-/0 이 바꿀 글자 크기 — 다른 키면 null. Ctrl+Shift+- 는 셸의 Ctrl+_(되돌리기)라 그대로 보낸다.</summary>
+    private double? SizeForKey(Key key, KeyModifiers mods)
+    {
+        if (key is Key.OemPlus or Key.Add) mods &= ~KeyModifiers.Shift; // Ctrl++ 도
+        if (mods is not (KeyModifiers.Control or KeyModifiers.Meta)) return null;
+
+        return key switch
+        {
+            Key.OemPlus or Key.Add => TerminalFontSize + 1,
+            Key.OemMinus or Key.Subtract => TerminalFontSize - 1,
+            Key.D0 or Key.NumPad0 => DefaultFontSize,
+            _ => null
+        };
+    }
+
     // ------------------------------------------------------------ 키 입력
 
     /// <summary>입력 칸에 포커스(모바일은 키보드가 올라온다).</summary>
     public void FocusInput()
     {
         Controls.SoftKeyboard.Show(_input, this); // 키보드가 닫혀 있어도 다시 연다
+    }
+
+    /// <summary>막대의 키보드 단추 — 열거나 닫는다.</summary>
+    public void ToggleKeyboard()
+    {
+        Controls.SoftKeyboard.Toggle(_input, this);
+    }
+
+    /// <summary>화면 키보드를 닫아 둔 동안에는 이 화면이 포커스를 갖는다 — 물리 키보드로 치면 입력 칸으로 돌려준다.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (IsFocused)
+        {
+            _input.Focus();
+            OnInputKeyDown(_input, e);
+        }
+
+        base.OnKeyDown(e);
     }
 
     public bool IsInputFocused => _input.IsFocused;
@@ -270,8 +345,16 @@ public sealed class TerminalView : Grid
                     sticky.HasFlag(KeyModifiers.Alt), sticky.HasFlag(KeyModifiers.Shift));
         }
 
+        text = _soft?.Take() + text; // 조합하던 글자가 먼저
+        if (_typed is not null)
+        {
+            _typed.Append(text);
+            return;
+        }
+
+        _fling = null;
         ScrollOffset = 0;
-        if (HasSelection) ClearSelection();
+        ClearSelection();
         // Enter — 지금 화면의 입력 줄을 명령으로 알린다(최근 명령 기록). 편집기 등 대체 화면·여러 줄 붙여넣기·Shift+Enter 는 제외
         if (text.EndsWith('\r') && text.IndexOf('\r') == text.Length - 1 && !text.Contains('\x1b') &&
             !Buffer.IsAlternateScreen &&
@@ -279,7 +362,6 @@ public sealed class TerminalView : Grid
             LineSubmitted?.Invoke(command);
         Input?.Invoke(text);
         RestartBlink();
-        _surface.InvalidateVisual();
     }
 
     private static bool IsSingleRune(string text)
@@ -294,71 +376,111 @@ public sealed class TerminalView : Grid
         if (EncodeKey(key, modifiers) is { } text) Send(text, false);
     }
 
-    private string? EncodeKey(Key key, KeyModifiers modifiers, string? keySymbol = null,
-        PhysicalKey physical = PhysicalKey.None)
+    private string? EncodeKey(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
-        return TerminalKeys.Encode(key, modifiers, Buffer.ApplicationCursorKeys, Buffer.ApplicationKeypad,
-            Buffer.NewLineMode, keySymbol, physical);
+        return TerminalKeys.Encode(key, modifiers, Buffer.ApplicationCursorKeys, Buffer.NewLineMode, keySymbol);
     }
 
     /// <summary>
-    ///     붙여넣기 — 줄바꿈은 CR 로(셸이 빈 줄을 더 실행하지 않게). 괄호 붙여넣기 모드면 감싸고 제어 문자를 걸러
-    ///     붙여넣은 글이 명령으로 해석되지 않게 한다. 아니면 터치 기기에서 여러 줄은 실행 전에 묻는다.
+    ///     붙여넣기 — 줄바꿈은 CR 로(셸이 빈 줄을 더 실행하지 않게), 숨은 제어 문자는 뺀다. 괄호 붙여넣기 모드가 아니면
+    ///     줄마다 바로 실행되므로 여러 줄은 먼저 묻는다.
     /// </summary>
-    public void Paste(string text)
+    /// <param name="typed">붙여넣기를 기다리는 동안 친 것. 묻게 되면 버린다.</param>
+    public async Task PasteAsync(string text, string typed = "")
     {
-        text = text.Replace("\r\n", "\r").Replace('\n', '\r');
+        text = CleanPaste(text.Replace("\r\n", "\r").Replace('\n', '\r'));
         if (text.Length == 0) return;
 
-        if (Buffer.BracketedPaste)
-        {
-            Send("\x1b[200~" + CleanPaste(text) + "\x1b[201~", false);
-            return;
-        }
-
-        if (Platform.PlatformInfo.IsTouch && text.Contains('\r'))
-        {
-            _ = ConfirmPasteAsync(text);
-            return;
-        }
+        var line = text.TrimEnd('\r');
+        if (Buffer.BracketedPaste) text = "\x1b[200~" + text + "\x1b[201~";
+        else if (!line.Contains('\r')) text = line; // 끝의 줄바꿈은 떼고 묻지 않는다(엑셀 칸에서 복사한 비밀번호 등) — 실행은 Enter 로
+        else if (await ConfirmPasteAsync(text)) typed = "";
+        else return;
 
         Send(text, false);
+        Send(typed, false);
     }
 
-    /// <summary>괄호 붙여넣기 안의 글 — TAB·CR 말고 C0 제어 문자(ESC 포함)와 C1(0x80~0x9F)을 뺀다.</summary>
+    /// <summary>TAB·CR 말고 제어 문자(C0·DEL·C1)를 뺀다 — 셸이 명령으로 알아듣지 않게.</summary>
     public static string CleanPaste(string text)
     {
         var sb = new System.Text.StringBuilder(text.Length);
         foreach (var c in text)
-            if (c is '\t' or '\r' || c >= ' ' && c is not (>= '\x80' and <= '\x9f'))
+            if (c is '\t' or '\r' || !char.IsControl(c))
                 sb.Append(c);
         return sb.ToString();
     }
 
-    private async Task ConfirmPasteAsync(string text)
+    private async Task<bool> ConfirmPasteAsync(string text)
     {
         var lines = text.TrimEnd('\r').Split('\r').Length;
         var preview = text.Length > 200 ? text[..200] + "…" : text;
-        if (await Services.AppServices.Dialogs.ConfirmAsync(Localization.L.T("Terminal_PasteConfirmTitle"),
-                Localization.L.T("Terminal_PasteConfirm", lines, preview.TrimEnd('\r').Replace('\r', '\n')),
-                Localization.L.T("Terminal_PasteConfirmRun")))
-            Send(text, false);
+        var paste = await Services.AppServices.Dialogs.ConfirmAsync(Localization.L.T("Terminal_PasteConfirmTitle"),
+            Localization.L.T("Terminal_PasteConfirm", lines, preview.TrimEnd('\r').Replace('\r', '\n')),
+            Localization.L.T("Terminal_PasteConfirmRun"));
         FocusInput();
+        return paste;
     }
+
+    /// <summary>Ctrl+V·Alt+V 를 붙여넣기로 쓰지 않고 그대로 보낸다(vim·emacs). Ctrl+Shift+V 와 단추로는 붙여넣는다.</summary>
+    public bool PasteKeysToShell { get; set; }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
     {
+        OnLinkKey(sender, e);
         var mods = e.KeyModifiers;
         // 한글 등 IME 가 조합 중이면 IME 에 맡긴다 — 글자가 확정된 뒤 입력 칸으로 들어온다
-        if (e.Key == Key.ImeProcessed ||
+        if (e.Key == Key.ImeProcessed || _soft is null &&
             !string.IsNullOrEmpty(_preedit) && (mods & (KeyModifiers.Control | KeyModifiers.Alt)) == 0)
             return;
 
-        // 복사·붙여넣기 단축키(Ctrl+Shift+C/V, Ctrl+Insert, Shift+Insert)
-        if (mods == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key is Key.C or Key.V ||
-            mods == KeyModifiers.Control && e.Key == Key.Insert || mods == KeyModifiers.Shift && e.Key == Key.Insert)
+        if (e.Key == Key.F4 && mods == KeyModifiers.Alt) return; // 창 닫기 — 앱이 처리하면 Windows 가 창을 닫지 않는다
+
+        if (e.Key == Key.Apps)
         {
-            _ = e.Key is Key.C or Key.Insert && mods.HasFlag(KeyModifiers.Control) ? CopyAsync() : PasteFromClipboardAsync();
+            Menu?.Invoke(null).ShowAt(_input);
+            e.Handled = true;
+            return;
+        }
+
+        // 고른 글이 있으면 Ctrl+C 는 복사 — 없으면 늘 하던 대로 중단(^C)
+        var command = Platform.PlatformInfo.HasCommandKey;
+        if (e.Key == Key.C && mods == KeyModifiers.Control && !command && GetSelectedText().Length > 0)
+        {
+            _ = CopyAsync();
+            e.Handled = true;
+            return;
+        }
+
+        // Ctrl+V 붙여넣기, Alt+V(맥은 Ctrl+V 도) 그림 붙여넣기 — Claude Code 의 키. 붙여넣을 것이 없으면 그 키를 그대로 보낸다
+        if (e.Key == Key.V && mods is KeyModifiers.Control or KeyModifiers.Alt && !PasteKeysToShell &&
+            StickyModifiers?.Invoke() is null or KeyModifiers.None)
+        {
+            _ = PasteFromClipboardAsync(mods == KeyModifiers.Control && !command, EncodeKey(e.Key, mods, e.KeySymbol));
+            e.Handled = true;
+            return;
+        }
+
+        // 복사·붙여넣기 단축키(Ctrl+Shift+C/V, ⌘C/V, Ctrl+Insert, Shift+Insert)
+        if (mods is (KeyModifiers.Control | KeyModifiers.Shift) or KeyModifiers.Meta && e.Key is Key.C or Key.V ||
+            mods is KeyModifiers.Control or KeyModifiers.Shift && e.Key == Key.Insert)
+        {
+            _ = e.Key == Key.C || e.Key == Key.Insert && mods == KeyModifiers.Control ? CopyAsync() : PasteOrTellAsync();
+            e.Handled = true;
+            return;
+        }
+
+        // 모두 선택(Ctrl+Shift+A, ⌘A) — Ctrl+A 는 셸에서 줄 처음으로
+        if (e.Key == Key.A && mods is (KeyModifiers.Control | KeyModifiers.Shift) or KeyModifiers.Meta)
+        {
+            SelectAll();
+            e.Handled = true;
+            return;
+        }
+
+        if (SizeForKey(e.Key, mods) is { } size)
+        {
+            Zoom(size);
             e.Handled = true;
             return;
         }
@@ -373,36 +495,42 @@ public sealed class TerminalView : Grid
 
         // 고정 키는 보기만 — 실제로 보낼 때(Send) 풀린다. Shift·Ctrl 만 누른 것은 아무것도 보내지 않으니 그대로 남는다
         mods |= StickyModifiers?.Invoke() ?? KeyModifiers.None;
-        if (EncodeKey(e.Key, mods, e.KeySymbol, e.PhysicalKey) is not { } text) return;
+        if (EncodeKey(e.Key, mods, e.KeySymbol) is not { } text) return;
 
         Send(text, false);
         e.Handled = true;
     }
 
-    /// <summary>한 번에 이보다 길게 들어온 글은 붙여넣기로 본다.</summary>
-    private const int PasteThreshold = 32;
-
-    /// <summary>
-    ///     입력 칸에 들어온 글자(소프트 키보드·IME 확정). 줄바꿈이 섞였거나 긴 글은 붙여넣기로(Gboard 클립보드·길게 눌러
-    ///     붙여넣기·Cmd+V) — 괄호 붙여넣기가 적용된다. 끝의 줄바꿈 하나는 Enter 로 본다.
-    /// </summary>
+    /// <summary>입력 칸에 들어온 글자(PC 의 자판·IME 확정, 키보드 앱의 붙여넣기 단추).</summary>
     private void OnInputText(object? sender, TextChangedEventArgs e)
     {
         var text = _input.Text;
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || char.IsHighSurrogate(text[^1])) return; // Windows 는 이모지를 반쪽씩 보낸다 — 나머지를 기다린다
 
         _input.Text = string.Empty;
+        OnTyped(text);
+    }
+
+    /// <summary>
+    ///     친 글 — 줄바꿈이 섞였거나 긴 글은 붙여넣기로(Gboard 클립보드·길게 눌러 붙여넣기·Cmd+V) 보내 괄호 붙여넣기가 적용된다.
+    ///     끝의 줄바꿈 하나는 Enter 로 본다.
+    /// </summary>
+    private void OnTyped(string text)
+    {
         var body = text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
             : text.EndsWith('\n') || text.EndsWith('\r') ? text[..^1] : text;
         var enter = body.Length < text.Length;
-        if (body.Contains('\n') || body.Contains('\r') || body.Length > PasteThreshold)
+        if (body.Contains('\n') || body.Contains('\r') || body.Length > Controls.SoftText.PasteThreshold)
         {
-            Paste(text);
+            _ = PasteAsync(text);
             return;
         }
 
         Send(enter ? body + (Buffer.NewLineMode ? "\r\n" : "\r") : body);
     }
+
+    /// <summary>화면 키보드로 조합하던 글자를 보낸다.</summary>
+    public void FinishComposing() => _soft?.Finish();
 
     private void OnInputFocusChanged()
     {
@@ -443,609 +571,8 @@ public sealed class TerminalView : Grid
             Pad.Top + Buffer.CursorY * _renderer.CellHeight, 0, 0);
     }
 
-    // ------------------------------------------------------------ 복사·붙여넣기
-
-    public string GetSelectedText()
-    {
-        if (_anchor is not { } a || a == _caret) return string.Empty;
-
-        var (start, end) = Snapped(a, _caret);
-        return Buffer.GetText(start.Row, start.Col, end.Row, end.Col);
-    }
-
-    public async Task<bool> CopyAsync()
-    {
-        var text = GetSelectedText();
-        if (text.Length == 0) return false;
-
-        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
-        ClearSelection();
-        return true;
-    }
-
-    public async Task PasteFromClipboardAsync()
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-
-        var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard);
-        if (!string.IsNullOrEmpty(text)) Paste(text);
-    }
-
-    public void ClearSelection()
-    {
-        var had = HasSelection;
-        _anchor = null;
-        _selecting = false;
-        _touchSelecting = false;
-        _touchHandles = false;
-        if (had) SelectionChanged?.Invoke(false);
-        _surface.InvalidateVisual();
-    }
-
-    public void SelectAll()
-    {
-        lock (Buffer.Gate)
-        {
-            _anchor = (Buffer.DroppedLines, 0);
-            _caret = (Buffer.AbsoluteRow(Buffer.Rows - 1, 0), Buffer.Columns - 1);
-        }
-
-        SelectionChanged?.Invoke(true);
-        _surface.InvalidateVisual();
-    }
-
-    private static ((long Row, int Col) Start, (long Row, int Col) End) Ordered((long Row, int Col) a,
-        (long Row, int Col) b)
-    {
-        return a.Row < b.Row || a.Row == b.Row && a.Col <= b.Col ? (a, b) : (b, a);
-    }
-
-    /// <summary>
-    ///     차례로 놓고 넓은 글자에 맞춘 선택 — 시작이 넓은 글자의 뒤 칸이면 앞 칸으로, 끝이 넓은 글자의 앞 칸이면 뒤 칸까지
-    ///     (글자 반쪽만 칠하거나 복사에서 빠지지 않게).
-    /// </summary>
-    private ((long Row, int Col) Start, (long Row, int Col) End) Snapped((long Row, int Col) a, (long Row, int Col) b)
-    {
-        var (start, end) = Ordered(a, b);
-        lock (Buffer.Gate)
-        {
-            if (Buffer.GetAbsoluteLine(start.Row) is { } first && start.Col > 0 && start.Col < first.Cells.Length &&
-                first.Cells[start.Col].Width == 0)
-                start.Col--;
-            if (Buffer.GetAbsoluteLine(end.Row) is { } last && end.Col + 1 < last.Cells.Length &&
-                last.Cells[end.Col].Width == 2)
-                end.Col++;
-        }
-
-        return (start, end);
-    }
-
-    private (long Row, int Col) CellAt(Point p)
-    {
-        var col = (int)Math.Clamp((p.X - Pad.Left) / _renderer.CellWidth, 0, Buffer.Columns - 1);
-        var row = (int)Math.Clamp((p.Y - Pad.Top) / _renderer.CellHeight, 0, Buffer.Rows - 1);
-        lock (Buffer.Gate)
-        {
-            return (Buffer.AbsoluteRow(row, ScrollOffset), col);
-        }
-    }
-
-    private (int Col, int Row) ScreenCellAt(Point p)
-    {
-        return ((int)Math.Clamp((p.X - Pad.Left) / _renderer.CellWidth, 0, Buffer.Columns - 1),
-            (int)Math.Clamp((p.Y - Pad.Top) / _renderer.CellHeight, 0, Buffer.Rows - 1));
-    }
-
-    /// <summary>단어(공백·구분 기호 사이) 또는 줄 전체를 고른다.</summary>
-    private void SelectWord((long Row, int Col) at, bool wholeLine)
-    {
-        lock (Buffer.Gate)
-        {
-            if (Buffer.GetAbsoluteLine(at.Row) is not { } line) return;
-
-            var cells = line.Cells;
-            if (wholeLine)
-            {
-                _anchor = (at.Row, 0);
-                _caret = (at.Row, cells.Length - 1);
-                return;
-            }
-
-            static bool IsWord(TerminalCell c) => c.Width == 0 || c.Rune != 0 && c.Rune != ' ' &&
-                (char.IsLetterOrDigit((char)Math.Min(c.Rune, 0xFFFF)) || c.Rune > 0x7F || "-_./~:@%+=".Contains((char)c.Rune));
-
-            var col = Math.Min(at.Col, cells.Length - 1);
-            if (!IsWord(cells[col]))
-            {
-                _anchor = _caret = (at.Row, col);
-                return;
-            }
-
-            var start = col;
-            var end = col;
-            while (start > 0 && IsWord(cells[start - 1])) start--;
-            while (end + 1 < cells.Length && IsWord(cells[end + 1])) end++;
-            _anchor = (at.Row, start);
-            _caret = (at.Row, end);
-        }
-    }
-
-    // ------------------------------------------------------------ 스크롤
-
-    private void ScrollBy(int lines)
-    {
-        if (Buffer.IsAlternateScreen) return;
-
-        var max = Buffer.ScrollbackCount;
-        var next = Math.Clamp(ScrollOffset + lines, 0, max);
-        if (next == ScrollOffset) return;
-
-        ScrollOffset = next;
-        _surface.InvalidateVisual();
-    }
-
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
-    {
-        base.OnPointerWheelChanged(e);
-        e.Handled = true;
-
-        if (Buffer.MouseTracking != MouseTracking.None && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-        {
-            // 한 칸(노치)에 보고 하나. 터치패드의 잘게 나뉜 값은 모아서 한 칸이 되면 보낸다
-            _wheelY += e.Delta.Y;
-            _wheelX += e.Delta.X;
-            var notchesY = (int)Math.Truncate(_wheelY);
-            var notchesX = (int)Math.Truncate(_wheelX);
-            _wheelY -= notchesY;
-            _wheelX -= notchesX;
-            var (col, row) = ScreenCellAt(e.GetPosition(this));
-            for (var i = 0; i < Math.Abs(notchesY); i++)
-                Input?.Invoke(TerminalKeys.Mouse(notchesY > 0 ? 64 : 65, col, row, false, Buffer.SgrMouse, e.KeyModifiers));
-            for (var i = 0; i < Math.Abs(notchesX); i++)
-                Input?.Invoke(TerminalKeys.Mouse(notchesX > 0 ? 66 : 67, col, row, false, Buffer.SgrMouse, e.KeyModifiers));
-            return;
-        }
-
-        // 화면 스크롤 — 한 칸에 3줄
-        _wheelLines += e.Delta.Y * 3;
-        var lines = (int)Math.Truncate(_wheelLines);
-        _wheelLines -= lines;
-        if (lines == 0) return;
-
-        if (Buffer.IsAlternateScreen) SendScrollArrows(lines);
-        else ScrollBy(lines);
-    }
-
-    /// <summary>대체 화면(less·vim 등)은 스크롤백이 없다 — 방향키로 보낸다(xterm alternateScroll, ?1007 로 끌 수 있다).</summary>
-    private void SendScrollArrows(int lines)
-    {
-        if (!Buffer.AlternateScroll) return;
-
-        var text = EncodeKey(lines > 0 ? Key.Up : Key.Down, KeyModifiers.None)!;
-        Input?.Invoke(string.Concat(Enumerable.Repeat(text, Math.Abs(lines))));
-    }
-
-    // ------------------------------------------------------------ 마우스·터치
-
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        var point = e.GetCurrentPoint(this);
-        var pos = point.Position;
-
-        if (e.Pointer.Type == PointerType.Touch)
-        {
-            _touches[e.Pointer] = pos;
-            if (_touches.Count == 2)
-            {
-                _longPress.Stop();
-                var pts = _touches.Values.ToArray();
-                _pinchDistance = Distance(pts[0], pts[1]);
-                _pinchFont = _renderer.FontSize;
-            }
-            else if (_touches.Count == 1 && GrabHandle(pos))
-            {
-                // 선택 손잡이를 잡았다 — 반대쪽 끝을 고정하고 이 끝을 끈다
-                _touchStart = _touchPos = pos;
-                _touchStartTime = DateTime.UtcNow;
-                _touchMoved = false;
-                _touchSelecting = true;
-                _surface.InvalidateVisual();
-            }
-            else if (_touches.Count == 1)
-            {
-                _touchStart = pos;
-                _touchStartTime = DateTime.UtcNow;
-                _touchMoved = false;
-                _scrollRemainder = 0;
-                if (!_touchSelecting) _longPress.Start();
-            }
-
-            e.Handled = true;
-            return;
-        }
-
-        FocusInput();
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var kind = point.Properties.PointerUpdateKind;
-
-        if (Buffer.MouseTracking != MouseTracking.None && !shift)
-        {
-            var button = kind switch
-            {
-                PointerUpdateKind.LeftButtonPressed => 0, PointerUpdateKind.MiddleButtonPressed => 1,
-                PointerUpdateKind.RightButtonPressed => 2, _ => -1
-            };
-            if (button < 0) return;
-
-            _mouseButtons |= 1 << button;
-            var (col, row) = _lastMouseCell = ScreenCellAt(pos);
-            Input?.Invoke(TerminalKeys.Mouse(button, col, row, false, Buffer.SgrMouse, e.KeyModifiers));
-            e.Pointer.Capture(this);
-            e.Handled = true;
-            return;
-        }
-
-        if (kind == PointerUpdateKind.RightButtonPressed)
-        {
-            _ = HasSelection ? CopyAsync() : PasteFromClipboardAsync();
-            e.Handled = true;
-            return;
-        }
-
-        if (kind != PointerUpdateKind.LeftButtonPressed) return;
-
-        var cell = CellAt(pos);
-        if (e.ClickCount >= 2)
-        {
-            SelectWord(cell, e.ClickCount >= 3);
-            SelectionChanged?.Invoke(HasSelection);
-        }
-        else if (shift && _anchor is not null)
-        {
-            _caret = cell;
-            SelectionChanged?.Invoke(HasSelection);
-        }
-        else
-        {
-            var had = HasSelection;
-            _anchor = _caret = cell;
-            _selecting = true;
-            _touchHandles = false;
-            if (had) SelectionChanged?.Invoke(false);
-        }
-
-        e.Pointer.Capture(this);
-        _surface.InvalidateVisual();
-        e.Handled = true;
-    }
-
-    protected override void OnPointerMoved(PointerEventArgs e)
-    {
-        base.OnPointerMoved(e);
-        var pos = e.GetPosition(this);
-
-        if (e.Pointer.Type == PointerType.Touch)
-        {
-            if (!_touches.ContainsKey(e.Pointer)) return;
-
-            _touches[e.Pointer] = pos;
-            if (_touches.Count >= 2)
-            {
-                var pts = _touches.Values.ToArray();
-                if (_pinchDistance > 10) SetFontSize(_pinchFont * Distance(pts[0], pts[1]) / _pinchDistance);
-                _touchMoved = true;
-                return;
-            }
-
-            if (_touchSelecting)
-            {
-                _touchPos = pos;
-                _touchMoved = true;
-                _caret = CellAt(pos);
-                _surface.InvalidateVisual();
-                return;
-            }
-
-            var dy = pos.Y - _touchStart.Y;
-            if (!_touchMoved && Distance(pos, _touchStart) < 10) return;
-
-            _touchMoved = true;
-            _longPress.Stop();
-            _scrollRemainder += dy / _renderer.CellHeight;
-            _touchStart = pos;
-            var lines = (int)_scrollRemainder;
-            if (lines == 0) return;
-
-            _scrollRemainder -= lines;
-            if (Buffer.MouseTracking != MouseTracking.None)
-            {
-                // 프로그램이 마우스를 받는다(Claude Code 전체 화면·htop·mc) — 휠로 보내 그 프로그램이 스크롤하게
-                var (col, row) = ScreenCellAt(pos);
-                for (var i = 0; i < Math.Abs(lines); i++)
-                    Input?.Invoke(TerminalKeys.Mouse(lines > 0 ? 64 : 65, col, row, false, Buffer.SgrMouse));
-            }
-            else if (Buffer.IsAlternateScreen)
-            {
-                SendScrollArrows(lines);
-            }
-            else
-            {
-                ScrollBy(lines);
-            }
-
-            return;
-        }
-
-        if (_mouseButtons != 0)
-        {
-            var cell = ScreenCellAt(pos);
-            // 이미 단추를 누른 채 다른 단추를 누르거나 떼면 Avalonia 는 PointerMoved 로 알린다
-            var (changed, released) = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
-            {
-                PointerUpdateKind.LeftButtonPressed => (0, false), PointerUpdateKind.MiddleButtonPressed => (1, false),
-                PointerUpdateKind.RightButtonPressed => (2, false), PointerUpdateKind.LeftButtonReleased => (0, true),
-                PointerUpdateKind.MiddleButtonReleased => (1, true), PointerUpdateKind.RightButtonReleased => (2, true),
-                _ => (-1, false)
-            };
-            if (changed >= 0)
-            {
-                if (released) _mouseButtons &= ~(1 << changed);
-                else _mouseButtons |= 1 << changed;
-                _lastMouseCell = cell;
-                Input?.Invoke(TerminalKeys.Mouse(changed, cell.Col, cell.Row, released, Buffer.SgrMouse, e.KeyModifiers));
-                if (_mouseButtons == 0) e.Pointer.Capture(null);
-                return;
-            }
-
-            // 끌기 보고(?1002·?1003) — 칸이 바뀔 때만. 단추가 여럿이면 번호가 낮은 것(xterm)
-            if (Buffer.MouseTracking is MouseTracking.Drag or MouseTracking.Any && cell != _lastMouseCell)
-            {
-                _lastMouseCell = cell;
-                var lowest = System.Numerics.BitOperations.TrailingZeroCount(_mouseButtons);
-                Input?.Invoke(TerminalKeys.Mouse(lowest + 32, cell.Col, cell.Row, false, Buffer.SgrMouse, e.KeyModifiers));
-            }
-
-            return;
-        }
-
-        if (Buffer.MouseTracking == MouseTracking.Any && !_selecting && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-        {
-            // ?1003 — 단추 없이 움직여도 알린다(35), 칸이 바뀔 때만
-            var cell = ScreenCellAt(pos);
-            if (cell == _lastMouseCell) return;
-
-            _lastMouseCell = cell;
-            Input?.Invoke(TerminalKeys.Mouse(35, cell.Col, cell.Row, false, Buffer.SgrMouse, e.KeyModifiers));
-            return;
-        }
-
-        if (!_selecting) return;
-
-        _caret = CellAt(pos);
-        _surface.InvalidateVisual();
-    }
-
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        base.OnPointerReleased(e);
-        var pos = e.GetPosition(this);
-
-        if (e.Pointer.Type == PointerType.Touch)
-        {
-            _longPress.Stop();
-            var wasPinch = _touches.Count >= 2;
-            _touches.Remove(e.Pointer);
-            if (wasPinch || _touches.Count > 0) return;
-
-            if (_touchSelecting)
-            {
-                _touchSelecting = false;
-                SelectionChanged?.Invoke(HasSelection);
-                _surface.InvalidateVisual(); // 확대경을 지운다
-                return;
-            }
-
-            if (_touchMoved) return;
-
-            // 타이머가 늦었어도(바쁜 UI 스레드) 오래 눌렀으면 길게 누르기
-            if (DateTime.UtcNow - _touchStartTime >= _longPress.Interval)
-            {
-                SelectWord(CellAt(_touchStart), false);
-                _touchHandles = true;
-                SelectionChanged?.Invoke(HasSelection);
-                _surface.InvalidateVisual();
-                return;
-            }
-
-            // 탭: 선택 해제 · 키보드 · (마우스 보고 중이면) 클릭
-            if (HasSelection) ClearSelection();
-            if (Buffer.MouseTracking != MouseTracking.None)
-            {
-                var (col, row) = ScreenCellAt(pos);
-                Input?.Invoke(TerminalKeys.Mouse(0, col, row, false, Buffer.SgrMouse));
-                Input?.Invoke(TerminalKeys.Mouse(0, col, row, true, Buffer.SgrMouse));
-            }
-
-            FocusInput();
-            return;
-        }
-
-        if (_mouseButtons != 0)
-        {
-            var released = e.InitialPressMouseButton switch
-            {
-                MouseButton.Left => 0, MouseButton.Middle => 1, MouseButton.Right => 2, _ => -1
-            };
-            if (released < 0 || (_mouseButtons & (1 << released)) == 0)
-                released = System.Numerics.BitOperations.TrailingZeroCount(_mouseButtons);
-            _mouseButtons &= ~(1 << released);
-            var (col, row) = _lastMouseCell = ScreenCellAt(pos);
-            Input?.Invoke(TerminalKeys.Mouse(released, col, row, true, Buffer.SgrMouse, e.KeyModifiers));
-            if (_mouseButtons == 0) e.Pointer.Capture(null);
-            return;
-        }
-
-        if (!_selecting) return;
-
-        _selecting = false;
-        e.Pointer.Capture(null);
-        if (_anchor == _caret) _anchor = null; // 그냥 누른 것 — 선택 아님
-        SelectionChanged?.Invoke(HasSelection);
-        _surface.InvalidateVisual();
-    }
-
-    protected override void OnPointerExited(PointerEventArgs e)
-    {
-        base.OnPointerExited(e);
-        if (_mouseButtons == 0) _lastMouseCell = (-1, -1);
-    }
-
-    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-    {
-        base.OnPointerCaptureLost(e);
-        _touches.Remove(e.Pointer);
-        _longPress.Stop();
-    }
-
-    private void OnLongPress()
-    {
-        _longPress.Stop();
-        if (_touchMoved || _touches.Count != 1) return;
-
-        SelectWord(CellAt(_touchStart), false);
-        _touchSelecting = true;
-        _touchHandles = true;
-        _touchPos = _touchStart;
-        _surface.InvalidateVisual();
-    }
-
-    // ------------------------------------------------------------ 손가락 선택 — 손잡이·확대경
-
-    private const double HandleRadius = 9;
-    private const double HandleGrab = 30; // 손잡이를 잡았다고 보는 거리(손가락은 크다)
-
-    /// <summary>선택 끝(시작이면 그 칸 왼쪽, 끝이면 오른쪽)의 화면 위치 — 칸 아래쪽. 화면 밖이면 null.</summary>
-    private Point? EdgePoint((long Row, int Col) cell, bool isEnd)
-    {
-        var top = Buffer.AbsoluteRow(0, Math.Min(ScrollOffset, Buffer.ScrollbackCount));
-        var row = cell.Row - top;
-        if (row < 0 || row >= Buffer.Rows) return null;
-
-        var x = Pad.Left + (cell.Col + (isEnd ? 1 : 0)) * _renderer.CellWidth;
-        return new Point(Math.Round(x), Pad.Top + (row + 1) * _renderer.CellHeight);
-    }
-
-    /// <summary>손잡이 동그라미 가운데 — 칸 아래, 아래에 자리가 없으면(맨 아랫줄) 칸 위로 뒤집는다.</summary>
-    private Point KnobCenter(Point edge, bool isEnd)
-    {
-        var x = Math.Clamp(edge.X + (isEnd ? HandleRadius : -HandleRadius), HandleRadius,
-            Math.Max(HandleRadius, _surface.Bounds.Width - HandleRadius)); // 화면 끝에서 잘리지 않게
-        var below = edge.Y + HandleRadius * 2 <= _surface.Bounds.Height;
-        return new Point(x, below ? edge.Y + HandleRadius : edge.Y - _renderer.CellHeight - HandleRadius);
-    }
-
     /// <summary>칸 크기(검사·도우미 배치용).</summary>
     public Size CellSize => new(_renderer.CellWidth, _renderer.CellHeight);
-
-    /// <summary>손잡이 근처를 눌렀으면 반대쪽 끝을 고정(<see cref="_anchor" />)하고 true.</summary>
-    private bool GrabHandle(Point pos)
-    {
-        if (!_touchHandles || _anchor is not { } a || a == _caret) return false;
-
-        lock (Buffer.Gate)
-        {
-            var (start, end) = Ordered(a, _caret);
-            var startKnob = EdgePoint(start, false) is { } s ? KnobCenter(s, false) : (Point?)null;
-            var endKnob = EdgePoint(end, true) is { } e ? KnobCenter(e, true) : (Point?)null;
-            var toStart = startKnob is { } sk ? Distance(pos, sk) : double.MaxValue;
-            var toEnd = endKnob is { } ek ? Distance(pos, ek) : double.MaxValue;
-            if (Math.Min(toStart, toEnd) > HandleGrab) return false;
-
-            if (toEnd <= toStart)
-            {
-                _anchor = start;
-                _caret = end;
-            }
-            else
-            {
-                _anchor = end;
-                _caret = start;
-            }
-
-            return true;
-        }
-    }
-
-    /// <summary>선택 양 끝 손잡이 — 끝 칸 아래의 세로 막대와 동그라미(Android 텍스트 선택처럼).</summary>
-    private void DrawHandles(DrawingContext context)
-    {
-        if (!_touchHandles || _anchor is not { } a || a == _caret) return;
-
-        var (start, end) = Snapped(a, _caret);
-        var brush = _renderer.Brush(0x3B78FF);
-        foreach (var (cell, isEnd) in new[] { (start, false), (end, true) })
-        {
-            if (EdgePoint(cell, isEnd) is not { } p) continue;
-
-            context.FillRectangle(brush, new Rect(p.X - 1, p.Y - _renderer.CellHeight, 2, _renderer.CellHeight));
-            var knob = KnobCenter(p, isEnd);
-            context.DrawEllipse(brush, null, knob, HandleRadius, HandleRadius);
-            // 막대에 붙은 쪽 모서리를 채워 물방울 모양으로
-            var cornerY = knob.Y > p.Y ? p.Y : knob.Y;
-            context.FillRectangle(brush, new Rect(isEnd ? p.X : p.X - HandleRadius, cornerY, HandleRadius, HandleRadius));
-        }
-    }
-
-    /// <summary>
-    ///     끄는 동안 손가락 위에 확대경 — 손가락에 가린 칸과 선택 끝을 1.6배로 보인다. 손가락 바로 위가 화면 위쪽 끝이면
-    ///     손가락 아래에 둔다.
-    /// </summary>
-    private void DrawLoupe(DrawingContext context, int offset)
-    {
-        if (!_touchSelecting) return;
-
-        const double zoom = 1.6;
-        var r = _renderer;
-        var bounds = _surface.Bounds;
-        var w = Math.Min(bounds.Width - 16, Math.Round(r.CellWidth * 14 * zoom));
-        var h = Math.Round(r.CellHeight * 2.2 * zoom);
-        var x = Math.Clamp(_touchPos.X - w / 2, 8, Math.Max(8, bounds.Width - w - 8));
-        var y = _touchPos.Y - 56 - h;
-        if (y < 4) y = _touchPos.Y + 56;
-        var frame = new Rect(x, y, w, h);
-
-        // 확대할 곳: 손가락이 가리키는 칸의 가운데
-        var (col, row) = ScreenCellAt(_touchPos);
-        var focus = new Point(Pad.Left + (col + 0.5) * r.CellWidth, Pad.Top + (row + 0.5) * r.CellHeight);
-
-        context.DrawRectangle(r.Brush(0x000000, 0x80), null, frame.Translate(new Vector(0, 2)).Inflate(1), 10, 10);
-        using (context.PushClip(new RoundedRect(frame, 10)))
-        {
-            context.FillRectangle(r.Brush(r.ScreenBackground), frame);
-            var matrix = Matrix.CreateTranslation(-focus.X, -focus.Y) * Matrix.CreateScale(zoom, zoom) *
-                         Matrix.CreateTranslation(frame.Center.X, frame.Center.Y);
-            using (context.PushTransform(matrix))
-            {
-                for (var i = Math.Max(0, row - 2); i <= Math.Min(Buffer.Rows - 1, row + 2); i++)
-                    r.DrawLine(context, Buffer.GetVisibleLine(i, offset), Buffer.Columns,
-                        new Point(Pad.Left, Pad.Top + i * r.CellHeight));
-                DrawSelection(context, offset);
-                // 지금 끄는 끝을 막대로
-                var caretEnd = _anchor is { } a && Ordered(a, _caret).End == _caret;
-                if (EdgePoint(_caret, caretEnd) is { } p)
-                    context.FillRectangle(r.Brush(0x3B78FF), new Rect(p.X - 1, p.Y - r.CellHeight, 2, r.CellHeight));
-            }
-        }
-
-        context.DrawRectangle(null, new Pen(r.Brush(0xFFFFFF, 0x60)), frame, 10, 10);
-    }
-
-    private static double Distance(Point a, Point b)
-    {
-        return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-    }
 
     // ------------------------------------------------------------ 그리기
 
@@ -1072,6 +599,8 @@ public sealed class TerminalView : Grid
                 r.DrawLine(context, line, columns, new Point(Pad.Left, Pad.Top + row * r.CellHeight));
             }
 
+            DrawFound(context, offset);
+            DrawLink(context, offset);
             DrawSelection(context, offset);
             if (offset == 0) DrawCursor(context);
             DrawHandles(context);
@@ -1079,7 +608,7 @@ public sealed class TerminalView : Grid
             UpdateBlinkTimer(r.DrewBlink || offset == 0 && CursorBlinks);
         }
 
-        if (ScrollOffset > 0) DrawScrollIndicator(context);
+        DrawScrollBar(context);
     }
 
     // ------------------------------------------------------------ 깜박임
@@ -1118,6 +647,13 @@ public sealed class TerminalView : Grid
         _blinkOn = true;
     }
 
+    /// <summary>닫혔다 — 도는 시계는 닫은 터미널과 지난 출력을 붙잡아 둔다. 다시 붙으면 그릴 때 켜진다.</summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        UpdateBlinkTimer(false);
+    }
+
     /// <summary>입력하면 깜박임을 켜진 때부터 다시 — 치는 동안 커서가 사라져 보이지 않게.</summary>
     private void RestartBlink()
     {
@@ -1126,26 +662,6 @@ public sealed class TerminalView : Grid
 
         _blinkTimer.Stop();
         _blinkTimer.Start();
-    }
-
-    private void DrawSelection(DrawingContext context, int offset)
-    {
-        if (_anchor is not { } a || a == _caret) return;
-
-        var r = _renderer;
-        var (start, end) = Snapped(a, _caret);
-        var brush = r.Brush(0x3B78FF, 0x70);
-        for (var row = 0; row < Buffer.Rows; row++)
-        {
-            var abs = Buffer.AbsoluteRow(row, offset);
-            if (abs < start.Row || abs > end.Row) continue;
-
-            var from = abs == start.Row ? start.Col : 0;
-            var to = abs == end.Row ? end.Col : Buffer.Columns - 1;
-            var x0 = Math.Round(Pad.Left + from * r.CellWidth);
-            var x1 = Math.Round(Pad.Left + (to + 1) * r.CellWidth);
-            context.FillRectangle(brush, new Rect(x0, Pad.Top + row * r.CellHeight, x1 - x0, r.CellHeight));
-        }
     }
 
     private void DrawCursor(DrawingContext context)
@@ -1203,16 +719,6 @@ public sealed class TerminalView : Grid
         if (cell.Rune is not (0 or ' ') && cell.Width > 0)
             r.DrawSingle(context, cell.Rune, width, cell.Flags.HasFlag(CellFlags.Bold), r.Brush(bg), origin,
                 cell.Flags.HasFlag(CellFlags.Italic));
-    }
-
-    /// <summary>스크롤백을 보는 중 — 오른쪽에 위치 막대.</summary>
-    private void DrawScrollIndicator(DrawingContext context)
-    {
-        var total = Buffer.ScrollbackCount + Buffer.Rows;
-        var h = _surface.Bounds.Height;
-        var thumb = Math.Max(24, h * Buffer.Rows / total);
-        var top = (h - thumb) * (1 - (double)ScrollOffset / Math.Max(1, Buffer.ScrollbackCount));
-        context.FillRectangle(_renderer.Brush(0xFFFFFF, 0x66), new Rect(_surface.Bounds.Width - 5, top, 3, thumb));
     }
 
     /// <summary>그리기 전용 — 입력 칸 아래에 깔린다.</summary>

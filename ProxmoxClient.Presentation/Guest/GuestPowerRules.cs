@@ -20,26 +20,23 @@ public enum GuestPowerAction
 /// <summary>게스트 상태별로 의미 있는 전원 동작 판정 — 메인 화면·메뉴·콘솔 창이 같은 규칙을 쓴다.</summary>
 public static class GuestPowerRules
 {
-    private const string StatusPaused = "paused";
-
     public static bool IsAvailable(GuestPowerAction action, PveResource? guest)
     {
         if (guest is null || guest.IsTemplate) return false; // 템플릿은 전원 동작 불가
 
-        var running = guest.IsRunning;
-        var paused = string.Equals(guest.Status, StatusPaused, StringComparison.OrdinalIgnoreCase);
+        var on = guest.IsPoweredOn;
         var isVm = guest.Kind == ResourceKind.Qemu;
+        // prelaunch 는 꺼진 VM 을 백업하는 동안의 상태, io-error 는 저장소를 고친 뒤 이어서 켤 수 있다
+        var halted = guest.Status is "paused" or "suspended" or "prelaunch";
 
         return action switch
         {
-            GuestPowerAction.Start => !running && !paused,
-            GuestPowerAction.Shutdown => running,
-            GuestPowerAction.Stop => running || paused,
-            GuestPowerAction.Reboot => running,
-            GuestPowerAction.Suspend => running && isVm,
-            GuestPowerAction.Resume => paused && isVm,
-            GuestPowerAction.Hibernate => running && isVm,
-            GuestPowerAction.Reset => running && isVm,
+            GuestPowerAction.Start => guest.Status == "stopped",
+            GuestPowerAction.Shutdown or GuestPowerAction.Reboot => on && !halted,
+            GuestPowerAction.Stop => on,
+            GuestPowerAction.Reset => on && isVm,
+            GuestPowerAction.Suspend or GuestPowerAction.Hibernate => guest.IsRunning && isVm,
+            GuestPowerAction.Resume => isVm && (halted || guest.Status == "io-error"),
             _ => false
         };
     }

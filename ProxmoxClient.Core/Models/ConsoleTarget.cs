@@ -6,7 +6,7 @@ namespace ProxmoxClient.Core.Models;
 public sealed class ConsoleTarget
 {
     private ConsoleTarget(string basePath, string displayName, string node, ResourceKind? kind, int vmId,
-        string? command = null)
+        string? command = null, string? commandOptions = null)
     {
         BasePath = basePath;
         DisplayName = displayName;
@@ -14,6 +14,7 @@ public sealed class ConsoleTarget
         Kind = kind;
         VmId = vmId;
         Command = command;
+        CommandOptions = commandOptions;
     }
 
     /// <summary>노드 이름.</summary>
@@ -34,14 +35,17 @@ public sealed class ConsoleTarget
     /// <summary>노드 셸에서 로그인 대신 실행할 명령(termproxy 의 cmd — 예: "upgrade"). 없으면 로그인 셸.</summary>
     public string? Command { get; }
 
+    /// <summary>명령의 인자(termproxy 의 cmd-opts) — 널 문자로 나눈다.</summary>
+    public string? CommandOptions { get; }
+
     public static ConsoleTarget ForGuest(string node, ResourceKind kind, int vmid)
     {
         return new ConsoleTarget($"nodes/{Uri.EscapeDataString(node)}/{kind.ApiSegment()}/{vmid}", vmid.ToString(),
             node, kind, vmid);
     }
 
-    public static ConsoleTarget ForNode(string node, string? command = null)
+    public static ConsoleTarget ForNode(string node, string? command = null, string? commandOptions = null)
     {
-        return new ConsoleTarget($"nodes/{Uri.EscapeDataString(node)}", node, node, null, 0, command);
+        return new ConsoleTarget($"nodes/{Uri.EscapeDataString(node)}", node, node, null, 0, command, commandOptions);
     }
 }

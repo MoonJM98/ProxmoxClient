@@ -119,6 +119,7 @@ public partial class LoginWindow : Window
         catch (Exception ex) when (ex is ProxmoxApiException or IOException or OperationCanceledException)
         {
             ApplyRealms(requestId, profile, DefaultRealms); // 조회 실패 시 기본값(pam/pve)
+            if (!BtnReloadRealms.IsEnabled) SetStatus(ex.Message); // 단추로 다시 가져온 경우
             return null;
         }
         finally

@@ -51,6 +51,10 @@ public struct TerminalCell
 {
     public int Rune;
     public byte Width;
+
+    /// <summary>글에 건 주소(OSC 8)의 번호 — 0 이면 없음.</summary>
+    public ushort Link;
+
     public CellFlags Flags;
     public uint Foreground;
     public uint Background;
@@ -64,11 +68,6 @@ public struct TerminalCell
 
     /// <summary>밑줄 색 칸 번호(0 = 글자색).</summary>
     public readonly int UnderlineColorSlot => (int)((uint)Flags >> 24);
-
-    public readonly bool SameStyle(in TerminalCell other)
-    {
-        return Flags == other.Flags && Foreground == other.Foreground && Background == other.Background;
-    }
 }
 
 /// <summary>색 부호: 0 = 기본색, 0x01_0000xx = 팔레트 xx, 0x02_rrggbb = 24비트.</summary>

@@ -89,9 +89,9 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("fingerprint", "8.3")]
     [PveParam("fabric", "9.0")]
     public Task<string> UpdateAsync(string collection, string id, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{Path(collection)}/{Seg(id)}", Supported(form), ct);
+        return Api.PutActionAsync($"{Path(collection)}/{Seg(id)}", FirewallApi.WithDigest(Supported(form), digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/sdn/zones/{zone}")]
@@ -133,9 +133,10 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("dhcp-range", "8.1")]
     [PveParam("dhcp-dns-server", "8.1")]
     public Task<string> UpdateSubnetAsync(string vnet, string subnet, IReadOnlyList<KeyValuePair<string, string>> pairs,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.SendPairsAsync(HttpMethod.Put, $"{SubnetsPath(vnet)}/{Seg(subnet)}", SupportedPairs(pairs), ct);
+        return Api.SendPairsAsync(HttpMethod.Put, $"{SubnetsPath(vnet)}/{Seg(subnet)}",
+            FirewallApi.WithDigest(SupportedPairs(pairs), digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/sdn/vnets/{vnet}/subnets/{subnet}")]
@@ -147,10 +148,10 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
     // ------------------------------------------------------------ 패브릭(9.0+)
 
     [PveApi("GET", "/cluster/sdn/fabrics/fabric", Since = Fabrics)]
-    public async Task<IReadOnlyList<Row>> ListFabricsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Row>> ListFabricsAsync(bool pending = false, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetTableAsync("cluster/sdn/fabrics/fabric", ct).ConfigureAwait(false);
+        return await Api.GetTableAsync("cluster/sdn/fabrics/fabric" + (pending ? "?pending=1" : string.Empty), ct).ConfigureAwait(false);
     }
 
     [PveApi("GET", "/cluster/sdn/fabrics/fabric/{id}", Since = Fabrics)]
@@ -171,11 +172,11 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
     /// <summary>pairs: 프로토콜 태그와, 비운 칸은 delete 반복.</summary>
     [PveApi("PUT", "/cluster/sdn/fabrics/fabric/{id}", Since = Fabrics)]
     public async Task<string> UpdateFabricAsync(string id, IReadOnlyList<KeyValuePair<string, string>> pairs,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/sdn/fabrics/fabric/{Seg(id)}", pairs, ct)
-            .ConfigureAwait(false);
+        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/sdn/fabrics/fabric/{Seg(id)}",
+            FirewallApi.WithDigest(pairs, digest), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/sdn/fabrics/fabric/{id}", Since = Fabrics)]
@@ -186,10 +187,11 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     [PveApi("GET", "/cluster/sdn/fabrics/node/{fabric_id}", Since = Fabrics)]
-    public async Task<IReadOnlyList<Row>> ListFabricNodesAsync(string fabric, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Row>> ListFabricNodesAsync(string fabric, bool pending = false, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetTableAsync($"cluster/sdn/fabrics/node/{Seg(fabric)}", ct).ConfigureAwait(false);
+        return await Api.GetTableAsync($"cluster/sdn/fabrics/node/{Seg(fabric)}" + (pending ? "?pending=1" : string.Empty), ct)
+            .ConfigureAwait(false);
     }
 
     [PveApi("GET", "/cluster/sdn/fabrics/node/{fabric_id}/{node_id}", Since = Fabrics)]
@@ -212,11 +214,11 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/sdn/fabrics/node/{fabric_id}/{node_id}", Since = Fabrics)]
     public async Task<string> UpdateFabricNodeAsync(string fabric, string node,
-        IReadOnlyList<KeyValuePair<string, string>> pairs, CancellationToken ct = default)
+        IReadOnlyList<KeyValuePair<string, string>> pairs, string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
         return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/sdn/fabrics/node/{Seg(fabric)}/{Seg(node)}",
-            pairs, ct).ConfigureAwait(false);
+            FirewallApi.WithDigest(pairs, digest), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/sdn/fabrics/node/{fabric_id}/{node_id}", Since = Fabrics)]
@@ -247,13 +249,13 @@ public sealed class SdnApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.PostActionAsync("cluster/sdn/rollback", null, ct).ConfigureAwait(false);
     }
 
-    /// <summary>적용하면 노드에서 바뀔 내용 미리 보기(9.1+, 보기 좋게 들여쓴 JSON) — node 를 비우면 요청받은 노드.</summary>
+    /// <summary>적용하면 그 노드에서 바뀔 FRR·네트워크 설정(9.1+) — 줄 단위 비교 글, 바뀌는 것이 없으면 빈 글.</summary>
     [PveApi("GET", "/cluster/sdn/dry-run", Since = "9.1")]
-    public async Task<string> DryRunJsonAsync(string? node = null, CancellationToken ct = default)
+    public async Task<(string Frr, string Interfaces)> DryRunAsync(string node, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        var query = string.IsNullOrEmpty(node) ? string.Empty : $"?node={Uri.EscapeDataString(node)}";
-        return await Api.GetPrettyJsonAsync($"cluster/sdn/dry-run{query}", ct).ConfigureAwait(false);
+        var diff = await Api.GetObjectAsync($"cluster/sdn/dry-run?node={Uri.EscapeDataString(node)}", ct).ConfigureAwait(false);
+        return (diff.GetValueOrDefault("frr-diff", string.Empty), diff.GetValueOrDefault("interfaces-diff", string.Empty));
     }
 
     /// <summary>PVE IPAM 이 나눠 준 주소(8.1+) — vnet·subnet·ip·mac·hostname·vmid 등.</summary>

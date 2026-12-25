@@ -2,11 +2,19 @@ using System.Text.Json;
 
 namespace ProxmoxClient.Core.Api;
 
-/// <summary>APT 저장소 목록 — 파일별 저장소 행과 Proxmox 표준 저장소, 수정 감지용 digest.</summary>
+/// <summary>
+///     APT 저장소 목록 — 파일별 저장소 행과 Proxmox 표준 저장소, 수정 감지용 digest.
+///     Errors 는 읽지 못한 파일(path·error), Infos 는 저장소마다 붙은 출처·경고(path·index·kind·message)다.
+/// </summary>
 public sealed record AptRepositories(
     IReadOnlyList<IReadOnlyDictionary<string, string>> Repositories,
     IReadOnlyList<IReadOnlyDictionary<string, string>> Standard,
-    string Digest);
+    string Digest)
+{
+    public IReadOnlyList<IReadOnlyDictionary<string, string>> Errors { get; init; } = [];
+
+    public IReadOnlyList<IReadOnlyDictionary<string, string>> Infos { get; init; } = [];
+}
 
 public sealed partial class ProxmoxApiClient
 {
@@ -38,12 +46,11 @@ public sealed partial class ProxmoxApiClient
                 }
             }
 
-        var standard = new List<IReadOnlyDictionary<string, string>>();
-        if (data.TryGetProperty("standard-repos", out var std) && std.ValueKind == JsonValueKind.Array)
-            foreach (var repo in std.EnumerateArray())
-                if (repo.ValueKind == JsonValueKind.Object)
-                    standard.Add(ToStringMap(repo));
+        return new AptRepositories(repositories, List("standard-repos"), digest) { Errors = List("errors"), Infos = List("infos") };
 
-        return new AptRepositories(repositories, standard, digest);
+        IReadOnlyList<IReadOnlyDictionary<string, string>> List(string key) =>
+            data.TryGetProperty(key, out var rows) && rows.ValueKind == JsonValueKind.Array
+                ? rows.EnumerateArray().Select(row => ToStringMap(row)).ToList()
+                : [];
     }
 }

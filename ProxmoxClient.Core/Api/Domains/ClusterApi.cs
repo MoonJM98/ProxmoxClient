@@ -37,6 +37,8 @@ public sealed class ClusterApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("notify", "7.4")]
     [PveParam("consent-text", "8.3")]
     [PveParam("replication", "9.0")]
+    [PveParam("location", "9.2")]
+    [PveParam("token-policy", "9.2")]
     public Task<string> UpdateOptionsAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
         return Api.PutActionAsync("cluster/options", Supported(form), ct);
@@ -135,11 +137,11 @@ public sealed class ClusterApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/qemu/custom-cpu-models/{cputype}", Since = "9.2")]
     public async Task<string> UpdateCpuModelAsync(string cpuType, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.PutActionAsync($"cluster/qemu/custom-cpu-models/{Seg(cpuType)}", form, ct)
-            .ConfigureAwait(false);
+        return await Api.PutActionAsync($"cluster/qemu/custom-cpu-models/{Seg(cpuType)}",
+            FirewallApi.WithDigest(form, digest), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/qemu/custom-cpu-models/{cputype}", Since = "9.2")]

@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text.Json;
 using ProxmoxClient.Core.Localization;
 
 namespace ProxmoxClient.Core.Api;
@@ -53,8 +52,7 @@ public sealed partial class ProxmoxApiClient
 
         using var _ = response;
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>
@@ -109,26 +107,34 @@ public sealed partial class ProxmoxApiClient
 
         using var response = sent;
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>
-    ///     파일 이름이 이 콘텐츠로 올릴 수 있는 확장자인가 — 서버와 같은 규칙(pve-storage ISO_EXT_RE_0 ·
-    ///     VZTMPL_EXT_RE_1 · UPLOAD_IMPORT_EXT_RE_1). 아니면 서버가 다 받은 뒤 "wrong file extension" 으로 거절한다.
+    ///     이 콘텐츠로 올리거나 받을 수 있는 확장자 — 서버와 같은 규칙(pve-storage ISO_EXT_RE_0 · VZTMPL_EXT_RE_1 ·
+    ///     UPLOAD_IMPORT_EXT_RE_1). 아니면 서버가 다 받은 뒤 "wrong file extension" 으로 거절한다.
     /// </summary>
-    public static bool IsUploadExtensionOk(string content, string fileName)
+    public static IReadOnlyList<string> UploadExtensions(string content)
     {
-        var name = fileName.ToLowerInvariant();
-        string[] allowed = content switch
+        return content switch
         {
             "iso" => [".iso", ".img"],
             "vztmpl" => [".tar", ".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2"],
             "import" => [".ova", ".qcow2", ".raw", ".vmdk"],
             _ => []
         };
-        return allowed.Length == 0
-               || allowed.Any(ext => name.Length > ext.Length && name.EndsWith(ext, StringComparison.Ordinal));
+    }
+
+    public static bool IsUploadExtensionOk(string content, string fileName)
+    {
+        return HasExtension(fileName, UploadExtensions(content));
+    }
+
+    /// <summary>이름이 이 확장자들 가운데 하나로 끝나는가(대소문자 무관). 목록이 비면 무엇이든 된다.</summary>
+    public static bool HasExtension(string fileName, IReadOnlyList<string> extensions)
+    {
+        return extensions.Count == 0
+               || extensions.Any(ext => fileName.Length > ext.Length && fileName.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>스트림 업로드 본문 — 필드(content·checksum)를 파일보다 먼저 넣고 파일 길이를 알린다.</summary>

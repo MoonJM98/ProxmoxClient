@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Sec_On" xml:space="preserve"><value>켜짐</value></data>
+  <data name="Sec_Off" xml:space="preserve"><value>꺼짐</value></data>
+  <data name="Sec_TurnOn" xml:space="preserve"><value>켜기</value></data>
+  <data name="Sec_TurnOff" xml:space="preserve"><value>끄기</value></data>
+  <data name="Sec_FwUseDefault" xml:space="preserve"><value>방화벽 사용 (기본값: {0})</value></data>
+  <data name="Sec_FwOnTitle" xml:space="preserve"><value>방화벽 켜기</value></data>
+  <data name="Sec_FwOffTitle" xml:space="preserve"><value>방화벽 끄기</value></data>
+  <data name="Sec_FwNode" xml:space="preserve"><value>노드 {0}</value></data>
+  <data name="Sec_FwVnet" xml:space="preserve"><value>VNet {0}</value></data>
+  <data name="Sec_FwOn" xml:space="preserve"><value>{0} 의 방화벽을 켤까요?</value></data>
+  <data name="Sec_FwOff" xml:space="preserve"><value>{0} 의 방화벽을 끌까요? 규칙이 적용되지 않습니다.</value></data>
+  <data name="Sec_FwOnDatacenter" xml:space="preserve"><value>데이터센터 방화벽을 켤까요?
+
+노드로 들어오는 연결은 규칙으로 연 것과, 같은 네트워크에서 오는 관리 연결(웹 8006, SSH 22)만 남습니다. 다른 네트워크에서 접속하고 있다면 여는 규칙을 먼저 만드세요.</value></data>
+  <data name="Sec_FwOffDatacenter" xml:space="preserve"><value>데이터센터 방화벽을 끌까요? 모든 노드와 게스트의 규칙이 적용되지 않습니다.</value></data>
+  <data name="Sec_Preview" xml:space="preserve"><value>미리 보기</value></data>
+  <data name="Sec_SyncConfirm" xml:space="preserve"><value>{0} 영역을 동기화할까요?</value></data>
+  <data name="Sec_ExpiresNow" xml:space="preserve"><value>지금 만료: {0}</value></data>
+  <data name="Sec_SdnFrr" xml:space="preserve"><value>FRR 설정</value></data>
+  <data name="Sec_SdnInterfaces" xml:space="preserve"><value>네트워크 설정</value></data>
+  <data name="Sec_SdnNoChange" xml:space="preserve"><value>바뀌는 것이 없습니다</value></data>
+  <data name="Sec_SdnNoChangeOnNode" xml:space="preserve"><value>이 노드에서 바뀌는 것이 없습니다.</value></data>
+  <data name="Sec_SdnPreviewDenied" xml:space="preserve"><value>이 노드를 볼 권한(Sys.Audit)이 필요합니다.</value></data>
+  <data name="Sec_SdnPendingNodes" xml:space="preserve"><value>적용하지 않은 네트워크 설정이 있는 노드: {0}</value></data>
+  <data name="Sec_AclConfirm" xml:space="preserve"><value>{0} 경로에서 {1}에게 {2} 역할을 줍니다({3}).</value></data>
+  <data name="Sec_AclBelowToo" xml:space="preserve"><value>아래 경로까지</value></data>
+  <data name="Sec_AclPathOnly" xml:space="preserve"><value>이 경로만</value></data>
+  <data name="FwRule_Hint_Mobile" xml:space="preserve"><value>위에서부터 차례로 적용됩니다. 규칙을 누르면 켜고 끄거나 옮길 수 있습니다.</value></data>
+  <data name="Sec_FwRulesHint" xml:space="preserve"><value>위에서부터 차례로 적용됩니다.</value></data>
+  <data name="Sec_DestPort" xml:space="preserve"><value>목적지 포트</value></data>
+  <data name="Sec_FwIn" xml:space="preserve"><value>수신</value></data>
+  <data name="Sec_FwOut" xml:space="preserve"><value>송신</value></data>
+  <data name="Sec_FwForward" xml:space="preserve"><value>전달</value></data>
+  <data name="Sec_FwGroup" xml:space="preserve"><value>그룹</value></data>
+  <data name="Sec_FwAny" xml:space="preserve"><value>모두</value></data>
+  <data name="Sec_FwByMacro" xml:space="preserve"><value>매크로</value></data>
+  <data name="Sec_RuleOnConfirm" xml:space="preserve"><value>{0}번 규칙({1})을 켤까요?</value></data>
+  <data name="Sec_RuleOffConfirm" xml:space="preserve"><value>{0}번 규칙({1})을 끌까요?</value></data>
+  <data name="Sec_RuleOn" xml:space="preserve"><value>규칙을 켰습니다.</value></data>
+  <data name="Sec_RuleOff" xml:space="preserve"><value>규칙을 껐습니다.</value></data>
+  <data name="Sec_Move" xml:space="preserve"><value>옮기기</value></data>
+  <data name="Sec_MoveTop" xml:space="preserve"><value>맨 위로</value></data>
+  <data name="Sec_MoveConfirm" xml:space="preserve"><value>{0}번 규칙({1})을 {2} 옮길까요?</value></data>
+  <data name="Sec_PlaceTop" xml:space="preserve"><value>맨 위로</value></data>
+  <data name="Sec_PlaceUp" xml:space="preserve"><value>한 칸 위로</value></data>
+  <data name="Sec_PlaceDown" xml:space="preserve"><value>한 칸 아래로</value></data>
+  <data name="Sec_PlaceBottom" xml:space="preserve"><value>맨 아래로</value></data>
+  <data name="Sec_PlaceBefore" xml:space="preserve"><value>{0}번 앞으로</value></data>
+  <data name="Sec_AlreadyBottom" xml:space="preserve"><value>이미 맨 아래입니다.</value></data>
+  <data name="Sec_ReorderBlocked" xml:space="preserve"><value>정렬하거나 거르는 동안에는 끌어 옮길 수 없습니다.</value></data>
+  <data name="Sec_RuleProblems" xml:space="preserve"><value>오류가 있는 규칙 {0}개는 적용되지 않을 수 있습니다.</value></data>
+  <data name="Sec_SdnChanged" xml:space="preserve"><value>바뀐 내용</value></data>
+  <data name="Sec_NoValue" xml:space="preserve"><value>(없음)</value></data>
+  <data name="Sec_SdnDeleted" xml:space="preserve"><value>지우고 아직 적용하지 않은 항목입니다. 되살리려면 [변경 되돌리기]를 누르세요.</value></data>
+  <data name="Sec_SdnChanges" xml:space="preserve"><value>적용하지 않은 변경이 {0}개 있습니다.</value></data>
+  <data name="Sec_RecoveryReadOnly" xml:space="preserve"><value>복구 코드는 고칠 수 없습니다. 새로 만들려면 지운 뒤 다시 만드세요.</value></data>
+  <data name="Sec_TfaNotLocked" xml:space="preserve"><value>2단계 인증이 잠긴 사용자가 아닙니다.</value></data>
+  <data name="Sec_ForwardHint" xml:space="preserve"><value>전달 규칙은 노드 방화벽 옵션에서 nftables 를 켜야 적용됩니다.</value></data>
+  <data name="Sec_ForwardNoReject" xml:space="preserve"><value>전달 규칙에는 거부(REJECT)를 쓸 수 없습니다. 차단(DROP)을 고르세요.</value></data>
+  <data name="Sec_ProtoHint" xml:space="preserve"><value>비우면 모두. 목록에 없으면 이름이나 번호(0~255)로 적으세요.</value></data>
+  <data name="Sec_ProtoInvalid" xml:space="preserve"><value>프로토콜 이름이나 0~255 사이의 번호를 적으세요.</value></data>
+  <data name="Sec_ProtoPing4" xml:space="preserve"><value>핑 등(IPv4)</value></data>
+  <data name="Sec_ProtoPing6" xml:space="preserve"><value>핑 등(IPv6)</value></data>
+  <data name="Sec_ProtoMulticast" xml:space="preserve"><value>멀티캐스트</value></data>
+  <data name="Sec_ProtoIpsec" xml:space="preserve"><value>IPsec VPN</value></data>
+  <data name="Sec_ProtoTunnel" xml:space="preserve"><value>터널</value></data>
+  <data name="Sec_ProtoRouting" xml:space="preserve"><value>라우팅</value></data>
+  <data name="Sec_ProtoFailover" xml:space="preserve"><value>게이트웨이 이중화</value></data>
+  <data name="Sec_IcmpPing" xml:space="preserve"><value>핑 요청</value></data>
+  <data name="Sec_IcmpPong" xml:space="preserve"><value>핑 응답</value></data>
+  <data name="Sec_IcmpUnreachable" xml:space="preserve"><value>목적지에 닿을 수 없음</value></data>
+  <data name="Sec_IcmpPort" xml:space="preserve"><value>포트가 닫혀 있음</value></data>
+  <data name="Sec_IcmpTime" xml:space="preserve"><value>거친 횟수 초과(traceroute)</value></data>
+  <data name="Sec_IcmpProblem" xml:space="preserve"><value>헤더가 잘못됨</value></data>
+  <data name="Sec_IcmpRedirect" xml:space="preserve"><value>더 나은 경로 안내</value></data>
+  <data name="Sec_IcmpRouterAsk" xml:space="preserve"><value>라우터 찾기</value></data>
+  <data name="Sec_IcmpRouter" xml:space="preserve"><value>라우터 알림</value></data>
+  <data name="Sec_IcmpFragment" xml:space="preserve"><value>나눠 보내야 함(IPv4)</value></data>
+  <data name="Sec_IcmpClockAsk" xml:space="preserve"><value>시각 요청(IPv4)</value></data>
+  <data name="Sec_IcmpClock" xml:space="preserve"><value>시각 응답(IPv4)</value></data>
+  <data name="Sec_IcmpTooBig" xml:space="preserve"><value>패킷이 너무 큼(IPv6)</value></data>
+  <data name="Sec_IcmpNeighbourAsk" xml:space="preserve"><value>이웃 주소 묻기(IPv6)</value></data>
+  <data name="Sec_IcmpNeighbour" xml:space="preserve"><value>이웃 주소 알림(IPv6)</value></data>
+  <data name="Sec_NotUsed" xml:space="preserve"><value>없음</value></data>
+  <data name="Sec_Locked" xml:space="preserve"><value>잠김</value></data>
+  <data name="Sec_LockedUntil" xml:space="preserve"><value>{0} 까지</value></data>
+  <data name="Sec_LockedTotp" xml:space="preserve"><value>TOTP</value></data>
+  <data name="Sec_SecretOnce" xml:space="preserve"><value>이 비밀 값은 지금만 볼 수 있습니다. 닫으면 다시 볼 수 없으니 복사해서 안전한 곳에 두세요.</value></data>
+  <data name="Sec_SecretNotCopied" xml:space="preserve"><value>비밀 값을 복사하지 않았습니다. 닫으면 다시 볼 수 없습니다. 닫을까요?</value></data>
+  <data name="Sec_TokenId" xml:space="preserve"><value>토큰 ID</value></data>
+  <data name="Sec_TokenHeader" xml:space="preserve"><value>Authorization 헤더에 넣을 값</value></data>
+  <data name="Sec_TokenSeconds" xml:space="preserve"><value>유효 시간(초)</value></data>
+  <data name="Sec_TokenMax" xml:space="preserve"><value>서버 정책으로 {0} 까지만 정할 수 있습니다.</value></data>
+  <data name="Sec_TokenNeedsExpiry" xml:space="preserve"><value>서버 정책으로 만료를 정해야 합니다.</value></data>
+  <data name="Sec_TokenNoExtension" xml:space="preserve"><value>서버 정책으로 지금 만료보다 늦출 수 없습니다.</value></data>
+  <data name="Sec_TokenPrivsepFixed" xml:space="preserve"><value>권한 분리: 켬(서버 정책)</value></data>
+  <data name="Sec_TokenRegenerate" xml:space="preserve"><value>비밀 값도 새로 발급</value></data>
+  <data name="Sec_TokenRegenerateHint" xml:space="preserve"><value>켜면 만료를 늦출 수 있습니다. 저장하면 지금 비밀 값은 바로 막히고 새 값이 보입니다.</value></data>
+  <data name="Sec_PathAll" xml:space="preserve"><value>서버 전체</value></data>
+  <data name="Sec_PathHwrng" xml:space="preserve"><value>난수 장치(RNG)</value></data>
+  <data name="Sec_AclPathHint" xml:space="preserve"><value>목록에 없으면 적습니다. 예: /access/groups/devs</value></data>
+  <data name="Sec_AclPathSlash" xml:space="preserve"><value>경로는 / 로 시작해야 합니다.</value></data>
+  <data name="Sec_RolePrivileges" xml:space="preserve"><value>권한 {0}개: {1}</value></data>
+  <data name="Sec_RoleNothing" xml:space="preserve"><value>아무 권한도 없는 역할입니다. 위 경로에서 이어받은 권한도 막습니다.</value></data>
+  <data name="Sec_PermReach" xml:space="preserve"><value>적용 범위</value></data>
+  <data name="Sec_AllPaths" xml:space="preserve"><value>모든 경로</value></data>
+  <data name="Sec_PrivCount" xml:space="preserve"><value>개수</value></data>
+  <data name="Sec_PrivCountOf" xml:space="preserve"><value>권한 {0}개</value></data>
+  <data name="Sec_IpamBuiltIn" xml:space="preserve"><value>내장 IPAM 이라 고칠 설정이 없습니다.</value></data>
+  <data name="Sec_AcmeDelayHint" xml:space="preserve">
+    <value>비우면 30초</value>
+  </data>
+  <data name="Sec_SdnFabric" xml:space="preserve">
+    <value>패브릭</value>
+  </data>
+  <data name="Sec_FullUserId" xml:space="preserve"><value>로그인에 쓰는 사용자 이름: {0}</value></data>
+  <data name="Sec_Audiences" xml:space="preserve"><value>함께 받을 대상(audiences)</value></data>
+  <data name="Sec_AudiencesHint" xml:space="preserve"><value>클라이언트 ID 말고도 받아들일 대상입니다. 여럿이면 쉼표로 나눕니다.</value></data>
+  <data name="Sec_QueryUserInfo" xml:space="preserve"><value>userinfo 주소에서도 사용자 정보 읽기</value></data>
+  <data name="Sec_QueryUserInfoHint" xml:space="preserve"><value>ADFS 처럼 userinfo 주소가 없는 인증 서버에서는 끕니다.</value></data>
+</root>

@@ -4,6 +4,11 @@
         <AvaloniaVersion>12.1.5</AvaloniaVersion>
     </PropertyGroup>
 
+    <!-- 앱 버전 — 첫 화면에 보이는 버전은 공용 화면 프로젝트(ProxmoxClient.UI)의 것이라 모든 프로젝트가 같은 값을 쓴다 -->
+    <PropertyGroup>
+        <Version>1.0.4</Version>
+    </PropertyGroup>
+
     <!--
         코드 분석 규칙 묶음을 .NET 10 기본값으로 고정한다 — SDK 를 올려도 새 규칙이 저절로 켜져 경고가 늘지 않게.
         CI(GitHub Actions 는 환경 변수 CI=true)에서는 경고를 오류로 다룬다. 로컬 빌드는 그대로 경고만.

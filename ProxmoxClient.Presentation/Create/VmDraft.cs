@@ -1,4 +1,5 @@
 using System.Globalization;
+using ProxmoxClient.Presentation.Guest;
 
 namespace ProxmoxClient.Presentation.Create;
 
@@ -54,6 +55,7 @@ internal sealed class VmDraft
     public string StartupUp { get; set; } = string.Empty;
     public string StartupDown { get; set; } = string.Empty;
     public string Tags { get; set; } = string.Empty;
+    public bool AddToHa { get; set; }
 
     // OS
     public string CdMode { get; set; } = "iso";
@@ -167,9 +169,9 @@ internal sealed class VmDraft
 
     /// <summary>
     ///     서버에 보낼 값 — 기본값(삭제에 해당)은 보내지 않는다(웹 UI 마법사가 delete 를 버리는 것과 같다).
-    ///     <paramref name="formatOf" /> 는 저장소에 맞는 형식(qcow2 지원이면 qcow2, 아니면 빈 값).
+    ///     <paramref name="formatOf" /> 는 (저장소, 고른 형식)으로 요청에 적을 형식을 준다(적지 않으면 빈 글).
     /// </summary>
-    public IReadOnlyDictionary<string, string> BuildParams(Func<string, string> formatOf)
+    public IReadOnlyDictionary<string, string> BuildParams(Func<string, string, string> formatOf)
     {
         var p = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -189,18 +191,19 @@ internal sealed class VmDraft
         if (OnBoot) p["onboot"] = "1";
         Put("startup", string.Join(',', new[] { ("order", StartupOrder), ("up", StartupUp), ("down", StartupDown) }
             .Where(s => s.Item2.Trim().Length > 0).Select(s => $"{s.Item1}={s.Item2.Trim()}")));
-        Put("tags", string.Join(';', Tags.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)));
+        Put("tags", string.Join(';', GuestTags.Split(Tags)));
         if (VirtioDrivers) p["ide0"] = $"{VirtioIso},media=cdrom";
         AddSystem(p, formatOf);
         foreach (var disk in Disks) p[disk.Slot] = DiskValue(disk, formatOf);
         AddMemory(p);
         if (!NoNetwork) p["net0"] = NetValue();
         if (Start) p["start"] = "1";
+        if (AddToHa) p["ha-managed"] = "1";
         if (VirtioDrivers) p["boot"] = BootOrder();
         return p;
     }
 
-    private void AddSystem(Dictionary<string, string> p, Func<string, string> formatOf)
+    private void AddSystem(Dictionary<string, string> p, Func<string, string, string> formatOf)
     {
         if (Vga.Length > 0) p["vga"] = Vga;
         if (Vga.StartsWith("serial", StringComparison.Ordinal)) p[Vga] = "socket";
@@ -208,7 +211,7 @@ internal sealed class VmDraft
         if (Bios.Length > 0) p["bios"] = Bios;
         if (Bios == "ovmf" && AddEfi)
             p["efidisk0"] = $"{EfiStorage}:1,efitype=4m" + (PreEnrollKeys ? ",pre-enrolled-keys=1" : "")
-                            + FormatSuffix(formatOf(EfiStorage));
+                            + FormatSuffix(formatOf(EfiStorage, string.Empty));
         if (ScsiHw.Length > 0) p["scsihw"] = ScsiHw;
         if (Agent) p["agent"] = "1";
         if (AddTpm) p["tpmstate0"] = $"{TpmStorage}:1,version={TpmVersion}";
@@ -220,11 +223,11 @@ internal sealed class VmDraft
     }
 
     /// <summary>예: scsi0=local-lvm:32,iothread=on / scsi0=local:32,format=qcow2,iothread=on</summary>
-    internal static string DiskValue(DiskDraft d, Func<string, string> formatOf)
+    internal static string DiskValue(DiskDraft d, Func<string, string, string> formatOf)
     {
         var bus = new string(d.Slot.TakeWhile(char.IsLetter).ToArray());
         var parts = new List<string> { $"{d.Storage}:{d.SizeGib.Trim()}" };
-        var format = d.Format.Length > 0 ? d.Format : formatOf(d.Storage);
+        var format = formatOf(d.Storage, d.Format);
         if (format.Length > 0) parts.Add($"format={format}");
         if (!d.Backup) parts.Add("backup=0");
         if (d.Discard) parts.Add("discard=on");

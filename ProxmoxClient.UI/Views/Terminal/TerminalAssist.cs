@@ -21,12 +21,12 @@ public static partial class TerminalAssist
             var cursorRow = buffer.AbsoluteRow(buffer.CursorY, 0);
             var start = cursorRow;
             // 위쪽으로 자동 줄바꿈으로 이어진 줄을 따라 올라간다
-            while (buffer.GetAbsoluteLine(start - 1) is { Wrapped: true }) start--;
+            while (buffer.Continues(start - 1)) start--;
 
             var sb = new StringBuilder();
             for (var r = start; r <= cursorRow; r++)
                 if (buffer.GetAbsoluteLine(r) is { } line)
-                    foreach (var cell in line.Cells)
+                    foreach (var cell in line.Cells.Take(buffer.UsedColumns(r)))
                         if (cell.Width != 0)
                             sb.Append(cell.Rune == 0 ? " " : char.ConvertFromUtf32(cell.Rune));
             return (sb.ToString().TrimEnd(), start);
@@ -47,13 +47,13 @@ public static partial class TerminalAssist
     }
 
     /// <summary>
-    ///     프롬프트 뒤의 입력(예: "root@ct:~# ls -la" → "ls -la"). 프롬프트를 못 찾으면 null —
+    ///     프롬프트 뒤의 입력(예: "root@ct:~# ls -la" → "ls -la", 더 친 앞의 빈칸은 남긴다). 프롬프트를 못 찾으면 null —
     ///     편집기·대화형 프로그램 안이거나 프롬프트 모양이 달라 명령으로 보지 않는다.
     /// </summary>
     public static string? CommandFrom(string line)
     {
         var match = PromptRegex().Match(line);
-        return match.Success ? line[match.Length..].Trim() : null;
+        return match.Success ? line[match.Length..].TrimEnd() : null;
     }
 
     /// <summary>bash 류 프롬프트 — "user@host:path# " · "[user@host ~]$ " 처럼 "# "·"$ "·"% "·"> " 로 끝나는 앞부분(가장 짧게).</summary>
@@ -131,10 +131,10 @@ public sealed class TerminalHistory(string key, string? path = null)
         }
     }
 
+    /// <summary>앞에 빈칸을 둔 명령은 남기지 말라는 뜻이다(bash 의 ignorespace).</summary>
     public void Add(string command)
     {
-        command = command.Trim();
-        if (command.Length == 0 || command.Length > 2000) return;
+        if (command.StartsWith(' ') || command.Length is 0 or > 2000) return;
 
         lock (FileLock)
         {

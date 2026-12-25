@@ -79,8 +79,7 @@ public partial class TableTab
         foreach (var (item, _) in entries) menu.Items.Add(item);
         menu.Opened += (_, _) =>
         {
-            var hasSelection = TableGrid.SelectedItem is TableRow;
-            foreach (var (item, action) in entries) item.IsEnabled = !action.NeedsSelection || hasSelection;
+            foreach (var (item, action) in entries) item.IsEnabled = CanRun(action);
         };
         button.ContextMenu = menu;
         button.Click += (_, _) => menu.IsOpen = true;

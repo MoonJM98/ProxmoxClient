@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Access_SecretKept" xml:space="preserve">
+    <value>Kept encrypted in this device's secure storage. Clear the check box to delete it.</value>
+  </data>
+  <data name="Access_SecretForgotten" xml:space="preserve">
+    <value>The saved value was deleted.</value>
+  </data>
+  <data name="Access_StoreFailed" xml:space="preserve">
+    <value>Could not use the secure storage: {0}</value>
+  </data>
+  <data name="Access_SignInCancelled" xml:space="preserve">
+    <value>Sign-in cancelled.</value>
+  </data>
+  <data name="Access_SavedPasswordRejected" xml:space="preserve">
+    <value>The saved password is not correct.</value>
+  </data>
+  <data name="Access_TokenRejected" xml:space="preserve">
+    <value>The server rejected the API token. Check that it has not been deleted or expired and that the secret is correct.</value>
+  </data>
+  <data name="Access_TokenLimits" xml:space="preserve">
+    <value>Consoles (VNC, terminal) cannot be opened with an API token. Sign in with a password to use them.</value>
+  </data>
+  <data name="Access_NoServersText" xml:space="preserve">
+    <value>Register a Proxmox VE server to sign in here.</value>
+  </data>
+  <data name="Access_NoAnswer" xml:space="preserve">
+    <value>The server did not answer. Check that it is powered on, the address, and your network (VPN) connection.</value>
+  </data>
+  <data name="Access_NotPve" xml:space="preserve">
+    <value>The server answered, but it could not be confirmed as Proxmox VE. Check the address and port. If they are right, you can still click [Register].</value>
+  </data>
+  <data name="Access_LastConnected" xml:space="preserve">
+    <value>Last connected {0}</value>
+  </data>
+</root>

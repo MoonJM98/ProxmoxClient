@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ProxmoxClient.Core.Localization;
@@ -95,6 +96,12 @@ public sealed partial class ProxmoxApiClient : IDisposable
         Profile.AuthMode == AuthMode.ApiToken || _auth is not null;
     /// <summary>로그인한 사용자 ID(user@realm, 서버 응답 기준) — 로그인 전이거나 API 토큰이면 null.</summary>
     public string? AuthenticatedUser { get; private set; }
+
+    /// <summary>root@pam 으로 로그인했는지 — 서버가 이 계정에게만 맡기는 일이 있다(root@pam 의 토큰도 안 된다).</summary>
+    public bool IsRoot => AuthenticatedUser == "root@pam";
+
+    /// <summary>서버가 root@pam 에게만 받는 일에 모자란 것 — 권한 이름 자리에 보인다.</summary>
+    public string? MissingRoot => IsRoot ? null : "root@pam";
 
     /// <summary>세션 인증 티켓(비밀번호 모드). 콘솔 웹소켓 연결에 필요.</summary>
     public string? AuthTicket => _auth?.Ticket;
@@ -277,6 +284,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         var guests = new List<PveResource>();
         var nodes = new List<PveNode>();
         var storages = new List<PveStorage>();
+        var pools = new List<string>();
         if (data.ValueKind == JsonValueKind.Array)
             foreach (var item in data.EnumerateArray())
             {
@@ -294,10 +302,17 @@ public sealed partial class ProxmoxApiClient : IDisposable
                     case "storage":
                         storages.Add(MapStorage(dto));
                         break;
+                    case "pool" when dto.Pool is { Length: > 0 } pool:
+                        pools.Add(pool);
+                        break;
                 }
             }
 
-        return new ClusterOverview(guests, nodes, storages);
+        foreach (var guest in guests)
+            if (nodes.Find(n => n.Node == guest.Node) is { } node)
+                guest.PlaceOn(node);
+
+        return new ClusterOverview(guests, nodes, storages, pools);
     }
     private static PveStorage MapStorage(ResourceDto dto)
     {
@@ -310,7 +325,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Content = NormalizeCsv(dto.Content),
             DiskBytes = dto.Disk ?? 0,
             MaxDiskBytes = dto.MaxDisk ?? 0,
-            Status = dto.Status ?? string.Empty
+            Status = dto.Status ?? string.Empty,
+            IsShared = (dto.Shared ?? 0) != 0
         };
     }
     private static PveNode MapNode(ResourceDto dto)
@@ -394,8 +410,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
     /// <summary>
     ///     Gets the authentication realms (login types) for the login screen
     ///     (GET /access/domains — explicitly allowed without authentication by
-    ///     pve-proxy). Returns an empty list on failure so callers can fall back
-    ///     to built-in defaults.
+    ///     pve-proxy). Returns an empty list when the server answers with an error so
+    ///     callers can fall back to built-in defaults; an unreachable server still throws.
     /// </summary>
     [Versioning.PveApi("GET", "/access/domains")]
     public async Task<IReadOnlyList<PveAuthDomain>> GetAuthDomainsAsync(CancellationToken ct = default)
@@ -425,7 +441,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
 
             return list;
         }
-        catch (ProxmoxApiException)
+        catch (ProxmoxApiException ex) when (ex.StatusCode != 0)
         {
             return [];
         }
@@ -495,7 +511,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
     /// <summary>GET → "data" 요소(복제본). 1초 주기 목록 조회는 복제 없이 문서에서 바로 매핑하는 <see cref="GetListAsync{T,TDto}" /> 사용.</summary>
-    private async Task<JsonElement> GetJsonAsync(string relative, CancellationToken ct, TimeSpan? timeout = null)
+    internal async Task<JsonElement> GetJsonAsync(string relative, CancellationToken ct, TimeSpan? timeout = null)
     {
         using var doc = await GetDocumentAsync(relative, ct, timeout).ConfigureAwait(false);
         return DataElement(doc).Clone(); // Clone() survives doc disposal.
@@ -555,8 +571,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 ct)
             .ConfigureAwait(false);
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
     /// <summary>
     ///     인증 헤더를 요청마다 붙여 전송한다(공유 DefaultRequestHeaders 를 바꾸지 않아 동시 요청과 경합 없음).
@@ -633,12 +648,25 @@ public sealed partial class ProxmoxApiClient : IDisposable
             // TLS 인증 실패가 인증서 미신뢰·지문 불일치 때문이면 호출자가 사용자에게 확인을 요청할 수 있게 구분한다
             if (CertificateValidator.TryCreateTrustException(ex) is { } trust) throw trust;
 
-            throw new ProxmoxApiException(0, null, Res.T("ProxmoxApiClient_09", ex.Message));
+            throw new ProxmoxApiException(0, null, DescribeConnectFailure(ex));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new ProxmoxApiException(0, null, Res.T("ProxmoxApiClient_10"));
         }
+    }
+    /// <summary>연결하지 못한 까닭과 볼 곳 — .NET 의 문구는 늘 영어다. 모르는 까닭은 그대로 보인다.</summary>
+    private static string DescribeConnectFailure(HttpRequestException ex)
+    {
+        return ex switch
+        {
+            { HttpRequestError: HttpRequestError.NameResolutionError } => Res.T("Connect_NameNotFound"),
+            { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionRefused } } =>
+                Res.T("Connect_Refused"),
+            { HttpRequestError: HttpRequestError.ConnectionError } => Res.T("Connect_Unreachable"),
+            { HttpRequestError: HttpRequestError.SecureConnectionError } => Res.T("Connect_TlsFailed"),
+            _ => Res.T("ProxmoxApiClient_09", ex.Message)
+        };
     }
     /// <summary>티켓 쿠키(모든 인증 요청)와 CSRF 헤더(쓰기 요청)를 요청 단위로 붙인다.</summary>
     private void ApplyAuthHeaders(HttpRequestMessage request, bool requireAuth)
@@ -748,6 +776,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             CpuCount = dto.MaxCpu ?? dto.Cpus ?? 0,
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
+            HostMemBytes = dto.MemHost ?? dto.Mem ?? 0,
             DiskBytes = dto.Disk ?? 0,
             MaxDiskBytes = dto.MaxDisk ?? 0,
             NetInBytes = dto.NetIn ?? 0,
@@ -757,19 +786,22 @@ public sealed partial class ProxmoxApiClient : IDisposable
             // PVE 는 태그를 ';' 로 잇는다(설정 파일에는 ',' · 공백도 쓰인다) — 모두 나눈다
             Tags = (dto.Tags ?? string.Empty)
                 .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            Pool = string.IsNullOrEmpty(dto.Pool) ? null : dto.Pool
+            Pool = string.IsNullOrEmpty(dto.Pool) ? null : dto.Pool,
+            Lock = string.IsNullOrEmpty(dto.Lock) ? null : dto.Lock,
+            HaState = string.IsNullOrEmpty(dto.HaState) ? null : dto.HaState
         };
     }
     /// <summary>
     ///     Parses "UPID:{node}:{pid}:{pstart}:{starttime}:{type}:{id}:{user}:" — pid·pstart·starttime 은 16진수.
     ///     Unknown shapes yield an empty task instead of throwing.
     /// </summary>
-    internal static PveTask ParseUpid(string upid)
+    public static PveTask ParseUpid(string upid)
     {
         var parts = upid.Split(':');
         if (parts.Length < 8 || parts[0] != "UPID") return new PveTask { Upid = upid, Status = string.Empty };
 
-        var startTime = long.TryParse(parts[4], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
+        var time = parts.Length > 9 ? 5 : 4; // Proxmox Backup Server 의 것은 시각 앞에 칸이 하나 더 있다
+        var startTime = long.TryParse(parts[time], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture,
                             out var unix) && unix > 0
             ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime
             : default;
@@ -778,9 +810,9 @@ public sealed partial class ProxmoxApiClient : IDisposable
         {
             Upid = upid,
             Node = parts[1],
-            Type = parts[5],
-            Id = parts[6],
-            User = parts[7],
+            Type = parts[time + 1],
+            Id = parts[time + 2],
+            User = parts[time + 3],
             StartTimeUtc = startTime
         };
     }
@@ -873,6 +905,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("cpus")] public int? Cpus { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
+        [JsonPropertyName("memhost")] public long? MemHost { get; set; }
         [JsonPropertyName("disk")] public long? Disk { get; set; }
         [JsonPropertyName("maxdisk")] public long? MaxDisk { get; set; }
         [JsonPropertyName("netin")] public long? NetIn { get; set; }
@@ -881,8 +914,11 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("template")] public int? Template { get; set; }
         [JsonPropertyName("tags")] public string? Tags { get; set; }
         [JsonPropertyName("pool")] public string? Pool { get; set; }
+        [JsonPropertyName("lock")] public string? Lock { get; set; }
+        [JsonPropertyName("hastate")] public string? HaState { get; set; }
         [JsonPropertyName("storage")] public string? Storage { get; set; }
         [JsonPropertyName("plugintype")] public string? PluginType { get; set; }
+        [JsonPropertyName("shared")] public int? Shared { get; set; }
         [JsonPropertyName("content")] public string? Content { get; set; }
         [JsonPropertyName("level")] public string? Level { get; set; } // 노드 항목의 구독 수준
     }

@@ -21,22 +21,24 @@ public static class ChoiceLists
         ("REJECT", "Choice_FwReject")
     ];
 
-    public static readonly (string Value, string Label)[] FirewallDirections =
-    [
-        ("in", "Choice_FwIn"),
-        ("out", "Choice_FwOut")
-    ];
-
+    /// <summary>자주 쓰는 IP 프로토콜(IANA 이름) — 목록에 없는 것은 이름이나 번호로 적는다.</summary>
     public static readonly (string Value, string Label)[] FirewallProtocols =
     [
-        ("", "Choice_FwAllProtocols"),
-        ("tcp", "TCP"),
-        ("udp", "UDP"),
-        ("icmp", "ICMP"),
-        ("ipv6-icmp", "ICMPv6"),
-        ("sctp", "SCTP"),
-        ("gre", "GRE"),
-        ("esp", "ESP"),
-        ("ah", "AH")
+        ("tcp", ""), ("udp", ""), ("icmp", "Sec_ProtoPing4"), ("ipv6-icmp", "Sec_ProtoPing6"), ("igmp", "Sec_ProtoMulticast"),
+        ("sctp", ""), ("dccp", ""), ("udplite", ""),
+        ("esp", "Sec_ProtoIpsec"), ("ah", "Sec_ProtoIpsec"), ("gre", "Sec_ProtoTunnel"), ("ipip", "Sec_ProtoTunnel"),
+        ("ipencap", "Sec_ProtoTunnel"), ("ipv6", "Sec_ProtoTunnel"), ("etherip", "Sec_ProtoTunnel"), ("l2tp", "Sec_ProtoTunnel"),
+        ("ospf", "Sec_ProtoRouting"), ("eigrp", "Sec_ProtoRouting"), ("isis", "Sec_ProtoRouting"), ("pim", "Sec_ProtoRouting"),
+        ("vrrp", "Sec_ProtoFailover")
+    ];
+
+    /// <summary>자주 쓰는 ICMP 유형(RFC 792·4443·4861).</summary>
+    public static readonly (string Value, string Label)[] FirewallIcmpTypes =
+    [
+        ("echo-request", "Sec_IcmpPing"), ("echo-reply", "Sec_IcmpPong"), ("destination-unreachable", "Sec_IcmpUnreachable"),
+        ("port-unreachable", "Sec_IcmpPort"), ("time-exceeded", "Sec_IcmpTime"), ("parameter-problem", "Sec_IcmpProblem"),
+        ("redirect", "Sec_IcmpRedirect"), ("router-solicitation", "Sec_IcmpRouterAsk"), ("router-advertisement", "Sec_IcmpRouter"),
+        ("fragmentation-needed", "Sec_IcmpFragment"), ("timestamp-request", "Sec_IcmpClockAsk"), ("timestamp-reply", "Sec_IcmpClock"),
+        ("packet-too-big", "Sec_IcmpTooBig"), ("neighbour-solicitation", "Sec_IcmpNeighbourAsk"), ("neighbour-advertisement", "Sec_IcmpNeighbour")
     ];
 }

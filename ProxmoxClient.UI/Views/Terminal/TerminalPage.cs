@@ -3,20 +3,26 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Controls;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
 /// <summary>
-///     터미널 화면(WPF TerminalWindow) — 위 도구 막대(재연결/연결 끊기 · 복사 · 붙여넣기 · 글자 크기),
+///     터미널 화면(WPF TerminalWindow) — 위 도구 막대(재연결/연결 끊기 · 전원 · 복사 · 붙여넣기 · 찾기 · 글자 크기 · 더 보기),
 ///     가운데 터미널, 아래 상태 줄. 터치 기기는 특수 키 막대(Esc·Tab·Ctrl/Alt 고정·방향키·기호·F1~F12)를 더한다.
+///     찾기 막대는 TerminalPage.Find.cs, 명령 기록·Tab 후보는 TerminalPage.Assist.cs.
+///     연결된 셸은 뒤로 가기·연결 끊기 전에 묻는다(다시 열면 새 셸이라 하던 작업을 이어 볼 수 없다).
 /// </summary>
 public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
 {
@@ -25,10 +31,13 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private readonly Button _disconnect;
     private readonly Button _copy;
     private readonly Button _paste;
+    private readonly MenuItem _send;
+    private readonly MenuItem _files;
     private readonly ToggleButton _ctrl;
     private readonly ToggleButton _alt;
     private readonly ToggleButton _shift;
     private readonly Border _more;
+    private readonly Button? _fullScreen;
     private TerminalViewModel? _vm;
     private (int Columns, int Rows) _pendingSize;
 
@@ -39,10 +48,11 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private bool _ptyPending;
     private bool _ptySizedSinceConnect;
 
-    public TerminalPage()
+    /// <param name="inWindow">PC 콘솔 창에 놓인다 — 제목은 창에 있으므로 페이지 막대를 숨기고 [전체 화면]을 더한다.</param>
+    public TerminalPage(bool inWindow = false)
     {
-        _terminal = new TerminalView(PlatformInfo.IsTouch && !PlatformInfo.IsDesktop ? 12 : 14);
-        _terminal.Input = text => _vm?.Send(text);
+        NavigationPage.SetHasNavigationBar(this, !inWindow);
+        _terminal = new TerminalView { Input = text => _vm?.Send(text) };
         _terminal.SizeChanged2 += (columns, rows) =>
         {
             // 화면은 바로 바뀐다. 서버 PTY 크기는 창을 끄는 동안(창 끌기·키보드 애니메이션) 멈춘 뒤 한 번만 보낸다 — 크기마다
@@ -63,13 +73,15 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
                 if (generation == _ptyGeneration && _ptyPending) FlushPtySize();
             }), TaskScheduler.Default);
         };
+        _terminal.Upload = files => _vm!.Uploads.SendAsync(files, Navigator.For(this));
+        _terminal.DropPlace = () => _vm is { IsConnected: true } vm ? vm.Uploads.Place : null;
         _terminal.SelectionChanged += has => _copy!.IsEnabled = has;
+        _terminal.Zoomed += SaveFontSizeSoon;
+        _terminal.Menu = BuildMenu;
+        _terminal.DragTaken += TellShiftDrag;
         // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
-        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(async () =>
-        {
-            await ClipboardHelper.SetTextAsync(text);
-            AppServices.Dialogs.Toast(L.T("Terminal_RemoteCopied", text.Length));
-        });
+        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(() =>
+            _ = ClipboardHelper.SetTextAsync(text, L.T("Terminal_RemoteCopied", text.Length)));
         _terminal.StickyModifiers = PeekSticky;
         _terminal.ClearStickyModifiers = ClearSticky;
         _terminal.LineSubmitted += command =>
@@ -78,50 +90,67 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             HideAssist();
         };
 
-        _reconnect = ToolButton(L.T("ConsoleWindow_02"), "IconRefresh", async () =>
+        var power = ConsoleToolbar.Button(L.T("Con_Power"), "IconPower")
+            .WithMenu(ConsoleToolbar.PowerMenu(() => _vm), FocusUnlessFinding);
+        power.Bind(IsVisibleProperty, new Binding(nameof(TerminalViewModel.CanPower)));
+        _reconnect = ConsoleToolbar.Button(L.T("Console_Reconnect"), "IconRefresh", async () =>
         {
             if (_vm is not null) await _vm.ConnectAsync();
         });
-        _disconnect = ToolButton(L.T("MainWindow_02"), "IconLogOut", async () =>
+        _disconnect = ConsoleToolbar.Button(L.T("MainWindow_02"), "IconLogOut", async () =>
         {
-            if (_vm is not null) await _vm.DisconnectAsync();
+            if (_vm is { } vm && await vm.ConfirmLeaveAsync()) await vm.DisconnectAsync();
         });
-        _copy = ToolButton(L.T("TerminalWindow_02"), "IconCopy", async () =>
+        _copy = ConsoleToolbar.Button(L.T("TerminalWindow_02"), "IconCopy", async () =>
         {
-            if (!await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M02"));
-            else AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+            if (await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
             _terminal.FocusInput();
-        });
+        }, Tip(L.T("TerminalWindow_02"), "Ctrl+Shift+C"));
         _copy.IsEnabled = false;
-        _paste = ToolButton(L.T("TerminalWindow_04"), "IconClipboard", async () =>
+        _paste = ConsoleToolbar.Button(L.T("TerminalWindow_04"), "IconClipboard", _terminal.PasteOrTellAsync, Tip(L.T("TerminalWindow_04"), "Ctrl+Shift+V"));
+        var find = ConsoleToolbar.Button(L.T("Con_Find"), "IconSearch", () => Run(OpenFind), Tip(L.T("Con_FindHint"), "Ctrl+Shift+F"));
+        _send = ConsoleToolbar.Item(L.T("Transfer_Pick"), PickFilesAsync, "IconUpload");
+        _files = ConsoleToolbar.Item(L.T("Term_Files"), OpenFilesAsync, "IconFolder");
+        var more = new MenuFlyout
         {
-            await _terminal.PasteFromClipboardAsync();
-            _terminal.FocusInput();
-        });
-        var smaller = ToolButton("A−", null, () =>
-        {
-            _terminal.SetFontSize(_terminal.TerminalFontSize - 1);
-            return Task.CompletedTask;
-        }, L.T("Terminal_FontSmaller"));
-        var larger = ToolButton("A+", null, () =>
-        {
-            _terminal.SetFontSize(_terminal.TerminalFontSize + 1);
-            return Task.CompletedTask;
-        }, L.T("Terminal_FontLarger"));
-
-        var toolbar = new Border
-        {
-            Classes = { "Toolbar" }, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(10, 6),
-            Child = new WrapPanel
+            Items =
             {
-                Children =
-                {
-                    _reconnect, _disconnect, Separator(), _copy, _paste, Separator(), smaller, larger
-                }
+                _send, _files,
+                new Separator(),
+                ConsoleToolbar.Item(L.T("Term_SelectAll"), () => Run(_terminal.SelectAll)),
+                ConsoleToolbar.Item(L.T("Con_CopyAll"), () => ClipboardHelper.SetTextAsync(_terminal.GetAllText()), "IconCopy"),
+                ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload")
             }
         };
-        toolbar.Bind(Border.BackgroundProperty, toolbar.GetResourceObservable("BrushPanel"));
-        toolbar.Bind(Border.BorderBrushProperty, toolbar.GetResourceObservable("BrushBorder"));
+        var moreButton = ConsoleToolbar.Button(L.T("Common_More"), "IconMore").WithMenu(more, FocusUnlessFinding);
+        List<Control> buttons = [_reconnect, _disconnect, power, _copy, _paste, find];
+        if (PlatformInfo.IsDesktop)
+        {
+            buttons.Insert(3, ConsoleToolbar.Separator());
+            buttons.Add(ConsoleToolbar.Separator());
+            buttons.Add(ConsoleToolbar.Button("A−", null, () => Run(() => Zoom(-1)), Tip(L.T("Terminal_FontSmaller"), "Ctrl+-")));
+            buttons.Add(ConsoleToolbar.Button("A+", null, () => Run(() => Zoom(1)), Tip(L.T("Terminal_FontLarger"), "Ctrl+=")));
+            more.Items.Add(new Separator());
+            more.Items.Add(ConsoleToolbar.Item(L.T("ConsoleSettingsWindow_01"), OpenSettingsAsync, "IconSettings")); // 휴대폰에는 터미널 설정이 없다
+        }
+        else
+        {
+            // 휴대폰은 접은 폴더블(344dp)에서도 한 줄에 들어가게 구분선을 빼고, 글자 크기는 메뉴로 — 두 손가락을 벌려도 바뀐다
+            IconAssist.SetDropdown(moreButton, false);
+            more.Items.Insert(3, ConsoleToolbar.Item(L.T("Terminal_FontLarger"), () => Run(() => Zoom(1))));
+            more.Items.Insert(4, ConsoleToolbar.Item(L.T("Terminal_FontSmaller"), () => Run(() => Zoom(-1))));
+            more.Items.Insert(5, new Separator());
+            more.Items.Add(new Separator());
+        }
+
+        more.Items.Add(ConsoleToolbar.Item(GuideTitle, ShowGuideAsync, "IconCircleHelp"));
+        buttons.Add(moreButton);
+        if (inWindow)
+            _fullScreen = ConsoleToolbar.Button(L.T("Con_FullScreen"), "IconMaximize",
+                () => Run(() => (TopLevel.GetTopLevel(this) as ConsoleWindow)?.ToggleFullScreen()),
+                L.T("Con_FullScreenTip", ConsoleWindow.TerminalShortcut));
+
+        var toolbar = ConsoleToolbar.Bar(buttons, _fullScreen);
         DockPanel.SetDock(toolbar, Dock.Top);
 
         var stateText = new TextBlock { Classes = { "subtle" }, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -135,17 +164,6 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         statusBar.Bind(Border.BorderBrushProperty, statusBar.GetResourceObservable("BrushBorder"));
         DockPanel.SetDock(statusBar, Dock.Bottom);
 
-        // 연결 중·끊김 안내 — 터미널 위 가운데
-        var overlay = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#CC202020")), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(16, 10), HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
-            Child = new TextBlock { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 360 }
-        };
-        overlay.Bind(IsVisibleProperty, new Binding(nameof(TerminalViewModel.HasStatus)));
-        ((TextBlock)overlay.Child).Bind(TextBlock.TextProperty, new Binding(nameof(TerminalViewModel.Status)));
-
         // 특수 키 막대(터치)
         _ctrl = Toggle("Ctrl");
         _alt = Toggle("Alt");
@@ -155,7 +173,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             Orientation = Orientation.Horizontal,
             Children =
             {
-                WithContent(KeyButton(L.T("Console_Keyboard"), () => _terminal.FocusInput(), L.T("Console_Keyboard")), KeyboardIcon()),
+                WithContent(KeyButton(L.T("Console_Keyboard"), _terminal.ToggleKeyboard, L.T("Console_Keyboard")), KeyboardIcon()),
                 Key("Esc", Avalonia.Input.Key.Escape),
                 // 후보가 여럿이면 목록으로. Shift 를 고정했으면 Shift+Tab(ESC [ Z)
                 KeyButton("Tab", () =>
@@ -194,7 +212,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         };
         DockPanel.SetDock(keysBar, Dock.Bottom);
 
-        _terminalHost = new Grid { Children = { _terminal, overlay } };
+        _terminalHost = new Grid { Children = { _terminal, new StatusCard() } };
         Content = new DockPanel
         {
             Children = { toolbar, statusBar, keysBar, _terminalHost }
@@ -202,6 +220,46 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         Background = Brushes.Black;
         DataContextChanged += (_, _) => Attach(DataContext as TerminalViewModel);
         Loaded += (_, _) => _terminal.FocusInput();
+        AddHandler(KeyDownEvent, OnFindShortcut, RoutingStrategies.Tunnel);
+        // 조합하던 글자가 막대의 키보다 먼저 가게 — 고정 키도 그 뒤의 글자부터 붙는다
+        AddHandler(PointerPressedEvent, (_, _) => _terminal.FinishComposing(), RoutingStrategies.Tunnel);
+        Navigating += async e =>
+        {
+            // 위 막대 뒤로·기기의 뒤로 가기 — 앱이 스스로 닫는 것은 묻지 않는다
+            if (e.NavigationType != NavigationType.Pop || Navigator.For(this).IsClosing || _vm is not { } vm) return;
+
+            if (IsFinding)
+            {
+                e.Cancel = true;
+                CloseFind();
+            }
+            else
+            {
+                e.Cancel = !await vm.ConfirmLeaveAsync();
+            }
+        };
+    }
+
+    /// <summary>PC 는 툴팁에 단축키도 적는다.</summary>
+    private static string Tip(string label, string shortcut)
+    {
+        return PlatformInfo.IsTouch ? label : $"{label} ({PlatformInfo.Shortcut(shortcut)})";
+    }
+
+    private static Task Run(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
+
+    private void Zoom(int step)
+    {
+        _terminal.Zoom(_terminal.TerminalFontSize + step);
+    }
+
+    public void SetFullScreen(bool on)
+    {
+        _fullScreen!.Content = L.T(on ? "Con_LeaveFullScreen" : "Con_FullScreen");
     }
 
     public TerminalView Terminal => _terminal;
@@ -216,9 +274,11 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         if (vm is null) return;
 
         Header = vm.Title;
+        _files.IsVisible = vm.Guest is not null;
         vm.Output = _terminal.Write;
-        // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만)
-        AttachHistory(new TerminalViewModelKey($"{vm.Api.Profile.Host}:{vm.Api.Profile.Port}|{vm.Target.BasePath}"));
+        vm.ShellReplaced = _terminal.StartOver;
+        // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만). [기록] 단추가 없는 PC 에는 남기지 않는다
+        _history = PlatformInfo.IsTouch ? new TerminalHistory($"{vm.Api.Profile.Host}:{vm.Api.Profile.Port}|{vm.Target.BasePath}") : null;
         vm.PropertyChanged += OnVmChanged;
         _ptyPending = false;
         _ptySizedSinceConnect = false;
@@ -228,12 +288,61 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _ = ApplySettingsAsync();
     }
 
-    /// <summary>콘솔 설정의 터미널 글꼴·크기(데스크톱) — 모바일은 화면에 맞춘 크기를 그대로 쓰고 손가락으로 바꾼다.</summary>
+    /// <summary>콘솔 설정의 터미널 글꼴·크기 — 휴대폰은 크기를 따로 둔다.</summary>
     private async Task ApplySettingsAsync()
     {
-        var settings = await new Core.Vnc.ConsoleSettingsStore().LoadAsync();
+        var settings = await new ConsoleSettingsStore().LoadAsync();
         _terminal.SetFontFamily(settings.TerminalFontFamily);
-        if (PlatformInfo.IsDesktop) _terminal.SetFontSize(settings.TerminalFontSize + 1); // 설정은 pt, 화면은 px
+        _terminal.SetFontSize(FontSizeOf(settings));
+        _terminal.RightClickOpensMenu = settings.TerminalRightClickMenu;
+        _terminal.PasteKeysToShell = settings.TerminalPasteKeysToShell;
+        if (_vm is not null) _vm.PasteKeysToShell = settings.TerminalPasteKeysToShell;
+    }
+
+    /// <summary>설정의 글자 크기(px). 고른 적이 없으면 화면에 맞춘 크기.</summary>
+    internal static int FontSizeOf(ConsoleSettings s)
+    {
+        if (!PlatformInfo.IsDesktop) return s.PhoneTerminalFontSize ?? TerminalView.DefaultFontSize;
+
+        return s.TerminalFontChosen || s.TerminalFontSize != ConsoleSettings.DefaultTerminalFontSize
+            ? s.TerminalFontSize + 1 // 설정은 pt, 화면은 px
+            : TerminalView.DefaultFontSize;
+    }
+
+    /// <summary>글자 크기(px)를 설정에 적는다. 화면에 맞춘 크기로 되돌렸으면 고르지 않은 것이다.</summary>
+    internal static ConsoleSettings WithFontSize(ConsoleSettings s, int size)
+    {
+        var chosen = size != TerminalView.DefaultFontSize;
+        if (!PlatformInfo.IsDesktop) return s with { PhoneTerminalFontSize = chosen ? size : null };
+
+        return s with { TerminalFontSize = chosen ? size - 1 : ConsoleSettings.DefaultTerminalFontSize, TerminalFontChosen = chosen };
+    }
+
+    private const int FontSaveDelayMs = 500;
+    private int _fontGeneration;
+
+    /// <summary>바꾼 글자 크기를 이 기기에 저장한다 — 이어서 바꾸는 동안은 기다렸다가 마지막 것만.</summary>
+    private async void SaveFontSizeSoon()
+    {
+        var generation = ++_fontGeneration;
+        await Task.Delay(FontSaveDelayMs);
+        if (generation != _fontGeneration) return;
+
+        var size = (int)Math.Round(_terminal.TerminalFontSize);
+        await ConsoleMemory.SaveAsync(s => WithFontSize(s, size));
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        await Navigator.For(this).PushViewAsync(L.T("ConsoleSettingsWindow_01"), new Settings.ConsoleSettingsPage(
+            await new ConsoleSettingsStore().LoadAsync(), Settings.ConsoleSettingsTab.Terminal, saved => _ = ApplySettingsAsync()));
+    }
+
+    /// <summary>지난 출력까지 모두 글로 저장한다.</summary>
+    private Task SaveOutputAsync()
+    {
+        return FileSaver.SaveAsync(this, _vm!.Guest?.Name ?? _vm.Target.Node, FilePickerFileTypes.TextPlain, "txt",
+            stream => stream.Write(System.Text.Encoding.UTF8.GetBytes(_terminal.GetAllText() + "\n")));
     }
 
     /// <summary>기다리던 PTY 크기를 지금 보낸다.</summary>
@@ -250,6 +359,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             // 새로 연결됨 — 기다리던 크기는 바로 보내고, 다음 첫 크기 변경도 바로
             _ptySizedSinceConnect = false;
             if (_ptyPending) FlushPtySize();
+            _terminal.IsLive = _vm?.IsConnected == true;
         }
 
         if (e.PropertyName is nameof(TerminalViewModel.IsConnected) or nameof(TerminalViewModel.IsConnecting))
@@ -264,7 +374,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _disconnect.IsVisible = connected;
         _reconnect.IsVisible = !connected;
         _reconnect.IsEnabled = _vm?.IsConnecting != true;
-        _paste.IsEnabled = connected;
+        _paste.IsEnabled = _send.IsEnabled = connected;
     }
 
     /// <summary>고정해 둔 수식키 — 터미널이 실제로 무언가를 보낼 때 붙이고 <see cref="ClearSticky" /> 로 푼다.</summary>
@@ -287,32 +397,6 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
         };
-    }
-
-    private static Button ToolButton(string label, string? iconKey, Func<Task> run, string? tip = null)
-    {
-        var button = new Button
-        {
-            Content = label, MinWidth = PlatformInfo.IsDesktop && iconKey is not null ? 84 : 0,
-            Margin = new Thickness(0, 0, 6, 0), Focusable = false
-        };
-        if (iconKey is not null)
-        {
-            if (Application.Current?.TryGetResource(iconKey, Application.Current.ActualThemeVariant, out var icon) == true)
-                IconAssist.SetIcon(button, icon as Geometry);
-            CompactButton.Apply(button, label);
-        }
-
-        if (tip is not null) ToolTip.SetTip(button, tip);
-        button.Click += async (_, _) => await run();
-        return button;
-    }
-
-    private static Border Separator()
-    {
-        var border = new Border { Width = 1, Margin = new Thickness(4, 4, 10, 4) };
-        border.Bind(Border.BackgroundProperty, border.GetResourceObservable("BrushBorder"));
-        return border;
     }
 
     private Button Key(string label, Key key)
@@ -344,7 +428,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     {
         var button = new Button
         {
-            Content = label, MinWidth = 40, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(8, 4),
+            Content = label, MinWidth = TextScale.Of(40), MinHeight = TextScale.Of(40), Margin = new Thickness(2), Padding = new Thickness(8, 4),
             Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#3A3A3A")),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
         };
@@ -357,7 +441,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     {
         return new ToggleButton
         {
-            Content = label, MinWidth = 46, MinHeight = 40, Margin = new Thickness(2), Padding = new Thickness(8, 4),
+            Content = label, MinWidth = TextScale.Of(46), MinHeight = TextScale.Of(40), Margin = new Thickness(2), Padding = new Thickness(8, 4),
             Foreground = Brushes.White, Background = new SolidColorBrush(Color.Parse("#3A3A3A")),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Focusable = false
         };

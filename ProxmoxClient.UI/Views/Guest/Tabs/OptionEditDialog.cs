@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -10,41 +9,41 @@ namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
 /// <summary>
 ///     옵션 한 항목을 고치는 시트 — 항목 종류에 맞는 입력만 보인다(WPF OptionEditDialog 와 같은 입력).
-///     <see cref="FormDialog" /> 과 같은 모양으로 화면 위에 띄우고, 확인하면 값을 돌려준다(취소면 null).
 /// </summary>
-public sealed class OptionEditDialog : UserControl, IDismissible
+public sealed class OptionEditDialog : FormSheet
 {
     private static readonly IReadOnlyDictionary<string, string> NoConfig = new Dictionary<string, string>();
 
     private readonly GuestOption _option;
     private readonly string _currentValue;
-    private readonly List<BootItem> _boot = [];
-    private readonly StackPanel _body = new() { Spacing = 10 };
-    private readonly StackPanel _bootRows = new() { Spacing = 4 };
+    private readonly IReadOnlyDictionary<string, string> _config;
+    private readonly Func<string, Task> _send;
     private readonly TextBlock _hint = new()
     {
         Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false
     };
-    private readonly TextBlock _error = new() { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap };
     private CheckBox? _check;
     private ComboBox? _combo;
     private ComboBox? _family;
     private ComboBox? _version;
     private Control? _versionRow;
     private TextBox? _text;
-    private string? _result;
+    private OrderPicker? _boot;
 
-    private OptionEditDialog(GuestOption option, string currentValue, IReadOnlyDictionary<string, string> config)
+    private OptionEditDialog(GuestOption option, string currentValue, IReadOnlyDictionary<string, string> config,
+        Func<string, Task> send) : base(TitleOf(option))
     {
         _option = option;
         _currentValue = currentValue;
+        _config = config;
+        _send = send;
         var label = Loc.T(option.LabelKey);
 
         switch (option.Kind)
         {
             case OptionKind.Bool:
                 _check = new CheckBox { Content = label, IsChecked = currentValue == "1" };
-                _body.Children.Add(_check);
+                Body.Add(_check);
                 break;
 
             case OptionKind.Choice:
@@ -57,77 +56,43 @@ public sealed class OptionEditDialog : UserControl, IDismissible
                 break;
 
             case OptionKind.BootOrder:
-                ShowBootOrder(currentValue, config);
+                _boot = new OrderPicker(BootOrder.Parse(currentValue, config).Select(d => (d.Name, d.Name, d.Description, d.Enabled)));
+                Body.Add(_boot);
+                ShowHint(Loc.T("BootOrder_Hint"));
+                WarnNoBootDevice(_boot);
                 break;
 
             default:
                 _text = new TextBox { Text = currentValue };
+                if (option.Number is { } number) NumericText.Attach(_text, number);
                 AddLabeled(label, _text);
                 break;
         }
 
-        if (option.EmptyLabelKey is { } hintKey) ShowHint(Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)));
-
-        var ok = new Button { Content = Loc.T("Common_Ok"), MinWidth = 88, MinHeight = 40, Classes = { "accent" } };
-        ok.Click += (_, _) => Submit();
-        var cancel = new Button { Content = Loc.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
-        cancel.Click += (_, _) => Dismiss();
-
-        Content = new DockPanel
-        {
-            Children =
-            {
-                Docked(new TextBlock
-                {
-                    Text = Loc.T("GuestOptions_EditTitle", label), Classes = { "headline" },
-                    Margin = new Thickness(20, 18, 20, 8)
-                }, Dock.Top),
-                Docked(new StackPanel
-                {
-                    Margin = new Thickness(20, 8, 20, 16), Spacing = 10,
-                    Children =
-                    {
-                        _error,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right,
-                            Children = { cancel, ok }
-                        }
-                    }
-                }, Dock.Bottom),
-                new ScrollViewer { MaxHeight = 520, Padding = new Thickness(20, 4, 20, 4), Content = _body }
-            }
-        };
+        // 비울 수 있는 것은 글자 칸뿐이다 — 고르는 목록에는 기본값이 한 줄로 있다
+        if (option.EmptyLabelKey is { } hintKey && (_text is not null || option.DefaultValue is not null))
+            ShowHint(_text is not null ? Loc.T("GuestOptions_EmptyHint", Loc.T(hintKey)) : Loc.T(hintKey));
     }
 
     /// <summary>
-    ///     옵션 한 항목을 편집 시트로 묻는다. 확인하면 새 값(부팅 순서는 "order=…"), 취소하면 null.
+    ///     옵션 한 항목을 편집 시트로 묻고, 새 값(부팅 순서는 "order=…")을 창을 둔 채 보낸다. 취소하면 false.
     ///     빈 값은 서버에서 지운다는 뜻이 아니다 — 기본값 처리는 호출자가 한다.
     /// </summary>
-    public static async Task<string?> ShowAsync(GuestOption option, string currentValue,
-        IReadOnlyDictionary<string, string>? config)
+    public static Task<bool> SubmitAsync(GuestOption option, string currentValue,
+        IReadOnlyDictionary<string, string>? config, Func<string, Task> send)
     {
-        var dialog = new OptionEditDialog(option, currentValue, config ?? NoConfig);
-        await AppServices.Dialogs.ShowSheetAsync(dialog);
-        return dialog._result;
+        return new OptionEditDialog(option, currentValue, config ?? NoConfig, send).RunAsync();
     }
 
-    public void Dismiss()
+    private static string TitleOf(GuestOption option)
     {
-        _result = null;
-        AppServices.Dialogs.CloseSheet();
-    }
-
-    private static T Docked<T>(T control, Dock dock) where T : Control
-    {
-        DockPanel.SetDock(control, dock);
-        return control;
+        return Loc.T("GuestOptions_EditTitle", option.Label);
     }
 
     private void AddLabeled(string label, Control input)
     {
-        _body.Children.Add(new TextBlock { Text = label, Classes = { "label" } });
-        _body.Children.Add(input);
+        Body.Add(new TextBlock { Text = label, Classes = { "label" } });
+        Body.Add(input);
     }
 
     private ComboBox AddChoice(string label, IEnumerable<(string Value, string Label)> choices)
@@ -138,9 +103,18 @@ public sealed class OptionEditDialog : UserControl, IDismissible
         return combo;
     }
 
+    private void WarnNoBootDevice(OrderPicker boot)
+    {
+        var warning = new NoticeBar();
+        Body.Add(warning);
+        void Show() => warning.Text = boot.Picked.Any() ? null : Loc.T("Gs_NoBootDeviceWarning");
+        boot.Changed += Show;
+        Show();
+    }
+
     private void ShowHint(string text)
     {
-        if (!_body.Children.Contains(_hint)) _body.Children.Add(_hint);
+        if (!Body.Contains(_hint)) Body.Add(_hint);
         _hint.Text = text;
         _hint.IsVisible = true;
     }
@@ -155,7 +129,7 @@ public sealed class OptionEditDialog : UserControl, IDismissible
         _version = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var versionLabel = new TextBlock { Text = Loc.T("OsType_Version"), Classes = { "label" } };
         _versionRow = new StackPanel { Spacing = 4, Children = { versionLabel, _version } };
-        _body.Children.Add(_versionRow);
+        Body.Add(_versionRow);
 
         _family.SelectionChanged += (_, _) => FillVersions();
         FillVersions();
@@ -177,96 +151,29 @@ public sealed class OptionEditDialog : UserControl, IDismissible
         _versionRow.IsVisible = OsTypes.HasVersionChoice(family);
     }
 
-    private void ShowBootOrder(string currentValue, IReadOnlyDictionary<string, string> config)
+    protected override bool Check()
     {
-        foreach (var device in BootOrder.Parse(currentValue, config))
-            _boot.Add(new BootItem { Name = device.Name, Description = device.Description, Enabled = device.Enabled });
-
-        _body.Children.Add(_bootRows);
-        RenderBoot();
-        ShowHint(Loc.T("BootOrder_Hint"));
+        Error.Text = _option.Number?.Problem(Value());
+        return Error.Text is null;
     }
 
-    /// <summary>부팅 목록을 다시 그린다 — 줄마다 체크·위·아래(모바일에서도 손가락으로 순서를 바꾼다).</summary>
-    private void RenderBoot()
+    protected override async Task SendAsync()
     {
-        _bootRows.Children.Clear();
-        for (var index = 0; index < _boot.Count; index++)
-        {
-            var item = _boot[index];
-            var position = index;
-            var check = new CheckBox
-            {
-                IsChecked = item.Enabled,
-                Content = new StackPanel
-                {
-                    Children =
-                    {
-                        new TextBlock { Text = item.Name },
-                        new TextBlock { Text = item.Description, Classes = { "subtle" } }
-                    }
-                }
-            };
-            check.IsCheckedChanged += (_, _) => item.Enabled = check.IsChecked == true;
-
-            var up = ActionBar.IconButton(Loc.T("BootOrder_Up"), "IconArrowUp", this, iconOnly: true);
-            up.IsEnabled = index > 0;
-            up.Click += (_, _) => MoveBoot(position, -1);
-            var down = ActionBar.IconButton(Loc.T("BootOrder_Down"), "IconArrowDown", this, iconOnly: true);
-            down.IsEnabled = index < _boot.Count - 1;
-            down.Click += (_, _) => MoveBoot(position, 1);
-
-            var row = new DockPanel
-            {
-                Children =
-                {
-                    Docked(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal, Spacing = 2, Children = { up, down }
-                    }, Dock.Right),
-                    check
-                }
-            };
-            _bootRows.Children.Add(row);
-        }
+        var value = Value();
+        using var flow = WriteConfirmation.Begin(TitleOf(_option), changes: _ =>
+            [$"{_option.Label}: {OptionRow.TextOf(_option, _currentValue, _config)} → {OptionRow.TextOf(_option, value, _config)}"]);
+        await _send(value);
     }
 
-    private void MoveBoot(int index, int offset)
+    private string Value()
     {
-        var target = index + offset;
-        if (target < 0 || target >= _boot.Count) return;
-
-        (_boot[index], _boot[target]) = (_boot[target], _boot[index]);
-        RenderBoot();
-    }
-
-    private void Submit()
-    {
-        if (_option.Kind == OptionKind.BootOrder && !_boot.Any(i => i.Enabled))
-        {
-            _error.Text = Loc.T("BootOrder_NeedOne");
-            return;
-        }
-
-        _result = _option.Kind switch
+        return _option.Kind switch
         {
             OptionKind.Bool => _check?.IsChecked == true ? "1" : "0",
             OptionKind.Choice => ComboChoices.Selected(_combo!),
             OptionKind.OsType => ComboChoices.Selected(_version!),
-            OptionKind.BootOrder => BootOrder.Format(
-                _boot.Select(i => new BootDevice(i.Name, i.Description, i.Enabled))),
+            OptionKind.BootOrder => BootOrder.Format(_boot!.Picked.Select(name => new BootDevice(name, string.Empty, true))),
             _ => _text?.Text?.Trim() ?? string.Empty
         };
-        AppServices.Dialogs.CloseSheet();
-    }
-
-    /// <summary>부팅 목록 한 줄의 편집 상태 — 체크 상태만 바뀌고 확인 때 <see cref="BootDevice" /> 로 옮긴다.</summary>
-    private sealed class BootItem
-    {
-        public required string Name { get; init; }
-
-        public required string Description { get; init; }
-
-        public bool Enabled { get; set; }
     }
 }

@@ -53,9 +53,6 @@ internal sealed class SftpProfileStore(ConsoleSettingsStore? store = null)
             };
         });
 
-    public Task<bool> SaveAuthenticatedPasswordAsync(SftpAccountProfile account, string password) =>
-        SaveAuthenticatedSecretAsync(account, password, account.RememberPassword);
-
     /// <summary>연결 시작 시의 계정이 그대로인 경우에만 인증한 암호와 저장 선택을 반영한다.</summary>
     public async Task<bool> SaveAuthenticatedSecretAsync(SftpAccountProfile snapshot, string? secret, bool remember)
     {

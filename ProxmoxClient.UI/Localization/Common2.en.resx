@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Cm_RuleMove" xml:space="preserve">
+    <value>Move to…</value>
+  </data>
+  <data name="Cm_RuleMoveTitle" xml:space="preserve">
+    <value>Move rule {0} - {1}</value>
+  </data>
+  <data name="Cm_RulePlace" xml:space="preserve">
+    <value>New place</value>
+  </data>
+  <data name="Cm_RuleTop" xml:space="preserve">
+    <value>At the top</value>
+  </data>
+  <data name="Cm_RuleBefore" xml:space="preserve">
+    <value>Before rule {0} - {1}</value>
+  </data>
+  <data name="Cm_RuleBottom" xml:space="preserve">
+    <value>At the bottom</value>
+  </data>
+  <data name="Cm_RuleAlone" xml:space="preserve">
+    <value>There is only one rule.</value>
+  </data>
+  <data name="Cm_AclStorageHint" xml:space="preserve">
+    <value>Permissions granted directly on this storage. Inherited ones (from / or /storage) are under Datacenter › Permissions.</value>
+  </data>
+  <data name="Cm_AclZoneTitle" xml:space="preserve">
+    <value>Permissions of zone {0}</value>
+  </data>
+  <data name="Cm_AclZoneHint" xml:space="preserve">
+    <value>Permissions granted directly on this zone. With Propagate on they also apply to its VNets.</value>
+  </data>
+  <data name="Cm_AclVnetTitle" xml:space="preserve">
+    <value>Permissions of VNet {0}</value>
+  </data>
+  <data name="Cm_AclVnetHint" xml:space="preserve">
+    <value>Permissions granted directly on this VNet. Those inherited from the zone are under Permissions of the zone.</value>
+  </data>
+  <data name="Cm_AclVlanHint" xml:space="preserve">
+    <value>Empty grants the whole VNet, a number only that VLAN.</value>
+  </data>
+  <data name="Tables_State_not_ok" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="Cm_Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="Cm_PriorityHint" xml:space="preserve">
+    <value>Nodes with a higher priority are used first (0–1000, empty means 0).</value>
+  </data>
+  <data name="Cm_MappingWrong" xml:space="preserve">
+    <value>Problem: {0}</value>
+  </data>
+  <data name="Cm_MappingUnknown" xml:space="preserve">
+    <value>Not checked: {0}</value>
+  </data>
+  <data name="Cm_MappingUnusable" xml:space="preserve">
+    <value>{0} (not usable on this node)</value>
+  </data>
+  <data name="Cm_MappingNoNode" xml:space="preserve">
+    <value>This mapping has no device for node {0}. The guest will not start with it.</value>
+  </data>
+  <data name="Cm_ClusterInfo" xml:space="preserve">
+    <value>{0} · config version {1} · nodes: {2}</value>
+  </data>
+  <data name="Cm_CephNoMonitor" xml:space="preserve">
+    <value>Ceph is not running because it has no monitor. Use 'Create monitor', or 'Initialize Ceph' to choose the network again.</value>
+  </data>
+  <data name="Cm_StorageAbout_dir" xml:space="preserve">
+    <value>A folder on the node. Holds ISOs, backups and disks. Separate on each node.</value>
+  </data>
+  <data name="Cm_StorageAbout_lvm" xml:space="preserve">
+    <value>An LVM volume group. Disks only. Separate on each node, or shared on top of a SAN.</value>
+  </data>
+  <data name="Cm_StorageAbout_lvmthin" xml:space="preserve">
+    <value>LVM that takes only the space written. Disks only, with snapshots. Separate on each node.</value>
+  </data>
+  <data name="Cm_StorageAbout_btrfs" xml:space="preserve">
+    <value>A Btrfs file system (technology preview). Holds ISOs, backups and disks, with snapshots. Separate on each node.</value>
+  </data>
+  <data name="Cm_StorageAbout_zfspool" xml:space="preserve">
+    <value>A ZFS pool on the node. Disks only, with snapshots and replication. Separate on each node.</value>
+  </data>
+  <data name="Cm_StorageAbout_nfs" xml:space="preserve">
+    <value>An NFS export on a NAS or file server. Holds ISOs, backups and disks, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_cifs" xml:space="preserve">
+    <value>A shared folder on a NAS or Windows. Holds ISOs, backups and disks, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_iscsi" xml:space="preserve">
+    <value>iSCSI disks on a SAN, shared by all nodes. LVM usually goes on top.</value>
+  </data>
+  <data name="Cm_StorageAbout_cephfs" xml:space="preserve">
+    <value>A Ceph file system. Holds ISOs, backups and templates, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_rbd" xml:space="preserve">
+    <value>Ceph block storage. Disks only, with snapshots, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_zfs" xml:space="preserve">
+    <value>A ZFS pool on another server. VM disks only, with snapshots, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_pbs" xml:space="preserve">
+    <value>A backup server. Backups only, shared by all nodes.</value>
+  </data>
+  <data name="Cm_StorageAbout_esxi" xml:space="preserve">
+    <value>For importing VMs from an ESXi host. Visible on all nodes.</value>
+  </data>
+</root>

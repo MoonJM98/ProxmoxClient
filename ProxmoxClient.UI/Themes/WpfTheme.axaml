@@ -9,24 +9,15 @@
 
     <Styles.Resources>
         <ResourceDictionary>
-            <Color x:Key="ColBg">#1E1E1E</Color>
-            <Color x:Key="ColPanel">#252526</Color>
-            <Color x:Key="ColControl">#333337</Color>
-            <Color x:Key="ColBorder">#3F3F46</Color>
-            <Color x:Key="ColAccent">#007ACC</Color>
-            <Color x:Key="ColAccentHover">#1C86D9</Color>
-            <Color x:Key="ColAccentPress">#005A9E</Color>
-            <Color x:Key="ColText">#F1F1F1</Color>
-            <Color x:Key="ColDim">#9E9E9E</Color>
-            <Color x:Key="ColOk">#4EC9B0</Color>
-            <Color x:Key="ColWarn">#DCDCAA</Color>
-            <Color x:Key="ColErr">#F48771</Color>
+            <!-- 표 머리글의 정렬 화살표 자리 — 기본 32 는 열마다 빈 곳을 남긴다 -->
+            <x:Double x:Key="DataGridSortIconMinWidth">16</x:Double>
             <SolidColorBrush x:Key="BrushBg" Color="#1E1E1E" />
             <SolidColorBrush x:Key="BrushPanel" Color="#252526" />
             <SolidColorBrush x:Key="BrushControl" Color="#333337" />
             <SolidColorBrush x:Key="BrushBorder" Color="#3F3F46" />
             <SolidColorBrush x:Key="BrushAccent" Color="#007ACC" />
-            <SolidColorBrush x:Key="BrushAccentHover" Color="#1C86D9" />
+            <SolidColorBrush x:Key="BrushAccentHover" Color="#006BB3" />
+            <SolidColorBrush x:Key="BrushLink" Color="#4FA8EE" />
             <SolidColorBrush x:Key="BrushAccentPress" Color="#005A9E" />
             <SolidColorBrush x:Key="BrushText" Color="#F1F1F1" />
             <SolidColorBrush x:Key="BrushDim" Color="#9E9E9E" />
@@ -35,13 +26,15 @@
             <SolidColorBrush x:Key="BrushErr" Color="#F48771" />
             <SolidColorBrush x:Key="BrushSelection" Color="#094771" />
             <SolidColorBrush x:Key="BrushHover" Color="#2A2D2E" />
+            <!-- 화면 제목 — 지금 보는 대상의 이름이라 기본(흐린 회색)보다 또렷하게 -->
+            <SolidColorBrush x:Key="NavigationBarForeground" Color="#F1F1F1" />
         </ResourceDictionary>
     </Styles.Resources>
 
     <Style Selector=":is(TopLevel)">
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
     </Style>
     <Style Selector="ContentPage">
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
@@ -55,7 +48,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
@@ -73,12 +66,12 @@
                     <DockPanel Margin="{TemplateBinding Padding}"
                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                        <Path Name="icon" DockPanel.Dock="Left" Classes="icon" Width="15" Height="15"
+                        <Path Name="icon" DockPanel.Dock="Left" Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}"
                               Margin="{TemplateBinding Content, Converter={x:Static c:IconAssist.IconMarginConverter}}"
                               VerticalAlignment="Center"
                               Data="{TemplateBinding c:IconAssist.Icon}"
                               IsVisible="{TemplateBinding c:IconAssist.Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <Path Name="chevron" DockPanel.Dock="Right" Classes="icon" Width="12" Height="12"
+                        <Path Name="chevron" DockPanel.Dock="Right" Classes="icon" Width="{DynamicResource Size12}" Height="{DynamicResource Size12}"
                               Margin="6,1,0,0" Data="{StaticResource IconChevronDown}"
                               IsVisible="{TemplateBinding c:IconAssist.Dropdown}" />
                         <ContentPresenter Name="content" Content="{TemplateBinding Content}"
@@ -90,6 +83,10 @@
                 </Panel>
             </ControlTemplate>
         </Setter>
+    </Style>
+    <!-- 이름이 잘릴 만큼 좁은 자리에서는 아이콘을 뺀다 -->
+    <Style Selector="c|FitPanel.cramped Button /template/ Path#icon">
+        <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="Button:pointerover /template/ Border#hover">
         <Setter Property="IsVisible" Value="True" />
@@ -105,12 +102,15 @@
         <Setter Property="Background" Value="#2D2D30" />
         <Setter Property="BorderBrush" Value="#333337" />
     </Style>
-    <Style Selector="Button:disabled /template/ Path#icon">
+    <Style Selector="Button:disabled /template/ Path#icon, Button:disabled Path.icon, MenuItem:disabled Path.icon">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
     <!-- 투명 버튼(목록 줄·아이콘 버튼)은 올렸을 때 테두리 없이 옅은 배경만 -->
     <Style Selector="Button.row:pointerover /template/ Border#hover, Button.icon:pointerover /template/ Border#hover">
         <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.icon:disabled /template/ Border#bd">
+        <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <!-- 강조 버튼(파랑) — WPF AccentButton. 예전 이름 accent 도 같다 -->
@@ -120,12 +120,26 @@
         <Setter Property="Foreground" Value="White" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.AccentButton:disabled, Button.accent:disabled, Button.DialogPrimaryButton:disabled">
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
+    </Style>
     <Style Selector="Button.AccentButton /template/ Border#hover, Button.accent /template/ Border#hover, Button.DialogPrimaryButton /template/ Border#hover">
         <Setter Property="Background" Value="{StaticResource BrushAccentHover}" />
         <Setter Property="BorderBrush" Value="#5AA9E6" />
     </Style>
     <Style Selector="Button.DangerButton, Button.danger">
         <Setter Property="BorderBrush" Value="#8B3A2E" />
+    </Style>
+    <Style Selector="MenuItem.danger">
+        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+    <!-- 글자만 있는 작은 단추(다시 시도 · 로그 보기) -->
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.DialogButton, Button.DialogPrimaryButton">
         <Setter Property="MinWidth" Value="96" />
@@ -148,20 +162,15 @@
     </Style>
 
     <!-- ===================================================================== 글자·패널 -->
-    <Style Selector="TextBlock.SummaryLabel">
-        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
-        <Setter Property="Margin" Value="0,0,14,5" />
-        <Setter Property="MinWidth" Value="88" />
-    </Style>
     <Style Selector="TextBlock.FormSection">
-        <Setter Property="Foreground" Value="{StaticResource BrushAccentHover}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource BrushLink}" />
+        <Setter Property="FontSize" Value="{DynamicResource Font12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,6,0,10" />
     </Style>
     <Style Selector="TextBlock.SectionHeader">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{DynamicResource Font12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,10,0,4" />
     </Style>
@@ -170,8 +179,9 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,8,6" />
     </Style>
+    <!-- 색은 결과의 뜻을 따른다(StatusText) — 정하지 않은 글은 안내 -->
     <Style Selector="TextBlock.DialogStatus">
-        <Setter Property="Foreground" Value="{StaticResource BrushWarn}" />
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,16,0" />
@@ -191,6 +201,18 @@
     </Style>
 
     <!-- ===================================================================== 입력 -->
+    <!-- 안의 글자 칸은 바탕·테두리를 여기서 물려받는다 -->
+    <Style Selector="AutoCompleteBox">
+        <Setter Property="Background" Value="{StaticResource BrushControl}" />
+        <Setter Property="Foreground" Value="{StaticResource BrushText}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <!-- 적는 동안 뜬 목록 — 다른 곳을 누르면 닫히면서 그것도 눌린다 -->
+    <Style Selector="AutoCompleteBox /template/ Popup#PART_Popup">
+        <Setter Property="OverlayDismissEventPassThrough" Value="True" />
+    </Style>
     <Style Selector="TextBox, AutoCompleteBox /template/ TextBox">
         <Setter Property="Background" Value="{StaticResource BrushControl}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
@@ -198,7 +220,7 @@
         <Setter Property="CaretBrush" Value="{StaticResource BrushText}" />
         <Setter Property="SelectionBrush" Value="{StaticResource BrushAccent}" />
         <Setter Property="Padding" Value="6,2" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="{DynamicResource InputHeight}" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -214,9 +236,17 @@
         <Setter Property="Background" Value="{StaticResource BrushControl}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="{DynamicResource InputHeight}" />
         <Setter Property="Padding" Value="8,2" />
         <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="ComboBox:focus-within /template/ Border#Background, ComboBox:pointerover /template/ Border#Background">
+        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
+        <Setter Property="Background" Value="{StaticResource BrushControl}" />
+    </Style>
+    <!-- 적을 수도 있는 칸 — 안의 글자 칸이 바깥 테두리를 덮지 않게 -->
+    <Style Selector="ComboBox /template/ TextBox:focus /template/ Border#PART_BorderElement, ComboBox /template/ TextBox:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
     </Style>
 
     <!-- ===================================================================== 목록 -->
@@ -225,7 +255,7 @@
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="ListBoxItem">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="8,5" />
@@ -239,7 +269,7 @@
         <Setter Property="Background" Value="{StaticResource BrushSelection}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     </Style>
-    <!-- 위쪽 가로 탭(WPF NavListBox · NavListBoxItem) -->
+    <!-- 위쪽 가로 탭(WPF NavListBox) -->
     <Style Selector="ListBox.NavListBox">
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
@@ -247,45 +277,62 @@
             </ItemsPanelTemplate>
         </Setter>
     </Style>
-    <Style Selector="ListBox.NavListBox > ListBoxItem, ListBoxItem.NavListBoxItem">
-        <Setter Property="FontSize" Value="14" />
+    <Style Selector="ListBox.NavListBox > ListBoxItem">
+        <Setter Property="FontSize" Value="{DynamicResource Font14}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="16,8" />
     </Style>
-    <!-- 밑줄 탭(WPF SubTabItem) -->
+    <!-- 밑줄 탭 — 넘치면 다음 줄로 -->
     <Style Selector="ListBox.SubTabs">
+        <Setter Property="Margin" Value="20,10,20,0" />
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" />
+                <WrapPanel />
             </ItemsPanelTemplate>
         </Setter>
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem, ListBoxItem.SubTabItem">
+    <Style Selector="ListBox.SubTabs > ListBoxItem">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="BorderThickness" Value="0,0,0,2" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Margin" Value="0,0,2,-1" />
+        <Setter Property="Margin" Value="0,0,2,0" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem.SubTabItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox.SubTabs > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:pointerover, ListBoxItem.SubTabItem:pointerover">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:pointerover">
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:selected, ListBoxItem.SubTabItem:selected">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:selected">
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
     </Style>
-    <Style Selector="ListBox.SubTabs > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem.SubTabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox.SubTabs > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
     </Style>
 
-    <!-- 카드 목록(휴대폰의 표) — 항목마다 테두리로 경계를 분명히, 고른 항목은 강조색 -->
+    <!-- 카드 목록(휴대폰의 표) — 항목마다 테두리로 경계를 분명히, 고른 항목은 강조색. 눕힌 화면에서는 머리말도 함께 민다 -->
+    <Style Selector="ListBox.cards">
+        <Setter Property="Template">
+            <ControlTemplate TargetType="ListBox">
+                <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled">
+                    <!-- 줄은 남은 높이를 채운다 — 제 높이만큼만 놓이면 그만큼만 그려, 거른 것을 풀어도 나머지가 나오지 않는다 -->
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Top" Content="{TemplateBinding (c:LowScreen.Header)}" />
+                        <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </DockPanel>
+                </ScrollViewer>
+            </ControlTemplate>
+        </Setter>
+    </Style>
     <Style Selector="ListBox.cards > ListBoxItem">
         <Setter Property="Background" Value="{StaticResource BrushPanel}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
@@ -311,7 +358,7 @@
 
     <!-- ===================================================================== 표(DataGrid) -->
     <Style Selector="DataGrid">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Background" Value="{StaticResource BrushBg}" />
         <Setter Property="Foreground" Value="{StaticResource BrushText}" />
         <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
@@ -322,14 +369,24 @@
         <Setter Property="AutoGenerateColumns" Value="False" />
         <Setter Property="IsReadOnly" Value="True" />
         <Setter Property="SelectionMode" Value="Single" />
-        <Setter Property="RowHeight" Value="30" />
+        <Setter Property="RowHeight" Value="{DynamicResource RowHeight}" />
         <Setter Property="CanUserReorderColumns" Value="False" />
+        <Setter Property="CanUserResizeColumns" Value="True" />
+    </Style>
+    <!-- 보조 글자, 꺼 둔 항목(사용하지 않는 작업·사용자 등) -->
+    <Style Selector="TextBlock.dim, DataGridRow.off TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
+    </Style>
+    <!-- 고른 줄의 파란 바탕에서도 읽히게 -->
+    <Style Selector="ListBoxItem:selected TextBlock.dim, ListBoxItem:selected TextBlock.subtle, DataGridRow:selected TextBlock.dim, DataGridRow:selected TextBlock.subtle, DataGridRow.off:selected TextBlock">
+        <Setter Property="Foreground" Value="#C8C8C8" />
     </Style>
     <Style Selector="DataGridRow:nth-child(2n)">
         <Setter Property="Background" Value="#2A2A2C" />
     </Style>
     <Style Selector="DataGridColumnHeader">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
+        <Setter Property="MinHeight" Value="{DynamicResource Size32}" />
         <Setter Property="Background" Value="#2D2D30" />
         <Setter Property="Foreground" Value="#E7E7E7" />
         <Setter Property="Padding" Value="8,6" />
@@ -345,8 +402,13 @@
         <Setter Property="Fill" Value="{StaticResource BrushSelection}" />
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- 다 보이지 않는 값은 … 으로 — 머리글 경계를 끌어 넓히면 보인다 -->
+    <Style Selector="DataGridCell > TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <Style Selector="DataGridCell">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource Font13}" />
+        <Setter Property="MinHeight" Value="{DynamicResource Size32}" />
         <Setter Property="Padding" Value="6,0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -400,20 +462,30 @@
 
     <!-- 이름 + 입력 한 줄(WPF FormRow) -->
     <Style Selector="c|FormRow">
+        <Setter Property="LabelWidth" Value="{DynamicResource Size110}" />
         <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="Auto,*">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                     <TextBlock Classes="FieldLabel" Width="{TemplateBinding LabelWidth}"
                                Text="{TemplateBinding Label}" TextWrapping="Wrap" />
-                    <StackPanel Grid.Column="1">
+                    <StackPanel Name="input" Grid.Column="1">
                         <ContentPresenter Content="{TemplateBinding Content}" />
-                        <TextBlock Text="{TemplateBinding Hint}" Foreground="{StaticResource BrushDim}" FontSize="11"
+                        <TextBlock Text="{TemplateBinding Hint}" Foreground="{StaticResource BrushDim}" FontSize="{DynamicResource Font11}"
                                    TextWrapping="Wrap" Margin="0,3,0,0"
                                    IsVisible="{TemplateBinding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
                 </Grid>
             </ControlTemplate>
         </Setter>
+    </Style>
+    <Style Selector="c|FormRow:narrow /template/ TextBlock.FieldLabel">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="c|FormRow:narrow /template/ StackPanel#input">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
 </Styles>

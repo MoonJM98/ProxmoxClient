@@ -80,6 +80,13 @@ public sealed class PveStorage : ObservableModel
     public string StatusDisplay =>
         IsActive ? Res.T("PveStorage_01") : Status.Length > 0 ? Status : Res.T("PveStorage_02");
 
+    /// <summary>여러 노드가 같은 저장소를 본다 — 합계에는 한 번만 센다.</summary>
+    public bool IsShared
+    {
+        get;
+        set => SetField(ref field, value);
+    }
+
     public double UsagePercent => MaxDiskBytes > 0 ? 100.0 * DiskBytes / MaxDiskBytes : 0;
 
     /// <summary>Copies values from a fresh snapshot; each setter notifies only when its value changed.</summary>
@@ -93,5 +100,6 @@ public sealed class PveStorage : ObservableModel
         DiskBytes = other.DiskBytes;
         MaxDiskBytes = other.MaxDiskBytes;
         Status = other.Status;
+        IsShared = other.IsShared;
     }
 }

@@ -33,7 +33,7 @@ internal sealed class WizardData
             RootStorages = await StoragesAsync(api, node, "rootdir"),
             Isos = await ContentAsync(api, node, "iso"),
             Templates = await ContentAsync(api, node, "vztmpl"),
-            Bridges = (await TryAsync(() => api.GetNodeBridgesAsync(node), [])).Select(b => (b, b)).ToList(),
+            Bridges = (await TryAsync(() => api.GetNodeBridgesAsync(node), [])).Select(b => (b.Name, b.Name)).ToList(),
             Pools = (await TryAsync(() => api.Pools.ListAsync(), []))
                 .Select(r => FormHelpers.Value(r, "poolid")).Where(p => p.Length > 0).Select(p => (p, p)).ToList(),
             CpuModels = (await TryAsync(() => api.Guests.CpuModelsAsync(node), []))
@@ -44,10 +44,10 @@ internal sealed class WizardData
         };
     }
 
-    /// <summary>저장소에 맞는 새 디스크 형식 — qcow2 를 지원하면 qcow2(웹 UI 기본), 아니면 저장소 기본(빈 값).</summary>
-    public string FormatOf(string storage)
+    /// <summary>요청에 적을 디스크 형식 — 저장소와 고른 형식(고르지 않았으면 빈 글)으로 정한다.</summary>
+    public string FormatOf(string storage, string chosen)
     {
-        return ImageStorages.FirstOrDefault(s => s.Id == storage) is { SupportsQcow2: true } ? "qcow2" : string.Empty;
+        return ImageStorages.FirstOrDefault(s => s.Id == storage)?.FormatToSend(chosen) ?? string.Empty;
     }
 
     private static async Task<T> TryAsync<T>(Func<Task<T>> load, T fallback)
@@ -67,7 +67,7 @@ internal sealed class WizardData
         string content)
     {
         var rows = await TryAsync(() => api.Storage.NodeStoragesAsync(node, content), []);
-        return rows.Select(r => new StorageInfo(FormHelpers.Value(r, "storage"), FormHelpers.Value(r, "type")))
+        return rows.Select(StorageInfo.From)
             .Where(s => s.Id.Length > 0).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
     }
 

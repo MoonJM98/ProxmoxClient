@@ -73,6 +73,12 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return new Dictionary<string, string>(form, StringComparer.Ordinal) { ["digest"] = digest };
     }
 
+    internal static IReadOnlyList<KeyValuePair<string, string>> WithDigest(IReadOnlyList<KeyValuePair<string, string>> pairs,
+        string? digest)
+    {
+        return string.IsNullOrEmpty(digest) ? pairs : [..pairs, new KeyValuePair<string, string>("digest", digest)];
+    }
+
     [PveApi("GET", "/cluster/firewall/options")]
     [PveApi("GET", "/nodes/{node}/firewall/options")]
     [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/options")]
@@ -98,12 +104,32 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.PutActionAsync($"{scope.BasePath}/options", Supported(form), ct);
     }
 
+    /// <summary>방화벽이 남긴 기록의 마지막 줄들(n·t).</summary>
     [PveApi("GET", "/nodes/{node}/firewall/log")]
     [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/log")]
     [PveApi("GET", "/nodes/{node}/lxc/{vmid}/firewall/log")]
-    public Task<IReadOnlyList<Row>> LogAsync(FirewallScope scope, int limit = 500, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> LogAsync(FirewallScope scope, int lines = 500, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{scope.BasePath}/log?limit={limit}", ct);
+        return Api.GetLogTailAsync($"{scope.BasePath}/log", lines, ct);
+    }
+
+    /// <summary>
+    ///     방화벽 기록의 일부(<paramref name="start" />(0부터)번째 줄에서 <paramref name="limit" /> 줄)와 전체 줄 수.
+    ///     기간을 주면 돌려 쓴 옛 파일에서도 찾고, 줄은 그 기간 안에서 센다.
+    /// </summary>
+    [PveApi("GET", "/nodes/{node}/firewall/log")]
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/firewall/log")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/firewall/log")]
+    [PveParam("since", "8.1")]
+    [PveParam("until", "8.1")]
+    public Task<(IReadOnlyList<string> Lines, int Total)> LogPageAsync(FirewallScope scope, int start, int limit,
+        DateTime? since = null, DateTime? until = null, CancellationToken ct = default)
+    {
+        var period = new List<string>();
+        if (since is { } from) period.Add($"since={new DateTimeOffset(from).ToUnixTimeSeconds()}");
+        if (until is { } to) period.Add($"until={new DateTimeOffset(to).ToUnixTimeSeconds()}");
+        var path = $"{scope.BasePath}/log";
+        return Api.GetLogPageAsync(period.Count > 0 ? $"{path}?{string.Join('&', period)}" : path, start, limit, ct);
     }
 
     /// <summary>
@@ -145,9 +171,9 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/firewall/aliases/{name}")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/firewall/aliases/{name}")]
     public Task<string> UpdateAliasAsync(FirewallScope scope, string name, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{scope.BasePath}/aliases/{Seg(name)}", form, ct);
+        return Api.PutActionAsync($"{scope.BasePath}/aliases/{Seg(name)}", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/aliases/{name}")]
@@ -168,14 +194,14 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync($"{scope.BasePath}/ipset", ct);
     }
 
-    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기.</summary>
+    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기. 서버는 바꿀 때만 digest 를 본다.</summary>
     [PveApi("POST", "/cluster/firewall/ipset")]
     [PveApi("POST", "/nodes/{node}/qemu/{vmid}/firewall/ipset")]
     [PveApi("POST", "/nodes/{node}/lxc/{vmid}/firewall/ipset")]
     public Task<string> SaveIpSetAsync(FirewallScope scope, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
-        return Api.PostActionAsync($"{scope.BasePath}/ipset", form, ct);
+        return Api.PostActionAsync($"{scope.BasePath}/ipset", WithDigest(form, digest), ct);
     }
 
     /// <summary>
@@ -218,9 +244,9 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/firewall/ipset/{name}/{cidr}")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/firewall/ipset/{name}/{cidr}")]
     public Task<string> UpdateIpSetEntryAsync(FirewallScope scope, string name, string cidr,
-        IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
+        IReadOnlyDictionary<string, string> form, string? digest = null, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{scope.BasePath}/ipset/{Seg(name)}/{Seg(cidr)}", form, ct);
+        return Api.PutActionAsync($"{scope.BasePath}/ipset/{Seg(name)}/{Seg(cidr)}", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/ipset/{name}/{cidr}")]
@@ -240,11 +266,12 @@ public sealed class FirewallApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync("cluster/firewall/groups", ct);
     }
 
-    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기.</summary>
+    /// <summary>만들기 — rename 을 주면 이름·설명 바꾸기. 서버는 바꿀 때만 digest 를 본다.</summary>
     [PveApi("POST", "/cluster/firewall/groups")]
-    public Task<string> SaveGroupAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
+    public Task<string> SaveGroupAsync(IReadOnlyDictionary<string, string> form, string? digest = null,
+        CancellationToken ct = default)
     {
-        return Api.PostActionAsync("cluster/firewall/groups", form, ct);
+        return Api.PostActionAsync("cluster/firewall/groups", WithDigest(form, digest), ct);
     }
 
     [PveApi("DELETE", "/cluster/firewall/groups/{group}")]

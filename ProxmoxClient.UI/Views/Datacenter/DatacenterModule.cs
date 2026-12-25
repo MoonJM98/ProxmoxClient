@@ -11,7 +11,6 @@ internal static class DatacenterModule
     [SuppressMessage("Usage", "CA2255", Justification = "기능 등록 — 이식 가이드의 진입점 등록 방식")]
     internal static void Register()
     {
-        FeatureRegistry.Datacenter = session =>
-            DatacenterNavigator.Create(session.Api, session.Permissions, openResource: null);
+        FeatureRegistry.Datacenter = DatacenterNavigator.Create;
     }
 }

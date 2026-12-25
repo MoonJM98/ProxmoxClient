@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:ui="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:vs="using:ProxmoxClient.UI.Views.Shared"
+             x:Class="ProxmoxClient.UI.Views.Shared.CheckPicker">
+    <!-- 여러 개 고르기 — 검색 · 상태 거르기 · 보이는 것 모두. 거르기를 바꿔도 고른 것은 남는다 -->
+    <StackPanel Spacing="8">
+        <TextBox x:Name="Search" />
+        <StackPanel x:Name="Filters" Orientation="Horizontal">
+            <RadioButton x:Name="FilterAll" Classes="chip" Content="{l:Tr Cluster_FilterAll}" IsChecked="True" />
+            <RadioButton x:Name="FilterRunning" Classes="chip" Content="{l:Tr Cluster_FilterRunning}" />
+            <RadioButton x:Name="FilterStopped" Classes="chip" Content="{l:Tr Cluster_FilterStopped}" />
+        </StackPanel>
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6">
+            <Panel>
+                <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="List" Margin="10,2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vs:PickItem">
+                                <CheckBox IsChecked="{Binding IsChecked}" MinHeight="40" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <Ellipse Width="8" Height="8" Margin="2,0,8,0" Fill="{Binding Dot}" IsVisible="{Binding IsGuest}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="subtle" FontSize="{ui:Font 12}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock x:Name="Empty" Classes="subtle" Text="{l:Tr Picker_NoMatch}" Margin="12" IsVisible="False" />
+            </Panel>
+        </Border>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                <Button x:Name="All" Content="{l:Tr Picker_All}" />
+                <Button x:Name="None" Content="{l:Tr Picker_None}" />
+            </StackPanel>
+            <TextBlock x:Name="Count" Classes="subtle" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

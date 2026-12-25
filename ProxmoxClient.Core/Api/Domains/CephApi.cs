@@ -29,10 +29,11 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.GetTextAsync($"{C(node)}/{path}", ct).ConfigureAwait(false);
     }
 
+    /// <summary>클러스터 로그의 마지막 줄들(n·t).</summary>
     [PveApi("GET", "/nodes/{node}/ceph/log")]
-    public Task<IReadOnlyList<Row>> LogAsync(string node, int limit = 500, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> LogAsync(string node, int lines = 500, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{C(node)}/log?limit={limit}", ct);
+        return Api.GetLogTailAsync($"{C(node)}/log", lines, ct);
     }
 
     // ------------------------------------------------------------ 모니터·매니저·MDS
@@ -46,13 +47,13 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
         return Api.GetTableAsync($"{C(node)}/{Service(kind)}", ct);
     }
 
-    /// <summary>이 노드에 서비스를 만든다(작업 UPID) — 이름은 노드 이름.</summary>
+    /// <summary>이 노드에 서비스를 만든다(작업 UPID) — 이름을 정하지 않으면 노드 이름.</summary>
     [PveApi("POST", "/nodes/{node}/ceph/mon/{monid}")]
     [PveApi("POST", "/nodes/{node}/ceph/mgr/{id}")]
     [PveApi("POST", "/nodes/{node}/ceph/mds/{name}")]
-    public Task<string> CreateServiceAsync(string node, string kind, CancellationToken ct = default)
+    public Task<string> CreateServiceAsync(string node, string kind, string? name = null, CancellationToken ct = default)
     {
-        return Api.PostActionAsync($"{C(node)}/{Service(kind)}/{Seg(node)}", null, ct);
+        return Api.PostActionAsync($"{C(node)}/{Service(kind)}/{Seg(name ?? node)}", null, ct);
     }
 
     /// <param name="host">서비스가 도는 노드 — 그 노드에 요청해야 서비스까지 정리된다.</param>
@@ -83,15 +84,17 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <param name="verb">in·out·scrub.</param>
+    /// <param name="deep">scrub 이면 데이터까지 모두 읽어 견준다.</param>
     [PveApi("POST", "/nodes/{node}/ceph/osd/{osdid}/in")]
     [PveApi("POST", "/nodes/{node}/ceph/osd/{osdid}/out")]
     [PveApi("POST", "/nodes/{node}/ceph/osd/{osdid}/scrub")]
-    public Task<string> OsdCommandAsync(string node, string id, string verb, CancellationToken ct = default)
+    public Task<string> OsdCommandAsync(string node, string id, string verb, bool deep = false, CancellationToken ct = default)
     {
         var command = verb is "in" or "out" or "scrub"
             ? verb
             : throw new ArgumentException($"Unknown OSD command '{verb}'", nameof(verb));
-        return Api.PostActionAsync($"{C(node)}/osd/{Seg(id)}/{command}", null, ct);
+        return Api.PostActionAsync($"{C(node)}/osd/{Seg(id)}/{command}",
+            deep ? new Dictionary<string, string> { ["deep"] = "1" } : null, ct);
     }
 
     // ------------------------------------------------------------ CephFS
@@ -118,7 +121,14 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.GetTableAsync(await PoolsPathAsync(node, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
     }
 
-    /// <summary>풀 만들기(작업 UPID) — name·size·min_size·pg_autoscale_mode·add_storages.</summary>
+    /// <summary>풀이 데이터를 둘 곳을 정하는 CRUSH 규칙의 이름.</summary>
+    [PveApi("GET", "/nodes/{node}/ceph/rules")]
+    public async Task<IReadOnlyList<string>> CrushRulesAsync(string node, CancellationToken ct = default)
+    {
+        return [.. (await Api.GetTableAsync($"{C(node)}/rules", ct).ConfigureAwait(false)).Select(rule => rule["name"]).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>풀 만들기(작업 UPID) — name·size·min_size·pg_autoscale_mode·crush_rule·pg_num·add_storages 등.</summary>
     [PveApi("POST", "/nodes/{node}/ceph/pool", Since = NewPaths)]
     [PveApi("POST", "/nodes/{node}/ceph/pools", Until = NewPaths, Legacy = true)]
     public async Task<string> CreatePoolAsync(string node, IReadOnlyDictionary<string, string> form,
@@ -204,12 +214,13 @@ public sealed class CephApi(ProxmoxApiClient api) : PveDomainApi(api)
             .ConfigureAwait(false);
     }
 
-    /// <summary>OSD 의 LVM 볼륨 정보(7.4+, 보기 좋게 들여쓴 JSON) — 블록 장치 기준.</summary>
+    /// <summary>OSD 의 LVM 볼륨 정보(7.4+) — lv_name·lv_path·vg_name·creation_time.</summary>
+    /// <param name="device">block·db·wal.</param>
     [PveApi("GET", "/nodes/{node}/ceph/osd/{osdid}/lv-info", Since = NewPaths)]
-    public async Task<string> OsdLvInfoJsonAsync(string node, string osdId, CancellationToken ct = default)
+    public async Task<Row> OsdLvInfoAsync(string node, string osdId, string device, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetPrettyJsonAsync($"{C(node)}/osd/{Seg(osdId)}/lv-info", ct).ConfigureAwait(false);
+        return await Api.GetObjectAsync($"{C(node)}/osd/{Seg(osdId)}/lv-info?type={Seg(device)}", ct).ConfigureAwait(false);
     }
 
     /// <summary>CRUSH 맵(글) — 장치·버킷·규칙.</summary>

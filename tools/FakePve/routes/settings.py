@@ -1,8 +1,7 @@
 # 앱 설정·콘솔 메뉴(SPICE·RDP) 화면이 부르는 API 의 예시 응답.
 #  - POST /nodes/{node}/qemu/{vmid}/spiceproxy : SPICE 연결 정보(클라이언트가 .vv 파일로 만든다). 실제 SPICE 서버는 없다.
 #  - GET  /nodes/{node}/qemu/102/config : 디스플레이가 RDP 인 Windows VM. 메인 화면 콘솔 ▾ 에 RDP 항목이 보이게 한다.
-#    guest_hardware.py 의 일반 config 경로가 먼저 등록돼 있어 이 항목은 ROUTES 맨 앞에 넣는다(다른 VM 은 그대로 그쪽이 맡는다).
-import re
+#    guest_hardware.py 의 일반 config 경로가 먼저 등록돼 있어 이 항목은 front 로 넣는다(다른 VM 은 그대로 그쪽이 맡는다).
 
 WIN_RDP_CONFIG = {
     'name': 'win11-test', 'ostype': 'win11', 'machine': 'q35', 'bios': 'ovmf',
@@ -26,14 +25,6 @@ def spiceproxy(m, query, body):
     }
 
 
-def _front(method, pattern):
-    # ROUTES 는 등록 순서대로 맞춰 본다 — 이 경로만 앞에 끼워 넣는다
-    def deco(fn):
-        STATE.ROUTES.insert(0, (method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
-@_front('GET', r'/nodes/([^/]+)/qemu/102/config')
+@front('GET', r'/nodes/([^/]+)/qemu/102/config')
 def rdp_vm_config(m, query, body):
     return dict(WIN_RDP_CONFIG)

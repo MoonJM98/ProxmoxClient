@@ -1,87 +1,101 @@
-using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using static ProxmoxClient.Presentation.Shared.FormHelpers;
+using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>
-///     권한 추가 창의 목록 — 대상(사용자·그룹·API 토큰)과 경로(웹 UI pveACLPathSelector 와 같은 모양).
-///     대상 값은 "종류:ID" 로 담아 한 칸에서 고르게 한다.
-/// </summary>
+/// <summary>권한 추가 창에서 고를 것 — 누구에게(사용자·그룹·API 토큰), 어느 경로에. 값 옆에 이름을 함께 보인다.</summary>
 internal static class AclChoices
 {
-    private static readonly string[] StaticPaths =
+    private static readonly (string Path, string LabelKey)[] Everywhere =
     [
-        "/", "/access", "/access/groups", "/access/realm", "/mapping", "/mapping/dir", "/mapping/pci",
-        "/mapping/usb", "/nodes", "/pool", "/sdn", "/sdn/zones", "/storage", "/vms"
+        ("/", "Sec_PathAll"), ("/access", "Tables_GroupAccess"), ("/access/groups", "DcTab_Groups"), ("/access/realm", "DcTab_Realms"),
+        ("/mapping", "DcTab_Mappings"), ("/mapping/cpu", "CpuModel_Tab"), ("/mapping/dir", "DcMapping_Dir"),
+        ("/mapping/hwrng", "Sec_PathHwrng"), ("/mapping/notifications", "DcTab_Notifications"), ("/mapping/pci", "DcMapping_Pci"),
+        ("/mapping/usb", "DcMapping_Usb"), ("/nodes", "Tab_Nodes"), ("/pool", "DcTab_Pools"), ("/sdn", "DcTab_Sdn"),
+        ("/sdn/fabrics", "DcSdn_Fabrics"), ("/sdn/zones", "DcSdn_Zones"), ("/storage", "DcTab_Storage"), ("/vms", "Tab_Guests")
     ];
 
-    /// <summary>"user:root@pam" → ("user", "root@pam").</summary>
-    public static (string Type, string Id) Split(string value)
+    /// <summary>ID 모양으로 종류를 안다 — 토큰은 '사용자!이름', 사용자는 '이름@영역'이고 그룹에는 둘 다 쓸 수 없다.</summary>
+    public static (string Parameter, string LabelKey) Kind(string id)
     {
-        var colon = value.IndexOf(':');
-        return colon < 0 ? ("user", value) : (value[..colon], value[(colon + 1)..]);
+        return id.Contains('!') ? ("tokens", "DcAcl_WhoToken")
+            : id.Contains('@') ? ("users", "DcAcl_WhoUser")
+            : ("groups", "DcAcl_WhoGroup");
     }
 
     public static async Task<IReadOnlyList<(string, string)>> PrincipalsAsync(ProxmoxApiClient api)
     {
-        var users = (await api.Users.ListAsync()).Select(r => r["userid"])
-            .OrderBy(u => u, StringComparer.OrdinalIgnoreCase).ToList();
-        var groups = (await api.Access.ListGroupsAsync()).Select(r => r["groupid"])
-            .OrderBy(g => g, StringComparer.OrdinalIgnoreCase);
-
-        var result = new List<(string, string)>();
-        result.AddRange(users.Select(u => ($"user:{u}", UiText.T("DcAcl_WhoUser", u))));
-        result.AddRange(groups.Select(g => ($"group:{g}", UiText.T("DcAcl_WhoGroup", g))));
-        foreach (var user in users)
-        {
-            // 토큰은 사용자별로만 조회된다 — 권한이 없어 못 읽는 사용자는 건너뛴다
-            IReadOnlyList<IReadOnlyDictionary<string, string>> tokens;
-            try
-            {
-                tokens = await api.Users.ListTokensAsync(user);
-            }
-            catch (ProxmoxApiException)
-            {
-                continue;
-            }
-
-            result.AddRange(tokens.Where(t => t.ContainsKey("tokenid"))
-                .Select(t => $"{user}!{t["tokenid"]}")
-                .Select(id => ($"token:{id}", UiText.T("DcAcl_WhoToken", id))));
-        }
-
-        return result;
+        var users = await api.Users.ListAsync();
+        var groups = await api.Access.ListGroupsAsync();
+        var tokens = await api.Users.ListAllTokensAsync();
+        return
+        [
+            ..Sorted(users.Select(u => (u["userid"], Describe("Mb_AclUser", $"{Value(u, "firstname")} {Value(u, "lastname")}".Trim(), Value(u, "comment"))))),
+            ..Sorted(groups.Select(g => (g["groupid"], Describe("Mb_AclGroup", Value(g, "comment"))))),
+            ..Sorted(tokens.Select(t => ($"{t["userid"]}!{t["tokenid"]}", UiText.T("Main_AuthToken"))))
+        ];
     }
 
-    /// <summary>고정 경로 + 노드·게스트·저장소·풀·SDN 영역(cluster/resources).</summary>
+    private static IEnumerable<(string, string)> Sorted(IEnumerable<(string Id, string Label)> found)
+    {
+        return found.OrderBy(f => f.Id, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string Describe(string kindKey, params string[] about)
+    {
+        return string.Join(" · ", about.Where(a => a.Length > 0).Prepend(UiText.T(kindKey)));
+    }
+
     public static async Task<IReadOnlyList<(string, string)>> PathsAsync(ProxmoxApiClient api)
     {
-        var paths = new SortedSet<string>(StaticPaths, StringComparer.Ordinal);
-        IReadOnlyList<IReadOnlyDictionary<string, string>> resources;
+        return Paths(await ReadableAsync(api.Cluster.ResourcesAsync()), await ReadableAsync(api.Sdn.ListAsync("vnets")));
+    }
+
+    /// <summary>권한이 없거나 옛 서버라 못 읽은 것은 목록에서만 빠진다 — 경로는 적을 수 있다.</summary>
+    private static async Task<IReadOnlyList<Row>> ReadableAsync(Task<IReadOnlyList<Row>> rows)
+    {
         try
         {
-            resources = await api.Cluster.ResourcesAsync();
+            return await rows;
         }
         catch (ProxmoxApiException)
         {
-            resources = [];
+            return [];
         }
+    }
 
-        foreach (var r in resources)
+    /// <summary>늘 있는 경로와, 서버에 있는 노드·게스트·저장소·풀·SDN 의 경로.</summary>
+    internal static IReadOnlyList<(string, string)> Paths(IReadOnlyList<Row> resources, IReadOnlyList<Row> vnets)
+    {
+        var paths = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (path, labelKey) in Everywhere) paths[path] = labelKey;
+        foreach (var row in resources)
         {
-            string V(string key) => r.TryGetValue(key, out var v) ? v : string.Empty;
-            var path = V("type") switch
+            switch (Value(row, "type"))
             {
-                "node" => $"/nodes/{V("node")}",
-                "qemu" or "lxc" => $"/vms/{V("vmid")}",
-                "storage" => $"/storage/{V("storage")}",
-                "pool" => $"/pool/{V("pool")}",
-                "sdn" when V("sdn").Length > 0 => $"/sdn/zones/{V("sdn")}",
-                _ => null
-            };
-            if (path is not null && !path.EndsWith('/')) paths.Add(path);
+                case "node":
+                    paths[$"/nodes/{row["node"]}"] = "Table_Node";
+                    paths[$"/nodes/{row["node"]}/certificates"] = "NodeTab_Certificates";
+                    break;
+                case "qemu" or "lxc":
+                    paths[$"/vms/{row["vmid"]}"] = Value(row, "name");
+                    break;
+                case "storage":
+                    paths[$"/storage/{row["storage"]}"] = "DcTab_Storage";
+                    break;
+                case "pool":
+                    paths[$"/pool/{row["pool"]}"] = "DcTab_Pools";
+                    break;
+                case "sdn" or "network": // PVE 8 은 영역만 sdn 으로, PVE 9 는 영역·패브릭을 network 로 준다
+                    var isZone = ClusterTabs.IsSdnZone(row);
+                    paths[$"/sdn/{(isZone ? "zone" : row["network-type"])}s/{ClusterTabs.SdnName(row)}"] = isZone ? "DcSdn_Zone" : "DcSdn_Fabrics";
+                    break;
+            }
         }
 
-        return paths.Select(p => (p, p)).ToList();
+        foreach (var vnet in vnets)
+            paths[$"/sdn/zones/{Value(vnet, "zone")}/{Value(vnet, "vnet")}"] = Describe("DcSdn_Vnet", Value(vnet, "alias"));
+        return paths.Select(p => (p.Key, p.Value)).ToList();
     }
 }

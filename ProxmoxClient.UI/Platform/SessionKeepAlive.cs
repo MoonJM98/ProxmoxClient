@@ -197,6 +197,8 @@ public sealed record OpenTerminalEntry
     /// <summary>노드 셸에서 실행한 명령(upgrade 등).</summary>
     public string? Command { get; init; }
 
+    public string? CommandOptions { get; init; }
+
     [JsonIgnore]
     public bool CanReopen => ProfileId != Guid.Empty && Node.Length > 0 && Title.Length > 0
                              && (GuestKind is null || (ParseKind() is not null && VmId > 0));
@@ -213,13 +215,16 @@ public sealed record OpenTerminalEntry
             GuestKind = target.Kind?.ToString(),
             VmId = target.VmId,
             GuestName = guest?.Name,
-            Command = target.Command
+            Command = target.Command,
+            CommandOptions = target.CommandOptions
         };
     }
 
     public ConsoleTarget ToTarget()
     {
-        return ParseKind() is { } kind ? ConsoleTarget.ForGuest(Node, kind, VmId) : ConsoleTarget.ForNode(Node, Command);
+        return ParseKind() is { } kind
+            ? ConsoleTarget.ForGuest(Node, kind, VmId)
+            : ConsoleTarget.ForNode(Node, Command, CommandOptions);
     }
 
     /// <summary>게스트 터미널이면 게스트(이름·노드만 채운 것 — 화면이 쓰는 정보).</summary>

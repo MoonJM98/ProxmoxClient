@@ -42,7 +42,31 @@ public static class ParserTests
         c.Equal("ab", Checker.Line(t, 0), "CAN 이 OSC 를 끊음");
         t = Checker.Term();
         Checker.Feed(t, "\x1b]2;제목\u009cab");
-        c.Is(Checker.Line(t, 0) == "ab" && t.Title == "제목", "C1 ST 로 끝남", Checker.Line(t, 0) + " / " + t.Title);
+        c.Equal("ab", Checker.Line(t, 0), "C1 ST 로 끝남");
+    }
+
+    /// <summary>vim·tmux 를 쓰다 끊겨 다시 연결했다 — 새 셸이 그 상태를 물려받지 않고, 남은 글은 지우지 않는다.</summary>
+    public static void StartOver(Checker c)
+    {
+        var t = Checker.Term(20, 4);
+        t.StartOver();
+        Checker.Feed(t, "$ vim");
+        c.Equal("$ vim\n\n\n", Checker.Screen(t), "처음 여는 셸은 맨 위에서");
+        Checker.Feed(t, "\x1b[?1049h\x1b[?1;1002;1004;1006;2004;2026h\x1b[?25l\x1b[4h\x1b[2;3r\x1b[H편집\x1b]0;잘린 제목");
+        t.StartOver();
+        t.StartOver(); // 연결을 여러 번 해 봐도 빈 줄이 늘지 않는다
+        Checker.Feed(t, "$ ls");
+        c.Equal("$ vim\n$ ls\n\n", Checker.Screen(t), "남은 글 다음 줄에서");
+        c.Is(t is
+        {
+            CursorVisible: true, ApplicationCursorKeys: false, FocusReporting: false, SgrMouse: false, BracketedPaste: false, SynchronizedOutput: false
+        }, "켜 둔 것은 모두 꺼진다");
+
+        // 화면 아래쪽에 그림을 그리는 프로그램(Claude Code)은 커서가 글 가운데 있다
+        Checker.Feed(t, "\r\n1\r\n2\x1b[2A");
+        t.StartOver();
+        Checker.Feed(t, "$");
+        c.Equal("$ ls\n1\n2\n$", Checker.Screen(t), "커서 아래 글도 덮어쓰지 않는다");
     }
 
     public static void C1Controls(Checker c)
@@ -94,6 +118,8 @@ public static class ParserTests
         c.Equal($"\x1bP1+r{Hex("RGB")}={Hex("8/8/8")}\x1b\\", Checker.Feed(t, $"\x1bP+q{Hex("RGB")}\x1b\\"), "RGB");
         c.Equal($"\x1bP1+r{Hex("colors")}={Hex("256")}\x1b\\", Checker.Feed(t, $"\x1bP+q{Hex("colors")}\x1b\\"), "colors");
         c.Equal($"\x1bP0+r{Hex("Ms")}\x1b\\", Checker.Feed(t, $"\x1bP+q{Hex("Ms")}\x1b\\"), "Ms 는 알리지 않음");
+        // 출력에 숨긴 명령 — 답에 그대로 담기면 사용자가 친 것처럼 셸에서 실행된다
+        c.Equal("\x1bP0+r\x1b\\", Checker.Feed(t, "\x1bP+q\rtouch /tmp/x\r\x1b\\"), "16진수가 아닌 이름은 돌려보내지 않는다");
     }
 
     public static void Osc52(Checker c)

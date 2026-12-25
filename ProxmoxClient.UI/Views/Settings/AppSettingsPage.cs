@@ -2,21 +2,19 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Hardware;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Settings;
 
 /// <summary>
-///     앱 설정(WPF AppSettingsWindow) — 일반(새로고침 간격·자동 새로고침·언어·용량 단위), 콘솔(콘솔 설정 열기),
-///     SFTP. 저장은 Core <see cref="AppSettingsStore" /> 로 WPF 와 같은 파일에 쓴다. 저장하면 화면을 닫는다.
+///     앱 설정(WPF AppSettingsWindow) — 일반(새로고침 간격·자동 새로고침·언어·용량 단위), 콘솔, SFTP.
+///     저장은 Core <see cref="AppSettingsStore" /> 로 WPF 와 같은 파일에 쓴다. [저장] 하나가 일반·콘솔을 함께 저장하고 화면을 닫는다.
 /// </summary>
 public sealed class AppSettingsPage : UserControl
 {
@@ -28,28 +26,37 @@ public sealed class AppSettingsPage : UserControl
         ("en", "AppSettings_LangEn")
     ];
 
+    private static readonly (int Percent, string LabelKey)[] TextSizes =
+        [(90, "Disp_TextSmall"), (100, "Disp_TextNormal"), (115, "Disp_TextLarge"), (130, "Disp_TextLargest")];
+
     private static readonly (string Value, string Label)[] ByteUnitChoices =
     [
         (nameof(ByteDisplayUnit.Auto), "AppSettings_ByteAuto"),
-        (nameof(ByteDisplayUnit.KB), "KB"),
-        (nameof(ByteDisplayUnit.MB), "MB"),
-        (nameof(ByteDisplayUnit.GB), "GB"),
-        (nameof(ByteDisplayUnit.TB), "TB")
+        (nameof(ByteDisplayUnit.KB), "KiB"),
+        (nameof(ByteDisplayUnit.MB), "MiB"),
+        (nameof(ByteDisplayUnit.GB), "GiB"),
+        (nameof(ByteDisplayUnit.TB), "TiB")
     ];
 
     private readonly AppSettingsStore _store = new();
     private readonly Func<Task>? _saved;
     private readonly SettingsTabs _tabs;
-    private readonly Button _save;
-    private readonly Button _close;
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12"), IsDefault = true };
+    private readonly DialogFooter _footer;
     private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private AppSettings _current;
+    private int _textPercent = TextScale.UserPercent; // 저장된 글자 크기 — 저장하지 않고 나가면 이 크기로 돌아간다
 
     private TextBox _interval = null!;
     private CheckBox _autoRefresh = null!;
+    private ComboBox _textSize = null!;
     private ComboBox _language = null!;
     private ComboBox _byteUnit = null!;
     private CheckBox? _secureScreen;
+
+    /// <summary>콘솔 탭 — 그 탭을 처음 볼 때 저장된 값을 읽어 채운다.</summary>
+    private readonly ContentControl _consoleHost = new();
+    private ConsoleSettingsPage? _console;
 
     /// <param name="current">지금 저장된 설정.</param>
     /// <param name="saved">저장을 마친 뒤 부를 것(메인 화면이 새 설정을 다시 읽는다). 없어도 된다.</param>
@@ -58,43 +65,24 @@ public sealed class AppSettingsPage : UserControl
         _current = current.Normalize();
         _saved = saved;
 
-        var general = BuildGeneral();
-        var console = BuildConsole();
-        var sftp = BuildSftp();
-        _tabs = new SettingsTabs(
-        [
-            ("Settings_General", general),
-            ("MainWindow_09", console),
-            ("Settings_Sftp", sftp)
-        ], vertical: PlatformInfo.IsDesktop);
-        _tabs.Changed += OnTabChanged;
-
-        _save = ActionBar.IconButton(Loc.T("AppSettingsWindow_12"), "IconSave", this);
-        _save.Classes.Add("DialogPrimaryButton");
         _save.Click += async (_, _) => await SaveAsync();
+        var close = new Button { Content = Loc.T("AppSettingsWindow_13") };
+        close.Click += (_, _) => Leave();
+        _footer = new DialogFooter { Primary = _save, Cancel = close, Status = _status };
 
-        _close = ActionBar.IconButton(Loc.T("AppSettingsWindow_13"), "IconX", this);
-        _close.Classes.Add("DialogButton");
-        _close.Click += (_, _) => Leave();
-
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        DockPanel.SetDock(buttons, Dock.Right);
-        buttons.Children.Add(_save);
-        buttons.Children.Add(_close);
-
-        var footer = new Border
-        {
-            Classes = { "DialogFooter" },
-            Child = new DockPanel { Children = { buttons, _status } }
-        };
-        DockPanel.SetDock(footer, Dock.Bottom);
-
-        Content = new DockPanel { Children = { footer, _tabs } };
+        Content = _tabs = new SettingsTabs(
+        [
+            ("Settings_General", BuildGeneral()),
+            ("MainWindow_09", _consoleHost),
+            ("Settings_Sftp", BuildSftp())
+        ], vertical: PlatformInfo.IsDesktop, _footer);
+        _tabs.Changed += OnTabChanged;
+        Navigator.OnClosed(this, () => TextScale.UserPercent = _textPercent);
     }
 
     private Control BuildGeneral()
     {
-        var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 10), Spacing = 10 };
+        var panel = new StackPanel();
         panel.Children.Add(Section("MainWindow_03"));
 
         _interval = HardwareInput.Numeric(false, PlatformInfo.IsDesktop ? 140 : 0);
@@ -102,18 +90,23 @@ public sealed class AppSettingsPage : UserControl
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_01"), _interval,
             Loc.T("AppSettingsWindow_M01", AppSettings.MinRefreshIntervalSeconds, AppSettings.MaxRefreshIntervalSeconds)));
 
-        _autoRefresh = new CheckBox { Content = Loc.T("AppSettingsWindow_03"), Margin = new Thickness(0, 6, 0, 0) };
+        _autoRefresh = new CheckBox { Content = Loc.T("AppSettingsWindow_03") };
         _autoRefresh.IsChecked = _current.AutoRefreshOnStart;
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_02"), _autoRefresh));
 
         panel.Children.Add(Section("AppSettingsWindow_04"));
 
+        _textSize = TextSizeBox();
+        _textSize.WidthOnPc(220);
+        panel.Children.Add(HardwareInput.Form(Loc.T("Disp_TextSize"), _textSize, PlatformInfo.IsTouch ? null
+            : Loc.T("Disp_TextSizeHint", PlatformInfo.Shortcut("Ctrl+="), PlatformInfo.Shortcut("Ctrl+-"), PlatformInfo.Shortcut("Ctrl+0"))));
+
         _language = ChoiceBox.Create(LanguageChoices, _current.Language, stretch: !PlatformInfo.IsDesktop);
-        _language.Width = PlatformInfo.IsDesktop ? 200 : double.NaN;
+        _language.WidthOnPc(220);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_05"), _language, Loc.T("AppSettingsWindow_06")));
 
         _byteUnit = ChoiceBox.Create(ByteUnitChoices, _current.ByteUnit.ToString(), stretch: !PlatformInfo.IsDesktop);
-        _byteUnit.Width = PlatformInfo.IsDesktop ? 200 : double.NaN;
+        _byteUnit.WidthOnPc(220);
         panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_07"), _byteUnit, Loc.T("AppSettingsWindow_08")));
 
         // 화면 보호 — 지원하는 플랫폼(Android)에서만
@@ -140,7 +133,18 @@ public sealed class AppSettingsPage : UserControl
         logButtons.Children.Add(save);
         panel.Children.Add(HardwareInput.Form(Loc.T("Settings_Log"), logButtons, Loc.T("Settings_LogHint")));
 
-        return panel;
+        return SettingsTabs.Form(panel);
+    }
+
+    /// <summary>글자 크기 — 고르면 바로 그 크기로 보인다.</summary>
+    private ComboBox TextSizeBox()
+    {
+        var sizes = TextSizes.Select(size => (size.Percent, Label: $"{Loc.T(size.LabelKey)} ({size.Percent}%)")).ToList();
+        if (sizes.All(size => size.Percent != _textPercent)) sizes.Add((_textPercent, $"{_textPercent}%")); // 단축키로 고른 사이 값
+        var box = ChoiceBox.Create([.. sizes.OrderBy(size => size.Percent).Select(size => ($"{size.Percent}", size.Label))],
+            $"{_textPercent}", stretch: !PlatformInfo.IsDesktop);
+        box.SelectionChanged += (_, _) => TextScale.UserPercent = int.Parse(ComboChoices.Selected(box));
+        return box;
     }
 
     /// <summary>앱 기록 끝부분을 대화상자로(글은 선택·복사할 수 있다).</summary>
@@ -181,22 +185,10 @@ public sealed class AppSettingsPage : UserControl
                 await writer.WriteAsync(text);
             AppServices.Dialogs.Toast(Loc.T("Settings_LogSaved"));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) // 안드로이드의 파일 오류는 IOException 이 아니다
         {
             AppServices.Dialogs.Toast(Loc.T("Settings_LogSaveFailed", ex.Message));
         }
-    }
-
-    private Control BuildConsole()
-    {
-        var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 10), Spacing = 10 };
-        panel.Children.Add(Section("MainWindow_09"));
-
-        var open = ActionBar.IconButton(Loc.T("AppSettingsWindow_11"), "IconSettings", this);
-        open.HorizontalAlignment = HorizontalAlignment.Left;
-        open.Click += async (_, _) => await OpenConsoleSettingsAsync();
-        panel.Children.Add(HardwareInput.Form(Loc.T("AppSettingsWindow_09"), open, Loc.T("AppSettingsWindow_10")));
-        return panel;
     }
 
     private static Control BuildSftp()
@@ -209,19 +201,25 @@ public sealed class AppSettingsPage : UserControl
 
     private void OnTabChanged(int index)
     {
-        _save.IsVisible = index == 0; // 저장은 일반 탭에서만(WPF 와 같다)
-        _close.IsVisible = index != 2; // SFTP 탭은 편집기에 [닫기]가 있다(닫기 두 개가 되지 않게)
-        CompactButton.SetLabel(_close, Loc.T(index == 0 ? "AppSettingsWindow_13" : "Sftp_Close"));
-        SetStatus(null);
+        _footer.IsVisible = index != 2; // SFTP 탭은 편집기가 스스로 저장하고 닫는다
+        _status.Text = string.Empty;
+        if (index == 1 && _console is null) _ = LoadConsoleAsync();
+    }
+
+    private async Task LoadConsoleAsync()
+    {
+        var current = await new ConsoleSettingsStore().LoadAsync();
+        _consoleHost.Content = _console ??= new ConsoleSettingsPage(current, embedded: true);
     }
 
     private async Task SaveAsync()
     {
         if (!int.TryParse(_interval.Text, out var seconds)
-            || seconds is < AppSettings.MinRefreshIntervalSeconds or > AppSettings.MaxRefreshIntervalSeconds)
+            || seconds < AppSettings.MinRefreshIntervalSeconds || seconds > AppSettings.MaxRefreshIntervalSeconds)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,
-                AppSettings.MaxRefreshIntervalSeconds));
+            _tabs.SelectedIndex = 0; // 잘못된 값이 있는 탭을 보여 준다
+            _status.Show(Loc.T("AppSettingsWindow_M02", AppSettings.MinRefreshIntervalSeconds,
+                AppSettings.MaxRefreshIntervalSeconds), StatusLevel.Error);
             return;
         }
 
@@ -229,6 +227,7 @@ public sealed class AppSettingsPage : UserControl
         {
             RefreshIntervalSeconds = seconds,
             AutoRefreshOnStart = _autoRefresh.IsChecked == true,
+            TextPercent = TextScale.UserPercent,
             ByteUnit = Enum.TryParse<ByteDisplayUnit>(ComboChoices.Selected(_byteUnit), out var unit) ? unit : ByteDisplayUnit.Auto,
             Language = ComboChoices.Selected(_language) is { Length: > 0 } language ? language : AppSettings.AutoLanguage,
             SecureScreen = _secureScreen?.IsChecked == true || (_secureScreen is null && _current.SecureScreen)
@@ -237,8 +236,16 @@ public sealed class AppSettingsPage : UserControl
         _save.IsEnabled = false;
         try
         {
+            if (_console is not null && !await _console.SaveAsync())
+            {
+                _tabs.SelectedIndex = 1;
+                return;
+            }
+
             await _store.SaveAsync(settings);
+            if (settings.Language != _current.Language) AppServices.Dialogs.Toast(Loc.T("AppSettingsWindow_06"));
             _current = settings;
+            _textPercent = settings.TextPercent;
             ByteFormatter.DisplayUnit = settings.ByteUnit;
             if (ScreenSecurity.IsSupported) ScreenSecurity.Set(settings.SecureScreen);
             if (_saved is not null) await _saved();
@@ -246,7 +253,7 @@ public sealed class AppSettingsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
         }
         finally
         {
@@ -254,33 +261,13 @@ public sealed class AppSettingsPage : UserControl
         }
     }
 
-    private static async Task OpenConsoleSettingsAsync()
-    {
-        var current = await new ConsoleSettingsStore().LoadAsync();
-        await AppServices.Navigator.PushViewAsync(Loc.T("ConsoleSettingsWindow_01"),
-            new ConsoleSettingsPage(current, ConsoleSettingsTab.Vnc));
-    }
-
     private static void Leave()
     {
         _ = AppServices.Navigator.PopAsync();
     }
 
-    private void SetStatus(string? text)
-    {
-        _status.Text = text ?? string.Empty;
-        _status.Foreground = text is null ? BrushOf("BrushDim") : BrushOf("BrushWarn");
-    }
-
     private static TextBlock Section(string key)
     {
         return new TextBlock { Text = Loc.T(key), Classes = { "FormSection" } };
-    }
-
-    private static IBrush? BrushOf(string key)
-    {
-        return Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out var value)
-            ? value as IBrush
-            : null;
     }
 }

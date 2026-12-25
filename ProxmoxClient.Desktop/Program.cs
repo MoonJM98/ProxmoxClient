@@ -8,6 +8,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        ProxmoxClient.UI.Platform.LinuxHarfBuzz.Load();
         ProxmoxClient.UI.Platform.PlatformInfo.FormFactor = ProxmoxClient.UI.Platform.FormFactor.Desktop;
         if (Environment.GetEnvironmentVariable("PROXMOXCLIENT_LOG") == "1")
             System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(Console.Error));

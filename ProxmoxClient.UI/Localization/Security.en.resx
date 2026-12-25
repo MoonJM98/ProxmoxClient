@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Sec_On" xml:space="preserve"><value>on</value></data>
+  <data name="Sec_Off" xml:space="preserve"><value>off</value></data>
+  <data name="Sec_TurnOn" xml:space="preserve"><value>Turn on</value></data>
+  <data name="Sec_TurnOff" xml:space="preserve"><value>Turn off</value></data>
+  <data name="Sec_FwUseDefault" xml:space="preserve"><value>Enable firewall (default: {0})</value></data>
+  <data name="Sec_FwOnTitle" xml:space="preserve"><value>Turn on firewall</value></data>
+  <data name="Sec_FwOffTitle" xml:space="preserve"><value>Turn off firewall</value></data>
+  <data name="Sec_FwNode" xml:space="preserve"><value>node {0}</value></data>
+  <data name="Sec_FwVnet" xml:space="preserve"><value>VNet {0}</value></data>
+  <data name="Sec_FwOn" xml:space="preserve"><value>Turn on the firewall of {0}?</value></data>
+  <data name="Sec_FwOff" xml:space="preserve"><value>Turn off the firewall of {0}? Its rules will no longer apply.</value></data>
+  <data name="Sec_FwOnDatacenter" xml:space="preserve"><value>Turn on the datacenter firewall?
+
+Only connections allowed by a rule, and management connections (web 8006, SSH 22) from the local network, will still reach the nodes. If you connect from another network, add a rule that allows it first.</value></data>
+  <data name="Sec_FwOffDatacenter" xml:space="preserve"><value>Turn off the datacenter firewall? The rules of every node and guest will no longer apply.</value></data>
+  <data name="Sec_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Sec_SyncConfirm" xml:space="preserve"><value>Synchronize the realm {0}?</value></data>
+  <data name="Sec_ExpiresNow" xml:space="preserve"><value>current expiry: {0}</value></data>
+  <data name="Sec_SdnFrr" xml:space="preserve"><value>FRR configuration</value></data>
+  <data name="Sec_SdnInterfaces" xml:space="preserve"><value>Network configuration</value></data>
+  <data name="Sec_SdnNoChange" xml:space="preserve"><value>No changes</value></data>
+  <data name="Sec_SdnNoChangeOnNode" xml:space="preserve"><value>Nothing changes on this node.</value></data>
+  <data name="Sec_SdnPreviewDenied" xml:space="preserve"><value>Seeing this node's changes needs the Sys.Audit permission on it.</value></data>
+  <data name="Sec_SdnPendingNodes" xml:space="preserve"><value>Nodes with network changes not applied yet: {0}</value></data>
+  <data name="Sec_AclConfirm" xml:space="preserve"><value>Give {1} the {2} role on {0} ({3}).</value></data>
+  <data name="Sec_AclBelowToo" xml:space="preserve"><value>including everything below</value></data>
+  <data name="Sec_AclPathOnly" xml:space="preserve"><value>this path only</value></data>
+  <data name="FwRule_Hint_Mobile" xml:space="preserve"><value>Rules apply from top to bottom. Tap a rule to switch or move it.</value></data>
+  <data name="Sec_FwRulesHint" xml:space="preserve"><value>Rules apply from top to bottom.</value></data>
+  <data name="Sec_DestPort" xml:space="preserve"><value>Dest. port</value></data>
+  <data name="Sec_FwIn" xml:space="preserve"><value>in</value></data>
+  <data name="Sec_FwOut" xml:space="preserve"><value>out</value></data>
+  <data name="Sec_FwForward" xml:space="preserve"><value>forward</value></data>
+  <data name="Sec_FwGroup" xml:space="preserve"><value>group</value></data>
+  <data name="Sec_FwAny" xml:space="preserve"><value>any</value></data>
+  <data name="Sec_FwByMacro" xml:space="preserve"><value>macro</value></data>
+  <data name="Sec_RuleOnConfirm" xml:space="preserve"><value>Turn on rule {0} ({1})?</value></data>
+  <data name="Sec_RuleOffConfirm" xml:space="preserve"><value>Turn off rule {0} ({1})?</value></data>
+  <data name="Sec_RuleOn" xml:space="preserve"><value>Rule turned on.</value></data>
+  <data name="Sec_RuleOff" xml:space="preserve"><value>Rule turned off.</value></data>
+  <data name="Sec_Move" xml:space="preserve"><value>Move</value></data>
+  <data name="Sec_MoveTop" xml:space="preserve"><value>Move to top</value></data>
+  <data name="Sec_MoveConfirm" xml:space="preserve"><value>Move rule {0} ({1}) {2}?</value></data>
+  <data name="Sec_PlaceTop" xml:space="preserve"><value>to the top</value></data>
+  <data name="Sec_PlaceUp" xml:space="preserve"><value>up one place</value></data>
+  <data name="Sec_PlaceDown" xml:space="preserve"><value>down one place</value></data>
+  <data name="Sec_PlaceBottom" xml:space="preserve"><value>to the bottom</value></data>
+  <data name="Sec_PlaceBefore" xml:space="preserve"><value>before rule {0}</value></data>
+  <data name="Sec_AlreadyBottom" xml:space="preserve"><value>Already at the bottom.</value></data>
+  <data name="Sec_ReorderBlocked" xml:space="preserve"><value>Rows cannot be dragged while the list is sorted or filtered.</value></data>
+  <data name="Sec_RuleProblems" xml:space="preserve"><value>{0} rule(s) with errors may not be applied.</value></data>
+  <data name="Sec_SdnChanged" xml:space="preserve"><value>Changes</value></data>
+  <data name="Sec_NoValue" xml:space="preserve"><value>(none)</value></data>
+  <data name="Sec_SdnDeleted" xml:space="preserve"><value>Deleted but not applied yet. Use Roll back changes to restore it.</value></data>
+  <data name="Sec_SdnChanges" xml:space="preserve"><value>{0} change(s) not applied yet.</value></data>
+  <data name="Sec_RecoveryReadOnly" xml:space="preserve"><value>Recovery keys cannot be edited. To replace them, delete them and create new ones.</value></data>
+  <data name="Sec_TfaNotLocked" xml:space="preserve"><value>This user's two-factor authentication is not locked.</value></data>
+  <data name="Sec_ForwardHint" xml:space="preserve"><value>Forward rules only take effect when nftables is turned on in the node's firewall options.</value></data>
+  <data name="Sec_ForwardNoReject" xml:space="preserve"><value>Forward rules cannot use REJECT. Choose DROP instead.</value></data>
+  <data name="Sec_ProtoHint" xml:space="preserve"><value>Leave empty for all. If it is not in the list, type its name or number (0-255).</value></data>
+  <data name="Sec_ProtoInvalid" xml:space="preserve"><value>Enter a protocol name or a number from 0 to 255.</value></data>
+  <data name="Sec_ProtoPing4" xml:space="preserve"><value>Ping and similar (IPv4)</value></data>
+  <data name="Sec_ProtoPing6" xml:space="preserve"><value>Ping and similar (IPv6)</value></data>
+  <data name="Sec_ProtoMulticast" xml:space="preserve"><value>Multicast</value></data>
+  <data name="Sec_ProtoIpsec" xml:space="preserve"><value>IPsec VPN</value></data>
+  <data name="Sec_ProtoTunnel" xml:space="preserve"><value>Tunnel</value></data>
+  <data name="Sec_ProtoRouting" xml:space="preserve"><value>Routing</value></data>
+  <data name="Sec_ProtoFailover" xml:space="preserve"><value>Gateway failover</value></data>
+  <data name="Sec_IcmpPing" xml:space="preserve"><value>Ping request</value></data>
+  <data name="Sec_IcmpPong" xml:space="preserve"><value>Ping reply</value></data>
+  <data name="Sec_IcmpUnreachable" xml:space="preserve"><value>Destination cannot be reached</value></data>
+  <data name="Sec_IcmpPort" xml:space="preserve"><value>Port is closed</value></data>
+  <data name="Sec_IcmpTime" xml:space="preserve"><value>Too many hops (traceroute)</value></data>
+  <data name="Sec_IcmpProblem" xml:space="preserve"><value>Bad header</value></data>
+  <data name="Sec_IcmpRedirect" xml:space="preserve"><value>Better route available</value></data>
+  <data name="Sec_IcmpRouterAsk" xml:space="preserve"><value>Router search</value></data>
+  <data name="Sec_IcmpRouter" xml:space="preserve"><value>Router announcement</value></data>
+  <data name="Sec_IcmpFragment" xml:space="preserve"><value>Must be split (IPv4)</value></data>
+  <data name="Sec_IcmpClockAsk" xml:space="preserve"><value>Time request (IPv4)</value></data>
+  <data name="Sec_IcmpClock" xml:space="preserve"><value>Time reply (IPv4)</value></data>
+  <data name="Sec_IcmpTooBig" xml:space="preserve"><value>Packet too big (IPv6)</value></data>
+  <data name="Sec_IcmpNeighbourAsk" xml:space="preserve"><value>Neighbor lookup (IPv6)</value></data>
+  <data name="Sec_IcmpNeighbour" xml:space="preserve"><value>Neighbor announcement (IPv6)</value></data>
+  <data name="Sec_NotUsed" xml:space="preserve"><value>None</value></data>
+  <data name="Sec_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Sec_LockedUntil" xml:space="preserve"><value>until {0}</value></data>
+  <data name="Sec_LockedTotp" xml:space="preserve"><value>TOTP</value></data>
+  <data name="Sec_SecretOnce" xml:space="preserve"><value>This secret is shown only now. Copy it and keep it somewhere safe; it cannot be shown again after you close this.</value></data>
+  <data name="Sec_SecretNotCopied" xml:space="preserve"><value>You have not copied the secret. It cannot be shown again after closing. Close anyway?</value></data>
+  <data name="Sec_TokenId" xml:space="preserve"><value>Token ID</value></data>
+  <data name="Sec_TokenHeader" xml:space="preserve"><value>Authorization header value</value></data>
+  <data name="Sec_TokenSeconds" xml:space="preserve"><value>Lifetime (seconds)</value></data>
+  <data name="Sec_TokenMax" xml:space="preserve"><value>The server policy allows dates up to {0}.</value></data>
+  <data name="Sec_TokenNeedsExpiry" xml:space="preserve"><value>The server policy requires an expiration date.</value></data>
+  <data name="Sec_TokenNoExtension" xml:space="preserve"><value>The server policy does not allow a later expiration date.</value></data>
+  <data name="Sec_TokenPrivsepFixed" xml:space="preserve"><value>Privilege separation: on (server policy)</value></data>
+  <data name="Sec_TokenRegenerate" xml:space="preserve"><value>Regenerate the secret too</value></data>
+  <data name="Sec_TokenRegenerateHint" xml:space="preserve"><value>Allows a later expiration date. After saving, the current secret stops working and the new one is shown.</value></data>
+  <data name="Sec_PathAll" xml:space="preserve"><value>Everything</value></data>
+  <data name="Sec_PathHwrng" xml:space="preserve"><value>Random number generators</value></data>
+  <data name="Sec_AclPathHint" xml:space="preserve"><value>Type a path if it is not listed, e.g. /access/groups/devs</value></data>
+  <data name="Sec_AclPathSlash" xml:space="preserve"><value>The path must start with /.</value></data>
+  <data name="Sec_RolePrivileges" xml:space="preserve"><value>{0} privileges: {1}</value></data>
+  <data name="Sec_RoleNothing" xml:space="preserve"><value>A role without any privileges. It also blocks privileges inherited from paths above.</value></data>
+  <data name="Sec_PermReach" xml:space="preserve"><value>Applies to</value></data>
+  <data name="Sec_AllPaths" xml:space="preserve"><value>All paths</value></data>
+  <data name="Sec_PrivCount" xml:space="preserve"><value>Count</value></data>
+  <data name="Sec_PrivCountOf" xml:space="preserve"><value>Privileges: {0}</value></data>
+  <data name="Sec_IpamBuiltIn" xml:space="preserve"><value>The built-in IPAM has no settings to edit.</value></data>
+  <data name="Sec_AcmeDelayHint" xml:space="preserve">
+    <value>Leave empty for 30 seconds</value>
+  </data>
+  <data name="Sec_SdnFabric" xml:space="preserve">
+    <value>Fabric</value>
+  </data>
+  <data name="Sec_FullUserId" xml:space="preserve"><value>Signs in as {0}</value></data>
+  <data name="Sec_Audiences" xml:space="preserve"><value>Also accepted audiences</value></data>
+  <data name="Sec_AudiencesHint" xml:space="preserve"><value>Accepted in addition to the client ID. Separate several with commas.</value></data>
+  <data name="Sec_QueryUserInfo" xml:space="preserve"><value>Also read user details from the userinfo endpoint</value></data>
+  <data name="Sec_QueryUserInfoHint" xml:space="preserve"><value>Turn off for providers without that endpoint, such as ADFS.</value></data>
+</root>

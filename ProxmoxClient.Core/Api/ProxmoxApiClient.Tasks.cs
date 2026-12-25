@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using ProxmoxClient.Core.Models;
 
@@ -6,6 +7,26 @@ namespace ProxmoxClient.Core.Api;
 /// <summary>작업(UPID) 목록·상태·완료 대기.</summary>
 public sealed partial class ProxmoxApiClient
 {
+    /// <summary>쓰기 요청이 서버 작업(UPID)을 시작했다 — 앱이 끝까지 지켜보고 결과를 알린다. 요청을 보낸 흐름에서 불린다.</summary>
+    public event Action<string>? TaskStarted;
+
+    /// <summary>이 앱이 작업을 멈추려 한다(true) · 멈추지 못했다(false) — 일부러 멈춘 작업은 실패로 알리지 않는다.</summary>
+    public event Action<string, bool>? TaskStopping;
+
+    internal void NoteStopping(string upid, bool stopping)
+    {
+        TaskStopping?.Invoke(upid, stopping);
+    }
+
+    /// <summary>쓰기 응답의 data 문자열 — 서버 작업이 시작됐으면(UPID) 알린다.</summary>
+    private string WriteResult(JsonDocument doc)
+    {
+        var data = DataElement(doc);
+        var text = data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        if (text.StartsWith("UPID:", StringComparison.Ordinal)) TaskStarted?.Invoke(text);
+        return text;
+    }
+
     /// <summary>Lists cluster-wide tasks, newest first (GET /cluster/tasks).</summary>
     [Versioning.PveApi("GET", "/cluster/tasks")]
     public Task<IReadOnlyList<PveTask>> GetClusterTasksAsync(CancellationToken ct = default)
@@ -26,6 +47,21 @@ public sealed partial class ProxmoxApiClient
             $"nodes/{Escape(node)}/tasks?source={(activeOnly ? "active" : "all")}&limit=100{filter}",
             MapTask,
             ct);
+    }
+    /// <summary>조건에 맞는 노드 작업(최근 것부터)과, 서버에 있는 그런 작업의 전체 개수.</summary>
+    [Versioning.PveApi("GET", "/nodes/{node}/tasks")]
+    public async Task<(IReadOnlyList<PveTask> Tasks, int Total)> FindNodeTasksAsync(string node, TaskQuery query,
+        CancellationToken ct = default)
+    {
+        using var doc = await GetDocumentAsync($"nodes/{Escape(node)}/tasks?{query.ToQueryString()}", ct)
+            .ConfigureAwait(false);
+        var data = DataElement(doc);
+        IReadOnlyList<PveTask> tasks = data.ValueKind == JsonValueKind.Array
+            ? data.Deserialize<List<TaskDto>>(JsonOptions)!.Select(MapTask).ToList()
+            : [];
+        return (tasks, doc.RootElement.TryGetProperty("total", out var total) && int.TryParse(ToText(total), out var count)
+            ? count
+            : tasks.Count);
     }
     /// <summary>
     ///     Gets the current status of one task by UPID

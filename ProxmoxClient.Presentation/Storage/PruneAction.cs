@@ -20,7 +20,8 @@ internal static class PruneAction
     {
         return new TableAction
         {
-            LabelKey = "Prune_Action", IconKey = "IconScissors", NeedsSelection = true,
+            LabelKey = "Prune_Action", IconKey = "IconScissors", NeedsSelection = true, IsDanger = true,
+            AppliesTo = row => int.TryParse(Value(row, "vmid"), out _) && BackupRows.KindOf(row) is not null, BlockedKey = "Prune_NoGuest",
             Run = (row, owner) => RunAsync(api, node, storage, row!, owner)
         };
     }
@@ -28,28 +29,35 @@ internal static class PruneAction
     private static async Task<string?> RunAsync(ProxmoxApiClient api, string node, string storage,
         IReadOnlyDictionary<string, string> row, object? owner)
     {
-        if (!int.TryParse(Value(row, "vmid"), out var vmid)) return UiText.T("Prune_NoGuest");
-
+        var (kind, vmid) = (BackupRows.KindOf(row)!.Value, int.Parse(row["vmid"]));
         var current = await CurrentRulesAsync(api, storage);
-        var values = await AppUi.FormAsync(owner, UiText.T("Prune_Title", vmid, storage),
-            StorageActions.PruneFields(current), StorageActions.ValidateKeep);
-        if (values is null) return null;
+        string? upid = null;
+        var kept = 0;
+        var title = UiText.T("Prune_Title", vmid, storage);
+        var sent = await AppUi.SubmitFormAsync(owner, title, StorageActions.PruneFields(current), async values =>
+        {
+            var rules = StorageActions.PruneBackups(values);
+            if (rules.Length == 0) rules = "keep-all=1"; // 칸을 모두 비우면 아무것도 지우지 않는다
+            var preview = await api.Storage.PrunePreviewAsync(node, storage, rules, kind, vmid);
+            var removed = preview.Where(p => Value(p, "mark") == "remove").Select(p => Value(p, "volid")).ToList();
+            kept = preview.Count - removed.Count;
+            if (removed.Count == 0) return;
 
-        var rules = StorageActions.PruneBackups(values);
-        if (rules.Length == 0) rules = "keep-all=1"; // 칸을 모두 비우면 아무것도 지우지 않는다
-        var preview = await api.Storage.PrunePreviewAsync(node, storage, rules, vmid);
-        var removed = preview.Where(p => Value(p, "mark") == "remove").Select(p => Value(p, "volid")).ToList();
-        if (removed.Count == 0) return UiText.T("Prune_NothingToRemove", preview.Count);
+            var listed = string.Join('\n', removed.Take(MaxListed));
+            if (removed.Count > MaxListed) listed += '\n' + UiText.T("Prune_More", removed.Count - MaxListed);
+            // 지울 백업을 보이고 묻는다 — 되돌릴 수 없으므로 위험 표시로. 취소하면 규칙을 고칠 수 있다
+            if (!await AppUi.ConfirmAsync(owner, UiText.T("Prune_Confirm", removed.Count, kept, listed),
+                    UiText.T("TableTab_ConfirmTitle"), destructive: true))
+                throw new WriteCancelledException("DELETE", "prunebackups");
 
-        var listed = string.Join('\n', removed.Take(MaxListed));
-        if (removed.Count > MaxListed) listed += '\n' + UiText.T("Prune_More", removed.Count - MaxListed);
-        // 지우기 전 한 번 더 묻는다(예/아니오 경고) — 되돌릴 수 없으므로 위험 표시로
-        if (!await AppUi.ConfirmAsync(owner,
-                UiText.T("Prune_Confirm", removed.Count, preview.Count - removed.Count, listed),
-                UiText.T("TableTab_ConfirmTitle"), destructive: true))
-            return null;
+            using var flow = AppUi.BeginWrite(title, confirmed: true);
+            upid = await api.Storage.PruneAsync(node, storage, rules, kind, vmid);
+        }, StorageActions.ValidateKeep);
+        if (sent is null) return null;
 
-        return await RunTaskAsync(api, api.Storage.PruneAsync(node, storage, rules, vmid), "Prune_Done");
+        return upid is null
+            ? UiText.T("Prune_NothingToRemove", kept)
+            : await RunTaskAsync(api, Task.FromResult(upid), "Prune_Done");
     }
 
     /// <summary>

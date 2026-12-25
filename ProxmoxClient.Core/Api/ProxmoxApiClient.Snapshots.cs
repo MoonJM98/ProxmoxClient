@@ -8,8 +8,8 @@ namespace ProxmoxClient.Core.Api;
 public sealed partial class ProxmoxApiClient
 {
     /// <summary>
-    ///     Lists a guest's snapshots (GET .../snapshot), excluding the "!current"
-    ///     pseudo-entry.
+    ///     Lists a guest's snapshots (GET .../snapshot). The pseudo-entry "current" is the live
+    ///     state; its parent is the snapshot the guest currently builds on.
     /// </summary>
     [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/snapshot")]
     [Versioning.PveApi("GET", "/nodes/{node}/lxc/{vmid}/snapshot")]
@@ -50,6 +50,7 @@ public sealed partial class ProxmoxApiClient
 
         return PostWriteAsync($"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot", form, ct);
     }
+
     /// <summary>Rolls a guest back to a snapshot (POST .../snapshot/{name}/rollback). Returns the task UPID.</summary>
     [Versioning.PveApi("POST", "/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/rollback")]
     [Versioning.PveApi("POST", "/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/rollback")]
@@ -97,6 +98,16 @@ public sealed partial class ProxmoxApiClient
         var path = $"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot/{Escape(name)}/config";
         return PutActionAsync(path, new Dictionary<string, string> { ["description"] = description }, ct);
     }
+
+    /// <summary>스냅숏을 찍은 때의 게스트 설정(GET .../snapshot/{name}/config).</summary>
+    [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/config")]
+    [Versioning.PveApi("GET", "/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/config")]
+    public Task<IReadOnlyDictionary<string, string>> GetSnapshotConfigAsync(string node, ResourceKind kind, int vmid,
+        string name, CancellationToken ct = default)
+    {
+        return GetObjectAsync($"nodes/{Escape(node)}/{kind.ApiSegment()}/{vmid}/snapshot/{Escape(name)}/config", ct);
+    }
+
     private static PveSnapshot MapSnapshot(SnapshotDto dto)
     {
         return new PveSnapshot
@@ -106,7 +117,7 @@ public sealed partial class ProxmoxApiClient
             SnapTimeUtc = dto.SnapTime is > 0
                 ? DateTimeOffset.FromUnixTimeSeconds(dto.SnapTime.Value).UtcDateTime
                 : null,
-            HasRam = (dto.Running ?? 0) != 0,
+            HasRam = (dto.VmState ?? 0) != 0,
             Parent = string.IsNullOrEmpty(dto.Parent) ? null : dto.Parent
         };
     }
@@ -115,7 +126,7 @@ public sealed partial class ProxmoxApiClient
         [JsonPropertyName("name")] public string? Name { get; set; }
         [JsonPropertyName("description")] public string? Description { get; set; }
         [JsonPropertyName("snaptime")] public long? SnapTime { get; set; }
-        [JsonPropertyName("running")] public int? Running { get; set; }
+        [JsonPropertyName("vmstate")] public int? VmState { get; set; }
         [JsonPropertyName("parent")] public string? Parent { get; set; }
     }
 }

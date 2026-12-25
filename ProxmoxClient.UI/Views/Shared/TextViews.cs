@@ -1,44 +1,61 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
-/// <summary>설정 파일 같은 긴 텍스트를 읽고(저장 함수가 있으면) 고친다 — WPF TextEditTab 과 같은 생성자.</summary>
-public sealed class TextEditTab : UserControl
+/// <summary>
+///     설정 파일 같은 긴 텍스트를 읽고(저장 함수가 있으면) 고친다. 고친 글이 있으면 다시 읽거나 떠나기 전에 버릴지 묻는다.
+/// </summary>
+public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
 {
     private readonly Func<Task<(string Text, string Digest)>> _load;
     private readonly Func<string, string, Task>? _save;
+    private readonly string _title;
     private readonly TextBox _editor;
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _saveButton;
+    private readonly TextBlock _status = new()
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
+    private string? _saved; // 서버에 있는 글 — 아직 못 읽었으면 null
     private string _digest = string.Empty;
+    private string _loaded = string.Empty;
     private bool _busy;
 
+    /// <param name="titleKey">고치는 글의 이름 — 저장하거나 버릴지 물을 때 보인다.</param>
+    /// <param name="lacking">고치는 데 모자란 권한.</param>
     public TextEditTab(Func<Task<(string Text, string Digest)>> load, Func<string, string, Task>? save,
-        string hintKey)
+        string hintKey, string? titleKey = null, string? lacking = null)
     {
         _load = load;
         _save = save;
+        _title = titleKey is null ? string.Empty : L.T(titleKey);
         _editor = new TextBox
         {
-            AcceptsReturn = true, IsReadOnly = save is null, TextWrapping = TextWrapping.NoWrap,
+            AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top, // WPF 처럼 글은 위에서부터
-            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, FontSize = 13
+            FontFamily = ProxmoxClient.UI.AppFonts.MonoText, [!FontSizeProperty] = TextScale.Font(13)
         };
+        _editor.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) Update();
+        };
+        _saveButton = ActionBar.IconButton(L.T("Common_Save"), "IconSave", this);
+        _saveButton.Click += async (_, _) => await SaveAsync();
         var reload = ActionBar.IconButton(L.T("Common_Refresh"), "IconRefresh", this);
         reload.Click += async (_, _) => await ReloadAsync();
         var bar = new WrapPanel { Children = { reload } };
-        if (save is not null)
-        {
-            var saveButton = ActionBar.IconButton(L.T("Common_Save"), "IconSave", this);
-            saveButton.Click += async (_, _) => await SaveAsync();
-            bar.Children.Insert(0, saveButton);
-        }
+        if (save is not null || lacking is not null) bar.Children.Insert(0, _saveButton);
+        _saveButton.DisableWithout(lacking);
+        if (lacking is not null && PlatformInfo.IsTouch) bar.Children.Add(PrivilegeTip.Line(lacking));
 
         var top = new StackPanel
         {
@@ -51,36 +68,67 @@ public sealed class TextEditTab : UserControl
                     Text = L.T(hintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap,
                     TextTrimming = TextTrimming.None, IsVisible = L.Has(hintKey)
                 },
-                _status
+                new WrapPanel { Children = { _status, _retry } }
             }
         };
+        _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel { Margin = new Thickness(12), Children = { top, _editor } };
+        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, _editor } };
+        Update();
         AttachedToVisualTree += async (_, _) =>
         {
-            if (string.IsNullOrEmpty(_editor.Text)) await ReloadAsync();
+            if (string.IsNullOrEmpty(_editor.Text) && !IsChanged) await ReloadAsync();
         };
+    }
+
+    private string Text => (_editor.Text ?? string.Empty).Replace("\r\n", "\n");
+
+    private bool IsChanged => _saved is not null && Text != _saved;
+
+    public bool HasUnsavedChanges => IsChanged;
+
+    public void DiscardChanges() => _editor.Text = _saved;
+
+    private void Update()
+    {
+        _editor.IsReadOnly = _save is null || _saved is null || _busy; // 못 읽은 글을 빈 글로 덮어쓰지 않게
+        _saveButton.IsEnabled = IsChanged && !_busy;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        Update();
+    }
+
+    bool IShortcutTarget.OnShortcut(KeyEventArgs e)
+    {
+        if (e.Key != Key.F5) return false;
+
+        _ = ReloadAsync();
+        return true;
     }
 
     private async Task ReloadAsync()
     {
-        if (_busy) return;
+        if (_busy || !await UnsavedChanges.MayLeaveAsync(this, _title)) return;
 
-        _busy = true;
+        SetBusy(true);
         try
         {
             var (text, digest) = await _load();
-            _editor.Text = text.Replace("\r\n", "\n");
+            _editor.Text = _saved = text.Replace("\r\n", "\n");
             _digest = digest;
-            _status.Text = string.Empty;
+            ShowStatus(string.Empty, "SubtleTextBrush");
         }
         catch (Exception ex)
         {
-            _status.Text = L.T("MainViewModel_M07", ex.Message);
+            ShowStatus(L.T("MainViewModel_M07", ErrorText.Describe(ex)), "BrushErr");
+            _retry.IsVisible = true;
         }
         finally
         {
-            _busy = false;
+            SetBusy(false);
         }
     }
 
@@ -88,11 +136,11 @@ public sealed class TextEditTab : UserControl
     {
         if (_busy || _save is null) return;
 
-        _busy = true;
+        SetBusy(true);
         try
         {
-            using (WriteConfirmation.Begin(L.T("Common_Save")))
-                await _save((_editor.Text ?? string.Empty).Replace("\r\n", "\n"), _digest);
+            using (WriteConfirmation.Begin(L.T("Nh_SaveNamed", _title))) await _save(Text, _digest);
+            _saved = Text;
         }
         catch (WriteCancelledException)
         {
@@ -100,16 +148,25 @@ public sealed class TextEditTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Text = L.T("TableTab_ActionFailed", ex.Message);
+            ShowStatus(ex is ProxmoxApiException { IsDigestMismatch: true }
+                ? L.T("Nh_TextOutdated")
+                : L.T("TableTab_ActionFailed", ErrorText.Describe(ex)), "BrushErr");
             return;
         }
         finally
         {
-            _busy = false;
+            SetBusy(false);
         }
 
         await ReloadAsync();
-        _status.Text = L.T("TextEditTab_Saved");
+        if (!_retry.IsVisible) ShowStatus(L.T("TextEditTab_Saved"), "BrushOk");
+    }
+
+    private void ShowStatus(string text, string brush)
+    {
+        _status.Text = text;
+        _status.Foreground = RowDetailSheet.Brush(brush);
+        _retry.IsVisible = false;
     }
 }
 
@@ -128,18 +185,29 @@ public static class TextViewWindow
 {
     public static string? ShowModal(object? owner, string title, string text)
     {
-        var view = new ScrollViewer
+        return Show(title, Lines(text).Select(line => new LogText(line)));
+    }
+
+    /// <summary>바뀐 내용 — 더한 줄은 초록, 뺀 줄은 빨강.</summary>
+    public static string? ShowDiff(string title, string diff)
+    {
+        return Show(title, Lines(diff).Select(line => new LogText(line, line.Length == 0 ? null : line[0] switch
         {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = new SelectableTextBlock
-            {
-                Text = text, Margin = new Thickness(16), FontFamily = ProxmoxClient.UI.AppFonts.MonoText,
-                FontSize = 13
-            }
-        };
-        _ = AppServices.Navigator.PushViewAsync(title, view);
+            '+' => RowDetailSheet.Brush("BrushOk"),
+            '-' => RowDetailSheet.Brush("BrushErr"),
+            '@' => RowDetailSheet.Brush("BrushDim"),
+            _ => null
+        })));
+    }
+
+    private static string? Show(string title, IEnumerable<LogText> lines)
+    {
+        _ = AppServices.Navigator.PushViewAsync(title,
+            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All });
         return null;
     }
+
+    private static string[] Lines(string text) => text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
 }
 
 /// <summary>작업 로그 화면 — WPF TaskLogViewer.Show 대신.</summary>

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Shell_BootDisk" xml:space="preserve">
+    <value>Boot disk</value>
+  </data>
+  <data name="Shell_Lock_backup" xml:space="preserve">
+    <value>Backing up</value>
+  </data>
+  <data name="Shell_Lock_migrate" xml:space="preserve">
+    <value>Migrating</value>
+  </data>
+  <data name="Shell_Lock_snapshot" xml:space="preserve">
+    <value>Taking snapshot</value>
+  </data>
+  <data name="Shell_Lock_snapshot-delete" xml:space="preserve">
+    <value>Deleting snapshot</value>
+  </data>
+  <data name="Shell_Lock_rollback" xml:space="preserve">
+    <value>Rolling back</value>
+  </data>
+  <data name="Shell_Lock_clone" xml:space="preserve">
+    <value>Cloning</value>
+  </data>
+  <data name="Shell_Lock_create" xml:space="preserve">
+    <value>Creating</value>
+  </data>
+  <data name="Shell_Lock_import" xml:space="preserve">
+    <value>Importing</value>
+  </data>
+  <data name="Shell_Lock_suspending" xml:space="preserve">
+    <value>Hibernating</value>
+  </data>
+  <data name="Shell_Lock_suspended" xml:space="preserve">
+    <value>Hibernated</value>
+  </data>
+  <data name="Shell_Lock_disk" xml:space="preserve">
+    <value>Disk task</value>
+  </data>
+  <data name="Shell_Lock_mounted" xml:space="preserve">
+    <value>Mounted</value>
+  </data>
+  <data name="Shell_Lock_fstrim" xml:space="preserve">
+    <value>Trimming</value>
+  </data>
+  <data name="Shell_Lock_destroyed" xml:space="preserve">
+    <value>Being deleted</value>
+  </data>
+  <data name="Shell_LockOther" xml:space="preserve">
+    <value>Locked ({0})</value>
+  </data>
+  <data name="Shell_LockedHint" xml:space="preserve">
+    <value>{0} — the guest is locked, so the server may refuse the action.</value>
+  </data>
+  <data name="Shell_Ha" xml:space="preserve">
+    <value>HA: {0}</value>
+  </data>
+  <data name="Shell_Ha_request_start" xml:space="preserve">
+    <value>Waiting to start</value>
+  </data>
+  <data name="Shell_Ha_request_start_balance" xml:space="preserve">
+    <value>Waiting to start</value>
+  </data>
+  <data name="Shell_Ha_request_stop" xml:space="preserve">
+    <value>Waiting to stop</value>
+  </data>
+  <data name="Shell_Continue" xml:space="preserve">
+    <value>Wake up</value>
+  </data>
+  <data name="Shell_ContinueConfirm" xml:space="preserve">
+    <value>Wake up {0}? It continues from the state it was in when it hibernated.</value>
+  </data>
+  <data name="Shell_RecentTasks" xml:space="preserve">
+    <value>Recent tasks</value>
+  </data>
+  <data name="Shell_RecentTasksHint" xml:space="preserve">
+    <value>Show recent tasks. Failures are counted for the last 24 hours.</value>
+  </data>
+  <data name="Shell_TargetHint" xml:space="preserve">
+    <value>Search by name, ID or node</value>
+  </data>
+  <data name="Shell_TargetPrevious" xml:space="preserve">
+    <value>Previous (Alt+↑)</value>
+  </data>
+  <data name="Shell_TargetNext" xml:space="preserve">
+    <value>Next (Alt+↓)</value>
+  </data>
+  <data name="Shell_Find" xml:space="preserve">
+    <value>Quick find</value>
+  </data>
+  <data name="Shell_FindHint" xml:space="preserve">
+    <value>Find and open a guest, node, storage, pool or menu ({0})</value>
+  </data>
+  <data name="Shell_FindPlaceholder" xml:space="preserve">
+    <value>Find guests, nodes, storage, pools and menus</value>
+  </data>
+  <data name="Shell_FindKeys" xml:space="preserve">
+    <value>↑↓ Select · Enter Open · {0}Enter Console · Esc Close</value>
+  </data>
+  <data name="Shell_Menu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="Shell_TakeSnapshot" xml:space="preserve">
+    <value>Create snapshot…</value>
+  </data>
+  <data name="Shell_TakeSnapshotTitle" xml:space="preserve">
+    <value>Create snapshot - {0}</value>
+  </data>
+  <data name="Shell_BackupNow" xml:space="preserve">
+    <value>Back up now…</value>
+  </data>
+  <data name="Shell_BackupNowTitle" xml:space="preserve">
+    <value>Back up now - {0}</value>
+  </data>
+  <data name="Shell_SnapshotList" xml:space="preserve">
+    <value>Snapshots</value>
+  </data>
+  <data name="Shell_BackupList" xml:space="preserve">
+    <value>Backups</value>
+  </data>
+  <data name="Shell_OpenAs" xml:space="preserve">
+    <value>Choose how to open</value>
+  </data>
+  <data name="Shell_NodeCpu" xml:space="preserve">
+    <value>Node CPU</value>
+  </data>
+  <data name="Shell_NodeMemory" xml:space="preserve">
+    <value>Node memory</value>
+  </data>
+  <data name="Shell_NodeShareHint" xml:space="preserve">
+    <value>This guest's share of the whole node</value>
+  </data>
+  <data name="Shell_OfNode" xml:space="preserve">
+    <value>{0} of node</value>
+  </data>
+  <data name="Shell_GroupNone" xml:space="preserve">
+    <value>No grouping</value>
+  </data>
+  <data name="Shell_GroupNode" xml:space="preserve">
+    <value>Group by node</value>
+  </data>
+  <data name="Shell_GroupPool" xml:space="preserve">
+    <value>Group by pool</value>
+  </data>
+  <data name="Shell_GroupKind" xml:space="preserve">
+    <value>Group by type</value>
+  </data>
+  <data name="Shell_GroupHint" xml:space="preserve">
+    <value>Group the guest list</value>
+  </data>
+  <data name="Shell_GroupRunning" xml:space="preserve">
+    <value>Running {0} / {1}</value>
+  </data>
+  <data name="Shell_NoPool" xml:space="preserve">
+    <value>No pool</value>
+  </data>
+  <data name="Shell_GroupBy" xml:space="preserve">
+    <value>Group by</value>
+  </data>
+  <data name="Shell_FilterByTag" xml:space="preserve">
+    <value>Find guests with this tag</value>
+  </data>
+</root>

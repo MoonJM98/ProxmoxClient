@@ -1,0 +1,20 @@
+<!-- 게스트 탭 — 위: 클러스터 요약(고르지 않았을 때) 또는 고른 게스트의 상세 / 아래: 게스트 목록 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             x:Class="ProxmoxClient.UI.Views.Main.GuestPanel"
+             x:DataType="vm:MainViewModel">
+    <!-- 배경이 있어야 빈 곳에 떨어진 두 번째 클릭도 받는다(더블클릭 사이에 줄이 밀린다) -->
+    <Grid x:Name="Layout" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" MinHeight="10" />
+            <RowDefinition Height="*" MinHeight="200" />
+        </Grid.RowDefinitions>
+        <vm:ClusterSummary Grid.Row="0" IsVisible="{Binding NoSelectedGuest}" />
+        <vm:GuestDetailPane Grid.Row="0" IsVisible="{Binding HasSelectedGuest}" />
+        <GridSplitter Grid.Row="1" Classes="PaneSplitterH" IsVisible="{Binding IsDetailOpen}"
+                      DragCompleted="OnSplitterDragCompleted" />
+        <vm:GuestListPane Grid.Row="2" x:Name="List" />
+    </Grid>
+</UserControl>

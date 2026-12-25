@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Api;
-using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -13,9 +12,13 @@ namespace ProxmoxClient.UI.Views.Login;
 ///     "새 서버 등록"(WPF ProfileRegisterWindow) — 주소를 확인한 뒤에만 등록할 수 있다.
 ///     아이디·비밀번호는 받지 않는다(로그인 화면에서 입력).
 /// </summary>
-public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : ViewModelBase
+public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : StatusViewModelBase
 {
-    private VerifiedServer? _verified;
+    /// <summary>확인이 끝난 서버 — 주소를 고치면 지운다(확인하지 않은 주소나 고치기 전 주소가 등록되지 않게).</summary>
+    private ConnectionProfile? _verified;
+
+    /// <summary>주소 칸을 고칠 때마다 오른다 — 확인하는 동안 고쳤는지 안다.</summary>
+    private int _edits;
 
     [ObservableProperty] public partial string Name { get; set; } = string.Empty;
 
@@ -36,13 +39,26 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
     /// <summary>등록 단추 — 확인이 끝난 뒤에만 켠다(WPF BtnRegister.IsEnabled).</summary>
     [ObservableProperty] public partial bool CanRegister { get; set; }
 
-    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
-
     partial void OnPortChanged(string value)
     {
         // WPF 의 정수 입력 칸처럼 숫자만 받는다
         var digits = new string(value.Where(char.IsAsciiDigit).ToArray());
         if (digits != value) Port = digits;
+        else Unverify();
+    }
+
+    partial void OnHostChanged(string value) => Unverify();
+
+    partial void OnSelfSignedChanged(bool value) => Unverify();
+
+    /// <summary>주소가 바뀌었거나 화면을 떠났다 — 확인한 것도, 확인하는 중인 것도 버린다.</summary>
+    internal void Unverify()
+    {
+        _edits++;
+        _verified = null;
+        CanRegister = false;
+        ServerInfoVisible = false;
+        ShowStatus(string.Empty);
     }
 
     [RelayCommand]
@@ -50,99 +66,79 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
     {
         if (IsVerifying) return;
 
-        var host = Host.Trim();
+        // 브라우저 주소를 그대로 붙여 넣어도 호스트와 포트만 남긴다
+        var (host, typedPort) = ServerAddress.Parse(Host);
+        Host = host;
+        if (typedPort is not null) Port = typedPort.Value.ToString();
         if (host.Length == 0)
         {
-            Status = L.T("ProfileRegisterWindow_M01");
+            ShowStatus(L.T("ProfileRegisterWindow_M01"), StatusLevel.Error);
             return;
         }
 
-        if (!int.TryParse(Port.Trim(), out var port) || port is < 1 or > 65535)
+        if (!int.TryParse(Port, out var port) || port is < 1 or > 65535)
         {
-            Status = L.T("ProfileRegisterWindow_M02");
+            ShowStatus(L.T("ProfileRegisterWindow_M02"), StatusLevel.Error);
             return;
         }
 
+        Unverify();
+        var edits = _edits;
         IsVerifying = true;
-        CanRegister = false;
-        Status = L.T("ProfileRegisterWindow_M03");
-
-        var probe = new ConnectionProfile
-        {
-            Name = string.IsNullOrWhiteSpace(Name) ? host : Name.Trim(),
-            Host = host,
-            Port = port,
-            AcceptSelfSignedCertificate = SelfSigned,
-            AuthMode = AuthMode.Password
-        };
-
-        ProxmoxApiClient? client = null;
+        ShowStatus(L.T("ProfileRegisterWindow_M03"));
+        var probe = new ConnectionProfile { Host = host, Port = port, AcceptSelfSignedCertificate = SelfSigned };
         try
         {
-            var api = new ProxmoxApiClient(probe);
-            client = api;
-            IReadOnlyList<PveAuthDomain> domains = [];
+            using var client = new ProxmoxApiClient(probe);
             // 첫 연결 — 자체 서명 인증서면 지문을 확인받고, 신뢰한 지문을 등록할 프로필에 담는다
-            await LoginTrust.RunAsync(
-                async () => domains = await api.GetAuthDomainsAsync(),
-                rejection => LoginTrust.ConfirmAsync(rejection, probe));
+            var domains = await LoginTrust.GetRealmsAsync(client,
+                async rejection => edits == _edits && await LoginTrust.ConfirmAsync(rejection, probe));
+            var version = await ReadVersionAsync(client);
+            if (edits != _edits) return;
 
-            string versionLabel;
-            try
-            {
-                var version = await client.GetVersionAsync();
-                versionLabel = $"Proxmox VE {version.Version}";
-            }
-            catch (ProxmoxApiException)
-            {
-                versionLabel = "Proxmox VE"; // /version이 인증을 요구하는 서버가 있음
-            }
-
-            var authTypes = domains.Count > 0
-                ? string.Join(", ", domains
+            _verified = probe;
+            ServerInfo = domains.Count == 0 ? $"{host}:{port}" : $"{version} · {host}:{port}";
+            AuthTypes = L.T("ProfileRegister_AuthTypes", domains.Count == 0
+                ? L.T("ProfileRegister_AuthUnknown")
+                : string.Join(", ", domains
                     .OrderByDescending(d => d.IsDefault)
                     .ThenBy(d => d.Realm, StringComparer.OrdinalIgnoreCase)
-                    .Select(d => d.DisplayLabel))
-                : L.T("ProfileRegister_AuthUnknown");
-
-            _verified = new VerifiedServer(host, port, probe.AcceptSelfSignedCertificate,
-                probe.CertificateThumbprint);
-
-            ServerInfo = $"{versionLabel} · {host}:{port}";
-            AuthTypes = L.T("ProfileRegister_AuthTypes", authTypes);
+                    .Select(d => d.DisplayLabel)));
             ServerInfoVisible = true;
             CanRegister = true;
-            Status = L.T("ProfileRegisterWindow_M04");
+            // 인증 영역은 로그인 없이도 주므로, 못 받았으면 다른 서버일 수 있다
+            if (domains.Count == 0) ShowStatus(L.T("Access_NotPve"), StatusLevel.Warning);
+            else ShowStatus(L.T("ProfileRegisterWindow_M04"), StatusLevel.Good);
         }
         catch (Exception ex)
         {
-            ServerInfoVisible = false;
-            CanRegister = false;
-            Status = L.T("ProfileRegisterWindow_M05", ex.Message);
+            if (edits == _edits) ShowStatus(L.T("ProfileRegisterWindow_M05", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {
-            client?.Dispose();
             IsVerifying = false;
+        }
+    }
+
+    /// <summary>"Proxmox VE 9.0" — 버전은 로그인해야 알려 주는 서버가 있어 못 읽으면 이름만.</summary>
+    private static async Task<string> ReadVersionAsync(ProxmoxApiClient client)
+    {
+        try
+        {
+            return $"Proxmox VE {(await client.GetVersionAsync()).Version}";
+        }
+        catch (ProxmoxApiException)
+        {
+            return "Proxmox VE";
         }
     }
 
     [RelayCommand]
     private async Task Register()
     {
-        if (IsVerifying || _verified is not { } verified) return;
+        if (_verified is not { } profile) return;
 
-        var profile = new ConnectionProfile
-        {
-            Name = string.IsNullOrWhiteSpace(Name) ? verified.Host : Name.Trim(),
-            Host = verified.Host,
-            Port = verified.Port,
-            AcceptSelfSignedCertificate = verified.SelfSigned,
-            CertificateThumbprint = verified.Thumbprint,
-            AuthMode = AuthMode.Password,
-            UserName = "root@pam"
-        };
-
+        profile.Name = string.IsNullOrWhiteSpace(Name) ? profile.Host : Name.Trim();
         if (!await TryAsync(() => AppServices.Profiles.SaveAsync(profile))) return;
 
         registered?.Invoke(profile);
@@ -151,6 +147,4 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
 
     [RelayCommand]
     private Task Close() => AppServices.Navigator.PopAsync();
-
-    private sealed record VerifiedServer(string Host, int Port, bool SelfSigned, string? Thumbprint);
 }

@@ -12,9 +12,6 @@ namespace ProxmoxClient.Presentation.Guest.Tabs;
 /// </summary>
 public static partial class GuestInputChecks
 {
-    /// <summary>설명(description)의 최대 길이 — VM·CT 모두 8 KiB. 한글은 글자당 3바이트라 바이트로 센다.</summary>
-    public const int DescriptionMaxBytes = 8 * 1024;
-
     /// <summary>스냅숏 이름 최대 길이(pve-snapshot-name maxLength).</summary>
     public const int SnapshotNameMax = 40;
 
@@ -33,16 +30,29 @@ public static partial class GuestInputChecks
         return mac.Length == 0 || UnicastMac().IsMatch(mac);
     }
 
+    /// <summary>CT 코어 — 비우면 노드의 모든 코어. 노드보다 크게 적어도 서버가 받는다(VM 과 다르다).</summary>
+    public static bool IsCtCores(string cores)
+    {
+        cores = cores.Trim();
+        return cores.Length == 0 || int.TryParse(cores, out var value) && value is >= 1 and <= 8192;
+    }
+
+    /// <summary>서버 설정에 적히는 이름(pve-configid) — 글자로 시작, 글자·숫자·_·- 만, 2자 이상.</summary>
+    public static bool IsConfigId(string name)
+    {
+        return ConfigId().IsMatch(name);
+    }
+
     /// <summary>스냅숏 이름 — 글자로 시작, 글자·숫자·_·- 만, 2~40자.</summary>
     public static bool IsSnapshotName(string name)
     {
         return name.Length <= SnapshotNameMax && ConfigId().IsMatch(name);
     }
 
-    /// <summary>설명이 8 KiB(UTF-8) 이하인가.</summary>
-    public static bool IsDescriptionLengthOk(string text)
+    /// <summary>메모(description)가 서버의 한도 안인가 — 한글은 글자당 3바이트라 바이트로 센다.</summary>
+    public static bool IsDescriptionLengthOk(string text, int maxKib)
     {
-        return Encoding.UTF8.GetByteCount(text) <= DescriptionMaxBytes;
+        return Encoding.UTF8.GetByteCount(text) <= maxKib * 1024;
     }
 
     /// <summary>CT 네트워크 ip — 빈 값, dhcp, manual, 또는 IPv4 주소/접두 길이(0~32).</summary>
@@ -56,11 +66,17 @@ public static partial class GuestInputChecks
     public static bool IsCidr(string text, AddressFamily family)
     {
         var slash = text.IndexOf('/');
-        if (slash <= 0) return false;
-        if (!IPAddress.TryParse(text[..slash], out var address) || address.AddressFamily != family) return false;
+        if (slash <= 0 || !IsAddress(text[..slash], family)) return false;
         var max = family == AddressFamily.InterNetwork ? 32 : 128;
         return int.TryParse(text[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var prefix)
                && prefix <= max;
+    }
+
+    /// <summary>접두 길이 없는 주소. .NET 은 "10.1" 같은 줄임 표기도 받지만 서버는 거절한다.</summary>
+    public static bool IsAddress(string text, AddressFamily family)
+    {
+        return IPAddress.TryParse(text, out var address) && address.AddressFamily == family
+               && (family != AddressFamily.InterNetwork || text.Count(c => c == '.') == 3);
     }
 
     /// <summary>

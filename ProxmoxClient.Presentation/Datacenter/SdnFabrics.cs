@@ -1,5 +1,7 @@
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Guest;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -19,10 +21,11 @@ internal static partial class SdnFabrics
     internal static readonly IReadOnlyList<TableColumn> FabricColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 110 },
-        new() { Key = "protocol", HeaderKey = "DcFabric_Protocol", Width = 110 },
+        new() { Key = "protocol", HeaderKey = "DcFabric_Protocol", Width = 110, Format = SdnTypes.Name },
         new() { Key = "ip_prefix", HeaderKey = "DcFabric_Ip4Prefix", Width = 150 },
         new() { Key = "ip6_prefix", HeaderKey = "DcFabric_Ip6Prefix", Width = 170 },
-        new() { Key = "area", HeaderKey = "DcFabric_Area", Width = 0 }
+        new() { Key = "area", HeaderKey = "DcFabric_Area", Width = 0 },
+        ..SdnPending.StateColumns
     ];
 
     private static readonly IReadOnlyList<TableColumn> NodeColumns =
@@ -30,39 +33,50 @@ internal static partial class SdnFabrics
         new() { Key = "node_id", HeaderKey = "Table_Node", Width = 110 },
         new() { Key = "ip", HeaderKey = "DcFabric_NodeIp", Width = 130 },
         new() { Key = "ip6", HeaderKey = "DcFabric_NodeIp6", Width = 170 },
-        new() { Key = "interfaces", HeaderKey = "DcFabric_Interfaces", Width = 0 }
+        new() { Key = "interfaces", HeaderKey = "DcFabric_Interfaces", Width = 0 },
+        ..SdnPending.StateColumns
     ];
-
-    private static readonly (string, string)[] Protocols = [("openfabric", "OpenFabric"), ("ospf", "OSPF")];
 
     internal static bool IsSupported(string protocol)
     {
         return protocol is "openfabric" or "ospf";
     }
 
-    public static IReadOnlyList<TableAction> Fabrics(ProxmoxApiClient api)
+    /// <summary>패브릭은 SDN.Allocate, 그 안의 노드는 노드의 Sys.Modify 까지 있어야 고친다.</summary>
+    public static IReadOnlyList<TableAction> Fabrics(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var lacking = permissions.Missing("SDN.Allocate");
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddAsync(api, owner)
+            },
+            new TableAction
+            {
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!, owner)
             },
             new TableAction
             {
                 LabelKey = "DcFabric_Nodes", IconKey = "IconServer", NeedsSelection = true,
-                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner,
-                    UiText.T("DcFabric_NodesTitle", row!["id"]),
-                    new TableSpec(() => api.Sdn.ListFabricNodesAsync(row["id"]), NodeColumns,
-                        "DcFabric_NodesHint", IsSupported(Value(row, "protocol"))
-                            ? NodeActions(api, row["id"], row["protocol"])
-                            : null)))
+                Run = (row, owner) =>
+                {
+                    var id = row!["id"];
+                    Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> Load() => api.Sdn.ListFabricNodesAsync(id, pending: true);
+                    return Task.FromResult(AppUi.ShowView(owner, UiText.T("DcFabric_NodesTitle", id),
+                        new TableSpec(() => SdnPending.RowsAsync(Load()), NodeColumns, "DcFabric_NodesHint",
+                            IsSupported(Value(row, "protocol"))
+                                ? SdnPending.Editable(NodeActions(api, id, row["protocol"]).Needing(permissions.MissingOf("SDN.Allocate", "Sys.Modify")))
+                                : null)
+                        {
+                            Banner = SdnPending.Banner(api, lacking, Load)
+                        }));
+                }
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => lacking,
                 Confirm = row => UiText.T("DcFabric_DeleteConfirm", row!["id"]),
                 Run = async (row, _) =>
                 {
@@ -79,12 +93,12 @@ internal static partial class SdnFabrics
         [
             new FormField { Key = "id", LabelKey = "Table_Id", Required = true, Hint = UiText.T("DcFabric_IdHint") },
             new FormField { Key = "protocol", LabelKey = "DcFabric_Protocol", Kind = FormFieldKind.Choice,
-                Choices = Protocols, Initial = "openfabric" }
+                Choices = SdnTypes.Choices("openfabric", "ospf"), Initial = "openfabric" }
         ], values => IdPattern().IsMatch(values["id"]) ? null : UiText.T("DcFabric_IdHint"));
         if (picked is null) return null;
 
         var (id, protocol) = (picked["id"], picked["protocol"]);
-        return await SubmitAsync(owner, UiText.T("DcFabric_AddTypeTitle", id, protocol),
+        return await SubmitAsync(owner, UiText.T("DcFabric_AddTypeTitle", id, SdnTypes.Name(protocol)),
             FabricFields(protocol, new Dictionary<string, string>()).ToList(), values =>
             {
                 var form = NonEmpty(values);
@@ -98,23 +112,24 @@ internal static partial class SdnFabrics
         object? owner)
     {
         var protocol = Value(row, "protocol");
-        if (!IsSupported(protocol)) return UiText.T("DcFabric_Unsupported", protocol);
+        if (!IsSupported(protocol)) return UiText.T("DcFabric_Unsupported", SdnTypes.Name(protocol));
 
         var config = await api.Sdn.GetFabricAsync(row["id"]);
         return await SubmitAsync(owner, UiText.T("DcFabric_EditTitle", row["id"]),
             FabricFields(protocol, config).ToList(),
             values => api.Sdn.UpdateFabricAsync(row["id"],
-                UpdatePairs(values, protocol, new HashSet<string>())),
+                UpdatePairs(values, protocol, new HashSet<string>()), DigestGuard.Of(config)),
             "DcFabric_Updated", false, ValidateFabric);
     }
 
-    private static IEnumerable<FormField> FabricFields(string protocol, IReadOnlyDictionary<string, string> config)
+    internal static IEnumerable<FormField> FabricFields(string protocol, IReadOnlyDictionary<string, string> config)
     {
-        FormField Text(string key, string labelKey, string? hintKey = null, bool required = false) =>
+        FormField Text(string key, string labelKey, string? hintKey = null, bool required = false,
+            NumberRange? number = null) =>
             new() { Key = key, LabelKey = labelKey, Initial = Value(config, key), Required = required,
-                Hint = hintKey is null ? null : UiText.T(hintKey) };
+                Hint = hintKey is null ? null : UiText.T(hintKey), Number = number };
 
-        yield return Text("ip_prefix", "DcFabric_Ip4Prefix", "DcFabric_PrefixHint");
+        yield return Text("ip_prefix", "DcFabric_Ip4Prefix", "DcFabric_PrefixHint", required: protocol == "ospf"); // OSPF 는 IPv4 만 다룬다
         if (protocol == "ospf")
         {
             yield return Text("area", "DcFabric_Area", "DcFabric_AreaHint", true);
@@ -122,8 +137,8 @@ internal static partial class SdnFabrics
         }
 
         yield return Text("ip6_prefix", "DcFabric_Ip6Prefix", "DcFabric_PrefixHint");
-        yield return Text("hello_interval", "DcFabric_Hello", "DcFabric_HelloHint");
-        yield return Text("csnp_interval", "DcFabric_Csnp", "DcFabric_CsnpHint");
+        yield return Text("hello_interval", "DcFabric_Hello", "DcFabric_HelloHint", number: new NumberRange(1, 600));
+        yield return Text("csnp_interval", "DcFabric_Csnp", "DcFabric_CsnpHint", number: new NumberRange(1, 600));
     }
 
     internal static string? ValidateFabric(IReadOnlyDictionary<string, string> values)

@@ -74,10 +74,11 @@ public sealed class UsersApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ API 토큰
 
-    [PveApi("GET", "/access/users/{userid}/token")]
-    public Task<IReadOnlyList<Row>> ListTokensAsync(string userId, CancellationToken ct = default)
+    /// <summary>볼 수 있는 모든 토큰(userid·tokenid …) — 사용자마다 묻지 않고 한 번에 읽는다.</summary>
+    [PveApi("GET", "/access/users")]
+    public Task<IReadOnlyList<Row>> ListAllTokensAsync(CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"access/users/{Seg(userId)}/token", ct);
+        return Api.GetFlattenedTableAsync("access/users?full=1", "tokens", ct, "userid");
     }
 
     /// <summary>만든 토큰 — full-tokenid 와 비밀 값(value). 비밀은 이때 한 번만 받는다.</summary>
@@ -101,16 +102,17 @@ public sealed class UsersApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.PutActionAsync(TokenPath(userId, tokenId), body, ct).ConfigureAwait(false);
     }
 
-    /// <summary>같은 토큰 ID·권한을 둔 채 비밀만 새로 받는다(9.1+). 새 비밀이 없으면 빈 문자열.</summary>
+    /// <summary>같은 토큰 ID·권한을 둔 채 비밀만 새로 받는다(9.1+) — form 은 함께 바꿀 값. 새 비밀이 없으면 빈 문자열.</summary>
     [PveApi("PUT", "/access/users/{userid}/token/{tokenid}")]
     [PveParam("regenerate", TokenRegenerate)]
-    public async Task<string> RegenerateTokenAsync(string userId, string tokenId, CancellationToken ct = default)
+    public async Task<string> RegenerateTokenAsync(string userId, string tokenId, IReadOnlyDictionary<string, string> form,
+        CancellationToken ct = default)
     {
         if (!await SupportsAsync(TokenRegenerate, ct).ConfigureAwait(false))
             throw new ProxmoxApiException(Localization.Res.T("Api_VersionRequired", TokenRegenerate,
                 Api.ServerVersion));
         var result = await Api.SendForObjectAsync(HttpMethod.Put, TokenPath(userId, tokenId),
-            new Dictionary<string, string> { ["regenerate"] = "1" }, ct).ConfigureAwait(false);
+            new Dictionary<string, string>(form) { ["regenerate"] = "1" }, ct).ConfigureAwait(false);
         return result.TryGetValue("value", out var secret) ? secret : string.Empty;
     }
 

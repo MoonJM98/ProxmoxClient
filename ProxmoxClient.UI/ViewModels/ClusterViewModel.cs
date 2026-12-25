@@ -2,31 +2,48 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views;
 
 namespace ProxmoxClient.UI.ViewModels;
 
-public enum GuestFilter
+/// <summary>로그인 후 메인 화면 — 게스트·노드·스토리지·작업 탭. 보이는 동안 앱 설정의 간격으로 새로 고친다.</summary>
+public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisposable
 {
-    All,
-    Running,
-    Stopped
-}
-
-/// <summary>로그인 후 메인 화면 — 게스트·노드·스토리지·작업 탭. 보이는 동안 5초마다 새로 고친다.</summary>
-public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
-{
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
-    private const int MaxTasks = 50;
-    private readonly List<PveResource> _allGuests = [];
+    private const int TasksSection = 3;
     private readonly PeriodicRefresher _refresher;
+    private bool _isShown;
+    private bool _handedOff;
+    private DateTime _loadedAt;
+    private ByteDisplayUnit _shownUnit;
 
     public ClusterViewModel(ServerSession session)
     {
         Session = session;
+        _groups = new GuestGroups(session.Profile.Id);
+        SectionIndex = GuestListStore.Load(session.Profile.Id).Section;
         // 주기·화면 진입·당겨서 새로 고침이 모두 이 하나를 거친다 — 겹쳐 돌아 늦게 온 옛 응답이 새 값을 덮지 않게
-        _refresher = new PeriodicRefresher(RefreshInterval, LoadAsync);
+        _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, LoadAsync);
+        session.Tasks.Changed += OnTaskChanged;
+    }
+
+    /// <summary>배치가 바뀌어 태블릿의 홈이 보던 것을 이어받는다.</summary>
+    internal ClusterViewModel(HomeState state) : this(state.Session)
+    {
+        SearchText = state.Query;
+        Filter = state.Filter;
+        TaskFilter = state.TaskFilter;
+        Options = new GuestListOptions { Sort = GuestListStore.Load(Session.Profile.Id).Sort };
+        if (state.Overview is not { } overview) return;
+
+        // 태블릿 배치에서 끝난 작업의 진행 표시는 떼어 줄 화면이 없었다
+        foreach (var guest in overview.Guests.Where(g => g.RunningTask is { Upid.Length: > 0, IsRunning: false })) guest.RunningTask = null;
+        _shownUnit = ByteFormatter.DisplayUnit;
+        _serverTasks = state.Tasks;
+        Apply(overview, state.LoadedAtUtc);
+        ErrorMessage = state.Error;
     }
 
     public ServerSession Session { get; }
@@ -41,12 +58,10 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         var entries = new List<MenuEntry>();
         if (FeatureRegistry.Datacenter is not null)
             entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconServer", OpenDatacenterCommand));
-        entries.AddRange(FeatureRegistry.ClusterFeatures.OrderBy(f => f.Order)
+        entries.AddRange(FeatureRegistry.ClusterFeatures.Where(f => Views.Create.CreateModule.CanRun(Session, f)).OrderBy(f => f.Order)
             .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, RunClusterFeatureCommand, f)));
         return entries;
     }
-
-    public bool HasManagementEntries => ManagementEntries.Count > 0;
 
     [RelayCommand]
     private Task OpenDatacenter()
@@ -54,6 +69,13 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         return FeatureRegistry.Datacenter is { } create
             ? AppServices.Navigator.PushViewAsync(L.T("DcWindow_Title"), create(Session))
             : Task.CompletedTask;
+    }
+
+    /// <summary>내 암호·2단계 인증·API 토큰·권한.</summary>
+    [RelayCommand]
+    private Task OpenAccount()
+    {
+        return Views.Main.AccountButton.ShowSheetAsync(Session);
     }
 
     [RelayCommand]
@@ -74,98 +96,71 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         await RefreshAsync(false);
     }
 
+    /// <summary>위쪽 돋보기 — 게스트뿐 아니라 노드·저장소·메뉴까지 찾아 연다.</summary>
     [RelayCommand]
-    private Task OpenStorage(PveStorage storage)
+    private static Task Find()
     {
-        return FeatureRegistry.Storage is { } create
-            ? AppServices.Navigator.PushViewAsync($"{storage.Storage} ({storage.Node})", create(Session, storage))
-            : Task.CompletedTask;
+        return Views.Shared.QuickFind.ShowAsync();
+    }
+
+    bool IServerHome.CanRun(ClusterFeature feature)
+    {
+        return Views.Create.CreateModule.CanRun(Session, feature);
+    }
+
+    Task IServerHome.RunAsync(ClusterFeature feature)
+    {
+        return RunClusterFeature(feature);
     }
 
     public override string Title => Session.DisplayName;
 
-    public string Subtitle => L.T("Cluster_Subtitle", Session.UserDisplay, Session.Version);
-
-    public ObservableCollection<PveResource> Guests { get; } = [];
+    /// <summary>접속한 계정과 서버 버전 — 자동 새로 고침을 껐으면 대신 언제 읽은 값인지.</summary>
+    public string Subtitle => IsLoaded && !Session.Settings.AutoRefreshOnStart
+        ? L.T("Phone_ManualRefresh", Format.LocalTime(_loadedAt))
+        : L.T("Cluster_Subtitle", Session.UserDisplay, Session.Version);
 
     public ObservableCollection<PveNode> Nodes { get; } = [];
 
     public ObservableCollection<PveStorage> Storages { get; } = [];
 
-    public ObservableCollection<PveTask> Tasks { get; } = [];
+    /// <summary>보이는 탭(0 게스트 · 1 노드 · 2 스토리지 · 3 작업 · 4 관리).</summary>
+    [ObservableProperty] public partial int SectionIndex { get; set; }
 
-    [ObservableProperty] public partial string SearchText { get; set; } = string.Empty;
-
-    /// <summary>데스크톱 왼쪽 메뉴에서 고른 영역(0 게스트 · 1 노드 · 2 스토리지 · 3 작업).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGuestsSection), nameof(IsNodesSection), nameof(IsStorageSection),
-        nameof(IsTasksSection))]
-    public partial int SectionIndex { get; set; }
-
-    public bool IsGuestsSection => SectionIndex == 0;
-
-    public bool IsNodesSection => SectionIndex == 1;
-
-    public bool IsStorageSection => SectionIndex == 2;
-
-    public bool IsTasksSection => SectionIndex == 3;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FilterAll), nameof(FilterRunning), nameof(FilterStopped))]
-    public partial GuestFilter Filter { get; set; }
-
-    public bool FilterAll
+    partial void OnSectionIndexChanged(int value)
     {
-        get => Filter == GuestFilter.All;
-        set
-        {
-            if (value) Filter = GuestFilter.All;
-        }
+        GuestListStore.Remember(Session.Profile.Id, memory => memory with { Section = value });
     }
-
-    public bool FilterRunning
-    {
-        get => Filter == GuestFilter.Running;
-        set
-        {
-            if (value) Filter = GuestFilter.Running;
-        }
-    }
-
-    public bool FilterStopped
-    {
-        get => Filter == GuestFilter.Stopped;
-        set
-        {
-            if (value) Filter = GuestFilter.Stopped;
-        }
-    }
-
-    [ObservableProperty] public partial string GuestSummary { get; private set; } = string.Empty;
 
     [ObservableProperty] public partial string NodeSummary { get; private set; } = string.Empty;
-
-    [ObservableProperty] public partial bool IsGuestListEmpty { get; private set; }
 
     [ObservableProperty] public partial bool IsNodeListEmpty { get; private set; }
 
     [ObservableProperty] public partial bool IsStorageListEmpty { get; private set; }
 
-    [ObservableProperty] public partial bool IsTaskListEmpty { get; private set; }
-
-    /// <summary>작업 목록만 못 읽었을 때(권한 없음 등) — 작업 탭에 알린다. 나머지 탭은 그대로 보인다.</summary>
+    /// <summary>지금 볼 문제(꺼진 노드·꽉 찬 스토리지·실패한 작업) — 있을 때만 게스트 탭 맨 위에 보인다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTasksError))]
-    public partial string? TasksErrorMessage { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasProblems), nameof(ProblemText))]
+    public partial IReadOnlyList<ClusterProblem> Problems { get; private set; } = [];
 
-    public bool HasTasksError => TasksErrorMessage is not null;
+    public bool HasProblems => Problems.Count > 0;
+
+    public string ProblemText => Problems switch
+    {
+        [] => string.Empty,
+        [var only] => only.Text,
+        [var first, ..] => L.T("Phone_Problems", Problems.Count, first.Text)
+    };
 
     /// <summary>마지막 새로 고침 오류(주기 새로 고침은 대화상자 대신 배너로 알린다). 성공하면 비워진다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError), nameof(IsLoading))]
+    [NotifyPropertyChangedFor(nameof(HasError), nameof(ErrorBanner), nameof(IsLoading))]
     public partial string? ErrorMessage { get; private set; }
 
     public bool HasError => ErrorMessage is not null;
+
+    /// <summary>오류와, 화면에 남은 값이 언제 것인지.</summary>
+    public string ErrorBanner => IsLoaded ? $"{ErrorMessage}\n{L.T("Phone_LoadedAt", Format.LocalTime(_loadedAt))}" : ErrorMessage ?? string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoading))]
@@ -174,41 +169,64 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
     /// <summary>첫 읽기를 기다리는 중(실패하면 진행 표시 대신 오류 배너).</summary>
     public bool IsLoading => !IsLoaded && !HasError;
 
-    partial void OnSearchTextChanged(string value)
-    {
-        ApplyFilter();
-    }
-
-    partial void OnFilterChanged(GuestFilter value)
-    {
-        ApplyFilter();
-    }
-
     public override void OnAppearing()
     {
-        _refresher.Start();
-        _ = _refresher.RefreshNowAsync();
+        _isShown = true;
+        _ = StartAsync();
     }
 
     public override void OnDisappearing(bool removed)
     {
+        _isShown = false;
         _refresher.Stop();
         if (removed) Dispose();
     }
 
-    /// <summary>
-    ///     데스크톱·태블릿은 이 뷰모델을 세션 전달용으로만 쓰고 메인 창(MainViewModel)이 화면을 맡는다 —
-    ///     쓰지 않는 주기 새로 고침을 정리한다(세션은 넘겨받은 쪽이 정리).
-    /// </summary>
-    public void HandOff()
+    /// <summary>설정 화면에서 돌아올 때도 불린다 — 바꾼 간격과 용량 단위를 바로 쓴다.</summary>
+    private async Task StartAsync()
     {
-        _refresher.Dispose();
+        Session.Settings = await new AppSettingsStore().LoadAsync();
+        if (!_isShown) return; // 읽는 사이 다른 화면으로 넘어갔다
+
+        Options = Options with { Sort = GuestListStore.Load(Session.Profile.Id).Sort };
+        _refresher.Interval = Session.Settings.RefreshInterval;
+        if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
+        ByteFormatter.DisplayUnit = Session.Settings.ByteUnit;
+        if (_shownUnit != ByteFormatter.DisplayUnit)
+        {
+            // 값이 그대로면 줄이 다시 그려지지 않는다 — 비우고 새로 채운다
+            _shownUnit = ByteFormatter.DisplayUnit;
+            Guests.Clear();
+            GuestRows.Clear();
+            Nodes.Clear();
+            Storages.Clear();
+        }
+
+        await _refresher.RefreshNowAsync();
+    }
+
+    HomeState IServerHome.HandOff()
+    {
+        _handedOff = true;
+        Stop();
+        return new HomeState(Session)
+        {
+            Overview = IsLoaded ? new ClusterOverview([.. _allGuests], [.. Nodes], [.. Storages], []) : null,
+            Tasks = _serverTasks, LoadedAtUtc = _loadedAt, Error = ErrorMessage,
+            Query = QueryWithOptions(), Filter = Filter, TaskFilter = TaskFilter
+        };
     }
 
     public void Dispose()
     {
+        Stop();
+        if (!_handedOff) Session.Dispose();
+    }
+
+    private void Stop()
+    {
+        Session.Tasks.Changed -= OnTaskChanged;
         _refresher.Dispose();
-        Session.Dispose();
     }
 
     [RelayCommand]
@@ -235,30 +253,23 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         IsBusy = true;
         try
         {
-            var overviewTask = Session.TakePrefetchedOverview() ?? Session.Api.GetClusterOverviewAsync();
+            var overviewTask = Session.ReadOverviewAsync();
             var tasksTask = Session.Api.GetClusterTasksAsync();
             var overview = await overviewTask;
-            IReadOnlyList<PveTask> tasks;
             string? tasksError = null;
             try
             {
-                tasks = await tasksTask;
+                _serverTasks = await tasksTask;
             }
             catch (Exception ex)
             {
-                tasks = Tasks.ToList(); // 작업 목록 권한이 없어도 나머지는 보여 준다
-                tasksError = L.T("Cluster_TasksFailed", ErrorText.Describe(ex));
+                tasksError = L.T("Cluster_TasksFailed", ErrorText.Describe(ex)); // 작업 목록 권한이 없어도 나머지는 보여 준다
             }
 
             if (IsRemoved) return;
 
-            IsLoaded = true;
-            ApplyOverview(overview);
-            CollectionSync.Sync(Tasks,
-                tasks.OrderByDescending(t => t.StartTimeUtc).Take(MaxTasks).ToList(),
-                t => t.Upid, (current, incoming) => current.CopyFrom(incoming));
             TasksErrorMessage = tasksError;
-            IsTaskListEmpty = Tasks.Count == 0 && tasksError is null;
+            Apply(overview, DateTime.UtcNow);
             ErrorMessage = null;
         }
         catch (Exception ex)
@@ -271,23 +282,21 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private void Apply(ClusterOverview overview, DateTime loadedAt)
+    {
+        IsLoaded = true;
+        _loadedAt = loadedAt;
+        OnPropertyChanged(nameof(Subtitle));
+        ApplyOverview(overview);
+        ApplyTasks();
+        MarkRunning();
+        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, Session.Tasks.Merge(_serverTasks)).Problems;
+        if (!Problems.SequenceEqual(problems)) Problems = problems;
+    }
+
     private void ApplyOverview(ClusterOverview overview)
     {
-        var byId = _allGuests.ToDictionary(g => g.Id, StringComparer.Ordinal);
-        _allGuests.Clear();
-        foreach (var incoming in overview.Guests.OrderBy(g => g.VmId))
-            if (byId.TryGetValue(incoming.Id, out var current))
-            {
-                current.CopyFrom(incoming);
-                _allGuests.Add(current);
-            }
-            else
-            {
-                _allGuests.Add(incoming);
-            }
-
-        ApplyFilter();
-
+        ApplyGuests(overview.Guests);
         CollectionSync.Sync(Nodes, overview.Nodes.OrderBy(n => n.Node, StringComparer.OrdinalIgnoreCase).ToList(),
             n => n.Node, (current, incoming) => current.CopyFrom(incoming));
         CollectionSync.Sync(Storages,
@@ -297,35 +306,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
 
         IsNodeListEmpty = Nodes.Count == 0;
         IsStorageListEmpty = Storages.Count == 0;
-
-        var running = _allGuests.Count(g => g.IsRunning);
-        GuestSummary = L.T("Cluster_GuestSummary", running, _allGuests.Count);
         NodeSummary = L.T("Cluster_NodeSummary", Nodes.Count(n => n.IsOnline), Nodes.Count);
-    }
-
-    private void ApplyFilter()
-    {
-        var query = SearchText.Trim();
-        var filtered = _allGuests.Where(g => Filter switch
-            {
-                GuestFilter.Running => g.IsRunning,
-                GuestFilter.Stopped => !g.IsRunning,
-                _ => true
-            })
-            .Where(g => query.Length == 0 ||
-                        g.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                        g.VmId.ToString().Contains(query, StringComparison.Ordinal) ||
-                        g.Node.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                        g.Tags.Any(t => t.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
-            .ToList();
-        CollectionSync.Arrange(Guests, filtered);
-        IsGuestListEmpty = IsLoaded && filtered.Count == 0;
-    }
-
-    [RelayCommand]
-    private Task OpenGuest(PveResource guest)
-    {
-        return AppServices.Navigator.PushAsync(new GuestDetailViewModel(Session, guest));
     }
 
     [RelayCommand]
@@ -336,17 +317,48 @@ public sealed partial class ClusterViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private Task OpenTask(PveTask task)
+    private Task OpenStorage(PveStorage storage)
     {
-        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task));
+        return FeatureRegistry.Storage is { } create
+            ? AppServices.Navigator.PushViewAsync($"{storage.Storage} ({storage.Node})", create(Session, storage))
+            : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task ShowProblems()
+    {
+        if (Problems is [var only]) return OpenProblem(only);
+
+        return AppServices.Dialogs.ShowSheetAsync(PhoneSheet.List(L.T("Phone_ProblemsTitle", Problems.Count),
+            Problems.Select(p => new MenuEntry(p.Text, p.Level == StatusLevel.Error ? "IconCircleX" : "IconAlertTriangle",
+                OpenProblemCommand, p, p.Level == StatusLevel.Error))));
+    }
+
+    [RelayCommand]
+    private Task OpenProblem(ClusterProblem problem)
+    {
+        AppServices.Dialogs.CloseSheet();
+        switch (problem.Target)
+        {
+            case PveResource guest:
+                return AppServices.Navigator.PushAsync(new GuestDetailViewModel(Session, guest));
+            case PveNode node:
+                return OpenNode(node);
+            case PveStorage storage:
+                return OpenStorage(storage);
+            default:
+                TaskFilter = TaskFilter.Failed;
+                SectionIndex = TasksSection;
+                return Task.CompletedTask;
+        }
     }
 
     [RelayCommand]
     private async Task Logout()
     {
-        if (!await AppServices.Dialogs.ConfirmAsync(L.T("Cluster_LogoutTitle"),
-                L.T("Cluster_LogoutText", Session.DisplayName), L.T("Cluster_Logout")))
-            return;
+        var text = L.T("Cluster_LogoutText", Session.DisplayName);
+        if (Session.Tasks.RunningCount is var running and > 0) text += "\n\n" + L.T("Phone_LogoutTasks", running);
+        if (!await AppServices.Dialogs.ConfirmAsync(L.T("Cluster_LogoutTitle"), text, L.T("Cluster_Logout"))) return;
 
         await AppServices.Navigator.PopToRootAsync();
     }

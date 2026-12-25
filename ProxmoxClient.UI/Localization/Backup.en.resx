@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Bk_Prune" xml:space="preserve">
+    <value>Remove old backups when done</value>
+  </data>
+  <data name="Bk_PruneHint" xml:space="preserve">
+    <value>Deletes this guest's backups that exceed the storage's retention rules ({0}). Protected backups stay.</value>
+  </data>
+  <data name="Bk_BackupLimit" xml:space="preserve">
+    <value>The retention limit ({0}) is reached. Turn on the clean-up or delete old backups.</value>
+  </data>
+  <data name="Bk_PruneConfirm" xml:space="preserve">
+    <value>Retention rules: {0}
+Old backups that exceed them are deleted. Protected backups stay.</value>
+  </data>
+  <data name="Bk_DeleteNote" xml:space="preserve">
+    <value>Disks in the configuration are always deleted.</value>
+  </data>
+  <data name="Bk_PurgeHint" xml:space="preserve">
+    <value>Off: this ID stays in backup jobs. A guest used by HA or replication can only be deleted with this on.</value>
+  </data>
+  <data name="Bk_UnreferencedHint" xml:space="preserve">
+    <value>Finds and deletes disks left on any storage under this ID. They may belong to an earlier guest.</value>
+  </data>
+  <data name="Bk_LeftoverDisks" xml:space="preserve">
+    <value>Disks that are not in the configuration ({0}) are deleted too. Check that they do not belong to an earlier guest.</value>
+  </data>
+  <data name="Bk_LeftoverUnread" xml:space="preserve">
+    <value>Could not list: {0}. Disks left there may be deleted too.</value>
+  </data>
+  <data name="Bk_ProtectOn" xml:space="preserve">
+    <value>Turn protection on</value>
+  </data>
+  <data name="Bk_ProtectOff" xml:space="preserve">
+    <value>Turn protection off</value>
+  </data>
+  <data name="Bk_ProtectOnConfirm" xml:space="preserve">
+    <value>Protect backup {0}? It can't be deleted or pruned until protection is turned off.</value>
+  </data>
+  <data name="Bk_ProtectOffConfirm" xml:space="preserve">
+    <value>Turn off protection for backup {0}? It can then be deleted or pruned.</value>
+  </data>
+  <data name="Bk_ProtectOnDone" xml:space="preserve">
+    <value>Backup protected.</value>
+  </data>
+  <data name="Bk_ProtectOffDone" xml:space="preserve">
+    <value>Protection turned off.</value>
+  </data>
+  <data name="Bk_DeleteBlocked" xml:space="preserve">
+    <value>This backup is protected. Turn protection off to delete it.</value>
+  </data>
+  <data name="Bk_OriginalStorages" xml:space="preserve">
+    <value>Original storage: {0}</value>
+  </data>
+  <data name="Bk_OriginalStorageGone" xml:space="preserve">
+    <value>The original storage ({0}) can't be used on this node. Pick a storage for the disks.</value>
+  </data>
+  <data name="Bk_OriginalStorageUnknown" xml:space="preserve">
+    <value>The original storage is unknown. Pick a storage for the disks.</value>
+  </data>
+  <data name="Bk_RestoreCtStorageHint" xml:space="preserve">
+    <value>The root disk and all mount point volumes are created on this storage.</value>
+  </data>
+  <data name="Bk_GuestProtected" xml:space="preserve">
+    <value>{0} {1} is protected, so it cannot be deleted or overwritten. Turn off Protection in the guest's Options, then try again.</value>
+  </data>
+  <data name="Bk_RestoreNeedsAllocate" xml:space="preserve">
+    <value>The guest of this backup ({0}) is not on this node, so it has to be created. Permission needed: VM.Allocate</value>
+  </data>
+  <data name="Bk_RestoreOverOnly" xml:space="preserve">
+    <value>You can only overwrite the original guest. Restoring to another ID needs the VM.Allocate permission.</value>
+  </data>
+  <data name="Bk_LeftStopped" xml:space="preserve">
+    <value>{0} {1} is left stopped.</value>
+  </data>
+  <data name="Bk_OverwriteMounts" xml:space="preserve">
+    <value>Data on these mount points is erased too:</value>
+  </data>
+  <data name="Bk_ImportWarnings" xml:space="preserve">
+    <value>Things to check</value>
+  </data>
+  <data name="Bk_ImportWarn_cdrom-image-ignored" xml:space="preserve">
+    <value>The CD image is not imported. If you need it, insert it on the hardware page afterwards.</value>
+  </data>
+  <data name="Bk_ImportWarn_efi-state-lost" xml:space="preserve">
+    <value>EFI boot entries are not carried over. If the guest does not boot, recreate its boot entry in the UEFI setup.</value>
+  </data>
+  <data name="Bk_ImportWarn_guest-is-running" xml:space="preserve">
+    <value>The source guest is running. Shut it down first so its data is consistent.</value>
+  </data>
+  <data name="Bk_ImportWarn_nvme-unsupported" xml:space="preserve">
+    <value>NVMe disks aren't supported, so this one is attached as a SCSI disk.</value>
+  </data>
+  <data name="Bk_ImportWarn_ova-needs-extracting" xml:space="preserve">
+    <value>Unpacking the OVA needs extra free space the size of its disks.</value>
+  </data>
+  <data name="Bk_ImportWarn_ovmf-with-lsi-unsupported" xml:space="preserve">
+    <value>UEFI has no LSI driver, so the SCSI controller is changed to {0}.</value>
+  </data>
+  <data name="Bk_ImportWarn_serial-port-socket-only" xml:space="preserve">
+    <value>The serial port is connected as a socket only.</value>
+  </data>
+  <data name="Bk_ImportWorkingStorage" xml:space="preserve">
+    <value>Storage for unpacking the OVA</value>
+  </data>
+  <data name="Bk_ImportWorkingStorageHint" xml:space="preserve">
+    <value>Only file-based storages that hold disk images (directory, NFS, SMB and so on). The unpacked files are removed afterwards.</value>
+  </data>
+  <data name="Bk_ImportNoWorkingStorage" xml:space="preserve">
+    <value>There is nowhere to unpack the OVA. Node {0} needs a file-based storage (directory, NFS, SMB and so on) whose content includes disk images.</value>
+  </data>
+  <data name="Bk_MigrateMode" xml:space="preserve">
+    <value>How it moves</value>
+  </data>
+  <data name="Bk_MigrateOnline" xml:space="preserve">
+    <value>It keeps running while it moves.</value>
+  </data>
+  <data name="Bk_MigrateRestart" xml:space="preserve">
+    <value>It is shut down, moved and started again. The container is unavailable in the meantime.</value>
+  </data>
+  <data name="Bk_MigrateOffline" xml:space="preserve">
+    <value>It stays off while it moves.</value>
+  </data>
+  <data name="Bk_MigrateTogether" xml:space="preserve">
+    <value>Moves along because of an HA rule: {0}</value>
+  </data>
+  <data name="Bk_UnusedDisk" xml:space="preserve">
+    <value>unused</value>
+  </data>
+  <data name="Bk_MigrateBlocked" xml:space="preserve">
+    <value>It can't be migrated right now.
+{0}</value>
+  </data>
+  <data name="Bk_NoOtherNode" xml:space="preserve">
+    <value>No other node is online.</value>
+  </data>
+  <data name="Bk_MigrateLocalCd" xml:space="preserve">
+    <value>Remove the local CD/DVD first: {0}
+Set the CD/DVD drive to 'Do not use any media' on the hardware page.</value>
+  </data>
+  <data name="Bk_MigrateLocalResources" xml:space="preserve">
+    <value>It uses local resources, so it can't move while running: {0}</value>
+  </data>
+  <data name="Bk_MigrateRootOnly" xml:space="preserve">
+    <value>Only root@pam can migrate a VM that uses local resources: {0}</value>
+  </data>
+  <data name="Bk_MigrateOfflineResources" xml:space="preserve">
+    <value>It uses mapped devices that can't move while it is running. Shut it down first: {0}</value>
+  </data>
+  <data name="Bk_NoStorage" xml:space="preserve">
+    <value>missing storage: {0}</value>
+  </data>
+  <data name="Bk_NoMapping" xml:space="preserve">
+    <value>missing mapped device: {0}</value>
+  </data>
+  <data name="Bk_HaApart" xml:space="preserve">
+    <value>HA rule: must stay apart from {0}</value>
+  </data>
+  <data name="Bk_HaNode" xml:space="preserve">
+    <value>HA rule: {0} is not allowed on this node</value>
+  </data>
+  <data name="Bk_HaOther" xml:space="preserve">
+    <value>HA rule: {0}</value>
+  </data>
+  <data name="Bk_OldNode" xml:space="preserve">
+    <value>version too old: PVE {0} ({1} or newer needed)</value>
+  </data>
+  <data name="Bk_MoveOnline" xml:space="preserve">
+    <value>If you migrate it while it is running, its disks can go to another storage.</value>
+  </data>
+  <data name="Bk_SameStorage" xml:space="preserve">
+    <value>Same as now: {0}</value>
+  </data>
+  <data name="Bk_TargetStorageMissing" xml:space="preserve">
+    <value>Node {0} doesn't have {1}, so pick another storage.</value>
+  </data>
+  <data name="Bk_KeepConnections" xml:space="preserve">
+    <value>Keep open connections</value>
+  </data>
+  <data name="Bk_KeepConnectionsHint" xml:space="preserve">
+    <value>Moves the connections the firewall keeps track of. If you turn this off, open connections may drop.</value>
+  </data>
+  <data name="Bk_ConnectionsLost" xml:space="preserve">
+    <value>This node can't take over the connection state, so open connections may drop.</value>
+  </data>
+  <data name="Bk_MigrateForce" xml:space="preserve">
+    <value>Force migration</value>
+  </data>
+  <data name="Bk_MigrateForceHint" xml:space="preserve">
+    <value>Local resources don't move along: {0}
+The VM won't start if the target node doesn't have them.</value>
+  </data>
+  <data name="Bk_MigrateForceNeeded" xml:space="preserve">
+    <value>Turn on 'Force migration' to move a VM that uses local resources.</value>
+  </data>
+  <data name="Bk_SkipConfigCheck" xml:space="preserve">
+    <value>Skip the config check</value>
+  </data>
+  <data name="Bk_SkipConfigCheckHint" xml:space="preserve">
+    <value>Migrates even if the target node can't read this guest's configuration. Settings it doesn't know may be dropped or ignored.</value>
+  </data>
+  <data name="Bk_HaMigrating" xml:space="preserve">
+    <value>HA was asked to migrate it. It moves shortly.</value>
+  </data>
+  <data name="Bk_Protected" xml:space="preserve">
+    <value>Protected</value>
+  </data>
+  <data name="Bk_Verification" xml:space="preserve">
+    <value>Verification</value>
+  </data>
+  <data name="Bk_Verify_ok" xml:space="preserve">
+    <value>Verified</value>
+  </data>
+  <data name="Bk_Verify_failed" xml:space="preserve">
+    <value>Verify failed</value>
+  </data>
+  <data name="Bk_Verify_none" xml:space="preserve">
+    <value>Not verified</value>
+  </data>
+  <data name="Bk_VerifiedAt" xml:space="preserve">
+    <value>{0} (last checked {1})</value>
+  </data>
+  <data name="Bk_Encryption" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="Bk_Encrypted" xml:space="preserve">
+    <value>Encrypted</value>
+  </data>
+  <data name="Bk_EncryptedWith" xml:space="preserve">
+    <value>Encrypted (key {0})</value>
+  </data>
+  <data name="Bk_GuestNotListed" xml:space="preserve">
+    <value>not in the guest list</value>
+  </data>
+  <data name="Bk_VerifyFailedTitle" xml:space="preserve">
+    <value>This backup failed verification</value>
+  </data>
+  <data name="Bk_VerifyFailedText" xml:space="preserve">
+    <value>The backup server found damage while verifying this backup. The restore may stop, or the guest may have corrupted data.</value>
+  </data>
+  <data name="Bk_KeepInBackground" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="Bk_CloneFrom" xml:space="preserve">
+    <value>Clone from</value>
+  </data>
+  <data name="Bk_CloneNow" xml:space="preserve">
+    <value>Current state</value>
+  </data>
+  <data name="Bk_CloneRunningCt" xml:space="preserve">
+    <value>A running container can only be cloned from a snapshot. Shut it down first to clone its current state.</value>
+  </data>
+  <data name="Bk_CloneLocalDisks" xml:space="preserve">
+    <value>To clone to another node, the disks must be on shared storage.</value>
+  </data>
+  <data name="Bk_CloneFromHere" xml:space="preserve">
+    <value>Clone from here</value>
+  </data>
+  <data name="Bk_AddToHa" xml:space="preserve">
+    <value>Add to HA</value>
+  </data>
+  <data name="Bk_OtherGuest" xml:space="preserve">
+    <value>This is a backup of another guest</value>
+  </data>
+  <data name="Bk_OtherGuestText" xml:space="preserve">
+    <value>The unique IDs differ. The guest keeps its current unique ID after the restore.</value>
+  </data>
+  <data name="Bk_AllowOtherGuest" xml:space="preserve">
+    <value>Overwrite even with a backup of another guest</value>
+  </data>
+  <data name="Bk_AllowOtherGuestNeeded" xml:space="preserve">
+    <value>Turn on that option to overwrite with a backup of another guest.</value>
+  </data>
+  <data name="Bk_RestoreChanges" xml:space="preserve">
+    <value>Settings to change</value>
+  </data>
+  <data name="Bk_RestoreChangesHint" xml:space="preserve">
+    <value>Empty fields keep the value from the backup.</value>
+  </data>
+  <data name="Bk_NotifyNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Bk_MailtoHint" xml:space="preserve">
+    <value>Empty = the address in the node's backup defaults. If there is none, no email is sent.</value>
+  </data>
+  <data name="Bk_PbsDetectionHint" xml:space="preserve">
+    <value>data stores file metadata and contents separately; metadata also skips reading unchanged files.</value>
+  </data>
+</root>

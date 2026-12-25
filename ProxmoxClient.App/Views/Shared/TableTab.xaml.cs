@@ -151,6 +151,7 @@ public partial class TableTab : UserControl
             Content = action.IconOnly ? null : label, ToolTip = label, Margin = new Thickness(0, 0, 8, 4),
             Padding = action.IconOnly ? new Thickness(8, 6, 8, 6) : new Thickness(12, 6, 12, 6)
         };
+        ToolTipService.SetShowOnDisabled(button, true); // 꺼진 까닭
         if (TryFindResource(action.IconKey) is Geometry icon) IconAssist.SetIcon(button, icon);
         button.Click += async (_, _) => await RunActionAsync(action);
         ActionPanel.Children.Add(button);
@@ -213,9 +214,21 @@ public partial class TableTab : UserControl
 
     private void UpdateActionState()
     {
-        var hasSelection = TableGrid.SelectedItem is TableRow;
         foreach (var (button, action) in _actions)
-            button.IsEnabled = !_busy && (action is not { NeedsSelection: true } || hasSelection);
+        {
+            button.IsEnabled = !_busy && (action is null || CanRun(action));
+            if (action is not null)
+                button.ToolTip = action.Lacks?.Invoke((TableGrid.SelectedItem as TableRow)?.Source) is { } lacking ? Loc.T("Rs_NeedsPrivilege", lacking) : Loc.T(action.LabelKey);
+        }
+    }
+
+    /// <summary>고른 행에 할 수 있는 작업인지.</summary>
+    private bool CanRun(TableAction action)
+    {
+        var row = TableGrid.SelectedItem as TableRow;
+        if (action.Enabled?.Invoke() == false || action.Lacks?.Invoke(row?.Source) is not null) return false;
+
+        return !action.NeedsSelection || (row is not null && action.AppliesTo?.Invoke(row.Source) != false);
     }
 
     /// <summary>목록을 다시 읽는다 — 실패하면 상태줄에 오류를 두고 false.</summary>
@@ -243,6 +256,7 @@ public partial class TableTab : UserControl
         finally
         {
             SetBusy(false);
+            await ShowBannerAsync();
         }
     }
 

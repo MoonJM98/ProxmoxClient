@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ProxmoxClient.Core.Api.Versioning;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
@@ -22,16 +23,40 @@ public sealed class MappingsApi(ProxmoxApiClient api) : PveDomainApi(api)
         return new ApiFeature(() => IsSupported(nameof(ListAsync)) && Kinds.Contains(kind));
     }
 
-    /// <param name="checkNode">주면 그 노드에서 매핑이 맞는지 검사한 결과(checks)도 함께 받는다.</param>
     [PveApi("GET", "/cluster/mapping/pci", Since = "8.0")]
     [PveApi("GET", "/cluster/mapping/usb", Since = "8.0")]
     [PveApi("GET", "/cluster/mapping/dir", Since = Dir)]
-    public async Task<IReadOnlyList<Row>> ListAsync(string kind, string? checkNode = null,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<Row>> ListAsync(string kind, CancellationToken ct = default)
     {
         await RequireKindAsync(kind, ct).ConfigureAwait(false);
-        var query = checkNode is null ? string.Empty : $"?check-node={Uri.EscapeDataString(checkNode)}";
-        return await Api.GetTableAsync($"cluster/mapping/{Seg(kind)}{query}", ct).ConfigureAwait(false);
+        return await Api.GetTableAsync($"cluster/mapping/{Seg(kind)}", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>그 노드의 실제 장치와 맞지 않는 매핑 — 이름마다 서버가 말한 까닭.</summary>
+    [PveApi("GET", "/cluster/mapping/pci", Since = "8.0")]
+    [PveApi("GET", "/cluster/mapping/usb", Since = "8.0")]
+    [PveApi("GET", "/cluster/mapping/dir", Since = Dir)]
+    public async Task<Row> ProblemsAsync(string kind, string node, CancellationToken ct = default)
+    {
+        await RequireKindAsync(kind, ct).ConfigureAwait(false);
+        var list = await Api.GetJsonAsync($"cluster/mapping/{Seg(kind)}?check-node={Uri.EscapeDataString(node)}", ct).ConfigureAwait(false);
+        return Problems(list);
+    }
+
+    /// <summary>검사 결과는 checks 에, USB 만 errors 에 온다. 경고(그 노드의 설정이 없음)는 목록의 map 으로 알 수 있어 뺀다.</summary>
+    internal static Row Problems(JsonElement list)
+    {
+        var problems = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var mapping in list.EnumerateArray())
+        {
+            if (!mapping.TryGetProperty("checks", out var checks) && !mapping.TryGetProperty("errors", out checks)) continue;
+
+            var errors = checks.EnumerateArray().Where(check => check.GetProperty("severity").GetString() == "error")
+                .Select(check => check.GetProperty("message").GetString()!.Replace("Invalid configuration: ", string.Empty).Trim()).ToList();
+            if (errors.Count > 0) problems[mapping.GetProperty("id").GetString()!] = string.Join(", ", errors);
+        }
+
+        return problems;
     }
 
     [PveApi("GET", "/cluster/mapping/pci/{id}", Since = "8.0")]
@@ -57,16 +82,19 @@ public sealed class MappingsApi(ProxmoxApiClient api) : PveDomainApi(api)
     }
 
     /// <summary>map 을 통째로 바꾼다. 비운 설명은 delete.</summary>
+    /// <param name="digest">읽은 뒤 다른 곳에서 바뀌었으면 서버가 거절한다.</param>
     [PveApi("PUT", "/cluster/mapping/pci/{id}", Since = "8.0")]
     [PveApi("PUT", "/cluster/mapping/usb/{id}", Since = "8.0")]
     [PveApi("PUT", "/cluster/mapping/dir/{id}", Since = Dir)]
     [PveParam("live-migration-capable", LiveMigration)]
     public async Task<string> UpdateAsync(string kind, string id, IReadOnlyDictionary<string, string> values,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireKindAsync(kind, ct).ConfigureAwait(false);
-        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/mapping/{Seg(kind)}/{Seg(id)}",
-            ToPairs(values, true, Api.Supports(PveApiVersion.Parse(LiveMigration))), ct).ConfigureAwait(false);
+        var pairs = ToPairs(values, true, Api.Supports(PveApiVersion.Parse(LiveMigration)));
+        if (digest is not null) pairs.Add(new("digest", digest));
+        return await Api.SendPairsAsync(HttpMethod.Put, $"cluster/mapping/{Seg(kind)}/{Seg(id)}", pairs, ct)
+            .ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/mapping/pci/{id}", Since = "8.0")]

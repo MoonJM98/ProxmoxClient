@@ -177,6 +177,47 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ------------------------------------------------------------------ 기능별 화면 검사 — 기기 배치마다 따로
+  screens:
+    name: 화면 검사 (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [desktop, tablet, mobile]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-linux-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'nuget.config') }}
+          restore-keys: nuget-linux-
+
+      - name: 빌드(tools/UiSnapshot)
+        run: dotnet build tools/UiSnapshot -c Release
+
+      # 진짜 셸로 하는 검사(파일 올리기)에서 가짜 노드가 CT 200 의 파일을 두는 곳
+      - name: CT 루트 자리 만들기
+        run: sudo install -d -o "$USER" /var/lib/lxc
+
+      - name: 화면 검사(tools/UiSnapshot/Checks)
+        run: CONFIG=Release tools/UiSnapshot/run-checks.sh ${{ matrix.mode }}
+
+      - name: 검사 결과 올리기(실패 시)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ matrix.mode }}-${{ github.run_id }}
+          path: shots/
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ------------------------------------------------------------------ Windows: WPF 앱
   windows:
     name: Windows (WPF)
@@ -262,6 +303,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+
+      # 러너에는 .NET 11 SDK 도 있다. 그대로 두면 그것이 뽑혀 아래 10.0 묶음과 부딪힌다
+      - name: .NET 10 SDK 고르기
+        run: |
+          echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
 
       # .NET for iOS 는 정해진 Xcode 판을 요구한다. 최신 iOS 워크로드(27.x)는 러너에 아직 없는 Xcode 27 을 요구하므로
       # 러너 기본 Xcode(26.6)에 맞는 워크로드 묶음(10.0.401 = iOS 26.5 SDK, Xcode 26.6 요구)으로 고정한다

@@ -1,0 +1,154 @@
+<!-- 노드 탭 — 왼쪽: 노드 목록(CPU · 메모리 · 디스크) | 오른쪽: 고른 노드의 상태와 그래프, 그 노드의 게스트 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:m="using:ProxmoxClient.Core.Models"
+             xmlns:n="using:ProxmoxClient.UI.Views.Node"
+             x:Class="ProxmoxClient.UI.Views.Main.NodePanel"
+             x:DataType="vm:MainViewModel" ClipToBounds="False">
+    <Grid x:Name="Layout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="290" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Classes="FormPanel" Padding="10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{l:Tr MainWindow_NodeList}" Classes="SectionHeader" Margin="0,0,0,6" />
+                <Panel>
+                    <ListBox x:Name="NodeList" ItemsSource="{Binding Nodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:PveNode">
+                                <StackPanel Margin="0,5" Spacing="4">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Classes="dim" FontSize="{DynamicResource Font12}" VerticalAlignment="Center"
+                                                   Text="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}" />
+                                        <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static vm:MainConv.StatusBrush}}" />
+                                        <TextBlock Text="{Binding Node}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="1" Margin="15,0,0,0"
+                                          IsVisible="{Binding IsOnline}">
+                                        <TextBlock Classes="dim" Width="{DynamicResource Size52}" FontSize="{DynamicResource Font12}" Text="CPU" />
+                                        <vm:UsageMeter Grid.Column="1" TextWidth="{DynamicResource Size36}">
+                                            <vm:UsageMeter.Bar>
+                                                <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
+                                                    <Binding Path="IsOnline" />
+                                                    <Binding Path="CpuUsagePercent" />
+                                                </MultiBinding>
+                                            </vm:UsageMeter.Bar>
+                                        </vm:UsageMeter>
+                                        <TextBlock Grid.Row="1" Classes="dim" Width="{DynamicResource Size52}" FontSize="{DynamicResource Font12}" Text="{l:Tr MainWindow_19}" />
+                                        <vm:UsageMeter Grid.Row="1" Grid.Column="1" TextWidth="{DynamicResource Size36}">
+                                            <vm:UsageMeter.Bar>
+                                                <MultiBinding Converter="{x:Static vm:MainConv.PercentBar}">
+                                                    <Binding Path="IsOnline" />
+                                                    <Binding Path="MemBytes" />
+                                                    <Binding Path="MaxMemBytes" />
+                                                </MultiBinding>
+                                            </vm:UsageMeter.Bar>
+                                        </vm:UsageMeter>
+                                        <TextBlock Grid.Row="2" Classes="dim" Width="{DynamicResource Size52}" FontSize="{DynamicResource Font12}" Text="{l:Tr MainWindow_20}" />
+                                        <vm:UsageMeter Grid.Row="2" Grid.Column="1" TextWidth="{DynamicResource Size36}">
+                                            <vm:UsageMeter.Bar>
+                                                <MultiBinding Converter="{x:Static vm:MainConv.PercentBar}">
+                                                    <Binding Path="IsOnline" />
+                                                    <Binding Path="DiskBytes" />
+                                                    <Binding Path="MaxDiskBytes" />
+                                                </MultiBinding>
+                                            </vm:UsageMeter.Bar>
+                                        </vm:UsageMeter>
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ProgressBar IsIndeterminate="True" Width="120" IsVisible="{Binding IsLoading}" />
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="1" Classes="PaneSplitterV" DragCompleted="OnSplitterDragCompleted" />
+
+        <!-- 스크롤 막대는 화면 가장자리의 여백에 — 단추와 그래프의 눈금을 가리지 않게 -->
+        <ScrollViewer Grid.Column="2" Margin="0,0,-14,0">
+            <StackPanel Margin="0,0,14,0">
+                <Grid ColumnDefinitions="Auto,*" Margin="2,0,0,8">
+                    <TextBlock Text="{l:Tr MainWindow_NodeDetail}" Classes="SectionHeader" VerticalAlignment="Center" Margin="0" />
+                    <WrapPanel Grid.Column="1" ItemsAlignment="End" ItemSpacing="6" LineSpacing="6">
+                        <n:NodeActionBar Actions="{Binding SelectedNodeActions}" />
+                        <Button c:IconAssist.Icon="{StaticResource IconSettings}"
+                                Content="{l:Tr MainWindow_NodeManage}" ToolTip.Tip="{l:Tr Main2_NodeManageHint}"
+                                Command="{Binding OpenSelectedNodeCommand}" IsEnabled="{Binding HasNodeManagement}" />
+                    </WrapPanel>
+                </Grid>
+                <n:NodeStatusView Status="{Binding NodeStatus}" Margin="0,0,0,14" IsVisible="{Binding SelectedNode.IsOnline, FallbackValue=False}" />
+                <TextBlock Classes="subtle" Text="{l:Tr Nh_NodeOffline}" Margin="2,8" TextWrapping="Wrap"
+                           IsVisible="{Binding !SelectedNode.IsOnline, FallbackValue=False}" />
+
+                <!-- 꺼진 노드의 그래프는 읽을 수 없다 -->
+                <DockPanel Margin="2,0,0,6" IsVisible="{Binding SelectedNode.IsOnline, FallbackValue=False}">
+                    <c:TabList DockPanel.Dock="Right" Classes="timeframes" ItemsSource="{Binding Timeframes}"
+                             DisplayMemberBinding="{Binding Label}" SelectedItem="{Binding NodeTimeframeOption, Mode=TwoWay}" />
+                    <TextBlock Text="{l:Tr Main2_NodeGraph}" Classes="SectionHeader" VerticalAlignment="Center" Margin="0" />
+                </DockPanel>
+                <c:UsageGraphs History="{Binding NodeUsage}" />
+
+                <!-- 이 노드의 게스트 — 누르면 게스트 탭의 그 게스트로 -->
+                <Border Classes="card" Padding="0" Margin="0,14,0,0" IsVisible="{Binding !!NodeGuests.Count}">
+                    <StackPanel Margin="0,12,0,6" Spacing="4">
+                        <DockPanel Margin="14,0,6,2">
+                            <Button DockPanel.Dock="Right" Classes="link" Content="{l:Tr Nh_ShowInGuests}" Command="{Binding ShowNodeGuestsCommand}" />
+                            <TextBlock Classes="FormSection" Margin="0" VerticalAlignment="Center" Text="{Binding NodeGuestCount}" />
+                        </DockPanel>
+                        <ItemsControl x:Name="NodeGuestList" ItemsSource="{Binding NodeGuests}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:PveResource">
+                                    <Button Classes="row" Padding="14,6" CommandParameter="{Binding}"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).ShowGuestCommand}">
+                                        <Grid ColumnDefinitions="Auto,Auto,3*,2*,2*" ColumnSpacing="8">
+                                            <Ellipse Classes="dot" Margin="0" Fill="{Binding Status, Converter={x:Static vm:MainConv.StatusBrush}}" />
+                                            <TextBlock Grid.Column="1" Classes="dim" Width="{DynamicResource Size46}" VerticalAlignment="Center" Text="{Binding VmId}" />
+                                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <DockPanel Grid.Column="3" IsVisible="{Binding IsRunning}">
+                                                <TextBlock Classes="dim" FontSize="{DynamicResource Font12}" Text="CPU" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                <vm:UsageMeter TextWidth="{DynamicResource Size42}">
+                                                    <vm:UsageMeter.Bar>
+                                                        <MultiBinding Converter="{x:Static vm:MainConv.CpuBar}">
+                                                            <Binding Path="IsRunning" />
+                                                            <Binding Path="CpuUsagePercent" />
+                                                        </MultiBinding>
+                                                    </vm:UsageMeter.Bar>
+                                                </vm:UsageMeter>
+                                            </DockPanel>
+                                            <DockPanel Grid.Column="4" IsVisible="{Binding IsRunning}">
+                                                <TextBlock Classes="dim" FontSize="{DynamicResource Font12}" Text="{l:Tr MainWindow_19}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                <vm:UsageMeter TextWidth="{DynamicResource Size36}">
+                                                    <vm:UsageMeter.Bar>
+                                                        <MultiBinding Converter="{x:Static vm:MainConv.PercentBar}">
+                                                            <Binding Path="IsRunning" />
+                                                            <Binding Path="MemBytes" />
+                                                            <Binding Path="MaxMemBytes" />
+                                                        </MultiBinding>
+                                                    </vm:UsageMeter.Bar>
+                                                </vm:UsageMeter>
+                                            </DockPanel>
+                                            <Panel Grid.Column="3" Grid.ColumnSpan="2" VerticalAlignment="Center" IsVisible="{Binding !IsRunning}">
+                                                <TextBlock Classes="dim" Text="{l:Tr MainWindow_43}" IsVisible="{Binding IsTemplate}" />
+                                                <TextBlock Classes="dim" Text="{Binding Status, Converter={x:Static vm:MainConv.StatusName}}"
+                                                           IsVisible="{Binding !IsTemplate}" />
+                                            </Panel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

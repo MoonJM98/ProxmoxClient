@@ -1,9 +1,10 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+using System.ComponentModel;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Terminal;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Files;
 
 namespace ProxmoxClient.UI.ViewModels;
 
@@ -13,60 +14,79 @@ public delegate void TerminalOutput(ReadOnlySpan<char> text);
 /// <summary>
 ///     터미널 콘솔(WPF TerminalWindow 와 같은 역할) — 노드 셸·CT 콘솔·VM 시리얼을 termproxy 로 연다.
 ///     세션은 1회용이라 다시 연결하면 새로 만든다. 늦게 도착한 이전 세션 이벤트는 버린다.
+///     끊기면 저절로 다시 연결하지 않고 [다시 연결]을 보인다 — 새 셸이 열려 하던 작업이 이어지는 것처럼 보이면 안 된다.
 /// </summary>
-public sealed partial class TerminalViewModel : ViewModelBase
+public sealed class TerminalViewModel : ConsoleViewModelBase
 {
     private const int MinColumns = 10;
     private const int MinRows = 2;
 
     private readonly string _title;
     private ProxmoxTerminalSession? _session;
+    private readonly ConsoleTarget _target;
     private bool _started;
+    private bool _opened;
     private int _columns = 80;
     private int _rows = 24;
 
-    public TerminalViewModel(ProxmoxApiClient api, ConsoleTarget target, string title, PveResource? guest = null)
+    /// <param name="session">게스트 전원을 쓸 때만 — 꺼진 게스트를 켜거나 켜지기를 기다린다.</param>
+    public TerminalViewModel(ProxmoxApiClient api, ConsoleTarget target, string title, PveResource? guest = null,
+        ServerSession? session = null) : base(session)
     {
         Api = api;
-        Target = target;
+        _target = target;
         Guest = guest;
         _title = title;
+        Status = L.T("ConsoleWindow_06");
     }
 
     public ProxmoxApiClient Api { get; }
 
-    public ConsoleTarget Target { get; }
+    /// <summary>여는 곳 — 게스트는 그사이 옮겨졌을 수 있어 지금 있는 노드로.</summary>
+    public ConsoleTarget Target => Guest is null ? _target : ConsoleTarget.ForGuest(Guest.Node, Guest.Kind, Guest.VmId);
 
-    public PveResource? Guest { get; }
+    public override PveResource? Guest { get; }
 
     public override string Title => _title;
 
     /// <summary>터미널 화면 — 화면이 붙으면 출력을 넘긴다.</summary>
     public TerminalOutput? Output { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStatus))]
-    public partial string? Status { get; private set; } = L.T("ConsoleWindow_06");
+    /// <summary>다시 연결해 새 셸이 열렸다 — 첫 출력 앞에 부른다.</summary>
+    public Action? ShellReplaced { get; set; }
 
-    /// <summary>아래 상태 줄 문구(연결됨 포함).</summary>
-    [ObservableProperty] public partial string StateText { get; private set; } = L.T("ConsoleWindow_06");
+    /// <summary>아래 상태 줄 문구 — 연결돼 있으면 복사·붙여넣기 하는 법.</summary>
+    public string StateText => Status ?? L.T(Platform.PlatformInfo.IsTouch ? "Term_StateTouch"
+        : PasteKeysToShell && !Platform.PlatformInfo.HasCommandKey ? "Term_StateShellKeys" : "Con_TerminalState");
 
-    public bool HasStatus => Status is not null;
-
-    [ObservableProperty] public partial bool IsConnected { get; private set; }
-
-    [ObservableProperty] public partial bool IsConnecting { get; private set; }
+    /// <summary>Ctrl+V 를 셸로 보내는 설정 — 붙여넣는 키가 달라진다.</summary>
+    public bool PasteKeysToShell
+    {
+        private get;
+        set
+        {
+            field = value;
+            OnPropertyChanged(nameof(StateText));
+        }
+    }
 
     private bool _paused;
 
-    public override async void OnAppearing()
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(Status)) OnPropertyChanged(nameof(StateText));
+        if (e.PropertyName == nameof(IsConnected)) KeepAliveWhileConnected();
+    }
+
+    public override void OnAppearing()
     {
         if (_started) return;
 
         _started = true;
         AppLifecycle.ForegroundChanged += OnForegroundChanged;
         Platform.SessionKeepAlive.DisconnectAllRequested += OnDisconnectAllRequested;
-        await ConnectAsync();
+        _ = ConnectAsync();
     }
 
     /// <summary>
@@ -81,13 +101,12 @@ public sealed partial class TerminalViewModel : ViewModelBase
 
         if (!foreground)
         {
-            if (!IsConnected || _session is not { } session) return;
+            if (!IsConnected) return;
 
             _paused = true;
-            _session = null; // 늦게 오는 닫힘 이벤트는 버린다
-            IsConnected = false;
-            SetState(L.T("Console_PausedBackground"), true);
-            await session.DisconnectAsync();
+            var closing = CloseSessionAsync();
+            Status = L.T("Console_PausedBackground");
+            await closing;
             return;
         }
 
@@ -106,24 +125,24 @@ public sealed partial class TerminalViewModel : ViewModelBase
 
     private static bool _backgroundNoticeShown;
 
+    private protected override RemoteUploads CreateUploads() => new(Api, Target.Node, Guest);
+
     public override void OnDisappearing(bool removed)
     {
+        base.OnDisappearing(removed);
         if (!removed) return;
 
         AppLifecycle.ForegroundChanged -= OnForegroundChanged;
         Platform.SessionKeepAlive.DisconnectAllRequested -= OnDisconnectAllRequested;
-        Platform.SessionKeepAlive.Release(this);
 
-        var session = _session;
-        _session = null;
-        if (session is not null) _ = session.DisconnectAsync(); // 화면 닫기를 막지 않게
+        _ = CloseSessionAsync(); // 화면 닫기를 막지 않게
     }
 
     /// <summary>연결된 동안 배경에서도 살려 두도록 등록한다(알림에 제목이 보인다).</summary>
-    partial void OnIsConnectedChanged(bool value)
+    private void KeepAliveWhileConnected()
     {
         // 대상까지 남겨 앱이 죽은 뒤 다음 실행에서 다시 열 수 있게 한다(TerminalRestore)
-        if (value && !IsRemoved)
+        if (IsConnected)
             Platform.SessionKeepAlive.Acquire(this, Platform.OpenTerminalEntry.From(Api.Profile, Target, Title, Guest));
         else Platform.SessionKeepAlive.Release(this);
     }
@@ -150,17 +169,20 @@ public sealed partial class TerminalViewModel : ViewModelBase
         _session?.Resize(columns, rows);
     }
 
-    public async Task ConnectAsync()
+    public Task ConnectAsync()
     {
-        if (IsConnecting) return;
+        return IsConnecting ? Task.CompletedTask : ReconnectAsync();
+    }
 
-        DisposeSession();
-        IsConnecting = true;
-        SetState(L.T("ConsoleWindow_06"), true);
+    protected override async Task<string?> ConnectOnceAsync()
+    {
+        AbandonSession();
+        if (!IsRetrying) Status = L.T("ConsoleWindow_06");
 
         var session = new ProxmoxTerminalSession(Api);
         _session = session;
         bool IsCurrent() => ReferenceEquals(_session, session);
+        var opened = new TaskCompletionSource<string?>(); // 인증되면 null, 그 전에 끊기면 까닭
 
         session.Output += text =>
         {
@@ -168,60 +190,66 @@ public sealed partial class TerminalViewModel : ViewModelBase
         };
         session.StatusChanged += text => Post(() =>
         {
-            if (IsCurrent() && !IsConnected) SetState(text, true);
+            if (IsCurrent() && IsConnecting && !IsRetrying) Status = text;
         });
-        session.Connected += () => Post(() =>
+        session.Connected += () =>
         {
-            if (!IsCurrent()) return;
-
-            IsConnected = true;
-            SetState(L.T("TerminalWindow_M01"), false);
-        });
+            // 게스트의 콘솔은 껐다 켜지 않았으면 하던 프로그램으로 이어진다
+            if (IsCurrent() && _opened && (Guest is null || GuestRestarted)) ShellReplaced?.Invoke();
+            _opened = true;
+            GuestRestarted = false;
+            Post(() =>
+            {
+                if (IsCurrent()) OnConnected();
+                opened.TrySetResult(null);
+            });
+        };
         session.Closed += ex => Post(() =>
         {
-            if (!IsCurrent()) return;
-
-            IsConnected = false;
-            SetState(ex is null ? L.T("ConsoleWindow_M05") : L.T("ConsoleWindow_M06", ErrorText.Describe(ex)), true);
+            var problem = Describe(ex, "ConsoleWindow_M05", "ConsoleWindow_M06");
+            if (!opened.TrySetResult(problem) && IsCurrent()) OnClosed(problem, false);
         });
         session.Resize(_columns, _rows);
 
         try
         {
             await session.ConnectAsync(Target);
+            return await opened.Task;
         }
         catch (Exception ex)
         {
-            if (IsCurrent()) SetState(L.T("ConsoleWindow_M07", ErrorText.Describe(ex)), true);
-        }
-        finally
-        {
-            IsConnecting = false;
+            return L.T("ConsoleWindow_M07", ErrorText.Describe(ex));
         }
     }
 
-    public async Task DisconnectAsync()
+    /// <summary>연결된 셸을 끊어도 되는지 묻는다(뒤로 가기·창 닫기·연결 끊기). 연결돼 있지 않으면 묻지 않는다.</summary>
+    public async Task<bool> ConfirmLeaveAsync()
     {
-        if (_session is not { } session) return;
-
-        _session = null;
-        await session.DisconnectAsync();
-        IsConnected = false;
-        SetState(L.T("MainViewModel_M05"), true);
+        return !IsConnected || await AppServices.Dialogs.ConfirmAsync(L.T("Con_LeaveTitle"),
+            L.T(Guest is null ? "Con_LeaveShell" : "Con_LeaveGuest", Title), L.T("MainWindow_02"), true);
     }
 
-    private void DisposeSession()
+    public Task DisconnectAsync()
+    {
+        var closing = CloseSessionAsync();
+        Status = L.T("MainViewModel_M05");
+        CanReconnect = true;
+        return closing;
+    }
+
+    private Task CloseSessionAsync()
+    {
+        var session = _session;
+        _session = null; // 늦게 오는 닫힘 이벤트는 버린다
+        StopConnecting();
+        return session?.DisconnectAsync() ?? Task.CompletedTask;
+    }
+
+    protected override void AbandonSession()
     {
         var session = _session;
         _session = null;
         session?.Dispose();
-    }
-
-    /// <param name="overlay">화면 가운데에도 보일지(연결 중·끊김) — 연결됨은 상태 줄에만.</param>
-    private void SetState(string text, bool overlay)
-    {
-        StateText = text;
-        Status = overlay ? text : null;
     }
 
     private static void Post(Action action)

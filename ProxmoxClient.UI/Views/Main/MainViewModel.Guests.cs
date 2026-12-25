@@ -1,136 +1,287 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
-using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Guest.Tabs;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
 /// <summary>
-///     게스트 상세 머리글·본문·도구 모음의 표시 규칙 — WPF MainWindow 의 DataTrigger·GuestPowerVisibility·
-///     CanOpenConsole 등과 같은 조건. 조건은 모두 속성으로 두어 XAML 바인딩이 그대로 쓴다.
+///     선택한 게스트의 상세와 메뉴 — 표시 규칙, IP 주소·메모, 그 게스트의 화면(스냅숏·설정·파일 등) 열기.
+///     조건은 모두 속성으로 두어 XAML 바인딩이 그대로 쓴다.
 /// </summary>
 public sealed partial class MainViewModel
 {
-    public bool IsSelectedCt => SelectedGuest is { Kind: ResourceKind.Lxc };
+    /// <summary>게스트 선택·상태가 바뀔 때(새로 고칠 때마다) 다시 계산할 표시 값 — 한 번에 알린다.</summary>
+    private static readonly string[] GuestStateProperties =
+    [
+        nameof(IsSelectedVm), nameof(GuestIdentity), nameof(IsGuestBusy), nameof(GuestCpuBar), nameof(GuestMemBar),
+        nameof(GuestDiskBar), nameof(GuestDiskLabel), nameof(GuestAddressText), nameof(GuestAddressHint), nameof(CanOpenConsole),
+        nameof(ShowConsoleMenuButton), nameof(ShowConsolePlainButton), nameof(CanOpenSnapshots), nameof(ShowStart),
+        nameof(ShowResume), nameof(ShowShutdown), nameof(ShowShutdownButton), nameof(ShowStop), nameof(ShowStopButton),
+        nameof(ShowVmPower), nameof(CanMigrate), nameof(CanConvertToTemplate), nameof(StartLabel)
+    ];
+
+    private long _addressesLoadedAt;
+
+    /// <summary>상세를 접어 목록을 넓게 쓴다 — 머리글(이름·전원·콘솔)만 남는다(설정에 저장).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    public partial bool IsDetailCollapsed { get; set; }
+
+    /// <summary>상세 본문(사용량·그래프)이 보인다 — 이때만 높이를 끌어 바꿀 수 있다.</summary>
+    public bool IsDetailOpen => HasSelectedGuest && !IsDetailCollapsed;
+
+    /// <summary>실행 중인 게스트의 IP 주소와, 없으면 그 까닭. 아직 읽지 못했으면 null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GuestAddressText), nameof(GuestAddressHint), nameof(HasGuestAddress))]
+    public partial GuestNetwork? GuestNetwork { get; private set; }
+
+    /// <summary>게스트 설정의 메모(없으면 빈 글자).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GuestNoteLine), nameof(HasGuestNote))]
+    public partial string GuestNote { get; private set; } = string.Empty;
 
     public bool IsSelectedVm => SelectedGuest is { Kind: ResourceKind.Qemu };
 
-    public string GuestPoolText => SelectedGuest?.Pool is { Length: > 0 } pool ? pool : "-";
+    /// <summary>상태 옆에 이어 붙는 " · VM 100 · 노드 pve1". HA 문제는 따로 붉게 보인다.</summary>
+    public string GuestIdentity => SelectedGuest is { } g
+        ? $" · {g.Kind.Label()} {g.VmId}{L.T("MainWindow_17")}{g.Node}" + (g.IsTemplate ? $" · {L.T("MainWindow_43")}" : "")
+          + (g.HaState is null || StatusNames.HaLevel(g.HaState) == StatusLevel.Error ? "" : $" · {StatusNames.Ha(g.HaState)}")
+        : string.Empty;
 
-    /// <summary>메모리 막대 — WPF 는 최대값을 그대로 쓰고 글자는 "사용 / 전체".</summary>
+    public string StartLabel => GuestPower.Label(SelectedGuest, GuestPowerAction.Start);
+
+    /// <summary>전원 작업이 돌고 있다 — 머리글에 진행 막대를 보인다.</summary>
+    public bool IsGuestBusy => ActivityOf(SelectedGuest) != GuestPowerAction.None;
+
+    public UsageBar GuestCpuBar => SelectedGuest is { IsRunning: true } g
+        ? new UsageBar(g.CpuUsagePercent, L.T("Main2_CpuOf", g.CpuUsagePercent, g.CpuCount))
+        : SelectedGuest is { CpuCount: > 0 and var cores } ? new UsageBar(null, L.T("Main2_Cores", cores)) : UsageBar.Empty;
+
     public UsageBar GuestMemBar => SelectedGuest is { } g
-        ? new UsageBar(g.MemBytes, g.MaxMemBytes,
-            $"{ByteFormatter.Format(g.MemBytes)} / {ByteFormatter.Format(g.MaxMemBytes)}")
+        ? UsageBar.Of(g.MemBytes, g.MaxMemBytes, g.IsRunning)
         : UsageBar.Empty;
 
-    /// <summary>디스크 막대 — 메모리와 같은 형식.</summary>
     public UsageBar GuestDiskBar => SelectedGuest is { } g
-        ? new UsageBar(g.DiskBytes, g.MaxDiskBytes,
-            $"{ByteFormatter.Format(g.DiskBytes)} / {ByteFormatter.Format(g.MaxDiskBytes)}")
+        ? UsageBar.Of(g.DiskBytes, g.MaxDiskBytes, UsageBar.KnowsDisk(g.Kind, g.IsRunning))
         : UsageBar.Empty;
 
-    /// <summary>콘솔 버튼·메뉴 — 템플릿은 실행할 수 없으므로 콘솔이 없다(WPF CanOpenConsole 과 같다).</summary>
-    public bool CanOpenConsole => Session.Permissions.CanConsole && SelectedGuest is { IsTemplate: false };
+    public string GuestDiskLabel => UsageBar.DiskLabel(SelectedGuest?.Kind ?? ResourceKind.Qemu);
 
-    /// <summary>VM 은 [콘솔 | ▾] — ▾ 에 콘솔 종류(지금은 VNC)가 있다. CT 는 ▾ 없이 콘솔 버튼만.</summary>
+    public string GuestAddressText => SelectedGuest is not { IsRunning: true } ? "-"
+        : GuestNetwork is not { } network ? L.T("StorageGraph_Loading")
+        : HasGuestAddress ? string.Join(", ", network.Addresses)
+        : GuestNetworkView.Short(network);
+
+    /// <summary>주소를 모르는 까닭과 할 일, 알면 주소 전체(길면 화면에서는 잘린다).</summary>
+    public string? GuestAddressHint => SelectedGuest is not { IsRunning: true } ? L.T("Guest_AddressesStopped")
+        : GuestNetwork is not { } network ? null
+        : HasGuestAddress ? string.Join("\n", network.Addresses)
+        : GuestNetworkView.Hint(network);
+
+    public bool HasGuestAddress => GuestNetwork is { Addresses.Count: > 0 };
+
+    public string GuestNoteLine => GuestNote.Split('\n', 2)[0].TrimEnd('\r');
+
+    public bool HasGuestNote => GuestNote.Length > 0;
+
+    public bool CanOpenConsole => SelectedGuest is { } guest && GuestTasks.CanOpenConsole(Session, guest);
+
+    /// <summary>VM 은 [콘솔 | ▾] — ▾ 에 콘솔 종류가 있다. CT 는 ▾ 없이 콘솔 버튼만.</summary>
     public bool ShowConsoleMenuButton => CanOpenConsole && IsSelectedVm;
 
     public bool ShowConsolePlainButton => CanOpenConsole && !IsSelectedVm;
 
-    /// <summary>스냅샷 버튼·메뉴 — 템플릿은 스냅샷을 만들 수 없다(WPF CanOpenSnapshots).</summary>
-    public bool CanOpenSnapshots => Session.Permissions.CanSnapshot && SelectedGuest is { IsTemplate: false };
+    /// <summary>스냅숏 버튼·메뉴 — 템플릿은 스냅숏을 만들 수 없다.</summary>
+    public bool CanOpenSnapshots => Session.Permissions.CanViewSnapshots && SelectedGuest is { IsTemplate: false };
 
-    /// <summary>전원 묶음은 전원 관리 권한이 있을 때만 보인다(WPF Permissions.CanPowerMgmt).</summary>
-    public bool ShowPowerGroup => Session.Permissions.CanPowerMgmt;
+    public bool ShowStart => AllowsPower(GuestPowerAction.Start, SelectedGuest);
 
-    public bool ShowStartButton => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Start);
+    public bool ShowResume => AllowsPower(GuestPowerAction.Resume, SelectedGuest);
 
-    /// <summary>[종료 | ▾] — 메인 버튼은 종료, ▾ 에 재부팅·일시 정지·재개·최대 절전·정지·리셋.</summary>
-    public bool ShowStopSplit => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Stop);
+    public bool ShowShutdown => AllowsPower(GuestPowerAction.Shutdown, SelectedGuest);
 
-    public bool ShowShutdownItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Shutdown);
+    public bool ShowStop => AllowsPower(GuestPowerAction.Stop, SelectedGuest);
 
-    public bool ShowRebootItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Reboot);
+    /// <summary>일시정지·최대 절전·리셋 — 실행 중인 VM 에만 있다.</summary>
+    public bool ShowVmPower => AllowsPower(GuestPowerAction.Suspend, SelectedGuest);
 
-    public bool ShowSuspendItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Suspend);
+    /// <summary>
+    ///     [종료 | ▾] 는 켜져 있을 때, [강제 정지] 는 종료·재부팅이 도는 동안(끝나지 않을 때 빠져나갈 길)과
+    ///     일시정지된 VM 에(종료할 수 없다) 보인다.
+    /// </summary>
+    public bool ShowShutdownButton => ShowShutdown && !IsShuttingDown;
 
-    public bool ShowResumeItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Resume);
+    public bool ShowStopButton => ShowStop && !ShowShutdownButton;
 
-    public bool ShowHibernateItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Hibernate);
+    private bool IsShuttingDown => ActivityOf(SelectedGuest) is GuestPowerAction.Shutdown or GuestPowerAction.Reboot;
 
-    public bool ShowStopItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Stop);
+    /// <summary>이전 — 옮길 수 있는(켜진) 다른 노드가 있을 때만.</summary>
+    public bool CanMigrate => Session.Permissions.CanMigrate && SelectedGuest is { } guest
+                                                             && Nodes.Any(n => n.IsOnline && n.Node != guest.Node);
 
-    public bool ShowResetItem => ShowPowerGroup && IsPowerAvailable(GuestPowerAction.Reset);
+    public bool CanConvertToTemplate => Session.Permissions.CanAllocate && SelectedGuest is { IsTemplate: false };
 
-    /// <summary>[설정 | ▾] — 설정(하드웨어)·복제·백업·방화벽. 설정 권한이 있을 때만 보인다.</summary>
-    public bool ShowSettingsSplit => Session.Permissions.CanConfigure;
+    /// <summary>선택 게스트의 표시 값을 모두 다시 알린다(상태·템플릿·선택 변화).</summary>
+    private void RaiseGuestState()
+    {
+        foreach (var name in GuestStateProperties) OnPropertyChanged(name);
+        PowerCommand.NotifyCanExecuteChanged();
+        OpenGuestTabCommand.NotifyCanExecuteChanged();
+    }
 
-    public bool ShowCloneItem => Session.Permissions.CanClone;
+    private void OnWatchedGuestChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PveResource.UptimeDisplaySeconds)) return; // 매 초 바뀐다 — 다른 값과 무관하다
 
-    public bool ShowBackupItem => Session.Permissions.CanBackup;
+        RaiseGuestState();
+        if (e.PropertyName == nameof(PveResource.IsRunning)) _ = LoadGuestAddressesAsync();
+    }
 
-    public bool ShowFirewallItem => Session.Permissions.CanConfigure;
+    partial void OnIsDetailCollapsedChanged(bool value)
+    {
+        if (!_applyingSettings) _ = UpdateSettingsAsync(s => s with { GuestDetailCollapsed = value });
+    }
 
-    public bool ShowSettingsItem => Session.Permissions.CanConfigure;
+    [RelayCommand]
+    private void ToggleDetail()
+    {
+        IsDetailCollapsed = !IsDetailCollapsed;
+    }
 
-    /// <summary>등록된 게스트 기능이 없으면 그 버튼은 눌리지 않는다(화면이 아직 옮겨지지 않은 탭).</summary>
-    public bool CanOpenSettingsTab => HasGuestTab("hardware");
+    /// <param name="force">false 면(주기 새로고침) 마지막 조회 후 <see cref="GraphRefreshInterval" /> 가 지나야 조회.</param>
+    private async Task LoadGuestAddressesAsync(bool force = true)
+    {
+        if (!force && !IsGraphDue(_addressesLoadedAt)) return;
 
-    public bool CanOpenCloneTab => HasGuestTab("clone");
+        _addressesLoadedAt = Environment.TickCount64;
+        if (force) GuestNetwork = null; // 다른 게스트의 주소가 남아 보이지 않게
+        if (SelectedGuest is not { IsRunning: true } guest) return;
 
-    public bool CanOpenBackupTab => HasGuestTab("backup");
+        try
+        {
+            var network = await Session.Api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId);
+            if (ReferenceEquals(SelectedGuest, guest) && guest.IsRunning) GuestNetwork = network;
+        }
+        catch (Exception ex) when (IsTransientError(ex))
+        {
+            // 일시 오류 — 다음 주기에 다시 읽는다
+        }
+    }
 
-    public bool CanOpenFirewallTab => HasGuestTab("firewall");
+    private async Task LoadGuestNoteAsync()
+    {
+        if (SelectedGuest is not { } guest) return;
 
-    public bool CanOpenSnapshotTab => HasGuestTab("snapshots");
+        var note = string.Empty;
+        try
+        {
+            var config = await Session.Api.GetGuestConfigAsync(guest.Node, guest.Kind, guest.VmId);
+            note = Markdown.Plain(config.GetValueOrDefault("description", string.Empty));
+        }
+        catch (Exception ex) when (IsTransientError(ex))
+        {
+            // 메모를 못 읽어도 상세는 그대로 쓴다
+        }
 
-    private bool IsPowerAvailable(GuestPowerAction action) => GuestPowerRules.IsAvailable(action, SelectedGuest);
+        if (ReferenceEquals(SelectedGuest, guest)) GuestNote = note;
+    }
+
+    /// <summary>VMID·이름·IP 복사 — 상세의 단추와 오른쪽 클릭 메뉴.</summary>
+    [RelayCommand]
+    private Task CopyGuestAsync(string what)
+    {
+        var text = what switch
+        {
+            "id" => SelectedGuest?.VmId.ToString(),
+            "name" => SelectedGuest?.Name,
+            _ => GuestNetwork?.Addresses.FirstOrDefault()
+        };
+        return text is { Length: > 0 } ? ClipboardHelper.SetTextAsync(text) : Task.CompletedTask;
+    }
+
+    /// <summary>게스트 콘솔 — CT 는 터미널, VM 은 디스플레이 설정에 따라 RDP·VNC. 정지된 게스트도 연다(창에서 시작하면 붙는다).</summary>
+    [RelayCommand]
+    private async Task OpenConsoleAsync()
+    {
+        if (SelectedGuest is { } guest) await ConsoleLauncher.OpenGuestAsync(Session, guest);
+    }
+
+    /// <summary>스냅숏을 찍을 수 없는 까닭 — 메뉴를 열 때 묻는다. 찍을 수 있거나 아직 모르면 null.</summary>
+    [ObservableProperty] public partial string? NoSnapshotReason { get; private set; }
+
+    public async Task CheckSnapshotAsync()
+    {
+        NoSnapshotReason = null;
+        if (!CanOpenSnapshots || SelectedGuest is not { } guest) return;
+
+        var reason = await SnapshotForm.WhyNotAsync(Session, guest);
+        if (ReferenceEquals(SelectedGuest, guest)) NoSnapshotReason = reason;
+    }
+
+    [RelayCommand]
+    private Task TakeSnapshotAsync()
+    {
+        return SelectedGuest is { } guest ? TryAsync(() => SnapshotForm.ShowAsync(Session.Api, guest)) : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task BackupNowAsync()
+    {
+        return SelectedGuest is { } guest ? BackupNow.ShowAsync(Session.Api, guest) : Task.CompletedTask;
+    }
+
+    /// <summary>게스트 기능(설정·스냅숏·복제·백업·방화벽·파일)을 새 화면으로 연다. 없는 기능이면 눌리지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(HasGuestTab))]
+    private Task OpenGuestTabAsync(string id)
+    {
+        if (SelectedGuest is not { } guest || FindGuestFeature(id, guest) is not { } feature) return Task.CompletedTask;
+
+        var view = feature.Create(Session, guest);
+        // 관리 창은 안에서 탭을 옮겨 다니므로 처음 연 탭의 이름을 제목에 넣지 않는다
+        return AppServices.Navigator.PushViewAsync(view is NavWindow
+            ? GuestTasks.Title(guest)
+            : $"{L.T(feature.LabelKey)} · {guest.VmId} {guest.Name}", view);
+    }
 
     private bool HasGuestTab(string id)
     {
         return SelectedGuest is { } guest && FindGuestFeature(id, guest) is not null;
     }
 
-    private static GuestFeature? FindGuestFeature(string id, PveResource guest)
+    private GuestFeature? FindGuestFeature(string id, PveResource guest)
     {
-        return FeatureRegistry.GuestFeatures.FirstOrDefault(f =>
-            f.Id == id && (f.IsAvailable?.Invoke(guest) ?? true));
+        return FeatureRegistry.GuestFeatures.FirstOrDefault(f => f.Id == id && f.IsAvailable(Session, guest));
     }
 
-    /// <summary>게스트 기능 탭을 새 화면으로 연다(WPF GuestNavigator 의 탭 선택 — 같은 이름의 등록 항목).</summary>
-    private Task OpenGuestTabAsync(string id)
-    {
-        if (SelectedGuest is not { } guest || FindGuestFeature(id, guest) is not { } feature)
-            return Task.CompletedTask;
-
-        return AppServices.Navigator.PushViewAsync(
-            $"{guest.VmId} · {guest.Name} · {L.T(feature.LabelKey)}", feature.Create(Session, guest));
-    }
-
-    /// <summary>VNC 콘솔 — 템플릿이면 안내만 한다(WPF 와 같다). 정지된 게스트도 연다(창에서 시작하면 붙는다).</summary>
+    /// <summary>이전·템플릿 변환·삭제 — 게스트 요약 화면의 작업(<see cref="GuestLifecycleActions" />)을 그대로 쓴다.</summary>
     [RelayCommand]
-    private async Task OpenConsoleAsync()
+    private async Task RunLifecycleAsync(string labelKey)
     {
-        if (SelectedGuest is not { } guest) return;
+        if (SelectedGuest is not { } guest || GuestLifecycleActions.Create(Session.Api, guest, Session.Permissions)
+                .FirstOrDefault(a => a.LabelKey == labelKey) is not { } action)
+            return;
 
-        if (guest.IsTemplate)
+        if (guest.IsPoweredOn && labelKey == "GuestLife_Template")
         {
-            await AppServices.Dialogs.AlertAsync(L.T("MainWindow_M08"), L.T("MainWindow_M07"));
+            await AppServices.Dialogs.AlertAsync(L.T(labelKey), L.T("GuestLife_StopFirst")); // 확인을 받은 뒤 거절하지 않게
             return;
         }
 
-        await ConsoleLauncher.OpenGuestAsync(Session, guest); // CT 는 터미널, VM 은 디스플레이에 따라 RDP/VNC
+        var started = false;
+        await TryAsync(async () =>
+        {
+            TaskTracker.Following = _ => started = true;
+            if (await ActionRunner.RunAsync(action, null, null) is not { Length: > 0 } result) return;
+
+            // 시작한 작업의 결과는 작업 추적이 알린다 — 작업 없이 끝난 것(CT 템플릿 변환)만 창으로 보인다
+            if (started) StatusMessage = result;
+            else await AppServices.Dialogs.AlertAsync(L.T(labelKey), result);
+        });
+        await RefreshDataAsync();
     }
-
-    [RelayCommand] private Task OpenSnapshotsAsync() => OpenGuestTabAsync("snapshots");
-
-    /// <summary>[설정] 버튼 — WPF 는 하드웨어 탭을 연다.</summary>
-    [RelayCommand] private Task OpenSettingsTabAsync() => OpenGuestTabAsync("hardware");
-
-    [RelayCommand] private Task OpenCloneTabAsync() => OpenGuestTabAsync("clone");
-
-    [RelayCommand] private Task OpenBackupTabAsync() => OpenGuestTabAsync("backup");
-
-    [RelayCommand] private Task OpenFirewallTabAsync() => OpenGuestTabAsync("firewall");
 }

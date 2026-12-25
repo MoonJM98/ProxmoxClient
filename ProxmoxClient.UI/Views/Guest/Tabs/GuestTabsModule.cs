@@ -6,10 +6,7 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Tabs;
 
-/// <summary>
-///     게스트 탭 검증 등록 — 화면 검증 도구(tools/UiSnapshot, target "preview:guest-tabs")가 여는 탭들.
-///     앱 화면에는 나타나지 않는다. 실제 진입점은 게스트 상세의 "관리" 목록(FeatureRegistry.GuestFeatures)이다.
-/// </summary>
+/// <summary>화면 검증 도구(tools/UiSnapshot, target "preview:guest-tabs")가 여는 탭 등록 — 앱의 진입점은 GuestModule 이 등록한다.</summary>
 internal static class GuestTabsModule
 {
     [ModuleInitializer]
@@ -19,24 +16,20 @@ internal static class GuestTabsModule
     {
         const string area = "guest-tabs";
         PreviewRegistry.Add(area, new PreviewTab("summary", "GuestTab_Summary", "IconList",
-            context => new SummaryTab(context.Api, context.Vm, [])));
+            context => new SummaryTab(context.Api, context.Vm, context.Permissions, [])));
         PreviewRegistry.Add(area, new PreviewTab("monitor", "GuestTab_Monitor", "IconTerminal",
             context => new MonitorTab(context.Api, context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("options", "GuestTab_Options", "IconSettings",
             context => OptionsFor(context, context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("snapshots", "GuestTab_Snapshots", "IconCamera",
-            context => new SnapshotsTab(context.Api, context.Vm)));
+            context => new SnapshotsTab(context.Api, context.Vm, context.Permissions)));
         PreviewRegistry.Add(area, new PreviewTab("backup", "GuestTab_Backup", "IconDatabase",
-            context => new GuestChipTabs(
-                ("BackupList_Now", () => new BackupTab(context.Api, context.Vm)),
-                ("BackupList_Tab", () => BackupList.Create(context.Api, context.Vm, context.Permissions.CanAllocate)))));
-        // 백업 목록은 위 "백업" 탭의 두 번째 칸 — 검증 캡처를 위해 따로도 연다
-        PreviewRegistry.Add(area, new PreviewTab("backup-list", "BackupList_Tab", "IconDatabase",
-            context => BackupList.Create(context.Api, context.Vm, context.Permissions.CanAllocate)));
+            context => new BackupView(context.Api, context.Vm, context.Permissions)));
+        // 지금 백업은 위 "백업" 탭의 두 번째 칸 — 검증 캡처를 위해 따로도 연다
+        PreviewRegistry.Add(area, new PreviewTab("backup-now", "BackupList_Now", "IconDatabase",
+            context => new BackupTab(context.Api, context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("tasks", "GuestTab_Tasks", "IconArchive",
-            context => new TasksTab(
-                () => context.Api.GetNodeTasksAsync(context.Vm.Node, vmid: context.Vm.VmId),
-                "TasksTab_Hint", "TasksTab_Empty", context.Api)));
+            context => new TaskHistoryTab(context.Session, guest: context.Vm)));
         PreviewRegistry.Add(area, new PreviewTab("ct-options", "GuestTab_Options", "IconSettings",
             context => OptionsFor(context, context.Ct)));
     }

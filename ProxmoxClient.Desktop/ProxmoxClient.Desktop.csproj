@@ -15,7 +15,6 @@
         <ApplicationIcon>app.ico</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <Product>Proxmox Client</Product>
-        <Version>1.0.3</Version>
         <Copyright>Copyright (c) 2026 ProxmoxClient Contributors</Copyright>
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     </PropertyGroup>
@@ -31,6 +30,17 @@
     <ItemGroup>
         <None Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\third-party\**" Link="third-party\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <!-- 앱에 든 글꼴의 라이선스 -->
+        <None Include="..\ProxmoxClient.UI\Assets\**\*.txt" Link="third-party\fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+
+    <!-- IronRDP 패키지는 빌드하는 OS 의 네이티브 파일을 runtimes\ 아래에 CPU 별로 모두 복사한다. RID 게시에서는 맞는 파일이
+         이미 루트에 있으므로 이 사본은 게시물에서 뺀다(약 13MB) -->
+    <Target Name="DropIronRdpNativeCopies" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != ''">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('runtimes')) AND $([System.String]::Copy('%(Filename)').EndsWith('DevolutionsIronRdp'))" />
+        </ItemGroup>
+    </Target>
 
 </Project>

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Rem_ClipShared" xml:space="preserve">
+    <value>PC 와 클립보드를 함께 쓰는 중</value>
+  </data>
+  <data name="Rem_ClipNotLinked" xml:space="preserve">
+    <value>게스트 클립보드와 이어져 있지 않음 — 자세히…</value>
+  </data>
+  <data name="Rem_ClipNeedsRestart" xml:space="preserve">
+    <value>디스플레이의 클립보드를 VNC 로 바꿨지만 아직 적용되지 않았습니다. VM 을 껐다 켜면 이어집니다(게스트에 spice-vdagent 필요).</value>
+  </data>
+  <data name="Rem_ClipRdpWindows" xml:space="preserve">
+    <value>RDP 클립보드는 Windows 에서만 이어집니다. 글은 [키 입력으로 넣기]로, 그림과 파일은 올리기로 보내세요.</value>
+  </data>
+  <data name="Rem_SentUnknown" xml:space="preserve">
+    <value>게스트 클립보드로 보냈습니다. 게스트와 이어져 있는지는 확인하지 못했습니다 — 붙지 않으면 키 입력으로 넣으세요.</value>
+  </data>
+  <data name="Rem_TooLarge" xml:space="preserve">
+    <value>글이 너무 큽니다({0}). 파일로 저장해 올리세요.</value>
+  </data>
+  <data name="Rem_PressPaste" xml:space="preserve">
+    <value>Ctrl+V 누르기</value>
+  </data>
+  <data name="Rem_PasteNotLinked" xml:space="preserve">
+    <value>이 게스트는 PC 클립보드와 이어져 있지 않아, PC 에서 복사한 글은 Ctrl+V 로 붙지 않습니다.</value>
+  </data>
+  <data name="Rem_GuestCopied" xml:space="preserve">
+    <value>게스트에서 글을 복사했습니다.</value>
+  </data>
+  <data name="Rem_CopyHere" xml:space="preserve">
+    <value>이 기기로 가져오기</value>
+  </data>
+  <data name="Rem_AutoClipboard" xml:space="preserve">
+    <value>PC 와 게스트의 클립보드 자동으로 맞추기</value>
+  </data>
+  <data name="Rem_AutoClipboardHint" xml:space="preserve">
+    <value>콘솔 창을 쓰는 동안 한쪽에서 복사한 글을 다른 쪽에 바로 붙여넣을 수 있습니다. VM 디스플레이의 클립보드가 VNC 이고 게스트에 spice-vdagent 가 있어야 합니다.</value>
+  </data>
+  <data name="Rem_Typing" xml:space="preserve">
+    <value>키 입력으로 넣는 중 — {0} / {1}자 (Esc 로 멈춤)</value>
+  </data>
+  <data name="Rem_TypeStopped" xml:space="preserve">
+    <value>{1}자 중 {0}자까지 넣고 멈췄습니다.</value>
+  </data>
+  <data name="Rem_TypeInstead" xml:space="preserve">
+    <value>글을 키 입력으로 한 글자씩 넣을 수 있습니다. 이 콘솔에서는 이 안내를 다시 보이지 않습니다.</value>
+  </data>
+  <data name="Rem_TypeLong" xml:space="preserve">
+    <value>{0}자라서 다 넣는 데 약 {1} 걸립니다.</value>
+  </data>
+  <data name="Rem_TypeHangul" xml:space="preserve">
+    <value>한글은 두벌식 키로 넣습니다. 게스트의 한글 입력기를 영문 상태로 두세요 — 한글이 나오는 곳에서 한/영 키를 눌러 바꿉니다.</value>
+  </data>
+  <data name="Rem_TypeSkips" xml:space="preserve">
+    <value>키로 칠 수 없는 글자는 빼고 넣습니다: {0}</value>
+  </data>
+  <data name="Rem_TypeNothing" xml:space="preserve">
+    <value>키로 칠 수 없는 글자뿐이라 넣지 못합니다: {0}</value>
+  </data>
+  <data name="Rem_UploadCopied" xml:space="preserve">
+    <value>클립보드의 그림·파일 올리기</value>
+  </data>
+  <data name="Rem_NothingToUpload" xml:space="preserve">
+    <value>클립보드에 그림이나 파일이 없습니다.</value>
+  </data>
+  <data name="Rem_UploadHint" xml:space="preserve">
+    <value>올린 뒤 게스트의 어디에 있는지 알려 줍니다. 이 기기의 파일은 그대로 있습니다.</value>
+  </data>
+  <data name="Rem_Uploaded" xml:space="preserve">
+    <value>게스트에 올렸습니다.</value>
+  </data>
+  <data name="Rem_TypePath" xml:space="preserve">
+    <value>경로 입력</value>
+  </data>
+  <data name="Rem_Hold" xml:space="preserve">
+    <value>끌기 고정</value>
+  </data>
+  <data name="Rem_HoldTip" xml:space="preserve">
+    <value>왼쪽 단추를 누르고 있기 — 손을 떼도 끌기가 이어지고, 탭하면 놓습니다.</value>
+  </data>
+  <data name="Rem_HoldStarted" xml:space="preserve">
+    <value>왼쪽 단추를 누르고 있습니다. 화면을 밀어 끌고, 탭하면 놓습니다.</value>
+  </data>
+  <data name="Rem_HoldNext" xml:space="preserve">
+    <value>누르는 자리부터 끕니다. 손을 떼도 이어지고, 탭하면 그 자리에 놓습니다.</value>
+  </data>
+  <data name="Rem_MiddleClick" xml:space="preserve">
+    <value>가운데 클릭</value>
+  </data>
+  <data name="Rem_RightClick" xml:space="preserve">
+    <value>오른쪽 클릭</value>
+  </data>
+  <data name="Rem_ClickNext" xml:space="preserve">
+    <value>다음에 누르는 자리를 이 단추로 클릭합니다.</value>
+  </data>
+  <data name="Rem_GuideTapDrag" xml:space="preserve">
+    <value>탭하고 바로 끌기</value>
+  </data>
+  <data name="Rem_GuideTapDragDo" xml:space="preserve">
+    <value>왼쪽 단추로 끌기 — 글 고르기·창 옮기기</value>
+  </data>
+  <data name="Rem_ViewModeTip" xml:space="preserve">
+    <value>화면 모드 — 맞춤(전체) · 채우기(빈 곳 없이) · 원본(1:1). Ctrl+휠로 확대·축소하고, 확대한 뒤에는 마우스를 가장자리로 가져가면 화면이 옮겨집니다.</value>
+  </data>
+  <data name="Rem_PasteFiles" xml:space="preserve">
+    <value>PC 에서 복사한 그림과 파일은 Ctrl+V 로 붙지 않습니다. 게스트에 올려서 보내세요.</value>
+  </data>
+  <data name="Rem_Typing_Mobile" xml:space="preserve">
+    <value>키 입력으로 넣는 중 — {0} / {1}자</value>
+  </data>
+  <data name="Rem_TypeLines" xml:space="preserve">
+    <value>줄이 바뀔 때마다 Enter 를 누릅니다({0}번). 셸이면 그 줄이 바로 실행됩니다.</value>
+  </data>
+  <data name="Rem_TypeTabs" xml:space="preserve">
+    <value>탭은 Tab 키로 누릅니다. 셸이면 자동 완성이 되어 글이 달라질 수 있습니다.</value>
+  </data>
+</root>

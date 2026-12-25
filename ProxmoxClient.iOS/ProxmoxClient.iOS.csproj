@@ -15,7 +15,7 @@
         <RootNamespace>ProxmoxClient.iOS</RootNamespace>
         <ApplicationId>io.github.moonjm98.proxmoxclient</ApplicationId>
         <ApplicationTitle>Proxmox Client</ApplicationTitle>
-        <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+        <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
         <!--
             HTTP 는 .NET 관리형 처리기(SocketsHttpHandler) — Android 와 같은 이유: 데스크톱과 같은 코드로 인증서 지문 고정(TOFU)·

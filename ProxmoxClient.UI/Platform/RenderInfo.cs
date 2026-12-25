@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Rendering.Composition;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Platform;
 
@@ -88,9 +89,10 @@ public sealed class RenderInfoText : TextBlock
     public RenderInfoText()
     {
         Classes.Add("subtle");
-        FontSize = 11;
-        Opacity = 0.7;
+        this[!FontSizeProperty] = TextScale.Font(11);
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         Loaded += async (_, _) => Text = await RenderInfo.SummaryAsync(this);
     }
+
+    protected override Type StyleKeyOverride => typeof(TextBlock);
 }

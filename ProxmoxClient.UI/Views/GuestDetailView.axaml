@@ -2,269 +2,309 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:m="using:ProxmoxClient.Core.Models"
+             xmlns:p="using:ProxmoxClient.Presentation.Guest"
              xmlns:c="using:ProxmoxClient.UI.Converters"
+             xmlns:v="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
+             xmlns:mv="using:ProxmoxClient.UI.Views.Main"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              x:Class="ProxmoxClient.UI.Views.GuestDetailView"
              x:DataType="vm:GuestDetailViewModel">
 
+    <UserControl.Styles>
+        <Style Selector="TextBlock.warn">
+            <Setter Property="Foreground" Value="{StaticResource BrushWarn}" />
+        </Style>
+    </UserControl.Styles>
+
     <ScrollViewer>
-        <StackPanel Margin="16,12,16,32" Spacing="12">
+        <StackPanel Classes="body" Margin="16,12,16,32" Spacing="12">
 
             <!-- 상태를 새로 고치지 못함(권한·연결) — 화면은 마지막 값을 유지 -->
             <Border Classes="banner" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
             </Border>
 
-            <!-- 상태 -->
+            <!-- 열자마자 볼 것 — 상태·가동 시간, IP(누르면 복사), 사용량 -->
             <Border Classes="card">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="headline" Text="{Binding Guest.Name}" />
-                    <TextBlock Classes="subtle">
-                        <Run Text="{Binding KindText}" />
-                        <Run Text="{Binding Guest.VmId}" />
-                        <Run Text="·" />
-                        <Run Text="{Binding Guest.Node}" />
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
-                        <Ellipse Classes="dot" Fill="{Binding Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                        <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Classes="subtle" VerticalAlignment="Center" IsVisible="{Binding IsRunning}"
-                                   Text="{Binding Guest.UptimeDisplaySeconds, Converter={x:Static c:Conv.Uptime}}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- 진행 중인 작업 -->
-            <Border Classes="card" IsVisible="{Binding IsTaskRunning}">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="{Binding TaskText}" TextWrapping="Wrap" />
-                    <ProgressBar IsIndeterminate="True" />
-                </StackPanel>
-            </Border>
-
-            <!-- 전원 -->
-            <TextBlock Classes="section" Text="{l:Tr Guest_Power}" />
-            <!-- 한 줄로 두고 넘치면 옆으로 민다(두 줄로 꺾여 아래 목록을 밀어내지 않게) -->
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <StackPanel Orientation="Horizontal">
-                <Button Classes="action accent" Command="{Binding OpenConsoleCommand}" IsVisible="{Binding CanOpenConsole}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconMonitor}" />
-                        <TextBlock Text="{l:Tr Console_Open}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action accent" Command="{Binding StartCommand}" IsVisible="{Binding CanStart}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconPlay}" />
-                        <TextBlock Text="{l:Tr Power_Start}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action" Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconResume}" />
-                        <TextBlock Text="{l:Tr Power_Resume}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action" Command="{Binding ShutdownCommand}" IsVisible="{Binding CanShutdown}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconPower}" />
-                        <TextBlock Text="{l:Tr Power_Shutdown}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action" Command="{Binding RebootCommand}" IsVisible="{Binding CanReboot}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconRotate}" />
-                        <TextBlock Text="{l:Tr Power_Reboot}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action" Command="{Binding SuspendCommand}" IsVisible="{Binding CanSuspend}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconPause}" />
-                        <TextBlock Text="{l:Tr Power_Suspend}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action danger" Command="{Binding StopCommand}" IsVisible="{Binding CanStop}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconSquare}" />
-                        <TextBlock Text="{l:Tr Power_Stop}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="action danger" Command="{Binding ResetCommand}" IsVisible="{Binding CanReset}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icon" Data="{StaticResource IconUndo}" />
-                        <TextBlock Text="{l:Tr Power_Reset}" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-            </ScrollViewer>
-
-            <!-- 관리(등록된 기능: 하드웨어·옵션·백업·방화벽 등) -->
-            <TextBlock Classes="section" Text="{l:Tr Guest_Manage}" IsVisible="{Binding HasManagementEntries}" />
-            <Border Classes="card" Padding="0" IsVisible="{Binding HasManagementEntries}">
-                <ItemsControl ItemsSource="{Binding ManagementEntries}"
-                              ItemTemplate="{StaticResource MenuEntryTemplate}" />
-            </Border>
-
-            <!-- 사용량 -->
-            <TextBlock Classes="section" Text="{l:Tr Guest_Usage}" />
-            <Border Classes="card">
-                <StackPanel Spacing="14">
-                    <StackPanel Spacing="6">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="CPU" />
-                            <TextBlock Grid.Column="1" Classes="subtle">
-                                <Run Text="{Binding Guest.CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
-                                <Run Text="·" />
-                                <Run Text="{Binding Guest.CpuCount}" />
-                                <Run Text="{l:Tr Common_Cores}" />
-                            </TextBlock>
+                            <TextBlock Classes="headline" Text="{Binding Guest.Name}" />
+                            <ContentControl Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Content="{Binding Guest}"
+                                            ContentTemplate="{StaticResource GuestChipTemplate}" />
                         </Grid>
-                        <ProgressBar Classes="usage" Value="{Binding Guest.CpuUsagePercent}" />
+                        <WrapPanel ItemSpacing="12">
+                            <TextBlock Classes="subtle">
+                                <Run Text="{Binding KindText}" />
+                                <Run Text="{Binding Guest.VmId}" />
+                                <Run Text="·" />
+                                <Run Text="{Binding Guest.Node}" />
+                            </TextBlock>
+                            <TextBlock Classes="subtle" IsVisible="{Binding Guest.Pool, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <Run Text="{l:Tr MainWindow_22}" />
+                                <Run Text="{Binding Guest.Pool}" />
+                            </TextBlock>
+                            <TextBlock Classes="subtle" IsVisible="{Binding Guest.IsRunning}">
+                                <Run Text="{l:Tr Node_Uptime}" />
+                                <Run Text="{Binding Guest.UptimeDisplaySeconds, Converter={x:Static c:Conv.Uptime}}" />
+                            </TextBlock>
+                            <TextBlock Classes="subtle" Text="{Binding Guest.HaState, Converter={x:Static c:PhoneConv.HaState}}"
+                                       Foreground="{Binding Guest.HaState, Converter={x:Static c:PhoneConv.HaBrush}}"
+                                       IsVisible="{Binding Guest.HaState, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </WrapPanel>
+                        <!-- 태그 — 누르면 고친다 -->
+                        <Button Classes="row" Margin="0,-6" Padding="0" MinHeight="44" HorizontalAlignment="Left"
+                                Command="{Binding EditTagsCommand}" IsHitTestVisible="{Binding CanEditTags}"
+                                ToolTip.Tip="{l:Tr Guest2_TagsEdit}" IsVisible="{Binding !!Guest.Tags.Length}">
+                            <s:TagList Tags="{Binding Guest.Tags}" Wraps="True" />
+                        </Button>
                     </StackPanel>
-                    <StackPanel Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{l:Tr Common_Memory}" />
-                            <TextBlock Grid.Column="1" Classes="subtle">
-                                <TextBlock.Text>
-                                    <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
+
+                    <ItemsControl ItemsSource="{Binding Addresses}" IsVisible="{Binding !!Addresses.Count}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Classes="copy" ToolTip.Tip="{l:Tr Common_Copy}"
+                                        Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).CopyTextCommand}"
+                                        CommandParameter="{Binding}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   FontFamily="fonts:App#JetBrains Mono, fonts:App#Pretendard" />
+                                        <Path Grid.Column="1" Classes="icon" Width="{v:Size 15}" Height="{v:Size 15}" Margin="10,0,0,0" Opacity="0.7"
+                                              Data="{StaticResource IconCopy}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="copy" HorizontalAlignment="Left" Content="{Binding MoreAddressesText}"
+                            Command="{Binding ShowAllAddressesCommand}" IsVisible="{Binding HasMoreAddresses}" />
+                    <!-- 주소 단추와 같은 높이 — 주소가 늦게 와도 아래 전원 단추가 밀려 잘못 눌리지 않게 -->
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="44" IsVisible="{Binding AddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Classes="subtle" Text="{Binding AddressHint}" TextWrapping="Wrap" TextTrimming="None"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="link" Margin="8,0,-8,0" MinHeight="44" VerticalAlignment="Center" Content="{l:Tr Gs_TurnAgentOn}"
+                                Command="{Binding TurnAgentOnCommand}" IsVisible="{Binding CanTurnAgentOn}" />
+                    </Grid>
+
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <WrapPanel ItemSpacing="8">
+                                    <TextBlock Text="CPU" />
+                                    <TextBlock Classes="subtle" Text="{Binding Guest.NodeCpuPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
+                                </WrapPanel>
+                                <TextBlock Grid.Column="1" Classes="subtle">
+                                    <Run Text="{Binding Guest.CpuUsagePercent, Converter={x:Static c:Conv.Percent}}" />
+                                    <Run Text="·" />
+                                    <Run Text="{Binding Guest.CpuCount}" />
+                                    <Run Text="{l:Tr Common_Cores}" />
+                                </TextBlock>
+                            </Grid>
+                            <ProgressBar Classes="usage level" Value="{Binding Guest.CpuUsagePercent}" />
+                        </StackPanel>
+                        <StackPanel Spacing="6" IsVisible="{Binding Guest.IsRunning}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <WrapPanel ItemSpacing="8">
+                                    <TextBlock Text="{l:Tr Common_Memory}" />
+                                    <TextBlock Classes="subtle" Text="{Binding Guest.NodeMemPercent, Converter={x:Static mv:MainConv.NodeShare}}" />
+                                </WrapPanel>
+                                <TextBlock Grid.Column="1" Classes="subtle">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
+                                            <Binding Path="Guest.MemBytes" />
+                                            <Binding Path="Guest.MaxMemBytes" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </Grid>
+                            <ProgressBar Classes="usage level">
+                                <ProgressBar.Value>
+                                    <MultiBinding Converter="{x:Static c:Conv.Ratio}">
                                         <Binding Path="Guest.MemBytes" />
                                         <Binding Path="Guest.MaxMemBytes" />
                                     </MultiBinding>
-                                </TextBlock.Text>
-                            </TextBlock>
+                                </ProgressBar.Value>
+                            </ProgressBar>
+                        </StackPanel>
+                        <!-- 사용량을 모르면(VM·꺼진 CT) 크기만 -->
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding DiskLabel}" />
+                                <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding DiskBar.Text}" />
+                            </Grid>
+                            <ProgressBar Classes="usage level" Value="{Binding DiskBar.Percent, TargetNullValue=0}"
+                                         IsVisible="{Binding DiskBar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding Guest.IsRunning}">
+                            <TextBlock Text="{l:Tr Common_Network}" />
+                            <!-- 위아래로 넓게 눌리되 줄은 높아지지 않게 -->
+                            <Button Grid.Column="1" Classes="link" MinHeight="44" Margin="0,-12,0,-16" VerticalAlignment="Top" Content="{l:Tr Gs_NetworkDetails}"
+                                    Command="{Binding ShowNetworkCommand}" IsVisible="{Binding HasNetworkCards}" />
+                            <WrapPanel Grid.Column="2" ItemSpacing="12" HorizontalAlignment="Right">
+                                <TextBlock Classes="subtle">
+                                    <Run Text="↓" />
+                                    <Run Text="{Binding Guest.NetInBytes, Converter={x:Static c:Conv.Bytes}}" />
+                                </TextBlock>
+                                <TextBlock Classes="subtle">
+                                    <Run Text="↑" />
+                                    <Run Text="{Binding Guest.NetOutBytes, Converter={x:Static c:Conv.Bytes}}" />
+                                </TextBlock>
+                            </WrapPanel>
                         </Grid>
-                        <ProgressBar Classes="usage">
-                            <ProgressBar.Value>
-                                <MultiBinding Converter="{x:Static c:Conv.Ratio}">
-                                    <Binding Path="Guest.MemBytes" />
-                                    <Binding Path="Guest.MaxMemBytes" />
-                                </MultiBinding>
-                            </ProgressBar.Value>
-                        </ProgressBar>
-                    </StackPanel>
-                    <StackPanel Spacing="6" IsVisible="{Binding !IsQemu}">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{l:Tr Common_Disk}" />
-                            <TextBlock Grid.Column="1" Classes="subtle">
-                                <TextBlock.Text>
-                                    <MultiBinding Converter="{x:Static c:Conv.UsedOf}">
-                                        <Binding Path="Guest.DiskBytes" />
-                                        <Binding Path="Guest.MaxDiskBytes" />
-                                    </MultiBinding>
-                                </TextBlock.Text>
-                            </TextBlock>
+                        <!-- 한 줄로 두어, 늦게 와도 아래 전원 단추가 밀리지 않는다 -->
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Text="{l:Tr Guest2_LastBackupLabel}" />
+                            <TextBlock Grid.Column="1" Classes="subtle" Classes.warn="{Binding IsBackupStale}" Margin="12,0,0,0" HorizontalAlignment="Right"
+                                       TextWrapping="NoWrap" Text="{Binding LastBackup}" />
                         </Grid>
-                        <ProgressBar Classes="usage">
-                            <ProgressBar.Value>
-                                <MultiBinding Converter="{x:Static c:Conv.Ratio}">
-                                    <Binding Path="Guest.DiskBytes" />
-                                    <Binding Path="Guest.MaxDiskBytes" />
-                                </MultiBinding>
-                            </ProgressBar.Value>
-                        </ProgressBar>
+                        <TextBlock Classes="subtle" Text="{Binding NoBackupReason}" TextWrapping="Wrap" TextTrimming="None"
+                                   IsVisible="{Binding NoBackupReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 전원 — 지금 할 수 있는 것만. 작업이 도는 동안은 같은 자리에 진행 상황 -->
+            <ItemsControl ItemsSource="{Binding PowerEntries}" IsVisible="{Binding HasPowerEntries}" Margin="-4,0"
+                          MaxWidth="{Binding PowerEntries.Count, Converter={x:Static c:PhoneConv.TilesWidth}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MenuEntry">
+                        <Button Classes="tile" Classes.danger="{Binding IsDanger}" Classes.accent="{Binding IsPrimary}"
+                                Command="{Binding Command}" CommandParameter="{Binding Parameter}">
+                            <StackPanel Spacing="6">
+                                <Path Classes="icon" Width="{v:Size 20}" Height="{v:Size 20}" Data="{Binding IconKey, Converter={x:Static c:Conv.Icon}}" />
+                                <!-- 칸보다 긴 이름은 줄여서 한 줄로 — 줄을 바꾸면 '강제 정 / 지'가 된다 -->
+                                <Viewbox StretchDirection="DownOnly">
+                                    <TextBlock Text="{Binding Label}" TextTrimming="None" />
+                                </Viewbox>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="card" IsVisible="{Binding IsTaskRunning}">
+                <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{l:Tr Common_Network}" />
-                        <TextBlock Grid.Column="1" Classes="subtle">
-                            <Run Text="↓" />
-                            <Run Text="{Binding Guest.NetInBytes, Converter={x:Static c:Conv.Bytes}}" />
-                            <Run Text="  ↑" />
-                            <Run Text="{Binding Guest.NetOutBytes, Converter={x:Static c:Conv.Bytes}}" />
-                        </TextBlock>
+                        <TextBlock Text="{Binding Guest.RunningTask, Converter={x:Static c:PhoneConv.Doing}}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding Guest.RunningTask, Converter={x:Static c:PhoneConv.Started}}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" />
+                    <!-- 종료가 끝나지 않으면(운영체제가 답하지 않음) 여기서 바로 끊는다 -->
+                    <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding CanOpenTaskLog}">
+                        <Button Classes="wide" Content="{l:Tr TaskNotice_OpenLog}" Command="{Binding OpenTaskLogCommand}"
+                                v:IconAssist.Icon="{StaticResource IconList}" />
+                        <Button Grid.Column="2" Classes="wide danger" Content="{l:Tr GuestPower_Stop}" Command="{Binding RunPowerCommand}"
+                                CommandParameter="{x:Static p:GuestPowerAction.Stop}" IsVisible="{Binding CanForceStop}"
+                                v:IconAssist.Icon="{StaticResource IconSquare}" />
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- IP 주소 -->
-            <TextBlock Classes="section" Text="{l:Tr Guest_Addresses}" />
-            <Border Classes="card" Padding="6,4">
-                <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Addresses}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Grid ColumnDefinitions="*,Auto" Margin="8,0,0,0">
-                                    <SelectableTextBlock Text="{Binding}" VerticalAlignment="Center"
-                                                         FontFamily="fonts:App#JetBrains Mono, fonts:App#Pretendard" />
-                                    <Button Grid.Column="1" Classes="icon"
-                                            Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).CopyTextCommand}"
-                                            CommandParameter="{Binding}" ToolTip.Tip="{l:Tr Common_Copy}">
-                                        <Path Classes="icon" Width="16" Height="16" Data="{StaticResource IconCopy}" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="subtle" Margin="8,8" Text="{Binding AddressHint}" TextWrapping="Wrap"
-                               TextTrimming="None" IsVisible="{Binding AddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
-            </Border>
+            <Button Classes="wide" Classes.accent="{Binding Guest.IsRunning}" Content="{l:Tr Console_Open}" Command="{Binding OpenConsoleCommand}"
+                    IsVisible="{Binding CanOpenConsole}" v:IconAssist.Icon="{StaticResource IconMonitor}" />
+
+            <!-- 메모 -->
+            <StackPanel Spacing="8" IsVisible="{Binding HasNote}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section" Text="{l:Tr NodeTab_Notes}" VerticalAlignment="Center" Margin="4,0" />
+                    <Button Grid.Column="1" Classes="icon" Content="{l:Tr Action_Edit}" Command="{Binding EditNoteCommand}"
+                            IsVisible="{Binding CanEditNote}" v:IconAssist.Icon="{StaticResource IconPencil}" />
+                </Grid>
+                <Border Classes="card">
+                    <StackPanel>
+                        <v:MarkdownView Text="{Binding Note}" />
+                        <Button Classes="link" HorizontalAlignment="Left" Margin="-8,6,0,-6" MinHeight="40" Content="{l:Tr Common_More}"
+                                Command="{Binding ShowWholeNoteCommand}" IsVisible="{Binding HasMoreNote}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
 
             <!-- 스냅숏 -->
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="section" Text="{l:Tr Guest_Snapshots}" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Classes="icon" Command="{Binding CreateSnapshotCommand}" ToolTip.Tip="{l:Tr Snapshot_Create}"
-                        IsEnabled="{Binding !IsTaskRunning}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Classes="icon" Width="16" Height="16" Data="{StaticResource IconPlus}" />
-                        <TextBlock Text="{l:Tr Snapshot_Create}" VerticalAlignment="Center" />
+            <StackPanel Spacing="8" IsVisible="{Binding !Guest.IsTemplate}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section" Text="{l:Tr Guest_Snapshots}" VerticalAlignment="Center" Margin="4,0" />
+                    <Button Grid.Column="1" Classes="icon" Content="{l:Tr Snapshot_Create}" Command="{Binding CreateSnapshotCommand}"
+                            IsEnabled="{Binding CanTakeSnapshot}" v:IconAssist.Icon="{StaticResource IconPlus}" />
+                </Grid>
+                <Border Classes="card" Padding="0">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Snapshots}" IsEnabled="{Binding !IsTaskRunning}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:PveSnapshot">
+                                    <!-- 되돌리기·삭제는 둘 다 되돌릴 수 없는 작업 — 잘못 누르지 않게 크게, 사이를 띄운다 -->
+                                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,6,6,6">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Classes="subtle"
+                                                       Text="{Binding SnapTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
+                                            <TextBlock Classes="subtle" Text="{Binding Description}" TextWrapping="Wrap"
+                                                       TextTrimming="None"
+                                                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="icon" MinWidth="48" MinHeight="48"
+                                                Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).RollbackSnapshotCommand}"
+                                                CommandParameter="{Binding}" ToolTip.Tip="{l:Tr Snapshot_Rollback}"
+                                                AutomationProperties.Name="{l:Tr Snapshot_Rollback}">
+                                            <Path Classes="icon" Data="{StaticResource IconUndo}" />
+                                        </Button>
+                                        <Button Grid.Column="2" Classes="icon danger" MinWidth="48" MinHeight="48"
+                                                Margin="12,0,0,0"
+                                                Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).DeleteSnapshotCommand}"
+                                                CommandParameter="{Binding}" ToolTip.Tip="{l:Tr Action_Delete}"
+                                                AutomationProperties.Name="{l:Tr Action_Delete}">
+                                            <Path Classes="icon" Data="{StaticResource IconTrash}" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="row" Content="{Binding MoreSnapshotsText}" Command="{Binding OpenSnapshotsCommand}"
+                                IsVisible="{Binding HasMoreSnapshots}" />
+                        <TextBlock Classes="subtle" Margin="14,12" Text="{l:Tr Snapshot_None}"
+                                   IsVisible="{Binding HasNoSnapshots}" />
+                        <TextBlock Classes="subtle" Margin="14,12" Text="{Binding NoSnapshotReason}" TextWrapping="Wrap" TextTrimming="None"
+                                   IsVisible="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="subtle" Margin="14,12" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
+                                   TextTrimming="None" Foreground="{StaticResource BrushErr}"
+                                   IsVisible="{Binding HasSnapshotsError}" />
                     </StackPanel>
-                </Button>
-            </Grid>
-            <Border Classes="card" Padding="6,4">
+                </Border>
+            </StackPanel>
+
+            <!-- 관리 — 등록된 기능(하드웨어·옵션·백업·방화벽 등)과 게스트 작업(이전·템플릿 변환·삭제) -->
+            <TextBlock Classes="section" Text="{l:Tr Guest_Manage}" />
+            <Border Classes="card" Padding="0">
                 <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Snapshots}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:PveSnapshot">
-                                <!-- 되돌리기·삭제는 둘 다 되돌릴 수 없는 작업 — 잘못 누르지 않게 크게, 사이를 띄운다 -->
-                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,4,0,4">
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                        <TextBlock Classes="subtle"
-                                                   Text="{Binding SnapTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
-                                        <TextBlock Classes="subtle" Text="{Binding Description}" TextWrapping="Wrap"
-                                                   TextTrimming="None"
-                                                   IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Classes="icon" MinWidth="48" MinHeight="48"
-                                            Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).RollbackSnapshotCommand}"
-                                            CommandParameter="{Binding}" ToolTip.Tip="{l:Tr Snapshot_Rollback}"
-                                            AutomationProperties.Name="{l:Tr Snapshot_Rollback}">
-                                        <Path Classes="icon" Data="{StaticResource IconUndo}" />
-                                    </Button>
-                                    <Button Grid.Column="2" Classes="icon danger" MinWidth="48" MinHeight="48"
-                                            Margin="16,0,0,0"
-                                            Command="{Binding $parent[ItemsControl].((vm:GuestDetailViewModel)DataContext).DeleteSnapshotCommand}"
-                                            CommandParameter="{Binding}" ToolTip.Tip="{l:Tr Action_Delete}"
-                                            AutomationProperties.Name="{l:Tr Action_Delete}">
-                                        <Path Classes="icon" Data="{StaticResource IconTrash}" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="subtle" Margin="8,8" Text="{l:Tr Snapshot_None}"
-                               IsVisible="{Binding HasNoSnapshots}" />
-                    <TextBlock Classes="subtle" Margin="8,8" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
-                               TextTrimming="None" Foreground="{StaticResource DangerBrush}"
-                               IsVisible="{Binding HasSnapshotsError}" />
+                    <ItemsControl ItemsSource="{Binding ManagementEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
+                    <ItemsControl ItemsSource="{Binding ActionEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
                 </StackPanel>
             </Border>
 
             <!-- 설정 -->
             <Expander Header="{l:Tr Guest_Config}" HorizontalAlignment="Stretch" Margin="0,8,0,0">
                 <StackPanel>
-                <TextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None"
-                           Foreground="{StaticResource DangerBrush}" IsVisible="{Binding HasConfigError}" />
-                <ItemsControl ItemsSource="{Binding Config}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ConfigEntry">
-                            <StackPanel Margin="0,4" Spacing="1">
-                                <TextBlock Classes="subtle" FontSize="12" Text="{Binding Key}" />
-                                <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    <TextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None"
+                               Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
+                    <ItemsControl ItemsSource="{Binding Config}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConfigEntry">
+                                <StackPanel Margin="0,4" Spacing="1">
+                                    <TextBlock Classes="subtle" FontSize="{v:Font 12}" Text="{Binding Key}" />
+                                    <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Expander>
         </StackPanel>

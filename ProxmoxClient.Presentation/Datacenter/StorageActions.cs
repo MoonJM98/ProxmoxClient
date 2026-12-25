@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
@@ -35,7 +36,7 @@ internal static partial class StorageActions
             new TableAction
             {
                 LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => DigestGuard.RunAsync(() => EditAsync(api, row!["storage"], owner))
+                Run = (row, owner) => EditAsync(api, row!["storage"], owner)
             },
             DeleteAction(row => UiText.T("DcStorage_DeleteConfirm", row["storage"]),
                 row => api.Storage.DeleteAsync(row["storage"]), "DcStorage_Deleted")
@@ -49,34 +50,42 @@ internal static partial class StorageActions
             new FormField
             {
                 Key = "type", LabelKey = "Table_Type", Kind = FormFieldKind.Choice, Initial = "dir",
-                Choices = StorageType.All.Select(t => (t.Type, t.LabelKey)).ToList()
+                Choices = StorageType.All.Select(t => (t.Type, t.LabelKey)).ToList(),
+                ChoiceNote = type => UiText.T("Cm_StorageAbout_" + type)
             }
         ]);
         if (picked is null) return null;
 
         var type = StorageType.All.First(t => t.Type == picked["type"]);
         var nodes = await NodeChoicesAsync(api);
-        return await SubmitAsync(owner, UiText.T("DcStorage_AddTitle", UiText.T(type.LabelKey)),
-            Fields(type, null, nodes, api), values => api.Storage.CreateAsync(CreateForm(type, values)),
-            "DcStorage_Added", titleIsKey: false, validate: values => Validate(type, values, isCreate: true));
+        var (storage, key) = (string.Empty, string.Empty);
+        var done = await SubmitAsync(owner, UiText.T("DcStorage_AddTitle", UiText.T(type.LabelKey)),
+            Fields(type, null, nodes, api, await StorageScans.NodeFieldAsync(api, type)), async values =>
+            {
+                storage = values["storage"];
+                return key = await api.Storage.CreateAsync(CreateForm(type, values));
+            },
+            "DcStorage_Added", titleIsKey: false, validate: values => Validate(type, values, isCreate: true),
+            target: api.Storage.Feature(nameof(StorageApi.CreateAsync)));
+        if (key.Length > 0) await AppUi.ShowEncryptionKeyAsync(owner, api.Profile.Host, storage, key);
+        return done;
     }
 
     private static async Task<string?> EditAsync(ProxmoxApiClient api, string storage, object? owner)
     {
-        var config = (await api.Storage.GetAsync(storage))
-            .ToDictionary(kv => kv.Key,
-                kv => kv.Key == "prune-backups" ? PropertyString.FromJsonObject(kv.Value) : kv.Value,
-                StringComparer.Ordinal);
-        var typeName = config.TryGetValue("type", out var t) ? t : string.Empty;
+        var config = Shown(await api.Storage.GetAsync(storage));
+        var typeName = Value(config, "type");
         if (StorageType.All.FirstOrDefault(s => s.Type == typeName) is not { } type)
             return UiText.T("DcStorage_UnsupportedType", typeName);
 
-        var nodes = await NodeChoicesAsync(api);
-        return await SubmitAsync(owner, UiText.T("DcStorage_EditTitle", storage),
-            Fields(type, config, nodes),
-            values => api.Storage.UpdateAsync(storage, WithDigest(EditForm(type, values), config)),
-            "DcStorage_Updated",
-            titleIsKey: false, validate: values => Validate(type, values, isCreate: false));
+        var fields = Fields(type, config, await NodeChoicesAsync(api));
+        var key = string.Empty;
+        var done = await SubmitAsync(owner, UiText.T("DcStorage_EditTitle", storage), fields,
+            async values => key = await api.Storage.UpdateAsync(storage, WithDigest(EditForm(type, config, fields, values), config)),
+            "DcStorage_Updated", titleIsKey: false, validate: values => Validate(type, values, isCreate: false),
+            target: api.Storage.Feature(nameof(StorageApi.UpdateAsync)));
+        if (key.Length > 0) await AppUi.ShowEncryptionKeyAsync(owner, api.Profile.Host, storage, key);
+        return done;
     }
 
     /// <summary>
@@ -90,7 +99,16 @@ internal static partial class StorageActions
         return form;
     }
 
-    private static async Task<IReadOnlyList<(string, string)>> NodeChoicesAsync(ProxmoxApiClient api)
+    /// <summary>서버 설정 → 창에 보일 값. 보존 규칙은 한 줄 글로, NFS 마운트 옵션은 버전과 나머지로 나눈다.</summary>
+    internal static Dictionary<string, string> Shown(IReadOnlyDictionary<string, string> config)
+    {
+        var shown = new Dictionary<string, string>(config, StringComparer.Ordinal);
+        shown["prune-backups"] = PropertyString.FromJsonObject(Value(config, "prune-backups"));
+        (shown[NfsOptions.VersionKey], shown[NfsOptions.OthersKey]) = NfsOptions.Split(Value(config, "options"));
+        return shown;
+    }
+
+    internal static async Task<IReadOnlyList<(string, string)>> NodeChoicesAsync(ProxmoxApiClient api)
     {
         return (await api.GetNodesAsync()).Select(n => (n.Node, n.Node))
             .OrderBy(n => n.Item1, StringComparer.OrdinalIgnoreCase).ToList();
@@ -100,10 +118,10 @@ internal static partial class StorageActions
 
     /// <summary>
     ///     <paramref name="config" /> 가 null 이면 추가, 아니면 수정(서버 설정으로 채움). api 를 주면 추가 창의
-    ///     서버·풀 칸을 서버에서 찾아볼 수 있다(<see cref="StorageScans" />).
+    ///     서버·풀 칸을 서버에서 찾아볼 수 있다(<see cref="StorageScans" />). <paramref name="scanNode" /> 는 찾아볼 노드 칸.
     /// </summary>
     internal static List<FormField> Fields(StorageType type, IReadOnlyDictionary<string, string>? config,
-        IReadOnlyList<(string, string)> nodes, ProxmoxApiClient? api = null)
+        IReadOnlyList<(string, string)> nodes, ProxmoxApiClient? api = null, FormField? scanNode = null)
     {
         var isCreate = config is null;
         string V(string key) => config is not null && config.TryGetValue(key, out var v) ? v : string.Empty;
@@ -112,27 +130,30 @@ internal static partial class StorageActions
         if (isCreate)
             fields.Add(new FormField { Key = "storage", LabelKey = "Table_Id", Required = true, Trim = true,
                 Hint = UiText.T("StorageHint_Id") });
+        if (scanNode is not null) fields.Add(scanNode);
 
         foreach (var (field, createOnly) in type.Fields)
         {
-            if (!isCreate && createOnly)
+            if (!isCreate && (createOnly || IsOwnCeph(field.Key)))
             {
                 // 만든 뒤에는 바꿀 수 없다 — 값만 보여 준다(웹 UI 의 표시 칸)
-                fields.Add(new FormField { Key = "_" + field.Key, Kind = FormFieldKind.Section,
-                    LabelKey = $"{UiText.T(field.LabelKey)}: {V(field.Key)}" });
+                if (FixedText(field, V(field.Key)) is { Length: > 0 } text)
+                    fields.Add(new FormField { Key = field.Key, Kind = FormFieldKind.Section, Advanced = field.Advanced,
+                        LabelKey = $"{UiText.T(field.LabelKey)}: {text}" });
                 continue;
             }
 
             var secret = field.Kind == FormFieldKind.Password || field.Key == "keyring";
-            fields.Add(Localized(field, isCreate ? field.Initial : secret ? "" : V(field.Key),
-                required: field.Required && (isCreate || !secret),
-                hint: !isCreate && secret ? "StorageHint_KeepSecret" : field.Hint,
+            fields.Add(Localized(field, isCreate ? field.Initial : secret ? "" : Now(field),
+                required: isCreate ? field.Required : field.Key == "monhost" || (field.Required && !secret),
+                hint: isCreate ? field.Hint : EditHint(field, secret),
                 suggest: isCreate && api is not null ? StorageScans.For(api, type, type.Fields, field.Key) : null));
         }
 
         fields.AddRange(ContentFields(type, isCreate ? type.DefaultContent : V("content")));
-        fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Kind = FormFieldKind.MultiChoice,
-            Choices = nodes, Initial = V("nodes"), Hint = UiText.T("StorageHint_Nodes") });
+        fields.Add(new FormField { Key = "nodes", LabelKey = "Table_Nodes", Kind = FormFieldKind.MultiChoice,
+            Choices = nodes, Initial = V("nodes"), Hint = UiText.T("StorageHint_Nodes"),
+            FillOthers = scanNode is null ? null : values => StorageScans.FollowNodes(scanNode, values) });
         fields.Add(new FormField { Key = "enable", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
             Initial = V("disable") is "1" ? "0" : "1" });
         if (type.HasShared)
@@ -144,7 +165,31 @@ internal static partial class StorageActions
         if (type.HasRetention)
             fields.AddRange(RetentionFields(isCreate ? "keep-all=1" : V("prune-backups"),
                 V("max-protected-backups")));
+        if (type.Type == "pbs") fields.AddRange(PbsEncryption.Fields(config));
         return fields;
+
+        // 설정에 모니터 주소가 없으면 이 클러스터의 Ceph 다 — 주소와 키는 서버가 안다
+        bool IsOwnCeph(string key) => key is "monhost" or "keyring" && V("monhost").Length == 0;
+
+        // 서버는 끈 확인란을 보내지 않는다
+        string Now(FormField field) => field.Kind == FormFieldKind.Bool ? V(field.Key) == "1" ? "1" : "0" : V(field.Key);
+    }
+
+    private static string FixedText(FormField field, string value)
+    {
+        if (field.Kind == FormFieldKind.Bool) return UiText.T(value == "1" ? "GuestOptions_Yes" : "GuestOptions_No");
+        return field.Key == "monhost" ? UiText.T("St_OwnCeph") : value;
+    }
+
+    private static string? EditHint(FormField field, bool isSecret)
+    {
+        if (isSecret) return "StorageHint_KeepSecret";
+        return field.Key switch
+        {
+            "monhost" => "St_MonhostEditHint",
+            "snapshot-as-volume-chain" => "St_VolumeChainEditHint",
+            _ => field.Hint
+        };
     }
 
     /// <summary>힌트는 리소스 키로 두었다가 창을 만들 때 번역한다(정적 초기화에서 번역하지 않도록).</summary>
@@ -157,7 +202,7 @@ internal static partial class StorageActions
         return new FormField
         {
             Key = f.Key, LabelKey = f.LabelKey, Kind = f.Kind, Choices = f.Choices, Required = required,
-            Initial = initial, Advanced = f.Advanced, Trim = f.Trim, Hint = text, Suggest = suggest
+            Initial = initial, Advanced = f.Advanced, Trim = f.Trim, Hint = text, Suggest = suggest, Number = f.Number
         };
     }
 
@@ -195,12 +240,13 @@ internal static partial class StorageActions
             Initial = keepAll ? "1" : "0", Hint = UiText.T("StorageHint_KeepAll") };
         foreach (var key in KeepKeys)
             yield return new FormField { Key = key, LabelKey = KeepLabel(key),
-                Initial = p.Get(key), Trim = true };
+                Initial = p.Get(key), Trim = true, Number = new NumberRange(0), VisibleWhen = values => values["keep-all"] != "1" };
         yield return new FormField { Key = "max-protected-backups", LabelKey = "StorageField_MaxProtected",
-            Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected") };
+            Initial = maxProtected, Trim = true, Advanced = true, Hint = UiText.T("StorageHint_MaxProtected"),
+            Number = new NumberRange(-1) };
     }
 
-    private static string ContentLabel(string content)
+    internal static string ContentLabel(string content)
     {
         return content switch
         {
@@ -211,6 +257,11 @@ internal static partial class StorageActions
             "backup" => "StorageContent_backup",
             "snippets" => "StorageContent_snippets",
             "import" => "StorageContent_import",
+            // 게스트 볼륨의 종류까지 정한 저장소(최신 서버)
+            "vm-vol" => "St_ContentVmDisk",
+            "vm-state" => "St_ContentVmState",
+            "ct-vol" => "St_ContentCtVolume",
+            "none" => "St_ContentNone",
             _ => content
         };
     }

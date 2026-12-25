@@ -17,6 +17,7 @@ using ProxmoxClient.UI.Views.Console;
 using ProxmoxClient.UI.Views.Main;
 
 // 사용법: --port 8006 --out shots --mode desktop|mobile --target cluster|datacenter|node|storage|guest:100|lxc:200|all
+LinuxHarfBuzz.Load();
 var options = ParseArgs(args);
 var port = int.Parse(options.GetValueOrDefault("port", "8006"));
 var outDir = options.GetValueOrDefault("out", "shots");
@@ -30,6 +31,9 @@ CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture =
     CultureInfo.GetCultureInfo(options.GetValueOrDefault("culture", "ko-KR"));
 var profileDir = Path.Combine(Path.GetTempPath(), "uisnap-" + Guid.NewGuid().ToString("N"));
 AppServices.ProfilesDirectory = profileDir;
+// 설정·마지막 로그인·앱 기록도 임시 폴더에 — 이 컴퓨터에서 쓰는 앱의 파일이나 동시에 도는 다른 검사와 섞이지 않게
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Directory.CreateDirectory(Path.Combine(profileDir, "config")).FullName);
+Environment.SetEnvironmentVariable("XDG_DATA_HOME", Directory.CreateDirectory(Path.Combine(profileDir, "data")).FullName);
 AppServices.SecretStore = new MemorySecretStore();
 // 테마가 앱 초기화 때 화면 형태를 읽으므로 먼저 정한다
 PlatformInfo.FormFactor = tablet ? FormFactor.Tablet : desktop ? FormFactor.Desktop : FormFactor.Mobile;
@@ -39,6 +43,7 @@ AppBuilder.Configure<App>().UseSkia()
 
 
 var failures = 0;
+var checks = 0;
 Dispatcher.UIThread.UnhandledException += (_, e) =>
 {
     failures++;
@@ -46,9 +51,13 @@ Dispatcher.UIThread.UnhandledException += (_, e) =>
     e.Handled = true;
 };
 
+// --text 150: 설정의 글자 크기(%)
+if (options.TryGetValue("text", out var text)) TextScale.UserPercent = int.Parse(text);
+// --size 884x1104: 창 크기를 바꿔 본다(펼친 폴더블·태블릿 가로세로·큰 창)
+var size = options.GetValueOrDefault("size", desktop ? "1280x820" : "412x860").Split('x');
 var window = new Window
 {
-    Width = desktop ? 1280 : 412, Height = desktop ? 820 : 860, Content = new AppShell()
+    Width = int.Parse(size[0]), Height = int.Parse(size[1]), Content = new AppShell { KeepsLayout = !target.Equals("check:layout", StringComparison.OrdinalIgnoreCase) }
 };
 window.Show();
 Pump(600);
@@ -110,6 +119,9 @@ Shot("profile-edit");
 // 화면 키보드 — 아래쪽 입력 칸에 포커스하고 키보드(360px)가 올라오면 그 칸이 키보드 위에 보여야 한다
 if (!desktop)
 {
+    // 화면이 열리며 뜬 인증서 질문은 닫는다 — 대화상자가 떠 있으면 뒤 화면은 포커스를 받지 않는다
+    AppServices.Dialogs.Current?.CancelCommand.Execute(null);
+    Pump(200);
     var shell = window.GetVisualDescendants().OfType<AppShell>().First();
     var lowest = nav.CurrentPage!.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible)
         .OrderByDescending(t => t.TranslatePoint(new Avalonia.Point(0, 0), window)!.Value.Y).First();
@@ -448,10 +460,32 @@ if (target.StartsWith("preview:", StringComparison.Ordinal))
     {
         var navTabs = tabs.Select(t => new NavTab { Id = t.Id, LabelKey = t.LabelKey, IconKey = t.IconKey, Create = () => t.Create(context) })
             .ToList();
-        new NavWindow(area, area, "IconList", navTabs).Show();
+        new NavWindow(area, navTabs).Show();
         WalkNav(area.Replace('/', '-'));
         if (area == "selftest" && desktop) SelfTestWrites();
         await Wait(AppServices.Navigator.PopAsync());
+    }
+}
+
+// --target check:이름 — Checks/이름Checks.cs 의 RunAsync(대소문자 무시)
+if (target.StartsWith("check:", StringComparison.Ordinal))
+{
+    var checkType = Assembly.GetExecutingAssembly().GetTypes().FirstOrDefault(t =>
+        t.Name.Equals(target["check:".Length..] + "Checks", StringComparison.OrdinalIgnoreCase));
+    if (checkType is null)
+    {
+        failures++;
+        Console.WriteLine($"FAIL {target}: Checks 폴더에 없음");
+    }
+    else
+    {
+        await (Task)checkType.GetMethod("RunAsync")!.Invoke(null, [CheckContextOf(Check0)])!;
+        if (checks == 0)
+        {
+            var picked = Environment.GetEnvironmentVariable("ONLY") ?? Environment.GetEnvironmentVariable("CHECK_ONLY");
+            if (picked is not null) failures++;
+            Console.WriteLine(picked is null ? $"{target}: 이 배치에서는 볼 것이 없음" : $"FAIL {target}: '{picked}' 묶음이 없음");
+        }
     }
 }
 
@@ -540,7 +574,7 @@ async Task RdpCheck()
         // NLA: 틀린 비밀번호 → CredSSP 단계에서 서버가 STATUS_LOGON_FAILURE 로 거부 → 시간 초과가 아니라 바로 알아볼 수 있는 글
         Configure("wrong-" + rdpPassword);
         var started = DateTime.UtcNow;
-        await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest));
+        await OpenConsole(cluster.Session, guest);
         var failVm = (nav.CurrentPage as ConsolePage)?.DataContext as ConsoleViewModel;
         if (failVm is not null)
         {
@@ -561,7 +595,7 @@ async Task RdpCheck()
     {
         Configure("wrong-" + rdpPassword);
         var logFrom = LogSize();
-        await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest));
+        await OpenConsole(cluster.Session, guest);
         var loginPage = nav.CurrentPage as ConsolePage;
         var loginVm = loginPage?.DataContext as ConsoleViewModel;
         if (loginVm is not null)
@@ -569,6 +603,7 @@ async Task RdpCheck()
             WaitFor(() => loginVm.IsConnected || loginVm.CanReconnect, 30000);
             WaitFor(() => ColorsOf(loginVm.Vnc.Framebuffer) > 8, 15000);
             Pump(3000);
+            CloseConsoleGuide();
             Shot("rdp-login-screen");
             var fb = loginVm.Vnc.Framebuffer;
             int w = loginVm.Vnc.Width, h = loginVm.Vnc.Height;
@@ -609,7 +644,7 @@ async Task RdpCheck()
     }
 
     var connectFrom = LogSize();
-    await Wait(ConsoleLauncher.OpenGuestAsync(cluster.Session, guest)); // 디스플레이 rdp → RDP 콘솔
+    await OpenConsole(cluster.Session, guest); // 디스플레이 rdp → RDP 콘솔
     var page = nav.CurrentPage as ConsolePage;
     var vm = page?.DataContext as ConsoleViewModel;
     Check0("RDP 콘솔 고르기", "vga type=rdp → RDP 콘솔", vm?.Protocol.ToString() ?? "(콘솔 없음)",
@@ -629,6 +664,7 @@ async Task RdpCheck()
     WaitFor(() => vm.IsConnected || vm.CanReconnect, 30000);
     WaitFor(() => Colors() > 20, 30000); // 세션(Xorg·창 관리자·xterm 글자)이 뜨기까지 — 처음 로그인은 몇 초 걸린다
     Pump(2500);
+    CloseConsoleGuide();
     Check0("RDP 연결", "연결됨 · 화면 크기 = 보기 크기 · 화면 내용 있음",
         $"{(vm.IsConnected ? "연결됨" : vm.Status)} · {vm.Vnc.Width}×{vm.Vnc.Height} · 색 {Colors()}가지",
         vm.IsConnected && vm.Vnc.Width > 0 && Colors() > 3);
@@ -761,7 +797,7 @@ async Task MainScreensCheck()
 
     // 1) 작업 로그 — 응답이 2초 새로 고침 주기보다 느려도(첫 읽기 중 타이머가 돌아도) 줄이 겹치지 않는다
     FakeSet("tasklog_delay_ms=2600&tasklog_lines=1200");
-    var logVm = new TaskLogViewModel(cluster.Session, cluster.Tasks[0]);
+    var logVm = new TaskLogViewModel(cluster.Session.Api, cluster.Tasks[0]);
     await Wait(AppServices.Navigator.PushAsync(logVm));
     Pump(400);
     var spinner = Find<ProgressBar>(p => p.IsIndeterminate) is not null;
@@ -772,13 +808,14 @@ async Task MainScreensCheck()
     var distinct = logVm.Lines.Distinct().Count();
     Check0("작업 로그 줄 중복(느린 서버)", "1200줄, 겹침 없음", $"{logVm.Lines.Count}줄, 서로 다른 줄 {distinct}",
         logVm.Lines.Count == 1200 && distinct == 1200);
-    var realized = nav.CurrentPage!.GetVisualDescendants().OfType<SelectableTextBlock>().Count();
-    var logScroll = nav.CurrentPage!.GetVisualDescendants().OfType<ScrollViewer>().First(v => v.Name == "LogScroll");
+    var realized = nav.CurrentPage!.GetVisualDescendants().OfType<LogLine>().Count();
+    var log = nav.CurrentPage!.GetVisualDescendants().OfType<LogView>().First();
+    var logScroll = log.GetVisualDescendants().OfType<ScrollViewer>().First(v => v.Extent.Height > 5000);
     var atBottom = logScroll.Offset.Y + logScroll.Viewport.Height >= logScroll.Extent.Height - 30;
     Shot("tasklog-long");
     Check0("긴 작업 로그", "보이는 줄만 그림(가상화)·맨 아래로 따라감", $"그린 줄 {realized}, {(atBottom ? "맨 아래" : $"위치 {logScroll.Offset.Y:F0}/{logScroll.Extent.Height:F0}")}",
-        realized < 300 && atBottom);
-    Check0("작업 로그 전체 복사", "모든 줄", $"{logVm.LogText.Split('\n').Length}줄", logVm.LogText.Split('\n').Length == 1200);
+        realized is > 0 and < 300 && atBottom);
+    Check0("작업 로그 전체 복사", "모든 줄", $"{log.Text.Split('\n').Length}줄", log.Text.Split('\n').Length == 1200);
     FakeSet("tasklog_delay_ms=0&tasklog_lines=3");
     await Wait(AppServices.Navigator.PopAsync());
 
@@ -835,7 +872,10 @@ async Task MainScreensCheck()
     var stillSpinning = Find<ProgressBar>(p => p.IsIndeterminate) is not null;
     Check0("연결 실패 상태", "탭마다 오류 배너, 진행 표시 멈춤", $"배너 [{string.Join(",", banners.Select(b => b ? "O" : "X"))}], 진행 표시 {(stillSpinning ? "돎" : "멈춤")}",
         banners.All(b => b) && !stillSpinning && !dead.IsLoading);
-    await Wait(AppServices.Navigator.PopAsync());
+    await Wait(AppServices.Navigator.PopAsync()); // 뒤로 가기는 로그아웃을 묻는다 — 확인하면 서버 목록
+    WaitFor(() => AppServices.Dialogs.Current is not null, 2000);
+    AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
+    WaitFor(() => nav.CurrentPage?.DataContext is ProfilesViewModel, 3000);
 
     // 5) 오래 걸리는 연결 — 진행 표시의 취소(뒤로 가기)로 바로 멈추고 오류 창을 띄우지 않는다
     FakeSet("ticket_delay_ms=6000");
@@ -900,7 +940,7 @@ if (target == "manage")
     // 방화벽: 지우기는 목록의 digest 를 쿼리로 보낸다(가짜 서버의 digest 를 처음 값으로)
     await Wait(mapi.GetObjectAsync("__fake/fw-digest"));
     var fw = new ProxmoxClient.UI.Views.Guest.Tabs.FirewallTab(mapi,
-        ProxmoxClient.Core.Models.FirewallScope.ForGuest(vm100.Node, vm100.Kind, vm100.VmId));
+        ProxmoxClient.Core.Models.FirewallScope.ForGuest(vm100));
     await Wait(AppServices.Navigator.PushViewAsync("fw", fw));
     Pump(1500);
     var fwTable = fw.GetVisualDescendants().OfType<TableTab>().First();
@@ -913,11 +953,11 @@ if (target == "manage")
         if (AppServices.Dialogs.Sheet is ProxmoxClient.UI.Views.Shared.RowDetailSheet rowSheet)
         {
             Shot("row-detail-sheet");
-            // 목록 카드는 요약만 — 상세 시트에는 표의 모든 열이 빠짐없이 나와야 한다
+            // 목록 카드는 요약만 — 상세 시트에는 표의 열이 빠짐없이 나와야 한다(드물게 쓰는 칸은 값이 있을 때만)
             var texts = rowSheet.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToHashSet();
             string[] headers = ["FirewallWindow_06", "FirewallWindow_05", "FirewallWindow_07", "FirewallWindow_08",
-                "FirewallWindow_09", "FwRule_Iface", "FirewallWindow_10", "FirewallWindow_12", "FwRule_SourcePort",
-                "FwRule_Dest", "FirewallWindow_11", "FwRule_Log", "FirewallWindow_13"];
+                "FirewallWindow_09", "FirewallWindow_10", "FirewallWindow_12", "FwRule_Dest", "Sec_DestPort", "FwRule_Log",
+                "FirewallWindow_13"];
             var missing = headers.Where(h => !texts.Contains(L.T(h))).ToList();
             ManageCheck("row-sheet-all-columns", missing.Count == 0, "빠진 열: " + string.Join(",", missing));
         }
@@ -958,20 +998,22 @@ if (target == "manage")
     await Wait(AppServices.Navigator.PopAsync());
 
     // 스냅숏: CT 에는 RAM 포함 칸이 없고, 실행 중인 VM 에는 있다
-    bool RamOption(ProxmoxClient.Core.Models.PveResource guest, out bool enabled)
+    bool RamOption(ProxmoxClient.Core.Models.PveResource guest)
     {
-        var tab = new ProxmoxClient.UI.Views.Guest.Tabs.SnapshotsTab(mapi, guest);
+        var tab = new ProxmoxClient.UI.Views.Guest.Tabs.SnapshotsTab(mapi, guest, ProxmoxClient.Core.Models.PermissionsInfo.Admin);
         Wait(AppServices.Navigator.PushViewAsync("snap", tab)).GetAwaiter().GetResult();
         Pump(1200);
-        var box = tab.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Content as string == L.T("SnapshotDialog_09"));
-        enabled = box?.IsEnabled == true;
-        var visible = box?.IsVisible == true;
+        Press(ToolButton(tab, "SnapshotDialog_08"));
+        WaitFor(() => AppServices.Dialogs.IsSheetOpen, 5000);
+        var shown = AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<CheckBox>()
+            .Any(c => c.Content as string == L.T("SnapshotDialog_09") && c.IsEffectivelyEnabled);
+        AppServices.Dialogs.CloseSheet();
+        Pump(300);
         Wait(AppServices.Navigator.PopAsync()).GetAwaiter().GetResult();
-        return visible;
+        return shown;
     }
-    ManageCheck("ct-snapshot-no-ram", !RamOption(ct200, out _), "CT 200 RAM 칸 숨김");
-    var vmRam = RamOption(vm100, out var vmRamEnabled);
-    ManageCheck("vm-snapshot-ram", vmRam && vmRamEnabled, $"VM 100 RAM 칸 보임={vmRam} 켜짐={vmRamEnabled}");
+    ManageCheck("ct-snapshot-no-ram", !RamOption(ct200), "CT 200 RAM 칸 없음");
+    ManageCheck("vm-snapshot-ram", RamOption(vm100), "VM 100 RAM 칸 보임");
 }
 VpnReport();
 
@@ -1169,7 +1211,7 @@ async Task RealPveCheck()
     {
         var upid = Do(() => api.StartGuestAsync(nodeName, Qemu, 100));
         var task = Do(() => api.WaitTaskAsync(upid), 120000);
-        var logVm = new TaskLogViewModel(session, Do(() => api.GetTaskStatusAsync(upid)));
+        var logVm = new TaskLogViewModel(session.Api, Do(() => api.GetTaskStatusAsync(upid)));
         await Wait(AppServices.Navigator.PushAsync(logVm));
         WaitFor(() => logVm.IsLoaded && logVm.Lines.Any(l => l.Contains("TASK OK")), 20000);
         Shot("real-tasklog-start");
@@ -1186,7 +1228,7 @@ async Task RealPveCheck()
     {
         await Wait(cluster.RefreshAsync(false));
         var guest = cluster.Guests.First(g => g.VmId == 100);
-        await Wait(ConsoleLauncher.OpenGuestAsync(session, guest));
+        await OpenConsole(session, guest);
         var page = nav.CurrentPage as ConsolePage;
         var vm = page?.DataContext as ConsoleViewModel;
         if (page is null || vm is null)
@@ -1206,6 +1248,7 @@ async Task RealPveCheck()
 
         WaitFor(() => vm.IsConnected || vm.CanReconnect, 30000);
         WaitFor(() => Colors() > 1, 20000);
+        CloseConsoleGuide();
         Shot("real-vnc-connected");
         Result("vnc-connect", vm.IsConnected && vm.Vnc.Width > 0 && Colors() > 1,
             $"{(vm.IsConnected ? "연결됨" : vm.Status)} · {vm.Protocol} · {vm.Vnc.Width}×{vm.Vnc.Height} · 색 {Colors()}가지");
@@ -1364,7 +1407,8 @@ async Task RealPveCheck()
     // 9) 방화벽 규칙 추가·지우기 + digest(화면의 지우기 단추, 목록의 digest 를 쿼리로). 그 사이 서버에서 바뀌면 거절 → 알림
     await Step("firewall", async () =>
     {
-        var scope = ProxmoxClient.Core.Models.FirewallScope.ForGuest(nodeName, Qemu, 100);
+        var scope = ProxmoxClient.Core.Models.FirewallScope.ForGuest(
+            new ProxmoxClient.Core.Models.PveResource { Kind = Qemu, VmId = 100, Node = nodeName });
         var rulesPath = $"/nodes/{nodeName}/qemu/100/firewall/rules";
         int RuleCount() => Pvesh(rulesPath).GetArrayLength();
         foreach (var port in new[] { "2201", "2202" })
@@ -1485,6 +1529,10 @@ async Task RealPveCheck()
         });
     }
 
+    // 저장·복원·올리기 — 서버의 파일로 확인한다
+    await new UiSnapshot.Checks.RealServer(CheckContextOf((name, expect, got, pass) => Result(name, pass, $"{got} (기대: {expect})")),
+        nodeName, hasCt, Exec).RunAsync();
+
     // 10) TOTP 로그인(tfa@pve) · 11) API 토큰 로그인 — 서버 목록으로 돌아가 새 프로필로 연결
     async Task<ServerSession?> ConnectProfile(ConnectionProfile profile, string secretKind, string secret, Func<ProxmoxClient.UI.Views.Login.TfaDialog, Task>? tfa)
     {
@@ -1566,9 +1614,16 @@ async Task RealPveCheck()
 
 // ------------------------------------------------------------------ helpers
 
+UiSnapshot.Checks.CheckContext CheckContextOf(Action<string, string, string, bool> check) => new()
+{
+    Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
+    Cluster = cluster, Desktop = desktop, Port = port, Save = Shot, Check = check, Pump = Pump, Wait = Wait
+};
+
 void Check0(string name, string expect, string got, bool pass)
 {
     Console.WriteLine($"| {name} | {expect} | {got} | {(pass ? "통과" : "실패")} |");
+    checks++;
     if (!pass) failures++;
 }
 
@@ -1686,21 +1741,24 @@ async Task RealShellCheck()
     Check("Tab 자동 완성(bash)", "ech → echo", LastLine(), completed);
     Key(Avalonia.Input.Key.U, Avalonia.Input.RawInputModifiers.Control); // 줄 지우기
 
-    // 최근 명령 기록 — Enter 로 실행한 명령이 최신순으로 쌓이고, 고르면 입력 줄만 바뀐다(실행 안 함)
-    Run("echo hist-one");
-    WaitFor(Prompt, 3000);
-    Run("echo hist-two");
-    WaitFor(Prompt, 3000);
-    page.ShowHistory();
-    Pump(200);
-    var hist = page.AssistItems.Take(2).ToList();
-    Shot("realshell-history");
-    Check("최근 명령 목록", "echo hist-two, echo hist-one", string.Join(", ", hist), hist.SequenceEqual(["echo hist-two", "echo hist-one"]));
-    page.PickAssist("echo hist-one");
-    Pump(400);
-    Check("기록 고르기 → 입력 줄", "root@pve1:...# echo hist-one (실행 안 함)", LastLine(),
-        LastLine().EndsWith("# echo hist-one") && page.AssistItems.Count == 0);
-    Key(Avalonia.Input.Key.U, Avalonia.Input.RawInputModifiers.Control);
+    // 최근 명령 기록(손가락 화면만) — Enter 로 실행한 명령이 최신순으로 쌓이고, 고르면 입력 줄만 바뀐다(실행 안 함)
+    if (PlatformInfo.IsTouch)
+    {
+        Run("echo hist-one");
+        WaitFor(Prompt, 3000);
+        Run("echo hist-two");
+        WaitFor(Prompt, 3000);
+        page.ShowHistory();
+        Pump(200);
+        var hist = page.AssistItems.Take(2).ToList();
+        Shot("realshell-history");
+        Check("최근 명령 목록", "echo hist-two, echo hist-one", string.Join(", ", hist), hist.SequenceEqual(["echo hist-two", "echo hist-one"]));
+        page.PickAssist("echo hist-one");
+        Pump(400);
+        Check("기록 고르기 → 입력 줄", "root@pve1:...# echo hist-one (실행 안 함)", LastLine(),
+            LastLine().EndsWith("# echo hist-one") && page.AssistItems.Count == 0);
+        Key(Avalonia.Input.Key.U, Avalonia.Input.RawInputModifiers.Control);
+    }
 
     // Tab 후보 목록 — 후보가 여럿이면 bash 가 찍은 목록을 오버레이로, 고르면 그 후보로 완성
     var dir = "/tmp/fakepve-shell/home/cmpl";
@@ -2386,11 +2444,14 @@ async Task ConsoleUsabilityCheck()
     var logPath = options.GetValueOrDefault("serverlog", "");
     var guest = cluster.Guests.First(g => g.VmId == 100);
     if (!guest.IsRunning) Console.WriteLine("WARN guest 100 not running");
+    Task Fake(string path) => Wait(cluster.Session.Api.GetTableAsync("__fake/" + path));
+    await Fake("config?vmid=100&vga=qxl%2Cclipboard%3Dvnc"); // 게스트 클립보드를 잇는다
     await Wait(AppServices.Navigator.PushAsync(new ConsoleViewModel(cluster.Session, guest)));
     var page = (ProxmoxClient.UI.Views.Console.ConsolePage)nav.CurrentPage!;
     var vm = (ConsoleViewModel)page.DataContext!;
     WaitFor(() => vm.IsConnected, 10000);
     Pump(1500);
+    CloseConsoleGuide();
     Shot("console-connected");
     var surface = page.GetVisualDescendants().OfType<ProxmoxClient.UI.Views.Console.VncSurface>().First();
     var g = surface.Gestures;
@@ -2485,11 +2546,11 @@ async Task ConsoleUsabilityCheck()
         Pump(300);
         var bubbleTapEvents = Events().Count(e => e.StartsWith("pointer"));
         var keysShown = page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Esc" && b.IsEffectivelyVisible);
-        var settingsShown = page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == L.T("ConsoleSettingsWindow_01") && b.IsEffectivelyVisible);
+        var moreShown = page.GetVisualDescendants().OfType<Button>().Any(b => ToolTip.GetTip(b) as string == L.T("Common_More") && b.IsEffectivelyVisible);
         Shot("console-menu");
-        Check0("버블 누르기", "메뉴 열림(특수키·콘솔 설정 보임), 원격에 클릭 안 보냄",
-            $"메뉴 {(page.IsMenuOpen ? "열림" : "닫힘")}, 특수키 {(keysShown ? "보임" : "없음")}, 설정 {(settingsShown ? "보임" : "없음")}, 포인터 {bubbleTapEvents}개",
-            page.IsMenuOpen && keysShown && settingsShown && bubbleTapEvents == 0);
+        Check0("버블 누르기", "메뉴 열림(특수키·더 보기 보임), 원격에 클릭 안 보냄",
+            $"메뉴 {(page.IsMenuOpen ? "열림" : "닫힘")}, 특수키 {(keysShown ? "보임" : "없음")}, 더 보기 {(moreShown ? "보임" : "없음")}, 포인터 {bubbleTapEvents}개",
+            page.IsMenuOpen && keysShown && moreShown && bubbleTapEvents == 0);
 
         // 화면 키보드를 연 동안 화면을 만져 커서를 움직여도 키보드(입력 칸 포커스)가 유지된다(사용자 요청)
         var keyboardButton = page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("Console_Keyboard"));
@@ -2774,6 +2835,12 @@ async Task ConsoleUsabilityCheck()
         }
         Button Tip(string key) => page.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T(key));
         void Click(Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        void ClickClipboard(string itemKey)
+        {
+            var button = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == L.T("Con_Clipboard"));
+            ((MenuFlyout)button.Flyout!).Items.OfType<MenuItem>().First(i => i.Header as string == L.T(itemKey))
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        }
 
         input.Text = "Hi!";
         var soft = Events();
@@ -2784,32 +2851,35 @@ async Task ConsoleUsabilityCheck()
         soft = Events();
         Check("특수키 한/영", "스캔코드 ↓f2 ↑f2", SoftCodes(soft), SoftCodes(soft) == "↓0xf2 ↑0xf2");
 
-        // ⋯ 줄을 펼쳐 클립보드 단추를 쓴다
+        // ⋯ 줄을 펼친다
         var moreKeys = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "⋯");
         if (!page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "F1" && b.IsEffectivelyVisible)) Click(moreKeys);
         Pump(200);
         var deviceClipboard = TopLevel.GetTopLevel(page)!.Clipboard!;
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "ping-42");
         var bellsBefore = page.BellCount;
-        Click(Tip("Console_PasteToGuestTip"));
+        ClickClipboard("Console_PasteToGuest");
         Pump(300);
         soft = Events();
-        Pump(300); // 가짜 게스트가 같은 글을 클립보드로 돌려주고 벨을 울린다
+        Pump(300); // 가짜 게스트가 벨을 울린다
         Check("붙여넣기(게스트로)", "기기 클립보드 'ping-42' 를 게스트 클립보드로, 게스트 벨 → 화면 테두리 깜빡임",
             $"{string.Join(", ", soft)}, 벨 {page.BellCount - bellsBefore}번",
             soft.Any(e => e.Contains("cut b'ping-42'")) && page.BellCount > bellsBefore);
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "other");
-        Click(Tip("Console_CopyFromGuestTip"));
+        await Fake("vnc-guest?vmid=100&copy=pong-42");
+        ClickClipboard("Console_CopyFromGuest");
         Pump(1200);
         var copied = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(deviceClipboard);
-        Check("복사(게스트에서)", "게스트 클립보드 'ping-42' → 기기 클립보드", copied ?? "(없음)", copied == "ping-42");
+        Check("복사(게스트에서)", "게스트 클립보드 'pong-42' → 기기 클립보드", copied ?? "(없음)", copied == "pong-42");
 
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(deviceClipboard, "aB\r\n");
         Events();
-        Click(Tip("Console_TypeClipboardTip"));
+        ClickClipboard("Console_TypeClipboard");
+        Pump(300);
+        AppServices.Dialogs.Current?.ConfirmCommand.Execute(null); // 줄바꿈이 있어 묻는다
         soft = Events();
-        Check("클립보드 입력(키로)", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
+        Check("키 입력으로 넣기", "a ↓1e ↑1e, B = Shift+b, 줄바꿈 = Enter 한 번", SoftCodes(soft),
             SoftCodes(soft) == "↓0x1e ↑0x1e ↓0x2a ↓0x30 ↑0x30 ↑0x2a ↓0x1c ↑0x1c");
 
         // 떨어진 두 영역은 하나로 감싸지 않고 따로 올린다
@@ -2825,10 +2895,10 @@ async Task ConsoleUsabilityCheck()
         Check("휠 크기 반영", "0.5+0.5 → 위 1번, -3 → 아래 3번", $"{halfA}+{string.Join(",", halfB)} / {string.Join(",", three)}",
             halfA == 0 && halfB.SequenceEqual([8]) && three.SequenceEqual([16, 16, 16]));
 
-        // 1:1 = 원격 1픽셀이 화면 물리 1픽셀(화면 배율 반영, 원격이 작으면 맞춤)
+        // 1:1 = 원격 1픽셀이 화면 물리 1픽셀(화면 배율 반영)
         vp.SetMode(ViewMode.Actual);
         var physical = vp.Scale * surface.RenderScaling;
-        Check("1:1 보기", "원격 1px = 물리 1px(작으면 맞춤)", $"{physical:0.00}", Math.Abs(physical - 1) < 0.01 || vp.Zoom <= 1);
+        Check("1:1 보기", "원격 1px = 물리 1px — 원격이 화면보다 작아도", $"{physical:0.00} · 맞춤 {vp.FitScale * surface.RenderScaling:0.00}", Math.Abs(physical - 1) < 0.01);
 
         // 화면 크기가 바뀌어도(회전) 채우기 유지
         vp.SetMode(ViewMode.Fill);
@@ -3227,14 +3297,9 @@ async Task ConsoleUsabilityCheck()
     }
 
     // 콘솔 화면에서 콘솔 설정 열기 → 저장 → 돌아오면 새 설정으로 다시 연결
-    // 숨은 줄은 아직 그려지지 않아 단추가 없다 — [⋯]로 펼친다
-    var more = page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "⋯");
-    if (!page.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "F1"))
-        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-    Pump(300);
-    var settingsButton = page.GetVisualDescendants().OfType<Button>()
-        .FirstOrDefault(b => b.Content as string == L.T("ConsoleSettingsWindow_01"));
-    settingsButton?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    var settingsItem = page.GetVisualDescendants().OfType<Button>().Select(b => b.Flyout).OfType<MenuFlyout>()
+        .SelectMany(m => m.Items.OfType<MenuItem>()).FirstOrDefault(i => i.Header as string == L.T("ConsoleSettingsWindow_01"));
+    settingsItem?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
     WaitFor(() => nav.CurrentPage != page && nav.CurrentPage?.GetVisualDescendants().OfType<ProxmoxClient.UI.Views.Settings.ConsoleSettingsPage>().Any() == true, 5000);
     var opened = nav.CurrentPage != page;
     Shot("console-settings");
@@ -3244,8 +3309,8 @@ async Task ConsoleUsabilityCheck()
     save?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
     WaitFor(() => nav.CurrentPage == page && vm.Vnc != settingsSession && vm.IsConnected, 10000);
     var again = nav.CurrentPage == page && vm.Vnc != settingsSession && vm.IsConnected;
-    Check0("콘솔 설정(콘솔 화면에서)", "⋯ 줄의 [콘솔 설정] → 저장 → 다시 연결", $"{(settingsButton is null ? "단추 없음" : "단추 있음")}, {(opened ? "설정 열림" : "안 열림")}, {(again ? "다시 연결됨" : "연결 안 됨")}",
-        settingsButton is not null && opened && again);
+    Check0("콘솔 설정(콘솔 화면에서)", "[더 보기] 메뉴의 [콘솔 설정] → 저장 → 다시 연결", $"{(settingsItem is null ? "항목 없음" : "항목 있음")}, {(opened ? "설정 열림" : "안 열림")}, {(again ? "다시 연결됨" : "연결 안 됨")}",
+        settingsItem is not null && opened && again);
 
     // 앱이 배경으로 가면 끊고, 돌아오면 다시 연결(휴대폰·태블릿만)
     if (!desktop || tablet)
@@ -3267,6 +3332,26 @@ async Task ConsoleUsabilityCheck()
 // 항목 작업 단추가 있는 곳 — 휴대폰은 카드를 눌러 뜬 상세 시트, 데스크톱은 표 위 단추 줄
 Control RowActions(Control table) =>
     AppServices.Dialogs.Sheet is ProxmoxClient.UI.Views.Shared.RowDetailSheet sheet ? sheet : table;
+
+// 게스트 기본 콘솔 — 휴대폰은 여는 방식이 여럿이면 시트가 뜬다. 맨 위(기본)를 고른다
+async Task OpenConsole(ServerSession session, ProxmoxClient.Core.Models.PveResource guest)
+{
+    var opening = ConsoleLauncher.OpenGuestAsync(session, guest);
+    WaitFor(() => opening.IsCompleted || AppServices.Dialogs.IsSheetOpen, 30000);
+    (AppServices.Dialogs.Sheet as ProxmoxClient.UI.Views.Shared.RowDetailSheet)?.GetVisualDescendants().OfType<Button>().First()
+        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    await Wait(opening);
+}
+
+// 터치 기기에서 콘솔에 처음 연결하면 조작 안내가 화면을 덮는다
+void CloseConsoleGuide()
+{
+    if (!AppServices.Dialogs.IsSheetOpen) return;
+
+    Shot("console-guide");
+    AppServices.Dialogs.CloseSheet();
+    Pump(300);
+}
 
 void SetForeground(bool foreground) =>
     typeof(AppServices).Assembly.GetType("ProxmoxClient.UI.Services.AppLifecycle")!
@@ -3291,11 +3376,12 @@ void SelfTestWrites()
     WaitFor(() => AppServices.Dialogs.Current is not null);
     Shot("selftest-write-confirm");
     Console.WriteLine("WRITE-GUARD after form: " + (AppServices.Dialogs.Current?.Title ?? "NO DIALOG (BUG)"));
-    AppServices.Dialogs.Current?.CancelCommand.Execute(null); // 취소 → POST 가 나가면 안 된다
+    AppServices.Dialogs.Current?.CancelCommand.Execute(null); // 취소 → POST 가 나가면 안 되고 입력 창은 남는다
     Pump(800);
+    form.Dismiss();
+    Pump(300);
 
-    var list = table.GetVisualDescendants().OfType<ListBox>().First();
-    list.SelectedIndex = 0;
+    table.GetVisualDescendants().OfType<DataGrid>().First().SelectedIndex = 0;
     Pump(200);
     RowActions(table).GetVisualDescendants().OfType<Button>()
         .First(b => ToolTip.GetTip(b) as string == L.T("Action_Delete")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -3364,6 +3450,8 @@ void WalkNav(string name)
     var list = navWindow.GetVisualDescendants().OfType<ListBox>().First();
     for (var i = 0; i < list.ItemCount; i++)
     {
+        if (list.Items[i] is ListBoxItem { IsEnabled: false } or ListBoxItem { Tag: NavTab { Run: not null } }) continue; // 묶음 제목, 바로 여는 콘솔·셸
+
         if (desktop)
         {
             list.SelectedIndex = i;
@@ -3375,6 +3463,8 @@ void WalkNav(string name)
         }
         else
         {
+            list.ScrollIntoView(i); // 화면 밖 항목은 아직 만들어지지 않아 이름을 못 읽는다
+            Pump(100);
             var label = TabLabel(list, i);
             list.SelectedIndex = i; // 모바일: 탭 내용을 새 페이지로 연다
             Pump(1200);
@@ -3409,10 +3499,10 @@ void WalkSubTabs(string name)
     var subTabs = current?.GetVisualDescendants().OfType<SubTabsView>().FirstOrDefault();
     if (subTabs is null) return;
 
-    var chips = subTabs.GetVisualDescendants().OfType<RadioButton>().ToList();
-    for (var i = 1; i < chips.Count; i++)
+    var tabs = subTabs.GetVisualDescendants().OfType<ListBox>().First();
+    for (var i = 1; i < tabs.ItemCount; i++)
     {
-        chips[i].IsChecked = true;
+        tabs.SelectedIndex = i;
         Pump(1000);
         Shot($"{name}-sub{i}");
         CheckStatus($"{name}/sub{i}");
@@ -3530,6 +3620,10 @@ void Shot(string name)
 // 버튼 규칙 검사 — 글자가 두 줄로 꺾이거나, 잘리거나, 화면 밖으로 나간 단추를 적는다(사용자 요청: 규칙대로 정리)
 void AuditButtons(string screen)
 {
+    foreach (var unnamed in UiSnapshot.Checks.AccessChecks.Unnamed(window)) Console.WriteLine($"AUDIT {screen} | 이름 없음 | {unnamed}");
+    foreach (var bad in UiSnapshot.Checks.DisplayAudit.All(window)) Console.WriteLine($"AUDIT {screen} | {bad}");
+    foreach (var bad in UiSnapshot.Checks.DisplayAudit.NotScaled(window, Pump)) Console.WriteLine($"AUDIT {screen} | 박힌 글자 | {bad}");
+
     var winWidth = window.Bounds.Width;
     // 휴대폰에서 고정 폭으로 좁은 입력 칸(규칙: 모바일 입력은 오른쪽 끝까지)
     if (!desktop)
@@ -3593,11 +3687,6 @@ void AuditButtons(string screen)
         }
         if (!inHScroll && o.X + button.Bounds.Width > winWidth + 1)
             Console.WriteLine($"AUDIT {screen} | 화면 밖 | '{label}' | x {o.X:F0}+{button.Bounds.Width:F0} > {winWidth:F0}");
-        // 접근성 — 화면 낭독기가 읽을 이름(AutomationProperties.Name 또는 글자 내용)이 없는 단추
-        var spoken = Avalonia.Automation.AutomationProperties.GetName(button);
-        if (string.IsNullOrWhiteSpace(spoken) && button.Content is not string && !button.GetVisualDescendants().OfType<TextBlock>()
-                .Any(t => t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text)))
-            Console.WriteLine($"AUDIT {screen} | 이름 없음 | '{label}' | {button.GetType().Name} in {button.Parent?.GetType().Name}/{button.Parent?.Parent?.GetType().Name}");
         // 휴대폰 손가락 크기 — 40px 보다 작은 단추
         if (!desktop && (button.Bounds.Width < 40 || button.Bounds.Height < 40))
             Console.WriteLine($"AUDIT {screen} | 작은 터치 | '{label}' | {button.GetType().Name} {button.Bounds.Width:F0}x{button.Bounds.Height:F0}");

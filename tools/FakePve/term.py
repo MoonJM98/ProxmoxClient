@@ -69,7 +69,7 @@ def top(cols, rows):
     return ''.join(out)
 
 
-def serve(handler, drop=False):
+def serve(handler, drop=False, reject=False, real=False):
     key = handler.headers.get('Sec-WebSocket-Key', '')
     accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
     handler.send_response(101)
@@ -88,13 +88,14 @@ def serve(handler, drop=False):
     try:
         _, auth = ws.read_frame()
         log('auth %s' % auth.decode(errors='replace').strip())
-        send('OK')
-        if drop:
+        if not reject:
+            send('OK')
+        if drop or reject:
             log('drop')
             ws.sock.sendall(bytes([0x88, 0x02, 0x03, 0xE8]))
             ws.sock.shutdown(2)
             return
-        if os.environ.get('FAKEPVE_REAL_SHELL') == '1':
+        if real or os.environ.get('FAKEPVE_REAL_SHELL') == '1':
             serve_real(ws, send, log)
             return
         send(banner() + PROMPT)
@@ -219,7 +220,8 @@ def prepare_sandbox():
         with open(os.path.join(root, 'var/log/syslog'), 'w') as f:
             f.write('log line\n' * 100)
         os.symlink('/srv/www', os.path.join(root, 'www'))
-        os.chown(os.path.join(root, 'home/user'), 1000, 1000)
+        if os.geteuid() == 0:  # 다른 사용자는 주인을 바꿀 수 없다
+            os.chown(os.path.join(root, 'home/user'), 1000, 1000)
     os.makedirs(os.path.join(SANDBOX, 'home'), exist_ok=True)
     return shims
 
@@ -286,7 +288,8 @@ def serve_real(ws, send, log):
                         break
                     data, pending = rest[:n], rest[n:]
                     log('input %r' % data.decode('utf-8', errors='replace')[:4000])
-                    os.write(fd, data)
+                    while data:  # 한 번에 다 써지지 않을 수 있다
+                        data = data[os.write(fd, data):]
                     continue
                 pending = b''
     except (EOFError, ConnectionError, OSError):

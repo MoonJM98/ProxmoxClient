@@ -78,8 +78,9 @@ public static class ManagementTests
         c.Is(GuestInputChecks.IsSnapshotName(new string('a', 40)), "40자");
         c.Is(!GuestInputChecks.IsSnapshotName(new string('a', 41)), "41자 거부");
 
-        c.Is(GuestInputChecks.IsDescriptionLengthOk(new string('a', 8192)), "설명 8 KiB");
-        c.Is(!GuestInputChecks.IsDescriptionLengthOk(new string('가', 2731)), "한글 2731자(8193바이트) 거부");
+        c.Is(GuestInputChecks.IsDescriptionLengthOk(new string('a', 8192), 8), "게스트 메모 8 KiB");
+        c.Is(!GuestInputChecks.IsDescriptionLengthOk(new string('가', 2731), 8), "한글 2731자(8193바이트) 거부");
+        c.Is(GuestInputChecks.IsDescriptionLengthOk(new string('가', 2731), 64), "노드·데이터센터 메모는 64 KiB 까지");
 
         c.Is(GuestInputChecks.IsBalloonOk("2048", "4096"), "벌룬 ≤ 메모리");
         c.Is(GuestInputChecks.IsBalloonOk("0", "512"), "벌룬 0(끄기)");

@@ -83,9 +83,10 @@ public sealed partial class RfbClient
             var formats = _pendingClipboard is null ? 0u : ClipText;
             await SendExtendedClipboardAsync(ClipNotify | formats, [], ct).ConfigureAwait(false);
         }
-        else if ((flags & ClipNotify) != 0 && hasText)
+        else if ((flags & ClipNotify) != 0)
         {
-            await SendExtendedClipboardAsync(ClipRequest | ClipText, [], ct).ConfigureAwait(false);
+            if (hasText) await SendExtendedClipboardAsync(ClipRequest | ClipText, [], ct).ConfigureAwait(false);
+            else ServerCutText?.Invoke(string.Empty);
         }
         else if ((flags & ClipProvide) != 0 && hasText && ReadProvidedText(payload) is { } text)
         {

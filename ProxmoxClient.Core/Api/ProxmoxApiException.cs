@@ -132,6 +132,12 @@ public sealed class ProxmoxApiException : Exception
 
     private static readonly string[] DigestMismatchTexts = ["detected modified configuration", "checksum mismatch"];
 
+    /// <summary>서버가 digest 를 받지 않는 설정에서 앱이 직접 견주어 바뀐 것을 알았을 때.</summary>
+    internal static ProxmoxApiException DigestMismatch()
+    {
+        return new ProxmoxApiException(DigestMismatchTexts[0]);
+    }
+
     private static string BuildMessage(int statusCode, string? bodyExcerpt)
     {
         var excerpt = bodyExcerpt is { Length: > 0 }

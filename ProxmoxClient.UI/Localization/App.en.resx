@@ -90,9 +90,6 @@
     <data name="MainWindow_07" xml:space="preserve">
     <value>Storage</value>
   </data>
-    <data name="MainWindow_08" xml:space="preserve">
-    <value>Select a VM/CT below to see its details and graphs.</value>
-  </data>
     <data name="MainWindow_09" xml:space="preserve">
     <value>Console</value>
   </data>
@@ -100,7 +97,7 @@
     <value>More</value>
   </data>
     <data name="MainWindow_11" xml:space="preserve">
-    <value>Suspend</value>
+    <value>Pause</value>
   </data>
     <data name="MainWindow_12" xml:space="preserve">
     <value>Resume</value>
@@ -108,20 +105,8 @@
     <data name="MainWindow_13" xml:space="preserve">
     <value>Hibernate</value>
   </data>
-    <data name="MainWindow_14" xml:space="preserve">
-    <value>Clone...</value>
-  </data>
-    <data name="MainWindow_15" xml:space="preserve">
-    <value>Backup...</value>
-  </data>
-    <data name="MainWindow_16" xml:space="preserve">
-    <value>Firewall...</value>
-  </data>
     <data name="MainWindow_17" xml:space="preserve">
     <value> · Node </value>
-  </data>
-    <data name="MainWindow_18" xml:space="preserve">
-    <value> cores</value>
   </data>
     <data name="MainWindow_19" xml:space="preserve">
     <value>Memory</value>
@@ -154,13 +139,10 @@
     <value>Year</value>
   </data>
     <data name="MainWindow_29" xml:space="preserve">
-    <value>CPU · Memory · Network · Disk IO</value>
+    <value>Usage graphs</value>
   </data>
     <data name="MainWindow_30" xml:space="preserve">
     <value>New guest</value>
-  </data>
-    <data name="MainWindow_31" xml:space="preserve">
-    <value>Guests</value>
   </data>
     <data name="MainWindow_32" xml:space="preserve">
     <value></value>
@@ -173,15 +155,6 @@
   </data>
     <data name="MainWindow_35" xml:space="preserve">
     <value>Shut down</value>
-  </data>
-    <data name="MainWindow_36" xml:space="preserve">
-    <value>Stop (force)</value>
-  </data>
-    <data name="MainWindow_37" xml:space="preserve">
-    <value>Snapshots...</value>
-  </data>
-    <data name="MainWindow_38" xml:space="preserve">
-    <value>Settings...</value>
   </data>
     <data name="MainWindow_39" xml:space="preserve">
     <value>Type</value>
@@ -198,35 +171,11 @@
     <data name="MainWindow_43" xml:space="preserve">
     <value>Template</value>
   </data>
-    <data name="MainWindow_44" xml:space="preserve">
-    <value> · Cores </value>
-  </data>
-    <data name="MainWindow_45" xml:space="preserve">
-    <value>Memory </value>
-  </data>
     <data name="MainWindow_46" xml:space="preserve">
     <value>Kernel</value>
   </data>
     <data name="MainWindow_47" xml:space="preserve">
     <value>CPU cores</value>
-  </data>
-    <data name="MainWindow_48" xml:space="preserve">
-    <value>Load average</value>
-  </data>
-    <data name="MainWindow_49" xml:space="preserve">
-    <value>   (1 min · 5 min · 15 min)</value>
-  </data>
-    <data name="MainWindow_50" xml:space="preserve">
-    <value>Swap</value>
-  </data>
-    <data name="MainWindow_51" xml:space="preserve">
-    <value>Root filesystem</value>
-  </data>
-    <data name="MainWindow_52" xml:space="preserve">
-    <value>Node graphs (RRD)</value>
-  </data>
-    <data name="MainWindow_53" xml:space="preserve">
-    <value>Range:</value>
   </data>
     <data name="MainWindow_54" xml:space="preserve">
     <value>Type</value>
@@ -236,12 +185,6 @@
   </data>
     <data name="MainWindow_56" xml:space="preserve">
     <value>Usage</value>
-  </data>
-    <data name="MainWindow_57" xml:space="preserve">
-    <value>Used</value>
-  </data>
-    <data name="MainWindow_58" xml:space="preserve">
-    <value>Total</value>
   </data>
     <data name="MainWindow_59" xml:space="preserve">
     <value>Target</value>
@@ -271,22 +214,13 @@
     <value>Language</value>
   </data>
     <data name="AppSettingsWindow_06" xml:space="preserve">
-    <value>Applied as soon as you save. Untranslated items fall back to the default language (Korean).</value>
+    <value>The language changes when you restart the app.</value>
   </data>
     <data name="AppSettingsWindow_07" xml:space="preserve">
     <value>Size unit</value>
   </data>
     <data name="AppSettingsWindow_08" xml:space="preserve">
-    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MB)</value>
-  </data>
-    <data name="AppSettingsWindow_09" xml:space="preserve">
-    <value>VNC · Terminal</value>
-  </data>
-    <data name="AppSettingsWindow_10" xml:space="preserve">
-    <value>Encoding, quality, key input and terminal font</value>
-  </data>
-    <data name="AppSettingsWindow_11" xml:space="preserve">
-    <value>Open console settings...</value>
+    <value>Used for memory, disk and network/disk IO. Number format is #,##0.## (e.g. 1,536.5 MiB)</value>
   </data>
     <data name="AppSettingsWindow_12" xml:space="preserve">
     <value>Save</value>
@@ -298,7 +232,7 @@
     <value>Storage</value>
   </data>
     <data name="BackupWindow_04" xml:space="preserve">
-    <value>Only storages that support backup content are listed.</value>
+    <value>Only storages on this guest's node that can hold backups are listed.</value>
   </data>
     <data name="BackupWindow_05" xml:space="preserve">
     <value>Mode</value>
@@ -319,7 +253,7 @@
     <value>None</value>
   </data>
     <data name="BackupWindow_11" xml:space="preserve">
-    <value>The backup runs as a background task; follow its progress on the Tasks tab.</value>
+    <value>The backup continues if you leave this page, and you will be notified when it finishes.</value>
   </data>
     <data name="BackupWindow_12" xml:space="preserve">
     <value>Start backup</value>
@@ -390,12 +324,6 @@
     <data name="ConsoleSettingsWindow_11" xml:space="preserve">
     <value>Use QEMU extended key events (recommended)</value>
   </data>
-    <data name="ConsoleSettingsWindow_12" xml:space="preserve">
-    <value>Screen scaling</value>
-  </data>
-    <data name="ConsoleSettingsWindow_13" xml:space="preserve">
-    <value>Smooth downscaling in Fit mode (less text blur)</value>
-  </data>
     <data name="ConsoleSettingsWindow_14" xml:space="preserve">
     <value>Terminal (CT)</value>
   </data>
@@ -413,9 +341,6 @@
   </data>
     <data name="ConsoleWindow_01" xml:space="preserve">
     <value>Force stop</value>
-  </data>
-    <data name="ConsoleWindow_02" xml:space="preserve">
-    <value>Reconnect</value>
   </data>
     <data name="ConsoleWindow_03" xml:space="preserve">
     <value>Send clipboard</value>
@@ -460,7 +385,7 @@
     <value>Delete</value>
   </data>
     <data name="FirewallWindow_05" xml:space="preserve">
-    <value>Enabled</value>
+    <value>On</value>
   </data>
     <data name="FirewallWindow_06" xml:space="preserve">
     <value>Pos</value>
@@ -556,7 +481,7 @@
     <value>Search domain</value>
   </data>
     <data name="GuestSettingsWindow_26" xml:space="preserve">
-    <value>Only changed items are sent to the server. Some settings (such as reducing cores or memory) apply only while the guest is stopped.</value>
+    <value>Only changed items are saved. Values that cannot be applied to a running guest take effect after a reboot and are listed at the top until then.</value>
   </data>
     <data name="LoginWindow_01" xml:space="preserve">
     <value>Sign in - Proxmox Client</value>
@@ -583,7 +508,7 @@
     <value>Fetch realms from the server again</value>
   </data>
     <data name="LoginWindow_09" xml:space="preserve">
-    <value>The password is used only to sign in and is never saved.</value>
+    <value>What you enter is used only to sign in and is not saved.</value>
   </data>
     <data name="LoginWindow_10" xml:space="preserve">
     <value>Sign in</value>
@@ -661,13 +586,13 @@
     <value>Name shown in the list</value>
   </data>
     <data name="ProfileRegisterWindow_03" xml:space="preserve">
-    <value>Hostname or IP (https:// may be omitted)</value>
+    <value>Hostname or IP. You can also paste the web address (https://…:8006).</value>
   </data>
     <data name="ProfileRegisterWindow_04" xml:space="preserve">
     <value>Check server</value>
   </data>
     <data name="ProfileRegisterWindow_05" xml:space="preserve">
-    <value>Only the connection and available realms are checked before registering. Your user name and password are entered on the sign-in screen and are not saved.</value>
+    <value>Only the connection and available realms are checked before registering. You enter your user name and password on the sign-in screen.</value>
   </data>
     <data name="ProfileRegisterWindow_06" xml:space="preserve">
     <value>Register</value>
@@ -685,7 +610,7 @@
     <value>Registered servers</value>
   </data>
     <data name="ServerManagerWindow_05" xml:space="preserve">
-    <value>The server is registered after its connection is checked. Your user name and password are entered on the sign-in screen and are not saved.</value>
+    <value>The server is registered after its connection is checked. You enter your user name and password on the sign-in screen.</value>
   </data>
     <data name="SnapshotDialog_02" xml:space="preserve">
     <value>Created</value>
@@ -693,32 +618,14 @@
     <data name="SnapshotDialog_03" xml:space="preserve">
     <value>With RAM</value>
   </data>
-    <data name="SnapshotDialog_04" xml:space="preserve">
-    <value>Roll back selected</value>
-  </data>
-    <data name="SnapshotDialog_05" xml:space="preserve">
-    <value>Delete selected</value>
-  </data>
-    <data name="SnapshotDialog_06" xml:space="preserve">
-    <value>New snapshot</value>
-  </data>
-    <data name="SnapshotDialog_07" xml:space="preserve">
-    <value>Start with a letter; letters, digits, - and _ only</value>
-  </data>
     <data name="SnapshotDialog_08" xml:space="preserve">
     <value>Create snapshot</value>
   </data>
     <data name="SnapshotDialog_09" xml:space="preserve">
     <value>Include memory (RAM) state</value>
   </data>
-    <data name="Snapshot_NameRules" xml:space="preserve">
-      <value>Snapshot names must start with a letter and use only letters, digits, _ and - (2 to {0} characters).</value>
-    </data>
     <data name="Snapshot_RollbackStart" xml:space="preserve">
       <value>Start after rollback</value>
-    </data>
-    <data name="Snapshot_RamNeedsRunning" xml:space="preserve">
-      <value>Memory state can only be saved while the VM is running.</value>
     </data>
     <data name="TerminalWindow_01" xml:space="preserve">
     <value>Terminal</value>
@@ -789,9 +696,6 @@
     <data name="Choice_FwOut" xml:space="preserve">
     <value>Outbound (out)</value>
   </data>
-    <data name="Choice_FwAllProtocols" xml:space="preserve">
-    <value>All</value>
-  </data>
     <data name="GuestPower_Start" xml:space="preserve">
     <value>Start</value>
   </data>
@@ -805,7 +709,7 @@
     <value>Reboot</value>
   </data>
     <data name="GuestPower_Suspend" xml:space="preserve">
-    <value>Suspend</value>
+    <value>Pause</value>
   </data>
     <data name="GuestPower_Resume" xml:space="preserve">
     <value>Resume</value>
@@ -832,7 +736,7 @@
     <value>Not connected</value>
   </data>
     <data name="Main_SelectProfile" xml:space="preserve">
-    <value>Select a profile and connect.</value>
+    <value>Select a server and connect.</value>
   </data>
     <data name="Vpn_NotConnected" xml:space="preserve">
     <value>Not connected</value>
@@ -906,9 +810,6 @@ Detailed log: {1}</value>
     <data name="MainWindow_M07" xml:space="preserve">
     <value>A template cannot run, so its console cannot be opened.</value>
   </data>
-    <data name="MainWindow_M08" xml:space="preserve">
-    <value>Check status</value>
-  </data>
     <data name="ThemedMessageBox_M01" xml:space="preserve">
     <value>OK</value>
   </data>
@@ -919,10 +820,10 @@ Detailed log: {1}</value>
     <value>No</value>
   </data>
     <data name="MainViewModel_M01" xml:space="preserve">
-    <value>Profile saved: {0}</value>
+    <value>Server saved: {0}</value>
   </data>
     <data name="MainViewModel_M02" xml:space="preserve">
-    <value>Profile deleted: {0}</value>
+    <value>Server deleted: {0}</value>
   </data>
     <data name="MainViewModel_M03" xml:space="preserve">
     <value>Connecting the VPN tunnel...</value>
@@ -939,20 +840,8 @@ Detailed log: {1}</value>
     <data name="MainViewModel_M07" xml:space="preserve">
     <value>Refresh failed: {0}</value>
   </data>
-    <data name="MainViewModel_M08" xml:space="preserve">
-    <value>{0} {1}({2}) {3} request sent</value>
-  </data>
     <data name="MainViewModel_M09" xml:space="preserve">
     <value>{0} failed: {1}</value>
-  </data>
-    <data name="MainViewModel_M10" xml:space="preserve">
-    <value>Task finished: {0} {1}</value>
-  </data>
-    <data name="MainViewModel_M11" xml:space="preserve">
-    <value>Task failed: {0} {1} - {2}</value>
-  </data>
-    <data name="MainViewModel_M12" xml:space="preserve">
-    <value>Could not track the task: {0}</value>
   </data>
     <data name="MainViewModel_M13" xml:space="preserve">
     <value>The VPN tunnel is connected.</value>
@@ -981,9 +870,6 @@ Detailed log: {1}</value>
     <data name="BackupWindow_M02" xml:space="preserve">
     <value>Starting the backup task...</value>
   </data>
-    <data name="BackupWindow_M03" xml:space="preserve">
-    <value>The backup task has started. Follow its progress on the Tasks tab.</value>
-  </data>
     <data name="BackupWindow_M04" xml:space="preserve">
     <value>Could not start the backup: {0}</value>
   </data>
@@ -996,14 +882,8 @@ Detailed log: {1}</value>
     <data name="CloneWindow_M03" xml:space="preserve">
     <value>The new VMID must be {0} or higher.</value>
   </data>
-    <data name="CloneWindow_M04" xml:space="preserve">
-    <value>Linked clones are only possible from a template.</value>
-  </data>
     <data name="CloneWindow_M05" xml:space="preserve">
     <value>Starting the clone task...</value>
-  </data>
-    <data name="CloneWindow_M06" xml:space="preserve">
-    <value>The clone task has started. Follow its progress on the Tasks tab.</value>
   </data>
     <data name="CloneWindow_M07" xml:space="preserve">
     <value>Clone failed: {0}</value>
@@ -1097,7 +977,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>The rule was added.</value>
   </data>
     <data name="FirewallWindow_M07" xml:space="preserve">
-    <value>Delete rule #{0} ({1} {2} {3})?</value>
+    <value>Delete rule #{0} ({1})?</value>
   </data>
     <data name="FirewallWindow_M08" xml:space="preserve">
     <value>Confirm deletion</value>
@@ -1138,9 +1018,6 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <data name="LoginWindow_M06" xml:space="preserve">
     <value>Enter your user name and password.</value>
   </data>
-    <data name="LoginWindow_M07" xml:space="preserve">
-    <value>Select a realm.</value>
-  </data>
     <data name="LoginWindow_M08" xml:space="preserve">
     <value>This server needs a VPN tunnel. The connection continues on the main screen.</value>
   </data>
@@ -1151,10 +1028,10 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>Sign-in failed: {0}</value>
   </data>
     <data name="ProfileDialog_M01" xml:space="preserve">
-    <value>Add profile</value>
+    <value>Add server</value>
   </data>
     <data name="ProfileDialog_M02" xml:space="preserve">
-    <value>Edit profile</value>
+    <value>Edit server</value>
   </data>
     <data name="ProfileDialog_M03" xml:space="preserve">
     <value>Select an OpenVPN configuration file</value>
@@ -1181,7 +1058,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>The certificate is from a public authority, so pinning its fingerprint is not needed.</value>
   </data>
     <data name="ProfileDialog_M11" xml:space="preserve">
-    <value>The certificate was verified. Click [Save] to store it in the profile.</value>
+    <value>The certificate was verified. Press [Save] to keep it.</value>
   </data>
     <data name="ProfileDialog_M12" xml:space="preserve">
     <value>Cancelled because the certificate was not trusted. The existing settings are unchanged.</value>
@@ -1202,8 +1079,7 @@ The setup window downloads the Windows installer (about 80 MB) from the official
     <value>Server verified - click [Register] to add it to the list.</value>
   </data>
     <data name="ProfileRegisterWindow_M05" xml:space="preserve">
-    <value>Could not verify the server: {0}
-Check the address, the port and the 'Allow self-signed certificate' option.</value>
+    <value>Could not verify the server: {0}</value>
   </data>
     <data name="ServerManagerWindow_M01" xml:space="preserve">
     <value>Added: {0}</value>
@@ -1218,35 +1094,10 @@ Check the address, the port and the 'Allow self-signed certificate' option.</val
     <value>Select the server to delete from the list.</value>
   </data>
     <data name="ServerManagerWindow_M05" xml:space="preserve">
-    <value>Delete the server '{0}'?</value>
+    <value>Delete the server '{0}'? Its saved password is deleted too.</value>
   </data>
     <data name="ServerManagerWindow_M06" xml:space="preserve">
     <value>Deleted: {0}</value>
-  </data>
-    <data name="SnapshotDialog_M01" xml:space="preserve">
-    <value>Enter a snapshot name (without spaces).</value>
-  </data>
-    <data name="SnapshotDialog_M02" xml:space="preserve">
-    <value>Select the snapshot to roll back to.</value>
-  </data>
-    <data name="SnapshotDialog_M03" xml:space="preserve">
-    <value>Roll back to the snapshot '{0}'?
-A running guest will be stopped by force.</value>
-  </data>
-    <data name="SnapshotDialog_M04" xml:space="preserve">
-    <value>Confirm rollback</value>
-  </data>
-    <data name="SnapshotDialog_M05" xml:space="preserve">
-    <value>Select the snapshot to delete.</value>
-  </data>
-    <data name="SnapshotDialog_M06" xml:space="preserve">
-    <value>Delete the snapshot '{0}'?</value>
-  </data>
-    <data name="TerminalWindow_M01" xml:space="preserve">
-    <value>Connected - use the toolbar buttons to copy and paste (Ctrl+C is passed to the shell)</value>
-  </data>
-    <data name="TerminalWindow_M02" xml:space="preserve">
-    <value>Select the text with the mouse first.</value>
   </data>
     <data name="TerminalWindow_M03" xml:space="preserve">
     <value>The selected text was copied.</value>
@@ -1295,9 +1146,6 @@ Try again, or install it yourself with [Open download page].</value>
     <data name="VirtViewerSetupWindow_M11" xml:space="preserve">
     <value>Preparing the installer...</value>
   </data>
-    <data name="MainWindow_Snapshots" xml:space="preserve">
-    <value>Snapshots</value>
-  </data>
     <data name="MainWindow_NodeList" xml:space="preserve">
     <value>Cluster nodes</value>
   </data>
@@ -1306,9 +1154,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
     <data name="MainWindow_TaskStart" xml:space="preserve">
     <value>Start (local)</value>
-  </data>
-    <data name="MainWindow_TaskEnd" xml:space="preserve">
-    <value>End (local)</value>
   </data>
     <data name="LoginWindow_Close" xml:space="preserve">
     <value>Exit</value>
@@ -1359,7 +1204,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>The stored fingerprint belongs to {0}:{1}. It is cleared on save because the address changed.</value>
   </data>
     <data name="ProfileEditor_NameRequired" xml:space="preserve">
-    <value>Enter a profile name.</value>
+    <value>Enter a server name.</value>
   </data>
     <data name="ProfileEditor_PortRange" xml:space="preserve">
     <value>The port must be a number between 1 and 65535.</value>
@@ -1374,7 +1219,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>To use a VPN, specify the path to an .ovpn configuration file.</value>
   </data>
     <data name="AppSettings_LangAuto" xml:space="preserve">
-    <value>Automatic (Windows display language)</value>
+    <value>System language</value>
   </data>
     <data name="AppSettings_LangKo" xml:space="preserve">
     <value>한국어</value>
@@ -1454,29 +1299,8 @@ Try again, or install it yourself with [Open download page].</value>
     <data name="ProfileRegister_AuthTypes" xml:space="preserve">
     <value>Sign-in types: {0}</value>
   </data>
-    <data name="SnapshotDialog_Empty" xml:space="preserve">
-    <value>There are no snapshots.</value>
-  </data>
-    <data name="SnapshotDialog_LoadFailed" xml:space="preserve">
-    <value>Could not load the list: {0}</value>
-  </data>
-    <data name="SnapshotDialog_Running" xml:space="preserve">
-    <value>{0} in progress...</value>
-  </data>
     <data name="SnapshotDialog_Done" xml:space="preserve">
     <value>{0} finished</value>
-  </data>
-    <data name="SnapshotDialog_Failed" xml:space="preserve">
-    <value>{0} failed: {1}</value>
-  </data>
-    <data name="SnapshotDialog_ActionCreate" xml:space="preserve">
-    <value>Create snapshot '{0}'</value>
-  </data>
-    <data name="SnapshotDialog_ActionRollback" xml:space="preserve">
-    <value>Roll back to snapshot '{0}'</value>
-  </data>
-    <data name="SnapshotDialog_ActionDelete" xml:space="preserve">
-    <value>Delete snapshot '{0}'</value>
   </data>
     <data name="TerminalWindow_Header" xml:space="preserve">
     <value>Terminal - {0}</value>
@@ -1506,7 +1330,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Options</value>
   </data>
   <data name="GuestTab_Tasks" xml:space="preserve">
-    <value>Task History</value>
+    <value>Task history</value>
   </data>
   <data name="GuestTab_Backup" xml:space="preserve">
     <value>Backup</value>
@@ -1518,31 +1342,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Firewall</value>
   </data>
   <data name="GuestWindow_Title" xml:space="preserve">
-    <value>{0} {1} ({2})</value>
-  </data>
-  <data name="GuestWindow_Header" xml:space="preserve">
-    <value>{0} {1} ({2}) - node {3}</value>
-  </data>
-  <data name="ConsoleTab_Open" xml:space="preserve">
-    <value>Open console</value>
-  </data>
-  <data name="ConsoleTab_DescVm" xml:space="preserve">
-    <value>Opens the VNC graphical console in a separate window. Click the console window to give it keyboard and mouse focus.</value>
-  </data>
-  <data name="ConsoleTab_DescCt" xml:space="preserve">
-    <value>Opens the container terminal in a separate window.</value>
+    <value>{0} · {1}</value>
   </data>
   <data name="SummaryTab_CpuUsage" xml:space="preserve">
-    <value>{0:F1}% · {1} cores</value>
+    <value>{0:F1}% · {1} core(s)</value>
   </data>
   <data name="SummaryTab_Usage" xml:space="preserve">
     <value>{0} / {1} ({2:F1}%)</value>
-  </data>
-  <data name="TasksTab_Hint" xml:space="preserve">
-    <value>Shows only tasks related to this guest.</value>
-  </data>
-  <data name="TasksTab_Empty" xml:space="preserve">
-    <value>No task history for this guest.</value>
   </data>
   <data name="GuestOptions_NotSet" xml:space="preserve">
     <value>(not set)</value>
@@ -1613,17 +1419,11 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeTime_Timezone" xml:space="preserve">
     <value>Time zone</value>
   </data>
-  <data name="NodeTasks_Hint" xml:space="preserve">
-    <value>Recent tasks run on this node.</value>
-  </data>
-  <data name="NodeTasks_Empty" xml:space="preserve">
-    <value>No tasks recorded.</value>
-  </data>
   <data name="SyslogTab_Hint" xml:space="preserve">
-    <value>Recent system log of the node.</value>
+    <value>System log of the node. Scroll up to load older lines.</value>
   </data>
   <data name="SyslogTab_Loaded" xml:space="preserve">
-    <value>{0} lines</value>
+    <value>Lines: {0}</value>
   </data>
   <data name="MainWindow_Datacenter" xml:space="preserve">
     <value>Datacenter</value>
@@ -1658,9 +1458,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcTab_Pools" xml:space="preserve">
     <value>Pools</value>
   </data>
-  <data name="DcTasks_Hint" xml:space="preserve">
-    <value>Recent tasks across the cluster.</value>
-  </data>
   <data name="DcSummary_Hint" xml:space="preserve">
     <value>Status of the cluster and its nodes.</value>
   </data>
@@ -1671,7 +1468,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Scheduled backup jobs.</value>
   </data>
   <data name="DcReplication_Hint" xml:space="preserve">
-    <value>Storage replication jobs.</value>
+    <value>Jobs that copy guest disks to another node on a schedule. This is not the same as cloning a guest.</value>
   </data>
   <data name="DcHa_Hint" xml:space="preserve">
     <value>Resources managed by high availability (HA).</value>
@@ -1692,7 +1489,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Authentication realms used for login.</value>
   </data>
   <data name="DcPools_Hint" xml:space="preserve">
-    <value>Resource pools.</value>
+    <value>Group guests and storages to share permissions and run bulk actions.</value>
   </data>
   <data name="NodeTab_Network" xml:space="preserve">
     <value>Network</value>
@@ -1722,13 +1519,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Refresh repositories</value>
   </data>
   <data name="NodeUpdates_Refreshed" xml:space="preserve">
-    <value>Repositories refreshed: {0}</value>
+    <value>Package lists refreshed.</value>
   </data>
   <data name="TableTab_Empty" xml:space="preserve">
     <value>No entries.</value>
   </data>
   <data name="TableTab_Count" xml:space="preserve">
-    <value>{0} entries</value>
+    <value>Entries: {0}</value>
   </data>
   <data name="TableTab_ActionFailed" xml:space="preserve">
     <value>Action failed: {0}</value>
@@ -1804,9 +1601,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="Table_Serial" xml:space="preserve">
     <value>Serial</value>
-  </data>
-  <data name="Table_Health" xml:space="preserve">
-    <value>Health (S.M.A.R.T.)</value>
   </data>
   <data name="Table_Wearout" xml:space="preserve">
     <value>Wearout</value>
@@ -1912,12 +1706,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="NodeTab_Shell" xml:space="preserve">
     <value>Shell</value>
-  </data>
-  <data name="NodeShell_Description" xml:space="preserve">
-    <value>Opens a shell on the node in a new window. Accounts other than root@pam may see a login prompt.</value>
-  </data>
-  <data name="NodeShell_Open" xml:space="preserve">
-    <value>Open shell</value>
   </data>
   <data name="TerminalWindow_NodeShell" xml:space="preserve">
     <value>Node {0} shell</value>
@@ -2046,7 +1834,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Compression</value>
   </data>
   <data name="DcBackup_Guests" xml:space="preserve">
-    <value>Guests (comma-separated)</value>
+    <value>Guests to back up</value>
   </data>
   <data name="DcReplication_AddTitle" xml:space="preserve">
     <value>Add replication job</value>
@@ -2082,10 +1870,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>HA resource updated.</value>
   </data>
   <data name="DcHa_DeleteConfirm" xml:space="preserve">
-    <value>Remove HA resource {0}?</value>
+    <value>Remove {0} from HA? The guest itself is not deleted.</value>
   </data>
   <data name="DcHa_Deleted" xml:space="preserve">
-    <value>HA resource removed.</value>
+    <value>Removed from HA.</value>
   </data>
   <data name="HaState_Started" xml:space="preserve">
     <value>Started</value>
@@ -2178,7 +1966,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>HA rules</value>
   </data>
   <data name="DcHaRules_Hint" xml:space="preserve">
-    <value>Rules for where HA resources run and whether they stay together or apart (PVE 9+).</value>
+    <value>Decides which nodes HA guests run on, and whether they stay together or apart.</value>
   </data>
   <data name="DcHaRules_Resources" xml:space="preserve">
     <value>Resources</value>
@@ -2190,16 +1978,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Strict</value>
   </data>
   <data name="DcHaRules_AddNode" xml:space="preserve">
-    <value>Add node affinity rule</value>
+    <value>Add node affinity</value>
   </data>
   <data name="DcHaRules_AddResource" xml:space="preserve">
-    <value>Add resource affinity rule</value>
+    <value>Add resource affinity</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
     <value>Edit HA rule: {0}</value>
-  </data>
-  <data name="DcHaRules_ResourcesHint" xml:space="preserve">
-    <value>Resources (e.g. vm:100,ct:101)</value>
   </data>
   <data name="DcHaRules_NodesHint" xml:space="preserve">
     <value>Nodes (e.g. pve1:2,pve2)</value>
@@ -2228,11 +2013,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeNetwork_AddBond" xml:space="preserve">
     <value>Add bond</value>
   </data>
-  <data name="NodeNetwork_ApplyFailed" xml:space="preserve">
-    <value>Applying the network configuration failed: {0}</value>
-  </data>
   <data name="NodeNetwork_ApplyDiff" xml:space="preserve">
-    <value>Apply these changes? A mistake can cut off your connection.
+    <value>Apply these changes to node {1}? A mistake can cut off your connection.
 
 {0}</value>
   </data>
@@ -2258,7 +2040,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>VLAN raw device</value>
   </data>
   <data name="NodeNetwork_VlanNameHint" xml:space="preserve">
-    <value>e.g. vmbr0.10, eno1.20 (device.tag) or vlan10 (fill in the two fields below)</value>
+    <value>e.g. vmbr0.10, eno1.20 (device.tag) or vlan10 (enter the raw device below)</value>
   </data>
   <data name="NodeNetwork_AddVlan" xml:space="preserve">
     <value>Add VLAN</value>
@@ -2288,7 +2070,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Interface updated. Press 'Apply' to activate.</value>
   </data>
   <data name="NodeNetwork_DeleteConfirm" xml:space="preserve">
-    <value>Delete interface {0}? You can revert until you apply.</value>
+    <value>Delete interface {0} on node {1}? You can revert until you apply.</value>
   </data>
   <data name="NodeNetwork_Deleted" xml:space="preserve">
     <value>Interface deleted. Press 'Apply' to activate.</value>
@@ -2299,14 +2081,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeNetwork_Revert" xml:space="preserve">
     <value>Revert</value>
   </data>
-  <data name="NodeNetwork_ApplyConfirm" xml:space="preserve">
-    <value>Apply pending network changes now? A wrong configuration can cut the connection to this node.</value>
-  </data>
-  <data name="NodeNetwork_Applied" xml:space="preserve">
-    <value>Network configuration applied: {0}</value>
-  </data>
   <data name="NodeNetwork_RevertConfirm" xml:space="preserve">
-    <value>Discard all pending network changes?</value>
+    <value>Discard all pending network changes on node {0}?</value>
   </data>
   <data name="NodeNetwork_Reverted" xml:space="preserve">
     <value>Pending changes discarded.</value>
@@ -2317,14 +2093,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcBackup_RunNowConfirm" xml:space="preserve">
     <value>Run backup job {0} now?</value>
   </data>
-  <data name="DcBackup_RunNowStarted" xml:space="preserve">
-    <value>Backup started on {0} node(s). See the Tasks tab for progress.</value>
-  </data>
   <data name="DcBackup_Included" xml:space="preserve">
     <value>Included guests</value>
-  </data>
-  <data name="DcBackup_IncludedTitle" xml:space="preserve">
-    <value>Guests included in backup job {0}</value>
   </data>
   <data name="DcBackup_IncludedHint" xml:space="preserve">
     <value>Guests and disks this job will back up. Excluded disks show the reason.</value>
@@ -2378,7 +2148,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Delete custom certificate</value>
   </data>
   <data name="NodeCert_DeleteCustomConfirm" xml:space="preserve">
-    <value>Delete the uploaded custom certificate and fall back to the self-signed one? The web service will restart.</value>
+    <value>Delete the custom certificate uploaded to node {0} and fall back to the self-signed one? The web service will restart.</value>
   </data>
   <data name="NodeCert_CustomDeleted" xml:space="preserve">
     <value>Custom certificate deleted.</value>
@@ -2389,14 +2159,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeCert_AcmeAccount" xml:space="preserve">
     <value>ACME account</value>
   </data>
-  <data name="NodeCert_AcmePlugin" xml:space="preserve">
-    <value>Challenge type</value>
-  </data>
   <data name="NodeCert_Standalone" xml:space="preserve">
     <value>HTTP (standalone, port 80)</value>
-  </data>
-  <data name="NodeCert_AcmeDomain" xml:space="preserve">
-    <value>Domain</value>
   </data>
   <data name="NodeCert_AcmeSaved" xml:space="preserve">
     <value>ACME settings saved. Use 'Order certificate' to obtain it.</value>
@@ -2405,16 +2169,16 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Order certificate</value>
   </data>
   <data name="NodeCert_AcmeOrderConfirm" xml:space="preserve">
-    <value>Order a new certificate via ACME? An existing custom certificate will be overwritten.</value>
+    <value>Order a new certificate for node {0} via ACME? An existing custom certificate will be overwritten.</value>
   </data>
   <data name="NodeCert_AcmeOrdered" xml:space="preserve">
-    <value>Certificate order: {0}</value>
+    <value>Certificate issued.</value>
   </data>
   <data name="NodeCert_AcmeRenew" xml:space="preserve">
     <value>Renew certificate</value>
   </data>
   <data name="NodeCert_AcmeRenewed" xml:space="preserve">
-    <value>Certificate renewal: {0}</value>
+    <value>Certificate renewed.</value>
   </data>
   <data name="FormDialog_NoChoices" xml:space="preserve">
     <value>Nothing to choose from.</value>
@@ -2480,7 +2244,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Show S.M.A.R.T.</value>
   </data>
   <data name="NodeDisks_SmartTitle" xml:space="preserve">
-    <value>{0} S.M.A.R.T. data</value>
+    <value>S.M.A.R.T. data · {0}</value>
   </data>
   <data name="NodeDisks_SmartHint" xml:space="preserve">
     <value>Health values reported by the disk.</value>
@@ -2504,34 +2268,34 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Initialize GPT</value>
   </data>
   <data name="NodeDisks_InitGptConfirm" xml:space="preserve">
-    <value>Create a new GPT partition table on {0}? Only works on empty disks.</value>
+    <value>Create a new GPT partition table on {0} of node {1}? Only works on empty disks.</value>
   </data>
   <data name="NodeDisks_InitGptDone" xml:space="preserve">
-    <value>Initialize GPT: {0}</value>
+    <value>Disk initialized with GPT.</value>
   </data>
   <data name="NodeDisks_Wipe" xml:space="preserve">
     <value>Wipe disk</value>
   </data>
   <data name="NodeDisks_WipeTitle" xml:space="preserve">
-    <value>Wipe disk: {0} (all data will be lost)</value>
+    <value>Wipe disk: {0} on node {1} (all data will be lost)</value>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
-    <value>Wipe disk: {0}</value>
+    <value>Disk wiped.</value>
   </data>
   <data name="NodeDisks_Create" xml:space="preserve">
     <value>Create</value>
   </data>
   <data name="NodeDisks_CreateTitle" xml:space="preserve">
-    <value>Create {0}</value>
+    <value>Create {0} on node {1}</value>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
-    <value>Create: {0}</value>
+    <value>Created.</value>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
-    <value>Destroy {0}</value>
+    <value>Destroy {0} on node {1}</value>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
-    <value>Destroy: {0}</value>
+    <value>Removed.</value>
   </data>
   <data name="NodeDisks_CleanupConfig" xml:space="preserve">
     <value>Also remove storage configuration</value>
@@ -2627,19 +2391,19 @@ Try again, or install it yourself with [Open download page].</value>
     <value>MAC address prefix</value>
   </data>
   <data name="DcOptions_Migration" xml:space="preserve">
-    <value>Migration settings (type=,network=)</value>
+    <value>Migration settings</value>
   </data>
   <data name="DcOptions_Bwlimit" xml:space="preserve">
-    <value>Bandwidth limits (clone=,migration=,…)</value>
+    <value>Bandwidth limits</value>
   </data>
   <data name="DcOptions_MaxWorkers" xml:space="preserve">
     <value>Maximal workers</value>
   </data>
   <data name="DcOptions_NextId" xml:space="preserve">
-    <value>Next free VMID range (lower=,upper=)</value>
+    <value>Next free VMID range</value>
   </data>
   <data name="DcOptions_Ha" xml:space="preserve">
-    <value>HA settings (shutdown_policy=)</value>
+    <value>HA settings</value>
   </data>
   <data name="DcOptions_TagStyle" xml:space="preserve">
     <value>Tag style</value>
@@ -2665,9 +2429,6 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcAcme_Directory" xml:space="preserve">
     <value>Certificate authority</value>
   </data>
-  <data name="DcAcme_TosTitle" xml:space="preserve">
-    <value>Terms of service: {0}</value>
-  </data>
   <data name="DcAcme_AcceptTos" xml:space="preserve">
     <value>I accept the terms of service at the address above</value>
   </data>
@@ -2675,13 +2436,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>You must accept the terms of service to register.</value>
   </data>
   <data name="DcAcme_Registered" xml:space="preserve">
-    <value>Account registration: {0}</value>
+    <value>Account registered.</value>
   </data>
   <data name="DcAcme_DeleteAccountConfirm" xml:space="preserve">
     <value>Deactivate and delete ACME account {0}?</value>
   </data>
   <data name="DcAcme_AccountDeleted" xml:space="preserve">
-    <value>Account deletion: {0}</value>
+    <value>Account deleted.</value>
   </data>
   <data name="DcAcme_AddPlugin" xml:space="preserve">
     <value>Add DNS plugin</value>
@@ -2828,13 +2589,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Remove subscription</value>
   </data>
   <data name="NodeSubscription_RemoveConfirm" xml:space="preserve">
-    <value>Remove the subscription key from this node?</value>
+    <value>Remove the subscription key from node {0}?</value>
   </data>
   <data name="NodeSubscription_Removed" xml:space="preserve">
     <value>Subscription key removed.</value>
   </data>
   <data name="NodeReplication_Hint" xml:space="preserve">
-    <value>Replication jobs running on this node and their latest results.</value>
+    <value>Jobs that copy guest disks to another node on a schedule, with their latest results.</value>
   </data>
   <data name="NodeReplication_LastSync" xml:space="preserve">
     <value>Last sync</value>
@@ -2880,6 +2641,9 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcFirewall_IpSetsHint" xml:space="preserve">
     <value>Address lists usable in rules. Double-click a list to view and edit its addresses (IP/CIDR).</value>
+  </data>
+  <data name="DcFirewall_IpSetsHint_Mobile" xml:space="preserve">
+    <value>Address lists usable in rules. Tap a list to view and edit its addresses (IP/CIDR).</value>
   </data>
   <data name="DcFirewall_Cidr" xml:space="preserve">
     <value>IP/CIDR</value>
@@ -2954,7 +2718,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Requested</value>
   </data>
   <data name="DcHa_StatusHint" xml:space="preserve">
-    <value>Current state of the HA manager, nodes and resources.</value>
+    <value>Current state of the HA manager and the nodes.</value>
   </data>
   <data name="DcTab_Metrics" xml:space="preserve">
     <value>Metric servers</value>
@@ -2966,7 +2730,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Two factor</value>
   </data>
   <data name="DcMetrics_Hint" xml:space="preserve">
-    <value>Send node and guest metrics to external monitoring (InfluxDB, Graphite).</value>
+    <value>Send node and guest metrics to external monitoring (InfluxDB, Graphite, OpenTelemetry).</value>
   </data>
   <data name="DcMetrics_AddTitle" xml:space="preserve">
     <value>Add metric server</value>
@@ -3039,9 +2803,6 @@ Try again, or install it yourself with [Open download page].</value>
   </data>
   <data name="DcNotify_MailTo" xml:space="preserve">
     <value>Recipients (comma-separated)</value>
-  </data>
-  <data name="DcNotify_MailToUser" xml:space="preserve">
-    <value>Recipient users (comma-separated)</value>
   </data>
   <data name="DcNotify_Insecure" xml:space="preserve">
     <value>Insecure</value>
@@ -3145,11 +2906,8 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="DcRealms_EnableNew" xml:space="preserve">
     <value>Enable new users</value>
   </data>
-  <data name="DcRealms_DryRun" xml:space="preserve">
-    <value>Dry run</value>
-  </data>
   <data name="DcRealms_Synced" xml:space="preserve">
-    <value>Sync: {0}</value>
+    <value>Realm synchronized.</value>
   </data>
   <data name="DcRealms_SyncUnsupported" xml:space="preserve">
     <value>Only LDAP and AD realms can be synced.</value>
@@ -3161,7 +2919,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Realm updated.</value>
   </data>
   <data name="DcRealms_DeleteConfirm" xml:space="preserve">
-    <value>Delete realm {0}? Its users will no longer be able to log in.</value>
+    <value>Delete realm {0}? Its users will no longer be able to sign in.</value>
   </data>
   <data name="DcRealms_Deleted" xml:space="preserve">
     <value>Realm deleted.</value>
@@ -3188,10 +2946,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Role deleted.</value>
   </data>
   <data name="DcRoles_BuiltInReadOnly" xml:space="preserve">
-    <value>Built-in roles cannot be changed.</value>
+    <value>Built-in roles cannot be edited or deleted.</value>
   </data>
   <data name="DcTfa_Hint" xml:space="preserve">
-    <value>Two-factor methods per user. Register TOTP (authenticator app) and recovery codes here; WebAuthn and YubiKey are registered in the web UI.</value>
+    <value>Security keys (WebAuthn) can only be registered in the web interface.</value>
   </data>
   <data name="DcTfa_Created" xml:space="preserve">
     <value>Created</value>
@@ -3212,7 +2970,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>API tokens</value>
   </data>
   <data name="DcTokens_Title" xml:space="preserve">
-    <value>API tokens of {0}</value>
+    <value>API tokens · {0}</value>
   </data>
   <data name="DcTokens_Hint" xml:space="preserve">
     <value>Tokens for API access as this user. With privilege separation, the token needs its own permissions.</value>
@@ -3251,7 +3009,7 @@ The secret is shown only once. Copy it somewhere safe.</value>
     <value>Monitor</value>
   </data>
   <data name="MonitorTab_Hint" xml:space="preserve">
-    <value>Run QEMU monitor commands (e.g. info status, info block). Use the up/down arrows for history.</value>
+    <value>Runs QEMU monitor commands. Commands that only show information (info status, help) run right away; others ask first.</value>
   </data>
   <data name="MonitorTab_Run" xml:space="preserve">
     <value>Run</value>
@@ -3304,7 +3062,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Cluster name</value>
   </data>
   <data name="DcCluster_Created" xml:space="preserve">
-    <value>Create cluster: {0}</value>
+    <value>Cluster created.</value>
   </data>
   <data name="DcCluster_Join" xml:space="preserve">
     <value>Join cluster</value>
@@ -3313,13 +3071,13 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Peer's root password</value>
   </data>
   <data name="DcCluster_Joined" xml:space="preserve">
-    <value>Join cluster: {0}</value>
+    <value>Joined the cluster.</value>
   </data>
   <data name="DcCluster_BadJoinInfo" xml:space="preserve">
     <value>The join information is not valid. Paste the whole 'Join information' from the existing cluster.</value>
   </data>
   <data name="DcCeph_Hint" xml:space="preserve">
-    <value>Ceph status (read-only). Use pveceph in the node shell for installation, OSDs and pools.</value>
+    <value>Overall Ceph status. Manage installation, monitors, OSDs and pools in a node's Ceph view.</value>
   </data>
   <data name="DcCeph_NotInstalled" xml:space="preserve">
     <value>Ceph is not installed in this cluster. Install it from a node's Ceph screen (requires root).</value>
@@ -3334,7 +3092,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>SDN zones. Changes take effect on the nodes after 'Apply'.</value>
   </data>
   <data name="DcSdn_VnetsHint" xml:space="preserve">
-    <value>Virtual networks in zones. Use 'Subnets' to define address ranges. Changes take effect after 'Apply'.</value>
+    <value>VNets are the networks guests connect to, inside a zone. Use 'Subnets' to define address ranges. Changes take effect after 'Apply'.</value>
   </data>
   <data name="DcSdn_Bridge" xml:space="preserve">
     <value>Bridge</value>
@@ -3367,7 +3125,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Subnets</value>
   </data>
   <data name="DcSdn_SubnetsTitle" xml:space="preserve">
-    <value>{0} subnets</value>
+    <value>Subnets · {0}</value>
   </data>
   <data name="DcSdn_SubnetsHint" xml:space="preserve">
     <value>Address ranges of this VNet.</value>
@@ -3385,10 +3143,12 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Deleted. Press 'Apply' to activate.</value>
   </data>
   <data name="DcSdn_ApplyConfirm" xml:space="preserve">
-    <value>Apply pending SDN changes to all nodes? A wrong configuration can cut guest networking.</value>
+    <value>Apply pending SDN changes to all nodes?
+
+Network changes made on a node but not applied yet are applied too. A wrong configuration can cut off nodes and guests.</value>
   </data>
   <data name="DcSdn_Applied" xml:space="preserve">
-    <value>SDN apply: {0}</value>
+    <value>SDN configuration applied.</value>
   </data>
   <data name="DcMapping_Pci" xml:space="preserve">
     <value>PCI devices</value>
@@ -3412,13 +3172,13 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Per-node mapping</value>
   </data>
   <data name="DcMapping_MapHintPci" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,path=0000:01:00.0,id=10de:1b80)</value>
+    <value>One line per node - e.g. node=pve1,path=0000:01:00.0 (the device ID and IOMMU group are filled in on save)</value>
   </data>
   <data name="DcMapping_MapHintUsb" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,id=046d:c52b)</value>
+    <value>One line per node - e.g. node=pve1,id=046d:c52b</value>
   </data>
   <data name="DcMapping_MapHintDir" xml:space="preserve">
-    <value>One line per node (e.g. node=pve1,path=/mnt/share)</value>
+    <value>One line per node - e.g. node=pve1,path=/mnt/share</value>
   </data>
   <data name="DcMapping_AddTitle" xml:space="preserve">
     <value>Add mapping</value>
@@ -3463,16 +3223,10 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Migrate</value>
   </data>
   <data name="GuestLife_MigrateTitle" xml:space="preserve">
-    <value>Migrate guest {0}</value>
+    <value>Migrate guest {0} ({1})</value>
   </data>
   <data name="GuestLife_Online" xml:space="preserve">
     <value>Online (live) migration</value>
-  </data>
-  <data name="GuestLife_Restart" xml:space="preserve">
-    <value>Restart mode</value>
-  </data>
-  <data name="GuestLife_MigrateStarted" xml:space="preserve">
-    <value>Migration started. See the Tasks tab for progress.</value>
   </data>
   <data name="GuestLife_Template" xml:space="preserve">
     <value>Convert to template</value>
@@ -3490,7 +3244,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Delete guest</value>
   </data>
   <data name="GuestLife_DeleteTitle" xml:space="preserve">
-    <value>Delete guest {0} ({1}) - all disks will be destroyed</value>
+    <value>Delete guest {0} ({1})</value>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
     <value>Also remove from backup jobs, replication and HA</value>
@@ -3499,7 +3253,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Destroy unreferenced disks owned by this guest</value>
   </data>
   <data name="GuestLife_Deleted" xml:space="preserve">
-    <value>Delete guest: {0}</value>
+    <value>Guest deleted.</value>
   </data>
   <data name="BackupList_Now" xml:space="preserve">
     <value>Back up now</value>
@@ -3508,7 +3262,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Backups</value>
   </data>
   <data name="BackupList_Hint" xml:space="preserve">
-    <value>Backup files of this guest (all backup storages available on this node).</value>
+    <value>Backups of this guest from every backup storage you can see.</value>
   </data>
   <data name="BackupList_Created" xml:space="preserve">
     <value>Created</value>
@@ -3525,11 +3279,8 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="BackupList_ConfigTitle" xml:space="preserve">
     <value>Guest configuration in {0}</value>
   </data>
-  <data name="BackupList_Notes" xml:space="preserve">
-    <value>Notes/protection</value>
-  </data>
   <data name="BackupList_NotesTitle" xml:space="preserve">
-    <value>Backup notes/protection: {0}</value>
+    <value>Backup notes: {0}</value>
   </data>
   <data name="BackupList_Saved" xml:space="preserve">
     <value>Saved.</value>
@@ -3543,9 +3294,6 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="BackupList_Restore" xml:space="preserve">
     <value>Restore</value>
   </data>
-  <data name="BackupList_RestoreTitle" xml:space="preserve">
-    <value>Restore: {0}</value>
-  </data>
   <data name="BackupList_TargetId" xml:space="preserve">
     <value>Target guest ID</value>
   </data>
@@ -3553,13 +3301,13 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>(Original storage)</value>
   </data>
   <data name="BackupList_Unique" xml:space="preserve">
-    <value>Unique (new MAC addresses etc.)</value>
+    <value>New MAC addresses</value>
   </data>
   <data name="BackupList_StartAfter" xml:space="preserve">
     <value>Start after restore</value>
   </data>
   <data name="BackupList_Unprivileged0" xml:space="preserve">
-    <value>No (privileged)</value>
+    <value>No (privileged container)</value>
   </data>
   <data name="BackupList_Unprivileged1" xml:space="preserve">
     <value>Yes (unprivileged)</value>
@@ -3582,29 +3330,11 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="BackupList_BwLimit" xml:space="preserve">
     <value>Bandwidth limit (KiB/s)</value>
   </data>
-  <data name="BackupList_OverwriteConfirm" xml:space="preserve">
-    <value>Retype the ID to overwrite</value>
-  </data>
-  <data name="BackupList_OverwriteMismatch" xml:space="preserve">
-    <value>This overwrites the current guest. Type {0} in the confirmation box.</value>
-  </data>
-  <data name="BackupList_Restored" xml:space="preserve">
-    <value>Restore: {0}</value>
-  </data>
   <data name="MainWindow_StorageOpenHint" xml:space="preserve">
     <value>Double-click to open the storage contents (backups, ISO, templates, disks).</value>
   </data>
   <data name="StorageWindow_Title" xml:space="preserve">
     <value>Storage {0} ({1})</value>
-  </data>
-  <data name="StorageSummary_Hint" xml:space="preserve">
-    <value>Storage status and usage.</value>
-  </data>
-  <data name="StorageSummary_Active" xml:space="preserve">
-    <value>Active</value>
-  </data>
-  <data name="StorageSummary_Total" xml:space="preserve">
-    <value>Total</value>
   </data>
   <data name="StorageContent_Iso" xml:space="preserve">
     <value>ISO images</value>
@@ -3628,49 +3358,16 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Container templates. Use 'Templates' to download ones provided by Proxmox.</value>
   </data>
   <data name="StorageContent_ImagesHint" xml:space="preserve">
-    <value>Guest disk images. The server refuses to delete disks still used by a guest.</value>
+    <value>VM disks and CT volumes. 'No guest' means the guest was removed or you are not allowed to see it.</value>
   </data>
   <data name="StorageContent_Deleted" xml:space="preserve">
-    <value>Delete: {0}</value>
+    <value>Deleted.</value>
   </data>
   <data name="StorageUpload_Button" xml:space="preserve">
     <value>Upload</value>
   </data>
-  <data name="StorageUpload_ChecksumBoth" xml:space="preserve">
-    <value>Enter both the checksum and the algorithm.</value>
-  </data>
-  <data name="StorageUpload_NoChecksum" xml:space="preserve">
-    <value>Don't verify</value>
-  </data>
-  <data name="StorageUpload_ChecksumHint" xml:space="preserve">
-    <value>Hex value; the server verifies it after receiving and discards the file on mismatch.</value>
-  </data>
-  <data name="StorageUpload_Checksum" xml:space="preserve">
-    <value>Checksum</value>
-  </data>
-  <data name="StorageUpload_ChecksumAlgorithm" xml:space="preserve">
-    <value>Checksum algorithm</value>
-  </data>
-  <data name="StorageUpload_BadTemplateExt" xml:space="preserve">
-    <value>Only .tar, .tar.gz, .tar.xz, .tar.zst or .tar.bz2 files can be uploaded as CT templates: {0}</value>
-  </data>
-  <data name="StorageUpload_BadIsoExt" xml:space="preserve">
-    <value>Only .iso or .img files can be uploaded as ISO images: {0}</value>
-  </data>
-  <data name="StorageUpload_Title" xml:space="preserve">
-    <value>Uploading</value>
-  </data>
-  <data name="StorageUpload_Percent" xml:space="preserve">
-    <value>{0:F0}%</value>
-  </data>
-  <data name="StorageUpload_IsoFilter" xml:space="preserve">
-    <value>ISO images (*.iso;*.img)|*.iso;*.img|All files (*.*)|*.*</value>
-  </data>
-  <data name="StorageUpload_TemplateFilter" xml:space="preserve">
-    <value>CT templates (*.tar.gz;*.tar.xz;*.tar.zst)|*.tar.gz;*.tar.xz;*.tar.zst|All files (*.*)|*.*</value>
-  </data>
   <data name="StorageUpload_Done" xml:space="preserve">
-    <value>Upload: {0}</value>
+    <value>File uploaded.</value>
   </data>
   <data name="StorageUpload_Cancelled" xml:space="preserve">
     <value>Upload cancelled.</value>
@@ -3684,17 +3381,11 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="StorageDownload_FileName" xml:space="preserve">
     <value>File name</value>
   </data>
-  <data name="StorageDownload_ChecksumAlgorithm" xml:space="preserve">
-    <value>Checksum algorithm</value>
-  </data>
-  <data name="StorageDownload_NoChecksum" xml:space="preserve">
-    <value>(None)</value>
-  </data>
   <data name="StorageDownload_Checksum" xml:space="preserve">
     <value>Checksum</value>
   </data>
   <data name="StorageDownload_Done" xml:space="preserve">
-    <value>Download from URL: {0}</value>
+    <value>File downloaded.</value>
   </data>
   <data name="StorageDownload_UrlInvalid" xml:space="preserve">
     <value>Enter an address starting with http:// or https://.</value>
@@ -3702,23 +3393,14 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="StorageTemplates_Button" xml:space="preserve">
     <value>Templates</value>
   </data>
-  <data name="StorageTemplates_Template" xml:space="preserve">
-    <value>Template</value>
-  </data>
   <data name="StorageTemplates_Done" xml:space="preserve">
-    <value>Download template: {0}</value>
+    <value>Template downloaded.</value>
   </data>
   <data name="TasksTab_Log" xml:space="preserve">
     <value>Log</value>
   </data>
-  <data name="TasksTab_Stop" xml:space="preserve">
-    <value>Stop</value>
-  </data>
   <data name="TasksTab_LogTitle" xml:space="preserve">
     <value>Task log: {0} {1}</value>
-  </data>
-  <data name="TasksTab_NotRunning" xml:space="preserve">
-    <value>The task has already finished.</value>
   </data>
   <data name="TasksTab_Stopped" xml:space="preserve">
     <value>Task stopped.</value>
@@ -3738,9 +3420,6 @@ Paste the join information below into 'Join cluster' on the new node (same forma
   <data name="DcPools_AddStorage" xml:space="preserve">
     <value>Add storage</value>
   </data>
-  <data name="DcPools_AllowMove" xml:space="preserve">
-    <value>Move from another pool if needed</value>
-  </data>
   <data name="DcPools_RemoveMember" xml:space="preserve">
     <value>Remove member</value>
   </data>
@@ -3754,7 +3433,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Log</value>
   </data>
   <data name="DcFirewall_LogHint" xml:space="preserve">
-    <value>Recent firewall log entries (read-only).</value>
+    <value>Messages logged by the firewall. Scroll up to load older lines.</value>
   </data>
   <data name="DcFirewall_LogIn" xml:space="preserve">
     <value>Log level in</value>
@@ -3826,7 +3505,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>(Default: no)</value>
   </data>
   <data name="GuestOptions_Features" xml:space="preserve">
-    <value>Features (nesting=1,keyctl=1 …)</value>
+    <value>Features</value>
   </data>
   <data name="GuestOptions_Console" xml:space="preserve">
     <value>Enable console</value>
@@ -3904,7 +3583,7 @@ Paste the join information below into 'Join cluster' on the new node (same forma
     <value>Prune backups - {0} ({1})</value>
   </data>
   <data name="Prune_NoGuest" xml:space="preserve">
-    <value>This backup has no guest ID, so it can't be pruned.</value>
+    <value>The guest of this backup is unknown, so it can't be pruned.</value>
   </data>
   <data name="Prune_NothingToRemove" xml:space="preserve">
     <value>Nothing to remove (all {0} backups are kept).</value>
@@ -3920,16 +3599,16 @@ Paste the join information below into 'Join cluster' on the new node (same forma
 Continue?</value>
   </data>
   <data name="Prune_Done" xml:space="preserve">
-    <value>Prune finished: {0}</value>
+    <value>Backups pruned.</value>
   </data>
   <data name="NodeTab_Services" xml:space="preserve">
     <value>Services</value>
   </data>
   <data name="NodeServices_Hint" xml:space="preserve">
-    <value>System services of this node. Stopping or restarting pveproxy/pvedaemon briefly disconnects this app.</value>
+    <value>System services of this node. Restarting pveproxy or pvedaemon briefly disconnects this app.</value>
   </data>
   <data name="NodeServices_UnitState" xml:space="preserve">
-    <value>Unit state</value>
+    <value>Startup</value>
   </data>
   <data name="NodeServices_Start" xml:space="preserve">
     <value>Start</value>
@@ -3944,10 +3623,10 @@ Continue?</value>
     <value>Reload</value>
   </data>
   <data name="NodeServices_Confirm" xml:space="preserve">
-    <value>{0} service '{1}'?</value>
+    <value>{0} service '{1}' on node {2}?</value>
   </data>
   <data name="NodeServices_Done" xml:space="preserve">
-    <value>Service action finished: {0}</value>
+    <value>Service action finished.</value>
   </data>
   <data name="NodePower_SuspendAll" xml:space="preserve">
     <value>Suspend all</value>
@@ -3988,9 +3667,6 @@ Continue?</value>
   <data name="NodeWake_Sent" xml:space="preserve">
     <value>Sent a Wake-on-LAN packet to node {0}.</value>
   </data>
-  <data name="NodeWake_Failed" xml:space="preserve">
-    <value>Waking node {0} failed: {1}</value>
-  </data>
   <data name="Migrate_NoTarget" xml:space="preserve">
     <value>No node can take this guest.
 {0}</value>
@@ -3998,9 +3674,6 @@ Continue?</value>
   <data name="Migrate_Blocked" xml:space="preserve">
     <value>Nodes that can't take it:
 {0}</value>
-  </data>
-  <data name="Migrate_LocalResources" xml:space="preserve">
-    <value>Local resources may block online migration: {0}</value>
   </data>
   <data name="Migrate_LocalDisks" xml:space="preserve">
     <value>Local disks to migrate along:
@@ -4052,7 +3725,7 @@ Continue?</value>
     <value>VM {0} Cloud-Init pending values</value>
   </data>
   <data name="CloudInit_PendingHint" xml:space="preserve">
-    <value>Pending values reach the drive after regenerating the Cloud-Init image.</value>
+    <value>Pending values reach the drive after 'Regenerate Image'.</value>
   </data>
   <data name="CloudInit_Current" xml:space="preserve">
     <value>Current</value>
@@ -4067,7 +3740,7 @@ Continue?</value>
     <value>Generated config</value>
   </data>
   <data name="CloudInit_DumpTitle" xml:space="preserve">
-    <value>VM {0} generated Cloud-Init config</value>
+    <value>Generated Cloud-Init config · VM {0}</value>
   </data>
   <data name="CloudInit_DumpUser" xml:space="preserve">
     <value>User</value>
@@ -4091,7 +3764,7 @@ Continue?</value>
     <value>HA {0} - {1}</value>
   </data>
   <data name="DcHa_MoveRequested" xml:space="preserve">
-    <value>Requested from the HA manager: {0} (the move shows up shortly)</value>
+    <value>Requested from the HA manager (the move shows up shortly).</value>
   </data>
   <data name="CephFlags_Tab" xml:space="preserve">
     <value>Flags</value>
@@ -4108,11 +3781,8 @@ Continue?</value>
   <data name="CephFlags_Title" xml:space="preserve">
     <value>Change Ceph flags</value>
   </data>
-  <data name="CephFlags_ChangeHint" xml:space="preserve">
-    <value>Checked flags are set, the rest are unset.</value>
-  </data>
   <data name="CephFlags_Changed" xml:space="preserve">
-    <value>Changed Ceph flags: {0}</value>
+    <value>Ceph flags changed.</value>
   </data>
   <data name="CephPool_EditTitle" xml:space="preserve">
     <value>Edit pool - {0}</value>
@@ -4121,16 +3791,13 @@ Continue?</value>
     <value>Target ratio</value>
   </data>
   <data name="CephPool_Updated" xml:space="preserve">
-    <value>Pool settings changed: {0}</value>
-  </data>
-  <data name="CephPool_BadNumber" xml:space="preserve">
-    <value>Invalid value for '{0}'.</value>
+    <value>Pool settings changed.</value>
   </data>
   <data name="NodeApt_Versions" xml:space="preserve">
     <value>Package versions</value>
   </data>
   <data name="NodeApt_VersionsTitle" xml:space="preserve">
-    <value>{0} package versions</value>
+    <value>Package versions · {0}</value>
   </data>
   <data name="NodeApt_VersionsHint" xml:space="preserve">
     <value>Installed versions of key Proxmox packages.</value>
@@ -4160,7 +3827,7 @@ Continue?</value>
     <value>ACME account contact - {0}</value>
   </data>
   <data name="DcAcme_ContactUpdated" xml:space="preserve">
-    <value>Account contact updated: {0}</value>
+    <value>Account contact updated.</value>
   </data>
   <data name="NodeCert_AcmeRevoke" xml:space="preserve">
     <value>Revoke ACME certificate</value>
@@ -4169,7 +3836,7 @@ Continue?</value>
     <value>Revoke node {0}'s ACME certificate with the CA and remove it? The node falls back to its self-signed certificate.</value>
   </data>
   <data name="NodeCert_AcmeRevoked" xml:space="preserve">
-    <value>ACME certificate revoked: {0}</value>
+    <value>ACME certificate revoked.</value>
   </data>
   <data name="DcHa_Disarm" xml:space="preserve">
     <value>Disarm HA</value>
@@ -4187,16 +3854,18 @@ Continue?</value>
     <value>Temporarily turns off cluster-wide HA so watchdogs don't reboot nodes during maintenance.</value>
   </data>
   <data name="DcHa_Disarmed" xml:space="preserve">
-    <value>HA disarmed: {0}</value>
+    <value>Requested to disarm HA.</value>
   </data>
   <data name="DcHa_Arm" xml:space="preserve">
-    <value>Arm HA</value>
+    <value>Re-arm HA</value>
   </data>
   <data name="DcHa_ArmConfirm" xml:space="preserve">
-    <value>Re-arm the HA stack? Watchdogs become active again.</value>
+    <value>Re-arm HA?
+
+HA will recover guests again if a node fails.</value>
   </data>
   <data name="DcHa_Armed" xml:space="preserve">
-    <value>HA re-armed: {0}</value>
+    <value>Requested to re-arm HA.</value>
   </data>
   <data name="DcBulk_Start" xml:space="preserve">
     <value>Bulk start</value>
@@ -4217,13 +3886,13 @@ Continue?</value>
     <value>No guests to act on.</value>
   </data>
   <data name="DcBulk_Started" xml:space="preserve">
-    <value>Bulk action finished: {0}</value>
+    <value>Bulk action finished.</value>
   </data>
   <data name="CephDaemon_Confirm" xml:space="preserve">
     <value>{0} '{1}'?</value>
   </data>
   <data name="CephDaemon_Done" xml:space="preserve">
-    <value>Ceph daemon action finished: {0}</value>
+    <value>Ceph daemon action finished.</value>
   </data>
   <data name="CephOsd_Details" xml:space="preserve">
     <value>Details</value>
@@ -4241,13 +3910,13 @@ Continue?</value>
     <value>Discard all unapplied SDN changes and return to the last applied config?</value>
   </data>
   <data name="DcSdn_RolledBack" xml:space="preserve">
-    <value>SDN changes rolled back: {0}</value>
+    <value>SDN changes rolled back.</value>
   </data>
   <data name="DcSdn_IpamStatus" xml:space="preserve">
     <value>Allocations</value>
   </data>
   <data name="DcSdn_IpamStatusTitle" xml:space="preserve">
-    <value>IPAM {0} allocations</value>
+    <value>IPAM allocations · {0}</value>
   </data>
   <data name="DcSdn_IpamStatusHint" xml:space="preserve">
     <value>Addresses handed out by the PVE IPAM.</value>
@@ -4262,13 +3931,10 @@ Continue?</value>
     <value>Hostname</value>
   </data>
   <data name="DcBulk_MigrateHint" xml:space="preserve">
-    <value>Guests already on the target are skipped. Running CTs may need restart migration.</value>
+    <value>Guests already on the target node are skipped.</value>
   </data>
   <data name="DcSdn_IpamStatusPveOnly" xml:space="preserve">
     <value>Allocations are only available for the PVE IPAM.</value>
-  </data>
-  <data name="StorageDownload_FileNameHint" xml:space="preserve">
-    <value>Open the list to take the file name from the URL.</value>
   </data>
   <data name="DcHa_ManagerStatus" xml:space="preserve">
     <value>Manager status</value>
@@ -4305,12 +3971,6 @@ Continue?</value>
   </data>
   <data name="CephPool_StatusTitle" xml:space="preserve">
     <value>Pool {0} status</value>
-  </data>
-  <data name="CephOsd_LvInfo" xml:space="preserve">
-    <value>Volume info</value>
-  </data>
-  <data name="CephOsd_LvInfoTitle" xml:space="preserve">
-    <value>{0} volume info</value>
   </data>
   <data name="HwEd_MdevPickDevice" xml:space="preserve">
     <value>Pick the PCI device (or mapping) first.</value>
@@ -4388,7 +4048,7 @@ Continue?</value>
     <value>Unmute</value>
   </data>
   <data name="CephMute_Done" xml:space="preserve">
-    <value>Ceph health mute updated: {0}</value>
+    <value>Ceph health warnings updated.</value>
   </data>
   <data name="CephRestart_Cluster" xml:space="preserve">
     <value>Rolling restart (cluster)</value>
@@ -4400,7 +4060,7 @@ Continue?</value>
     <value>Set noout while restarting</value>
   </data>
   <data name="CephRestart_OnlyOutdated" xml:space="preserve">
-    <value>Only outdated daemons</value>
+    <value>Only OSDs still on the old version</value>
   </data>
   <data name="CephRestart_DryRun" xml:space="preserve">
     <value>Dry run</value>
@@ -4409,7 +4069,7 @@ Continue?</value>
     <value>Only log the plan without restarting.</value>
   </data>
   <data name="CephRestart_Done" xml:space="preserve">
-    <value>Rolling restart finished: {0}</value>
+    <value>Rolling restart finished.</value>
   </data>
   <data name="CephRelease_Show" xml:space="preserve">
     <value>Ceph releases</value>
@@ -4433,7 +4093,7 @@ Continue?</value>
     <value>Also remove data and metadata pools</value>
   </data>
   <data name="CephFs_Deleted" xml:space="preserve">
-    <value>CephFS deleted: {0}</value>
+    <value>CephFS deleted.</value>
   </data>
   <data name="NodeSdn_ZonesHint" xml:space="preserve">
     <value>Pick a zone to see its bridges or IP VRF.</value>
@@ -4493,13 +4153,13 @@ Continue?</value>
     <value>CPU models</value>
   </data>
   <data name="CpuModel_Hint" xml:space="preserve">
-    <value>Custom CPU models. Pick them as custom-&lt;name&gt; in a VM's CPU type.</value>
+    <value>Custom CPU models. Pick them in a VM's CPU type.</value>
   </data>
   <data name="CpuModel_Base" xml:space="preserve">
     <value>Reported model</value>
   </data>
   <data name="CpuModel_BaseHint" xml:space="preserve">
-    <value>E.g. x86-64-v2-AES, host - empty means kvm64</value>
+    <value>E.g. EPYC-Rome, Skylake-Server, host</value>
   </data>
   <data name="CpuModel_Flags" xml:space="preserve">
     <value>CPU flags</value>
@@ -4526,7 +4186,7 @@ Continue?</value>
     <value>CPUID level</value>
   </data>
   <data name="CpuModel_NameHint" xml:space="preserve">
-    <value>VMs refer to it as custom-&lt;name&gt;.</value>
+    <value>VM configurations refer to it as custom-&lt;name&gt;.</value>
   </data>
   <data name="CpuModel_AddTitle" xml:space="preserve">
     <value>Add CPU model</value>
@@ -4549,32 +4209,20 @@ Continue?</value>
   <data name="CephRestart_Timeout" xml:space="preserve">
     <value>Wait per daemon (s)</value>
   </data>
-  <data name="CephRestart_TimeoutHint" xml:space="preserve">
-    <value>Empty uses the server default</value>
-  </data>
-  <data name="DcNotify_FieldValues" xml:space="preserve">
-    <value>Known field values</value>
-  </data>
-  <data name="DcNotify_FieldValuesHint" xml:space="preserve">
-    <value>Use them as exact:field=value in a matcher.</value>
-  </data>
-  <data name="DcNotify_Field" xml:space="preserve">
-    <value>Field</value>
-  </data>
   <data name="OciPull_Action" xml:space="preserve">
     <value>Pull OCI image</value>
   </data>
   <data name="OciPull_Repository" xml:space="preserve">
-    <value>Repository</value>
+    <value>Image name</value>
   </data>
   <data name="OciPull_RepositoryHint" xml:space="preserve">
-    <value>E.g. docker.io/library/alpine</value>
+    <value>Example: docker.io/library/alpine, nginx:1.27</value>
   </data>
   <data name="OciPull_Tag" xml:space="preserve">
     <value>Tag</value>
   </data>
   <data name="OciPull_TagHint" xml:space="preserve">
-    <value>Open the list to list the repository's tags. Empty means latest.</value>
+    <value>Open the list to load the available tags. Empty uses latest.</value>
   </data>
   <data name="OciPull_FileName" xml:space="preserve">
     <value>File name</value>
@@ -4583,14 +4231,7 @@ Continue?</value>
     <value>Empty lets the server choose.</value>
   </data>
   <data name="OciPull_Done" xml:space="preserve">
-    <value>OCI image pulled: {0}</value>
-  </data>
-  <data name="CephSafety_Unsafe" xml:space="preserve">
-    <value>Stopping or destroying {0} now may not be safe.
-
-{1}
-
-Continue anyway?</value>
+    <value>OCI image pulled.</value>
   </data>
   <data name="CephInit_Action" xml:space="preserve">
     <value>Initialize Ceph</value>
@@ -4599,16 +4240,16 @@ Continue anyway?</value>
     <value>Public network</value>
   </data>
   <data name="CephInit_NetworkHint" xml:space="preserve">
-    <value>E.g. 10.10.10.0/24 - empty uses the node's default</value>
+    <value>Carries monitor traffic and the guests' disk traffic. Use the magnifier to pick one of this node's networks, or type it (e.g. 10.10.10.0/24).</value>
   </data>
   <data name="CephInit_ClusterNetwork" xml:space="preserve">
     <value>Cluster network</value>
   </data>
   <data name="CephInit_ClusterNetworkHint" xml:space="preserve">
-    <value>Optional network for OSD replication</value>
+    <value>Used only for replication between OSDs. Leave empty to share the public network.</value>
   </data>
   <data name="CephInit_Done" xml:space="preserve">
-    <value>Created the Ceph configuration (ceph.conf).</value>
+    <value>Set up Ceph and created the first monitor.</value>
   </data>
   <data name="DcSdn_VnetFirewallTitle" xml:space="preserve">
     <value>VNet {0} firewall</value>
@@ -4653,7 +4294,7 @@ Continue anyway?</value>
     <value>Entries</value>
   </data>
   <data name="SdnRoute_EntriesTitle" xml:space="preserve">
-    <value>Prefix list {0} entries</value>
+    <value>Prefix list entries · {0}</value>
   </data>
   <data name="SdnRoute_EntriesHint" xml:space="preserve">
     <value>Checked in order; the first match decides permit or deny.</value>
@@ -4769,20 +4410,8 @@ Continue anyway?</value>
   <data name="GuestAgent_info" xml:space="preserve">
     <value>Agent info</value>
   </data>
-  <data name="StorageGraph_Tab" xml:space="preserve">
-    <value>Usage graph</value>
-  </data>
-  <data name="StorageGraph_Hint" xml:space="preserve">
-    <value>Storage usage over time.</value>
-  </data>
-  <data name="StorageGraph_Usage" xml:space="preserve">
-    <value>Usage</value>
-  </data>
   <data name="StorageGraph_Loading" xml:space="preserve">
     <value>Loading…</value>
-  </data>
-  <data name="StorageGraph_Failed" xml:space="preserve">
-    <value>Couldn't load the graph: {0}</value>
   </data>
   <data name="StorageGraph_NoData" xml:space="preserve">
     <value>No data recorded yet.</value>
@@ -4873,13 +4502,13 @@ Continue?</value>
     <value>{0}: {1}</value>
   </data>
   <data name="OpenId_Hint" xml:space="preserve">
-    <value>OpenID realm - Login opens your browser. The identity provider must allow {0} as a redirect URL.</value>
+    <value>OpenID realm - Signing in opens your browser. The identity provider must allow {0} as a redirect URL.</value>
   </data>
   <data name="OpenId_Waiting" xml:space="preserve">
     <value>Finish signing in in your browser…</value>
   </data>
   <data name="OpenId_NoVpn" xml:space="preserve">
-    <value>OpenID login isn't supported yet for servers that use a VPN.</value>
+    <value>OpenID sign-in isn't supported yet for servers that use a VPN.</value>
   </data>
   <data name="OpenId_PortBusy" xml:space="preserve">
     <value>Can't open port {0} for the login response: {1}</value>
@@ -4922,13 +4551,10 @@ Continue?</value>
 {0}</value>
   </data>
   <data name="Import_Nics" xml:space="preserve">
-    <value>Attaches {0} network card(s) to this bridge with their original MAC.</value>
-  </data>
-  <data name="Import_Warnings" xml:space="preserve">
-    <value>Warnings: {0}</value>
+    <value>Attaches {0} network device(s) to this bridge with their original MAC.</value>
   </data>
   <data name="Import_Done" xml:space="preserve">
-    <value>Import finished: {0}</value>
+    <value>Import finished.</value>
   </data>
   <data name="Import_BadVmid" xml:space="preserve">
     <value>The VM ID must be a number of 100 or more.</value>
@@ -4965,9 +4591,6 @@ Continue?</value>
   </data>
   <data name="AllocDisk_FileNameHint" xml:space="preserve">
     <value>E.g. vm-100-disk-1 (file storage: vm-100-disk-1.qcow2)</value>
-  </data>
-  <data name="AllocDisk_SizeHint" xml:space="preserve">
-    <value>E.g. 32G, 512M</value>
   </data>
   <data name="AllocDisk_Done" xml:space="preserve">
     <value>Disk created. Attach it in the VM hardware.</value>
@@ -5018,7 +4641,7 @@ Continue?</value>
     <value>Show templates</value>
   </data>
   <data name="MainWindow_PowerMore" xml:space="preserve">
-    <value>More power actions (reboot, pause, stop...)</value>
+    <value>More power actions (reboot, pause, force stop...)</value>
   </data>
   <data name="MainWindow_ConsoleKinds" xml:space="preserve">
     <value>Choose console type</value>
@@ -5032,23 +4655,18 @@ Continue?</value>
   <data name="Console_KindSerial" xml:space="preserve">
     <value>Serial terminal</value>
   </data>
-  <data name="GuestPower_Confirm" xml:space="preserve">
-    <value>{0} {1} ({2}) - run '{3}'?</value>
-  </data>
   <data name="NodePower_BulkMenu" xml:space="preserve">
     <value>Bulk actions</value>
   </data>
   <data name="CloudInit_NoDrive" xml:space="preserve">
-    <value>No CloudInit drive found. Add one first under Hardware → Add → CloudInit Drive.</value>
+    <value>This VM has no Cloud-Init drive.
+Add one to set the user, password and network.</value>
   </data>
   <data name="CephGate_NotInstalledRoot" xml:space="preserve">
     <value>Ceph is not installed. Install it now?</value>
   </data>
   <data name="CephGate_NotInstalledUser" xml:space="preserve">
-    <value>Ceph is not installed. Log in as root to install.</value>
-  </data>
-  <data name="GuestPower_ShutdownNeedsRunning" xml:space="preserve">
-    <value>{0} is not running - if paused, resume or stop it from ▾.</value>
+    <value>Ceph is not installed. Sign in as root to install.</value>
   </data>
   <data name="Console_SpecialKeys" xml:space="preserve">
     <value>Special keys</value>
@@ -5067,12 +4685,6 @@ Continue?</value>
   </data>
   <data name="ConsoleSettings_Clipboard" xml:space="preserve">
     <value>Clipboard</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardAuto" xml:space="preserve">
-    <value>Sync automatically (on window switch)</value>
-  </data>
-  <data name="ConsoleSettings_ClipboardHint" xml:space="preserve">
-    <value>Works only when the VM uses the VNC clipboard (display clipboard=vnc, spice-vdagent in the guest). Returning to the console sends the PC clipboard to the guest; leaving it brings the guest clipboard to the PC.</value>
   </data>
   <data name="Console_ModifiersHint" xml:space="preserve">
     <value>Modifier keys held in the guest - from Special keys or the keyboard</value>
@@ -5104,9 +4716,6 @@ Continue?</value>
   <data name="ConsoleSettings_RdpResolutionHint" xml:space="preserve">
     <value>In Fit mode, resizing the console window also changes the guest resolution. When off, the guest resolution stays and is scaled to the window.</value>
   </data>
-  <data name="ConsoleSettings_RdpCursorHint" xml:space="preserve">
-    <value>The RDP server always sends the guest cursor shape, so 'PC cursor only' shows a single lag-free cursor. 'Both' also shows the PC arrow.</value>
-  </data>
   <data name="Console_KindRdp" xml:space="preserve">
     <value>Graphical console (RDP)</value>
   </data>
@@ -5123,7 +4732,7 @@ Continue?</value>
     <value>Share the clipboard with the guest automatically</value>
   </data>
   <data name="ConsoleSettings_RdpClipboardHint" xml:space="preserve">
-    <value>Windows only. Copy on one side and paste on the other right away (text, images and other standard formats). The guest may need a clipboard agent such as spice-vdagent. Takes effect on reconnect.</value>
+    <value>Copy on one side and paste on the other right away (text, images and other standard formats). The guest may need a clipboard agent such as spice-vdagent. Takes effect on reconnect.</value>
   </data>
   <data name="GuestFiles_Title" xml:space="preserve">
     <value>Files</value>
@@ -5141,7 +4750,7 @@ Continue?</value>
     <value>Copy path</value>
   </data>
   <data name="GuestFiles_CountHidden" xml:space="preserve">
-    <value>{0} items ({1} hidden) - drop files to upload them here.</value>
+    <value>Items: {0} ({1} hidden) - drop files to upload them here.</value>
   </data>
   <data name="GuestFiles_DragFailed" xml:space="preserve">
     <value>Some files could not be dragged out. See the log for details.</value>
@@ -5171,7 +4780,7 @@ Continue?</value>
     <value>Commands copied.</value>
   </data>
   <data name="GuestFiles_LoadingCount" xml:space="preserve">
-    <value>Reading folder... ({0} items)</value>
+    <value>Reading folder... (items: {0})</value>
   </data>
   <data name="GuestFiles_UnblockScript" xml:space="preserve">
     <value>The agent allows file writes, so an unblock script was written into the guest - run the line above inside the guest as root (administrator on Windows). It runs the commands below and then deletes itself.
@@ -5185,7 +4794,7 @@ Continue?</value>
     <value>Guest files - browse folders, download and upload (drag and drop)</value>
   </data>
   <data name="GuestFiles_Upload" xml:space="preserve">
-    <value>Upload (you can also drag files here)</value>
+    <value>Upload</value>
   </data>
   <data name="GuestFiles_Download" xml:space="preserve">
     <value>Download (folders as tar)</value>
@@ -5194,13 +4803,13 @@ Continue?</value>
     <value>New folder</value>
   </data>
   <data name="GuestFiles_Rename" xml:space="preserve">
-    <value>Rename (F2)</value>
+    <value>Rename</value>
   </data>
   <data name="GuestFiles_Delete" xml:space="preserve">
-    <value>Delete (Delete)</value>
+    <value>Delete</value>
   </data>
   <data name="GuestFiles_Up" xml:space="preserve">
-    <value>Parent folder (Backspace)</value>
+    <value>Parent folder</value>
   </data>
   <data name="GuestFiles_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -5233,7 +4842,7 @@ Continue?</value>
     <value>Reading folder...</value>
   </data>
   <data name="GuestFiles_Count" xml:space="preserve">
-    <value>{0} items - drop files to upload them here.</value>
+    <value>Items: {0} - drop files to upload them here.</value>
   </data>
   <data name="GuestFiles_LinkIsFile" xml:space="preserve">
     <value>{0} is not a folder, downloading it.</value>
@@ -5266,9 +4875,6 @@ Overwrite them?</value>
   <data name="GuestFiles_Uploaded" xml:space="preserve">
     <value>Uploaded {0}.</value>
   </data>
-  <data name="GuestFiles_UploadedSkipped" xml:space="preserve">
-    <value>Uploaded {0} (skipped {1} folders - only files can be uploaded).</value>
-  </data>
   <data name="GuestFiles_Working" xml:space="preserve">
     <value>Working...</value>
   </data>
@@ -5299,10 +4905,10 @@ Overwrite them?</value>
     <value>Double-click a row to view the task log.</value>
   </data>
   <data name="CephTab_NotInstalled" xml:space="preserve">
-    <value>Ceph is not installed on this node. Use 'Install Ceph' on the Monitor tab to install it (requires root).</value>
+    <value>Ceph is not installed on this node. Open the node's Ceph screen again to install it (requires root).</value>
   </data>
   <data name="CephTab_StatusHint" xml:space="preserve">
-    <value>Ceph cluster status (read-only).</value>
+    <value>Ceph cluster status. Select a warning to see its details.</value>
   </data>
   <data name="CephTab_Config" xml:space="preserve">
     <value>Configuration</value>
@@ -5320,13 +4926,13 @@ Overwrite them?</value>
     <value>OSD</value>
   </data>
   <data name="CephTab_OsdHint" xml:space="preserve">
-    <value>Ceph OSDs. Marking one out moves its data to other OSDs.</value>
+    <value>Taking an OSD out moves its data to the others. Only an OSD that is out and stopped can be deleted.</value>
   </data>
   <data name="CephTab_Pools" xml:space="preserve">
     <value>Pools</value>
   </data>
   <data name="CephTab_PoolsHint" xml:space="preserve">
-    <value>Ceph pools.</value>
+    <value>A size/min of 3/2 keeps three copies and keeps working while two are available.</value>
   </data>
   <data name="CephTab_LogHint" xml:space="preserve">
     <value>Ceph log (last 500 lines).</value>
@@ -5377,25 +4983,19 @@ Overwrite them?</value>
     <value>Create Ceph pool</value>
   </data>
   <data name="CephTab_PoolCreated" xml:space="preserve">
-    <value>Create pool: {0}</value>
+    <value>Pool created.</value>
   </data>
   <data name="CephTab_DeletePoolTitle" xml:space="preserve">
     <value>Delete Ceph pool {0} - all data in it is lost</value>
   </data>
   <data name="CephTab_PoolDeleted" xml:space="preserve">
-    <value>Delete pool: {0}</value>
+    <value>Pool deleted.</value>
   </data>
   <data name="DcTfa_AddTotp" xml:space="preserve">
     <value>Add TOTP</value>
   </data>
   <data name="DcTfa_AddRecovery" xml:space="preserve">
     <value>Add recovery keys</value>
-  </data>
-  <data name="DcTfa_SecretTitle" xml:space="preserve">
-    <value>Authenticator app setup</value>
-  </data>
-  <data name="DcTfa_VerifyTitle" xml:space="preserve">
-    <value>Verify TOTP: {0}</value>
   </data>
   <data name="DcTfa_Code" xml:space="preserve">
     <value>6-digit code from the app</value>
@@ -5475,16 +5075,13 @@ Overwrite them?</value>
     <value>VRF VXLAN tag</value>
   </data>
   <data name="DcSdn_ExitNodes" xml:space="preserve">
-    <value>Exit nodes (comma-separated)</value>
+    <value>Exit nodes</value>
   </data>
   <data name="TerminalWindow_CephInstall" xml:space="preserve">
     <value>Node {0} Ceph installation</value>
   </data>
   <data name="CephTab_Install" xml:space="preserve">
     <value>Install Ceph</value>
-  </data>
-  <data name="CephTab_InstallOpened" xml:space="preserve">
-    <value>Ceph installation window opened. Follow the wizard there.</value>
   </data>
   <data name="CephTab_Managers" xml:space="preserve">
     <value>Managers</value>
@@ -5496,7 +5093,7 @@ Overwrite them?</value>
     <value>CephFS</value>
   </data>
   <data name="CephTab_FsHint" xml:space="preserve">
-    <value>CephFS file systems. At least one MDS is required before creating one.</value>
+    <value>CephFS file systems.</value>
   </data>
   <data name="CephTab_MetadataPool" xml:space="preserve">
     <value>Metadata pool</value>
@@ -5514,13 +5111,13 @@ Overwrite them?</value>
     <value>Encrypt OSD</value>
   </data>
   <data name="CephTab_OsdCreated" xml:space="preserve">
-    <value>Create OSD: {0}</value>
+    <value>OSD created.</value>
   </data>
   <data name="CephTab_DeleteOsdTitle" xml:space="preserve">
     <value>Destroy {0} - it must be out and stopped first</value>
   </data>
   <data name="CephTab_OsdDeleted" xml:space="preserve">
-    <value>Destroy OSD: {0}</value>
+    <value>OSD deleted.</value>
   </data>
   <data name="CephTab_CreateMon" xml:space="preserve">
     <value>Create monitor</value>
@@ -5535,19 +5132,19 @@ Overwrite them?</value>
     <value>Create it on node {0}?</value>
   </data>
   <data name="CephTab_ServiceCreated" xml:space="preserve">
-    <value>Create: {0}</value>
+    <value>Created.</value>
   </data>
   <data name="CephTab_DeleteServiceTitle" xml:space="preserve">
     <value>Destroy {0}</value>
   </data>
   <data name="CephTab_ServiceDeleted" xml:space="preserve">
-    <value>Destroy: {0}</value>
+    <value>Deleted.</value>
   </data>
   <data name="CephTab_CreateFs" xml:space="preserve">
     <value>Create CephFS</value>
   </data>
   <data name="CephTab_FsCreated" xml:space="preserve">
-    <value>Create CephFS: {0}</value>
+    <value>CephFS created.</value>
   </data>
   <data name="DcHaGroups_Tab" xml:space="preserve">
     <value>Groups (PVE 8)</value>
@@ -5583,7 +5180,7 @@ Overwrite them?</value>
     <value>Selection mode</value>
   </data>
   <data name="DcBackup_SelectAll" xml:space="preserve">
-    <value>All guests (with optional exclusions)</value>
+    <value>All guests</value>
   </data>
   <data name="DcBackup_SelectGuests" xml:space="preserve">
     <value>Selected guests</value>
@@ -5592,19 +5189,16 @@ Overwrite them?</value>
     <value>Guests in a pool</value>
   </data>
   <data name="DcBackup_Exclude" xml:space="preserve">
-    <value>Exclude guests (comma-separated, with 'All guests')</value>
-  </data>
-  <data name="DcBackup_GuestsRequired" xml:space="preserve">
-    <value>Enter the guest IDs.</value>
-  </data>
-  <data name="DcBackup_PoolRequired" xml:space="preserve">
-    <value>Choose a pool.</value>
+    <value>Guests to exclude</value>
   </data>
   <data name="DcTab_Search" xml:space="preserve">
     <value>Search</value>
   </data>
   <data name="DcSearch_Hint" xml:space="preserve">
-    <value>All nodes, guests, storages, pools and SDN zones of the cluster in one list. Type in the filter box to keep only rows where any column contains the text.</value>
+    <value>All nodes, guests, storages, pools and SDN zones of the cluster. Double-click a row to open it.</value>
+  </data>
+  <data name="DcSearch_Hint_Mobile" xml:space="preserve">
+    <value>All nodes, guests, storages, pools and SDN zones of the cluster. Tap to open, press and hold for all details.</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>Filter</value>
@@ -5646,16 +5240,13 @@ Overwrite them?</value>
     <value>Other</value>
   </data>
   <data name="BootOrder_Hint" xml:space="preserve">
-    <value>Checked devices are tried from top to bottom. Select a device and use Up/Down to change the order.</value>
+    <value>Checked devices are tried from top to bottom.</value>
   </data>
   <data name="BootOrder_Up" xml:space="preserve">
     <value>Up</value>
   </data>
   <data name="BootOrder_Down" xml:space="preserve">
     <value>Down</value>
-  </data>
-  <data name="BootOrder_NeedOne" xml:space="preserve">
-    <value>Check at least one boot device.</value>
   </data>
   <data name="FormDialog_Advanced" xml:space="preserve">
     <value>Advanced</value>
@@ -5695,9 +5286,6 @@ Overwrite them?</value>
   </data>
   <data name="CloudInit_KeyWithOptions" xml:space="preserve">
     <value>(with options)</value>
-  </data>
-  <data name="CloudInit_PasswordHint" xml:space="preserve">
-    <value>The server only returns a masked value; enter a new password. Leave empty to remove it.</value>
   </data>
   <data name="CloudInit_Regenerate" xml:space="preserve">
     <value>Regenerate Image</value>
@@ -5783,9 +5371,6 @@ Overwrite them?</value>
   <data name="IpConfig_Static" xml:space="preserve">
     <value>Static</value>
   </data>
-  <data name="IpConfig_StaticOnly" xml:space="preserve">
-    <value>Used only with Static.</value>
-  </data>
   <data name="IpConfig_V4Cidr" xml:space="preserve">
     <value>IPv4/CIDR</value>
   </data>
@@ -5800,9 +5385,6 @@ Overwrite them?</value>
   </data>
   <data name="LocalTime_Default" xml:space="preserve">
     <value>Default (Enabled for Windows)</value>
-  </data>
-  <data name="OptionsTab_Pending" xml:space="preserve">
-    <value>Pending (applied after restart)</value>
   </data>
   <data name="OptionsTab_PendingDelete" xml:space="preserve">
     <value>To be removed → {0}</value>
@@ -5922,7 +5504,7 @@ Overwrite them?</value>
     <value>Removed.</value>
   </data>
   <data name="Hw_TaskDone" xml:space="preserve">
-    <value>Task result: {0}</value>
+    <value>Task finished.</value>
   </data>
   <data name="Hw_Loading" xml:space="preserve">
     <value>Loading the lists for the dialog…</value>
@@ -5937,7 +5519,7 @@ Overwrite them?</value>
     <value>Processors</value>
   </data>
   <data name="Hw_ProcessorsValue" xml:space="preserve">
-    <value>{0} ({1} sockets, {2} cores)</value>
+    <value>{0} (sockets: {1}, cores: {2})</value>
   </data>
   <data name="Hw_Display" xml:space="preserve">
     <value>Display</value>
@@ -5967,7 +5549,7 @@ Overwrite them?</value>
     <value>CD/DVD Drive ({0})</value>
   </data>
   <data name="Hw_CloudInit" xml:space="preserve">
-    <value>CloudInit Drive ({0})</value>
+    <value>Cloud-Init drive ({0})</value>
   </data>
   <data name="Hw_Net" xml:space="preserve">
     <value>Network Device ({0})</value>
@@ -6027,7 +5609,7 @@ Overwrite them?</value>
     <value>Serial Port</value>
   </data>
   <data name="HwAdd_CloudInit" xml:space="preserve">
-    <value>CloudInit Drive</value>
+    <value>Cloud-Init drive</value>
   </data>
   <data name="HwAdd_Audio" xml:space="preserve">
     <value>Audio Device</value>
@@ -6046,12 +5628,6 @@ Overwrite them?</value>
   </data>
   <data name="HwDisk_TargetGuest" xml:space="preserve">
     <value>Target Guest</value>
-  </data>
-  <data name="HwDisk_TargetId" xml:space="preserve">
-    <value>Target Device ID</value>
-  </data>
-  <data name="HwDisk_TargetIdHint" xml:space="preserve">
-    <value>Device number on the target VM (0 or more); must be free.</value>
   </data>
   <data name="HwDisk_SizeIncrement" xml:space="preserve">
     <value>Size Increment (GiB)</value>
@@ -6215,14 +5791,8 @@ Overwrite them?</value>
   <data name="HwEd_Format" xml:space="preserve">
     <value>Format</value>
   </data>
-  <data name="HwEd_FormatAuto" xml:space="preserve">
-    <value>Automatic (qcow2 on file storages)</value>
-  </data>
   <data name="HwEd_FormatKeep" xml:space="preserve">
-    <value>Keep</value>
-  </data>
-  <data name="HwEd_FormatHint" xml:space="preserve">
-    <value>Only selectable on file-based storages (dir, NFS, CIFS).</value>
+    <value>{0} (unchanged)</value>
   </data>
   <data name="HwEd_EditDisk" xml:space="preserve">
     <value>Hard Disk ({0}) - {1}</value>
@@ -6257,14 +5827,8 @@ Overwrite them?</value>
   <data name="HwEd_Ssd" xml:space="preserve">
     <value>SSD emulation</value>
   </data>
-  <data name="HwEd_SsdHint" xml:space="preserve">
-    <value>Not available on the VirtIO bus.</value>
-  </data>
   <data name="HwEd_ReadOnly" xml:space="preserve">
     <value>Read-only</value>
-  </data>
-  <data name="HwEd_ReadOnlyHint" xml:space="preserve">
-    <value>VirtIO and SCSI buses only.</value>
   </data>
   <data name="HwEd_Backup" xml:space="preserve">
     <value>Backup</value>
@@ -6310,9 +5874,6 @@ Overwrite them?</value>
   </data>
   <data name="HwEd_BurstHint" xml:space="preserve">
     <value>Empty: default</value>
-  </data>
-  <data name="HwEd_BandwidthInvalid" xml:space="preserve">
-    <value>Invalid "{0}" (MB ≥ 1, ops an integer ≥ 10).</value>
   </data>
   <data name="HwEd_CdMedia" xml:space="preserve">
     <value>Media</value>
@@ -6363,25 +5924,16 @@ Overwrite them?</value>
     <value>MTU</value>
   </data>
   <data name="HwEd_MtuHint" xml:space="preserve">
-    <value>Empty: same as bridge; 1 inherits the bridge MTU. VirtIO only.</value>
+    <value>Empty or 1 uses the bridge MTU</value>
   </data>
   <data name="HwEd_MtuRange" xml:space="preserve">
     <value>MTU must be 1 or between 576 and 65520.</value>
   </data>
-  <data name="HwEd_MtuVirtioOnly" xml:space="preserve">
-    <value>MTU is only available for the VirtIO model.</value>
-  </data>
   <data name="HwEd_RateLimit" xml:space="preserve">
     <value>Rate limit (MB/s)</value>
   </data>
-  <data name="HwEd_RateRange" xml:space="preserve">
-    <value>Rate limit must be between 0 and 10240.</value>
-  </data>
   <data name="HwEd_Multiqueue" xml:space="preserve">
     <value>Multiqueue</value>
-  </data>
-  <data name="HwEd_QueuesRange" xml:space="preserve">
-    <value>Multiqueue must be between 1 and 64.</value>
   </data>
   <data name="HwEd_NoFreeSlot" xml:space="preserve">
     <value>No free {0} slot left.</value>
@@ -6446,12 +5998,6 @@ Overwrite them?</value>
   <data name="HwEd_Usb3" xml:space="preserve">
     <value>Use USB3</value>
   </data>
-  <data name="HwEd_PickDevice" xml:space="preserve">
-    <value>Select a device.</value>
-  </data>
-  <data name="HwEd_UsbIdInvalid" xml:space="preserve">
-    <value>Must be vendor:device ID (e.g. 046d:c52b).</value>
-  </data>
   <data name="HwEd_UsbPortInvalid" xml:space="preserve">
     <value>Invalid port (e.g. 1-2.3).</value>
   </data>
@@ -6471,7 +6017,7 @@ Overwrite them?</value>
     <value>All Functions</value>
   </data>
   <data name="HwEd_AllFunctionsHint" xml:space="preserve">
-    <value>Pass through all functions of the device (raw device).</value>
+    <value>Pass all functions of the device together.</value>
   </data>
   <data name="HwEd_Mdev" xml:space="preserve">
     <value>MDev Type</value>
@@ -6635,9 +6181,6 @@ Overwrite them?</value>
   <data name="Ct_DefaultZero" xml:space="preserve">
     <value>Empty: 0</value>
   </data>
-  <data name="CtNet_Hint" xml:space="preserve">
-    <value>Network devices of the container. Double-click or Edit to change.</value>
-  </data>
   <data name="CtNet_Gateway" xml:space="preserve">
     <value>Gateway</value>
   </data>
@@ -6652,9 +6195,6 @@ Overwrite them?</value>
   </data>
   <data name="CtNet_MtuHint" xml:space="preserve">
     <value>Empty: same as bridge (576–65535)</value>
-  </data>
-  <data name="CtNet_MtuRange" xml:space="preserve">
-    <value>MTU must be between 576 and 65535.</value>
   </data>
   <data name="Ct_PasswordMismatch" xml:space="preserve">
     <value>Passwords do not match.</value>
@@ -6680,17 +6220,11 @@ Overwrite them?</value>
   <data name="Wizard_Failed" xml:space="preserve">
     <value>Creation failed: {0}</value>
   </data>
-  <data name="Wizard_Key" xml:space="preserve">
-    <value>Key</value>
-  </data>
   <data name="Wz_CreateVm" xml:space="preserve">
     <value>Create VM</value>
   </data>
   <data name="Wz_CreateCt" xml:space="preserve">
     <value>Create CT</value>
-  </data>
-  <data name="Wz_Created" xml:space="preserve">
-    <value>{0} created.</value>
   </data>
   <data name="Wz_General" xml:space="preserve">
     <value>General</value>
@@ -6734,9 +6268,6 @@ Overwrite them?</value>
   <data name="Wz_Hostname" xml:space="preserve">
     <value>Hostname</value>
   </data>
-  <data name="Wz_BadHostname" xml:space="preserve">
-    <value>Hostname must be a valid DNS name (letters, digits, hyphens).</value>
-  </data>
   <data name="Wz_Unprivileged" xml:space="preserve">
     <value>Unprivileged container</value>
   </data>
@@ -6754,9 +6285,6 @@ Overwrite them?</value>
   </data>
   <data name="Wz_SshKeysHint" xml:space="preserve">
     <value>One key per line</value>
-  </data>
-  <data name="Wz_Tags" xml:space="preserve">
-    <value>Tags</value>
   </data>
   <data name="Wz_TagsHint" xml:space="preserve">
     <value>Separate with commas or spaces</value>
@@ -6777,7 +6305,7 @@ Overwrite them?</value>
     <value>Add additional drive for VirtIO drivers</value>
   </data>
   <data name="Wz_VirtioDriversHint" xml:space="preserve">
-    <value>Adds a driver CD on ide0 and uses SCSI disks and a VirtIO NIC.</value>
+    <value>Adds a driver CD on ide0 and uses SCSI disks and a VirtIO network device.</value>
   </data>
   <data name="Wz_VirtioIso" xml:space="preserve">
     <value>VirtIO drivers ISO</value>
@@ -6887,9 +6415,6 @@ Overwrite them?</value>
   <data name="Wz_NeedCidr" xml:space="preserve">
     <value>Address must be in CIDR form (e.g. 192.168.1.10/24).</value>
   </data>
-  <data name="Wz_NetNameRequired" xml:space="preserve">
-    <value>A network device name is required.</value>
-  </data>
   <data name="Wz_PickBridge" xml:space="preserve">
     <value>Select a bridge.</value>
   </data>
@@ -6920,38 +6445,20 @@ Overwrite them?</value>
   <data name="Wz_NoOnlineNode" xml:space="preserve">
     <value>No online node.</value>
   </data>
-  <data name="ConsoleSettings_LocalCursor" xml:space="preserve">
-    <value>Cursor display</value>
-  </data>
-  <data name="ConsoleSettings_LocalCursorHint" xml:space="preserve">
-    <value>Both: shows the PC arrow and the guest cursor. PC cursor only: guests that send a cursor shape (VirtIO-GPU, QXL, …) get it as a lag-free PC cursor; otherwise (standard VGA, …) an arrow or dot is used - the cursor the guest draws on screen stays visible too.</value>
-  </data>
-  <data name="ConsoleSettings_CursorArrow" xml:space="preserve">
-    <value>PC cursor only (arrow fallback)</value>
-  </data>
-  <data name="ConsoleSettings_CursorDot" xml:space="preserve">
-    <value>PC cursor only (dot fallback)</value>
-  </data>
-  <data name="ConsoleSettings_CursorHidden" xml:space="preserve">
-    <value>Guest cursor only (hide PC cursor)</value>
-  </data>
-  <data name="ConsoleSettings_CursorBoth" xml:space="preserve">
-    <value>Show both (PC arrow + guest cursor)</value>
-  </data>
   <data name="DcOpt_AllowNone" xml:space="preserve">
-    <value>none - users cannot set tags</value>
+    <value>None - users cannot set tags</value>
   </data>
   <data name="DcOpt_AllowList" xml:space="preserve">
-    <value>list - only tags from the allow list</value>
+    <value>List - only tags from the allow list</value>
   </data>
   <data name="DcOpt_AllowExisting" xml:space="preserve">
-    <value>existing - list plus tags already in use</value>
+    <value>Existing - list plus tags already in use</value>
   </data>
   <data name="DcOpt_AllowFree" xml:space="preserve">
-    <value>free - any tag</value>
+    <value>Free - any tag</value>
   </data>
   <data name="DcOpt_UserAllowDefault" xml:space="preserve">
-    <value>Default (existing)</value>
+    <value>Default (free - any tag)</value>
   </data>
   <data name="DcOpt_UserAllow" xml:space="preserve">
     <value>User permission</value>
@@ -6960,13 +6467,13 @@ Overwrite them?</value>
     <value>Allowed tags</value>
   </data>
   <data name="DcOpt_UserTagAccess" xml:space="preserve">
-    <value>User Tag Access</value>
+    <value>User tag access</value>
   </data>
   <data name="DcOpt_RegisteredTags" xml:space="preserve">
-    <value>Registered Tags</value>
+    <value>Registered tags</value>
   </data>
   <data name="DcOpt_NoTags" xml:space="preserve">
-    <value>none</value>
+    <value>None</value>
   </data>
   <data name="DcOpt_TagListHint" xml:space="preserve">
     <value>Separate with commas, semicolons or spaces</value>
@@ -6987,7 +6494,7 @@ Overwrite them?</value>
     <value>Range is {0}–{1}.</value>
   </data>
   <data name="DcOpt_NextIdOrder" xml:space="preserve">
-    <value>Lower cannot be greater than upper.</value>
+    <value>Upper must be greater than lower. When empty, lower is 100 and upper is 1000000.</value>
   </data>
   <data name="DcOpt_NextIdLower" xml:space="preserve">
     <value>Lower</value>
@@ -7023,13 +6530,13 @@ Overwrite them?</value>
     <value>Clone</value>
   </data>
   <data name="DcOpt_Bw_move" xml:space="preserve">
-    <value>Disk Move</value>
+    <value>Disk move</value>
   </data>
   <data name="DcOpt_NoLimit" xml:space="preserve">
-    <value>none</value>
+    <value>No limit</value>
   </data>
   <data name="DcOpt_ConsentText" xml:space="preserve">
-    <value>Consent Text</value>
+    <value>Consent text</value>
   </data>
   <data name="DcOpt_ConsentTooLong" xml:space="preserve">
     <value>Consent text cannot exceed 64 KiB.</value>
@@ -7038,19 +6545,19 @@ Overwrite them?</value>
     <value>Default (xterm.js)</value>
   </data>
   <data name="DcOpt_Crs" xml:space="preserve">
-    <value>Cluster Resource Scheduling</value>
+    <value>Cluster resource scheduling</value>
   </data>
   <data name="DcOpt_CrsHa" xml:space="preserve">
-    <value>HA Scheduling</value>
+    <value>HA scheduling</value>
   </data>
   <data name="DcOpt_CrsDefault" xml:space="preserve">
-    <value>Default (basic)</value>
+    <value>Default (by number of guests)</value>
   </data>
   <data name="DcOpt_CrsRebalance" xml:space="preserve">
-    <value>Rebalance on Start</value>
+    <value>Rebalance on start</value>
   </data>
   <data name="DcOpt_MigrationType" xml:space="preserve">
-    <value>Type</value>
+    <value>Transport</value>
   </data>
   <data name="DcOpt_Network" xml:space="preserve">
     <value>Network</value>
@@ -7059,13 +6566,13 @@ Overwrite them?</value>
     <value>CIDR (e.g. 10.1.1.0/24) - empty = default network</value>
   </data>
   <data name="DcOpt_Replication" xml:space="preserve">
-    <value>Replication Settings</value>
+    <value>Replication settings</value>
   </data>
   <data name="DcOpt_ShutdownPolicy" xml:space="preserve">
-    <value>Shutdown Policy</value>
+    <value>Shutdown policy</value>
   </data>
   <data name="DcOpt_PolicyDefault" xml:space="preserve">
-    <value>Default (conditional)</value>
+    <value>Default (automatic)</value>
   </data>
   <data name="DcOpt_TagShape" xml:space="preserve">
     <value>Shape</value>
@@ -7092,22 +6599,19 @@ Overwrite them?</value>
     <value>Alphabetical</value>
   </data>
   <data name="DcOpt_TagCase" xml:space="preserve">
-    <value>Case-Sensitive</value>
+    <value>Case-sensitive</value>
   </data>
   <data name="DcOpt_TagColors" xml:space="preserve">
-    <value>Color Overrides</value>
-  </data>
-  <data name="DcOpt_TagColorsHint" xml:space="preserve">
-    <value>tag:background[:text];… e.g. prod:FF0000;dev:00FF00:000000</value>
+    <value>Color overrides</value>
   </data>
   <data name="DcOpt_U2f" xml:space="preserve">
-    <value>U2F Settings</value>
+    <value>U2F settings</value>
   </data>
   <data name="DcOpt_U2fAppId" xml:space="preserve">
     <value>AppID</value>
   </data>
   <data name="DcOpt_WebAuthn" xml:space="preserve">
-    <value>WebAuthn Settings</value>
+    <value>WebAuthn settings</value>
   </data>
   <data name="DcOpt_WebAuthnRp" xml:space="preserve">
     <value>Name (RP)</value>
@@ -7116,7 +6620,7 @@ Overwrite them?</value>
     <value>ID (domain)</value>
   </data>
   <data name="DcOpt_WebAuthnIdHint" xml:space="preserve">
-    <value>e.g. pve.example.com</value>
+    <value>e.g. pve.example.com - needs a connection with a trusted certificate.</value>
   </data>
   <data name="DcOpt_Origin" xml:space="preserve">
     <value>Origin</value>
@@ -7124,17 +6628,14 @@ Overwrite them?</value>
   <data name="DcOpt_OriginHint" xml:space="preserve">
     <value>e.g. https://pve.example.com:8006</value>
   </data>
-  <data name="DcAcl_PickWho" xml:space="preserve">
-    <value>Select a user, group or token.</value>
-  </data>
   <data name="DcAcl_WhoUser" xml:space="preserve">
-    <value>User  {0}</value>
+    <value>user {0}</value>
   </data>
   <data name="DcAcl_WhoGroup" xml:space="preserve">
-    <value>Group  {0}</value>
+    <value>group {0}</value>
   </data>
   <data name="DcAcl_WhoToken" xml:space="preserve">
-    <value>API Token  {0}</value>
+    <value>API token {0}</value>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
     <value>Edit Group - {0}</value>
@@ -7158,22 +6659,16 @@ Overwrite them?</value>
     <value>Confirm Password</value>
   </data>
   <data name="DcUsers_KeyIds" xml:space="preserve">
-    <value>Key IDs</value>
-  </data>
-  <data name="DcUsers_KeyIdsHint" xml:space="preserve">
-    <value>Yubico key IDs (comma-separated)</value>
+    <value>Yubico key IDs</value>
   </data>
   <data name="DcUsers_MyPasswordHint" xml:space="preserve">
-    <value>Password of the logged-in {0} - optional for root@pam</value>
-  </data>
-  <data name="DcUsers_NameNoRealm" xml:space="preserve">
-    <value>Do not include @ in the user name (pick the realm separately).</value>
+    <value>Password of {0}, who is signed in</value>
   </data>
   <data name="DcUsers_PasswordPveOnly" xml:space="preserve">
     <value>Proxmox VE realm only - at least {0} characters</value>
   </data>
   <data name="DcUsers_PasswordRealmOnly" xml:space="preserve">
-    <value>Passwords of {0} realm users are changed on that authentication server (only PAM and PVE realms here).</value>
+    <value>Passwords in this realm are changed on its authentication server. Only the PAM and PVE realms can be changed here.</value>
   </data>
   <data name="DcUsers_PasswordShort" xml:space="preserve">
     <value>Password must be at least {0} characters.</value>
@@ -7185,7 +6680,7 @@ Overwrite them?</value>
     <value>Effective privileges per path (including groups, roles and propagation)</value>
   </data>
   <data name="DcUsers_PermissionsTitle" xml:space="preserve">
-    <value>Permissions - {0}</value>
+    <value>Permissions · {0}</value>
   </data>
   <data name="DcUsers_TfaUnlocked" xml:space="preserve">
     <value>Unlocked TFA for {0}.</value>
@@ -7212,7 +6707,7 @@ Overwrite them?</value>
     <value>Rate limit must be a number of at least 1 (MB/s).</value>
   </data>
   <data name="Choice_FwForward" xml:space="preserve">
-    <value>forward</value>
+    <value>Forwarded (forward)</value>
   </data>
   <data name="FwRule_AddressHint" xml:space="preserve">
     <value>IP, CIDR, alias or IPSet (+name) - empty = any</value>
@@ -7233,10 +6728,10 @@ Overwrite them?</value>
     <value>Edit Rule - #{0}</value>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
-    <value>Rules are applied top to bottom. Use up/down to reorder.</value>
+    <value>Rules apply from top to bottom. Drag a row with the mouse to reorder.</value>
   </data>
   <data name="FwRule_IcmpHint" xml:space="preserve">
-    <value>Only for ICMP protocols (e.g. echo-request)</value>
+    <value>Leave empty for all types. You can also type a number (e.g. 8).</value>
   </data>
   <data name="FwRule_IcmpType" xml:space="preserve">
     <value>ICMP type</value>
@@ -7273,9 +6768,6 @@ Overwrite them?</value>
   </data>
   <data name="FwRule_NoMacro" xml:space="preserve">
     <value>none</value>
-  </data>
-  <data name="FwRule_PickGroup" xml:space="preserve">
-    <value>Select a security group.</value>
   </data>
   <data name="FwRule_PortsNeedProto" xml:space="preserve">
     <value>Ports require the TCP, UDP or SCTP protocol.</value>
@@ -7643,9 +7135,6 @@ Overwrite them?</value>
   <data name="DcSdn_AutoDhcp" xml:space="preserve">
     <value>Automatic DHCP</value>
   </data>
-  <data name="DcSdn_DhcpBoth" xml:space="preserve">
-    <value>Enter both the DHCP start and end address.</value>
-  </data>
   <data name="DcSdn_DhcpDns" xml:space="preserve">
     <value>DHCP DNS Server</value>
   </data>
@@ -7689,7 +7178,7 @@ Overwrite them?</value>
     <value>Disable ARP-nd Suppression</value>
   </data>
   <data name="DcSdn_PeersHint" xml:space="preserve">
-    <value>Comma-separated node IP addresses</value>
+    <value>IP addresses of the nodes that take part</value>
   </data>
   <data name="DcSdn_ReverseDns" xml:space="preserve">
     <value>Reverse DNS Server</value>
@@ -7724,9 +7213,6 @@ Overwrite them?</value>
   <data name="DcMetrics_BadNumber" xml:space="preserve">
     <value>MTU, timeout and max body size must be whole numbers greater than 0.</value>
   </data>
-  <data name="DcMetrics_HttpOnly" xml:space="preserve">
-    <value>Only for HTTP(S) (InfluxDB 2.x)</value>
-  </data>
   <data name="DcMetrics_MaxBody" xml:space="preserve">
     <value>Max Body Size</value>
   </data>
@@ -7734,13 +7220,13 @@ Overwrite them?</value>
     <value>bytes - empty = 25000000</value>
   </data>
   <data name="DcMetrics_MtuHint" xml:space="preserve">
-    <value>For UDP - empty = 1500</value>
+    <value>Empty = 1500</value>
   </data>
   <data name="DcMetrics_Timeout" xml:space="preserve">
     <value>Timeout (s)</value>
   </data>
   <data name="DcMetrics_TimeoutHint" xml:space="preserve">
-    <value>For TCP/HTTP - empty = 1</value>
+    <value>Empty = 1</value>
   </data>
   <data name="DcNotify_Author" xml:space="preserve">
     <value>Author</value>
@@ -7808,12 +7294,6 @@ Overwrite them?</value>
   <data name="DcMapping_LiveMigration" xml:space="preserve">
     <value>Live Migration Capable</value>
   </data>
-  <data name="DcBackup_BadGuests" xml:space="preserve">
-    <value>Guest IDs must be comma-separated numbers of 100 or more.</value>
-  </data>
-  <data name="DcBackup_BadNumber" xml:space="preserve">
-    <value>Retention counts and advanced values must be whole numbers of 0 or more.</value>
-  </data>
   <data name="DcBackup_Bwlimit" xml:space="preserve">
     <value>Bandwidth Limit</value>
   </data>
@@ -7869,7 +7349,7 @@ Overwrite them?</value>
     <value>Concurrent IO workers for VM backups - empty = 16</value>
   </data>
   <data name="DcBackup_NotesHint" xml:space="preserve">
-    <value>e.g. {{guestname}} - stored as the backup note</value>
+    <value>Variables: {{guestname}} guest name, {{vmid}} guest ID, {{node}} node, {{cluster}} cluster</value>
   </data>
   <data name="DcBackup_NotesTemplate" xml:space="preserve">
     <value>Note Template</value>
@@ -7892,9 +7372,6 @@ Overwrite them?</value>
   <data name="DcBackup_PbsDetection" xml:space="preserve">
     <value>PBS change detection mode</value>
   </data>
-  <data name="DcBackup_PickStorage" xml:space="preserve">
-    <value>Select a backup storage.</value>
-  </data>
   <data name="DcBackup_Protected" xml:space="preserve">
     <value>Protected</value>
   </data>
@@ -7902,7 +7379,7 @@ Overwrite them?</value>
     <value>Repeat missed</value>
   </data>
   <data name="DcBackup_RetentionHint" xml:space="preserve">
-    <value>All off and empty = use the storage's retention</value>
+    <value>Turn this off and leave the fields below empty to use the storage's retention</value>
   </data>
   <data name="DcBackup_ScheduleHint" xml:space="preserve">
     <value>e.g. 21:00 / sat 02:00 / mon..fri 22:30</value>
@@ -7919,9 +7396,6 @@ Overwrite them?</value>
   <data name="DcPools_Updated" xml:space="preserve">
     <value>Pool updated.</value>
   </data>
-  <data name="DcAcme_BadDelay" xml:space="preserve">
-    <value>Validation delay must be 0–172800 seconds.</value>
-  </data>
   <data name="DcTfa_AddYubico" xml:space="preserve">
     <value>Add Yubico</value>
   </data>
@@ -7934,11 +7408,8 @@ Overwrite them?</value>
   <data name="DcTfa_YubicoInvalid" xml:space="preserve">
     <value>Enter the full OTP produced by touching the YubiKey (about 44 characters).</value>
   </data>
-  <data name="DcTfa_ScanHint" xml:space="preserve">
-    <value>Scan this QR code with an authenticator app (e.g. Google Authenticator), close this window and enter the 6-digit code it shows.</value>
-  </data>
   <data name="DcTfa_SecretManual" xml:space="preserve">
-    <value>If you cannot scan it, enter this secret manually</value>
+    <value>If you cannot scan it, enter this secret in the app</value>
   </data>
   <data name="Common_Close" xml:space="preserve">
     <value>Close</value>
@@ -7962,19 +7433,16 @@ Overwrite them?</value>
     <value>Status</value>
   </data>
   <data name="DcSdn_StatusHint" xml:space="preserve">
-    <value>SDN zone state per node - changes take effect after Apply</value>
+    <value>State of SDN zones and fabrics per node - changes take effect after Apply</value>
   </data>
   <data name="DcBackup_Simulate" xml:space="preserve">
     <value>Schedule Simulator</value>
   </data>
   <data name="DcBackup_SimulateTitle" xml:space="preserve">
-    <value>Next runs - {0}</value>
+    <value>Next runs · {0}</value>
   </data>
   <data name="DcBackup_SimulateHint" xml:space="preserve">
     <value>The next 10 run times computed by the server</value>
-  </data>
-  <data name="DcMetrics_BadMtu" xml:space="preserve">
-    <value>MTU must be 512–65536.</value>
   </data>
   <data name="DcRealmJob_Tab" xml:space="preserve">
     <value>Sync Jobs</value>
@@ -8183,9 +7651,9 @@ Overwrite them?</value>
   <data name="Sftp_User" xml:space="preserve"><value>User name</value></data>
   <data name="Sftp_Password" xml:space="preserve"><value>Password</value></data>
   <data name="Sftp_PasswordHint" xml:space="preserve"><value>Leave blank to use the saved password.</value></data>
-  <data name="Sftp_Remember" xml:space="preserve"><value>Remember password (Windows Credential Manager)</value></data>
+  <data name="Sftp_Remember" xml:space="preserve"><value>Remember password (secure storage on this device)</value></data>
   <data name="Sftp_BadPort" xml:space="preserve"><value>Port must be a number between 1 and 65535.</value></data>
-  <data name="Sftp_PasswordLong" xml:space="preserve"><value>Password exceeds the Windows credential size limit.</value></data>
+  <data name="Sftp_PasswordLong" xml:space="preserve"><value>The password is too long for this device's secure storage (up to 1280 characters).</value></data>
   <data name="Sftp_AuthFailed" xml:space="preserve"><value>SFTP authentication failed — enter your password again.</value></data>
   <data name="Sftp_HostKey" xml:space="preserve"><value>SFTP host key verification</value></data>
   <data name="Sftp_TrustKey" xml:space="preserve"><value>Trust the SSH host key for {0}?
@@ -8241,7 +7709,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="Sftp_DefaultKeysHint" xml:space="preserve"><value>Uses id_ed25519, id_ecdsa and id_rsa found in %USERPROFILE%\.ssh.</value></data>
   <data name="Sftp_CertificateHint" xml:space="preserve"><value>Select an OpenSSH user certificate issued by a CA trusted by the server, and its matching private key.</value></data>
   <data name="Sftp_Passphrase" xml:space="preserve"><value>Private key passphrase (if set)</value></data>
-  <data name="Sftp_RememberPassphrase" xml:space="preserve"><value>Remember key passphrase (Windows Credential Manager)</value></data>
+  <data name="Sftp_RememberPassphrase" xml:space="preserve"><value>Remember key passphrase (secure storage on this device)</value></data>
   <data name="Sftp_PassphraseHint" xml:space="preserve"><value>Leave blank for an unencrypted key or to keep an existing saved passphrase. Account changes apply to every connection using this account.</value></data>
   <data name="Sftp_HasSavedPassphrase" xml:space="preserve"><value>Key passphrase saved</value></data>
   <data name="Sftp_NoSavedPassphrase" xml:space="preserve"><value>No saved key passphrase</value></data>
@@ -8251,7 +7719,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="Sftp_KeyPrompt" xml:space="preserve"><value>SFTP key passphrase</value></data>
   <data name="Sftp_PassphraseFor" xml:space="preserve"><value>Private key passphrase for {0} — {1}</value></data>
   <data name="Sftp_KeyAuthFailed" xml:space="preserve"><value>SFTP key authentication failed. Check the passphrase and the server's authorized key or certificate settings.</value></data>
-  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>The key passphrase exceeds the Windows credential size limit.</value></data>
+  <data name="Sftp_PassphraseLong" xml:space="preserve"><value>The key passphrase is too long for this device's secure storage (up to 1280 characters).</value></data>
   <data name="Sftp_KeyFilter" xml:space="preserve"><value>Private key files|id_*;*.pem;*.key|All files|*.*</value></data>
   <data name="Sftp_CertificateFilter" xml:space="preserve"><value>OpenSSH certificates|*-cert.pub;*.pub|All files|*.*</value></data>
   <data name="Sftp_KeyPathRequired" xml:space="preserve"><value>Select a private key file.</value></data>
@@ -8275,11 +7743,11 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="SshSetup_TargetUser" xml:space="preserve"><value>the SFTP target user</value></data>
   <data name="SshSetup_CopyCommand" xml:space="preserve"><value>Copy authorized_keys registration command</value></data>
   <data name="SshSetup_PasteCommandHint" xml:space="preserve"><value>The copy button copies a single-line command with the same registration behavior as the script above. Paste it into the server console and press Enter. added means a new key was registered; already means it was present. The actual authorized_keys path follows.</value></data>
-  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>The file is named authorized_keys. Register the key in the target user's home; do not use sudo to run this in another user's home. Permissions are set to 700 for .ssh and 600 for authorized_keys. Keep the private key on this PC; register only the public key on the server. This command is for Linux · Unix. If the server uses a different AuthorizedKeysFile path, use that location.</value></data>
+  <data name="SshSetup_RegistrationNote" xml:space="preserve"><value>The file is named authorized_keys. Register the key in the target user's home; do not use sudo to run this in another user's home. Permissions are set to 700 for .ssh and 600 for authorized_keys. Keep the private key on this device; register only the public key on the server. This command is for Linux · Unix. If the server uses a different AuthorizedKeysFile path, use that location.</value></data>
   <data name="SshSetup_CertificateRegistration" xml:space="preserve"><value>For certificate authentication, send the public key for {0} to your CA to issue an OpenSSH user certificate. Configure the issued certificate and its matching private key in the account profile.</value></data>
   <data name="SshSetup_CertificateNote" xml:space="preserve"><value>The server must trust the issuing CA. An administrator can configure the CA public key file with TrustedUserCAKeys in sshd_config, or register the CA public key with the cert-authority option in the target user's authorized_keys. The certificate's user principal must also be allowed. Registering an ordinary user public key alone does not configure certificate authentication. A newly generated key needs a separately issued certificate.</value></data>
   <data name="SshSetup_OpenDocs" xml:space="preserve"><value>Open OpenSSH registration documentation</value></data>
-  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>If you have no key, generate a private key and a .pub public key file on this PC. Existing files are never overwritten. The generated key path is returned to the account editor; apply it with the account's Save button.</value></data>
+  <data name="SshSetup_GenerationHint" xml:space="preserve"><value>If you have no key, generate a private key and a .pub public key file on this device. Existing files are never overwritten. The generated key path is returned to the account editor; apply it with the account's Save button.</value></data>
   <data name="SshSetup_KeyType" xml:space="preserve"><value>Key type</value></data>
   <data name="SshSetup_Rsa3072" xml:space="preserve"><value>RSA 3072 (optional passphrase)</value></data>
   <data name="SshSetup_Ed25519" xml:space="preserve"><value>Ed25519 (unencrypted key)</value></data>
@@ -8287,7 +7755,7 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="SshSetup_NewPath" xml:space="preserve"><value>New private key location</value></data>
   <data name="SshSetup_NewPassphrase" xml:space="preserve"><value>New private key passphrase (optional)</value></data>
   <data name="SshSetup_ConfirmPassphrase" xml:space="preserve"><value>Confirm passphrase</value></data>
-  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>The passphrase encrypts the private key file. Leave blank to create an unencrypted key. Choose whether to remember it in the account editor's Windows credential option.</value></data>
+  <data name="SshSetup_PassphraseHint" xml:space="preserve"><value>The passphrase encrypts the private key file. Leave blank to create an unencrypted key. Choose whether to remember it in the account editor.</value></data>
   <data name="SshSetup_Comment" xml:space="preserve"><value>Public key comment</value></data>
   <data name="SshSetup_Generate" xml:space="preserve"><value>Generate private and public keys</value></data>
   <data name="SshSetup_Working" xml:space="preserve"><value>Working…</value></data>
@@ -8303,15 +7771,6 @@ Accept only if you have verified this change with the server administrator. Trus
   <data name="SshSetup_NewCertificateRequired" xml:space="preserve"><value>Issue a new OpenSSH user certificate for this key and select the new certificate file.</value></data>
   <data name="GuestFiles_MoreFolders" xml:space="preserve">
     <value>More parent folders</value>
-  </data>
-  <data name="ConsoleSettings_DirectRender" xml:space="preserve">
-    <value>Rendering</value>
-  </data>
-  <data name="ConsoleSettings_DirectRenderOn" xml:space="preserve">
-    <value>Draw directly with the GPU (lower display latency)</value>
-  </data>
-  <data name="ConsoleSettings_DirectRenderHint" xml:space="preserve">
-    <value>Draws with Direct3D instead of WPF so the screen updates sooner. Turn off if the screen flickers or looks wrong. Applies to VNC and RDP.</value>
   </data>
   <data name="Console_DirectFailed" xml:space="preserve">
     <value>Could not start GPU drawing; using the standard renderer.</value>
@@ -8383,7 +7842,7 @@ Accept only if you have verified this change with the server administrator. Trus
     <value>Leave empty to be asked when connecting</value>
   </data>
   <data name="Remote_Remember" xml:space="preserve">
-    <value>Remember password (Windows Credential Manager)</value>
+    <value>Remember password (secure storage on this device)</value>
   </data>
   <data name="Remote_Detected" xml:space="preserve">
     <value>Guest IP: {0}</value>
@@ -8392,7 +7851,7 @@ Accept only if you have verified this change with the server administrator. Trus
     <value>Open ports: {0}</value>
   </data>
   <data name="Remote_NoOpenPorts" xml:space="preserve">
-    <value>No SSH, SMB or FTP port is open or reachable from this PC</value>
+    <value>No SSH, SMB or FTP port is open or reachable from this device</value>
   </data>
   <data name="Remote_NoAddress" xml:space="preserve">
     <value>Guest IP unknown (VMs need the guest agent; containers need PVE 8.1 or later)</value>
@@ -8437,9 +7896,6 @@ Previous SHA-256: {6}</value>
   <data name="Remote_GuestInfo" xml:space="preserve">
     <value>Guest network</value>
   </data>
-  <data name="FormDialog_Refresh" xml:space="preserve">
-    <value>Search again with the values entered</value>
-  </data>
   <data name="NodeSubscription_Status_new" xml:space="preserve">
     <value>New</value>
   </data>
@@ -8463,5 +7919,11 @@ Previous SHA-256: {6}</value>
   </data>
   <data name="TableTab_RawFields" xml:space="preserve">
     <value>Raw server fields ({0})</value>
+  </data>
+  <data name="FormDialog_ShowList" xml:space="preserve">
+    <value>Show list</value>
+  </data>
+  <data name="FormDialog_Refresh" xml:space="preserve">
+    <value>Search again with the values entered</value>
   </data>
 </root>

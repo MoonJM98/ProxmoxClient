@@ -12,12 +12,13 @@ public sealed class NotificationsApi(ProxmoxApiClient api) : PveDomainApi(api)
     private const string Base = "cluster/notifications";
     private const string Webhook = "8.2";
 
-    /// <summary>줄마다 하나씩 보내는 목록 키.</summary>
-    private static readonly HashSet<string> LineArrays =
-        ["mailto", "mailto-user", "match-field", "match-calendar", "header"];
+    /// <summary>줄마다 하나씩 보내는 목록 키 — 값 안에 쉼표가 있을 수 있다.</summary>
+    private static readonly HashSet<string> LineArrays = ["match-field", "match-calendar", "header", "secret"];
 
-    /// <summary>쉼표로 고르는 목록 키 — 대상, 그리고 delete(알림 API 의 delete 는 항목마다 반복하는 배열이다).</summary>
-    private static readonly HashSet<string> CommaArrays = ["target", "delete"];
+    /// <summary>줄·쉼표·공백 어느 것으로 나눠 적어도 되는 목록 키. delete 도 알림 API 에서는 항목마다 반복하는 배열이다.</summary>
+    private static readonly HashSet<string> WordArrays = ["mailto", "mailto-user", "target", "delete"];
+
+    private static readonly char[] WordSeparators = ['\n', ',', ';', ' '];
 
     /// <summary>이 서버에서 만들 수 있는 대상 종류(webhook 은 8.2+).</summary>
     public IReadOnlyList<string> EndpointTypes =>
@@ -63,17 +64,17 @@ public sealed class NotificationsApi(ProxmoxApiClient api) : PveDomainApi(api)
             .ConfigureAwait(false);
     }
 
-    /// <summary>수정 — form 의 delete(쉼표 목록)는 항목마다 반복해 보낸다.</summary>
+    /// <param name="digest">읽은 뒤 다른 곳에서 바뀌었으면 서버가 거절한다.</param>
     [PveApi("PUT", "/cluster/notifications/endpoints/sendmail/{name}", Since = "8.1")]
     [PveApi("PUT", "/cluster/notifications/endpoints/smtp/{name}", Since = "8.1")]
     [PveApi("PUT", "/cluster/notifications/endpoints/gotify/{name}", Since = "8.1")]
     [PveApi("PUT", "/cluster/notifications/endpoints/webhook/{name}", Since = Webhook)]
     public async Task<string> UpdateEndpointAsync(string type, string name, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireTypeAsync(type, ct).ConfigureAwait(false);
-        return await Api.SendPairsAsync(HttpMethod.Put, EndpointPath(type, name), ToPairs(form), ct)
-            .ConfigureAwait(false);
+        return await Api.SendPairsAsync(HttpMethod.Put, EndpointPath(type, name),
+            ToPairs(FirewallApi.WithDigest(form, digest)), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/notifications/endpoints/sendmail/{name}", Since = "8.1")]
@@ -112,11 +113,11 @@ public sealed class NotificationsApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/cluster/notifications/matchers/{name}", Since = "8.1")]
     public async Task<string> UpdateMatcherAsync(string name, IReadOnlyDictionary<string, string> form,
-        CancellationToken ct = default)
+        string? digest = null, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.SendPairsAsync(HttpMethod.Put, $"{Base}/matchers/{Seg(name)}", ToPairs(form), ct)
-            .ConfigureAwait(false);
+        return await Api.SendPairsAsync(HttpMethod.Put, $"{Base}/matchers/{Seg(name)}",
+            ToPairs(FirewallApi.WithDigest(form, digest)), ct).ConfigureAwait(false);
     }
 
     [PveApi("DELETE", "/cluster/notifications/matchers/{name}", Since = "8.1")]
@@ -126,17 +127,16 @@ public sealed class NotificationsApi(ProxmoxApiClient api) : PveDomainApi(api)
         return await Api.DeleteActionAsync($"{Base}/matchers/{Seg(name)}", ct).ConfigureAwait(false);
     }
 
-    /// <summary>폼 → 요청 쌍: 줄 목록·쉼표 목록 키는 항목마다 키를 반복한다.</summary>
+    /// <summary>폼 → 요청 쌍: 목록 키는 항목마다 키를 반복한다.</summary>
     public static List<KeyValuePair<string, string>> ToPairs(IReadOnlyDictionary<string, string> form)
     {
+        const StringSplitOptions Clean = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
         var pairs = new List<KeyValuePair<string, string>>();
         foreach (var (key, value) in form)
         {
-            var parts = LineArrays.Contains(key)
-                ? value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                : CommaArrays.Contains(key)
-                    ? value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    : [value];
+            var parts = LineArrays.Contains(key) ? value.Split('\n', Clean)
+                : WordArrays.Contains(key) ? value.Split(WordSeparators, Clean)
+                : [value];
             pairs.AddRange(parts.Select(v => new KeyValuePair<string, string>(key, v)));
         }
 

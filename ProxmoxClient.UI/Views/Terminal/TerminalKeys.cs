@@ -1,5 +1,6 @@
 using System.Text;
 using Avalonia.Input;
+using ProxmoxClient.UI.Views.Console;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -9,19 +10,15 @@ namespace ProxmoxClient.UI.Views.Terminal;
 public static class TerminalKeys
 {
     /// <summary>
-    ///     특수 키·조합 키의 입력 문자열. 글자로 들어올 키(Ctrl·Alt 없는 글자, AltGr 로 만든 글자)는 null.
+    ///     특수 키·조합 키의 입력 문자열. 글자로 들어올 키(Ctrl·Alt 없는 글자, 숫자 키패드, AltGr 로 만든 글자)는 null.
     ///     <paramref name="keySymbol" /> 은 자판 배열대로 만들어진 글자(KeyEventArgs.KeySymbol) — Alt+기호를 정확히 보내고 AltGr 를 가린다.
     /// </summary>
-    public static string? Encode(Key key, KeyModifiers modifiers, bool applicationCursor, bool applicationKeypad = false,
-        bool newLineMode = false, string? keySymbol = null, PhysicalKey physicalKey = PhysicalKey.None)
+    public static string? Encode(Key key, KeyModifiers modifiers, bool applicationCursor, bool newLineMode = false, string? keySymbol = null)
     {
         var ctrl = modifiers.HasFlag(KeyModifiers.Control);
         var alt = modifiers.HasFlag(KeyModifiers.Alt);
         var shift = modifiers.HasFlag(KeyModifiers.Shift);
         var mod = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
-
-        // 숫자 키패드 — 응용 키패드 모드(DECKPAM)면 ESC O 로 보낸다. 아니면 글자로 들어온다
-        if (applicationKeypad && Keypad(key, physicalKey) is { } pad) return "\x1bO" + pad;
 
         switch (key)
         {
@@ -96,6 +93,11 @@ public static class TerminalKeys
     public static string WithModifiers(string text, bool ctrl, bool alt, bool shift = false)
     {
         if (text.Length == 0) return text;
+
+        // 한글 자판인 채로 눌렀다 — 같은 자리의 영문 키로(Ctrl+ㅊ = ^C)
+        var keys = new List<SoftKeys.Stroke>();
+        if ((ctrl || alt) && text.Length == 1 && SoftKeys.TryHangul(text[0], keys) && keys.Count == 1)
+            text = ((char)keys[0].Keysym).ToString();
 
         if (shift && text.Length == 1)
         {
@@ -183,23 +185,6 @@ public static class TerminalKeys
         if (!Rune.TryGetRuneAt(symbol, 0, out var rune) || rune.Utf16SequenceLength != symbol.Length) return null;
 
         return Rune.IsControl(rune) ? null : symbol;
-    }
-
-    /// <summary>응용 키패드의 ESC O 다음 글자.</summary>
-    private static char? Keypad(Key key, PhysicalKey physical)
-    {
-        if (key is >= Key.NumPad0 and <= Key.NumPad9) return (char)('p' + (key - Key.NumPad0));
-        if (physical == PhysicalKey.NumPadEnter) return 'M';
-        return key switch
-        {
-            Key.Add => 'k',
-            Key.Separator => 'l',
-            Key.Subtract => 'm',
-            Key.Multiply => 'j',
-            Key.Divide => 'o',
-            Key.Decimal => 'n',
-            _ => null
-        };
     }
 
     private static string Cursor(char final, int mod, bool application)

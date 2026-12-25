@@ -3,36 +3,126 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Files;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
+using ProxmoxClient.UI.Views.Storage;
 
 namespace ProxmoxClient.UI.Views.Files;
 
 /// <summary>
-///     게스트 파일 화면 — WPF GuestFilesWindow(콘솔 창에 딸린 창)를 화면 페이지로 옮긴 것. 화면에 붙으면 연결해 폴더를 보이고,
-///     떠나면 연결을 정리한다. 내용은 <see cref="GuestFilesPanel" /> 과 같다.
+///     게스트 파일 화면 — WPF GuestFilesWindow(콘솔 창에 딸린 창)를 화면 페이지로 옮긴 것. 처음 보일 때 연결하고,
+///     페이지를 닫을 때 정리한다(관리 창의 다른 탭을 보거나 SFTP 설정 화면이 위에 떠도 연결을 둔다).
 /// </summary>
 public sealed class GuestFilesWindow : UserControl
 {
-    private readonly GuestFilesPanel _panel = new();
+    private readonly GuestFileConnections _connections;
+    private readonly PveResource _guest;
+    private readonly Button _method = new() { Content = Loc.T("Guest2_FilesMethod") };
+    private readonly GuestFilesPanel _panel;
+    private bool _shown;
+    private bool _readsApproved;
 
     private GuestFilesWindow(ProxmoxApiClient api, PveResource guest, bool defaultSftp, bool skipAgentApproval)
     {
-        var connections = new GuestFileConnections(api, guest, defaultSftp);
-        _panel.Attach(async ct =>
-        {
-            // 게스트 에이전트 명령으로 읽는 것은 쓰기 확인 창이 막으므로, 화면을 열 때 한 번 허락받는다(쓰기는 따로 묻는다)
-            if ((await connections.LoadAsync()).EffectiveTransport == GuestFileTransport.Agent && !skipAgentApproval)
-            {
-                if (!await Ask.ConfirmAsync(Loc.T(guest.Kind == ResourceKind.Lxc ? "GuestFiles_ContainerReadConfirm" : "GuestFiles_AgentReadConfirm", guest.Name), Loc.T("GuestFiles_Title")))
-                    throw new OperationCanceledException(ct);
-            }
-
-            _panel.ApproveReads();
-            return await connections.OpenAsync(ct);
-        });
+        _guest = guest;
+        _connections = new GuestFileConnections(api, guest, defaultSftp);
+        _readsApproved = skipAgentApproval;
+        IconAssist.SetDropdown(_method, true);
+        ToolTip.SetTip(_method, Loc.T("Guest2_FilesMethod"));
+        _panel = new GuestFilesPanel(_method);
+        _panel.Attach(OpenAsync);
         Content = _panel;
-        AttachedToVisualTree += async (_, _) => await _panel.ShowAsync();
-        DetachedFromVisualTree += (_, _) => _panel.Close();
+        Navigator.OnClosed(this, _panel.Close);
+        AttachedToVisualTree += async (_, _) =>
+        {
+            if (_shown) return; // 다른 탭이나 위에 떴던 화면에서 돌아왔다 — 연결은 그대로다
+
+            _shown = true;
+            _connections.Navigator = Navigator.For(this);
+            await _panel.ShowAsync();
+        };
+    }
+
+    private async Task<IGuestFileSystem> OpenAsync(CancellationToken ct)
+    {
+        var transport = (await _connections.LoadAsync()).EffectiveTransport;
+        ShowMethod(transport);
+        if (transport == GuestFileTransport.Smb && !PlatformInfo.HasSmbClient)
+            throw new GuestFileException(Loc.T("Guest2_SmbWindowsOnly"));
+
+        // 게스트 에이전트 명령으로 읽는 것은 쓰기 확인 창이 막으므로, 화면을 열 때 한 번 허락받는다(쓰기는 따로 묻는다)
+        if (transport == GuestFileTransport.Agent && !_readsApproved)
+        {
+            if (!await Ask.ConfirmAsync(Loc.T(_guest.Kind == ResourceKind.Lxc ? "GuestFiles_ContainerReadConfirm" : "GuestFiles_AgentReadConfirm", _guest.Name), Loc.T("GuestFiles_Title")))
+                throw new OperationCanceledException(ct);
+
+            _readsApproved = true;
+        }
+
+        _panel.ApproveReads();
+        return await _connections.OpenAsync(ct);
+    }
+
+    private string MethodName(GuestFileTransport transport) => transport switch
+    {
+        GuestFileTransport.Sftp => "SFTP",
+        GuestFileTransport.Smb => Loc.T("Files_Smb"),
+        GuestFileTransport.Ftp => Loc.T("Files_Ftp"),
+        _ => Loc.T(_guest.Kind == ResourceKind.Lxc ? "Sftp_Container" : "Sftp_Agent")
+    };
+
+    /// <summary>단추에 지금 방식을, 메뉴에 고를 수 있는 방식을 둔다.</summary>
+    private void ShowMethod(GuestFileTransport current)
+    {
+        _method.Content = MethodName(current);
+        var menu = new MenuFlyout();
+        foreach (var transport in Enum.GetValues<GuestFileTransport>())
+        {
+            if (transport == GuestFileTransport.Smb && !PlatformInfo.HasSmbClient) continue;
+
+            AddItem(menu, MethodName(transport), transport == current ? "IconCheck" : null, () => SelectAsync(transport));
+        }
+
+        if (current != GuestFileTransport.Agent) // 에이전트·노드 셸은 설정할 것이 없다
+        {
+            menu.Items.Add(new Separator());
+            AddItem(menu, Loc.T("Files_ConnectionSettings"), "IconSettings", () => SelectAsync(current, configure: true));
+        }
+
+        _method.Flyout = menu;
+    }
+
+    private static void AddItem(MenuFlyout menu, string label, string? iconKey, Func<Task> run)
+    {
+        var item = new MenuItem { Header = label };
+        if (iconKey is not null)
+            item.Icon = new Avalonia.Controls.Shapes.Path { Data = StorageFiles.Icon(iconKey), Classes = { "icon" }, [!WidthProperty] = TextScale.Size(14), [!HeightProperty] = TextScale.Size(14) };
+        item.Click += async (_, _) => await run();
+        menu.Items.Add(item);
+    }
+
+    /// <summary>방식을 바꿔 다시 연결한다. 고른 방식의 설정을 취소하면 연결을 끊고 그렇게 알린다(방식은 기억한다).</summary>
+    private async Task SelectAsync(GuestFileTransport transport, bool configure = false)
+    {
+        try
+        {
+            if (await _connections.SelectAsync(transport, configure))
+            {
+                await _panel.DisconnectAsync();
+                await _panel.ShowAsync();
+            }
+            else if (!configure)
+            {
+                ShowMethod(transport);
+                await _panel.DisconnectAsync();
+            }
+        }
+        catch (Exception ex) when (GuestFilesPanel.IsExpected(ex))
+        {
+            await Ask.ErrorAsync(ex.Message);
+        }
     }
 
     /// <summary>

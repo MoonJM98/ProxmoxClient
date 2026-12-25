@@ -34,8 +34,7 @@ internal static partial class SystemEditors
         var memory = ctx.Get("memory") is { Length: > 0 } m ? m : "512";
         var balloon = ctx.Get("balloon");
         var hotplugMemory = ctx.Get("hotplug").Split(',').Contains("memory");
-        // 최소 메모리가 없거나 메모리와 같았으면, 고급 칸을 건드리지 않은 채 메모리만 바꿔도 함께 따라간다(웹 UI 와 같이)
-        var follows = balloon.Length == 0 || balloon == memory ? memory : null;
+        string? following = memory; // 최소 메모리 칸이 이 값인 동안은 메모리를 따라간다. 따로 정한 값이면 null
         return new HardwareEdit
         {
             Title = UiText.T("HwEd_Memory"),
@@ -44,6 +43,13 @@ internal static partial class SystemEditors
                 new FormField
                 {
                     Key = "memory", LabelKey = "HwEd_MemoryMiB", Initial = memory, Required = true,
+                    Number = new NumberRange(hotplugMemory ? 1024 : 16, Step: 32),
+                    FillOthers = values =>
+                    {
+                        // 한 번 달라졌으면 치는 동안 같은 수를 지나가도(1024 → 10240) 다시 따라가지 않는다
+                        following = V(values, "balloon") == following ? V(values, "memory") : null;
+                        return One("balloon", following ?? V(values, "balloon"));
+                    },
                     Hint = host is null ? null
                         : UiText.T("HostLimit_Memory", host.MemTotalBytes / MiB,
                             Math.Max(host.MemTotalBytes - host.MemUsedBytes, 0) / MiB)
@@ -52,12 +58,12 @@ internal static partial class SystemEditors
                 {
                     Key = "balloon", LabelKey = "HwEd_MinMemory", Advanced = true,
                     Initial = balloon is { Length: > 0 } b && b != "0" ? b : memory,
-                    Hint = UiText.T("HwEd_MinMemoryHint")
+                    Hint = UiText.T("HwEd_MinMemoryHint"), Number = new NumberRange(1, Step: 32)
                 },
                 new FormField
                 {
                     Key = "shares", LabelKey = "HwEd_Shares", Advanced = true, Initial = ctx.Get("shares"),
-                    Hint = UiText.T("HwEd_SharesHint")
+                    Hint = UiText.T("HwEd_SharesHint"), Number = new NumberRange(0, 50000, 10)
                 },
                 new FormField
                 {
@@ -71,8 +77,8 @@ internal static partial class SystemEditors
                     Initial = ctx.Get("allow-ksm") == "0" ? "0" : "1"
                 }
             ],
-            Validate = values => ValidateMemory(Follow(values, follows), hotplugMemory),
-            Build = values => BuildMemory(Follow(values, follows))
+            Validate = values => ValidateMemory(Follow(values, following), hotplugMemory),
+            Build = values => BuildMemory(Follow(values, following))
         };
     }
 
@@ -87,11 +93,10 @@ internal static partial class SystemEditors
         return IsIntOrEmpty(V(values, "shares"), 0, 50000) ? null : UiText.T("HwEd_SharesRange");
     }
 
-    /// <summary>최소 메모리 칸이 처음 값(=옛 메모리) 그대로면 새 메모리로 바꿔 본다.</summary>
-    internal static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values,
-        string? initialMemory)
+    /// <summary>WPF 입력 창은 다른 칸을 함께 바꿔 주지 않는다 — 최소 메모리 칸이 옛 메모리 그대로면 새 메모리로 보고 보낸다.</summary>
+    private static IReadOnlyDictionary<string, string> Follow(IReadOnlyDictionary<string, string> values, string? oldMemory)
     {
-        if (initialMemory is null || V(values, "balloon") != initialMemory) return values;
+        if (V(values, "balloon") != oldMemory) return values;
         return new Dictionary<string, string>(values, StringComparer.Ordinal) { ["balloon"] = V(values, "memory") };
     }
 
@@ -132,7 +137,8 @@ internal static partial class SystemEditors
         var host = await ctx.HostAsync();
         var models = await CpuModelsAsync(ctx);
         var cpu = PropertyString.Parse(ctx.Get("cpu"), "cputype");
-        var isArm = ctx.Get("arch") == "aarch64";
+        var isArm = IsArm(ctx);
+        var limit = host is null ? null : UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1));
         // cpu 가 없으면 서버 기본은 kvm64(ARM 은 host), x86-64-v2-AES 는 "기본값" 항목으로 보인다
         var type = !ctx.Effective.ContainsKey("cpu") ? isArm ? "host" : "kvm64"
             : cpu.Get("cputype") == DefaultCpuType && !isArm ? "" : cpu.Get("cputype");
@@ -141,11 +147,13 @@ internal static partial class SystemEditors
             Title = UiText.T("HwEd_Processors"),
             Fields =
             [
-                new FormField { Key = "sockets", LabelKey = "HwEd_Sockets", Initial = Or(ctx.Get("sockets"), "1") },
+                new FormField { Key = "sockets", LabelKey = "HwEd_Sockets", Initial = Or(ctx.Get("sockets"), "1"),
+                    Number = new NumberRange(1) },
                 new FormField
                 {
-                    Key = "cores", LabelKey = "HwEd_Cores", Initial = Or(ctx.Get("cores"), "1"),
-                    Hint = host is null ? null : UiText.T("HostLimit_Cores", host.CpuCores, Math.Max(host.CpuSockets, 1))
+                    Key = "cores", LabelKey = "HwEd_Cores", Initial = Or(ctx.Get("cores"), "1"), Hint = limit,
+                    Number = new NumberRange(1, 256),
+                    LiveHint = values => string.Join('\n', new[] { TotalCores(values), limit }.OfType<string>())
                 },
                 new FormField
                 {
@@ -154,13 +162,15 @@ internal static partial class SystemEditors
                         .. Keep(models, type)]
                 },
                 new FormField { Key = "vcpus", LabelKey = "HwEd_Vcpus", Advanced = true, Initial = ctx.Get("vcpus"),
-                    Hint = UiText.T("HwEd_VcpusHint") },
+                    Hint = UiText.T("HwEd_VcpusHint"), Number = new NumberRange(1) },
                 new FormField { Key = "cpulimit", LabelKey = "HwEd_CpuLimit", Advanced = true,
-                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint") },
+                    Initial = ctx.Get("cpulimit"), Hint = UiText.T("HwEd_CpuLimitHint"),
+                    Number = new NumberRange(0, 128, Decimals: true) },
                 new FormField { Key = "affinity", LabelKey = "HwEd_Affinity", Advanced = true,
                     Initial = ctx.Get("affinity"), Hint = UiText.T("HwEd_AffinityHint") },
                 new FormField { Key = "cpuunits", LabelKey = "HwEd_CpuUnits", Advanced = true,
-                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint") },
+                    Initial = ctx.Get("cpuunits"), Hint = UiText.T("HwEd_CpuUnitsHint"),
+                    Number = new NumberRange(1, 262144) },
                 new FormField { Key = "numa", LabelKey = "HwEd_Numa", Kind = FormFieldKind.Bool, Advanced = true,
                     Initial = ctx.Get("numa") == "1" ? "1" : "0" },
                 new FormField { Key = "flags", LabelKey = "HwEd_CpuFlags", Advanced = true, Initial = cpu.Get("flags"),
@@ -169,6 +179,15 @@ internal static partial class SystemEditors
             Validate = ValidateProcessor,
             Build = values => BuildProcessor(values, cpu, isArm)
         };
+    }
+
+    /// <summary>소켓 × 코어 — 적는 중이라 셈할 수 없으면 null.</summary>
+    private static string? TotalCores(IReadOnlyDictionary<string, string> values)
+    {
+        return int.TryParse(V(values, "sockets"), out var sockets) && int.TryParse(V(values, "cores"), out var cores)
+               && sockets > 0 && cores > 0
+            ? UiText.T("Gs_TotalCores", (long)sockets * cores)
+            : null;
     }
 
     private static string Or(string value, string fallback)

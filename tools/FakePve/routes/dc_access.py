@@ -22,7 +22,8 @@ def users(m, query, body):
 
 @route('GET', r'/access/users/([^/]+)')
 def user(m, query, body):
-    return {'userid': m.group(1), 'enable': 1, 'expire': 0, 'groups': 'admins', 'comment': ''}
+    known = next((u for u in users(m, query, body) if u['userid'] == m.group(1)), None)
+    return known or {'userid': m.group(1), 'enable': 1, 'expire': 0, 'groups': 'admins', 'comment': ''}
 
 
 @route('GET', r'/access/groups')
@@ -70,7 +71,7 @@ def domains(m, query, body):
     return [
         {'realm': 'pam', 'type': 'pam', 'comment': 'Linux PAM 표준 인증'},
         {'realm': 'pve', 'type': 'pve', 'comment': 'Proxmox VE 인증 서버'},
-        {'realm': 'corp-ldap', 'type': 'ldap', 'comment': '사내 LDAP', 'tfa': 'type=oath,step=30,digits=6'},
+        {'realm': 'corp-ldap', 'type': 'ldap', 'comment': '사내 LDAP', 'tfa': 'oath'},
         {'realm': 'corp-ad', 'type': 'ad', 'comment': '사내 Active Directory'},
         {'realm': 'sso', 'type': 'openid', 'comment': 'OpenID Connect(사내 SSO)'},
     ]
@@ -116,15 +117,6 @@ def tokens(m, query, body):
     return [
         {'tokenid': 'ci', 'privsep': 1, 'expire': 0, 'comment': 'CI 배포'},
         {'tokenid': 'monitor', 'privsep': 0, 'expire': _NOW + 365 * _DAY, 'comment': '모니터링(권한 공유)'},
-    ]
-
-
-@route('GET', r'/pools')
-def pools(m, query, body):
-    return [
-        {'poolid': 'prod', 'comment': '운영 게스트'},
-        {'poolid': 'dev', 'comment': '개발 샌드박스'},
-        {'poolid': 'backup', 'comment': ''},
     ]
 
 

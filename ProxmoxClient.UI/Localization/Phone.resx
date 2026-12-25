@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Phone_Doing" xml:space="preserve">
+    <value>{0} 중…</value>
+  </data>
+  <data name="Phone_Details" xml:space="preserve">
+    <value>상세</value>
+  </data>
+  <data name="Phone_StartedAt" xml:space="preserve">
+    <value>{0} 시작</value>
+  </data>
+  <data name="Phone_MoreCount" xml:space="preserve">
+    <value>{0}개 더 보기</value>
+  </data>
+  <data name="Phone_ShowAll" xml:space="preserve">
+    <value>모두 보기({0})</value>
+  </data>
+  <data name="Phone_UsageGraph" xml:space="preserve">
+    <value>사용량 그래프</value>
+  </data>
+  <data name="Phone_Menu" xml:space="preserve">
+    <value>작업 고르기</value>
+  </data>
+  <data name="Phone_Filter" xml:space="preserve">
+    <value>정렬·필터</value>
+  </data>
+  <data name="Phone_Sort" xml:space="preserve">
+    <value>정렬</value>
+  </data>
+  <data name="Phone_SortId" xml:space="preserve">
+    <value>번호</value>
+  </data>
+  <data name="Phone_SortName" xml:space="preserve">
+    <value>이름</value>
+  </data>
+  <data name="Phone_SortCpu" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="Phone_SortedBy" xml:space="preserve">
+    <value>{0} 순</value>
+  </data>
+  <data name="Phone_Kind" xml:space="preserve">
+    <value>종류</value>
+  </data>
+  <data name="Phone_Node" xml:space="preserve">
+    <value>노드</value>
+  </data>
+  <data name="Phone_Tag" xml:space="preserve">
+    <value>태그</value>
+  </data>
+  <data name="Phone_NoMatch" xml:space="preserve">
+    <value>검색·필터에 맞는 게스트가 없습니다</value>
+  </data>
+  <data name="Phone_ClearFilters" xml:space="preserve">
+    <value>검색·필터 지우기</value>
+  </data>
+  <data name="Phone_Problems" xml:space="preserve">
+    <value>문제 {0}개 · {1}</value>
+  </data>
+  <data name="Phone_ProblemsTitle" xml:space="preserve">
+    <value>지금 볼 문제 {0}개</value>
+  </data>
+  <data name="Phone_LogoutTasks" xml:space="preserve">
+    <value>진행 중인 작업 {0}개는 서버에서 계속되지만, 끝났을 때 알려 드릴 수 없습니다.</value>
+  </data>
+  <data name="Phone_NoFailedTasks" xml:space="preserve">
+    <value>최근에 실패한 작업이 없습니다</value>
+  </data>
+  <data name="Phone_NoRunningTasks" xml:space="preserve">
+    <value>진행 중인 작업이 없습니다</value>
+  </data>
+  <data name="Phone_Seconds" xml:space="preserve">
+    <value>{0}초</value>
+  </data>
+  <data name="Phone_MinutesSeconds" xml:space="preserve">
+    <value>{0}분 {1}초</value>
+  </data>
+  <data name="Phone_ClearSearch" xml:space="preserve">
+    <value>검색어 지우기</value>
+  </data>
+  <data name="Phone_LoadedAt" xml:space="preserve">
+    <value>{0}에 읽은 내용입니다</value>
+  </data>
+  <data name="Phone_Favorite" xml:space="preserve">
+    <value>즐겨찾기</value>
+  </data>
+  <data name="Phone_Unfavorite" xml:space="preserve">
+    <value>즐겨찾기 해제</value>
+  </data>
+  <data name="Phone_ManualRefresh" xml:space="preserve">
+    <value>{0} 기준 · 자동 새로고침 꺼짐</value>
+  </data>
+  <data name="Phone_OpenGuest" xml:space="preserve">
+    <value>게스트 열기</value>
+  </data>
+  <data name="Phone_StopTask" xml:space="preserve">
+    <value>작업 중지</value>
+  </data>
+  <data name="Phone_StopTaskConfirm" xml:space="preserve">
+    <value>"{0}" 작업을 중지할까요? 하던 일이 끝나지 않은 채 남을 수 있습니다.</value>
+  </data>
+  <data name="Phone_AddressesLoading" xml:space="preserve">
+    <value>IP 주소 확인 중…</value>
+  </data>
+  <data name="Phone_Busy" xml:space="preserve">
+    <value>{0} 작업이 끝난 뒤에 다시 시도하세요</value>
+  </data>
+  <data name="OpenId_Hint_Mobile" xml:space="preserve">
+    <value>연결할 때 브라우저로 로그인합니다. 인증 기관(IdP)에 {0} 을(를) 리디렉션 주소로 등록해 두어야 합니다.</value>
+  </data>
+  <data name="OpenId_Account" xml:space="preserve">
+    <value>브라우저로 로그인 · {0}</value>
+  </data>
+  <data name="OpenId_NoBrowser" xml:space="preserve">
+    <value>로그인 주소를 열 브라우저를 찾지 못했습니다.</value>
+  </data>
+  <data name="OpenId_NotOnDevice" xml:space="preserve">
+    <value>이 기기에서는 브라우저 로그인(OpenID)을 할 수 없습니다. 서버 편집에서 인증 방식을 API 토큰으로 바꿔 주세요.</value>
+  </data>
+</root>

@@ -2,14 +2,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              x:Class="ProxmoxClient.UI.Views.Login.ProfileDialogPage"
              x:DataType="vm:ProfileEditViewModel"
              Header="{Binding DialogTitle}">
     <!-- WPF ProfileDialog 과 같은 배치: 660 폭 한 칸, 위는 입력(스크롤), 아래는 저장·취소와 상태 줄 -->
-    <Grid ColumnDefinitions="*,660,*" RowDefinitions="*,Auto">
-        <ScrollViewer Grid.Column="1" Grid.Row="0">
-            <StackPanel Margin="20,16,20,10">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer>
+            <StackPanel Margin="20,16,20,10" MaxWidth="{DynamicResource Size620}">
 
                 <TextBlock Classes="FormSection" Text="{l:Tr CreateGuestWindow_02}" />
                 <c:FormRow Label="{l:Tr ProfileDialog_02}">
@@ -19,13 +20,13 @@
                     <TextBox Text="{Binding Host}" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr FirewallWindow_11}" Hint="{l:Tr ProfileDialog_04}">
-                    <TextBox Text="{Binding Port}" Width="140" HorizontalAlignment="Left" />
+                    <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Digits" Width="{DynamicResource Size140}" HorizontalAlignment="Left" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_05}" Hint="{l:Tr ProfileDialog_06}">
                     <StackPanel>
                         <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding AcceptSelfSigned}"
                                   Margin="0,6,0,0" />
-                        <TextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="11"
+                        <TextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="{DynamicResource Font11}"
                                    Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
                         <Button c:IconAssist.Icon="{StaticResource IconShield}" Content="{l:Tr ProfileDialog_08}"
                                 HorizontalAlignment="Left" Margin="0,8,0,0"
@@ -46,7 +47,7 @@
                                      IsChecked="{Binding IsProxyHttp}" />
                         <RadioButton GroupName="ProxyMode" Content="HTTPS" Margin="0,4,14,4"
                                      IsChecked="{Binding IsProxyHttps}" />
-                        <RadioButton GroupName="ProxyMode" Content="SOCKS5" Margin="0,4,14,4"
+                        <RadioButton GroupName="ProxyMode" Content="SOCKS5" Margin="0,4"
                                      IsChecked="{Binding IsProxySocks5}" />
                     </WrapPanel>
                 </c:FormRow>
@@ -56,7 +57,7 @@
                         <TextBox Text="{Binding ProxyHost}" />
                     </c:FormRow>
                     <c:FormRow Label="{l:Tr ProfileDialog_14}">
-                        <TextBox Text="{Binding ProxyPortText}" Width="140" HorizontalAlignment="Left" />
+                        <TextBox Text="{Binding ProxyPortText}" TextInputOptions.ContentType="Digits" Width="{DynamicResource Size140}" HorizontalAlignment="Left" />
                     </c:FormRow>
                     <c:FormRow Label="{l:Tr ProfileDialog_15}" Hint="{l:Tr ProfileDialog_16}">
                         <TextBox Text="{Binding ProxyUserName}" />
@@ -95,16 +96,20 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Column="1" Grid.Row="1" Classes="DialogFooter">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button c:IconAssist.Icon="{StaticResource IconSave}" Content="{l:Tr AppSettingsWindow_12}"
-                            Classes="DialogPrimaryButton" Command="{Binding SaveSettingsCommand}" />
-                    <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr AppSettingsWindow_13}"
-                            Classes="DialogButton" Command="{Binding CancelSettingsCommand}" />
-                </StackPanel>
-                <TextBlock Classes="DialogStatus" Text="{Binding StatusText}" />
-            </DockPanel>
-        </Border>
+        <s:DialogFooter Grid.Row="1" Centered="True" FormWidth="620">
+            <s:DialogFooter.Left>
+                <Button Content="{l:Tr OptionsTab_Revert}" Command="{Binding RevertCommand}" IsVisible="{Binding !IsNew}" />
+            </s:DialogFooter.Left>
+            <s:DialogFooter.Status>
+                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
+                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
+            </s:DialogFooter.Status>
+            <s:DialogFooter.Cancel>
+                <Button Content="{l:Tr AppSettingsWindow_13}" Command="{Binding CancelSettingsCommand}" />
+            </s:DialogFooter.Cancel>
+            <s:DialogFooter.Primary>
+                <Button Content="{l:Tr AppSettingsWindow_12}" Command="{Binding SaveSettingsCommand}" />
+            </s:DialogFooter.Primary>
+        </s:DialogFooter>
     </Grid>
 </ContentPage>

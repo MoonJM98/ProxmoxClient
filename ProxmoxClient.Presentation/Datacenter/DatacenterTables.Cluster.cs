@@ -1,9 +1,11 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest;
 using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Datacenter;
 
-/// <summary>데이터센터 클러스터 화면의 표 — 요약·저장소·백업 일정·복제(WPF DatacenterTables 의 같은 부분).</summary>
+/// <summary>데이터센터 클러스터 화면의 표 — 요약·저장소·백업 작업·복제(WPF DatacenterTables 의 같은 부분).</summary>
 internal static partial class DatacenterTables
 {
     private static readonly IReadOnlyList<TableColumn> StatusColumns =
@@ -19,37 +21,39 @@ internal static partial class DatacenterTables
 
     private static readonly IReadOnlyList<TableColumn> StorageColumns =
     [
-        new() { Key = "storage", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 90 },
-        new() { Key = "content", HeaderKey = "Table_Content", Width = 0 },
-        new() { Key = "_target", HeaderKey = "DcStorage_PathTarget", Width = 180 },
+        new() { Key = "storage", HeaderKey = "Table_Name", Width = 100 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 90, Format = TableFormats.StorageType, Mobile = MobileColumn.Summary },
+        new() { Key = "content", HeaderKey = "Table_Content", Width = 0, Format = TableFormats.StorageContent, Mobile = MobileColumn.Summary },
+        new() { Key = "_target", HeaderKey = "DcStorage_PathTarget", Width = 140 },
         new() { Key = "shared", HeaderKey = "Table_Shared", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 140 }
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 90 }
     ];
 
     private static readonly IReadOnlyList<TableColumn> BackupJobColumns =
     [
-        new() { Key = "id", HeaderKey = "Table_Id", Width = 150 },
-        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 130 },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
-        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 110 },
-        new() { Key = "node", HeaderKey = "Table_Node", Width = 90 },
-        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 150 },
-        new() { Key = "mode", HeaderKey = "Table_Mode", Width = 80 },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "id", HeaderKey = "Table_Id", Width = 120 },
+        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 100, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 130, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
+            MobileText = CardText.NextRun },
+        new() { Key = "storage", HeaderKey = "Table_Storage", Width = 80, Mobile = MobileColumn.Summary },
+        new() { Key = "node", HeaderKey = "Table_Node", Width = 60 },
+        new() { Key = "_selection", HeaderKey = "Table_Guests", Width = 110, Mobile = MobileColumn.Title },
+        new() { Key = "mode", HeaderKey = "Table_Mode", Width = 60, Format = BackupJobDetail.Mode },
+        new() { Key = "prune-backups", HeaderKey = "Dc2_Keep", Width = 110, Format = BackupJobDetail.Retention, Mobile = MobileColumn.Detail },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly IReadOnlyList<TableColumn> ReplicationColumns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 110 },
         new() { Key = "guest", HeaderKey = "Table_Guest", Width = 80 },
-        new() { Key = "source", HeaderKey = "Table_Source", Width = 100 },
-        new() { Key = "target", HeaderKey = "Table_Target", Width = 100 },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 110 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "source", HeaderKey = "Table_Source", Width = 100, Mobile = MobileColumn.Summary, MobileText = CardText.Replication },
+        new() { Key = "target", HeaderKey = "Table_Target", Width = 100, Mobile = MobileColumn.Detail },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 110, Mobile = MobileColumn.Summary },
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     public static TableSpec Summary(ProxmoxApiClient api)
@@ -57,16 +61,19 @@ internal static partial class DatacenterTables
         return Create(() => api.Cluster.StatusAsync(), StatusColumns, "DcSummary_Hint");
     }
 
-    public static TableSpec Storage(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec Storage(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new TableSpec(async () => (await api.Storage.ListAsync()).Select(WithTarget).ToList(),
-            StorageColumns, "DcStorage_Hint", canEdit ? StorageActions.Actions(api) : null);
+            StorageColumns, "DcStorage_Hint", StorageActions.Actions(api).Needing(permissions.Missing("Datastore.Allocate")));
     }
 
-    public static TableSpec BackupJobs(ProxmoxApiClient api, bool canEdit)
+    public static TableSpec BackupJobs(ProxmoxApiClient api, PermissionsInfo permissions)
     {
-        return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).ToList(),
-            BackupJobColumns, "DcBackup_Hint", canEdit ? ClusterActions.BackupJobs(api) : null);
+        return new TableSpec(async () => (await api.Jobs.ListBackupJobsAsync()).Select(WithSelection).Select(WithNextRun).ToList(),
+            BackupJobColumns, "DcBackup_Hint", ClusterActions.BackupJobs(api, permissions))
+        {
+            Banner = () => BackupCoverage.BannerAsync(api, permissions.Missing("Sys.Modify"))
+        };
     }
 
     /// <summary>웹 UI 의 Path/Target 열 — 유형마다 다른 위치 값(경로·서버:내보내기·풀·대상·데이터스토어).</summary>
@@ -80,7 +87,8 @@ internal static partial class DatacenterTables
             : V("thinpool") is { Length: > 0 } thin ? $"{V("vgname")}/{thin}"
             : V("vgname") is { Length: > 0 } vg ? vg
             : V("pool") is { Length: > 0 } pool ? pool
-            : V("target");
+            : V("target") is { Length: > 0 } lun ? lun
+            : V("server");
         return new Dictionary<string, string>(row) { ["_target"] = target };
     }
 
@@ -97,9 +105,23 @@ internal static partial class DatacenterTables
         return new Dictionary<string, string>(row) { ["_selection"] = selection };
     }
 
-    public static TableSpec Replication(ProxmoxApiClient api, bool canEdit)
+    /// <summary>꺼진 작업에도 서버는 다음 실행 시각을 준다 — 돌지 않으니 시각 대신 꺼졌다고 적는다.</summary>
+    internal static IReadOnlyDictionary<string, string> WithNextRun(IReadOnlyDictionary<string, string> job)
     {
-        return Create(() => api.Jobs.ListReplicationAsync(), ReplicationColumns, "DcReplication_Hint",
-            canEdit ? ClusterActions.Replication(api) : null);
+        return job.TryGetValue("enabled", out var enabled) && enabled is "0" or "false"
+            ? new Dictionary<string, string>(job) { ["next-run"] = UiText.T("Mb_NextRunOff") }
+            : job;
+    }
+
+    public static TableSpec Replication(ProxmoxApiClient api, PermissionsInfo permissions)
+    {
+        return new TableSpec(async () => (await api.Jobs.ListReplicationAsync()).Select(WithSchedule).ToList(),
+            ReplicationColumns, "DcReplication_Hint",
+            ClusterActions.Replication(api, lacks: permissions.Missing(api.Jobs.ReplicationPrivilege)));
+
+        static IReadOnlyDictionary<string, string> WithSchedule(IReadOnlyDictionary<string, string> job)
+        {
+            return new Dictionary<string, string>(job) { ["schedule"] = ScheduleField.OfReplication(job) };
+        }
     }
 }

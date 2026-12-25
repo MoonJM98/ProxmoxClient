@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Lk_NetTaken" xml:space="preserve">
+    <value>This name already exists: {0}</value>
+  </data>
+  <data name="Lk_NetName" xml:space="preserve">
+    <value>Start with a letter, then letters and digits, up to {0} characters.</value>
+  </data>
+  <data name="Lk_NetBondName" xml:space="preserve">
+    <value>A bond is named bond plus a number (e.g. bond0).</value>
+  </data>
+  <data name="Lk_NetFree" xml:space="preserve">
+    <value>Not used yet: {0}</value>
+  </data>
+  <data name="Lk_NetVids" xml:space="preserve">
+    <value>VLAN ranges</value>
+  </data>
+  <data name="Lk_NetVidsHint" xml:space="preserve">
+    <value>Tags or ranges this bridge carries, separated by spaces (e.g. 10 20 30-40). Empty = all.</value>
+  </data>
+  <data name="Lk_NetVidsBad" xml:space="preserve">
+    <value>Not a tag or range between 2 and 4094: {0}</value>
+  </data>
+  <data name="Lk_NetHash" xml:space="preserve">
+    <value>Hash policy</value>
+  </data>
+  <data name="Lk_NetHashHint" xml:space="preserve">
+    <value>What decides which device each packet leaves through.</value>
+  </data>
+  <data name="Lk_NetHashDefault" xml:space="preserve">
+    <value>Default (layer2)</value>
+  </data>
+  <data name="Lk_NetHash2" xml:space="preserve">
+    <value>layer2 — MAC address</value>
+  </data>
+  <data name="Lk_NetHash23" xml:space="preserve">
+    <value>layer2+3 — MAC and IP address</value>
+  </data>
+  <data name="Lk_NetHash34" xml:space="preserve">
+    <value>layer3+4 — IP address and port</value>
+  </data>
+  <data name="Lk_NetPrimary" xml:space="preserve">
+    <value>Primary device</value>
+  </data>
+  <data name="Lk_NetPrimaryHint" xml:space="preserve">
+    <value>Traffic uses this device while it is up. Empty = whichever comes up first.</value>
+  </data>
+  <data name="Lk_NetPrimaryBad" xml:space="preserve">
+    <value>The primary device must be one of the slaves: {0}</value>
+  </data>
+  <data name="Lk_DefaultIs" xml:space="preserve">
+    <value>Default ({0})</value>
+  </data>
+  <data name="Lk_RootMail" xml:space="preserve">
+    <value>root@hostname</value>
+  </data>
+  <data name="Lk_Encrypted" xml:space="preserve">
+    <value>Encrypted</value>
+  </data>
+  <data name="Lk_NotEncrypted" xml:space="preserve">
+    <value>Not encrypted - faster, only for private networks</value>
+  </data>
+  <data name="Lk_HaConditional" xml:space="preserve">
+    <value>Automatic - wait on reboot, restart elsewhere on power-off</value>
+  </data>
+  <data name="Lk_HaFreeze" xml:space="preserve">
+    <value>Freeze - wait until the node is back</value>
+  </data>
+  <data name="Lk_HaFailover" xml:space="preserve">
+    <value>Fail over - restart elsewhere if the node is not back soon</value>
+  </data>
+  <data name="Lk_HaMigrate" xml:space="preserve">
+    <value>Migrate - move everything away before the node goes down</value>
+  </data>
+  <data name="Lk_CrsBasic" xml:space="preserve">
+    <value>By number of guests</value>
+  </data>
+  <data name="Lk_CrsStatic" xml:space="preserve">
+    <value>By assigned CPU and memory</value>
+  </data>
+  <data name="Lk_CrsDynamic" xml:space="preserve">
+    <value>By actual CPU and memory usage</value>
+  </data>
+  <data name="Lk_TagColorsHint" xml:space="preserve">
+    <value>Tags not listed here get a color automatically.</value>
+  </data>
+  <data name="Lk_TagColorAdd" xml:space="preserve">
+    <value>Add tag color</value>
+  </data>
+  <data name="Lk_TagPickColor" xml:space="preserve">
+    <value>Choose color</value>
+  </data>
+  <data name="Lk_TagBack" xml:space="preserve">
+    <value>Background</value>
+  </data>
+  <data name="Lk_TagText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Lk_TagTextAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Lk_TagNoName" xml:space="preserve">
+    <value>A row has no name. Enter a tag name or delete the row.</value>
+  </data>
+  <data name="Lk_TagTwice" xml:space="preserve">
+    <value>"{0}" is listed twice.</value>
+  </data>
+  <data name="Lk_TagBadColor" xml:space="preserve">
+    <value>Enter the color of "{0}" as six digits of 0–9 and A–F (e.g. 4F8CFF).</value>
+  </data>
+  <data name="Lk_TagRemoved" xml:space="preserve">
+    <value>{0} removed</value>
+  </data>
+  <data name="Lk_OtherGuest" xml:space="preserve">
+    <value>Other guests</value>
+  </data>
+  <data name="Lk_OtherNode" xml:space="preserve">
+    <value>Other nodes</value>
+  </data>
+  <data name="Lk_OtherStorage" xml:space="preserve">
+    <value>Other storage</value>
+  </data>
+  <data name="Lk_WakeOnLanHint" xml:space="preserve">
+    <value>Address of the network device that lets another node power this one on.</value>
+  </data>
+  <data name="Lk_NodeLocation" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="Lk_LocationOfDc" xml:space="preserve">
+    <value>(same as the datacenter)</value>
+  </data>
+  <data name="Lk_Coordinates" xml:space="preserve">
+    <value>Coordinates (latitude, longitude)</value>
+  </data>
+  <data name="Lk_LocationHint" xml:space="preserve">
+    <value>Paste the coordinates as you copied them from a map (e.g. 37.5665, 126.9780). Management tools use them to show the place on a map.</value>
+  </data>
+  <data name="Lk_CoordinatesBad" xml:space="preserve">
+    <value>Enter the latitude (-90 to 90) and longitude (-180 to 180), e.g. 37.5665, 126.9780.</value>
+  </data>
+  <data name="Lk_LocationNameBad" xml:space="preserve">
+    <value>The name cannot contain a comma (,) or an equals sign (=).</value>
+  </data>
+</root>

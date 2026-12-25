@@ -1,9 +1,11 @@
 using Android.App;
 using Android.Content.PM;
+using Android.Content.Res;
 using Android.Views;
 using AndroidX.Activity;
 using Avalonia.Android;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.Droid;
 
@@ -11,8 +13,8 @@ namespace ProxmoxClient.Droid;
 ///     ConfigurationChanges — 이 설정이 바뀌어도 액티비티를 다시 만들지 않는다(화면 회전, 분할 화면·창 크기,
 ///     다크 모드, 하드웨어 키보드·마우스 연결, 삼성 DeX 전환, 글꼴 크기·화면 배율·언어 변경).
 ///     다시 만들어지더라도 셸(페이지 스택·연결된 터미널)은 App 이 같은 것을 다시 붙인다.
-///     휴대폰/태블릿 배치(<see cref="PlatformInfo.FormFactor" />)는 앱을 시작할 때 한 번 정한다 — 이미 연 화면은
-///     그 배치로 만들어져 있어서 실행 중에 바꾸지 않는다(DeX·접는 폰에서 바꾸려면 앱을 다시 시작).
+///     휴대폰/태블릿 배치(<see cref="PlatformInfo.FormFactor" />)는 접거나 펴고 창을 나눌 때 셸이 바꾼다 —
+///     상세·콘솔처럼 다른 화면이 열려 있으면 홈으로 돌아올 때.
 ///     표시 언어도 시작할 때 정해지므로 시스템 언어를 바꾸면 다음 실행부터 바뀐다.
 /// </remarks>
 [Activity(
@@ -40,11 +42,25 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
         Current = this;
+        ApplyDisplay(Resources!.Configuration!); // 나눈 창으로 열리면 앱 전체의 값과 다르다
         base.OnCreate(savedInstanceState);
         ApplyScreenSecurity(ScreenSecurity.Enabled);
 #if DEBUG
         DebugTestHook.Log($"activity created recreated={savedInstanceState is not null}");
 #endif
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        ApplyDisplay(newConfig);
+    }
+
+    /// <summary>화면의 짧은 변과 글자 크기 — 키보드가 올라오거나 화면을 돌려도 그대로인 값이다.</summary>
+    internal static void ApplyDisplay(Configuration configuration)
+    {
+        PlatformInfo.ShortSide = configuration.SmallestScreenWidthDp;
+        TextScale.Device = Math.Min(PlatformInfo.MaxDeviceText, configuration.FontScale);
     }
 
     protected override void OnStart()

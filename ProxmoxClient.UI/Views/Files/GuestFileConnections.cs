@@ -20,9 +20,14 @@ internal sealed partial class GuestFileConnections(ProxmoxApiClient api, PveReso
 {
     private readonly ConsoleSettingsStore _store = new();
     private readonly SftpProfileStore _profiles = new();
-    private readonly string _key = GuestFileConnection.GuestKey(api.Profile.Id, guest.Kind.ToString(), guest.VmId);
+    private readonly string _key = guest.VmId == ContainerFileSystem.NodeItself
+        ? $"{api.Profile.Id:D}/node/{guest.Node}"
+        : GuestFileConnection.GuestKey(api.Profile.Id, guest.Kind.ToString(), guest.VmId);
     private string? _secret;
     private SftpAccountProfile? _secretAccount;
+
+    /// <summary>접속을 고르는 화면이 열릴 곳 — 콘솔 창에서는 그 창.</summary>
+    public Navigator Navigator { get; set; } = AppServices.Navigator;
 
     public async Task<GuestFileConnection> LoadAsync()
     {
@@ -59,7 +64,7 @@ internal sealed partial class GuestFileConnections(ProxmoxApiClient api, PveReso
         var settings = await _profiles.LoadAsync();
         if (sftp && (configure || connection.SftpProfileId is not { } id || !settings.SftpConnections.ContainsKey(id)))
         {
-            var selection = await SftpProfilesWindow.ShowAsync(connection.SftpProfileId);
+            var selection = await SftpProfilesWindow.ShowAsync(connection.SftpProfileId, Navigator);
             if (selection is null) return false;
             settings = await _profiles.LoadAsync();
             if (!settings.SftpConnections.TryGetValue(selection.ProfileId, out _)) return false;
@@ -69,6 +74,14 @@ internal sealed partial class GuestFileConnections(ProxmoxApiClient api, PveReso
         }
         await SaveAsync(connection.WithTransport(transport));
         return true;
+    }
+
+    /// <summary>SFTP 로 하기로 했는데 어느 서버·계정인지 아직 정하지 않았다.</summary>
+    public async Task<bool> NeedsSftpProfileAsync()
+    {
+        var connection = await LoadAsync();
+        return connection.EffectiveTransport == GuestFileTransport.Sftp
+               && (connection.SftpProfileId is not { } id || !(await _profiles.LoadAsync()).SftpConnections.ContainsKey(id));
     }
 
     private async Task<(string Secret, bool Remember)?> PromptSecretAsync(SftpAccountProfile account,

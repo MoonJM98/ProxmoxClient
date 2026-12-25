@@ -131,7 +131,7 @@ public sealed partial class RfbClient
     public event Action<KeyboardLeds>? LedState;
     /// <summary>벨(사운드) 알림.</summary>
     public event Action? Bell;
-    /// <summary>서버 클립보드 텍스트.</summary>
+    /// <summary>서버 클립보드 텍스트 — 그림처럼 글이 아닌 것으로 바뀌었으면 빈 글.</summary>
     public event Action<string>? ServerCutText;
     /// <summary>연결 종료. null이면 정상 종료, 아니면 오류.</summary>
     public event Action<Exception?>? ConnectionClosed;
@@ -730,7 +730,7 @@ public sealed partial class RfbClient
         // 커서를 서버가 화면에 그리지 않고 모양만 보내게 한다 — 클라이언트가 마우스 위치에 바로 그려 지연이 없고,
         // 커서가 움직일 때마다 그 주변 화면을 다시 받지 않아도 된다(웹 UI noVNC 와 같은 방식)
         encodings.Add(EncRichCursor);
-        // 게스트 잠금 키(LED) 상태를 받아 창이 키보드를 잡은 동안 PC 키보드에 똑같이 보인다
+        // 게스트 잠금 키(LED) 상태 — 앱이 PC 와 맞춘다. 이것을 부탁하면 QEMU 는 스스로 맞추지 않는다
         encodings.Add(EncQemuLedState);
         if (s.UseQemuExtendedKeys) encodings.Add(EncQemuExtendedKeyEvent);
         encodings.Add(EncExtendedClipboard); // 게스트 클립보드(clipboard=vnc)를 UTF-8 로 주고받는다

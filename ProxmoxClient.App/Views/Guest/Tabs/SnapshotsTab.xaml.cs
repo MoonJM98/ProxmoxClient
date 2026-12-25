@@ -111,8 +111,8 @@ public partial class SnapshotsTab : UserControl
             _vm.StatusText = Loc.T("SnapshotDialog_Running", label);
             var upid = await startOperation();
             var task = await _api.WaitTaskAsync(upid);
-            _vm.StatusText = task.IsOk
-                ? Loc.T("SnapshotDialog_Done", label)
+            _vm.StatusText = task.Succeeded
+                ? FormHelpers.DoneText(task, Loc.T("SnapshotDialog_Done", label))
                 : Loc.T("SnapshotDialog_Failed", label, task.Status);
             await ReloadAsync();
         }

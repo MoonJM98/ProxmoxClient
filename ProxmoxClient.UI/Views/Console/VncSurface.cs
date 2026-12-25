@@ -66,8 +66,8 @@ public sealed class VncSurface : Control, IRemotePointer
     /// <summary>원격으로 포인터 이벤트를 보낸다(버튼 마스크, x, y).</summary>
     public Action<int, int, int>? PointerSink { get; set; }
 
-    /// <summary>원격으로 키 이벤트를 보낸다(keysym, down).</summary>
-    public Action<int, bool>? KeySink { get; set; }
+    /// <summary>원격으로 키 이벤트를 보낸다(스캔코드 — 모르면 0, keysym, down).</summary>
+    public Action<int, int, bool>? KeySink { get; set; }
 
     void IRemotePointer.Send(int buttons, int x, int y)
     {
@@ -75,7 +75,6 @@ public sealed class VncSurface : Control, IRemotePointer
         InvalidateVisual(); // 커서 표시
     }
 
-    /// <summary>원격 화면 크기가 정해졌다(연결·해상도 변경).</summary>
     /// <summary>
     ///     원격 화면 크기가 정해졌다(연결·해상도 변경). 다시 연결해 크기가 같으면 확대·이동·커서를 그대로 둔다.
     /// </summary>
@@ -133,9 +132,9 @@ public sealed class VncSurface : Control, IRemotePointer
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
-        base.OnSizeChanged(e);
         UpdatePixelScale();
         Viewport.SetSizes(e.NewSize, Viewport.Remote);
+        base.OnSizeChanged(e); // SizeChanged 를 듣는 쪽이 새 배치를 본다
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -174,6 +173,8 @@ public sealed class VncSurface : Control, IRemotePointer
         if (Gestures.LongPressArmed)
             context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#B0FFFFFF")), 3),
                 vp.ToView(Gestures.Cursor), 26, 26);
+        else if (Gestures.IsHolding) // 단추를 누르고 있다 — 막대의 [끌기 고정]과 같은 색
+            context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#C87A1E")), 3), vp.ToView(Gestures.Cursor), 14, 14);
     }
 
     /// <summary>게스트가 보낸 커서 모양(없으면 null — 대체 화살표). 크기 0 이면 게스트가 커서를 숨긴 것.</summary>
@@ -196,23 +197,9 @@ public sealed class VncSurface : Control, IRemotePointer
     private Point? _mouseView;
     private long _mouseEdgeLast;
 
-    /// <summary>마우스가 가장자리에 있는 방향(-1~1) — 가장자리에 가까울수록 크다.</summary>
-    private Vector MouseEdgeDirection(Point at)
-    {
-        var w = Bounds.Width;
-        var h = Bounds.Height;
-        var zone = Math.Min(MouseEdgeZone, Math.Min(w, h) / 4);
-        if (zone <= 0) return default;
-
-        double Push(double pos, double size) =>
-            pos < zone ? -Math.Min(1, (zone - pos) / zone) : pos > size - zone ? Math.Min(1, (pos - (size - zone)) / zone) : 0;
-
-        return new Vector(Push(at.X, w), Push(at.Y, h));
-    }
-
     private void UpdateMouseEdge()
     {
-        if (_mouseView is { } at && Viewport.IsZoomed && MouseEdgeDirection(at) != default)
+        if (_mouseView is { } at && Viewport.IsZoomed && Viewport.EdgeDirection(at, MouseEdgeZone) != default)
         {
             if (!_mouseEdgeTimer.IsEnabled)
             {
@@ -233,7 +220,7 @@ public sealed class VncSurface : Control, IRemotePointer
         _mouseEdgeLast = ms;
         if (_mouseView is not { } at || !Viewport.IsZoomed) return false;
 
-        var direction = MouseEdgeDirection(at);
+        var direction = Viewport.EdgeDirection(at, MouseEdgeZone);
         if (direction == default) return false;
         if (elapsed == 0) return true;
 
@@ -250,10 +237,6 @@ public sealed class VncSurface : Control, IRemotePointer
 
     public bool HasCursorShape => _shape is not null;
 
-    /// <summary>
-    ///     게스트 커서 모양(RichCursor) — UI 스레드에서. 마우스는 이 모양으로 운영체제 커서를 만들어 지연 없이 움직이고,
-    ///     터치는 손가락·가상 커서 자리에 그린다. 서버는 커서를 화면 그림에 넣지 않으므로 화면 갱신을 기다릴 필요가 없다.
-    /// </summary>
     /// <summary>게스트가 기본 커서로 돌아갔다(RDP) — 받은 모양을 버리고 대체 화살표·운영체제 기본 커서를 쓴다.</summary>
     public void ClearCursorShape()
     {
@@ -262,6 +245,10 @@ public sealed class VncSurface : Control, IRemotePointer
         InvalidateVisual();
     }
 
+    /// <summary>
+    ///     게스트 커서 모양(RichCursor) — UI 스레드에서. 마우스는 이 모양으로 운영체제 커서를 만들어 지연 없이 움직이고,
+    ///     터치는 손가락·가상 커서 자리에 그린다. 서버는 커서를 화면 그림에 넣지 않으므로 화면 갱신을 기다릴 필요가 없다.
+    /// </summary>
     public void SetCursorShape(Core.Vnc.RfbCursor cursor)
     {
         if (cursor.IsEmpty)
@@ -366,7 +353,8 @@ public sealed class VncSurface : Control, IRemotePointer
         else
         {
             SetMouseActive(true);
-            _mouseButtons = Buttons(e.GetCurrentPoint(this).Properties);
+            // 다른 곳에서 누른 채 들어왔거나 누르던 중에 캡처를 잃었으면 누른 것으로 치지 않는다
+            _mouseButtons = e.Pointer.Captured == this ? Buttons(e.GetCurrentPoint(this).Properties) : 0;
             _mouseView = p;
             SendMouse(p);
             UpdateMouseEdge();
@@ -378,8 +366,24 @@ public sealed class VncSurface : Control, IRemotePointer
         base.OnPointerExited(e);
         if (e.Pointer.Type == PointerType.Touch || _mouseButtons != 0) return; // 누른 채 밖으로 끌면 계속 옮긴다
 
+        ForgetMouse();
+    }
+
+    /// <summary>마우스가 원격 화면 밖에 있다 — 가장자리 이동도 멈춘다.</summary>
+    private void ForgetMouse()
+    {
         _mouseView = null;
         _mouseEdgeTimer.Stop();
+    }
+
+    /// <summary>눌린 마우스 단추를 뗀다 — 게스트에 끌던 채로 남지 않게.</summary>
+    public void ReleaseMouse()
+    {
+        if (_mouseButtons == 0) return;
+
+        _mouseButtons = 0;
+        SendMouse(_mouseView!.Value);
+        ForgetMouse();
     }
 
     private void SetMouseActive(bool active)
@@ -404,6 +408,7 @@ public sealed class VncSurface : Control, IRemotePointer
         {
             _mouseButtons = Buttons(e.GetCurrentPoint(this).Properties);
             SendMouse(p);
+            if (_mouseButtons == 0 && !new Rect(Bounds.Size).Contains(p)) ForgetMouse(); // 화면 밖에서 놓았다
             e.Handled = true;
         }
     }
@@ -411,9 +416,10 @@ public sealed class VncSurface : Control, IRemotePointer
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        // 손을 뗀 뒤에도 캡처 해제가 따로 온다(Android) — 그때 지우면 두 번 탭 뒤 기다리던 클릭이 사라진다(실기기 보고).
-        // 손가락이 아직 닿아 있는데 캡처를 잃었을 때만(다른 컨트롤이 가져감) 손짓을 거둔다
-        if (e.Pointer.Type == PointerType.Touch && Gestures.HasFingers) Gestures.Cancel();
+        // 손가락을 뗄 때마다 캡처 해제가 따로 온다 — 그때 지우면 두 번 탭 뒤 기다리던 클릭이 사라지고(실기기 보고), 다른
+        // 손가락이 남아 있는 손짓도 끊긴다. 닿아 있는 손가락의 캡처를 잃었을 때만(다른 컨트롤이 가져감) 손짓을 거둔다
+        if (e.Pointer.Type != PointerType.Touch) ReleaseMouse();
+        else if (Gestures.HasFinger(e.Pointer.Id)) Gestures.Cancel();
     }
 
     /// <summary>아직 한 칸이 안 된 휠 움직임(터치패드·고해상도 휠은 소수로 온다).</summary>
@@ -454,12 +460,13 @@ public sealed class VncSurface : Control, IRemotePointer
         var x = Math.Truncate(_wheelRemainder.X);
         _wheelRemainder -= new Vector(x, y);
         for (var i = 0; i < Math.Min(Math.Abs(y), MaxClicks); i++) clicks.Add(y > 0 ? 8 : 16);
-        for (var i = 0; i < Math.Min(Math.Abs(x), MaxClicks); i++) clicks.Add(x > 0 ? 64 : 32);
+        for (var i = 0; i < Math.Min(Math.Abs(x), MaxClicks); i++) clicks.Add(x > 0 ? 32 : 64); // +X 가 왼쪽이다
         return clicks;
     }
 
     private void SendMouse(Point view)
     {
+        if (Gestures.IsHolding) Gestures.Cancel(); // 진짜 마우스를 쓴다 — 막대의 끌기 고정은 거둔다
         var remote = Viewport.ToRemote(view);
         Gestures.ResetCursor(remote);
         PointerSink?.Invoke(_mouseButtons, (int)remote.X, (int)remote.Y);
@@ -471,11 +478,12 @@ public sealed class VncSurface : Control, IRemotePointer
     }
 
     /// <summary>
-    ///     물리 키보드(데스크톱·태블릿 USB/블루투스 키보드) — WPF 콘솔처럼 키 위치(스캔코드) + keysym 을 함께 보낸다.
-    ///     눌린 키를 기억했다가 포커스를 잃으면 모두 뗀다(게스트에 키가 눌린 채 남지 않게).
+    ///     물리 키보드(데스크톱·태블릿 USB/블루투스 키보드)에서 눌린 키 — WPF 콘솔처럼 키 위치(스캔코드) + keysym 을 함께 보내고,
+    ///     포커스를 잃으면 모두 뗀다(게스트에 키가 눌린 채 남지 않게).
     ///     소프트 키보드(IME)는 물리 키 정보가 없어 글자(TextInput)로 보낸다.
     /// </summary>
-    public Action<int, int, bool>? ScanKeySink { get; set; }
+    /// <summary>물리 키를 새로 누른다(자동 반복은 아니다) — 그 키를 보내기 바로 전.</summary>
+    public Action<KeyEventArgs>? KeyPressing { get; set; }
 
     private readonly Dictionary<PhysicalKey, (int Xt, int Keysym)> _pressed = [];
 
@@ -488,16 +496,16 @@ public sealed class VncSurface : Control, IRemotePointer
 
         if (e.PhysicalKey != PhysicalKey.None && xt != 0)
         {
-            if (!_pressed.ContainsKey(e.PhysicalKey)) _pressed[e.PhysicalKey] = (xt, keysym);
+            if (_pressed.TryAdd(e.PhysicalKey, (xt, keysym))) KeyPressing?.Invoke(e);
             else keysym = _pressed[e.PhysicalKey].Keysym; // 자동 반복 — 처음 누를 때와 같은 keysym
-            ScanKeySink?.Invoke(xt, keysym, true);
+            KeySink?.Invoke(xt, keysym, true);
             e.Handled = true;
             return;
         }
 
         if (KeySyms.FromKey(e.Key) is var special and not 0)
         {
-            KeySink?.Invoke(special, true);
+            KeySink?.Invoke(0, special, true);
             e.Handled = true;
         }
     }
@@ -507,14 +515,14 @@ public sealed class VncSurface : Control, IRemotePointer
         base.OnKeyUp(e);
         if (_pressed.Remove(e.PhysicalKey, out var pressed))
         {
-            ScanKeySink?.Invoke(pressed.Xt, pressed.Keysym, false);
+            KeySink?.Invoke(pressed.Xt, pressed.Keysym, false);
             e.Handled = true;
             return;
         }
 
         if (KeySyms.FromKey(e.Key) is var special and not 0)
         {
-            KeySink?.Invoke(special, false);
+            KeySink?.Invoke(0, special, false);
             e.Handled = true;
         }
     }
@@ -528,7 +536,7 @@ public sealed class VncSurface : Control, IRemotePointer
     /// <summary>눌려 있는 물리 키를 모두 뗀다(포커스 잃음·화면 떠남).</summary>
     public void ReleaseAllKeys()
     {
-        foreach (var (xt, keysym) in _pressed.Values) ScanKeySink?.Invoke(xt, keysym, false);
+        foreach (var (xt, keysym) in _pressed.Values) KeySink?.Invoke(xt, keysym, false);
         _pressed.Clear();
     }
 
@@ -541,8 +549,8 @@ public sealed class VncSurface : Control, IRemotePointer
         foreach (var rune in e.Text.EnumerateRunes())
         {
             var keysym = KeySyms.FromChar(rune.Value);
-            KeySink?.Invoke(keysym, true);
-            KeySink?.Invoke(keysym, false);
+            KeySink?.Invoke(0, keysym, true);
+            KeySink?.Invoke(0, keysym, false);
         }
 
         e.Handled = true;

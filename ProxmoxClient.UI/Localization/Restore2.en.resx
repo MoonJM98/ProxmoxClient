@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Rs_DownloadTitle" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Rs_ArchiveFormat" xml:space="preserve">
+    <value>Archive format</value>
+  </data>
+  <data name="Rs_ArchiveZip" xml:space="preserve">
+    <value>zip — opens anywhere</value>
+  </data>
+  <data name="Rs_ArchiveTar" xml:space="preserve">
+    <value>tar.zst — keeps Linux permissions and owners</value>
+  </data>
+  <data name="Rs_NotDownloadable" xml:space="preserve">
+    <value>This kind cannot be downloaded directly. Open it and pick a folder or a file inside.</value>
+  </data>
+  <data name="Rs_DownloadShort" xml:space="preserve">
+    <value>The server did not send everything ({0} received), so nothing was saved. Check '{1}' in the node's task history and this backup's verification result.</value>
+  </data>
+  <data name="Rs_Preparing" xml:space="preserve">
+    <value>Preparing the restore environment ({0}/{1}).</value>
+  </data>
+  <data name="Rs_NeedsPrivilege" xml:space="preserve">
+    <value>Permission needed: {0}</value>
+  </data>
+  <data name="Rs_ReplicationNeedsTwoNodes" xml:space="preserve">
+    <value>Replication needs a cluster with at least two nodes.</value>
+  </data>
+  <data name="Rs_ReplicationNoOnlineNode" xml:space="preserve">
+    <value>No other node is online. Start the node you want to replicate to, then try again.</value>
+  </data>
+  <data name="Rs_TemplatesTitle" xml:space="preserve">
+    <value>Download CT templates: {0}</value>
+  </data>
+  <data name="Rs_TemplatesHint" xml:space="preserve">
+    <value>Templates provided by Proxmox. The one you choose is downloaded to this storage.</value>
+  </data>
+  <data name="Rs_TemplateConfirm" xml:space="preserve">
+    <value>Download {0} to storage {1}?</value>
+  </data>
+  <data name="Rs_TemplateForeign" xml:space="preserve">
+    <value>This template is for {0}, so it does not run directly on this node ({1}). The node needs emulation (qemu-user-static).</value>
+  </data>
+  <data name="Rs_TemplateHere" xml:space="preserve">
+    <value>This template is already on this storage.</value>
+  </data>
+  <data name="Rs_TemplateHave" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="Rs_Section" xml:space="preserve">
+    <value>Section</value>
+  </data>
+  <data name="Rs_SectionSystem" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Rs_SectionTurnkey" xml:space="preserve">
+    <value>TurnKey Linux</value>
+  </data>
+  <data name="Rs_SectionMail" xml:space="preserve">
+    <value>Mail</value>
+  </data>
+  <data name="Rs_Architecture" xml:space="preserve">
+    <value>Architecture</value>
+  </data>
+  <data name="Rs_AllArchitectures" xml:space="preserve">
+    <value>Show other architectures</value>
+  </data>
+  <data name="Rs_TokensHint" xml:space="preserve">
+    <value>Tokens of every user you can see, soonest expiry first.</value>
+  </data>
+  <data name="Rs_Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="Rs_TokenAddTitle" xml:space="preserve">
+    <value>Add API token</value>
+  </data>
+  <data name="Rs_NeverExpires" xml:space="preserve">
+    <value>Never expires</value>
+  </data>
+  <data name="Tables_State_expiring" xml:space="preserve">
+    <value>Expiring soon</value>
+  </data>
+  <data name="Rs_EncryptionKey" xml:space="preserve">
+    <value>Encryption key</value>
+  </data>
+  <data name="Rs_KeyNone" xml:space="preserve">
+    <value>Do not encrypt</value>
+  </data>
+  <data name="Rs_KeyAuto" xml:space="preserve">
+    <value>Generate a new key</value>
+  </data>
+  <data name="Rs_KeyFile" xml:space="preserve">
+    <value>Use an existing key file</value>
+  </data>
+  <data name="Rs_KeyKeep" xml:space="preserve">
+    <value>Keep the current key</value>
+  </data>
+  <data name="Rs_KeyReplaceAuto" xml:space="preserve">
+    <value>Replace with a new key</value>
+  </data>
+  <data name="Rs_KeyReplaceFile" xml:space="preserve">
+    <value>Replace with a key file</value>
+  </data>
+  <data name="Rs_KeyRemove" xml:space="preserve">
+    <value>Remove the key (do not encrypt)</value>
+  </data>
+  <data name="Rs_KeyAutoHint" xml:space="preserve">
+    <value>The new key is shown once after saving. Without it, backups cannot be restored.</value>
+  </data>
+  <data name="Rs_KeyNow" xml:space="preserve">
+    <value>Fingerprint of the current key: {0}</value>
+  </data>
+  <data name="Rs_KeyFileText" xml:space="preserve">
+    <value>Key file content</value>
+  </data>
+  <data name="Rs_KeyNotKey" xml:space="preserve">
+    <value>This is not a Proxmox Backup key file.</value>
+  </data>
+  <data name="Rs_KeyHasPassword" xml:space="preserve">
+    <value>Password-protected keys cannot be used. Use a key created without a password.</value>
+  </data>
+  <data name="Rs_KeyLoss" xml:space="preserve">
+    <value>Backups made with the current key can no longer be restored. If you have no copy of the key, first save /etc/pve/priv/storage/{0}.enc from a node.</value>
+  </data>
+  <data name="Rs_KeyTitle" xml:space="preserve">
+    <value>Save your new encryption key</value>
+  </data>
+  <data name="Rs_KeyOnce" xml:space="preserve">
+    <value>Without this key, the backups on this storage cannot be restored. It is shown only now, so keep it somewhere that survives losing the cluster, such as a password manager.</value>
+  </data>
+  <data name="Rs_KeySave" xml:space="preserve">
+    <value>Save to file</value>
+  </data>
+  <data name="Rs_KeyKeepFirst" xml:space="preserve">
+    <value>Copy the key or save it to a file before closing.</value>
+  </data>
+</root>

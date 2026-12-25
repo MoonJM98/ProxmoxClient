@@ -13,10 +13,8 @@ public static class ByteFormatter
     private const string NumberFormat = "#,##0.##";
     private const double BytesPerStep = 1024;
 
-    /// <summary>인덱스 = 1024 거듭제곱 지수(ByteDisplayUnit 값과 일치: KB=1, MB=2 ...).</summary>
-    private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB", "PB"];
-
-    private static readonly string[] IecUnits = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+    /// <summary>1024 로 나누므로 이름도 웹 UI 와 같은 IEC 단위 — 인덱스는 1024 의 거듭제곱(ByteDisplayUnit 값과 같다).</summary>
+    private static readonly string[] Units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 
     /// <summary>앱 설정의 표시 단위 — UI 스레드에서 시작·설정 저장 시 갱신한다.</summary>
     public static ByteDisplayUnit DisplayUnit { get; set; } = ByteDisplayUnit.Auto;
@@ -33,7 +31,7 @@ public static class ByteFormatter
     public static string FormatIec(double bytes)
     {
         var unit = 0;
-        while (bytes >= BytesPerStep && unit < IecUnits.Length - 1)
+        while (bytes >= BytesPerStep && unit < Units.Length - 1)
         {
             bytes /= BytesPerStep;
             unit++;
@@ -41,7 +39,7 @@ public static class ByteFormatter
 
         return unit == 0
             ? $"{bytes.ToString("0", CultureInfo.InvariantCulture)} B"
-            : $"{bytes.ToString("0.00", CultureInfo.InvariantCulture)} {IecUnits[unit]}";
+            : $"{bytes.ToString("0.00", CultureInfo.InvariantCulture)} {Units[unit]}";
     }
 
     /// <summary>1 이상이 되는 가장 큰 단위.</summary>

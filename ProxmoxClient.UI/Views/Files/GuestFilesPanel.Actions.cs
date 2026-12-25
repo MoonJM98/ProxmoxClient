@@ -18,31 +18,6 @@ public partial class GuestFilesPanel
     /// <summary>받을 항목 하나 — 게스트 항목과, 받은 임시 파일을 고른 곳에 쓰는 동작.</summary>
     private sealed record DownloadTarget(GuestFileEntry Entry, Func<string, Task> Save);
 
-    /// <summary>골라 올린 파일의 로컬 복사본들 — 올리기가 끝날 때까지 두었다가 치운다.</summary>
-    private sealed class LocalCopies : IAsyncDisposable
-    {
-        private readonly List<LocalFileCopy> _copies = [];
-
-        public async Task<string> AddAsync(IStorageFile file)
-        {
-            var copy = await LocalFileCopy.ForAsync(file);
-            _copies.Add(copy);
-            return copy.Path;
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            foreach (var copy in _copies) await copy.DisposeAsync();
-        }
-    }
-
-    private async Task DownloadSelectedAsync()
-    {
-        if (_files is null || SelectedRows is not { Count: > 0 } rows) return;
-
-        await DownloadAsync(rows);
-    }
-
     private async Task OpenRowAsync(GuestFileRow row)
     {
         if (_files is not { } files) return;
@@ -71,7 +46,7 @@ public partial class GuestFilesPanel
                 }
                 catch (GuestFileException)
                 {
-                    _status.Text = Loc.T("GuestFiles_LinkIsFile", target); // 폴더가 아닌 링크 — 받기로
+                    _status.Show(Loc.T("GuestFiles_LinkIsFile", target)); // 폴더가 아닌 링크 — 받기로
                 }
             }, confirmed: _readsApproved);
             if (_current == target) return;
@@ -84,7 +59,7 @@ public partial class GuestFilesPanel
     private async Task DownloadAsync(IReadOnlyList<GuestFileRow> rows)
     {
         var files = _files;
-        if (files is null || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider) return;
+        if (files is null || rows.Count == 0 || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider) return;
 
         var directory = _current; // 작업 중에 폴더가 바뀌어도 고른 곳에서 받는다
         var targets = new List<DownloadTarget>();
@@ -92,7 +67,7 @@ public partial class GuestFilesPanel
         if (rows.Count == 1)
         {
             var entry = rows[0].Entry;
-            if (await StorageFiles.PickSaveAsync(this, LocalName(entry), zip: entry.OpensAsFolder) is not { } file) return;
+            if (await StorageFiles.PickSaveAsync(this, LocalName(entry), entry.OpensAsFolder ? "tar" : null) is not { } file) return;
 
             targets.Add(new DownloadTarget(entry, temp => SaveToFileAsync(temp, file)));
         }
@@ -106,7 +81,17 @@ public partial class GuestFilesPanel
 
             var folder = picked[0];
             // PC 에 같은 이름이 있거나(대소문자·바뀐 글자로) 서로 겹치면 한 번 묻는다
-            var existing = await NamesInAsync(folder);
+            List<string> existing;
+            try
+            {
+                existing = await NamesInAsync(folder);
+            }
+            catch (Exception ex)
+            {
+                ShowFailure(ex);
+                return;
+            }
+
             var names = rows.Select(r => LocalName(r.Entry)).ToList();
             var clashes = names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1 || existing.Contains(g.Key, StringComparer.OrdinalIgnoreCase))
@@ -141,7 +126,7 @@ public partial class GuestFilesPanel
                 await target.Save(tempFile);
             }
 
-            _status.Text = Loc.T("GuestFiles_Downloaded", targets.Count);
+            _status.Show(Loc.T("GuestFiles_Downloaded", targets.Count), StatusLevel.Good);
         }, transfer: true, confirmed: confirmed || _readsApproved);
     }
 
@@ -213,53 +198,38 @@ public partial class GuestFilesPanel
     /// <summary>[올리기] 단추 — 파일 여러 개를 고른다.</summary>
     private async Task UploadPickedAsync()
     {
-        if (_files is null || TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } provider) return;
-
-        var picked = await provider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            AllowMultiple = true, Title = Loc.T("GuestFiles_Upload")
-        });
-        if (picked.Count > 0) await UploadItemsAsync(picked);
+        if (_files is not null) await UploadAsync(await LocalFile.PickAsync(this, Loc.T("GuestFiles_Upload")));
     }
 
-    /// <summary>골라 둔 파일들을 지금 폴더로 올린다(로컬 복사본을 만든 뒤).</summary>
-    private async Task UploadItemsAsync(IReadOnlyList<IStorageFile> items)
+    /// <summary>파일들을 지금 폴더로 올린다 — 같은 이름이 있으면 덮어쓸지 한 번 묻고, 끝나면 목록을 다시 읽는다.</summary>
+    private async Task UploadAsync(IReadOnlyList<LocalFile> sources)
     {
-        if (_files is null) return;
-        if (_busy is not null)
+        try
         {
-            _status.Text = Loc.T("GuestFiles_Busy"); // 놓은 파일을 조용히 버리지 않고 알린다
-            return;
+            if (sources.Count > 0) await SendAsync(sources);
         }
-
-        await using var copies = new LocalCopies();
-        var paths = new List<string>();
-        foreach (var file in items) paths.Add(await copies.AddAsync(file));
-        await UploadAsync(paths);
+        finally
+        {
+            foreach (var source in sources) await source.DisposeAsync();
+        }
     }
 
-    /// <summary>
-    ///     파일들을 지금 폴더로 올린다 — 폴더는 건너뛰고(알림), 같은 이름이 있으면 덮어쓸지 한 번 묻는다.
-    ///     끝나면 목록을 다시 읽는다.
-    /// </summary>
-    private async Task UploadAsync(IReadOnlyList<string> paths)
+    private async Task SendAsync(IReadOnlyList<LocalFile> sources)
     {
         var files = _files;
         if (files is null) return;
         if (_busy is not null)
         {
-            _status.Text = Loc.T("GuestFiles_Busy");
+            _status.Show(Loc.T("GuestFiles_Busy"), StatusLevel.Warning); // 놓은 파일을 조용히 버리지 않고 알린다
             return;
         }
 
-        var sources = paths.Where(File.Exists).ToList();
-        var skipped = paths.Count - sources.Count;
         var directory = _current;
         // 같은 이름 확인은 다 읽은 목록으로 — 캐시·빈 목록·받는 도중의 목록이면 빠진 파일을 묻지 않고 덮어쓰게 된다
         var known = _lastEntries ?? [];
         if (!_entriesComplete)
         {
-            _status.Text = Loc.T("GuestFiles_Loading");
+            _status.Show(Loc.T("GuestFiles_Loading"));
             try
             {
                 using var readFlow = WriteConfirmation.Begin(FlowName, _readsApproved);
@@ -267,10 +237,7 @@ public partial class GuestFilesPanel
             }
             catch (Exception ex) when (IsExpected(ex) || ex is OperationCanceledException)
             {
-                _status.Foreground = Brush("BrushWarn");
-                _status.Text = ex is OperationCanceledException
-                    ? Loc.T("GuestFiles_Cancelled")
-                    : Loc.T("GuestFiles_Error", ex.Message);
+                ShowFailure(ex);
                 return;
             }
 
@@ -284,7 +251,9 @@ public partial class GuestFilesPanel
 
         // 숨겨 둔 항목까지(보기에서 뺐어도 덮어쓰게 된다), 게스트 규칙대로(Windows 는 README.md = readme.md)
         var existing = known.Select(e => e.Name).ToHashSet(files.NameComparer);
-        var clashes = sources.Select(Path.GetFileName).Where(n => existing.Contains(n!)).ToList();
+        var names = new List<string>(); // 다른 곳에서 고른 같은 이름끼리는 번호를 붙인다
+        foreach (var source in sources) names.Add(GuestPaths.FreeName(source.Name, names.ToHashSet(files.NameComparer)));
+        var clashes = names.Where(existing.Contains).ToList();
         // 쓰기는 항상 묻는다 — 같은 이름이 있으면 덮어쓸지, 아니면 올릴지를 확인한다
         if (clashes.Count > 0)
         {
@@ -297,18 +266,14 @@ public partial class GuestFilesPanel
 
         await RunAsync(Loc.T("GuestFiles_Uploading"), async ct =>
         {
-            foreach (var path in sources)
+            foreach (var (source, name) in sources.Zip(names))
             {
-                var name = Path.GetFileName(path);
-                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                await files.UploadAsync(directory, name, stream, stream.Length,
-                    TransferProgress(name, stream.Length), ct);
+                await using var stream = await source.OpenAsync();
+                await files.UploadAsync(directory, name, stream, source.Length, TransferProgress(name, source.Length), ct);
             }
 
             await ListAsync(directory, ct);
-            _status.Text = skipped > 0
-                ? Loc.T("GuestFiles_UploadedSkipped", sources.Count, skipped)
-                : Loc.T("GuestFiles_Uploaded", sources.Count);
+            _status.Show(Loc.T("GuestFiles_Uploaded", sources.Count), StatusLevel.Good);
         }, transfer: true, confirmed: true);
     }
 
@@ -326,13 +291,14 @@ public partial class GuestFilesPanel
         }, confirmed: true);
     }
 
-    private async Task RenameSelectedAsync()
+    private async Task RenameAsync(GuestFileRow? row)
     {
-        if (_files is not { } files || SelectedRow is not { } row) return;
+        if (_files is not { } files || row is null) return;
+
+        var directory = _current; // 묻는 동안 폴더가 바뀌어도(읽다 실패하면 앞 폴더로 돌아간다) 고른 것의 이름을 바꾼다
         if (await AskNameAsync(Loc.T("GuestFiles_Rename"), row.Entry.Name) is not { } name || name == row.Entry.Name) return;
         if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_RenameConfirm", row.Entry.Name, name), FlowName)) return;
 
-        var directory = _current;
         await RunAsync(Loc.T("GuestFiles_Working"), async ct =>
         {
             await files.RenameAsync(directory, row.Entry.Name, name, ct);
@@ -340,16 +306,15 @@ public partial class GuestFilesPanel
         }, confirmed: true);
     }
 
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteAsync(IReadOnlyList<GuestFileRow> rows)
     {
-        if (_files is not { } files || SelectedRows is not { Count: > 0 } rows) return;
+        if (_files is not { } files || rows.Count == 0) return;
 
+        var directory = _current; // 묻거나 지우는 동안 폴더가 바뀌어도 고른 폴더의 항목만 지운다
         var names = string.Join(", ", rows.Take(5).Select(r => r.Entry.IsDirectory ? r.Name + "/" : r.Name));
-        if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_DeleteConfirm", names, rows.Count, _current), FlowName, destructive: true))
+        if (!await Ask.ConfirmAsync(Loc.T("GuestFiles_DeleteConfirm", names, rows.Count, directory), FlowName, destructive: true))
             return;
 
-        // 지우는 동안 폴더가 바뀌어도 고른 폴더의 항목만 지운다
-        var directory = _current;
         await RunAsync(Loc.T("GuestFiles_Working"), async ct =>
         {
             foreach (var row in rows) await files.DeleteAsync(directory, row.Entry, ct);
@@ -369,12 +334,11 @@ public partial class GuestFilesPanel
         return result?["name"];
     }
 
-    /// <summary>경로 복사 — 고른 항목들의 게스트 경로(줄마다 하나), 없으면 지금 폴더.</summary>
-    private async Task CopyPathAsync()
+    /// <summary>경로 복사 — 항목들의 게스트 경로(줄마다 하나), 없으면 지금 폴더.</summary>
+    private async Task CopyPathAsync(IReadOnlyList<GuestFileRow> rows)
     {
         if (_files is not { } files) return;
 
-        var rows = SelectedRows;
         var text = rows.Count == 0
             ? _current
             : string.Join(Environment.NewLine, rows.Select(r => files.Combine(_current, r.Entry.Name)));
@@ -384,7 +348,7 @@ public partial class GuestFilesPanel
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
-            _status.Text = Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
         }
     }
 
@@ -393,11 +357,11 @@ public partial class GuestFilesPanel
         try
         {
             await ClipboardHelper.SetTextAsync(_guidanceCommands.Text?.Replace("\n", Environment.NewLine) ?? string.Empty);
-            _status.Text = Loc.T("GuestFiles_Copied");
+            _status.Show(Loc.T("GuestFiles_Copied"), StatusLevel.Good);
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
-            _status.Text = Loc.T("GuestFiles_Error", ex.Message);
+            ShowFailure(ex);
         }
     }
 }

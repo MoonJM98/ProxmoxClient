@@ -1,0 +1,29 @@
+<!-- 사용률 막대 + 값. 막대 길이가 줄마다 같도록 글자 자리는 폭을 정해 쓴다 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             x:Class="ProxmoxClient.UI.Views.Main.UsageMeter"
+             x:Name="Root" Background="Transparent">
+    <UserControl.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+        <!-- 상세(form)에서는 막대가 없으면 위아래 값과 같은 자리에서 시작한다. 표에서는 숫자 줄을 맞추려고 그대로 둔다 -->
+        <Style Selector="vm|UsageMeter.form TextBlock.unknown">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+        <ProgressBar Classes="usage" VerticalAlignment="Center"
+                     Value="{Binding #Root.Bar.Percent, FallbackValue=0, TargetNullValue=0}"
+                     Foreground="{Binding #Root.Bar.Percent, Converter={x:Static vm:MainConv.UsageBrush}}"
+                     IsVisible="{Binding #Root.Bar.Percent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes.unknown="{Binding #Root.Bar.Percent, Converter={x:Static ObjectConverters.IsNull}}"
+                   FontSize="{DynamicResource Font12}" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Width="{Binding #Root.TextWidth}" Text="{Binding #Root.Bar.Text}"
+                   IsVisible="{Binding #Root.ShowText}" />
+    </Grid>
+</UserControl>

@@ -1,10 +1,9 @@
 # 저장소 화면(요약·사용량 그래프·백업·ISO·CT 템플릿·가져오기·디스크 이미지)과 저장소 작업이 부르는 API 의 예시 응답.
 #
 # 같은 경로(/nodes/x/storage/y/content)를 guest_hardware.py 도 가진다. 그 쪽은 하드웨어 화면의 ISO 목록뿐이라
-# 여기서는 STATE.ROUTES 맨 앞에 등록해 이 파일이 답하게 한다(ISO 항목은 그 쪽과 같은 것을 포함한다).
+# 여기서는 front 로 등록해 이 파일이 답하게 한다(ISO 항목은 그 쪽과 같은 것을 포함한다).
 import base64
 import math
-import re
 import time
 
 NOW = int(time.time())
@@ -13,24 +12,14 @@ DAY = 86400
 GB = 1_000_000_000
 
 
-def front(method, pattern):
-    """첫 번째로 맞는 경로가 답하므로 다른 파일보다 앞에 둔다."""
-    def deco(fn):
-        STATE.ROUTES.insert(0, (method, re.compile(pattern), fn))
-        return fn
-    return deco
-
-
 # ---- 권한: core.py 의 관리자 권한 목록에 템플릿 권한(Datastore.AllocateTemplate)을 더한다 ----
 # 올리기·URL 에서 받기·CT 템플릿·OCI 버튼은 이 권한이 있어야 보이므로(WPF 와 같은 조건), 그 버튼을 검증하려면 필요하다.
-_core_permissions = next(fn for m, rx, fn in STATE.ROUTES if m == 'GET' and rx.pattern == '/access/permissions')
-
-
 @front('GET', r'/access/permissions')
 def permissions(m, query, body):
-    result = _core_permissions(m, query, body)
-    for privs in result.values():
-        privs['Datastore.AllocateTemplate'] = 1
+    result = answer('GET', m.string, query, body)
+    if STATE.STATE_FLAGS.get('privs', '0') in ('', '0'):
+        for privs in result.values():
+            privs['Datastore.AllocateTemplate'] = 1
     return result
 
 
@@ -101,7 +90,7 @@ CONTENT = {
         _backup('nas:backup/vzdump-qemu-102-2026_11_02-02_00_00.vma.zst', 102, 'vma.zst', 1_220_000_000, 3),
     ],
     ('pbs-main', 'backup'): [
-        _backup('pbs-main:backup/vm/100/2026-11-03T02:00:00Z', 100, 'pbs-ct', 3_412_000_000, 2.1,
+        _backup('pbs-main:backup/vm/100/2026-11-03T02:00:00Z', 100, 'pbs-vm', 3_412_000_000, 2.1,
                 notes='PBS 스냅샷'),
         _backup('pbs-main:backup/ct/200/2026-11-04T02:00:00Z', 200, 'pbs-ct', 512_000_000, 1),
     ],
@@ -156,18 +145,6 @@ def storage_content(m, query, body):
     return list(CONTENT.get((storage, want), []))
 
 
-@front('GET', r'/nodes/([^/]+)/storage/([^/]+)/prunebackups')
-def prune_preview(m, query, body):
-    """정리 미리 보기 — 최근 3개와 주간 2개만 남기는 규칙처럼 나머지를 remove 로 표시한다."""
-    vmid = query.get('vmid')
-    rows = [r for r in CONTENT.get((m.group(2), 'backup'), [])
-            if vmid is None or str(r.get('vmid')) == vmid]
-    rows.sort(key=lambda r: r['ctime'], reverse=True)
-    return [dict(volid=r['volid'], vmid=r.get('vmid'), ctime=r['ctime'], type='qemu',
-                 mark=('keep' if i < 2 or r.get('protected') else 'remove'))
-            for i, r in enumerate(rows)]
-
-
 @front('GET', r'/storage/([^/]+)')
 def storage_config(m, query, body):
     return dict(CONFIG.get(m.group(1), CONFIG['local']))
@@ -217,24 +194,3 @@ def file_restore_list(m, query, body):
         rows.append(dict(text=name + ('/' if kind == 'd' else ''), filepath=_b64(path), type=kind,
                          leaf=1 if kind == 'f' else 0, size=size, mtime=NOW - 3600))
     return rows
-
-
-@front('GET', r'/nodes/([^/]+)/vzdump/extractconfig')
-def backup_config(m, query, body):
-    return ('agent: 1\ncores: 4\nmemory: 4096\nname: web-01\nnet0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0\n'
-            'scsi0: local-lvm:vm-100-disk-0,size=32G\nsockets: 1\n')
-
-
-@front('GET', r'/nodes/([^/]+)/storage/([^/]+)/import-metadata')
-def import_metadata(m, query, body):
-    return {
-        'create-args': {'name': 'esxi-web-01', 'memory': '4096', 'cores': '2', 'ostype': 'l26'},
-        'disks': {'scsi0': 'local-lvm:vm-105-disk-0'},
-        'net': {'net0': {'macaddr': '00:50:56:AA:BB:CC', 'model': 'vmxnet3'}},
-        'warnings': [{'type': 'unsupported', 'key': 'sata0'}],
-    }
-
-
-@front('GET', r'/cluster/nextid')
-def next_vmid(m, query, body):
-    return 105

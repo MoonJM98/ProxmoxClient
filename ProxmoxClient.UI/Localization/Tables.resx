@@ -1,0 +1,484 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Tables_LogFind" xml:space="preserve">
+    <value>로그에서 찾기</value>
+  </data>
+  <data name="Tables_FindNone" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Tables_FindPrevious" xml:space="preserve">
+    <value>이전 찾기</value>
+  </data>
+  <data name="Tables_FindNext" xml:space="preserve">
+    <value>다음 찾기</value>
+  </data>
+  <data name="Tables_LogToEnd" xml:space="preserve">
+    <value>맨 아래로</value>
+  </data>
+  <data name="Tables_CopyLine" xml:space="preserve">
+    <value>이 줄 복사</value>
+  </data>
+  <data name="Tables_SaveFile" xml:space="preserve">
+    <value>파일로 저장</value>
+  </data>
+  <data name="Tables_FileSaved" xml:space="preserve">
+    <value>파일로 저장했습니다</value>
+  </data>
+  <data name="Tables_FileSaveFailed" xml:space="preserve">
+    <value>파일로 저장하지 못했습니다: {0}</value>
+  </data>
+  <data name="Tables_StopTask" xml:space="preserve">
+    <value>작업 중지</value>
+  </data>
+  <data name="Tables_StopTaskConfirm" xml:space="preserve">
+    <value>'{0}' 작업을 지금 멈출까요? 하던 일이 중간에 끊깁니다.</value>
+  </data>
+  <data name="Tables_Standalone" xml:space="preserve">
+    <value>클러스터로 묶이지 않은 서버</value>
+  </data>
+  <data name="Tables_Quorate" xml:space="preserve">
+    <value>쿼럼 정상</value>
+  </data>
+  <data name="Tables_NoQuorum" xml:space="preserve">
+    <value>쿼럼 없음</value>
+  </data>
+  <data name="Tables_Attention" xml:space="preserve">
+    <value>지금 볼 문제</value>
+  </data>
+  <data name="Tables_NoProblems" xml:space="preserve">
+    <value>지금 볼 문제가 없습니다</value>
+  </data>
+  <data name="Tables_ProblemNoQuorum" xml:space="preserve">
+    <value>쿼럼이 없어 설정을 바꾸거나 게스트를 시작할 수 없습니다</value>
+  </data>
+  <data name="Tables_ProblemHa" xml:space="preserve">
+    <value>HA {0}: {1}</value>
+  </data>
+  <data name="Tables_ProblemNotBackedUp" xml:space="preserve">
+    <value>백업 작업에 없는 게스트 {0}개</value>
+  </data>
+  <data name="Tables_TileRunning" xml:space="preserve">
+    <value>{0}개 실행 중</value>
+  </data>
+  <data name="Tables_TileCores" xml:space="preserve">
+    <value>코어 {0}개</value>
+  </data>
+  <data name="Tables_StateOk" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="Tables_StateProblem" xml:space="preserve">
+    <value>문제 있음</value>
+  </data>
+  <data name="Tables_HaDetail" xml:space="preserve">
+    <value>게스트 {0}개 관리 중 · 마스터 {1}</value>
+  </data>
+  <data name="Tables_CephDetail" xml:space="preserve">
+    <value>OSD {0}/{1} 작동 · {2} 사용</value>
+  </data>
+  <data name="Tables_CephRaw" xml:space="preserve">
+    <value>원본 보기</value>
+  </data>
+  <data name="Tables_CephNoWarnings" xml:space="preserve">
+    <value>경고가 없습니다.</value>
+  </data>
+  <data name="Tables_State_ok" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="Tables_State_passed" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="Tables_State_health_ok" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="Tables_State_health_warn" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="Tables_State_health_err" xml:space="preserve">
+    <value>오류</value>
+  </data>
+  <data name="Tables_State_error" xml:space="preserve">
+    <value>오류</value>
+  </data>
+  <data name="Tables_State_failed" xml:space="preserve">
+    <value>실패</value>
+  </data>
+  <data name="Tables_State_active" xml:space="preserve">
+    <value>작동 중</value>
+  </data>
+  <data name="Tables_State_inactive" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="Tables_State_idle" xml:space="preserve">
+    <value>대기</value>
+  </data>
+  <data name="Tables_State_started" xml:space="preserve">
+    <value>실행 중</value>
+  </data>
+  <data name="Tables_State_up" xml:space="preserve">
+    <value>작동 중</value>
+  </data>
+  <data name="Tables_State_down" xml:space="preserve">
+    <value>멈춤</value>
+  </data>
+  <data name="Tables_State_out" xml:space="preserve">
+    <value>빠짐(out)</value>
+  </data>
+  <data name="Tables_State_enabled" xml:space="preserve">
+    <value>사용</value>
+  </data>
+  <data name="Tables_State_disabled" xml:space="preserve">
+    <value>사용 안 함</value>
+  </data>
+  <data name="Tables_State_ignored" xml:space="preserve">
+    <value>관리 안 함</value>
+  </data>
+  <data name="Tables_State_starting" xml:space="preserve">
+    <value>시작 중</value>
+  </data>
+  <data name="Tables_State_stopping" xml:space="preserve">
+    <value>정지 중</value>
+  </data>
+  <data name="Tables_State_deleting" xml:space="preserve">
+    <value>삭제 중</value>
+  </data>
+  <data name="Tables_State_activating" xml:space="preserve">
+    <value>시작 중</value>
+  </data>
+  <data name="Tables_State_deactivating" xml:space="preserve">
+    <value>정지 중</value>
+  </data>
+  <data name="Tables_State_reloading" xml:space="preserve">
+    <value>다시 읽는 중</value>
+  </data>
+  <data name="Tables_State_queued" xml:space="preserve">
+    <value>순서 대기</value>
+  </data>
+  <data name="Tables_State_migrate" xml:space="preserve">
+    <value>이동 중</value>
+  </data>
+  <data name="Tables_State_relocate" xml:space="preserve">
+    <value>재배치 중</value>
+  </data>
+  <data name="Tables_State_fence" xml:space="preserve">
+    <value>격리 중</value>
+  </data>
+  <data name="Tables_State_freeze" xml:space="preserve">
+    <value>멈춰 둠</value>
+  </data>
+  <data name="Tables_State_recovery" xml:space="preserve">
+    <value>복구 중</value>
+  </data>
+  <data name="Tables_State_maintenance_mode" xml:space="preserve">
+    <value>유지 보수</value>
+  </data>
+  <data name="Tables_State_syncing" xml:space="preserve">
+    <value>동기화 중</value>
+  </data>
+  <data name="Tables_State_degraded" xml:space="preserve">
+    <value>일부 고장</value>
+  </data>
+  <data name="Tables_State_faulted" xml:space="preserve">
+    <value>고장</value>
+  </data>
+  <data name="Tables_State_unavail" xml:space="preserve">
+    <value>사용 불가</value>
+  </data>
+  <data name="Tables_State_pending" xml:space="preserve">
+    <value>적용 대기</value>
+  </data>
+  <data name="Tables_State_new" xml:space="preserve">
+    <value>추가됨(적용 전)</value>
+  </data>
+  <data name="Tables_State_changed" xml:space="preserve">
+    <value>바뀜(적용 전)</value>
+  </data>
+  <data name="Tables_State_deleted" xml:space="preserve">
+    <value>삭제됨(적용 전)</value>
+  </data>
+  <data name="Tables_State_established" xml:space="preserve">
+    <value>연결됨</value>
+  </data>
+  <data name="Tables_NoMatch" xml:space="preserve">
+    <value>맞는 항목이 없습니다.</value>
+  </data>
+  <data name="Tables_CountOfTotal" xml:space="preserve">
+    <value>전체 {1}개 중 최근 {0}개</value>
+  </data>
+  <data name="Tables_CopyValue" xml:space="preserve">
+    <value>값 복사</value>
+  </data>
+  <data name="Tables_CopyRow" xml:space="preserve">
+    <value>줄 복사</value>
+  </data>
+  <data name="Tables_TasksHint" xml:space="preserve">
+    <value>두 번 누르면 로그가 열립니다.</value>
+  </data>
+  <data name="Tables_TasksHint_Mobile" xml:space="preserve">
+    <value>누르면 로그가 열리고, 길게 누르면 모든 값이 나옵니다.</value>
+  </data>
+  <data name="Tables_TasksFailed" xml:space="preserve">
+    <value>실패·경고</value>
+  </data>
+  <data name="Tables_TasksMissing" xml:space="preserve">
+    <value>{0}의 작업은 읽지 못했습니다(꺼져 있거나 응답하지 않음).</value>
+  </data>
+  <data name="Tables_TypeAll" xml:space="preserve">
+    <value>모든 유형</value>
+  </data>
+  <data name="Tables_PeriodAll" xml:space="preserve">
+    <value>전체 기간</value>
+  </data>
+  <data name="Tables_PeriodDay" xml:space="preserve">
+    <value>최근 24시간</value>
+  </data>
+  <data name="Tables_PeriodWeek" xml:space="preserve">
+    <value>최근 7일</value>
+  </data>
+  <data name="Tables_PeriodMonth" xml:space="preserve">
+    <value>최근 30일</value>
+  </data>
+  <data name="Tables_PeriodPick" xml:space="preserve">
+    <value>날짜 고르기</value>
+  </data>
+  <data name="Tables_PeriodFrom" xml:space="preserve">
+    <value>시작일</value>
+  </data>
+  <data name="Tables_PeriodTo" xml:space="preserve">
+    <value>종료일</value>
+  </data>
+  <data name="Tables_Conditions" xml:space="preserve">
+    <value>조건</value>
+  </data>
+  <data name="Tables_ClearConditions" xml:space="preserve">
+    <value>조건 지우기</value>
+  </data>
+  <data name="Tables_Elapsed" xml:space="preserve">
+    <value>걸린 시간</value>
+  </data>
+  <data name="TaskType_acmedeactivate" xml:space="preserve">
+    <value>ACME 계정 비활성화</value>
+  </data>
+  <data name="TaskType_acmenewcert" xml:space="preserve">
+    <value>ACME 인증서 발급</value>
+  </data>
+  <data name="TaskType_acmerefresh" xml:space="preserve">
+    <value>ACME 계정 새로고침</value>
+  </data>
+  <data name="TaskType_acmeregister" xml:space="preserve">
+    <value>ACME 계정 등록</value>
+  </data>
+  <data name="TaskType_acmerenew" xml:space="preserve">
+    <value>ACME 인증서 갱신</value>
+  </data>
+  <data name="TaskType_acmerevoke" xml:space="preserve">
+    <value>ACME 인증서 폐기</value>
+  </data>
+  <data name="TaskType_acmeupdate" xml:space="preserve">
+    <value>ACME 계정 수정</value>
+  </data>
+  <data name="TaskType_auth-realm-sync" xml:space="preserve">
+    <value>인증 영역 동기화</value>
+  </data>
+  <data name="TaskType_auth-realm-sync-test" xml:space="preserve">
+    <value>인증 영역 동기화 미리 보기</value>
+  </data>
+  <data name="TaskType_bulk-migrate" xml:space="preserve">
+    <value>일괄 이전</value>
+  </data>
+  <data name="TaskType_bulk-shutdown" xml:space="preserve">
+    <value>일괄 종료</value>
+  </data>
+  <data name="TaskType_bulk-start" xml:space="preserve">
+    <value>일괄 시작</value>
+  </data>
+  <data name="TaskType_bulk-suspend" xml:space="preserve">
+    <value>일괄 일시정지</value>
+  </data>
+  <data name="TaskType_cephcreatemds" xml:space="preserve">
+    <value>Ceph MDS 생성</value>
+  </data>
+  <data name="TaskType_cephcreatemgr" xml:space="preserve">
+    <value>Ceph 관리자 생성</value>
+  </data>
+  <data name="TaskType_cephcreatemon" xml:space="preserve">
+    <value>Ceph 모니터 생성</value>
+  </data>
+  <data name="TaskType_cephcreateosd" xml:space="preserve">
+    <value>Ceph OSD 생성</value>
+  </data>
+  <data name="TaskType_cephcreatepool" xml:space="preserve">
+    <value>Ceph 풀 생성</value>
+  </data>
+  <data name="TaskType_cephdestroyfs" xml:space="preserve">
+    <value>CephFS 삭제</value>
+  </data>
+  <data name="TaskType_cephdestroymds" xml:space="preserve">
+    <value>Ceph MDS 삭제</value>
+  </data>
+  <data name="TaskType_cephdestroymgr" xml:space="preserve">
+    <value>Ceph 관리자 삭제</value>
+  </data>
+  <data name="TaskType_cephdestroymon" xml:space="preserve">
+    <value>Ceph 모니터 삭제</value>
+  </data>
+  <data name="TaskType_cephdestroyosd" xml:space="preserve">
+    <value>Ceph OSD 삭제</value>
+  </data>
+  <data name="TaskType_cephdestroypool" xml:space="preserve">
+    <value>Ceph 풀 삭제</value>
+  </data>
+  <data name="TaskType_cephfscreate" xml:space="preserve">
+    <value>CephFS 생성</value>
+  </data>
+  <data name="TaskType_cephsetflags" xml:space="preserve">
+    <value>Ceph 플래그 변경</value>
+  </data>
+  <data name="TaskType_cephsetpool" xml:space="preserve">
+    <value>Ceph 풀 수정</value>
+  </data>
+  <data name="TaskType_clustercreate" xml:space="preserve">
+    <value>클러스터 생성</value>
+  </data>
+  <data name="TaskType_clusterjoin" xml:space="preserve">
+    <value>클러스터 참가</value>
+  </data>
+  <data name="TaskType_dircreate" xml:space="preserve">
+    <value>디렉터리 저장소 생성</value>
+  </data>
+  <data name="TaskType_dirremove" xml:space="preserve">
+    <value>디렉터리 삭제</value>
+  </data>
+  <data name="TaskType_diskinit" xml:space="preserve">
+    <value>디스크 GPT 초기화</value>
+  </data>
+  <data name="TaskType_hamigrate" xml:space="preserve">
+    <value>HA 이전</value>
+  </data>
+  <data name="TaskType_hashutdown" xml:space="preserve">
+    <value>HA 종료</value>
+  </data>
+  <data name="TaskType_hastart" xml:space="preserve">
+    <value>HA 시작</value>
+  </data>
+  <data name="TaskType_hastop" xml:space="preserve">
+    <value>HA 정지</value>
+  </data>
+  <data name="TaskType_imgdel" xml:space="preserve">
+    <value>디스크 이미지 삭제</value>
+  </data>
+  <data name="TaskType_lvmcreate" xml:space="preserve">
+    <value>LVM 저장소 생성</value>
+  </data>
+  <data name="TaskType_lvmremove" xml:space="preserve">
+    <value>LVM 볼륨 그룹 삭제</value>
+  </data>
+  <data name="TaskType_lvmthincreate" xml:space="preserve">
+    <value>LVM-Thin 저장소 생성</value>
+  </data>
+  <data name="TaskType_lvmthinremove" xml:space="preserve">
+    <value>LVM-Thin 풀 삭제</value>
+  </data>
+  <data name="TaskType_migrateall" xml:space="preserve">
+    <value>전체 이전</value>
+  </data>
+  <data name="TaskType_nvmedisconnect" xml:space="preserve">
+    <value>NVMe-oF 연결 끊기</value>
+  </data>
+  <data name="TaskType_pbs-download" xml:space="preserve">
+    <value>백업에서 파일 받기</value>
+  </data>
+  <data name="TaskType_pull_file" xml:space="preserve">
+    <value>CT 파일 가져오기</value>
+  </data>
+  <data name="TaskType_push_file" xml:space="preserve">
+    <value>CT 파일 넣기</value>
+  </data>
+  <data name="TaskType_qmpause" xml:space="preserve">
+    <value>VM 일시정지</value>
+  </data>
+  <data name="TaskType_qmtemplate" xml:space="preserve">
+    <value>VM 템플릿으로 변환</value>
+  </data>
+  <data name="TaskType_reloadnetworkall" xml:space="preserve">
+    <value>모든 노드의 네트워크 다시 읽기</value>
+  </data>
+  <data name="TaskType_spiceshell" xml:space="preserve">
+    <value>SPICE 셸</value>
+  </data>
+  <data name="TaskType_suspendall" xml:space="preserve">
+    <value>전체 일시정지</value>
+  </data>
+  <data name="TaskType_unknownimgdel" xml:space="preserve">
+    <value>주인 없는 디스크 이미지 삭제</value>
+  </data>
+  <data name="TaskType_vzclone" xml:space="preserve">
+    <value>CT 복제</value>
+  </data>
+  <data name="TaskType_vzmount" xml:space="preserve">
+    <value>CT 마운트</value>
+  </data>
+  <data name="TaskType_vztemplate" xml:space="preserve">
+    <value>CT 템플릿으로 변환</value>
+  </data>
+  <data name="TaskType_vzumount" xml:space="preserve">
+    <value>CT 마운트 해제</value>
+  </data>
+  <data name="TaskType_wipedisk" xml:space="preserve">
+    <value>디스크 지우기</value>
+  </data>
+  <data name="TaskType_zfscreate" xml:space="preserve">
+    <value>ZFS 저장소 생성</value>
+  </data>
+  <data name="TaskType_zfsremove" xml:space="preserve">
+    <value>ZFS 풀 삭제</value>
+  </data>
+  <data name="Tables_GroupStatus" xml:space="preserve">
+    <value>상태</value>
+  </data>
+  <data name="Tables_GroupResources" xml:space="preserve">
+    <value>리소스</value>
+  </data>
+  <data name="Tables_GroupStorage" xml:space="preserve">
+    <value>저장·백업</value>
+  </data>
+  <data name="Tables_GroupNodeStorage" xml:space="preserve">
+    <value>저장·복제</value>
+  </data>
+  <data name="Tables_GroupNetwork" xml:space="preserve">
+    <value>네트워크</value>
+  </data>
+  <data name="Tables_GroupAccess" xml:space="preserve">
+    <value>사용자·권한</value>
+  </data>
+  <data name="Tables_GroupSystem" xml:space="preserve">
+    <value>시스템</value>
+  </data>
+  <data name="Tables_ClearText" xml:space="preserve">
+    <value>검색어 지우기</value>
+  </data>
+  <data name="Tables_PreviousMonth" xml:space="preserve">
+    <value>이전 달</value>
+  </data>
+  <data name="Tables_NextMonth" xml:space="preserve">
+    <value>다음 달</value>
+  </data>
+  <data name="Task_DoneWithWarnings" xml:space="preserve">
+    <value>{0} (경고 {1}개)</value>
+  </data>
+  <data name="Tables_RunsSoon" xml:space="preserve">
+    <value>곧 실행</value>
+  </data>
+  <data name="Tables_Retry" xml:space="preserve">
+    <value>다시 시도</value>
+  </data>
+  <data name="Tables_Doing" xml:space="preserve">
+    <value>{0} 하는 중… {1}</value>
+  </data>
+  <data name="Tables_NoPermission" xml:space="preserve">
+    <value>볼 권한이 없습니다. {0}</value>
+  </data>
+</root>

@@ -55,16 +55,13 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>{0} of {1} running</value>
   </data>
   <data name="Cluster_Logout" xml:space="preserve">
-    <value>Log out</value>
+    <value>Sign out</value>
   </data>
   <data name="Cluster_LogoutText" xml:space="preserve">
-    <value>Log out of {0}?</value>
+    <value>Sign out of {0}?</value>
   </data>
   <data name="Cluster_LogoutTitle" xml:space="preserve">
-    <value>Log out</value>
-  </data>
-  <data name="Cluster_ManageEmpty" xml:space="preserve">
-    <value>No management features yet</value>
+    <value>Sign out</value>
   </data>
   <data name="Cluster_NoGuests" xml:space="preserve">
     <value>No guests to show</value>
@@ -203,9 +200,6 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Console_NodeShellTitle" xml:space="preserve">
     <value>{0} · Shell</value>
   </data>
-  <data name="Desktop_SelectItem" xml:space="preserve">
-    <value>Select an item from the list</value>
-  </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>The server did not respond in time.</value>
   </data>
@@ -225,17 +219,8 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Format_UptimeMinutes" xml:space="preserve">
     <value>{0}m</value>
   </data>
-  <data name="Guest_Addresses" xml:space="preserve">
-    <value>IP addresses</value>
-  </data>
-  <data name="Guest_AddressesNoAgent" xml:space="preserve">
-    <value>Address unknown. The VM needs the QEMU guest agent installed and enabled.</value>
-  </data>
   <data name="Guest_AddressesNone" xml:space="preserve">
     <value>No addresses.</value>
-  </data>
-  <data name="Guest_AddressesStopped" xml:space="preserve">
-    <value>Shown while the guest is running.</value>
   </data>
   <data name="Guest_Config" xml:space="preserve">
     <value>Configuration</value>
@@ -261,11 +246,8 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Guest_Template" xml:space="preserve">
     <value>Template</value>
   </data>
-  <data name="Guest_Usage" xml:space="preserve">
-    <value>Usage</value>
-  </data>
   <data name="Node_CpuText" xml:space="preserve">
-    <value>{0} · {1} cores · {2} sockets</value>
+    <value>{0} · {1} core(s) · {2} socket(s)</value>
   </data>
   <data name="Node_Guests" xml:space="preserve">
     <value>Guests</value>
@@ -285,44 +267,23 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Node_Uptime" xml:space="preserve">
     <value>Uptime</value>
   </data>
-  <data name="Power_Reboot" xml:space="preserve">
-    <value>Reboot</value>
-  </data>
   <data name="Power_RebootConfirm" xml:space="preserve">
     <value>Reboot {0}?</value>
-  </data>
-  <data name="Power_Reset" xml:space="preserve">
-    <value>Reset</value>
   </data>
   <data name="Power_ResetConfirm" xml:space="preserve">
     <value>Reset {0}? It restarts immediately without shutting down the OS.</value>
   </data>
-  <data name="Power_Resume" xml:space="preserve">
-    <value>Resume</value>
-  </data>
   <data name="Power_ResumeConfirm" xml:space="preserve">
     <value>Resume {0}?</value>
-  </data>
-  <data name="Power_Shutdown" xml:space="preserve">
-    <value>Shut down</value>
   </data>
   <data name="Power_ShutdownConfirm" xml:space="preserve">
     <value>Shut down {0}?</value>
   </data>
-  <data name="Power_Start" xml:space="preserve">
-    <value>Start</value>
-  </data>
   <data name="Power_StartConfirm" xml:space="preserve">
     <value>Start {0}?</value>
   </data>
-  <data name="Power_Stop" xml:space="preserve">
-    <value>Stop</value>
-  </data>
   <data name="Power_StopConfirm" xml:space="preserve">
     <value>Force stop {0}? This is like pulling the plug; unsaved data may be lost.</value>
-  </data>
-  <data name="Power_Suspend" xml:space="preserve">
-    <value>Pause</value>
   </data>
   <data name="Power_SuspendConfirm" xml:space="preserve">
     <value>Pause {0}?</value>
@@ -417,35 +378,11 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Snapshot_Create" xml:space="preserve">
     <value>Create</value>
   </data>
-  <data name="Snapshot_CreateConfirm" xml:space="preserve">
-    <value>Create snapshot "{0}" of {1} now?</value>
-  </data>
-  <data name="Snapshot_CreateConfirmRam" xml:space="preserve">
-    <value>Create snapshot "{0}" of {1} now? The VM may pause briefly while its memory is saved.</value>
-  </data>
-  <data name="Snapshot_CreateText" xml:space="preserve">
-    <value>Snapshot name (starts with a letter; letters, digits, _ and -)</value>
-  </data>
-  <data name="Snapshot_CreateTitle" xml:space="preserve">
-    <value>Create snapshot</value>
-  </data>
-  <data name="Snapshot_Creating" xml:space="preserve">
-    <value>Create snapshot: {0}</value>
-  </data>
   <data name="Snapshot_DeleteText" xml:space="preserve">
     <value>Delete snapshot "{0}"?</value>
   </data>
   <data name="Snapshot_DeleteTitle" xml:space="preserve">
     <value>Delete snapshot</value>
-  </data>
-  <data name="Snapshot_Deleting" xml:space="preserve">
-    <value>Delete snapshot: {0}</value>
-  </data>
-  <data name="Snapshot_IncludeRam" xml:space="preserve">
-    <value>Include RAM state</value>
-  </data>
-  <data name="Snapshot_Name" xml:space="preserve">
-    <value>Name</value>
   </data>
   <data name="Snapshot_NameInvalid" xml:space="preserve">
     <value>A snapshot name starts with a letter and uses only letters, digits, underscores and hyphens (2-40 characters).</value>
@@ -457,13 +394,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Roll back</value>
   </data>
   <data name="Snapshot_RollbackText" xml:space="preserve">
-    <value>Roll {1} back to snapshot "{0}"? Changes made since then are lost.</value>
+    <value>Roll {1} back to snapshot "{0}"? Changes made since then are lost. A running guest is stopped by force.</value>
   </data>
   <data name="Snapshot_RollbackTitle" xml:space="preserve">
     <value>Roll back to snapshot</value>
-  </data>
-  <data name="Snapshot_RollingBack" xml:space="preserve">
-    <value>Roll back to snapshot: {0}</value>
   </data>
   <data name="Status_Paused" xml:space="preserve">
     <value>Paused</value>
@@ -475,7 +409,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Stopped</value>
   </data>
   <data name="Status_Suspended" xml:space="preserve">
-    <value>Hibernated</value>
+    <value>Suspended</value>
   </data>
   <data name="TableTab_Filter" xml:space="preserve">
     <value>Filter</value>
@@ -490,7 +424,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Download</value>
   </data>
   <data name="TaskType_imgcopy" xml:space="preserve">
-    <value>Copy disk</value>
+    <value>Copy data</value>
   </data>
   <data name="TaskType_move_volume" xml:space="preserve">
     <value>Move volume</value>
@@ -529,7 +463,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>VM resume</value>
   </data>
   <data name="TaskType_qmrollback" xml:space="preserve">
-    <value>VM rollback</value>
+    <value>VM snapshot rollback</value>
   </data>
   <data name="TaskType_qmshutdown" xml:space="preserve">
     <value>VM shutdown</value>
@@ -541,10 +475,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>VM start</value>
   </data>
   <data name="TaskType_qmstop" xml:space="preserve">
-    <value>VM stop</value>
+    <value>VM force stop</value>
   </data>
   <data name="TaskType_qmsuspend" xml:space="preserve">
-    <value>VM pause</value>
+    <value>VM hibernate</value>
   </data>
   <data name="TaskType_resize" xml:space="preserve">
     <value>Resize disk</value>
@@ -604,7 +538,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>CT resume</value>
   </data>
   <data name="TaskType_vzrollback" xml:space="preserve">
-    <value>CT rollback</value>
+    <value>CT snapshot rollback</value>
   </data>
   <data name="TaskType_vzshutdown" xml:space="preserve">
     <value>CT shutdown</value>
@@ -616,19 +550,16 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>CT start</value>
   </data>
   <data name="TaskType_vzstop" xml:space="preserve">
-    <value>CT stop</value>
+    <value>CT force stop</value>
   </data>
   <data name="TaskType_vzsuspend" xml:space="preserve">
-    <value>CT suspend</value>
+    <value>CT pause</value>
   </data>
   <data name="Task_Done" xml:space="preserve">
     <value>{0}: done</value>
   </data>
   <data name="Task_FailedTitle" xml:space="preserve">
     <value>Task failed</value>
-  </data>
-  <data name="Task_InProgress" xml:space="preserve">
-    <value>{0} in progress…</value>
   </data>
   <data name="Task_LogEmpty" xml:space="preserve">
     <value>(no log)</value>
@@ -640,14 +571,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Apply</value>
   </data>
   <data name="Write_ConfirmText" xml:space="preserve">
-    <value>Apply this change to the server?
-
-{0} {1}</value>
+    <value>Apply this change to the server?</value>
   </data>
   <data name="Write_ConfirmTextNamed" xml:space="preserve">
-    <value>Apply "{0}" to the server?
-
-{1} {2}</value>
+    <value>Apply "{0}" to the server?</value>
   </data>
   <data name="Write_ConfirmTitle" xml:space="preserve">
     <value>Confirm change</value>
@@ -661,23 +588,20 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Terminal_ConfirmUpgrade" xml:space="preserve">
     <value>This starts a package upgrade (apt dist-upgrade) in the shell of node {0}. It changes the system — continue?</value>
   </data>
-  <data name="Terminal_ConfirmCephInstall" xml:space="preserve">
-    <value>This starts the Ceph installer (pveceph install) in the shell of node {0}. It changes the system — continue?</value>
-  </data>
   <data name="Session_ExpiredTitle" xml:space="preserve">
     <value>Session expired</value>
   </data>
   <data name="Session_ExpiredText" xml:space="preserve">
-    <value>The login session for {0} expired and could not be renewed. Please log in again.</value>
+    <value>The login session for {0} expired and could not be renewed. Please sign in again.</value>
   </data>
   <data name="Session_TokenRejectedText" xml:space="preserve">
-    <value>{0} rejected the API token (it was deleted or expired, or its permissions changed). Check the token in the server settings and connect again.</value>
+    <value>{0} rejected the API token (it was deleted or expired, or its permissions changed). Check the token and connect again.</value>
   </data>
   <data name="Console_Reconnect" xml:space="preserve">
     <value>Reconnect</value>
   </data>
   <data name="Vpn_NotSupportedHere" xml:space="preserve">
-    <value>This device cannot open a VPN tunnel from the app. Connect with a VPN app such as OpenVPN for Android first, then turn off "Use OpenVPN tunnel before connecting" for this server and sign in.</value>
+    <value>This device cannot open a VPN tunnel from the app. Connect with a VPN app such as OpenVPN for Android first, then turn off "Use an OpenVPN tunnel before connecting" for this server and sign in.</value>
   </data>
   <data name="Vpn_ExeLabel" xml:space="preserve">
     <value>OpenVPN executable</value>
@@ -719,13 +643,13 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Paste to guest</value>
   </data>
   <data name="Console_PasteToGuestTip" xml:space="preserve">
-    <value>Send the device clipboard to the guest clipboard (needs VM display clipboard = VNC and a guest agent).</value>
+    <value>Sends text to the guest clipboard (needs the VM display clipboard set to VNC and spice-vdagent in the guest) and uploads pictures and files.</value>
   </data>
   <data name="Console_TypeClipboard" xml:space="preserve">
-    <value>Type clipboard</value>
+    <value>Type as keystrokes</value>
   </data>
   <data name="Console_TypeClipboardTip" xml:space="preserve">
-    <value>Type the device clipboard text as key presses (works without a guest clipboard).</value>
+    <value>Types the copied text key by key. Works where there is no guest clipboard, such as a login screen.</value>
   </data>
   <data name="Console_CopyFromGuest" xml:space="preserve">
     <value>Copy from guest</value>
@@ -740,7 +664,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Sent to the guest clipboard. Paste it in the guest (Ctrl+V).</value>
   </data>
   <data name="Console_GuestClipboardEmpty" xml:space="preserve">
-    <value>Could not get the guest clipboard. Check that the VM display clipboard is set to VNC.</value>
+    <value>Nothing came from the guest. Copy text in the guest first (needs spice-vdagent in the guest).</value>
   </data>
   <data name="Console_CharNotSent" xml:space="preserve">
     <value>Cannot send these characters as keys: {0} — use [Paste to guest] in the menu.</value>
@@ -752,7 +676,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Fetching realms...</value>
   </data>
   <data name="Realm_Fetched" xml:space="preserve">
-    <value>Fetched {0} realms.</value>
+    <value>Realms fetched: {0}</value>
   </data>
   <data name="Realm_None" xml:space="preserve">
     <value>The server has no realms.</value>
@@ -782,7 +706,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>No commands recorded yet.</value>
   </data>
   <data name="Terminal_Completions" xml:space="preserve">
-    <value>{0} candidates</value>
+    <value>Candidates: {0}</value>
   </data>
   <data name="Terminal_TooManyCompletions" xml:space="preserve">
     <value>Too many candidates — type a few more letters.</value>
@@ -814,7 +738,7 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Reopen</value>
   </data>
   <data name="Restore_Banner" xml:space="preserve">
-    <value>{0} terminals to reopen — {1}</value>
+    <value>Terminals to reopen: {0} — {1}</value>
   </data>
   <data name="Restore_BannerHint" xml:space="preserve">
     <value>The app was closed last time while terminals were open. Tap to sign in and reopen them.</value>
@@ -827,5 +751,104 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Terminal_RemoteCopied" xml:space="preserve">
     <value>Copied text from the remote program to the clipboard ({0} chars)</value>
+  </data>
+  <data name="Guest_AddressesStopped" xml:space="preserve">
+    <value>Shown while the guest is running.</value>
+  </data>
+  <data name="Snapshot_Creating" xml:space="preserve">
+    <value>Create snapshot: {0}</value>
+  </data>
+  <data name="Snapshot_Deleting" xml:space="preserve">
+    <value>Delete snapshot: {0}</value>
+  </data>
+  <data name="Snapshot_RollingBack" xml:space="preserve">
+    <value>Roll back to snapshot: {0}</value>
+  </data>
+  <data name="Power_HibernateConfirm" xml:space="preserve">
+    <value>Hibernate {0}? Memory is saved to disk and the VM is turned off. It continues when you start it again.</value>
+  </data>
+  <data name="Power_StopAborts" xml:space="preserve">
+    <value>The running task ({0}) will be stopped.</value>
+  </data>
+  <data name="Write_MoreChanges" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Dialog_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="FormDialog_NotInList" xml:space="preserve">
+    <value>{0} (not in the list)</value>
+  </data>
+  <data name="FormDialog_Pick" xml:space="preserve">
+    <value>Choose one</value>
+  </data>
+  <data name="FormDialog_NumberRange" xml:space="preserve">
+    <value>Enter a number from {0} to {1}.</value>
+  </data>
+  <data name="FormDialog_NumberMin" xml:space="preserve">
+    <value>Enter a number of {0} or more.</value>
+  </data>
+  <data name="FormDialog_FixFields" xml:space="preserve">
+    <value>Fix the fields marked in red and confirm again.</value>
+  </data>
+  <data name="FormDialog_Outdated" xml:space="preserve">
+    <value>The configuration was changed elsewhere in the meantime, so nothing was saved. Close this dialog and open it again to see the current settings.</value>
+  </data>
+  <data name="FormChange_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="FormChange_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="FormChange_Empty" xml:space="preserve">
+    <value>(empty)</value>
+  </data>
+  <data name="FormChange_Gone" xml:space="preserve">
+    <value>not applicable</value>
+  </data>
+  <data name="FormChange_Changed" xml:space="preserve">
+    <value>changed</value>
+  </data>
+  <data name="FormChange_Entered" xml:space="preserve">
+    <value>entered</value>
+  </data>
+  <data name="FormChange_More" xml:space="preserve">
+    <value>{0} … {1} in total</value>
+  </data>
+  <data name="Picker_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Picker_SearchGuests" xml:space="preserve">
+    <value>Search by name, ID, node, tag or pool</value>
+  </data>
+  <data name="Picker_NoMatch" xml:space="preserve">
+    <value>No matching items.</value>
+  </data>
+  <data name="Picker_All" xml:space="preserve">
+    <value>Select all shown</value>
+  </data>
+  <data name="Picker_None" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Picker_Count" xml:space="preserve">
+    <value>{0} of {1} selected</value>
+  </data>
+  <data name="Picker_CountHidden" xml:space="preserve">
+    <value>{0} of {1} selected ({2} not shown)</value>
+  </data>
+  <data name="NodeChoice_Usage" xml:space="preserve">
+    <value>{0} · memory {1}% · CPU {2}%</value>
+  </data>
+  <data name="HwDisk_MoveFrom" xml:space="preserve">
+    <value>Current storage: {0}</value>
+  </data>
+  <data name="FormDialog_RequiredPick" xml:space="preserve">
+    <value>Choose '{0}'.</value>
+  </data>
+  <data name="Common_ClipboardBusy" xml:space="preserve">
+    <value>Another program is using the clipboard. Try again in a moment.</value>
+  </data>
+  <data name="Common_PictureUnreadable" xml:space="preserve">
+    <value>The picture on the clipboard cannot be read. Copy it again or choose it with [Upload picture or file].</value>
   </data>
 </root>

@@ -188,4 +188,12 @@ public static class UnicodeTests
         c.Is(Row(t, 0).GetExtra(0)!.Length <= TerminalBuffer.Line.MaxExtra, "붙는 글자 수 제한");
         c.Equal((2, 0), Cursor(t), "커서");
     }
+
+    /// <summary>글자가 아닌 코드(U+FFFE)에 결합 문자가 붙으면 글로 다룰 수 없다 — 남이 쓴 기록 하나로 앱이 꺼지지 않게 바꿔 넣는다.</summary>
+    public static void Noncharacter(Checker c)
+    {
+        var t = Checker.Term();
+        Checker.Feed(t, "\uFFFE\u0301 a");
+        c.Equal("\uFFFD\u0301 a", t.Join(t.AbsoluteRow(0, 0)).Text.TrimEnd(), "마우스가 지나가거나 찾을 때 읽는 글");
+    }
 }

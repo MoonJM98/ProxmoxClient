@@ -12,10 +12,6 @@ def _series(points, base, amp, phase):
                     'diskread': 30000 + 500 * i, 'diskwrite': 12000 + 200 * i})
     return out
 
-@route('GET', r'/nodes/(\w+)/rrddata')
-def node_rrd(m, query, body):
-    return _series(60, 0.18, 0.08, 0.0)
-
 @route('GET', r'/nodes/(\w+)/(qemu|lxc)/(\d+)/rrddata')
 def guest_rrd(m, query, body):
     return _series(60, 0.3, 0.2, 1.0)

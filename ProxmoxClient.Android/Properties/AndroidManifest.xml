@@ -10,11 +10,15 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    <!-- Android 11 이상: SPICE 앱(.vv 를 여는 앱)이 보이게 — 없으면 설치 여부를 알 수 없다 -->
+    <!-- Android 11 이상: SPICE 앱(.vv 를 여는 앱)과 인증 앱(otpauth 주소)이 보이게 — 없으면 설치 여부를 알 수 없다 -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/x-virt-viewer" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="otpauth" />
         </intent>
     </queries>
     <!-- 비밀값은 키스토어 키로 암호화해 두지만, 기기 백업·이전으로 앱 데이터가 밖으로 나가지 않게 막는다 -->

@@ -9,7 +9,7 @@ namespace ProxmoxClient.Core.Api.Domains;
 ///     버전 차이(서버가 모르는 설정은 보내지 않는다): VM tpmstate0(7.1)·affinity(7.2)·ciupgrade(8.0)·
 ///     amd-sev·import-working-storage(8.2)·virtiofs(8.3)·allow-ksm·intel-tdx·ha-managed(9.0),
 ///     CT dev(8.1)·entrypoint·env·ha-managed(9.0), 디스크 다른 게스트로 넘기기(7.1), CT 이전 target-storage(7.1),
-///     VM 이전 with-conntrack-state(9.0), Cloud-Init 다시 만들기(7.2).
+///     VM 이전 with-conntrack-state(9.0), 이전 skip-config-check(9.3), Cloud-Init 다시 만들기(7.2).
 /// </summary>
 public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
 {
@@ -32,10 +32,33 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("env", "9.0")]
     [PveParam("ha-managed", "9.0")]
     [PveParam("live-restore", "7.1")]
+    [PveParam("allow-identity-mismatch", "9.3")]
     public Task<string> CreateAsync(string node, ResourceKind kind, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
         return Api.PostActionAsync($"nodes/{Seg(node)}/{kind.ApiSegment()}", Supported(form), ct);
+    }
+
+    /// <summary>게스트의 고유 ID — 9.3 부터이고, 없으면 빈 글.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/status/current")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/status/current")]
+    public async Task<string> UidAsync(PveResource guest, CancellationToken ct = default)
+    {
+        var status = await Api.GetObjectAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/status/current", ct).ConfigureAwait(false);
+        return status.GetValueOrDefault("uid", string.Empty);
+    }
+
+    /// <summary>
+    ///     복제할 수 있는지 — hasFeature, 그리고 받을 수 있는 노드 nodes("pve1, pve2"). VM 은 디스크의 저장소까지 보고,
+    ///     CT 는 저장소를 보지 않으며 9.3 전에는 nodes 가 없다.
+    /// </summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/feature")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/feature")]
+    public Task<Row> CloneSupportAsync(PveResource guest, bool full, string? snapshot = null, CancellationToken ct = default)
+    {
+        var query = full ? "feature=copy" : "feature=clone";
+        if (!string.IsNullOrEmpty(snapshot)) query += $"&snapname={Seg(snapshot)}";
+        return Api.GetObjectAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/feature?{query}", ct);
     }
 
     /// <summary>VM 설정 바꾸기 — 비동기(POST, 작업 UPID). 디스크 만들기처럼 오래 걸리는 변경에 쓴다.</summary>
@@ -70,6 +93,7 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("intel-tdx", "9.0")]
     [PveParam("entrypoint", "9.0")]
     [PveParam("env", "9.0")]
+    [PveParam("sync-time-on-resume", "9.3")] // agent 값 안의 항목
     public Task<string> SetConfigAsync(string node, ResourceKind kind, int vmid,
         IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
@@ -80,6 +104,7 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveApi("POST", "/nodes/{node}/lxc/{vmid}/migrate")]
     [PveParam("target-storage", "7.1")]
     [PveParam("with-conntrack-state", "9.0")]
+    [PveParam("skip-config-check", "9.3")]
     public Task<string> MigrateAsync(PveResource guest, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
@@ -121,10 +146,9 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/resize")]
     [PveApi("PUT", "/nodes/{node}/lxc/{vmid}/resize")]
-    public Task<string> ResizeDiskAsync(PveResource guest, string disk, string size, CancellationToken ct = default)
+    public Task<string> ResizeDiskAsync(PveResource guest, IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/resize",
-            new Dictionary<string, string> { ["disk"] = disk, ["size"] = size }, ct);
+        return Api.PutActionAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/resize", form, ct);
     }
 
     /// <summary>Cloud-Init 드라이브를 바뀐 설정으로 다시 만든다(7.2+).</summary>
@@ -171,10 +195,11 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     /// <param name="bus">pci·usb.</param>
     [PveApi("GET", "/nodes/{node}/hardware/pci")]
     [PveApi("GET", "/nodes/{node}/hardware/usb")]
-    public Task<IReadOnlyList<Row>> HostDevicesAsync(string node, string bus, CancellationToken ct = default)
+    /// <param name="allClasses">pci — 서버가 보통 빼는 종류(메모리 컨트롤러·브리지·보조 프로세서)까지.</param>
+    public Task<IReadOnlyList<Row>> HostDevicesAsync(string node, string bus, bool allClasses = false, CancellationToken ct = default)
     {
         var kind = bus is "pci" or "usb" ? bus : throw new ArgumentException($"Unknown bus '{bus}'", nameof(bus));
-        return Api.GetTableAsync($"nodes/{Seg(node)}/hardware/{kind}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/hardware/{kind}{(allClasses ? "?pci-class-blacklist=" : "")}", ct);
     }
 
     private string ArchQuery(string? arch)
@@ -223,12 +248,29 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
             new Dictionary<string, string> { ["username"] = username, ["password"] = password }, ct);
     }
 
-    /// <summary>CT 네트워크 인터페이스와 IP(8.1+) — name·hwaddr·inet·inet6.</summary>
+    /// <summary>지금 설정으로 스냅숏을 찍을 수 있는가 — 디스크가 놓인 저장소와 장치에 달렸다.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/feature")]
+    [PveApi("GET", "/nodes/{node}/lxc/{vmid}/feature")]
+    public async Task<bool> CanSnapshotAsync(PveResource guest, CancellationToken ct = default)
+    {
+        var answer = await Api.GetJsonAsync($"{G(guest.Node, guest.Kind, guest.VmId)}/feature?feature=snapshot", ct).ConfigureAwait(false);
+        return answer.GetProperty("hasFeature").ToString() is "1" or "True";
+    }
+
+    /// <summary>VM 의 네트워크 카드와 IP — 게스트 에이전트가 답한다.</summary>
+    [PveApi("GET", "/nodes/{node}/qemu/{vmid}/agent/network-get-interfaces")]
+    public async Task<IReadOnlyList<GuestInterface>> AgentInterfacesAsync(string node, int vmid, CancellationToken ct = default)
+    {
+        return GuestInterface.Parse(await Api.GetJsonAsync($"{G(node, ResourceKind.Qemu, vmid)}/agent/network-get-interfaces", ct)
+            .ConfigureAwait(false));
+    }
+
+    /// <summary>CT 의 네트워크 카드와 IP(8.1+).</summary>
     [PveApi("GET", "/nodes/{node}/lxc/{vmid}/interfaces", Since = "8.1")]
-    public async Task<IReadOnlyList<Row>> CtInterfacesAsync(string node, int vmid, CancellationToken ct = default)
+    public async Task<IReadOnlyList<GuestInterface>> CtInterfacesAsync(string node, int vmid, CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetTableAsync($"{G(node, ResourceKind.Lxc, vmid)}/interfaces", ct).ConfigureAwait(false);
+        return GuestInterface.Parse(await Api.GetJsonAsync($"{G(node, ResourceKind.Lxc, vmid)}/interfaces", ct).ConfigureAwait(false));
     }
 
     /// <summary>에이전트에 물어볼 수 있는 읽기 전용 정보(보기 좋게 들여쓴 JSON 으로 돌려준다).</summary>
@@ -263,16 +305,5 @@ public sealed class GuestsApi(ProxmoxApiClient api) : PveDomainApi(api)
     {
         return Api.SendForObjectAsync(HttpMethod.Post, $"{G(node, ResourceKind.Qemu, vmid)}/agent/ping",
             new Dictionary<string, string>(), ct);
-    }
-
-    /// <summary>
-    ///     VM 의 안 쓰는 디스크(unusedN)를 설정에서 빼고 저장소에서도 지운다 — idlist 예: unused0,unused1. 되돌릴 수 없다.
-    /// </summary>
-    [PveApi("PUT", "/nodes/{node}/qemu/{vmid}/unlink")]
-    public Task<string> UnlinkDisksAsync(string node, int vmid, IReadOnlyList<string> keys,
-        CancellationToken ct = default)
-    {
-        return Api.PutActionAsync($"{G(node, ResourceKind.Qemu, vmid)}/unlink",
-            new Dictionary<string, string> { ["idlist"] = string.Join(',', keys), ["force"] = "1" }, ct);
     }
 }

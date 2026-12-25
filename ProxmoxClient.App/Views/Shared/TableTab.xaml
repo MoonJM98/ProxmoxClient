@@ -31,7 +31,7 @@
             <ic:InfoTip x:Name="HintText" Margin="4,0,0,4" />
         </DockPanel>
 
-
+        <WrapPanel Grid.Row="1" x:Name="BannerPanel" Margin="0,0,0,6" Visibility="Collapsed" />
 
         <DataGrid Grid.Row="2" x:Name="TableGrid" AutoGenerateColumns="False" IsReadOnly="True"
                   GridLinesVisibility="Horizontal" HeadersVisibility="Column"

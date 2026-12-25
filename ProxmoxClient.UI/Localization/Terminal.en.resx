@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Term_SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="Term_NewOutput" xml:space="preserve">
+    <value>New output</value>
+  </data>
+  <data name="Term_LinkTip" xml:space="preserve">
+    <value>Ctrl+click to open</value>
+  </data>
+  <data name="Term_LinkTip_Mac" xml:space="preserve">
+    <value>⌘-click to open</value>
+  </data>
+  <data name="Term_CopyLink" xml:space="preserve">
+    <value>Copy link address</value>
+  </data>
+  <data name="Term_DragTold" xml:space="preserve">
+    <value>This program is using the mouse. Hold Shift and drag to select text.</value>
+  </data>
+  <data name="Term_HistoryShellOnly" xml:space="preserve">
+    <value>History works only at a shell prompt. Exit this program first.</value>
+  </data>
+  <data name="Term_NotConnected" xml:space="preserve">
+    <value>Not connected, so nothing was pasted. Connect and try again.</value>
+  </data>
+  <data name="Term_NothingToPaste" xml:space="preserve">
+    <value>There is nothing to paste.</value>
+  </data>
+  <data name="Term_PasteKeys" xml:space="preserve">
+    <value>Send Ctrl+V and Alt+V to the shell</value>
+  </data>
+  <data name="Term_PasteKeys_Mac" xml:space="preserve">
+    <value>Send ⌃V and ⌥V to the shell</value>
+  </data>
+  <data name="Term_PasteKeysHint" xml:space="preserve">
+    <value>For vim and emacs. Paste text, pictures and files with {0} or the Paste button.</value>
+  </data>
+  <data name="Term_RightClick" xml:space="preserve">
+    <value>Right-click</value>
+  </data>
+  <data name="Term_RightClickPaste" xml:space="preserve">
+    <value>Copy the selection, or paste</value>
+  </data>
+  <data name="Term_RightClickMenu" xml:space="preserve">
+    <value>Open a menu</value>
+  </data>
+  <data name="Term_RightClickHint" xml:space="preserve">
+    <value>When off, copies the selection, or pastes if nothing is selected.</value>
+  </data>
+  <data name="Term_FontDefault" xml:space="preserve">
+    <value>default for this screen: {0}</value>
+  </data>
+  <data name="Term_StateShellKeys" xml:space="preserve">
+    <value>Connected · Select text and press Ctrl+C to copy · Ctrl+Shift+V to paste (pictures and files too)</value>
+  </data>
+  <data name="Term_StateTouch" xml:space="preserve">
+    <value>Connected · Touch and hold text to select it · Touch and hold an empty spot to paste</value>
+  </data>
+  <data name="Term_Files" xml:space="preserve">
+    <value>File manager</value>
+  </data>
+  <data name="Term_Guide" xml:space="preserve">
+    <value>Mouse and keys</value>
+  </data>
+  <data name="Term_GuideDrag" xml:space="preserve">
+    <value>Drag</value>
+  </data>
+  <data name="Term_GuideDragDo" xml:space="preserve">
+    <value>Select text. Double-click and drag selects words, triple-click and drag selects lines</value>
+  </data>
+  <data name="Term_GuideBlock" xml:space="preserve">
+    <value>Alt+drag</value>
+  </data>
+  <data name="Term_GuideBlock_Mac" xml:space="preserve">
+    <value>⌥-drag</value>
+  </data>
+  <data name="Term_GuideBlockDo" xml:space="preserve">
+    <value>Select a rectangle</value>
+  </data>
+  <data name="Term_GuideShift" xml:space="preserve">
+    <value>Shift+drag</value>
+  </data>
+  <data name="Term_GuideShiftDo" xml:space="preserve">
+    <value>Select text in programs that use the mouse (tmux, htop)</value>
+  </data>
+  <data name="Term_GuideExtend" xml:space="preserve">
+    <value>Shift+click</value>
+  </data>
+  <data name="Term_GuideExtendDo" xml:space="preserve">
+    <value>Extend the selection to that point</value>
+  </data>
+  <data name="Term_GuideCopyDo" xml:space="preserve">
+    <value>Copy the selection</value>
+  </data>
+  <data name="Term_GuidePasteDo" xml:space="preserve">
+    <value>Paste. Pictures and files are uploaded and their paths are inserted</value>
+  </data>
+  <data name="Term_GuideMiddle" xml:space="preserve">
+    <value>Middle-click</value>
+  </data>
+  <data name="Term_GuideMiddleDo" xml:space="preserve">
+    <value>Paste the selection, or the clipboard</value>
+  </data>
+  <data name="Term_GuideLink" xml:space="preserve">
+    <value>Ctrl+click</value>
+  </data>
+  <data name="Term_GuideLink_Mac" xml:space="preserve">
+    <value>⌘-click</value>
+  </data>
+  <data name="Term_GuideDrop" xml:space="preserve">
+    <value>Drop</value>
+  </data>
+  <data name="Term_GuideDropDo" xml:space="preserve">
+    <value>Text is pasted; pictures and files are uploaded</value>
+  </data>
+  <data name="Term_GuideWheel" xml:space="preserve">
+    <value>Ctrl+wheel</value>
+  </data>
+  <data name="Term_GuideScrollDo" xml:space="preserve">
+    <value>Look back through the output</value>
+  </data>
+  <data name="Term_GuideHoldDo" xml:space="preserve">
+    <value>Select a word; drag the handles to extend it. On an empty spot, paste</value>
+  </data>
+  <data name="Term_GuideTapDo" xml:space="preserve">
+    <value>Open the keyboard</value>
+  </data>
+</root>

@@ -45,15 +45,24 @@ public sealed class PveNode : ObservableModel
     public long MemBytes
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (SetField(ref field, value)) Raise(nameof(MemPercent));
+        }
     }
 
     /// <summary>Total memory in bytes.</summary>
     public long MaxMemBytes
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (SetField(ref field, value)) Raise(nameof(MemPercent));
+        }
     }
+
+    /// <summary>메모리 사용률(0~100) — 최대값을 모르면 0.</summary>
+    public double MemPercent => MaxMemBytes > 0 ? 100.0 * MemBytes / MaxMemBytes : 0;
 
     /// <summary>Used root disk in bytes.</summary>
     public long DiskBytes

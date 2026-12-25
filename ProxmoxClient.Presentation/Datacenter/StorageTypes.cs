@@ -32,11 +32,12 @@ internal sealed record StorageType(
     public bool HasRetention => FixedContent == "backup" || Contents.Contains("backup");
 
     private static StorageField F(string key, string labelKey, bool required = false, bool createOnly = false,
-        string? hint = null, bool advanced = false)
+        string? hint = null, bool advanced = false, NumberRange? number = null)
     {
         return new StorageField(new FormField
         {
-            Key = key, LabelKey = labelKey, Required = required, Trim = true, Hint = hint, Advanced = advanced
+            Key = key, LabelKey = labelKey, Required = required, Trim = true, Hint = hint, Advanced = advanced,
+            Number = number
         }, createOnly);
     }
 
@@ -48,12 +49,29 @@ internal sealed record StorageType(
         });
     }
 
+    private static StorageField Port(string hint)
+    {
+        return new StorageField(new FormField
+        {
+            Key = "port", LabelKey = "StorageField_Port", Number = new NumberRange(1, 65535), Hint = hint, Advanced = true
+        });
+    }
+
     private static StorageField Bool(string key, string labelKey, string initial = "0", bool advanced = false)
     {
         return new StorageField(new FormField
         {
             Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = initial, Advanced = advanced
         });
+    }
+
+    /// <summary>스냅숏을 볼륨 체인으로(9.0+) — 파일 저장소는 만들 때만 정할 수 있다.</summary>
+    private static StorageField VolumeChain(bool createOnly, string hint)
+    {
+        return new StorageField(new FormField
+        {
+            Key = "snapshot-as-volume-chain", LabelKey = "St_VolumeChain", Kind = FormFieldKind.Bool, Hint = hint, Advanced = true
+        }, createOnly);
     }
 
     private static StorageField Choice(string key, string labelKey, (string, string)[] choices, bool advanced = true,
@@ -65,26 +83,33 @@ internal sealed record StorageType(
         }, createOnly);
     }
 
+    /// <summary>노드마다 따로인 것, 모든 노드가 함께 쓰는 것, 백업·가져오기 전용 순서.</summary>
     public static IReadOnlyList<StorageType> All { get; } =
     [
         new("dir", "StorageType_Dir", FileContents, "images",
-            [F("path", "Table_Path", true, true, "StorageHint_Path")]) { HasShared = true, HasPreallocation = true },
+            [F("path", "Table_Path", true, true, "StorageHint_Path"), VolumeChain(true, "St_VolumeChainFileHint")])
+            { HasShared = true, HasPreallocation = true },
         new("lvm", "StorageType_Lvm", BlockContents, "images,rootdir",
         [
             F("vgname", "DcStorage_VolumeGroup", true, true),
             F("base", "StorageField_Base", createOnly: true, hint: "StorageHint_Base", advanced: true),
-            Bool("saferemove", "StorageField_SafeRemove", advanced: true)
+            Bool("saferemove", "StorageField_SafeRemove", advanced: true), VolumeChain(false, "St_VolumeChainLvmHint")
         ]) { HasShared = true },
         new("lvmthin", "StorageType_LvmThin", BlockContents, "images,rootdir",
             [F("vgname", "DcStorage_VolumeGroup", true, true), F("thinpool", "DcStorage_ThinPool", true, true)]),
         new("btrfs", "StorageType_Btrfs", FileContents, "images,rootdir",
             [F("path", "Table_Path", true, true, "StorageHint_Path")]) { HasPreallocation = true },
+        new("zfspool", "StorageType_ZfsPool", BlockContents, "images,rootdir",
+        [
+            F("pool", "DcStorage_Pool", true, true), Bool("sparse", "StorageField_Sparse"),
+            F("blocksize", "StorageField_BlockSize", hint: "StorageHint_BlockSize")
+        ]),
         new("nfs", "StorageType_Nfs", FileContents, "images",
         [
             F("server", "DcStorage_Server", true, true), F("export", "DcStorage_Export", true, true),
-            Choice("options", "StorageField_NfsVersion",
-                [("", "StorageField_Default"), ("vers=3", "3"), ("vers=4", "4"), ("vers=4.1", "4.1"),
-                    ("vers=4.2", "4.2")])
+            Choice(NfsOptions.VersionKey, "StorageField_NfsVersion",
+                [("", "StorageField_Default"), ("3", "3"), ("4", "4"), ("4.1", "4.1"), ("4.2", "4.2")]),
+            F(NfsOptions.OthersKey, "St_NfsOptions", hint: "St_NfsOptionsHint", advanced: true), VolumeChain(true, "St_VolumeChainFileHint")
         ]) { HasPreallocation = true },
         new("cifs", "StorageType_Cifs", FileContents, "images",
         [
@@ -93,25 +118,26 @@ internal sealed record StorageType(
             F("domain", "DcStorage_Domain"), F("subdir", "DcStorage_Subdir", createOnly: true),
             Choice("smbversion", "StorageField_SmbVersion",
                 [("", "StorageField_Default"), ("2.0", "2.0"), ("2.1", "2.1"), ("3", "3"), ("3.0", "3.0"),
-                    ("3.11", "3.11")])
+                    ("3.11", "3.11")]),
+            VolumeChain(true, "St_VolumeChainFileHint")
         ]) { HasPreallocation = true },
         new("iscsi", "StorageType_Iscsi", ["images", "none"], "images",
             [F("portal", "StorageField_Portal", true, true), F("target", "StorageField_Target", true, true)]),
         new("cephfs", "StorageType_CephFs", ["vztmpl", "iso", "backup", "snippets", "import"], "backup",
         [
-            F("monhost", "StorageField_Monhost", createOnly: true, hint: "StorageHint_Monhost"),
+            F("monhost", "StorageField_Monhost", hint: "StorageHint_Monhost"),
             F("username", "DcUsers_UserName", hint: "StorageHint_CephUser"),
             F("fs-name", "StorageField_FsName", createOnly: true),
             new StorageField(new FormField { Key = "keyring", LabelKey = "StorageField_Secret",
-                Kind = FormFieldKind.Multiline, Hint = "StorageHint_External" }, true)
+                Kind = FormFieldKind.Multiline, Hint = "StorageHint_External" })
         ]),
         new("rbd", "StorageType_Rbd", BlockContents, "images",
         [
-            F("pool", "DcStorage_Pool", true, true),
-            F("monhost", "StorageField_Monhost", createOnly: true, hint: "StorageHint_Monhost"),
+            F("pool", "St_CephPool", true, true),
+            F("monhost", "StorageField_Monhost", hint: "StorageHint_Monhost"),
             F("username", "DcUsers_UserName", hint: "StorageHint_CephUser"),
             new StorageField(new FormField { Key = "keyring", LabelKey = "StorageField_Keyring",
-                Kind = FormFieldKind.Multiline, Hint = "StorageHint_External" }, true),
+                Kind = FormFieldKind.Multiline, Hint = "StorageHint_External" }),
             Bool("krbd", "StorageField_Krbd"),
             F("namespace", "DcStorage_Namespace", createOnly: true, advanced: true),
             F("data-pool", "StorageField_DataPool", createOnly: true, advanced: true)
@@ -119,7 +145,7 @@ internal sealed record StorageType(
         new("zfs", "StorageType_ZfsIscsi", ["images"], "images",
         [
             F("portal", "StorageField_Portal", true, true), F("pool", "DcStorage_Pool", true, true),
-            F("blocksize", "StorageField_BlockSize", hint: "StorageHint_BlockSize"),
+            F("blocksize", "StorageField_BlockSize", createOnly: true, hint: "StorageHint_BlockSize"),
             F("target", "StorageField_Target", true, true),
             Choice("iscsiprovider", "StorageField_IscsiProvider",
                 [("LIO", "LIO"), ("comstar", "Comstar"), ("istgt", "istgt"), ("iet", "IET")], false, true),
@@ -128,15 +154,10 @@ internal sealed record StorageType(
             F("comstar_hg", "StorageField_ComstarHg", advanced: true),
             F("comstar_tg", "StorageField_ComstarTg", advanced: true)
         ]),
-        new("zfspool", "StorageType_ZfsPool", BlockContents, "images,rootdir",
-        [
-            F("pool", "DcStorage_Pool", true, true), Bool("sparse", "StorageField_Sparse"),
-            F("blocksize", "StorageField_BlockSize", hint: "StorageHint_BlockSize")
-        ]),
         new("pbs", "StorageType_Pbs", ["backup"], "backup",
         [
-            F("server", "DcStorage_Server", true), F("port", "StorageField_Port", hint: "StorageHint_PbsPort",
-                advanced: true),
+            F("server", "DcStorage_Server", true, true),
+            Port("StorageHint_PbsPort"),
             F("username", "DcUsers_UserName", true, hint: "StorageHint_PbsUser"),
             Secret("password", "DcStorage_Password", true),
             F("datastore", "DcStorage_Datastore", true, true), F("namespace", "DcStorage_Namespace"),
@@ -144,9 +165,9 @@ internal sealed record StorageType(
         ]) { FixedContent = "backup" },
         new("esxi", "StorageType_Esxi", ["import"], "import",
         [
-            F("server", "DcStorage_Server", true, true), F("username", "DcUsers_UserName", true, true),
+            F("server", "DcStorage_Server", true, true), F("username", "DcUsers_UserName", true),
             Secret("password", "DcStorage_Password", true),
-            Bool("skip-cert-verification", "StorageField_SkipCert")
+            Bool("skip-cert-verification", "StorageField_SkipCert"), Port("St_EsxiPortHint")
         ]) { FixedContent = "import" }
     ];
 }

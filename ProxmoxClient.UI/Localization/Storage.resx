@@ -1,0 +1,656 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="St_FindingGuest" xml:space="preserve">
+    <value>이 디스크를 쓰는 게스트를 찾는 중…</value>
+  </data>
+  <data name="St_DiskInUseTitle" xml:space="preserve">
+    <value>지울 수 없습니다</value>
+  </data>
+  <data name="St_DiskInUse" xml:space="preserve">
+    <value>{0} · {1} 의 디스크입니다({2}).
+
+지우면 게스트를 쓸 수 없게 됩니다. 게스트의 [{3}]에서 떼고 지우세요.</value>
+  </data>
+  <data name="St_DiskInSnapshot" xml:space="preserve">
+    <value>{0} · {1} 의 스냅숏 {2} 에 든 디스크입니다.
+
+지우면 그 스냅숏으로 되돌릴 수 없습니다. 스냅숏을 삭제하면 함께 지워집니다.</value>
+  </data>
+  <data name="St_GuestNodeOffline" xml:space="preserve">
+    <value>{0} 노드가 꺼져 있어 그 노드의 게스트를 확인하지 못했습니다.</value>
+  </data>
+  <data name="St_DiskDeleteTitle" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="St_DiskUnused" xml:space="preserve">
+    <value>쓰는 게스트를 찾지 못했습니다</value>
+  </data>
+  <data name="St_DiskUseUnknown" xml:space="preserve">
+    <value>쓰는 게스트가 있는지 확인하지 못했습니다</value>
+  </data>
+  <data name="St_DiskMaybeUsed" xml:space="preserve">
+    <value>쓰는 게스트가 있다면 그 게스트를 쓸 수 없게 됩니다.</value>
+  </data>
+  <data name="St_OwnerUnused" xml:space="preserve">
+    <value>{0} · {1} 의 설정과 스냅숏에 이 디스크가 없습니다.</value>
+  </data>
+  <data name="St_OwnerElsewhere" xml:space="preserve">
+    <value>{0} · {1} 은(는) {2} 노드에 있어 이 노드의 디스크를 쓰지 않습니다.</value>
+  </data>
+  <data name="St_OwnerGone" xml:space="preserve">
+    <value>{0} 번 게스트가 보이지 않습니다. 지워졌거나, 볼 권한이 없는 게스트일 수 있습니다.</value>
+  </data>
+  <data name="St_CannotUndo" xml:space="preserve">
+    <value>지우면 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="St_TypeToConfirm" xml:space="preserve">
+    <value>확인을 위해 {0} 입력</value>
+  </data>
+  <data name="St_DiskDeleted" xml:space="preserve">
+    <value>디스크 이미지를 지웠습니다.</value>
+  </data>
+  <data name="St_DeleteIso" xml:space="preserve">
+    <value>ISO 이미지 {0}을(를) 삭제할까요? 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="St_DeleteTemplate" xml:space="preserve">
+    <value>CT 템플릿 {0}을(를) 삭제할까요? 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="St_NoOwner" xml:space="preserve">
+    <value>게스트 번호가 없는 디스크입니다. 읽은 게스트 설정에는 이 디스크가 없습니다.</value>
+  </data>
+  <data name="St_NfsOptions" xml:space="preserve">
+    <value>그 밖의 마운트 옵션</value>
+  </data>
+  <data name="St_NfsOptionsHint" xml:space="preserve">
+    <value>쉼표로 나눠 적습니다. 예: soft,nconnect=4</value>
+  </data>
+  <data name="St_CheckingCeph" xml:space="preserve">
+    <value>Ceph 이 안전한지 확인하는 중…</value>
+  </data>
+  <data name="St_CephUnsafeStop" xml:space="preserve">
+    <value>지금 중지하면 안전하지 않습니다</value>
+  </data>
+  <data name="St_CephUnsafeDelete" xml:space="preserve">
+    <value>지금 삭제하면 안전하지 않습니다</value>
+  </data>
+  <data name="St_CephUnchecked" xml:space="preserve">
+    <value>안전한지 확인하지 못했습니다</value>
+  </data>
+  <data name="St_CephRisk" xml:space="preserve">
+    <value>{0} — 데이터를 읽고 쓰지 못하거나 잃을 수 있습니다.</value>
+  </data>
+  <data name="St_StopAnyway" xml:space="preserve">
+    <value>그래도 중지</value>
+  </data>
+  <data name="St_DeleteAnyway" xml:space="preserve">
+    <value>그래도 삭제</value>
+  </data>
+  <data name="St_CephInstallTitle" xml:space="preserve">
+    <value>Ceph 설치 - {0}</value>
+  </data>
+  <data name="St_CephInstallRoot" xml:space="preserve">
+    <value>Ceph 설치는 root@pam 으로 로그인해야 할 수 있습니다.</value>
+  </data>
+  <data name="St_CephInstallAbout" xml:space="preserve">
+    <value>터미널에서 Ceph 패키지를 설치합니다</value>
+  </data>
+  <data name="St_CephInstallKeepOpen" xml:space="preserve">
+    <value>끝날 때까지 터미널을 닫지 마세요.</value>
+  </data>
+  <data name="St_CephInstallAsksVersion" xml:space="preserve">
+    <value>버전은 서버가 정합니다. 터미널에서 물으면 y 를 누르고, 끝날 때까지 닫지 마세요.</value>
+  </data>
+  <data name="St_CephReleaseTest" xml:space="preserve">
+    <value>시험 버전</value>
+  </data>
+  <data name="St_CephRepo" xml:space="preserve">
+    <value>패키지 저장소</value>
+  </data>
+  <data name="St_CephRepoEnterprise" xml:space="preserve">
+    <value>유료 (enterprise)</value>
+  </data>
+  <data name="St_CephRepoFree" xml:space="preserve">
+    <value>무료 (no-subscription)</value>
+  </data>
+  <data name="St_CephRepoTest" xml:space="preserve">
+    <value>시험용 (test)</value>
+  </data>
+  <data name="St_CephRepoManual" xml:space="preserve">
+    <value>노드에 설정해 둔 저장소 (manual)</value>
+  </data>
+  <data name="St_CephRepoNoSubscription" xml:space="preserve">
+    <value>이 노드에 유효한 구독이 없어 내려받을 수 없습니다</value>
+  </data>
+  <data name="St_CephRepoUnchecked" xml:space="preserve">
+    <value>이 노드에 유효한 구독이 있어야 합니다(구독 상태를 읽지 못했습니다)</value>
+  </data>
+  <data name="St_CephRepoFreeNote" xml:space="preserve">
+    <value>구독 없이 쓸 수 있습니다. 운영 환경에는 권하지 않습니다</value>
+  </data>
+  <data name="St_CephRepoTestNote" xml:space="preserve">
+    <value>시험할 때만 쓰세요. 운영 환경에는 맞지 않습니다</value>
+  </data>
+  <data name="St_CephRepoManualNote" xml:space="preserve">
+    <value>노드에 Ceph 패키지 저장소가 이미 설정돼 있어야 합니다</value>
+  </data>
+  <data name="St_CephMuted" xml:space="preserve">
+    <value>음소거 {0}개</value>
+  </data>
+  <data name="St_CephMute" xml:space="preserve">
+    <value>음소거</value>
+  </data>
+  <data name="St_CephUnmute" xml:space="preserve">
+    <value>음소거 풀기</value>
+  </data>
+  <data name="St_CephUnmuteConfirm" xml:space="preserve">
+    <value>'{0}' 경고를 다시 보일까요?</value>
+  </data>
+  <data name="St_CephMuteTitle" xml:space="preserve">
+    <value>경고 음소거 - {0}</value>
+  </data>
+  <data name="St_CephMuteAbout" xml:space="preserve">
+    <value>음소거한 경고는 Ceph 전체 상태에 넣지 않습니다.</value>
+  </data>
+  <data name="St_CephMuteFor" xml:space="preserve">
+    <value>기간</value>
+  </data>
+  <data name="St_CephMuteForever" xml:space="preserve">
+    <value>풀 때까지</value>
+  </data>
+  <data name="St_CephMute1h" xml:space="preserve">
+    <value>1시간</value>
+  </data>
+  <data name="St_CephMute1d" xml:space="preserve">
+    <value>1일</value>
+  </data>
+  <data name="St_CephMute1w" xml:space="preserve">
+    <value>1주</value>
+  </data>
+  <data name="St_CephMute4w" xml:space="preserve">
+    <value>4주</value>
+  </data>
+  <data name="St_CephMuteSticky" xml:space="preserve">
+    <value>더 나빠지거나 다시 생겨도 계속 끄기</value>
+  </data>
+  <data name="St_CephServices" xml:space="preserve">
+    <value>서비스</value>
+  </data>
+  <data name="St_CephQuorum" xml:space="preserve">
+    <value>{1}개 중 {0}개 쿼럼 참여</value>
+  </data>
+  <data name="St_CephDaemons" xml:space="preserve">
+    <value>활성 {0} · 대기 {1}</value>
+  </data>
+  <data name="St_CephOsds" xml:space="preserve">
+    <value>{1}개 중 {0}개 작동</value>
+  </data>
+  <data name="St_CephOsdsOut" xml:space="preserve">
+    <value>{0}개 빠짐(out)</value>
+  </data>
+  <data name="St_CephData" xml:space="preserve">
+    <value>데이터</value>
+  </data>
+  <data name="St_CephPgs" xml:space="preserve">
+    <value>PG {0}개</value>
+  </data>
+  <data name="St_CephPg_Clean" xml:space="preserve">
+    <value>정상</value>
+  </data>
+  <data name="St_CephPg_Busy" xml:space="preserve">
+    <value>작업 중</value>
+  </data>
+  <data name="St_CephPg_Warning" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="St_CephPg_Critical" xml:space="preserve">
+    <value>위험</value>
+  </data>
+  <data name="St_CephPg_Unknown" xml:space="preserve">
+    <value>알 수 없음</value>
+  </data>
+  <data name="St_CephSpeed" xml:space="preserve">
+    <value>입출력</value>
+  </data>
+  <data name="St_CephRead" xml:space="preserve">
+    <value>읽기</value>
+  </data>
+  <data name="St_CephWrite" xml:space="preserve">
+    <value>쓰기</value>
+  </data>
+  <data name="St_CephRate" xml:space="preserve">
+    <value>{0}/s · {1} IOPS</value>
+  </data>
+  <data name="St_PerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="St_CephRecovery" xml:space="preserve">
+    <value>복구</value>
+  </data>
+  <data name="St_CephUnfound" xml:space="preserve">
+    <value>찾지 못한 객체 {0:N0}개</value>
+  </data>
+  <data name="St_CephDegraded" xml:space="preserve">
+    <value>복제본이 모자란 객체 {0:N0}개</value>
+  </data>
+  <data name="St_CephMisplaced" xml:space="preserve">
+    <value>자리를 옮길 객체 {0:N0}개</value>
+  </data>
+  <data name="St_CapacityHistory" xml:space="preserve">
+    <value>용량 변화</value>
+  </data>
+  <data name="St_Average" xml:space="preserve">
+    <value>평균</value>
+  </data>
+  <data name="St_Maximum" xml:space="preserve">
+    <value>최대</value>
+  </data>
+  <data name="St_Used" xml:space="preserve">
+    <value>쓴 용량</value>
+  </data>
+  <data name="St_StorageOn" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="St_StorageOff" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="St_StorageConnected" xml:space="preserve">
+    <value>연결됨</value>
+  </data>
+  <data name="St_StorageOffline" xml:space="preserve">
+    <value>연결 안 됨</value>
+  </data>
+  <data name="St_ContentVmDisk" xml:space="preserve">
+    <value>VM 디스크</value>
+  </data>
+  <data name="St_ContentVmState" xml:space="preserve">
+    <value>VM 저장 상태</value>
+  </data>
+  <data name="St_ContentCtVolume" xml:space="preserve">
+    <value>CT 볼륨</value>
+  </data>
+  <data name="St_ContentNone" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="St_Kind" xml:space="preserve">
+    <value>종류</value>
+  </data>
+  <data name="St_NoGuest" xml:space="preserve">
+    <value>게스트 없음</value>
+  </data>
+  <data name="St_OciDigest" xml:space="preserve">
+    <value>'@sha256:…' 로 정한 이미지는 받을 수 없습니다. 태그로 적으세요.</value>
+  </data>
+  <data name="St_OsdLatency" xml:space="preserve">
+    <value>지연(적용/커밋)</value>
+  </data>
+  <data name="St_OsdWeight" xml:space="preserve">
+    <value>가중치</value>
+  </data>
+  <data name="St_OsdReweight" xml:space="preserve">
+    <value>재가중치 {0}</value>
+  </data>
+  <data name="St_DeepScrub" xml:space="preserve">
+    <value>딥 스크럽</value>
+  </data>
+  <data name="St_DeepScrubConfirm" xml:space="preserve">
+    <value>{0}의 데이터를 모두 읽어 복제본과 견줍니다. 오래 걸리고 그동안 느려질 수 있습니다. 시작할까요?</value>
+  </data>
+  <data name="St_OsdDeleteBlocked" xml:space="preserve">
+    <value>먼저 빼기(out)하고 중지하세요.</value>
+  </data>
+  <data name="St_OsdGeneral" xml:space="preserve">
+    <value>일반</value>
+  </data>
+  <data name="St_OsdStore" xml:space="preserve">
+    <value>저장 방식</value>
+  </data>
+  <data name="St_OsdMemory" xml:space="preserve">
+    <value>메모리</value>
+  </data>
+  <data name="St_OsdNetwork" xml:space="preserve">
+    <value>네트워크</value>
+  </data>
+  <data name="St_OsdFront" xml:space="preserve">
+    <value>클라이언트·모니터</value>
+  </data>
+  <data name="St_OsdBack" xml:space="preserve">
+    <value>OSD 사이</value>
+  </data>
+  <data name="St_OsdHeartbeatFront" xml:space="preserve">
+    <value>하트비트(클라이언트 쪽)</value>
+  </data>
+  <data name="St_OsdHeartbeatBack" xml:space="preserve">
+    <value>하트비트(OSD 쪽)</value>
+  </data>
+  <data name="St_OsdBlock" xml:space="preserve">
+    <value>데이터 장치</value>
+  </data>
+  <data name="St_OsdDb" xml:space="preserve">
+    <value>DB 장치</value>
+  </data>
+  <data name="St_OsdWal" xml:space="preserve">
+    <value>WAL 장치</value>
+  </data>
+  <data name="St_LvName" xml:space="preserve">
+    <value>LVM 볼륨</value>
+  </data>
+  <data name="St_RestartUnread" xml:space="preserve">
+    <value>Ceph 상태를 확인하지 못했습니다. 막는 경고가 있으면 서버가 재시작을 거절합니다.</value>
+  </data>
+  <data name="St_RestartBlocked" xml:space="preserve">
+    <value>지금은 재시작할 수 없습니다. 이 문제부터 해결하세요.</value>
+  </data>
+  <data name="St_RestartWarned" xml:space="preserve">
+    <value>이 경고가 있어 서버가 재시작을 거절합니다.</value>
+  </data>
+  <data name="St_RestartForce" xml:space="preserve">
+    <value>경고가 있어도 재시작</value>
+  </data>
+  <data name="St_RestartNeedsForce" xml:space="preserve">
+    <value>그래도 재시작하려면 '경고가 있어도 재시작'을 켜세요.</value>
+  </data>
+  <data name="St_RestartOutdatedHint" xml:space="preserve">
+    <value>업그레이드한 뒤 아직 재시작하지 않은 OSD 입니다.</value>
+  </data>
+  <data name="St_RestartCount" xml:space="preserve">
+    <value>OSD {0}개 · 약 {1}분</value>
+  </data>
+  <data name="St_RestartOutdated" xml:space="preserve">
+    <value>옛 버전 OSD {0}개(전체 {1}개) · 약 {2}분</value>
+  </data>
+  <data name="St_RestartAtMost" xml:space="preserve">
+    <value>OSD 최대 {0}개 · 최대 약 {1}분</value>
+  </data>
+  <data name="St_RestartNone" xml:space="preserve">
+    <value>옛 버전으로 도는 OSD 가 없습니다(전체 {0}개).</value>
+  </data>
+  <data name="St_RestartCountHint" xml:space="preserve">
+    <value>하나를 재시작하고 다시 안전해지면 다음으로 갑니다. 복구가 느리면 더 걸립니다.</value>
+  </data>
+  <data name="St_RestartAtMostHint" xml:space="preserve">
+    <value>OSD 버전을 읽지 못했습니다. 정확한 수는 작업 로그에 나옵니다.</value>
+  </data>
+  <data name="St_RestartNoneHint" xml:space="preserve">
+    <value>모두 재시작하려면 위 칸을 끄세요.</value>
+  </data>
+  <data name="St_RestartNooutHint" xml:space="preserve">
+    <value>재시작하는 OSD 의 데이터를 다른 곳으로 옮기지 않습니다.</value>
+  </data>
+  <data name="St_RestartTimeoutHint" xml:space="preserve">
+    <value>30~1800. 비우면 600</value>
+  </data>
+  <data name="St_CephFlag_pause" xml:space="preserve">
+    <value>클라이언트의 읽기·쓰기를 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_noup" xml:space="preserve">
+    <value>내려간 OSD 가 다시 올라오지 못하게 합니다.</value>
+  </data>
+  <data name="St_CephFlag_nodown" xml:space="preserve">
+    <value>OSD 가 응답하지 않아도 내려간 것으로 보지 않습니다.</value>
+  </data>
+  <data name="St_CephFlag_noout" xml:space="preserve">
+    <value>OSD 가 내려가도 데이터를 옮기지 않습니다. 서버를 점검할 때 켭니다.</value>
+  </data>
+  <data name="St_CephFlag_noin" xml:space="preserve">
+    <value>빠졌던 OSD 가 켜져도 저절로 다시 넣지 않습니다.</value>
+  </data>
+  <data name="St_CephFlag_nobackfill" xml:space="preserve">
+    <value>데이터를 새 자리로 채우는 일을 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_norebalance" xml:space="preserve">
+    <value>데이터를 고르게 옮기는 일을 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_norecover" xml:space="preserve">
+    <value>모자란 복제본을 되살리는 일을 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_noscrub" xml:space="preserve">
+    <value>데이터 점검(스크럽)을 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_nodeep-scrub" xml:space="preserve">
+    <value>데이터를 모두 읽는 점검(딥 스크럽)을 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_notieragent" xml:space="preserve">
+    <value>캐시 계층의 데이터 정리를 멈춥니다.</value>
+  </data>
+  <data name="St_CephFlag_noautoscale" xml:space="preserve">
+    <value>풀의 PG 수를 저절로 바꾸지 않습니다.</value>
+  </data>
+  <data name="St_PoolCopies" xml:space="preserve">
+    <value>복제 수/최소</value>
+  </data>
+  <data name="St_Autoscale_on" xml:space="preserve">
+    <value>켬</value>
+  </data>
+  <data name="St_Autoscale_warn" xml:space="preserve">
+    <value>알리기만</value>
+  </data>
+  <data name="St_Autoscale_off" xml:space="preserve">
+    <value>끔</value>
+  </data>
+  <data name="St_PoolBadName" xml:space="preserve">
+    <value>콜론(:)·빗금(/)·공백은 쓸 수 없습니다.</value>
+  </data>
+  <data name="St_PoolErasure" xml:space="preserve">
+    <value>이레이저 코딩 풀</value>
+  </data>
+  <data name="St_PoolErasureHint" xml:space="preserve">
+    <value>조각 수({0})와 CRUSH 규칙({1})은 바꿀 수 없습니다.</value>
+  </data>
+  <data name="St_PoolSizeHint" xml:space="preserve">
+    <value>데이터를 서로 다른 곳에 몇 벌 둘지. 보통 3</value>
+  </data>
+  <data name="St_PoolMinSizeHint" xml:space="preserve">
+    <value>살아 있는 복제본이 이보다 적으면 읽기·쓰기를 멈춥니다. 보통 2</value>
+  </data>
+  <data name="St_PoolRisky" xml:space="preserve">
+    <value>디스크가 고장 나면 데이터를 잃을 수 있습니다.</value>
+  </data>
+  <data name="St_PoolRiskyHint" xml:space="preserve">
+    <value>최소 복제 수를 2 이상, 복제 수의 절반 이상으로 두세요.</value>
+  </data>
+  <data name="St_PoolAutoscaleHint" xml:space="preserve">
+    <value>쓰는 양에 맞춰 PG 수를 저절로 바꿉니다.</value>
+  </data>
+  <data name="St_PoolRuleHint" xml:space="preserve">
+    <value>어느 OSD 에 둘지 정합니다. SSD 만 쓰는 규칙 등을 고를 수 있습니다.</value>
+  </data>
+  <data name="St_PoolPgHint" xml:space="preserve">
+    <value>데이터를 나누는 묶음의 수. 자동 조정이 켜져 있으면 저절로 바뀝니다.</value>
+  </data>
+  <data name="St_PoolMinPgs" xml:space="preserve">
+    <value>최소 PG 수</value>
+  </data>
+  <data name="St_PoolMinPgsHint" xml:space="preserve">
+    <value>자동 조정이 이보다 줄이지 않습니다. 비우면 정하지 않음</value>
+  </data>
+  <data name="St_PoolRatioHint" xml:space="preserve">
+    <value>다른 풀과 견줘 얼마나 쓸지. 자동 조정에만 씁니다. 비우면 정하지 않음</value>
+  </data>
+  <data name="St_PoolTargetSize" xml:space="preserve">
+    <value>목표 크기(GiB)</value>
+  </data>
+  <data name="St_PoolTargetSizeHint" xml:space="preserve">
+    <value>얼마나 쓸 것으로 보는지. 목표 비율이 있으면 그쪽을 따릅니다.</value>
+  </data>
+  <data name="St_PoolRuleDefault" xml:space="preserve">
+    <value>서버 기본값</value>
+  </data>
+  <data name="St_PoolMinPartsHint" xml:space="preserve">
+    <value>살아 있는 조각이 이보다 적으면 읽기·쓰기를 멈춥니다.</value>
+  </data>
+  <data name="St_VolumeChain" xml:space="preserve">
+    <value>스냅숏을 볼륨 체인으로</value>
+  </data>
+  <data name="St_VolumeChainFileHint" xml:space="preserve">
+    <value>qcow2 디스크의 스냅숏을 파일로 나눠 둡니다. 큰 디스크도 VM 을 오래 멈추지 않고 찍습니다. 만들 때만 정할 수 있습니다.</value>
+  </data>
+  <data name="St_VolumeChainLvmHint" xml:space="preserve">
+    <value>VM 디스크를 qcow2 로 만들어 스냅숏을 쓸 수 있습니다. 스냅숏마다 디스크 크기만큼 자리를 씁니다.</value>
+  </data>
+  <data name="St_VolumeChainEditHint" xml:space="preserve">
+    <value>새로 만드는 디스크에만 적용됩니다. qcow2 디스크가 남아 있으면 끌 수 없습니다.</value>
+  </data>
+  <data name="St_OwnCeph" xml:space="preserve">
+    <value>이 클러스터의 Ceph</value>
+  </data>
+  <data name="St_MonhostEditHint" xml:space="preserve">
+    <value>외부 Ceph 모니터 주소(공백으로 구분)</value>
+  </data>
+  <data name="St_EsxiPortHint" xml:space="preserve">
+    <value>비우면 443</value>
+  </data>
+  <data name="St_CephPool" xml:space="preserve">
+    <value>Ceph 풀</value>
+  </data>
+  <data name="St_FileNameHint" xml:space="preserve">
+    <value>영문·숫자와 . _ - 만 남고 나머지 글자는 _ 로 바뀝니다.</value>
+  </data>
+  <data name="St_BadExtension" xml:space="preserve">
+    <value>이름 끝이 {0} 가운데 하나여야 합니다.</value>
+  </data>
+  <data name="St_ImgFormat" xml:space="preserve">
+    <value>.img 이미지는 실제 형식을 붙여 적으세요. 우분투 클라우드 이미지라면 .qcow2 입니다.</value>
+  </data>
+  <data name="St_ChecksumHint" xml:space="preserve">
+    <value>내려받는 곳에 적힌 값을 붙여 넣으면 서버가 받은 파일과 비교합니다. MD5·SHA-1·SHA-224·SHA-256·SHA-384·SHA-512 를 길이로 알아봅니다.</value>
+  </data>
+  <data name="St_BadChecksum" xml:space="preserve">
+    <value>체크섬이 아닙니다(지금 {0}자). 0~9·a~f 로 32·40·56·64·96·128자여야 합니다.</value>
+  </data>
+  <data name="St_NoCompression" xml:space="preserve">
+    <value>받은 그대로</value>
+  </data>
+  <data name="St_Decompress" xml:space="preserve">
+    <value>압축 풀기</value>
+  </data>
+  <data name="St_WillDecompress" xml:space="preserve">
+    <value>받은 뒤 압축을 풉니다</value>
+  </data>
+  <data name="St_UrlHint" xml:space="preserve">
+    <value>[조회]를 누르면 이름을 채우고 크기와 종류를 보입니다.</value>
+  </data>
+  <data name="St_QueryUrl" xml:space="preserve">
+    <value>조회</value>
+  </data>
+  <data name="St_UnknownSize" xml:space="preserve">
+    <value>크기를 알 수 없음</value>
+  </data>
+  <data name="St_UrlIsWebPage" xml:space="preserve">
+    <value>웹 페이지 주소로 보입니다. 파일을 직접 가리키는 주소를 넣으세요.</value>
+  </data>
+  <data name="St_VerifyCertificate" xml:space="preserve">
+    <value>서버 인증서 확인</value>
+  </data>
+  <data name="St_VerifyCertificateHint" xml:space="preserve">
+    <value>믿을 수 있는 서버가 사설 인증서를 쓸 때만 끄세요. 조회할 때도 확인하지 않습니다.</value>
+  </data>
+  <data name="St_CertificateHelp" xml:space="preserve">
+    <value>믿을 수 있는 서버라면 [고급]에서 '서버 인증서 확인'을 끄고 다시 조회하세요.</value>
+  </data>
+  <data name="St_UrlFailed" xml:space="preserve">
+    <value>주소를 확인하지 못했습니다: {0}</value>
+  </data>
+  <data name="St_ImportFiles" xml:space="preserve">
+    <value>가져올 게스트·디스크</value>
+  </data>
+  <data name="St_AllFiles" xml:space="preserve">
+    <value>모든 파일</value>
+  </data>
+  <data name="St_DeleteImport" xml:space="preserve">
+    <value>가져올 파일 {0}을(를) 삭제할까요? 되돌릴 수 없습니다.</value>
+  </data>
+  <data name="St_UploadSize" xml:space="preserve">
+    <value>크기 {0}</value>
+  </data>
+  <data name="St_UploadSizeAndFree" xml:space="preserve">
+    <value>크기 {0} · {1} 에 남은 공간 {2}</value>
+  </data>
+  <data name="St_UploadVia" xml:space="preserve">
+    <value>접속한 서버의 /var/tmp 에 먼저 받은 뒤 저장소로 옮깁니다.</value>
+  </data>
+  <data name="St_UploadStorageFull" xml:space="preserve">
+    <value>{0} 저장소에 남은 공간이 모자랍니다.</value>
+  </data>
+  <data name="St_UploadServerFull" xml:space="preserve">
+    <value>접속한 서버의 루트 디스크에 {0}만 남아 있어 파일을 다 받지 못할 수 있습니다.</value>
+  </data>
+  <data name="St_UploadOverwrite" xml:space="preserve">
+    <value>같은 이름의 파일이 있습니다. 올리면 덮어씁니다.</value>
+  </data>
+  <data name="St_UploadFinishing" xml:space="preserve">
+    <value>다 보냈습니다. 서버의 답을 기다리는 중입니다.</value>
+  </data>
+  <data name="St_TimeLeft" xml:space="preserve">
+    <value>약 {0} 남음</value>
+  </data>
+  <data name="St_ScanNode" xml:space="preserve">
+    <value>찾아볼 노드</value>
+  </data>
+  <data name="St_ScanHere" xml:space="preserve">
+    <value>접속한 노드 ({0})</value>
+  </data>
+  <data name="St_ScanNodeHint" xml:space="preserve">
+    <value>다른 노드를 고르면 그 노드에서만 쓰도록 아래 노드도 함께 고릅니다.</value>
+  </data>
+  <data name="St_Free" xml:space="preserve">
+    <value>남은 공간</value>
+  </data>
+  <data name="St_CephSetupTitle" xml:space="preserve">
+    <value>Ceph 첫 설정 - {0}</value>
+  </data>
+  <data name="St_CephSetupAbout" xml:space="preserve">
+    <value>클러스터에서 한 번만 합니다</value>
+  </data>
+  <data name="St_CephSetupAboutHint" xml:space="preserve">
+    <value>Ceph 설정(ceph.conf)을 만들고, 이어서 이 노드에 첫 모니터와 매니저를 만듭니다.</value>
+  </data>
+  <data name="St_CephSetupSizeHint" xml:space="preserve">
+    <value>풀을 만들 때의 기본값입니다. 풀마다 바꿀 수 있습니다.</value>
+  </data>
+  <data name="St_CephSetupNext" xml:space="preserve">
+    <value>다음 할 일
+1. 함께 쓸 다른 노드에도 Ceph 를 설치합니다.
+2. 노드가 셋 이상이면 모니터를 3개로 늘립니다.
+3. OSD 탭에서 디스크를 OSD 로 만듭니다.
+4. 풀 탭에서 풀을 만들면 저장소로 쓸 수 있습니다.</value>
+  </data>
+  <data name="St_CephSetupNoMonitor" xml:space="preserve">
+    <value>Ceph 설정은 만들었지만 첫 모니터를 만들지 못했습니다: {0}
+'모니터 만들기'로 다시 할 수 있습니다. 네트워크를 잘못 골랐으면 'Ceph 첫 설정'에서 다시 고르세요.</value>
+  </data>
+  <data name="St_CephSetupExists" xml:space="preserve">
+    <value>이 클러스터의 Ceph 는 이미 설정돼 있습니다. 이 노드에 모니터를 더하려면 '모니터 만들기'를 누르세요.</value>
+  </data>
+  <data name="St_CephNotSetUp" xml:space="preserve">
+    <value>Ceph 를 설치했지만 아직 설정하지 않았습니다. 노드의 Ceph 화면에서 'Ceph 첫 설정'을 누르세요.</value>
+  </data>
+  <data name="St_BadNetwork" xml:space="preserve">
+    <value>네트워크를 10.10.10.0/24 처럼 적으세요.</value>
+  </data>
+  <data name="St_CephSetupOffer" xml:space="preserve">
+    <value>Ceph 를 설치했습니다.
+네트워크를 고르면 설정과 첫 모니터까지 만듭니다.</value>
+  </data>
+  <data name="St_CephSetupDenied" xml:space="preserve">
+    <value>Ceph 를 설치했지만 아직 설정하지 않았습니다. 설정하려면 Sys.Modify 권한이 필요합니다.</value>
+  </data>
+  <data name="St_CephSetupRunning" xml:space="preserve">
+    <value>첫 모니터를 만드는 중…</value>
+  </data>
+  <data name="St_CephOutdated" xml:space="preserve">
+    <value>OSD {0}개가 옛 버전으로 돌고 있습니다. 재시작하면 바뀝니다.</value>
+  </data>
+  <data name="St_DiskReplica" xml:space="preserve">
+    <value>복제해 둔 사본입니다</value>
+  </data>
+  <data name="St_ReplicaHint" xml:space="preserve">
+    <value>{0} · {1} 은(는) {2} 노드에 있고, 이 디스크는 이 노드로 복제해 둔 사본입니다. 지우면 다음 복제에서 전체를 다시 보낼 때까지 장애에 대비한 사본이 없습니다.</value>
+  </data>
+  <data name="St_ListNeedsPrivilege" xml:space="preserve">
+    <value>볼 권한이 없어 목록에 나오지 않습니다. 필요한 권한: {0}</value>
+  </data>
+</root>

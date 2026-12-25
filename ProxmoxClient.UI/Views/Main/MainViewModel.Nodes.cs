@@ -1,65 +1,98 @@
-using System.Globalization;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
-using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>노드 탭: 선택 노드의 상태 값·깨우기·노드 관리 화면, 그리고 스토리지·작업 줄 더블클릭.</summary>
+/// <summary>노드 탭: 선택 노드의 상태 값과 할 일·노드 관리 화면, 그리고 스토리지 화면 열기.</summary>
 public sealed partial class MainViewModel
 {
-    private bool _waking;
+    [ObservableProperty] public partial PveNode? SelectedNode { get; set; }
 
-    public bool IsWaking
+    [ObservableProperty] public partial PveNodeStatus? NodeStatus { get; private set; }
+
+    [ObservableProperty] public partial PveStorage? SelectedStorage { get; set; }
+
+    public bool HasNoStorages => IsLoaded && Storages.Count == 0;
+
+    /// <summary>고른 노드에 할 일 — 셸·일괄 작업·전원, 꺼진 노드면 깨우기.</summary>
+    public IReadOnlyList<TableAction> SelectedNodeActions =>
+        SelectedNode is { } node ? NodeActions.For(Session, node, Nodes.Count == 1) : [];
+
+    /// <summary>노드 목록의 오른쪽 클릭 메뉴 — 관리 창과 만들기까지.</summary>
+    public IEnumerable<TableAction> NodeMenuActions
     {
-        get => _waking;
-        private set
+        get
         {
-            if (!SetProperty(ref _waking, value)) return;
-            OnPropertyChanged(nameof(CanWakeNode));
+            if (SelectedNode is not { } node) return [];
+
+            var manage = new TableAction
+            {
+                LabelKey = "MainWindow_NodeManage", IconKey = "IconSettings",
+                Run = async (_, _) =>
+                {
+                    await OpenSelectedNodeAsync();
+                    return null;
+                }
+            };
+            return [manage, .. NodeActions.Create(Session, node), .. SelectedNodeActions];
         }
     }
 
-    /// <summary>깨우기 버튼 — 연타로 요청이 여러 번 가지 않게 보내는 동안 잠근다(WPF 와 같다).</summary>
-    public bool CanWakeNode => ShowWakeButton && !IsWaking;
+    /// <summary>고른 노드의 게스트.</summary>
+    public ObservableCollection<PveResource> NodeGuests { get; } = [];
 
-    public string NodeKernelText => NodeStatus?.KernelVersion is { Length: > 0 } kernel ? kernel : "-";
+    public string NodeGuestCount => L.T("Nh_GuestCount", NodeGuests.Count, NodeGuests.Count(guest => guest.IsRunning));
 
-    public string NodeCoresText => NodeStatus is { } status
-        ? status.CpuCores.ToString(CultureInfo.CurrentCulture)
-        : "-";
+    private void ArrangeNodeGuests()
+    {
+        CollectionSync.Arrange(NodeGuests, Guests.Where(guest => guest.Node == SelectedNode?.Node).ToList());
+        OnPropertyChanged(nameof(NodeGuestCount));
+    }
 
-    public string NodeLoad1Text => NodeStatus is { } s ? s.LoadAverage1.ToString("F2", CultureInfo.CurrentCulture) : "-";
+    /// <summary>게스트 탭에서 그 게스트를 고른다.</summary>
+    [RelayCommand]
+    private void ShowGuest(PveResource guest)
+    {
+        if (!VisibleGuests.Contains(guest)) ClearGuestSearch(); // 찾는 말에 걸려 숨어 있다
+        SelectedGuest = guest;
+        NavIndex = 0;
+    }
 
-    public string NodeLoad5Text => NodeStatus is { } s ? s.LoadAverage5.ToString("F2", CultureInfo.CurrentCulture) : "-";
+    /// <summary>게스트 탭에서 이 노드로 찾는다 — 정렬하거나 여러 대를 고르게.</summary>
+    [RelayCommand]
+    private void ShowNodeGuests()
+    {
+        GuestFilter = GuestFilter.All;
+        GuestQuery = SelectedNode is { } node ? $"node:{node.Node}" : string.Empty;
+        NavIndex = 0;
+    }
 
-    public string NodeLoad15Text => NodeStatus is { } s ? s.LoadAverage15.ToString("F2", CultureInfo.CurrentCulture) : "-";
+    partial void OnSelectedNodeChanged(PveNode? value)
+    {
+        AttachNode(value);
+        NodeStatus = null;
+        _nodeGraphSignature = null;
+        NodeUsage = null;
+        OnPropertyChanged(nameof(SelectedNodeActions));
+        _ = LoadNodeStatusAsync();
+        _ = LoadNodeGraphAsync();
+    }
 
-    public string NodeUptimeText => NodeStatus is { UptimeSeconds: > 0 } s ? TableFormats.FormatUptime(s.UptimeSeconds) : "-";
-
-    /// <summary>노드 메모리 막대 — 상태를 못 읽었으면 빈 막대에 "-".</summary>
-    public UsageBar NodeMemBar => NodeStatus is { } s
-        ? new UsageBar(s.MemUsedBytes, s.MemTotalBytes,
-            $"{ByteFormatter.Format(s.MemUsedBytes)} / {ByteFormatter.Format(s.MemTotalBytes)}")
-        : UsageBar.Empty;
-
-    public UsageBar NodeSwapBar => NodeStatus is { } s
-        ? new UsageBar(s.SwapUsedBytes, s.SwapTotalBytes,
-            $"{ByteFormatter.Format(s.SwapUsedBytes)} / {ByteFormatter.Format(s.SwapTotalBytes)}")
-        : UsageBar.Empty;
-
-    public UsageBar NodeRootBar => NodeStatus is { } s
-        ? new UsageBar(s.RootFsUsedBytes, s.RootFsTotalBytes,
-            $"{ByteFormatter.Format(s.RootFsUsedBytes)} / {ByteFormatter.Format(s.RootFsTotalBytes)}")
-        : UsageBar.Empty;
+    private void OnWatchedNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PveNode.IsOnline)) OnPropertyChanged(nameof(SelectedNodeActions));
+    }
 
     /// <summary>온라인 노드의 상태를 읽는다 — 다른 노드를 고르는 사이 이전 노드 값으로 덮지 않는다.</summary>
     private async Task LoadNodeStatusAsync()
     {
+        ArrangeNodeGuests(); // 노드를 고르거나 목록을 새로 읽을 때마다 불린다
         if (_disposed || SelectedNode is not { IsOnline: true } node) return;
 
         try
@@ -73,60 +106,21 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>꺼진 노드를 Wake-on-LAN 으로 깨운다 — 요청은 연결된(켜진) 노드가 받아 패킷을 보낸다.</summary>
-    [RelayCommand]
-    private async Task WakeNodeAsync()
-    {
-        if (SelectedNode is not { IsOnline: false } node || IsWaking) return;
-
-        IsWaking = true;
-        try
-        {
-            await Session.Api.Nodes.WakeOnLanAsync(node.Node).ConfigureAwait(true);
-            StatusMessage = L.T("NodeWake_Sent", node.Node);
-        }
-        catch (WriteCancelledException)
-        {
-            // 사용자가 변경 확인을 거절함
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = L.T("NodeWake_Failed", node.Node, ex.Message);
-        }
-        finally
-        {
-            IsWaking = false;
-        }
-    }
-
-    /// <summary>"노드 관리" — 선택한 노드의 관리 화면을 연다(등록 전이면 버튼이 잠긴다).</summary>
+    /// <summary>"노드 관리" · 노드 목록 더블클릭 — 노드 관리 화면을 연다(등록 전이면 버튼이 잠긴다).</summary>
     [RelayCommand]
     private Task OpenSelectedNodeAsync()
     {
-        return SelectedNode is { } node ? OpenNodeAsync(node) : Task.CompletedTask;
-    }
-
-    /// <summary>노드 목록 더블클릭 — 노드 관리 화면.</summary>
-    public Task OpenNodeAsync(PveNode node)
-    {
-        return FeatureRegistry.Node is { } create
+        return SelectedNode is { } node && FeatureRegistry.Node is { } create
             ? AppServices.Navigator.PushViewAsync(node.Node, create(Session, node))
             : Task.CompletedTask;
     }
 
-    /// <summary>저장소 줄 더블클릭 — 그 저장소의 콘텐츠 화면(백업·ISO·템플릿·디스크).</summary>
+    /// <summary>저장소 줄 더블클릭·[콘텐츠 열기] — 그 저장소의 콘텐츠 화면(백업·ISO·템플릿·디스크).</summary>
     [RelayCommand]
     private Task OpenStorageAsync(PveStorage storage)
     {
         return FeatureRegistry.Storage is { } create
             ? AppServices.Navigator.PushViewAsync($"{storage.Storage} ({storage.Node})", create(Session, storage))
             : Task.CompletedTask;
-    }
-
-    /// <summary>작업 줄 더블클릭 — 그 작업의 로그 화면.</summary>
-    [RelayCommand]
-    private Task OpenTaskAsync(PveTask task)
-    {
-        return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session, task));
     }
 }

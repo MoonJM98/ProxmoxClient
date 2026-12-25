@@ -116,7 +116,7 @@ public sealed partial class ProfileEditViewModel
 
     [ObservableProperty] public partial string ProxyPassword { get; set; } = string.Empty;
 
-    /// <summary>VPN 은 이 화면에서 아직 연결하지 않으므로 칸은 보이기만 하고 바꿀 수 없다(저장된 값은 그대로 보존).</summary>
+    /// <summary>로그인 전에 OpenVPN 터널을 연다 — 열 수 없는 기기에서는 칸을 끈다(<see cref="VpnSupported" />).</summary>
     [ObservableProperty] public partial bool UseVpn { get; set; }
 
     [ObservableProperty] public partial string VpnConfigPath { get; set; } = string.Empty;
@@ -124,8 +124,6 @@ public sealed partial class ProfileEditViewModel
     [ObservableProperty] public partial string VpnExePath { get; set; } = string.Empty;
 
     [ObservableProperty] public partial string DetectedVpnExe { get; set; } = string.Empty;
-
-    [ObservableProperty] public partial string StatusText { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanVerifyCertificate))]
@@ -157,7 +155,7 @@ public sealed partial class ProfileEditViewModel
         && _thumbprintPort == port;
 
     /// <summary>
-    ///     화면이 이 뷰모델을 받았을 때 한 번 부른다 — 원본 프로필에서 데스크톱 칸을 채운다.
+    ///     화면이 이 뷰모델을 받았을 때와 되돌릴 때 부른다 — 원본 프로필에서 데스크톱 칸을 채운다.
     ///     (생성자는 기존 모바일 코드 그대로 두려고 여기서 채운다.)
     /// </summary>
     public void LoadDesktopState()
@@ -175,8 +173,10 @@ public sealed partial class ProfileEditViewModel
         VpnConfigPath = source?.VpnConfigPath ?? string.Empty;
         VpnExePath = source?.VpnExePath ?? string.Empty;
         DetectedVpnExe = DetectVpnExe();
-        StatusText = string.Empty;
+        ShowStatus(string.Empty);
+        _loaded = Fields;
         _desktopReady = true;
+        RevertCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>자체 서명 허용 + 지문 없음 + 주소 입력됨일 때만 자동 확인(WPF TryAutoVerifyCertificate).</summary>
@@ -233,7 +233,7 @@ public sealed partial class ProfileEditViewModel
     /// </summary>
     private async Task VerifyCertificateAsync(bool automatic)
     {
-        var host = Host.Trim();
+        var host = CleanHost();
         if (host.Length == 0
             || !int.TryParse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port)
             || port is < 1 or > 65535)
@@ -244,7 +244,7 @@ public sealed partial class ProfileEditViewModel
         }
 
         IsVerifying = true;
-        StatusText = L.T("ProfileDialog_M09");
+        ShowStatus(L.T("ProfileDialog_M09"));
         try
         {
             // 현재 신뢰 중인 지문을 함께 넘겨, 바뀐 경우 이전 지문과 비교해 경고가 뜨게 한다
@@ -270,17 +270,15 @@ public sealed partial class ProfileEditViewModel
                 rejection => LoginTrust.ConfirmAsync(rejection, probe));
 
             ApplyVerifiedThumbprint(probe.CertificateThumbprint, host, port);
-            StatusText = probe.CertificateThumbprint is null
-                ? L.T("ProfileDialog_M10")
-                : L.T("ProfileDialog_M11");
+            ShowStatus(L.T(probe.CertificateThumbprint is null ? "ProfileDialog_M10" : "ProfileDialog_M11"), StatusLevel.Good);
         }
         catch (CertificateTrustException)
         {
-            StatusText = L.T("ProfileDialog_M12");
+            ShowStatus(L.T("ProfileDialog_M12"), StatusLevel.Warning);
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException or OperationCanceledException)
         {
-            StatusText = L.T("ProfileDialog_M13", ex.Message);
+            ShowStatus(L.T("ProfileDialog_M13", ex.Message), StatusLevel.Error);
         }
         finally
         {
@@ -345,6 +343,7 @@ public sealed partial class ProfileEditViewModel
     [RelayCommand]
     private async Task SaveSettings()
     {
+        CleanHost();
         var problem = ValidateDesktop();
         if (problem is not null)
         {
@@ -391,7 +390,10 @@ public sealed partial class ProfileEditViewModel
         return null;
     }
 
-    /// <summary>WPF ProfileEditorViewModel.ToProfile 와 같다 — 원본을 복제해 화면에 없는 값(인증서 지문 등)을 보존한다.</summary>
+    /// <summary>
+    ///     WPF ProfileEditorViewModel.ToProfile 와 같다 — 원본을 복제해 화면에 없는 값은 보존한다. 계정·로그인 방식(비밀번호·
+    ///     API 토큰)도 여기서는 고치지 않는다(로그인 화면에서 고른다).
+    /// </summary>
     private ConnectionProfile BuildDesktopProfile()
     {
         var custom = ProxyMode is not (ProxyMode.None or ProxyMode.System);
@@ -401,18 +403,12 @@ public sealed partial class ProfileEditViewModel
             : null;
 
         var profile = _original?.Clone() ?? new ConnectionProfile();
-        var host = Host.Trim();
         profile.Name = Name.Trim();
-        profile.Host = host;
+        profile.Host = Host;
         profile.Port = int.Parse(Port, NumberStyles.Integer, CultureInfo.InvariantCulture);
         profile.AcceptSelfSignedCertificate = AcceptSelfSigned;
         // 주소·포트가 바뀌면 다른 서버일 수 있으므로 신뢰한 지문을 버린다(다음 연결 때 다시 확인)
         profile.CertificateThumbprint = ThumbprintMatchesAddress ? CertificateThumbprint : null;
-        profile.AuthMode = AuthMode.Password; // 계정/토큰은 편집 대상 아님 — 로그인 화면에서만
-        profile.UserName = UserName.Trim();
-        profile.Password = null;
-        profile.ApiTokenId = null;
-        profile.ApiTokenSecret = null;
         profile.ProxyMode = ProxyMode;
         profile.ProxyHost = custom ? ProxyHost.Trim() : null;
         profile.ProxyPort = proxyPort;

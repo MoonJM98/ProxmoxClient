@@ -13,9 +13,9 @@ internal sealed class WpfAppParts : IAppParts
 
     public IGuestSecretStore GuestSecrets { get; } = new SecretStore();
 
-    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit)
+    public ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking)
     {
-        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, canEdit));
+        return new NativeView(() => FirewallTabs.ForVnet(api, vnet, lacking is null));
     }
 
     public IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node)
@@ -36,9 +36,14 @@ internal sealed class WpfAppParts : IAppParts
             : null;
     }
 
-    public ViewSpec StorageGraph(ProxmoxApiClient api, string node, string storage)
+    public IReadOnlyList<NavTabSpec> StorageSummary(ProxmoxApiClient api, string node, string storage)
     {
-        return new NativeView(() => new Storage.StorageGraphTab(api, node, storage));
+        return
+        [
+            new NavTabSpec("summary", "GuestTab_Summary", "IconList", () => Storage.StorageSummary.Create(api, node, storage)),
+            new NavTabSpec("graph", "StorageGraph_Tab", "IconSwitch",
+                () => new NativeView(() => new Storage.StorageGraphTab(api, node, storage)))
+        ];
     }
 
     public TableAction FileRestore(ProxmoxApiClient api, string node, string storage)
@@ -50,20 +55,6 @@ internal sealed class WpfAppParts : IAppParts
         object? owner)
     {
         return Storage.StorageNavigator.UploadAsync(api, node, storage, content, owner);
-    }
-
-    /// <summary>Ceph 설치 — 웹 UI 처럼 노드 셸에서 설치 마법사(pveceph install)를 띄운다.</summary>
-    public TableAction CephInstall(ProxmoxApiClient api, string node)
-    {
-        return new TableAction
-        {
-            LabelKey = "CephTab_Install", IconKey = "IconTerminal",
-            Run = (_, _) =>
-            {
-                Services.ConsoleWindows.ShowNodeShell(api, node, "ceph_install");
-                return Task.FromResult<string?>(Loc.T("CephTab_InstallOpened"));
-            }
-        };
     }
 
     /// <summary>웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다.</summary>

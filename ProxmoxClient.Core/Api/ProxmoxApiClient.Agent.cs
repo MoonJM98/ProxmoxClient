@@ -10,7 +10,6 @@ public sealed partial class ProxmoxApiClient
     /// </summary>
     [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/agent/get-host-name")]
     [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/agent/get-osinfo")]
-    [Versioning.PveApi("GET", "/nodes/{node}/qemu/{vmid}/agent/network-get-interfaces")]
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetAgentSummaryAsync(
         string node, int vmid, CancellationToken ct = default)
     {
@@ -29,19 +28,9 @@ public sealed partial class ProxmoxApiClient
         Add("os", Text(os, "pretty-name").Length > 0 ? Text(os, "pretty-name") : Text(os, "name"));
         Add("kernel", Text(os, "kernel-release"));
 
-        var interfaces = Result(await GetJsonAsync($"{basePath}/network-get-interfaces", ct).ConfigureAwait(false));
-        if (interfaces.ValueKind == JsonValueKind.Array)
-            foreach (var nic in interfaces.EnumerateArray())
-            {
-                var name = Text(nic, "name");
-                if (name is "lo" or "Loopback Pseudo-Interface 1") continue; // 루프백은 뺀다
-
-                var addresses = nic.TryGetProperty("ip-addresses", out var ips) && ips.ValueKind == JsonValueKind.Array
-                    ? ips.EnumerateArray().Select(ip => $"{Text(ip, "ip-address")}/{Text(ip, "prefix")}")
-                    : [];
-                Add(name, string.Join("  ", new[] { Text(nic, "hardware-address") }.Concat(addresses)
-                    .Where(v => v.Length > 0)));
-            }
+        foreach (var card in await Guests.AgentInterfacesAsync(node, vmid, ct).ConfigureAwait(false))
+            if (card.Name is not ("lo" or "Loopback Pseudo-Interface 1")) // 루프백은 뺀다
+                Add(card.Name, string.Join("  ", card.Addresses.Prepend(card.Mac).Where(v => v.Length > 0)));
 
         return rows;
     }

@@ -1,121 +1,140 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
-using ProxmoxClient.UI.Localization;
+using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>
-///     데스크톱 메인 화면 — 줄 더블클릭·오른쪽 클릭 선택·영역 크기 저장 같은 화면 동작만 맡고,
-///     규칙과 상태는 <see cref="MainViewModel" /> 에 있다.
-/// </summary>
+/// <summary>데스크톱 메인 화면 — 단축키와 아래 작업 목록의 높이만 맡고, 규칙과 상태는 <see cref="MainViewModel" /> 에 있다.</summary>
 public partial class MainView : ContentPage
 {
+    /// <summary>탭 줄과 게스트 탭의 상세(110)·손잡이(10)·목록(200)이 들어가는 높이 — 아래 작업 목록이 이만큼은 남긴다.</summary>
+    private const double MinContentHeight = 390;
+
+    /// <summary>이보다 좁으면 도구 모음의 새로고침·바로 찾기는 아이콘만 보인다.</summary>
+    private const double NarrowWidth = 960;
+
+    /// <summary>이보다 좁으면(세로로 편 폴더블) 설정도 — 연결 상태가 자동 새로고침에 가리지 않게.</summary>
+    private const double FoldableWidth = 760;
+
+    /// <summary>이보다 좁으면(반으로 나눈 창) 나머지 단추도.</summary>
+    private const double SplitWidth = 670;
+
+    private TopLevel? _top;
+    private MainViewModel? _vm;
+    private double _dockHeight = AppSettings.DefaultTaskPanelHeight;
+
     public MainView()
     {
         InitializeComponent();
-
-        Loaded += OnPageLoaded;
-        // WPF 는 PreviewMouseRightButtonDown 에서 그 행을 고른 뒤 메뉴를 연다 — 같은 순서로 맞춘다
-        GuestGrid.AddHandler(InputElement.PointerPressedEvent, OnGuestGridPointerPressed,
-            RoutingStrategies.Tunnel, handledEventsToo: true);
-        GuestGrid.DoubleTapped += OnGuestGridDoubleTapped;
-        NodeList.DoubleTapped += OnNodeListDoubleTapped;
-        StorageGrid.DoubleTapped += OnStorageDoubleTapped;
-        TaskGrid.DoubleTapped += OnTaskDoubleTapped;
-        // 콘솔 ▾ 메뉴를 열 때마다 VM 설정을 읽어 RDP·SPICE 항목을 정한다(WPF OnConsoleMenu 와 같다)
-        if (ConsoleSplit.Flyout is { } consoleFlyout)
-            consoleFlyout.Opened += (_, _) => _ = Vm?.RefreshConsoleKindsAsync();
+        DataContextChanged += OnDataContextChanged;
+        SizeChanged += (_, _) => FitSize();
+        TextScale.Watch(this, _ => FitSize());
     }
 
-    private MainViewModel? Vm => DataContext as MainViewModel;
-
-    /// <summary>화면이 붙을 때 저장된 영역 크기(상세 높이 · 노드 목록 너비)를 적용한다.</summary>
-    private async void OnPageLoaded(object? sender, RoutedEventArgs e)
+    private void FitSize()
     {
-        if (Vm is not { } vm) return;
-
-        var settings = await vm.LoadSettingsAsync();
-        GuestPanel.RowDefinitions[0].Height = new GridLength(settings.GuestDetailHeight);
-        NodePanel.ColumnDefinitions[0].Width = new GridLength(settings.NodeListWidth);
+        ApplyDockHeight();
+        Layout.Classes.Set("narrow", Bounds.Width < TextScale.Of(NarrowWidth));
+        SettingsButton.Classes.Set("short", Bounds.Width < TextScale.Of(FoldableWidth));
+        foreach (var button in new[] { SwitchButton, DatacenterButton })
+            button.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
     }
 
-    /// <summary>영역 크기 손잡이를 놓았다 — 다음 실행에도 같은 크기로 열리게 저장한다.</summary>
-    private async void OnPaneSplitterDragCompleted(object? sender, VectorEventArgs e)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (Vm is { } vm) await vm.SaveLayoutAsync(GuestPanel.RowDefinitions[0].ActualHeight, NodePanel.ColumnDefinitions[0].ActualWidth);
+        base.OnAttachedToVisualTree(e);
+        // 초점이 이 화면 밖(막 열렸을 때의 창)에 있어도 듣도록 창에 건다
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(KeyDownEvent, OnShortcut);
     }
 
-    private void OnGuestGridPointerPressed(object? sender, PointerPressedEventArgs e)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (Vm is not { } vm || !e.GetCurrentPoint(GuestGrid).Properties.IsRightButtonPressed) return;
-
-        if (RowItem(e.Source) is PveResource guest) vm.SelectedGuest = guest;
+        _top?.RemoveHandler(KeyDownEvent, OnShortcut);
+        _top = null;
+        base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>게스트 행 더블클릭 → 콘솔 열기(헤더·빈 영역 더블클릭은 무시 — WPF 와 같다).</summary>
-    private void OnGuestGridDoubleTapped(object? sender, TappedEventArgs e)
+    private async void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (Vm is not { } vm || RowItem(e.Source) is not PveResource guest) return;
+        if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        _vm = DataContext as MainViewModel;
+        if (_vm is not { } vm) return;
 
-        vm.SelectedGuest = guest;
-        vm.OpenConsoleCommand.Execute(null);
-        e.Handled = true;
+        vm.PropertyChanged += OnVmPropertyChanged;
+        _dockHeight = (await vm.LoadSettingsAsync()).TaskPanelHeight;
+        ApplyDockHeight();
     }
 
-    private void OnNodeListDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (Vm is not { } vm || ListItem(e.Source) is not PveNode node) return;
-
-        vm.SelectedNode = node;
-        _ = vm.OpenNodeAsync(node);
+        if (e.PropertyName == nameof(MainViewModel.ShowTaskDock)) ApplyDockHeight();
     }
 
-    private void OnStorageDoubleTapped(object? sender, TappedEventArgs e)
+    /// <summary>작은 창에서는 정한 높이보다 낮춘다 — 창을 키우면 돌아온다.</summary>
+    private void ApplyDockHeight()
     {
-        if (Vm is { } vm && RowItem(e.Source) is PveStorage storage) vm.OpenStorageCommand.Execute(storage);
+        var rows = Layout.RowDefinitions;
+        var open = _vm?.ShowTaskDock == true;
+        rows[3].Height = open ? new GridLength(_dockHeight) : GridLength.Auto;
+        rows[3].MinHeight = open ? AppSettings.MinTaskPanelHeight : 0;
+        rows[3].MaxHeight = open
+            ? Math.Max(rows[3].MinHeight, rows[1].ActualHeight + rows[3].ActualHeight - MinContentHeight)
+            : double.PositiveInfinity;
     }
 
-    private void OnTaskDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnTaskDockResized(object? sender, VectorEventArgs e)
     {
-        if (Vm is { } vm && RowItem(e.Source) is PveTask task) vm.OpenTaskCommand.Execute(task);
+        _dockHeight = Layout.RowDefinitions[3].ActualHeight;
+        _ = _vm?.UpdateSettingsAsync(s => s with { TaskPanelHeight = _dockHeight });
     }
 
-    /// <summary>"만들기" — 등록된 클러스터 기능(VM·CT 마법사 등)을 메뉴로 보인다. 없으면 버튼이 잠긴다.</summary>
-    private void OnCreateClick(object? sender, RoutedEventArgs e)
+    private void OnTaskOpened(PveTask task)
     {
-        if (Vm is not { } vm || sender is not Button button) return;
+        _vm?.OpenTaskCommand.Execute(task);
+    }
 
-        var menu = new MenuFlyout();
-        foreach (var feature in vm.CreateEntries)
+    /// <summary>F5 새로 고침 · Ctrl+F 검색 · Ctrl+1~4 탭 · Esc 검색 지우기 → 상세 닫기. 입력 칸이 먼저 쓴 키는 오지 않는다.</summary>
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        var dialogs = AppServices.Dialogs;
+        if (_vm is not { } vm || dialogs.IsDialogOpen || dialogs.IsSheetOpen || dialogs.IsBusyVisible
+            || !ReferenceEquals(AppServices.Navigator.CurrentPage, this))
+            return;
+
+        if (e.KeyModifiers == AppKeys.Command) e.Handled = OnCommandKey(vm, e.Key);
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F5)
         {
-            var item = new MenuItem { Header = L.T(feature.LabelKey) };
-            if (Application.Current is { } app
-                && app.TryGetResource(feature.IconKey, app.ActualThemeVariant, out var icon) && icon is Geometry geometry)
-                item.Icon = new Avalonia.Controls.Shapes.Path { Classes = { "icon" }, Data = geometry };
-            var captured = feature;
-            item.Click += (_, _) => _ = vm.RunCreateAsync(captured);
-            menu.Items.Add(item);
+            vm.RefreshCommand.Execute(null);
+            e.Handled = true;
         }
-
-        FlyoutBase.SetAttachedFlyout(button, menu);
-        FlyoutBase.ShowAttachedFlyout(button);
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Escape)
+        {
+            e.Handled = vm.ShowGuestsPanel ? Guests.Escape() : vm.ShowTasksPanel && Tasks.Escape();
+        }
     }
 
-    /// <summary>목록 줄의 항목 — 헤더·빈 영역이면 null.</summary>
-    private static object? RowItem(object? source)
+    private bool OnCommandKey(MainViewModel vm, Key key)
     {
-        return (source as Visual)?.FindAncestorOfType<DataGridRow>()?.DataContext;
-    }
-
-    private static object? ListItem(object? source)
-    {
-        return (source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext;
+        switch (key)
+        {
+            case >= Key.D1 and <= Key.D4:
+                vm.NavIndex = key - Key.D1;
+                return true;
+            case Key.F when vm.ShowTasksPanel:
+                Tasks.FocusSearch();
+                return true;
+            case Key.F:
+                vm.NavIndex = 0;
+                Guests.FocusSearch();
+                return true;
+            default:
+                return false;
+        }
     }
 }

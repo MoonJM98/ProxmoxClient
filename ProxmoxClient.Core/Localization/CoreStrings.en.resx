@@ -64,7 +64,7 @@
         </value>
     </resheader>
     <data name="ProxmoxApiClient_01" xml:space="preserve">
-    <value>The profile has no server address (Host).</value>
+    <value>The server address is empty.</value>
   </data>
     <data name="ProxmoxApiClient_02" xml:space="preserve">
     <value>No user name and password are configured.</value>
@@ -115,7 +115,7 @@
     <value>The VNC console is for VMs only. Use the terminal console for CTs.</value>
   </data>
     <data name="ProxmoxVncSession_02" xml:space="preserve">
-    <value>The VNC console is only supported with password (ticket) authentication. Check the profile's authentication mode. (SPICE also works with an API token.)</value>
+    <value>The VNC console is only supported with password (ticket) authentication. Check the authentication mode in the server settings. (SPICE also works with an API token.)</value>
   </data>
     <data name="ProxmoxVncSession_03" xml:space="preserve">
     <value>Starting the VNC proxy...</value>
@@ -196,7 +196,7 @@
     <value>openvpn.exe was not found. Install OpenVPN (default path: </value>
   </data>
     <data name="OpenVpnManager_04" xml:space="preserve">
-    <value>C:\Program Files\OpenVPN\bin\openvpn.exe) or set the path in the profile.</value>
+    <value>C:\Program Files\OpenVPN\bin\openvpn.exe) or set the path in the server settings.</value>
   </data>
     <data name="OpenVpnManager_05" xml:space="preserve">
     <value>Could not start the openvpn process.</value>
@@ -450,5 +450,20 @@
   </data>
   <data name="Smb_GuestBlocked" xml:space="preserve">
     <value>Windows on this PC blocked an unauthenticated guest (anonymous) SMB logon. Create a sharing account on the guest and enter its user name and password.</value>
+  </data>
+  <data name="Connect_NameNotFound" xml:space="preserve">
+    <value>The server address could not be found. Check the address.</value>
+  </data>
+  <data name="Connect_Refused" xml:space="preserve">
+    <value>The server refused the connection. Check that it is running and that the port is correct.</value>
+  </data>
+  <data name="Connect_Unreachable" xml:space="preserve">
+    <value>The server cannot be reached. Check that it is powered on and that your network (VPN) is connected.</value>
+  </data>
+  <data name="Connect_TlsFailed" xml:space="preserve">
+    <value>Could not establish a secure connection. Check the port, and if the certificate is self-signed, that 'Allow self-signed certificate' is turned on.</value>
+  </data>
+  <data name="Smb_OutsideShare" xml:space="preserve">
+    <value>Only paths inside this share can be used: {0}</value>
   </data>
 </root>

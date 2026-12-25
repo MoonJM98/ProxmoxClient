@@ -6,25 +6,7 @@ namespace ProxmoxClient.UI;
 
 // WPF 앱(ProxmoxClient.App 네임스페이스)의 작은 공용 도우미를 같은 이름으로 옮겼다 — 옮겨 오는 코드가 그대로 쓴다.
 
-public enum GraphValueUnit
-{
-    Number,
-    Percent,
-    BytesPerSecond
-}
-
-public enum GraphAxis
-{
-    Left,
-    Right
-}
-
-public sealed record GraphSeries(
-    string Name,
-    IReadOnlyList<double?> Values,
-    Color Color,
-    GraphAxis Axis,
-    GraphValueUnit Unit)
+public sealed record GraphSeries(string Name, IReadOnlyList<double?> Values, Color Color, GraphValueUnit Unit)
 {
     public bool HasData => Values.Any(value => value is not null);
 }

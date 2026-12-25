@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
+using ProxmoxClient.Presentation.Create;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
 
@@ -34,7 +34,7 @@ internal static partial class DeviceEditors
 
     /// <summary>
     ///     네트워크 장치 — 브리지·VLAN·방화벽·모델·MAC, 고급: 연결 끊기·MTU·속도 제한·멀티큐.
-    ///     저장 순서(printQemuNetwork): 모델[=MAC], bridge, tag, firewall, rate, queues, link_down, trunks, mtu.
+    ///     화면에 없는 설정(trunks 등)은 그대로 둔다.
     ///     새로 만들면 방화벽은 켜고, 모델은 OS 에 맞춘다(Linux virtio, Win2000·XP rtl8139, 그 밖 e1000).
     /// </summary>
     public static async Task<HardwareEdit> NetworkAsync(HardwareContext ctx, string? key)
@@ -52,24 +52,25 @@ internal static partial class DeviceEditors
                     Choices = [.. bridges, .. Missing(bridges, net.Get("bridge"))], Required = true,
                     Initial = key is null ? bridges.FirstOrDefault().Value ?? "" : net.Get("bridge") },
                 new FormField { Key = "tag", LabelKey = "GuestSettingsWindow_21", Initial = net.Get("tag"),
-                    Hint = UiText.T("HwEd_NoVlan") },
+                    Hint = UiText.T("HwEd_NoVlan"), Number = NumberRange.Vlan },
                 new FormField { Key = "firewall", LabelKey = "FirewallWindow_01", Kind = FormFieldKind.Bool,
                     Initial = key is null || net.IsOn("firewall") ? "1" : "0" },
                 new FormField { Key = "model", LabelKey = "GuestSettingsWindow_18", Kind = FormFieldKind.Choice,
                     Choices = [.. NicModels, .. Missing(NicModels, model)], Initial = model },
                 new FormField { Key = "mac", LabelKey = "GuestSettingsWindow_19", Initial = net.Get(model),
-                    Hint = UiText.T("HwEd_MacAuto") },
+                    Hint = UiText.T("HwEd_MacAuto"), Check = WizardChecks.Mac },
                 new FormField { Key = "link_down", LabelKey = "HwEd_Disconnect", Kind = FormFieldKind.Bool,
                     Advanced = true, Initial = net.IsOn("link_down") ? "1" : "0" },
                 new FormField { Key = "mtu", LabelKey = "HwEd_Mtu", Advanced = true, Initial = net.Get("mtu"),
-                    Hint = UiText.T("HwEd_MtuHint") },
+                    Hint = UiText.T("HwEd_MtuHint"), VisibleWhen = values => V(values, "model") == "virtio", Number = new NumberRange(1, 65520),
+                    Check = mtu => int.TryParse(mtu, out var size) && size is 1 or >= 576 and <= 65520 ? null : UiText.T("HwEd_MtuRange") },
                 new FormField { Key = "rate", LabelKey = "HwEd_RateLimit", Advanced = true, Initial = net.Get("rate"),
-                    Hint = UiText.T("HwEd_UnlimitedHint") },
+                    Hint = UiText.T("HwEd_UnlimitedHint"), Number = new NumberRange(0, 10240, Decimals: true) },
                 new FormField { Key = "queues", LabelKey = "HwEd_Multiqueue", Advanced = true,
-                    Initial = net.Get("queues") }
+                    Initial = net.Get("queues"), Number = new NumberRange(1, 64) }
             ],
-            Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "net") : ValidateNetwork(values),
-            Build = values => One(target!, FormatNetwork(values, net.Get("trunks")))
+            Validate = _ => target is null ? UiText.T("HwEd_NoFreeSlot", "net") : null,
+            Build = values => One(target!, FormatNetwork(values, net))
         };
     }
 
@@ -83,43 +84,21 @@ internal static partial class DeviceEditors
         return ostype switch { "l26" => "virtio", "w2k" or "wxp" => "rtl8139", _ => "e1000" };
     }
 
-    private static string? ValidateNetwork(IReadOnlyDictionary<string, string> values)
+    /// <summary>모델[=MAC] 이 맨 앞, 나머지는 원래 설정에 바꾼 것만 얹는다. host-tunnel 은 VirtIO 만 받는다.</summary>
+    internal static string FormatNetwork(IReadOnlyDictionary<string, string> values, PropertyString original)
     {
-        if (!Tabs.GuestInputChecks.IsMacOrEmpty(V(values, "mac"))) return UiText.T("HwEd_MacInvalid");
-        if (V(values, "tag") is { Length: > 0 } tag && !(int.TryParse(tag, out var t) && t is >= 1 and <= 4094))
-            return UiText.T("GuestSettings_VlanRange");
-        if (V(values, "mtu") is { Length: > 0 } mtu
-            && !(int.TryParse(mtu, out var m) && (m == 1 || m is >= 576 and <= 65520)))
-            return UiText.T("HwEd_MtuRange");
-        if (V(values, "mtu").Length > 0 && V(values, "model") != "virtio") return UiText.T("HwEd_MtuVirtioOnly");
-        if (V(values, "queues") is { Length: > 0 } q && !(int.TryParse(q, out var n) && n is >= 1 and <= 64))
-            return UiText.T("HwEd_QueuesRange");
-        return V(values, "rate") is { Length: > 0 } rate
-               && !(double.TryParse(rate, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
-                    && r is >= 0 and <= 10240)
-            ? UiText.T("HwEd_RateRange")
-            : null;
-    }
-
-    /// <summary>웹 UI printQemuNetwork 순서. trunks 는 화면에 없어도 원래 값을 남긴다.</summary>
-    internal static string FormatNetwork(IReadOnlyDictionary<string, string> values, string trunks)
-    {
-        var mac = V(values, "mac");
-        var parts = new List<string> { mac.Length > 0 ? $"{V(values, "model")}={mac}" : V(values, "model") };
-        var bridge = V(values, "bridge");
-        if (bridge.Length > 0)
-        {
-            parts.Add($"bridge={bridge}");
-            if (V(values, "tag") is { Length: > 0 } tag and not "0") parts.Add($"tag={tag}");
-            if (V(values, "firewall") == "1") parts.Add("firewall=1");
-        }
-
-        if (V(values, "rate").Length > 0) parts.Add($"rate={V(values, "rate")}");
-        if (V(values, "queues").Length > 0) parts.Add($"queues={V(values, "queues")}");
-        if (V(values, "link_down") == "1") parts.Add("link_down=1");
-        if (trunks.Length > 0) parts.Add($"trunks={trunks}");
-        if (V(values, "mtu").Length > 0) parts.Add($"mtu={V(values, "mtu")}");
-        return string.Join(',', parts);
+        var (model, mac) = (V(values, "model"), V(values, "mac"));
+        var hasBridge = V(values, "bridge").Length > 0;
+        var rest = original.With(original.Items.FirstOrDefault().Key ?? model, null)
+            .With("bridge", V(values, "bridge"))
+            .With("tag", hasBridge && V(values, "tag") != "0" ? V(values, "tag") : null)
+            .With("firewall", hasBridge && V(values, "firewall") == "1" ? "1" : null)
+            .With("rate", V(values, "rate"))
+            .With("queues", V(values, "queues"))
+            .With("link_down", V(values, "link_down") == "1" ? "1" : null)
+            .With("mtu", V(values, "mtu"))
+            .With("host-tunnel", model == "virtio" ? original.Get("host-tunnel") : null);
+        return string.Join(',', new[] { mac.Length > 0 ? $"{model}={mac}" : model, rest.Format() }.Where(part => part.Length > 0));
     }
 
     // ------------------------------------------------------------ 시리얼 · 오디오 · RNG
@@ -182,9 +161,9 @@ internal static partial class DeviceEditors
                     Initial = rng.Get("source", "/dev/urandom") },
                 new FormField { Key = "max_bytes", LabelKey = "HwEd_RngLimit",
                     Initial = maxBytes == "0" ? "" : maxBytes,
-                    Hint = UiText.T("HwEd_RngLimitHint") },
+                    Hint = UiText.T("HwEd_RngLimitHint"), Number = new NumberRange(0) },
                 new FormField { Key = "period", LabelKey = "HwEd_RngPeriod", Initial = rng.Get("period"),
-                    Hint = UiText.T("HwEd_RngPeriodHint") }
+                    Hint = UiText.T("HwEd_RngPeriodHint"), Number = new NumberRange(1) }
             ],
             Validate = values => IsNumberOrEmpty(V(values, "max_bytes"), 0) && IsNumberOrEmpty(V(values, "period"), 1)
                 ? null

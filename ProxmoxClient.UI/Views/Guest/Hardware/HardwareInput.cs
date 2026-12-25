@@ -1,16 +1,17 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Guest.Hardware;
 
 /// <summary>
 ///     하드웨어 화면의 입력 칸·단추 도우미 — WPF 의 InputFilter(정수·소수만)·FormRow(이름·칸·힌트 한 줄)·
-///     InfoTip(작은 i 아이콘)·IconAssist 단추를 대신한다. 데스크톱은 WPF 와 같은 FormRow, 모바일은 세로로 쌓는다.
+///     IconAssist 단추를 대신한다. 데스크톱은 WPF 와 같은 FormRow, 모바일은 세로로 쌓는다.
 /// </summary>
 internal static class HardwareInput
 {
@@ -21,21 +22,9 @@ internal static class HardwareInput
     public static TextBox Numeric(bool decimals, double width = 0)
     {
         if (!PlatformInfo.IsDesktop) width = 0; // 휴대폰: 입력 칸은 오른쪽 끝까지(규칙)
-        var box = new TextBox { MinWidth = 80, Width = width > 0 ? width : double.NaN, HorizontalAlignment = width > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Stretch };
-        var guard = false;
-        box.TextChanged += (_, _) =>
-        {
-            if (guard || box.Text is not { } text) return;
-
-            var filtered = new string(text.Where(c => char.IsAsciiDigit(c) || decimals && c == '.').ToArray());
-            if (filtered == text) return;
-
-            guard = true;
-            var caret = Math.Min(box.CaretIndex, filtered.Length);
-            box.Text = filtered;
-            box.CaretIndex = caret;
-            guard = false;
-        };
+        var box = new TextBox { MinWidth = 80, HorizontalAlignment = width > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Stretch };
+        if (width > 0) box[!Layoutable.WidthProperty] = TextScale.Size((int)width);
+        NumericText.Attach(box, decimals);
         return box;
     }
 
@@ -46,7 +35,7 @@ internal static class HardwareInput
     public static Control Form(string label, Control input, string? hint = null)
     {
         if (PlatformInfo.IsDesktop)
-            return new FormRow { Label = label, LabelWidth = 170, Content = input, Hint = hint };
+            return new FormRow { Label = label, [!FormRow.LabelWidthProperty] = TextScale.Size(170), Content = input, Hint = hint };
 
         return new Row(label, input, hint);
     }
@@ -74,29 +63,9 @@ internal static class HardwareInput
         return button;
     }
 
-    /// <summary>WPF InfoTip(Compact) 과 같은 작은 i 아이콘 — 올리면 설명이 뜬다.</summary>
-    public static Control InfoTip(string text)
-    {
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Classes = { "icon" }, Width = 14, Height = 14, Data = Resource("IconInfo") as Geometry,
-            Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center
-        };
-        var tip = new Border
-        {
-            Background = Brushes.Transparent, Margin = new Thickness(4, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center, Child = icon
-        };
-        ToolTip.SetTip(tip, text);
-        return tip;
-    }
-
-    /// <summary>테마 자원(아이콘 기하·브러시) 찾기 — 없으면 null.</summary>
-    /// <summary>PC 폭 — 휴대폰이면 NaN(남은 폭을 채운다).</summary>
-    public static double PcWidth(double width) => PlatformInfo.IsDesktop ? width : double.NaN;
-
     public static HorizontalAlignment PcAlign => PlatformInfo.IsDesktop ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
 
+    /// <summary>테마 자원(아이콘 기하·브러시) 찾기 — 없으면 null.</summary>
     public static object? Resource(string key)
     {
         var app = Application.Current;
@@ -114,7 +83,12 @@ internal static class HardwareInput
         private readonly TextBlock _hint = new()
         {
             Classes = { "subtle" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            TextTrimming = Avalonia.Media.TextTrimming.None, FontSize = 12, IsVisible = false
+            TextTrimming = Avalonia.Media.TextTrimming.None, [!TextBlock.FontSizeProperty] = TextScale.Font(12), IsVisible = false
+        };
+
+        private readonly TextBlock _problem = new()
+        {
+            Foreground = Brush("BrushErr"), TextWrapping = Avalonia.Media.TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12), IsVisible = false
         };
 
         public Row(string label, Control input, string? hint = null)
@@ -128,7 +102,19 @@ internal static class HardwareInput
                 Children.Add(new TextBlock { Text = label, Classes = { "label" } });
             Children.Add(input);
             Children.Add(_hint);
+            Children.Add(_problem);
             Hint = hint;
+        }
+
+        /// <summary>이 칸의 문제(붉은 글씨). null 이면 줄을 감춘다.</summary>
+        public string? Problem
+        {
+            get => _problem.Text;
+            set
+            {
+                _problem.Text = value;
+                _problem.IsVisible = value is not null;
+            }
         }
 
         /// <summary>힌트 문구. 비우면 줄을 감춘다.</summary>

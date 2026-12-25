@@ -67,7 +67,7 @@ public partial class HardwareView : UserControl
     {
         try
         {
-            return await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId) == "running";
+            return PveResource.IsOn(await _api.GetGuestCurrentStatusAsync(_guest.Node, _guest.Kind, _guest.VmId));
         }
         catch (ProxmoxApiException ex)
         {

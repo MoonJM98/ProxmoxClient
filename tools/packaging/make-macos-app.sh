@@ -1,34 +1,33 @@
 #!/usr/bin/env bash
-# macOS 앱(.app) 만들기 — Linux·Windows·macOS 어디서나 실행 가능(크로스 게시).
+# macOS 앱(.app) 만들기 — 배포할 파일은 macOS 에서 만든다(묶음 서명은 codesign 이 있어야 한다). Linux 에서도 돌지만 서명이 빠진다.
 #   사용: tools/packaging/make-macos-app.sh [arm64|x64] [출력 폴더]
-# 결과: <출력>/ProxmoxClient-macos-<arch>.zip (안에 "Proxmox Client.app")
-# 서명: 실행 파일은 .NET 이 임시(ad-hoc) 서명한다. 개발자 ID 서명·공증은 macOS 에서 codesign/notarytool 로 따로.
-#       서명·공증 없이 받은 앱은 macOS 가 막으므로 처음 한 번: xattr -cr "/Applications/Proxmox Client.app"
+# 결과: <출력>/ProxmoxClient-<버전>-macos-<arch>.zip (안에 "Proxmox Client.app")
+# 서명: 임시(ad-hoc) 서명만 한다. 개발자 ID 서명·공증은 codesign/notarytool 로 따로.
+#       공증하지 않은 앱은 macOS 가 처음에 막는다: 시스템 설정 → 개인정보 보호 및 보안 → [그래도 열기]
 set -euo pipefail
 ARCH="${1:-arm64}"
-OUT="$(realpath -m "${2:-dist}")"
+mkdir -p "${2:-dist}"
+OUT="$(cd "${2:-dist}" && pwd)"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RID="osx-${ARCH}"
-VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/ProxmoxClient.Desktop/ProxmoxClient.Desktop.csproj" | head -1)"
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$ROOT/Directory.Build.props")"
 WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/Proxmox Client.app"
 
 dotnet publish "$ROOT/ProxmoxClient.Desktop" -c Release -r "$RID" --self-contained true \
-    -p:UseAppHost=true -p:PublishSingleFile=false -o "$WORK/publish" >/dev/null
+    -p:UseAppHost=true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -o "$WORK/publish" >/dev/null
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -R "$WORK/publish/." "$APP/Contents/MacOS/"
 chmod +x "$APP/Contents/MacOS/ProxmoxClient"
 
-# 아이콘(.icns) — 앱 아이콘 PNG 에서 만든다(Pillow)
+# 아이콘(.icns) — 앱 아이콘 PNG(256×256)를 그대로 담는다
 python3 - "$ROOT/ProxmoxClient.UI/Assets/AppIcon.png" "$APP/Contents/Resources/AppIcon.icns" <<'PY'
-import sys
-from PIL import Image
-img = Image.open(sys.argv[1]).convert("RGBA")
-size = max(img.size)
-canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-canvas.paste(img, ((size - img.width) // 2, (size - img.height) // 2))
-canvas.resize((1024, 1024), Image.LANCZOS).save(sys.argv[2], format="ICNS")
+import struct, sys
+png = open(sys.argv[1], "rb").read()
+entry = b"ic08" + struct.pack(">I", len(png) + 8) + png
+open(sys.argv[2], "wb").write(b"icns" + struct.pack(">I", len(entry) + 8) + entry)
 PY
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -52,10 +51,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-mkdir -p "$OUT"
 ZIP="$OUT/ProxmoxClient-${VERSION}-macos-${ARCH}.zip"
 rm -f "$ZIP"
-# zip 은 실행 권한·심볼릭 링크를 보존한다
-(cd "$WORK" && zip -qry "$ZIP" "Proxmox Client.app")
-rm -rf "$WORK"
+if command -v codesign >/dev/null; then
+    # 묶음째 서명하지 않으면 받은 앱이 '손상됨'으로 나온다. DLL 의 서명은 확장 속성에 있어 ditto 로 묶어야 남는다
+    codesign --force --deep --sign - "$APP"
+    codesign --verify --deep --strict "$APP"
+    ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+else
+    (cd "$WORK" && zip -qry "$ZIP" "Proxmox Client.app")
+fi
 echo "$ZIP"

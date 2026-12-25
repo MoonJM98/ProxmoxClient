@@ -1,3 +1,4 @@
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
@@ -14,7 +15,7 @@ internal static class HaGroupActions
     public static IReadOnlyList<TableColumn> Columns { get; } =
     [
         new() { Key = "group", HeaderKey = "Table_Name", Width = 140 },
-        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
+        new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0, Format = PriorityList.Describe },
         new() { Key = "restricted", HeaderKey = "DcHaGroups_Restricted", Width = 80, Format = TableFormats.Flag },
         new() { Key = "nofailback", HeaderKey = "DcHaGroups_NoFailback", Width = 90, Format = TableFormats.Flag },
         new() { Key = "comment", HeaderKey = "Table_Comment", Width = 160 }
@@ -38,7 +39,7 @@ internal static class HaGroupActions
         ];
     }
 
-    private static Task<string?> EditAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
+    private static async Task<string?> EditAsync(ProxmoxApiClient api, IReadOnlyDictionary<string, string>? row,
         object? owner)
     {
         string Initial(string key, string fallback = "") => row is null ? fallback : Value(row, key);
@@ -47,10 +48,7 @@ internal static class HaGroupActions
         if (row is null) fields.Add(new FormField { Key = "group", LabelKey = "Table_Name", Required = true });
         fields.AddRange(
         [
-            new FormField
-            {
-                Key = "nodes", LabelKey = "DcHaRules_NodesHint", Required = true, Initial = Initial("nodes")
-            },
+            await HaRuleActions.NodesFieldAsync(api, Initial("nodes")),
             new FormField
             {
                 Key = "restricted", LabelKey = "DcHaGroups_Restricted", Kind = FormFieldKind.Bool,
@@ -65,10 +63,10 @@ internal static class HaGroupActions
         ]);
 
         var title = row is null ? UiText.T("DcHaGroups_AddTitle") : UiText.T("DcHaGroups_EditTitle", row["group"]);
-        return SubmitAsync(owner, title, fields, values =>
+        return await SubmitAsync(owner, title, fields, values =>
         {
             if (row is not null)
-                return api.Ha.UpdateGroupAsync(row["group"], UpdateForm(values));
+                return api.Ha.UpdateGroupAsync(row["group"], UpdateForm(values), DigestGuard.Of(row));
 
             var form = NonEmpty(values);
             form["type"] = "group";

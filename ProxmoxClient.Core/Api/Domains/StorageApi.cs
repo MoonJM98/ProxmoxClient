@@ -1,4 +1,6 @@
+using System.Text.Json;
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Core.Api.Domains;
@@ -40,7 +42,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     [PveParam("saferemove-stepsize", "9.0")]
     public Task<string> CreateAsync(IReadOnlyDictionary<string, string> form, CancellationToken ct = default)
     {
-        return Api.PostActionAsync("storage", Supported(form), ct);
+        return SendAsync(HttpMethod.Post, "storage", form, ct);
     }
 
     [PveApi("PUT", "/storage/{storage}")]
@@ -59,7 +61,23 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     public Task<string> UpdateAsync(string storage, IReadOnlyDictionary<string, string> form,
         CancellationToken ct = default)
     {
-        return Api.PutActionAsync($"storage/{Seg(storage)}", Supported(form), ct);
+        return SendAsync(HttpMethod.Put, $"storage/{Seg(storage)}", form, ct);
+    }
+
+    /// <summary>백업 서버 저장소의 암호화 키 — 읽을 때는 키 대신 지문이 온다.</summary>
+    public const string EncryptionKey = "encryption-key";
+
+    /// <summary><see cref="EncryptionKey" /> 를 서버가 만들게 하는 값.</summary>
+    public const string GenerateKey = "autogen";
+
+    /// <returns>서버가 새로 만든 암호화 키 — 이 답에서 한 번만 받는다. 만들지 않았으면 빈 글.</returns>
+    private async Task<string> SendAsync(HttpMethod method, string path, IReadOnlyDictionary<string, string> form, CancellationToken ct)
+    {
+        var answer = await Api.SendForObjectAsync(method, path, Supported(form), ct).ConfigureAwait(false);
+        if (form.GetValueOrDefault(EncryptionKey) != GenerateKey || !answer.TryGetValue("config", out var made)) return string.Empty;
+
+        using var config = JsonDocument.Parse(made);
+        return config.RootElement.TryGetProperty(EncryptionKey, out var key) ? key.GetString() ?? string.Empty : string.Empty;
     }
 
     [PveApi("DELETE", "/storage/{storage}")]
@@ -70,12 +88,14 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ 노드별
 
-    /// <param name="content">images·rootdir·iso·vztmpl·backup … — 주면 그 내용을 담을 수 있는 켜진 저장소만.</param>
+    /// <param name="content">images·rootdir·iso·vztmpl·backup … — 주면 그 내용을 담을 수 있는 켜진 저장소만, 디스크 형식과 함께.</param>
+    /// <param name="target">content 와 함께 주면 그 노드와 함께 쓰는 공유 저장소만.</param>
     [PveApi("GET", "/nodes/{node}/storage")]
     public Task<IReadOnlyList<Row>> NodeStoragesAsync(string node, string? content = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? target = null)
     {
-        var query = content is null ? string.Empty : $"?content={Uri.EscapeDataString(content)}&enabled=1";
+        var query = content is null ? string.Empty : $"?content={Seg(content)}&enabled=1&format=1";
+        if (target is not null) query += $"&target={Seg(target)}";
         return Api.GetTableAsync($"nodes/{Seg(node)}/storage{query}", ct);
     }
 
@@ -96,6 +116,13 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
         if (vmid is { } id) query.Add($"vmid={id}");
         var suffix = query.Count == 0 ? string.Empty : "?" + string.Join('&', query);
         return Api.GetTableAsync($"{S(node, storage)}/content{suffix}", ct);
+    }
+
+    /// <summary>볼륨 하나의 정보 — 목록에는 메모의 첫 줄만 오고 여기에는 전체가 온다.</summary>
+    [PveApi("GET", "/nodes/{node}/storage/{storage}/content/{volume}")]
+    public Task<Row> VolumeAsync(string node, string storage, string volume, CancellationToken ct = default)
+    {
+        return Api.GetObjectAsync($"{S(node, storage)}/content/{Seg(volume)}", ct);
     }
 
     /// <summary>볼륨 메모(notes)·보호(protected, 7.1+).</summary>
@@ -140,7 +167,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     // ------------------------------------------------------------ 저장소 추가 때 찾아보기(scan)
 
-    /// <summary>웹 UI 처럼 요청을 받은 노드(localhost)에서 찾는다 — 저장소 추가는 데이터센터 설정이라 노드가 없다.</summary>
+    /// <summary>네트워크 저장소는 웹 UI 처럼 요청을 받은 노드(localhost)에서 찾는다 — 저장소 추가는 데이터센터 설정이라 노드가 없다.</summary>
     private const string ScanNode = "nodes/localhost/scan";
 
     private static string Query(params (string Key, string? Value)[] pairs)
@@ -178,62 +205,63 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
 
     /// <summary>iSCSI 포털의 타깃 — target·portal.</summary>
     [PveApi("GET", "/nodes/{node}/scan/iscsi")]
-    public Task<IReadOnlyList<Row>> ScanIscsiAsync(string portal, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanIscsiAsync(string node, string portal, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/iscsi{Query(("portal", portal))}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/iscsi{Query(("portal", portal))}", ct);
     }
 
-    /// <summary>이 노드의 LVM 볼륨 그룹 — vg·size·free.</summary>
+    /// <summary>노드의 LVM 볼륨 그룹 — vg·size·free.</summary>
     [PveApi("GET", "/nodes/{node}/scan/lvm")]
-    public Task<IReadOnlyList<Row>> ScanLvmAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanLvmAsync(string node, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/lvm", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/lvm", ct);
     }
 
-    /// <summary>볼륨 그룹 안의 씬 풀 — lv.</summary>
+    /// <summary>볼륨 그룹 안의 씬 풀 — lv·lv_size.</summary>
     [PveApi("GET", "/nodes/{node}/scan/lvmthin")]
-    public Task<IReadOnlyList<Row>> ScanLvmThinAsync(string vg, CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanLvmThinAsync(string node, string vg, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/lvmthin{Query(("vg", vg))}", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/lvmthin{Query(("vg", vg))}", ct);
     }
 
-    /// <summary>이 노드의 ZFS 풀·데이터셋 — pool.</summary>
+    /// <summary>노드의 ZFS 풀·데이터셋 — pool·size(쓸 수 있는 크기).</summary>
     [PveApi("GET", "/nodes/{node}/scan/zfs")]
-    public Task<IReadOnlyList<Row>> ScanZfsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<Row>> ScanZfsAsync(string node, CancellationToken ct = default)
     {
-        return Api.GetTableAsync($"{ScanNode}/zfs", ct);
+        return Api.GetTableAsync($"nodes/{Seg(node)}/scan/zfs", ct);
     }
 
     // ------------------------------------------------------------ 백업 정리(prune)
 
     /// <summary>
-    ///     정리 미리 보기 — 백업마다 volid·vmid·ctime·type·mark(keep·remove·protected·renamed).
-    ///     pruneBackups 가 비면 저장소 설정의 보존 규칙, vmid 를 주면 그 게스트 백업만.
+    ///     한 게스트의 백업 정리 미리 보기 — 백업마다 volid·vmid·ctime·type·mark(keep·remove·protected·renamed).
+    ///     pruneBackups 가 비면 저장소 설정의 보존 규칙. 종류를 밝히지 않으면 번호가 같은 다른 종류의 백업도 정리된다.
     /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/prunebackups")]
     public Task<IReadOnlyList<Row>> PrunePreviewAsync(string node, string storage, string? pruneBackups,
-        int? vmid, CancellationToken ct = default)
+        ResourceKind kind, int vmid, CancellationToken ct = default)
     {
-        var query = Query(("prune-backups", pruneBackups), ("vmid", vmid?.ToString()));
+        var query = Query(("prune-backups", pruneBackups), ("type", kind.ApiSegment()), ("vmid", vmid.ToString()));
         return Api.GetTableAsync($"{S(node, storage)}/prunebackups{query}", ct);
     }
 
     /// <summary>미리 보기에서 remove 로 표시된 백업을 지운다(작업 UPID).</summary>
     [PveApi("DELETE", "/nodes/{node}/storage/{storage}/prunebackups")]
-    public Task<string> PruneAsync(string node, string storage, string? pruneBackups, int? vmid,
+    public Task<string> PruneAsync(string node, string storage, string? pruneBackups, ResourceKind kind, int vmid,
         CancellationToken ct = default)
     {
-        var query = Query(("prune-backups", pruneBackups), ("vmid", vmid?.ToString()));
+        var query = Query(("prune-backups", pruneBackups), ("type", kind.ApiSegment()), ("vmid", vmid.ToString()));
         return Api.DeleteActionAsync($"{S(node, storage)}/prunebackups{query}", ct);
     }
 
     /// <summary>URL 의 파일 이름·크기·형식(7.1+) — filename·size·mimetype. URL 에서 받기 창이 이름을 채운다.</summary>
     [PveApi("GET", "/nodes/{node}/query-url-metadata", Since = "7.1")]
-    public async Task<Row> QueryUrlMetadataAsync(string node, string url, CancellationToken ct = default)
+    public async Task<Row> QueryUrlMetadataAsync(string node, string url, bool verifyCertificate = true,
+        CancellationToken ct = default)
     {
         await RequireAsync(ct).ConfigureAwait(false);
-        return await Api.GetObjectAsync($"nodes/{Seg(node)}/query-url-metadata{Query(("url", url))}", ct)
-            .ConfigureAwait(false);
+        var query = Query(("url", url), ("verify-certificates", verifyCertificate ? null : "0"));
+        return await Api.GetObjectAsync($"nodes/{Seg(node)}/query-url-metadata{query}", ct).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------ PBS 백업 속 파일 복원
@@ -254,6 +282,7 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
     ///     PBS 백업 안의 파일(또는 디렉터리를 zip 으로)을 destination 에 내려받는다. tar=true 면 디렉터리를 tar.zst 로.
     /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/file-restore/download")]
+    [PveParam("tar", "8.1")]
     public Task FileRestoreDownloadAsync(string node, string storage, string volume, string path, bool tar,
         Stream destination, IProgress<long>? progress = null, CancellationToken ct = default)
     {
@@ -289,14 +318,17 @@ public sealed class StorageApi(ProxmoxApiClient api) : PveDomainApi(api)
         return text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    /// <summary>저장소 사용량 시계열 — time·used·total(바이트). timeframe: hour·day·week·month·year.</summary>
+    /// <summary>
+    ///     저장소 사용량 시계열 — time·used·total(바이트). timeframe: hour·day·week·month·year,
+    ///     cf: 한 점에 모인 값의 평균(AVERAGE)이나 최대(MAX).
+    /// </summary>
     [PveApi("GET", "/nodes/{node}/storage/{storage}/rrddata")]
     public Task<IReadOnlyList<Row>> RrdDataAsync(string node, string storage, string timeframe,
-        CancellationToken ct = default)
+        string cf = "AVERAGE", CancellationToken ct = default)
     {
         if (timeframe is not ("hour" or "day" or "week" or "month" or "year"))
             throw new ArgumentOutOfRangeException(nameof(timeframe), timeframe, null);
-        return Api.GetTableAsync($"{S(node, storage)}/rrddata?timeframe={timeframe}&cf=AVERAGE", ct);
+        return Api.GetTableAsync($"{S(node, storage)}/rrddata?timeframe={timeframe}&cf={cf}", ct);
     }
 
     /// <summary>

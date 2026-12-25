@@ -10,9 +10,14 @@
              Header="{Binding Title}">
 
     <NavigationPage.TopCommandBar>
-        <Button Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
-            <Path Classes="icon" Data="{StaticResource IconRefresh}" />
-        </Button>
+        <StackPanel Orientation="Horizontal" Margin="0,0,8,0" Spacing="8">
+            <Button Classes="icon" Command="{Binding ToggleFavoriteCommand}" ToolTip.Tip="{Binding FavoriteText}">
+                <Path Classes="icon" Classes.favorite="{Binding Guest.IsFavorite}" Data="{StaticResource IconStar}" />
+            </Button>
+            <Button Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
+                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+            </Button>
+        </StackPanel>
     </NavigationPage.TopCommandBar>
 
     <views:GuestDetailView />

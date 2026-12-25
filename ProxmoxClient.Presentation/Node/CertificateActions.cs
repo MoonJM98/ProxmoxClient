@@ -1,4 +1,6 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
@@ -11,16 +13,13 @@ namespace ProxmoxClient.Presentation.Node;
 /// </summary>
 internal static class CertificateActions
 {
-    /// <summary>웹 UI 와 같이 노드당 ACME 도메인은 여러 개 둘 수 있지만, 입력 창에는 흔히 쓰는 수만 둔다.</summary>
-    private const int AcmeDomainSlots = 3;
-
     public static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, string node)
     {
         return
         [
             new TableAction
             {
-                LabelKey = "NodeCert_Upload", IconKey = "IconDownload",
+                LabelKey = "NodeCert_Upload", IconKey = "IconUpload",
                 Run = (_, owner) => SubmitAsync(owner, "NodeCert_UploadTitle",
                 [
                     new FormField
@@ -37,7 +36,7 @@ internal static class CertificateActions
             new TableAction
             {
                 LabelKey = "NodeCert_DeleteCustom", IconKey = "IconTrash",
-                Confirm = _ => UiText.T("NodeCert_DeleteCustomConfirm"),
+                Confirm = _ => UiText.T("NodeCert_DeleteCustomConfirm", node),
                 Run = async (_, _) =>
                 {
                     await api.Nodes.DeleteCustomCertificateAsync(node);
@@ -52,7 +51,7 @@ internal static class CertificateActions
             new TableAction
             {
                 LabelKey = "NodeCert_AcmeOrder", IconKey = "IconShield",
-                Confirm = _ => UiText.T("NodeCert_AcmeOrderConfirm"),
+                Confirm = _ => UiText.T("NodeCert_AcmeOrderConfirm", node),
                 Run = async (_, _) => await RunTaskAsync(api,
                     api.Nodes.OrderAcmeCertificateAsync(node), "NodeCert_AcmeOrdered")
             },
@@ -72,7 +71,7 @@ internal static class CertificateActions
         ];
     }
 
-    /// <summary>ACME 계정·도메인·검증 방식(플러그인) 설정 — 노드 설정의 acme, acmedomain0.. 항목.</summary>
+    /// <summary>ACME 계정과 도메인마다의 검증 방식 — 고친 것만 보낸다(<see cref="NodeAcme" />).</summary>
     private static async Task<string?> EditAcmeAsync(ProxmoxApiClient api, string node, object? owner)
     {
         var config = await api.Nodes.GetConfigAsync(node);
@@ -85,80 +84,49 @@ internal static class CertificateActions
             .Prepend((string.Empty, "NodeCert_Standalone"))
             .ToList();
 
-        var current = Enumerable.Range(0, AcmeDomainSlots)
-            .Select(i => AcmeDomain.Parse(Value(config, $"acmedomain{i}")))
-            .ToList();
-        var account = AcmeDomain.ParseProperty(Value(config, "acme"), "account");
-
+        // 정한 적이 없으면 서버는 default 를 쓴다 — 그런 계정이 없으면 비워 두고 고르게 한다
+        var account = NodeAcme.Account(config);
+        var hasAccount = Value(config, "acme").Length > 0 || accounts.Exists(a => a.Item1 == account);
         var fields = new List<FormField>
         {
             new()
             {
-                Key = "account", LabelKey = "NodeCert_AcmeAccount", Kind = FormFieldKind.Choice, Choices = accounts,
-                Initial = account.Length > 0 ? account : "default"
-            },
-            new()
-            {
-                Key = "plugin", LabelKey = "NodeCert_AcmePlugin", Kind = FormFieldKind.Choice, Choices = plugins,
-                Initial = current.FirstOrDefault(d => d.Plugin.Length > 0)?.Plugin ?? string.Empty
+                Key = "account", LabelKey = "NodeCert_AcmeAccount", Kind = FormFieldKind.Choice, Choices = accounts, Required = true,
+                Initial = hasAccount ? account : string.Empty, Hint = accounts.Count == 0 ? UiText.T("Nh_AcmeNoAccount") : null
             }
         };
-        for (var i = 0; i < AcmeDomainSlots; i++)
+        if (NodeAcme.HttpDomains(config) is { Count: > 0 } http)
             fields.Add(new FormField
             {
-                Key = $"domain{i}", LabelKey = "NodeCert_AcmeDomain", Initial = current[i].Domain
+                Key = "http", LabelKey = "Nh_AcmeHttpDomains", Kind = FormFieldKind.Section,
+                Hint = UiText.T("Nh_AcmeHttpHint", string.Join(", ", http))
             });
+        for (var i = 0; i < NodeAcme.Slots; i++) AddDomain(fields, i, NodeAcme.Domain(config, i), plugins);
 
-        return await SubmitAsync(owner, "NodeCert_AcmeSettings", fields, values =>
+        return await SubmitAsync(owner, "NodeCert_AcmeSettings", fields, input =>
         {
-            var form = new Dictionary<string, string>(StringComparer.Ordinal);
-            var cleared = new List<string>();
-            if (values["account"].Length > 0) form["acme"] = $"account={values["account"]}";
-
-            for (var i = 0; i < AcmeDomainSlots; i++)
-            {
-                var domain = values[$"domain{i}"];
-                if (domain.Length == 0)
-                {
-                    if (current[i].Domain.Length > 0) cleared.Add($"acmedomain{i}");
-                    continue;
-                }
-
-                form[$"acmedomain{i}"] = new AcmeDomain(domain, values["plugin"]).ToString();
-            }
-
-            if (cleared.Count > 0) form["delete"] = string.Join(",", cleared);
-            return api.Nodes.UpdateConfigAsync(node, form);
+            var form = NodeAcme.Changes(config, input);
+            return form.Count == 0 ? Task.FromResult(string.Empty) : api.Nodes.UpdateConfigAsync(node, form, DigestGuard.Of(config));
         }, "NodeCert_AcmeSaved");
     }
-}
 
-/// <summary>노드 설정의 ACME 도메인 한 줄 — "domain=example.com,plugin=cf" 또는 도메인만.</summary>
-internal sealed record AcmeDomain(string Domain, string Plugin)
-{
-    public static AcmeDomain Parse(string raw)
+    private static void AddDomain(List<FormField> fields, int slot, PropertyString now, IReadOnlyList<(string, string)> plugins)
     {
-        if (raw.Length == 0) return new AcmeDomain(string.Empty, string.Empty);
-
-        var domain = ParseProperty(raw, "domain");
-        if (domain.Length == 0) domain = raw.Split(',')[0].Trim(); // 키 없이 도메인만 적은 형식
-        return new AcmeDomain(domain, ParseProperty(raw, "plugin"));
-    }
-
-    /// <summary>"a=1,b=2" 형식에서 한 키의 값. 없으면 빈 문자열.</summary>
-    public static string ParseProperty(string raw, string key)
-    {
-        foreach (var part in raw.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        var key = NodeAcme.DomainKey(slot);
+        fields.Add(new FormField
         {
-            var eq = part.IndexOf('=');
-            if (eq > 0 && part[..eq] == key) return part[(eq + 1)..];
-        }
-
-        return string.Empty;
-    }
-
-    public override string ToString()
-    {
-        return Plugin.Length > 0 ? $"domain={Domain},plugin={Plugin}" : $"domain={Domain}";
+            Key = key, LabelKey = UiText.T("Nh_AcmeDomain", slot + 1), Initial = now.Get("domain"),
+            Check = name => Uri.CheckHostName(name) == UriHostNameType.Dns && name.Contains('.') ? null : UiText.T("Nh_BadDomain", name),
+            // 쓰는 칸과 그다음 빈칸 하나만 보인다
+            VisibleWhen = v => now.Has("domain") || v[key].Length > 0
+                               || Enumerable.Range(0, slot).All(i => v[NodeAcme.DomainKey(i)].Length > 0)
+        });
+        fields.Add(new FormField
+        {
+            Key = NodeAcme.PluginKey(slot), LabelKey = UiText.T("Nh_AcmePlugin", slot + 1), Kind = FormFieldKind.Choice,
+            Choices = plugins, Initial = NodeAcme.Plugin(now),
+            Hint = now["alias"] is { } alias ? UiText.T("Nh_AcmeAlias", alias) : null,
+            VisibleWhen = v => v[key].Length > 0
+        });
     }
 }

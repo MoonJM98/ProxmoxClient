@@ -17,17 +17,16 @@ internal static class HardwareModule
     internal static void Register()
     {
         PreviewRegistry.Add("guest-hardware", new PreviewTab("vm", "GuestHardware_All", "IconBox",
-            ctx => new HardwareView(ctx.Api, ctx.Vm)));
+            ctx => new HardwareView(ctx.Session, ctx.Vm)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct", "GuestHardware_All", "IconBox",
-            ctx => new HardwareView(ctx.Api, ctx.Ct)));
+            ctx => new HardwareView(ctx.Session, ctx.Ct)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("vm-quick", "GuestHardware_Quick", "IconBox",
-            ctx => new HardwareTab(ctx.Api, ctx.Vm)));
+            ctx => new HardwareTab(ctx.Session, ctx.Vm)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct-quick", "GuestHardware_Quick", "IconBox",
-            ctx => new HardwareTab(ctx.Api, ctx.Ct)));
-        // 하위 탭 줄(WPF GuestNavigator 의 "hardware" 칸과 같은 모양)
+            ctx => new HardwareTab(ctx.Session, ctx.Ct)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("vm-tabs", "GuestTab_Hardware", "IconBox",
-            ctx => HardwareSubTabs.For(ctx.Api, ctx.Vm)));
+            ctx => new HardwareSubTabs(ctx.Session, ctx.Vm)));
         PreviewRegistry.Add("guest-hardware", new PreviewTab("ct-tabs", "GuestTab_Hardware", "IconBox",
-            ctx => HardwareSubTabs.For(ctx.Api, ctx.Ct)));
+            ctx => new HardwareSubTabs(ctx.Session, ctx.Ct)));
     }
 }

@@ -57,6 +57,7 @@ public sealed partial class ProxmoxApiClient
 
         var form = new Dictionary<string, string>();
         if (target.Command is { } command) form["cmd"] = command;
+        if (target.CommandOptions is { Length: > 0 } options) form["cmd-opts"] = options;
 
         var data = await PostFormJsonAsync($"{target.BasePath}/termproxy", form, true, ct).ConfigureAwait(false);
 

@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Shared;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
@@ -13,7 +14,7 @@ internal static class NodeSdnTab
     private static readonly IReadOnlyList<TableColumn> NameColumns =
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 0 }
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 0, Format = SdnTypes.Name }
     ];
 
     private static readonly IReadOnlyList<TableColumn> BridgeColumns =

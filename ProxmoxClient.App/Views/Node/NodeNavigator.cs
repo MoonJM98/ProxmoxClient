@@ -26,26 +26,6 @@ public static class NodeNavigator
         }
     ]);
 
-    private static readonly Section Dns = new("dns",
-    [
-        new GuestOption { Key = "search", LabelKey = "GuestSettingsWindow_25", Kind = OptionKind.Text },
-        new GuestOption
-        {
-            Key = "dns1", LabelKey = "NodeDns_Server1", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        },
-        new GuestOption
-        {
-            Key = "dns2", LabelKey = "NodeDns_Server2", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        },
-        new GuestOption
-        {
-            Key = "dns3", LabelKey = "NodeDns_Server3", Kind = OptionKind.Text,
-            EmptyLabelKey = "GuestOptions_NotSet"
-        }
-    ]);
-
     private static readonly Section Time = new("time",
     [
         new GuestOption { Key = "timezone", LabelKey = "NodeTime_Timezone", Kind = OptionKind.Text }
@@ -82,7 +62,7 @@ public static class NodeNavigator
             () => NodeTables.Network(api, node, permissions.CanSysModify));
         tabs.Add("certificates", "NodeTab_Certificates", "IconShield", audit,
             () => NodeTables.Certificates(api, node, permissions.CanSysModify));
-        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => CreateSectionTab(api, node, Dns));
+        tabs.Add("dns", "NodeTab_Dns", "IconServer", audit, () => NodeSystemTabs.Dns(api, node, permissions.CanSysModify));
         tabs.Add("hosts", "NodeTab_Hosts", "IconList", audit,
             () => NodeSystemTabs.Hosts(api, node, permissions.CanSysModify));
         tabs.Add("options", "GuestTab_Options", "IconSettings", audit, () => NodeSystemTabs.NodeOptions(api, node));
@@ -97,17 +77,17 @@ public static class NodeNavigator
     {
         var audit = permissions.CanSysAudit;
         tabs.Add("updates", "NodeTab_Updates", "IconDownload", permissions.CanSysModify,
-            () => UpdateTabs.Create(api, node, permissions.CanSysConsole));
+            () => UpdateTabs.Create(api, node, permissions));
         tabs.Add("firewall", "GuestTab_Firewall", "IconShield", audit,
             () => Datacenter.FirewallTabs.ForNode(api, node, permissions.CanSysModify));
         tabs.Add("disks", "NodeTab_Disks", "IconDatabase", audit,
             () => DiskTabs.Create(api, node, permissions.CanSysModify));
         tabs.Add("ceph", "DcTab_Ceph", "IconDatabase", audit,
             () => CephGate.Wrap(api, node, () => api.Ceph.StatusJsonAsync(node),
-                () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify, permissions.CanSysConsole))));
+                () => ViewSpecs.Build(CephTabs.Create(api, node, permissions.CanSysModify))));
         tabs.Add("sdn", "DcTab_Sdn", "IconSwitch", audit, () => NodeSdnTab.Create(api, node),
             api.Sdn.Feature(nameof(Core.Api.Domains.SdnApi.ZoneBridgesAsync)));
-        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, node));
+        tabs.Add("replication", "DcTab_Replication", "IconCopy", audit, () => NodeSystemTabs.Replication(api, permissions, () => node));
         tabs.Add("tasks", "GuestTab_Tasks", "IconArchive", true, () => new TasksTab(
             async () => await api.GetNodeTasksAsync(node),
             "NodeTasks_Hint", "NodeTasks_Empty", api));

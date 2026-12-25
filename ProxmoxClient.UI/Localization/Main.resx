@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Main2_LeaveHint" xml:space="preserve">
+    <value>연결을 끊고 서버 목록으로 돌아갑니다</value>
+  </data>
+  <data name="Main2_LeaveRunning" xml:space="preserve">
+    <value>진행 중인 작업 {0}개는 서버에서 계속 진행되지만 결과 알림은 받을 수 없습니다.</value>
+  </data>
+  <data name="Main2_RefreshHint" xml:space="preserve">
+    <value>새로고침 (F5)</value>
+  </data>
+  <data name="Main2_Lost" xml:space="preserve">
+    <value>연결 끊김</value>
+  </data>
+  <data name="Main2_LostSince" xml:space="preserve">
+    <value>연결 끊김 · 마지막 갱신 {0}</value>
+  </data>
+  <data name="Main2_SearchHint" xml:space="preserve">
+    <value>검색 (Ctrl+F) · 지우기 (Esc)&#10;node:pve1 · tag:prod · pool:dev · kind:ct 처럼 적으면 그 노드·태그·풀·종류만</value>
+  </data>
+  <data name="Main2_ClearSearch" xml:space="preserve">
+    <value>검색 지우기</value>
+  </data>
+  <data name="Main2_Count" xml:space="preserve">
+    <value>{0}개</value>
+  </data>
+  <data name="Main2_NoGuests" xml:space="preserve">
+    <value>아직 게스트가 없습니다.</value>
+  </data>
+  <data name="Main2_NoMatches" xml:space="preserve">
+    <value>조건에 맞는 게스트가 없습니다.</value>
+  </data>
+  <data name="Main2_TapSelect" xml:space="preserve">
+    <value>여러 개 선택</value>
+  </data>
+  <data name="Main2_SelectedCount" xml:space="preserve">
+    <value>{0}개 선택됨</value>
+  </data>
+  <data name="Main2_ClearSelection" xml:space="preserve">
+    <value>선택 해제</value>
+  </data>
+  <data name="Main2_NodesOnline" xml:space="preserve">
+    <value>{0} / {1} 온라인</value>
+  </data>
+  <data name="Main2_GuestSummary" xml:space="preserve">
+    <value>실행 중 {0} · 중지됨 {1}</value>
+  </data>
+  <data name="Main2_AndTemplates" xml:space="preserve">
+    <value> · 템플릿 {0}</value>
+  </data>
+  <data name="Main2_NoProblems" xml:space="preserve">
+    <value>문제 없음</value>
+  </data>
+  <data name="Main2_CpuOf" xml:space="preserve">
+    <value>{0:F1}% · {1}코어</value>
+  </data>
+  <data name="Main2_Cores" xml:space="preserve">
+    <value>{0}코어</value>
+  </data>
+  <data name="Main2_ConsoleHint" xml:space="preserve">
+    <value>콘솔 열기 (Enter · 더블클릭)</value>
+  </data>
+  <data name="Main2_ToggleDetail" xml:space="preserve">
+    <value>상세 접기 · 펼치기</value>
+  </data>
+  <data name="Main2_CloseDetail" xml:space="preserve">
+    <value>상세 닫기 (Esc)</value>
+  </data>
+  <data name="Main2_CopyId" xml:space="preserve">
+    <value>VMID 복사</value>
+  </data>
+  <data name="Main2_CopyName" xml:space="preserve">
+    <value>이름 복사</value>
+  </data>
+  <data name="Main2_CopyIp" xml:space="preserve">
+    <value>IP 복사</value>
+  </data>
+  <data name="Power_DoingStart" xml:space="preserve">
+    <value>시작 중…</value>
+  </data>
+  <data name="Power_DoingShutdown" xml:space="preserve">
+    <value>종료 중…</value>
+  </data>
+  <data name="Power_DoingStop" xml:space="preserve">
+    <value>강제 정지 중…</value>
+  </data>
+  <data name="Power_DoingReboot" xml:space="preserve">
+    <value>재부팅 중…</value>
+  </data>
+  <data name="Power_DoingSuspend" xml:space="preserve">
+    <value>일시정지 중…</value>
+  </data>
+  <data name="Power_DoingResume" xml:space="preserve">
+    <value>재개 중…</value>
+  </data>
+  <data name="Power_DoingHibernate" xml:space="preserve">
+    <value>최대 절전 중…</value>
+  </data>
+  <data name="Power_DoingReset" xml:space="preserve">
+    <value>리셋 중…</value>
+  </data>
+  <data name="Main2_BulkStartConfirm" xml:space="preserve">
+    <value>게스트 {0}개를 시작할까요?</value>
+  </data>
+  <data name="Main2_BulkShutdownConfirm" xml:space="preserve">
+    <value>게스트 {0}개를 정상 종료할까요?</value>
+  </data>
+  <data name="Main2_BulkRebootConfirm" xml:space="preserve">
+    <value>게스트 {0}개를 재부팅할까요?</value>
+  </data>
+  <data name="Main2_BulkStopConfirm" xml:space="preserve">
+    <value>게스트 {0}개를 강제로 정지할까요? 전원을 뽑는 것과 같아 저장하지 않은 데이터가 사라질 수 있습니다.</value>
+  </data>
+  <data name="Main2_BulkMore" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="Main2_BulkSkipped" xml:space="preserve">
+    <value>지금 할 수 없는 {0}개는 뺐습니다.</value>
+  </data>
+  <data name="Main2_BulkDone" xml:space="preserve">
+    <value>{0} 완료 · 게스트 {1}개</value>
+  </data>
+  <data name="Main2_BulkProblems" xml:space="preserve">
+    <value>{0} · 게스트 {1}개 중 {2}개에 문제가 있습니다</value>
+  </data>
+  <data name="Main2_NodeManageHint" xml:space="preserve">
+    <value>노드 관리 열기 (Enter · 더블클릭)</value>
+  </data>
+  <data name="Main2_NodeGraph" xml:space="preserve">
+    <value>노드 그래프</value>
+  </data>
+  <data name="Main2_OpenStorage" xml:space="preserve">
+    <value>콘텐츠 열기</value>
+  </data>
+  <data name="Main2_TaskSearch" xml:space="preserve">
+    <value>작업·대상·사용자 검색</value>
+  </data>
+  <data name="Main2_NoTaskMatches" xml:space="preserve">
+    <value>조건에 맞는 작업이 없습니다.</value>
+  </data>
+  <data name="Main2_TaskName" xml:space="preserve">
+    <value>작업</value>
+  </data>
+  <data name="Main2_TaskStart" xml:space="preserve">
+    <value>시작</value>
+  </data>
+  <data name="Main2_TaskEnd" xml:space="preserve">
+    <value>끝</value>
+  </data>
+  <data name="Main2_Elapsed" xml:space="preserve">
+    <value>걸린 시간</value>
+  </data>
+  <data name="Main2_Reason" xml:space="preserve">
+    <value>까닭</value>
+  </data>
+  <data name="Main2_NothingToOpen" xml:space="preserve">
+    <value>열 수 있는 화면이 없습니다.</value>
+  </data>
+  <data name="Main2_AndHalted" xml:space="preserve">
+    <value> · 멈춤 {0}</value>
+  </data>
+</root>

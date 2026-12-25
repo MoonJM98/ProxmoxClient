@@ -1,0 +1,43 @@
+<!-- 휴대폰 배치 — 넓은 화면(펼친 폴더블·가로)에서 본문과 단추가 끝까지 늘어나지 않게 -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 본문은 가운데로 모은다. 스크롤 막대는 화면 끝에 남게 ScrollViewer 가 아니라 그 안의 것에 붙인다 -->
+    <Style Selector=":is(Control).body, Border.DialogFooter > :is(Control), ListBox.cards ListBoxItem, ListBox.nav ListBoxItem">
+        <Setter Property="MaxWidth" Value="720" />
+    </Style>
+    <!-- 밑줄 탭은 화면 끝까지 밀리게 여백(12)이 안에 있다 -->
+    <Style Selector="ListBox.SubTabs">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MaxWidth" Value="744" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Margin="12,0" />
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <!-- 길게 눌러 연 메뉴가 가리키는 카드 -->
+    <Style Selector="ListBox.cards > ListBoxItem.held /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
+    </Style>
+    <Style Selector="Button.wide">
+        <Setter Property="MaxWidth" Value="400" />
+    </Style>
+    <Style Selector="Border.DialogFooter">
+        <Setter Property="Padding" Value="12" />
+    </Style>
+    <!-- 기간 칩 다섯(Hour · Day · Week · Month · Year)이 한 줄에 들어가게 -->
+    <Style Selector="RadioButton.chip /template/ Border > Border">
+        <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <!-- 하단 탭 -->
+    <Style Selector="TabbedPage /template/ TabControl#PART_TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="MaxWidth" Value="560" />
+    </Style>
+    <Style Selector=":is(UserControl).typing TabbedPage /template/ TabControl#PART_TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- 좁은 화면에 큰 글자여도 다섯 이름이 잘리지 않고, 아이콘이 고른 탭의 줄에 닿지 않게 -->
+    <Style Selector="TabbedPage TabItem">
+        <Setter Property="Padding" Value="2,8,2,4" />
+    </Style>
+</Styles>

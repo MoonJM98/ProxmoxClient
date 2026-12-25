@@ -1,0 +1,658 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Dc2_HaFencing" xml:space="preserve">
+    <value>Fencing</value>
+  </data>
+  <data name="Tables_State_armed" xml:space="preserve">
+    <value>Armed</value>
+  </data>
+  <data name="Tables_State_standby" xml:space="preserve">
+    <value>Standby</value>
+  </data>
+  <data name="Tables_State_disarming" xml:space="preserve">
+    <value>Disarming HA</value>
+  </data>
+  <data name="Tables_State_disarmed" xml:space="preserve">
+    <value>HA disarmed</value>
+  </data>
+  <data name="Tables_State_disarm_mode" xml:space="preserve">
+    <value>HA disarmed</value>
+  </data>
+  <data name="Tables_State_dead" xml:space="preserve">
+    <value>Not responding</value>
+  </data>
+  <data name="Dc2_ProblemHa_disarmed" xml:space="preserve">
+    <value>HA is disarmed — guests are not recovered if a node fails</value>
+  </data>
+  <data name="Dc2_ProblemHa_disarming" xml:space="preserve">
+    <value>HA is being disarmed — guests will not be recovered if a node fails</value>
+  </data>
+  <data name="Dc2_BackupNodesOff" xml:space="preserve">
+    <value>Offline nodes: {0}
+Guests on these nodes will not be backed up.</value>
+  </data>
+  <data name="Dc2_BackupStarted" xml:space="preserve">
+    <value>Backup started on {0} node(s)</value>
+  </data>
+  <data name="Dc2_BackupSkipped" xml:space="preserve">
+    <value>{0}: skipped (offline)</value>
+  </data>
+  <data name="Dc2_BackupFailed" xml:space="preserve">
+    <value>{0}: not started — {1}</value>
+  </data>
+  <data name="Dc2_BackupNothing" xml:space="preserve">
+    <value>No guests of this job are on online nodes</value>
+  </data>
+  <data name="Dc2_HaMaster" xml:space="preserve">
+    <value>Master {0}</value>
+  </data>
+  <data name="Dc2_HaNode" xml:space="preserve">
+    <value>Node {0}</value>
+  </data>
+  <data name="Dc2_HaLastSeen" xml:space="preserve">
+    <value>Last seen</value>
+  </data>
+  <data name="Dc2_HaMessage" xml:space="preserve">
+    <value>Server message</value>
+  </data>
+  <data name="Dc2_HaFailback" xml:space="preserve">
+    <value>Failback</value>
+  </data>
+  <data name="Dc2_HaRebalance" xml:space="preserve">
+    <value>Auto-rebalance</value>
+  </data>
+  <data name="Dc2_HaRebalanceHint" xml:space="preserve">
+    <value>HA may move this guest when it balances the load across nodes</value>
+  </data>
+  <data name="Tables_State_clearing_error_flag" xml:space="preserve">
+    <value>Clearing error</value>
+  </data>
+  <data name="Tables_State_request_stop" xml:space="preserve">
+    <value>Stop requested</value>
+  </data>
+  <data name="Tables_State_request_start" xml:space="preserve">
+    <value>Start requested</value>
+  </data>
+  <data name="Tables_State_request_start_balance" xml:space="preserve">
+    <value>Choosing a node</value>
+  </data>
+  <data name="Dc2_RuleReasons" xml:space="preserve">
+    <value>Show conflict reasons</value>
+  </data>
+  <data name="Dc2_RuleNoConflict" xml:space="preserve">
+    <value>This rule has no conflicts</value>
+  </data>
+  <data name="Dc2_RuleConflicts" xml:space="preserve">
+    <value>{0} rule(s) not applied because of conflicts</value>
+  </data>
+  <data name="Dc2_RuleSavedConflict" xml:space="preserve">
+    <value>It is not applied because it conflicts with other settings.</value>
+  </data>
+  <data name="Dc2_NodesPrefer" xml:space="preserve">
+    <value>Keep on these nodes</value>
+  </data>
+  <data name="Dc2_NodesAvoid" xml:space="preserve">
+    <value>Keep off these nodes</value>
+  </data>
+  <data name="Dc2_StrictHint" xml:space="preserve">
+    <value>On: always enforced (the guest stops if no node fits). Off: a preference</value>
+  </data>
+  <data name="Tables_State_conflict" xml:space="preserve">
+    <value>Conflict, not used</value>
+  </data>
+  <data name="Dc2_HaRemove" xml:space="preserve">
+    <value>Remove from HA</value>
+  </data>
+  <data name="Dc2_HaInRules" xml:space="preserve">
+    <value>HA rules with this guest: {0}</value>
+  </data>
+  <data name="Dc2_HaPurge" xml:space="preserve">
+    <value>Also remove it from HA rules</value>
+  </data>
+  <data name="Dc2_HaPurgeRule" xml:space="preserve">
+    <value>{0} — only this guest is removed</value>
+  </data>
+  <data name="Dc2_HaPurgeAlone" xml:space="preserve">
+    <value>{0} — has only this guest, so the rule is deleted too</value>
+  </data>
+  <data name="Dc2_HaPurgePair" xml:space="preserve">
+    <value>{0} — only one guest is left, so it no longer applies</value>
+  </data>
+  <data name="Dc2_DisarmNotice" xml:space="preserve">
+    <value>While HA is disarmed, guests are not recovered automatically if a node fails.</value>
+  </data>
+  <data name="Dc2_AlreadyDisarmed" xml:space="preserve">
+    <value>HA is already disarmed.</value>
+  </data>
+  <data name="Dc2_AlreadyArmed" xml:space="preserve">
+    <value>HA is already armed.</value>
+  </data>
+  <data name="Dc2_FewVotes" xml:space="preserve">
+    <value>HA needs at least 3 votes to be reliable (now {0}). Add a node or a QDevice.</value>
+  </data>
+  <data name="Dc2_HaDisabledNotice" xml:space="preserve">
+    <value>The guest is stopped, and HA does not start or move it again.</value>
+  </data>
+  <data name="Dc2_HaIgnoredNotice" xml:space="preserve">
+    <value>HA does not watch this guest. It is not recovered if a node fails.</value>
+  </data>
+  <data name="Dc2_Condition" xml:space="preserve">
+    <value>Condition</value>
+  </data>
+  <data name="Dc2_ConditionKept" xml:space="preserve">
+    <value>This condition was made in the web interface and is shown here for reference. Saving keeps it as is; change it in the web interface.</value>
+  </data>
+  <data name="Dc2_CondAlways" xml:space="preserve">
+    <value>All notifications</value>
+  </data>
+  <data name="Dc2_CondNever" xml:space="preserve">
+    <value>Never matches</value>
+  </data>
+  <data name="Dc2_CondAnd" xml:space="preserve">
+    <value>and</value>
+  </data>
+  <data name="Dc2_CondOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="Dc2_CondNot" xml:space="preserve">
+    <value>not {0}</value>
+  </data>
+  <data name="Dc2_CondOne" xml:space="preserve">
+    <value>exactly one of ({0})</value>
+  </data>
+  <data name="Dc2_CondSeverity" xml:space="preserve">
+    <value>severity {0}</value>
+  </data>
+  <data name="Dc2_Severity_info" xml:space="preserve">
+    <value>info</value>
+  </data>
+  <data name="Dc2_Severity_notice" xml:space="preserve">
+    <value>notice</value>
+  </data>
+  <data name="Dc2_Severity_warning" xml:space="preserve">
+    <value>warning</value>
+  </data>
+  <data name="Dc2_Severity_error" xml:space="preserve">
+    <value>error</value>
+  </data>
+  <data name="Dc2_Severity_unknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="Dc2_AnyIfNone" xml:space="preserve">
+    <value>Leave empty to match any severity.</value>
+  </data>
+  <data name="Dc2_MatchValues" xml:space="preserve">
+    <value>Notification content</value>
+  </data>
+  <data name="Dc2_MatchValuesHint" xml:space="preserve">
+    <value>Picking several values of one field matches any of them.</value>
+  </data>
+  <data name="Dc2_MatchRegex" xml:space="preserve">
+    <value>Match with a regular expression</value>
+  </data>
+  <data name="Dc2_MatchRegexHint" xml:space="preserve">
+    <value>One per line - e.g. hostname=^pve</value>
+  </data>
+  <data name="Dc2_Days" xml:space="preserve">
+    <value>Days</value>
+  </data>
+  <data name="Dc2_DaysHint" xml:space="preserve">
+    <value>Leave empty for every day.</value>
+  </data>
+  <data name="Dc2_TimeRange" xml:space="preserve">
+    <value>Time range</value>
+  </data>
+  <data name="Dc2_TimeRangeHint" xml:space="preserve">
+    <value>e.g. 9:00-17:00 - leave empty for the whole day</value>
+  </data>
+  <data name="Dc2_BadTimeRange" xml:space="preserve">
+    <value>Enter a start and an end, such as 9:00-17:00.</value>
+  </data>
+  <data name="Dc2_ResetBuiltIn" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="Dc2_ResetOnlyModified" xml:space="preserve">
+    <value>Only modified built-in entries can be reset.</value>
+  </data>
+  <data name="Dc2_ResetConfirm" xml:space="preserve">
+    <value>Reset {0} to its default settings? Your changes will be lost.</value>
+  </data>
+  <data name="Dc2_ResetDone" xml:space="preserve">
+    <value>Reset to default.</value>
+  </data>
+  <data name="Dc2_Origin_user-created" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="Dc2_Origin_builtin" xml:space="preserve">
+    <value>Built-in</value>
+  </data>
+  <data name="Dc2_Origin_modified-builtin" xml:space="preserve">
+    <value>Built-in (modified)</value>
+  </data>
+  <data name="Dc2_NoMailAddress" xml:space="preserve">
+    <value>no email address</value>
+  </data>
+  <data name="Dc2_MailToUsers" xml:space="preserve">
+    <value>Recipient users</value>
+  </data>
+  <data name="Dc2_MailTo" xml:space="preserve">
+    <value>Recipient addresses</value>
+  </data>
+  <data name="Dc2_Secrets" xml:space="preserve">
+    <value>Secrets</value>
+  </data>
+  <data name="Dc2_SecretsHint" xml:space="preserve">
+    <value>One 'name: value' per line. Use {{ secrets.name }} in the URL, headers or body.</value>
+  </data>
+  <data name="Dc2_SecretsEditHint" xml:space="preserve">
+    <value>One 'name: value' per line. Stored values are not shown; leave a value empty to keep it, or delete the line to remove it.</value>
+  </data>
+  <data name="Dc2_SecretsBad" xml:space="preserve">
+    <value>Enter one 'name: value' per line. Names must be unique, and a new name needs a value.</value>
+  </data>
+  <data name="Dc2_PciId" xml:space="preserve">
+    <value>device ID</value>
+  </data>
+  <data name="Dc2_PciSubsystem" xml:space="preserve">
+    <value>subsystem ID</value>
+  </data>
+  <data name="Dc2_PciIommu" xml:space="preserve">
+    <value>IOMMU group</value>
+  </data>
+  <data name="Dc2_PciMissing" xml:space="preserve">
+    <value>{0}: no such device on this node.</value>
+  </data>
+  <data name="Dc2_PciDiffers" xml:space="preserve">
+    <value>{0}: the {1} does not match. Entered {2}, actual {3}</value>
+  </data>
+  <data name="Dc2_PciNeedsMdev" xml:space="preserve">
+    <value>{0}: this device supports mediated devices, so 'Use with Mediated Devices' must be on.</value>
+  </data>
+  <data name="Dc2_PciNoMdev" xml:space="preserve">
+    <value>{0}: this device does not support mediated devices, so 'Use with Mediated Devices' must be off.</value>
+  </data>
+  <data name="Dc2_PciUnknown" xml:space="preserve">
+    <value>{0}: the device could not be checked. {1}</value>
+  </data>
+  <data name="Dc2_PciWrongConfirm" xml:space="preserve">
+    <value>{0}
+
+If you save this, guests that use the mapping will not start. Save anyway?</value>
+  </data>
+  <data name="Dc2_PciUnknownConfirm" xml:space="preserve">
+    <value>{0}
+
+Guests that use the mapping will not start if a value is missing or wrong. Save as is?</value>
+  </data>
+  <data name="Dc2_None" xml:space="preserve">
+    <value>(none)</value>
+  </data>
+  <data name="Dc2_SecurityIdHint" xml:space="preserve">
+    <value>Changing this means every registered security key and passkey must be registered again.</value>
+  </data>
+  <data name="Dc2_SecurityIdConfirm" xml:space="preserve">
+    <value>{0}: {1} → {2}
+
+Every registered security key and passkey will stop working, and users who sign in with one must register it again. Save anyway?</value>
+  </data>
+  <data name="Dc2_WebAuthnNeedsDomain" xml:space="preserve">
+    <value>You are connected by IP address. Security keys and passkeys need a domain name.</value>
+  </data>
+  <data name="Dc2_WebAuthnNeedsBoth" xml:space="preserve">
+    <value>Enter both a name and an ID, or clear every field to remove the setting.</value>
+  </data>
+  <data name="Dc2_WebAuthnBadId" xml:space="preserve">
+    <value>Enter only the domain name, without https:// or a port.</value>
+  </data>
+  <data name="Dc2_FillAddress" xml:space="preserve">
+    <value>Fill in the current address</value>
+  </data>
+  <data name="Dc2_PoolCannotRemove" xml:space="preserve">
+    <value>This member cannot be removed in this app.</value>
+  </data>
+  <data name="Dc2_Every15" xml:space="preserve">
+    <value>Every 15 minutes</value>
+  </data>
+  <data name="Dc2_Every30" xml:space="preserve">
+    <value>Every 30 minutes</value>
+  </data>
+  <data name="Dc2_Every2Hours" xml:space="preserve">
+    <value>Every 2 hours</value>
+  </data>
+  <data name="Dc2_Daily" xml:space="preserve">
+    <value>Daily at 21:00</value>
+  </data>
+  <data name="Dc2_TwiceDaily" xml:space="preserve">
+    <value>Daily at 02:30 and 22:30</value>
+  </data>
+  <data name="Dc2_Weekdays" xml:space="preserve">
+    <value>Mon to Fri at 00:00</value>
+  </data>
+  <data name="Dc2_WeekdaysHourly" xml:space="preserve">
+    <value>Mon to Fri, every hour</value>
+  </data>
+  <data name="Dc2_WorkHours" xml:space="preserve">
+    <value>Mon to Fri 07:00 to 18:45, every 15 minutes</value>
+  </data>
+  <data name="Dc2_Sunday" xml:space="preserve">
+    <value>Sunday at 01:00</value>
+  </data>
+  <data name="Dc2_Monthly" xml:space="preserve">
+    <value>First day of each month at 00:00</value>
+  </data>
+  <data name="Dc2_FirstSaturday" xml:space="preserve">
+    <value>First Saturday of each month at 15:00</value>
+  </data>
+  <data name="Dc2_Yearly" xml:space="preserve">
+    <value>January 1 at 00:00</value>
+  </data>
+  <data name="Dc2_NextRuns" xml:space="preserve">
+    <value>Next runs: {0}</value>
+  </data>
+  <data name="Dc2_NeverRuns" xml:space="preserve">
+    <value>This schedule never runs again.</value>
+  </data>
+  <data name="Dc2_BadSchedule" xml:space="preserve">
+    <value>This schedule cannot be read.</value>
+  </data>
+  <data name="Dc2_GuestMissing" xml:space="preserve">
+    <value>{0} - missing or not visible to you</value>
+  </data>
+  <data name="Dc2_SelectExclude" xml:space="preserve">
+    <value>All except selected guests</value>
+  </data>
+  <data name="Dc2_BackupElsewhere" xml:space="preserve">
+    <value>Some selected guests are not on the chosen node. They will not be backed up.</value>
+  </data>
+  <data name="Dc2_NotesUid" xml:space="preserve">
+    <value>{{uid}} unique guest ID (do not use it while any node runs a version older than 9.3; backups on that node would fail)</value>
+  </data>
+  <data name="Dc2_NotBackedUp" xml:space="preserve">
+    <value>Guests not in any backup job ({0}): {1}</value>
+  </data>
+  <data name="Dc2_ShowList" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Dc2_AddToJob" xml:space="preserve">
+    <value>Add to a backup job</value>
+  </data>
+  <data name="Dc2_WhichJob" xml:space="preserve">
+    <value>Backup job</value>
+  </data>
+  <data name="Dc2_NewJob" xml:space="preserve">
+    <value>Create a new job</value>
+  </data>
+  <data name="Dc2_HaMoveInError" xml:space="preserve">
+    <value>A resource in the error state can't be moved. Set its requested state to 'Disabled' under Edit, fix the cause, then start it again.</value>
+  </data>
+  <data name="Dc2_HaMoveBlocked" xml:space="preserve">
+    <value>HA rules prevent this move: {0}</value>
+  </data>
+  <data name="Dc2_HaBlockApart" xml:space="preserve">
+    <value>{0} - must not share a node</value>
+  </data>
+  <data name="Dc2_HaBlockNode" xml:space="preserve">
+    <value>{0} - not allowed on this node</value>
+  </data>
+  <data name="Dc2_HaMovedTogether" xml:space="preserve">
+    <value>Guests moving along: {0}</value>
+  </data>
+  <data name="Dc2_JobDetail" xml:space="preserve">
+    <value>Job details</value>
+  </data>
+  <data name="Dc2_JobDetailTitle" xml:space="preserve">
+    <value>Backup job {0}</value>
+  </data>
+  <data name="Dc2_JobSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Dc2_JobSettingsHint" xml:space="preserve">
+    <value>Advanced settings appear only when they are set.</value>
+  </data>
+  <data name="Dc2_Keep" xml:space="preserve">
+    <value>Retention</value>
+  </data>
+  <data name="Dc2_KeepByStorage" xml:space="preserve">
+    <value>Storage setting</value>
+  </data>
+  <data name="Dc2_keep_last" xml:space="preserve">
+    <value>last {0}</value>
+  </data>
+  <data name="Dc2_keep_hourly" xml:space="preserve">
+    <value>hourly {0}</value>
+  </data>
+  <data name="Dc2_keep_daily" xml:space="preserve">
+    <value>daily {0}</value>
+  </data>
+  <data name="Dc2_keep_weekly" xml:space="preserve">
+    <value>weekly {0}</value>
+  </data>
+  <data name="Dc2_keep_monthly" xml:space="preserve">
+    <value>monthly {0}</value>
+  </data>
+  <data name="Dc2_keep_yearly" xml:space="preserve">
+    <value>yearly {0}</value>
+  </data>
+  <data name="Dc2_Excluded" xml:space="preserve">
+    <value>Excluded</value>
+  </data>
+  <data name="Dc2_ServerDefault" xml:space="preserve">
+    <value>Empty = server default</value>
+  </data>
+  <data name="Dc2_StartTimeout" xml:space="preserve">
+    <value>Start timeout (s)</value>
+  </data>
+  <data name="Dc2_StartTimeoutHint" xml:space="preserve">
+    <value>VMs only. Empty = decided per guest.</value>
+  </data>
+  <data name="Dc2_CtRestart" xml:space="preserve">
+    <value>Running containers are restarted while they move, so their services are interrupted.</value>
+  </data>
+  <data name="Dc2_CtRestartNames" xml:space="preserve">
+    <value>{0} running container(s) ({1}) are restarted while they move, so their services are interrupted.</value>
+  </data>
+  <data name="Dc2_PoolAclTitle" xml:space="preserve">
+    <value>Permissions of pool {0}</value>
+  </data>
+  <data name="Dc2_PoolAclHint" xml:space="preserve">
+    <value>Permissions granted on this pool. They also apply to the guests and storages in it.</value>
+  </data>
+  <data name="Dc2_PoolName" xml:space="preserve">
+    <value>Start with a letter. Use only letters, digits, dots, - and _.</value>
+  </data>
+  <data name="Dc2_PoolParent" xml:space="preserve">
+    <value>Parent pool</value>
+  </data>
+  <data name="Dc2_PoolNoStorages" xml:space="preserve">
+    <value>No storage to add. All of them are already in this pool.</value>
+  </data>
+  <data name="Dc2_PoolNoGuests" xml:space="preserve">
+    <value>No guest to add. All of them are already in this pool.</value>
+  </data>
+  <data name="Dc2_PoolGuestsElsewhere" xml:space="preserve">
+    <value>Guests in another pool must be removed from it first.</value>
+  </data>
+  <data name="Dc2_PoolMovesHint" xml:space="preserve">
+    <value>Guests in another pool are removed from it.</value>
+  </data>
+  <data name="Dc2_PoolMoves" xml:space="preserve">
+    <value>{0} guest(s) will leave their current pool: {1}</value>
+  </data>
+  <data name="Dc2_PoolAddVnet" xml:space="preserve">
+    <value>Add VNet</value>
+  </data>
+  <data name="Dc2_PoolNoVnets" xml:space="preserve">
+    <value>No VNet to add. Create one under SDN first.</value>
+  </data>
+  <data name="Dc2_PoolVlan" xml:space="preserve">
+    <value>Allowed VLANs</value>
+  </data>
+  <data name="Dc2_PoolVlanHint" xml:space="preserve">
+    <value>The tags users with only pool permissions may use on this VNet.</value>
+  </data>
+  <data name="Dc2_VlanUntagged" xml:space="preserve">
+    <value>Untagged only</value>
+  </data>
+  <data name="Dc2_VlanOne" xml:space="preserve">
+    <value>One tag</value>
+  </data>
+  <data name="Dc2_VlanAll" xml:space="preserve">
+    <value>All tags</value>
+  </data>
+  <data name="Dc2_PickPool" xml:space="preserve">
+    <value>pool {0}</value>
+  </data>
+  <data name="Dc2_KindRunning" xml:space="preserve">
+    <value>{0}: {1} running</value>
+  </data>
+  <data name="Dc2_AndStopped" xml:space="preserve">
+    <value> · {0} stopped</value>
+  </data>
+  <data name="Dc2_CountedStorages" xml:space="preserve">
+    <value>Storages counted in the total</value>
+  </data>
+  <data name="Dc2_CountedHint" xml:space="preserve">
+    <value>Saved on this device only. A storage left out is still reported when it fills up.</value>
+  </data>
+  <data name="Dc2_CountedOf" xml:space="preserve">
+    <value>{1} of {0} storages</value>
+  </data>
+  <data name="Dc2_Choose" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="Dc2_MixedSubscription" xml:space="preserve">
+    <value>Nodes have different subscription levels.</value>
+  </data>
+  <data name="Dc2_NoSubscription" xml:space="preserve">
+    <value>no subscription</value>
+  </data>
+  <data name="Dc2_Subscription" xml:space="preserve">
+    <value>{0} subscription</value>
+  </data>
+  <data name="Dc2_MaintenanceOn" xml:space="preserve">
+    <value>Start maintenance</value>
+  </data>
+  <data name="Dc2_MaintenanceOff" xml:space="preserve">
+    <value>End maintenance</value>
+  </data>
+  <data name="Dc2_MaintenanceOnBlocked" xml:space="preserve">
+    <value>Select a node row that is not in maintenance. Not available while HA is disarmed.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffBlocked" xml:space="preserve">
+    <value>Select a node row that is in maintenance.</value>
+  </data>
+  <data name="Dc2_MaintenanceOnConfirm" xml:space="preserve">
+    <value>Put node {0} into maintenance?
+
+Its HA guests move to other nodes. It stays on after a reboot, and the guests move back when you end it.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffConfirm" xml:space="preserve">
+    <value>End maintenance on node {0}?
+
+The HA guests that were moved away come back to this node.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffDisarmed" xml:space="preserve">
+    <value>End maintenance on node {0}?
+
+The HA guests that were moved away come back once HA is armed again.</value>
+  </data>
+  <data name="Dc2_MaintenanceRequested" xml:space="preserve">
+    <value>Maintenance requested.</value>
+  </data>
+  <data name="Dc2_MaintenanceEndRequested" xml:space="preserve">
+    <value>Requested to end maintenance.</value>
+  </data>
+  <data name="Tables_State_maintenance_queued" xml:space="preserve">
+    <value>Maintenance queued</value>
+  </data>
+  <data name="Tables_State_maintenance_requested" xml:space="preserve">
+    <value>Maint. requested</value>
+  </data>
+  <data name="Dc2_LogWarnings" xml:space="preserve">
+    <value>Warnings and errors</value>
+  </data>
+  <data name="Dc2_LogErrors" xml:space="preserve">
+    <value>Errors only</value>
+  </data>
+  <data name="Dc2_LogPid" xml:space="preserve">
+    <value>PID</value>
+  </data>
+  <data name="Tables_State_warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Dc2_NotifyType_vzdump" xml:space="preserve">
+    <value>Backup</value>
+  </data>
+  <data name="Dc2_NotifyType_replication" xml:space="preserve">
+    <value>Replication</value>
+  </data>
+  <data name="Dc2_NotifyType_fencing" xml:space="preserve">
+    <value>Node fencing</value>
+  </data>
+  <data name="Dc2_NotifyType_package-updates" xml:space="preserve">
+    <value>Package updates</value>
+  </data>
+  <data name="Dc2_NotifyType_system-mail" xml:space="preserve">
+    <value>System mail for root</value>
+  </data>
+  <data name="Dc2_NotifyType_multipath" xml:space="preserve">
+    <value>Multipath disks</value>
+  </data>
+  <data name="Dc2_OnlineHint" xml:space="preserve">
+    <value>If off, running guests can't be moved.</value>
+  </data>
+  <data name="Dc2_NodePriority" xml:space="preserve">
+    <value>{0} (priority {1})</value>
+  </data>
+  <data name="Dc2_VnetTagVlan" xml:space="preserve">
+    <value>VLAN ID (1-4094)</value>
+  </data>
+  <data name="Dc2_VnetTagQinq" xml:space="preserve">
+    <value>Inner VLAN ID (1-4094). Leave empty to use only the service VLAN.</value>
+  </data>
+  <data name="Dc2_VnetTagVni" xml:space="preserve">
+    <value>VNI (1-16777215). Must not be used by another VNet.</value>
+  </data>
+  <data name="Dc2_VnetTagNeeded" xml:space="preserve">
+    <value>A VNet in a {0} zone needs a tag.</value>
+  </data>
+  <data name="Dc2_DhcpLine" xml:space="preserve">
+    <value>Line {0} of the DHCP ranges is not valid: {1}
+Write it like '10.0.0.100 - 10.0.0.200'.</value>
+  </data>
+  <data name="Dc2_TokenPolicy" xml:space="preserve"><value>API token policy</value></data>
+  <data name="Dc2_TokenMaxDays" xml:space="preserve"><value>Maximum lifetime (days)</value></data>
+  <data name="Dc2_TokenMaxDaysHint" xml:space="preserve"><value>Leave empty for no limit. With a limit, every token needs an expiration date.</value></data>
+  <data name="Dc2_TokenUsesMax" xml:space="preserve"><value>Use the maximum lifetime when no expiration date is given</value></data>
+  <data name="Dc2_TokenNeedsExpiry" xml:space="preserve"><value>Expiration date required</value></data>
+  <data name="Dc2_TokenNoExtension" xml:space="preserve"><value>Expiration dates can't be moved later</value></data>
+  <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>Allow a later date when the secret is regenerated</value></data>
+  <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>Privilege separation required</value></data>
+  <data name="Dc2_NextIdUnique" xml:space="preserve"><value>Only suggest IDs that were never used</value></data>
+  <data name="Dc2_NextIdEnforce" xml:space="preserve"><value>Reject IDs that break these rules</value></data>
+  <data name="Dc2_NextIdEnforceHint" xml:space="preserve"><value>Guests cannot be created with an ID outside the range or, with the option above, with an ID that was used before.</value></data>
+  <data name="Dc2_LogRate" xml:space="preserve"><value>Allowed log entries</value></data>
+  <data name="Dc2_LogRateUnit" xml:space="preserve"><value>Period</value></data>
+  <data name="Dc2_LogBurst" xml:space="preserve"><value>Burst</value></data>
+  <data name="Dc2_LogRateText" xml:space="preserve"><value>{0} {1}, up to {2} at once</value></data>
+  <data name="Dc2_Per_second" xml:space="preserve"><value>per second</value></data>
+  <data name="Dc2_Per_minute" xml:space="preserve"><value>per minute</value></data>
+  <data name="Dc2_Per_hour" xml:space="preserve"><value>per hour</value></data>
+  <data name="Dc2_Per_day" xml:space="preserve"><value>per day</value></data>
+  <data name="Dc2_SmurfLog" xml:space="preserve"><value>SMURFS log level</value></data>
+  <data name="Dc2_TcpFlagsLog" xml:space="preserve"><value>TCP flags log level</value></data>
+  <data name="Dc2_ConntrackTimeout" xml:space="preserve"><value>Conntrack timeout (seconds)</value></data>
+  <data name="Dc2_MapPickHint" xml:space="preserve"><value>Your choice is added as a line under 'Per-node mapping'. Repeat for each node.</value></data>
+  <data name="Dc2_MapPickDirHint" xml:space="preserve"><value>This adds a line for the node under 'Per-node mapping'. Type the path at the end of it.</value></data>
+  <data name="Dc2_FabricPick" xml:space="preserve"><value>Choose an interface</value></data>
+  <data name="Dc2_FabricPickHint" xml:space="preserve"><value>Your choice is added as a line below.</value></data>
+  <data name="Dc2_RoutePickMatch" xml:space="preserve"><value>Choose a match condition</value></data>
+  <data name="Dc2_RoutePickSet" xml:space="preserve"><value>Choose what to set</value></data>
+  <data name="Dc2_RoutePickHint" xml:space="preserve"><value>Your choice is added as a line below. Type the value at the end of it.</value></data>
+  <data name="Dc2_RouteTarget" xml:space="preserve"><value>Go to order</value></data>
+  <data name="Dc2_NoValue" xml:space="preserve"><value>Missing value: {0}</value></data>
+</root>

@@ -1,4 +1,5 @@
 using Avalonia.Markup.Xaml;
+using ProxmoxClient.UI.Platform;
 
 namespace ProxmoxClient.UI.Localization;
 
@@ -10,5 +11,14 @@ public sealed class TrExtension(string key) : MarkupExtension
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         return L.T(Key);
+    }
+}
+
+/// <summary>XAML 에서 <c>{l:Keys Ctrl+1}</c> 로 단축키를 적는다 — 맥에서는 ⌘1.</summary>
+public sealed class KeysExtension(string keys) : MarkupExtension
+{
+    public override object ProvideValue(IServiceProvider serviceProvider)
+    {
+        return PlatformInfo.Shortcut(keys);
     }
 }

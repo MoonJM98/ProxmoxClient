@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +12,7 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public sealed partial class DialogService : ObservableObject
 {
+    private const int MaxNotices = 3;
     private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(3);
     private readonly Queue<DialogRequest> _pending = new();
     private DispatcherTimer? _toastTimer;
@@ -26,7 +28,14 @@ public sealed partial class DialogService : ObservableObject
 
     public bool IsSheetOpen => Sheet is not null;
 
-    private TaskCompletionSource? _sheetClosed;
+    /// <summary>열린 시트들 — 맨 뒤가 보이는 것. 보내는 중인 입력 창 위에만 겹친다.</summary>
+    private readonly List<(Avalonia.Controls.Control Content, TaskCompletionSource Closed)> _sheets = [];
+
+    /// <summary>모두 닫은 횟수 — 기다리는 사이 바뀌면 띄우지 않는다.</summary>
+    private int _closedAll;
+
+    /// <summary>먼저 열린 대화상자가 닫히기를 기다리게 됐다.</summary>
+    public event Action? Waiting;
 
     partial void OnSheetChanged(Avalonia.Controls.Control? value)
     {
@@ -35,24 +44,42 @@ public sealed partial class DialogService : ObservableObject
 
     /// <summary>
     ///     내용을 화면 위에 띄우고 <see cref="CloseSheet" /> 가 불릴 때까지 기다린다(결과는 내용이 스스로 보관).
-    ///     이미 열린 것이 있으면 그것이 닫힌 뒤에 띄운다.
+    ///     이미 열린 것이 있으면 그것이 닫힌 뒤에 띄운다. 보내는 중인 입력 창은 그 요청이 끝나야 닫히므로,
+    ///     그사이 필요한 것(2단계 인증 등)은 그 위에 띄운다.
     /// </summary>
     public async Task ShowSheetAsync(Avalonia.Controls.Control content)
     {
-        while (_sheetClosed is { } open) await open.Task;
+        var closedAll = _closedAll;
+        while (_sheets.Count > 0 && _sheets[^1].Content is not IBusySheet { IsBusy: true })
+        {
+            Waiting?.Invoke();
+            await _sheets[^1].Closed.Task;
+            if (closedAll != _closedAll) return;
+        }
 
-        _sheetClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closed = _sheetClosed.Task;
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sheets.Add((content, closed));
         Sheet = content;
-        await closed;
+        await closed.Task;
     }
 
-    public void CloseSheet()
+    /// <summary>시트를 닫는다 — 무엇인지 주지 않으면 맨 위의 것.</summary>
+    public void CloseSheet(Avalonia.Controls.Control? content = null)
     {
-        var open = _sheetClosed;
-        _sheetClosed = null;
-        Sheet = null;
-        open?.TrySetResult();
+        var index = content is null ? _sheets.Count - 1 : _sheets.FindIndex(s => s.Content == content);
+        if (index < 0) return;
+
+        var closed = _sheets[index].Closed;
+        _sheets.RemoveAt(index);
+        Sheet = _sheets.Count > 0 ? _sheets[^1].Content : null;
+        closed.TrySetResult();
+    }
+
+    /// <summary>열린 시트를 모두 닫는다 — 차례를 기다리던 것도 띄우지 않는다.</summary>
+    public void CloseSheets()
+    {
+        _closedAll++;
+        while (IsSheetOpen) CloseSheet();
     }
 
     [ObservableProperty] public partial string? BusyText { get; private set; }
@@ -90,14 +117,24 @@ public sealed partial class DialogService : ObservableObject
         return ShowAsync(new DialogRequest(title, message) { HasCancel = false });
     }
 
+    /// <param name="details">[자세히]를 눌러야 보이는 글(요청 주소 등).</param>
+    /// <param name="more">창을 띄운 뒤에야 아는 말(없으면 null) — 알게 되면 글 끝에 붙인다.</param>
     public async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null,
-        bool destructive = false)
+        bool destructive = false, string? details = null, Task<string?>? more = null)
     {
-        return await ShowAsync(new DialogRequest(title, message)
+        var request = new DialogRequest(title, message)
         {
             ConfirmText = confirmText ?? L.T("Common_Ok"),
-            IsDestructive = destructive
-        });
+            IsDestructive = destructive,
+            Details = details
+        };
+        if (more is not null) _ = AppendAsync(request, more);
+        return await ShowAsync(request);
+    }
+
+    private static async Task AppendAsync(DialogRequest request, Task<string?> more)
+    {
+        if (await more is { } text) request.Message += "\n\n" + text;
     }
 
     /// <summary>한 줄 입력 — 취소하면 null. <paramref name="checkLabel" /> 을 주면 확인란 하나를 함께 보여 준다.</summary>
@@ -125,6 +162,17 @@ public sealed partial class DialogService : ObservableObject
             _toastTimer.Stop();
             _toastTimer.Start();
         });
+    }
+
+    /// <summary>닫을 때까지 남는 알림(새 것이 아래) — 놓치면 안 되는 결과.</summary>
+    public ObservableCollection<Notice> Notices { get; } = [];
+
+    /// <summary>알림을 남긴다. 너무 많으면 오래된 것부터 뺀다. UI 스레드에서 부른다.</summary>
+    public void Notify(Notice notice)
+    {
+        notice.Closed += () => Notices.Remove(notice);
+        while (Notices.Count >= MaxNotices) Notices.RemoveAt(0);
+        Notices.Add(notice);
     }
 
     /// <summary>
@@ -194,9 +242,14 @@ public sealed partial class DialogService : ObservableObject
     {
         request.Closed += OnClosed;
         if (Current is null)
+        {
             Current = request;
+        }
         else
+        {
             _pending.Enqueue(request);
+            Waiting?.Invoke();
+        }
 
         return request.Result;
     }
@@ -238,11 +291,57 @@ public sealed partial class DialogService : ObservableObject
 
 public sealed record PromptResult(string Text, bool IsChecked);
 
+/// <summary>닫을 때까지 남는 알림 하나 — 제목·까닭과 단추 하나(예: 로그 보기).</summary>
+public sealed partial class Notice(string title, string message)
+{
+    public string Title { get; } = title;
+
+    public string Message { get; } = message;
+
+    public bool HasMessage => Message.Length > 0;
+
+    /// <summary>실패가 아니라 주의할 일 — 색만 다르다.</summary>
+    public bool IsWarning { get; init; }
+
+    public string? ActionText { get; init; }
+
+    public Func<Task>? Action { get; init; }
+
+    public bool HasAction => Action is not null;
+
+    public event Action? Closed;
+
+    [RelayCommand]
+    public void Close()
+    {
+        Closed?.Invoke();
+    }
+
+    [RelayCommand]
+    private async Task RunAction()
+    {
+        Close();
+        if (Action is { } action) await action();
+    }
+}
+
 /// <summary>뒤로 가기로 닫을 수 있는 시트(취소와 같다).</summary>
 public interface IDismissible
 {
     void Dismiss();
 }
+
+/// <summary>서버에 보내는 동안 닫히지 않는 시트(입력 창).</summary>
+public interface IBusySheet
+{
+    bool IsBusy { get; }
+}
+
+/// <summary>표처럼 넓은 자리가 필요한 시트.</summary>
+public interface IWideSheet;
+
+/// <summary>화면 위쪽에 뜨는 시트(찾기) — 결과가 늘고 줄어도 입력 칸은 제자리다. 바깥을 누르거나 뒤로 가기로 닫힌다.</summary>
+public interface ITopSheet : IDismissible;
 
 /// <summary>화면 아래에서 올라오는 시트(휴대폰) — 바깥을 누르거나 뒤로 가기로 닫힌다.</summary>
 public interface IBottomSheet : IDismissible;
@@ -254,9 +353,16 @@ public sealed partial class DialogRequest(string title, string message) : Observ
 
     public string Title { get; } = title;
 
-    public string Message { get; } = message;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    public partial string Message { get; set; } = message;
 
     public bool HasMessage => Message.Length > 0;
+
+    /// <summary>[자세히]를 눌러야 보이는 글.</summary>
+    public string? Details { get; init; }
+
+    public bool HasDetails => Details is not null;
 
     public string ConfirmText { get; init; } = L.T("Common_Ok");
 

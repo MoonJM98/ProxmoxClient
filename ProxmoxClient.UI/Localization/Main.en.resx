@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Main2_LeaveHint" xml:space="preserve">
+    <value>Disconnect and go back to the server list</value>
+  </data>
+  <data name="Main2_LeaveRunning" xml:space="preserve">
+    <value>{0} running task(s) will continue on the server, but you won't be told how they end.</value>
+  </data>
+  <data name="Main2_RefreshHint" xml:space="preserve">
+    <value>Refresh (F5)</value>
+  </data>
+  <data name="Main2_Lost" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="Main2_LostSince" xml:space="preserve">
+    <value>Disconnected · last updated {0}</value>
+  </data>
+  <data name="Main2_SearchHint" xml:space="preserve">
+    <value>Search (Ctrl+F) · Clear (Esc)&#10;node:pve1 · tag:prod · pool:dev · kind:ct finds only that node, tag, pool or type</value>
+  </data>
+  <data name="Main2_ClearSearch" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="Main2_Count" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Main2_NoGuests" xml:space="preserve">
+    <value>There are no guests yet.</value>
+  </data>
+  <data name="Main2_NoMatches" xml:space="preserve">
+    <value>No guests match.</value>
+  </data>
+  <data name="Main2_TapSelect" xml:space="preserve">
+    <value>Select several</value>
+  </data>
+  <data name="Main2_SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="Main2_ClearSelection" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="Main2_NodesOnline" xml:space="preserve">
+    <value>{0} of {1} online</value>
+  </data>
+  <data name="Main2_GuestSummary" xml:space="preserve">
+    <value>{0} running · {1} stopped</value>
+  </data>
+  <data name="Main2_AndTemplates" xml:space="preserve">
+    <value> · {0} template(s)</value>
+  </data>
+  <data name="Main2_NoProblems" xml:space="preserve">
+    <value>No problems</value>
+  </data>
+  <data name="Main2_CpuOf" xml:space="preserve">
+    <value>{0:F1}% of {1} CPU(s)</value>
+  </data>
+  <data name="Main2_Cores" xml:space="preserve">
+    <value>{0} CPU(s)</value>
+  </data>
+  <data name="Main2_ConsoleHint" xml:space="preserve">
+    <value>Open console (Enter · double-click)</value>
+  </data>
+  <data name="Main2_ToggleDetail" xml:space="preserve">
+    <value>Collapse or expand details</value>
+  </data>
+  <data name="Main2_CloseDetail" xml:space="preserve">
+    <value>Close details (Esc)</value>
+  </data>
+  <data name="Main2_CopyId" xml:space="preserve">
+    <value>Copy VMID</value>
+  </data>
+  <data name="Main2_CopyName" xml:space="preserve">
+    <value>Copy name</value>
+  </data>
+  <data name="Main2_CopyIp" xml:space="preserve">
+    <value>Copy IP address</value>
+  </data>
+  <data name="Power_DoingStart" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="Power_DoingShutdown" xml:space="preserve">
+    <value>Shutting down…</value>
+  </data>
+  <data name="Power_DoingStop" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="Power_DoingReboot" xml:space="preserve">
+    <value>Rebooting…</value>
+  </data>
+  <data name="Power_DoingSuspend" xml:space="preserve">
+    <value>Pausing…</value>
+  </data>
+  <data name="Power_DoingResume" xml:space="preserve">
+    <value>Resuming…</value>
+  </data>
+  <data name="Power_DoingHibernate" xml:space="preserve">
+    <value>Hibernating…</value>
+  </data>
+  <data name="Power_DoingReset" xml:space="preserve">
+    <value>Resetting…</value>
+  </data>
+  <data name="Main2_BulkStartConfirm" xml:space="preserve">
+    <value>Start {0} guest(s)?</value>
+  </data>
+  <data name="Main2_BulkShutdownConfirm" xml:space="preserve">
+    <value>Shut down {0} guest(s)?</value>
+  </data>
+  <data name="Main2_BulkRebootConfirm" xml:space="preserve">
+    <value>Reboot {0} guest(s)?</value>
+  </data>
+  <data name="Main2_BulkStopConfirm" xml:space="preserve">
+    <value>Force stop {0} guest(s)? This is like pulling the plug; unsaved data may be lost.</value>
+  </data>
+  <data name="Main2_BulkMore" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Main2_BulkSkipped" xml:space="preserve">
+    <value>{0} guest(s) that can't do this now are left out.</value>
+  </data>
+  <data name="Main2_BulkDone" xml:space="preserve">
+    <value>{0}: {1} done</value>
+  </data>
+  <data name="Main2_BulkProblems" xml:space="preserve">
+    <value>{0}: problems with {2} of {1}</value>
+  </data>
+  <data name="Main2_NodeManageHint" xml:space="preserve">
+    <value>Manage node (Enter · double-click)</value>
+  </data>
+  <data name="Main2_NodeGraph" xml:space="preserve">
+    <value>Node graphs</value>
+  </data>
+  <data name="Main2_OpenStorage" xml:space="preserve">
+    <value>Open contents</value>
+  </data>
+  <data name="Main2_TaskSearch" xml:space="preserve">
+    <value>Search task, target, user</value>
+  </data>
+  <data name="Main2_NoTaskMatches" xml:space="preserve">
+    <value>No tasks match.</value>
+  </data>
+  <data name="Main2_TaskName" xml:space="preserve">
+    <value>Task</value>
+  </data>
+  <data name="Main2_TaskStart" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Main2_TaskEnd" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="Main2_Elapsed" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Main2_Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Main2_NothingToOpen" xml:space="preserve">
+    <value>There is nothing to open for this item.</value>
+  </data>
+  <data name="Main2_AndHalted" xml:space="preserve">
+    <value> · {0} halted</value>
+  </data>
+</root>

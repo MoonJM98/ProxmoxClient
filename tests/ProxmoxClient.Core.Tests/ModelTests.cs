@@ -91,6 +91,45 @@ public class UpidTests
         Assert.Equal("aptupdate", task.Type);
         Assert.Equal("", task.Id);
         Assert.Equal("root@pam!ci", task.User);
+        Assert.Equal("ci", task.TokenName);
+        Assert.Equal(0x1234, task.Pid);
+    }
+
+    [Fact]
+    public void WithoutUpidPidAndTokenAreUnknown()
+    {
+        var task = ProxmoxApiClient.ParseUpid("not-a-upid");
+        Assert.Null(task.Pid);
+        Assert.Null(task.TokenName);
+        Assert.Null(ProxmoxApiClient.ParseUpid("UPID:pve1:0000A1B2:0012C3D4:68E5A6C0:qmstart:100:root@pam:").TokenName);
+    }
+
+    [Fact]
+    public void EndTimeSurvivesAStatusWithoutOne()
+    {
+        // 작업 상태 응답에는 끝난 시각이 없다 — 방금 끝났으면 지금으로 채우고, 아는 값은 지우지 않는다
+        var task = new PveTask { Status = "running" };
+        task.CopyFrom(new PveTask { Status = "running" });
+        Assert.Null(task.EndTimeUtc);
+
+        task.CopyFrom(new PveTask { Status = "OK" });
+        var ended = Assert.NotNull(task.EndTimeUtc);
+        Assert.InRange(ended, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
+
+        task.EndTimeUtc = ended.AddHours(-1);
+        task.CopyFrom(new PveTask { Status = "OK" });
+        Assert.Equal(ended.AddHours(-1), task.EndTimeUtc);
+    }
+
+    [Theory]
+    [InlineData("OK", true, "")]
+    [InlineData("WARNINGS: 2", true, "2")]
+    [InlineData("ERROR: unexpected status", false, "")]
+    [InlineData("running", false, "")]
+    public void WarningsStillMeanSuccess(string status, bool succeeded, string warnings)
+    {
+        var task = new PveTask { Status = status };
+        Assert.Equal((succeeded, warnings), (task.Succeeded, task.Warnings));
     }
 
     [Theory]
@@ -112,5 +151,23 @@ public class UpidTests
         var task = ProxmoxApiClient.ParseUpid("UPID:pve1:1:2:zzzz:qmstart:100:root@pam:");
         Assert.Equal("pve1", task.Node);
         Assert.Equal(default, task.StartTimeUtc);
+    }
+}
+
+public class PveResourceTests
+{
+    [Fact]
+    public void HeldStatusSurvivesLateSnapshotUntilItCatchesUp()
+    {
+        var guest = new PveResource { Status = "running" };
+        guest.HoldStatus("stopped"); // 방금 직접 읽은 실시간 상태
+
+        guest.CopyFrom(new PveResource { Status = "running", MemBytes = 5 }); // 몇 초 늦은 클러스터 목록
+        Assert.Equal("stopped", guest.Status);
+        Assert.Equal(5, guest.MemBytes);
+
+        guest.CopyFrom(new PveResource { Status = "stopped" }); // 목록이 따라왔다
+        guest.CopyFrom(new PveResource { Status = "running" }); // 그 뒤 다시 켜졌다
+        Assert.Equal("running", guest.Status);
     }
 }

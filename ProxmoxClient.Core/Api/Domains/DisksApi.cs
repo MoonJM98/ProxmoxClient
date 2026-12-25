@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api.Versioning;
+using ProxmoxClient.Core.Models;
 using Row = System.Collections.Generic.IReadOnlyDictionary<string, string>;
 
 namespace ProxmoxClient.Core.Api.Domains;
@@ -11,11 +12,12 @@ public sealed class DisksApi(ProxmoxApiClient api) : PveDomainApi(api)
 {
     private static string D(string node) => $"nodes/{Seg(node)}/disks";
 
-    /// <param name="unusedOnly">아무도 쓰지 않는 디스크만(새 저장소·OSD 용).</param>
+    /// <summary>디스크와 그 파티션(parent 가 있는 줄).</summary>
+    /// <param name="unusedOnly">아무도 쓰지 않는 것만(새 저장소·OSD 용).</param>
     [PveApi("GET", "/nodes/{node}/disks/list")]
     public Task<IReadOnlyList<Row>> ListAsync(string node, bool unusedOnly = false, CancellationToken ct = default)
     {
-        return Api.GetTableAsync(unusedOnly ? $"{D(node)}/list?type=unused" : $"{D(node)}/list", ct);
+        return Api.GetTableAsync($"{D(node)}/list?include-partitions=1{(unusedOnly ? "&type=unused" : "")}", ct);
     }
 
     /// <summary>SMART 속성표(ATA). NVMe 등은 빈 목록 — <see cref="SmartTextAsync" /> 를 쓴다.</summary>
@@ -61,6 +63,13 @@ public sealed class DisksApi(ProxmoxApiClient api) : PveDomainApi(api)
     public Task<IReadOnlyList<Row>> ListStorageAsync(string node, string kind, CancellationToken ct = default)
     {
         return Api.GetTableAsync($"{D(node)}/{Kind(kind)}", ct);
+    }
+
+    /// <summary>ZFS 풀 하나의 자세한 상태 — 마지막 점검·권장 조치와 장치마다의 오류 수.</summary>
+    [PveApi("GET", "/nodes/{node}/disks/zfs/{name}")]
+    public async Task<ZfsPool> ZfsPoolAsync(string node, string name, CancellationToken ct = default)
+    {
+        return ZfsPool.Parse(await Api.GetJsonAsync($"{D(node)}/zfs/{Seg(name)}", ct).ConfigureAwait(false));
     }
 
     /// <summary>저장소 만들기(작업 UPID) — kind: lvm·lvmthin·directory·zfs.</summary>

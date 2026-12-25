@@ -8,13 +8,11 @@ using ProxmoxClient.UI.ViewModels;
 namespace ProxmoxClient.UI.Views.Login;
 
 /// <summary>"서버 관리"(WPF ServerManagerWindow) — 저장된 서버 목록에서 추가·편집·삭제.</summary>
-public sealed partial class ServerManagerViewModel : ViewModelBase
+public sealed partial class ServerManagerViewModel : StatusViewModelBase
 {
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
 
     [ObservableProperty] public partial ProfileItem? Selected { get; set; }
-
-    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
 
     /// <summary>목록을 다시 읽는다. 선택은 <paramref name="selectId" /> 또는 이전 선택 서버를 유지한다.</summary>
     public async Task RefreshAsync(Guid? selectId = null)
@@ -23,7 +21,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
         var profiles = await AppServices.Profiles.LoadAsync();
         Profiles.Clear();
         foreach (var profile in profiles)
-            Profiles.Add(new ProfileItem(profile, AppServices.Profiles.GetSecret(profile) is not null));
+            Profiles.Add(new ProfileItem(profile));
 
         Selected = Profiles.FirstOrDefault(p => p.Profile.Id == previous) ?? Profiles.FirstOrDefault();
     }
@@ -34,7 +32,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
         return AppServices.Navigator.PushViewAsync(L.T("ProfileRegisterWindow_01"),
             new ProfileRegisterView(saved =>
             {
-                Status = L.T("ServerManagerWindow_M01", saved.Name);
+                ShowStatus(L.T("ServerManagerWindow_M01", saved.Name), StatusLevel.Good);
                 _ = RefreshAsync(saved.Id);
             }));
     }
@@ -44,7 +42,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
     {
         if (Selected is not { } item)
         {
-            Status = L.T("ServerManagerWindow_M02");
+            ShowStatus(L.T("ServerManagerWindow_M02"), StatusLevel.Warning);
             return Task.CompletedTask;
         }
 
@@ -52,7 +50,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
         {
             Finished = saved =>
             {
-                if (saved) Status = L.T("ServerManagerWindow_M03");
+                if (saved) ShowStatus(L.T("ServerManagerWindow_M03"), StatusLevel.Good);
                 _ = RefreshAsync(item.Profile.Id);
             }
         });
@@ -63,7 +61,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
     {
         if (Selected is not { } item)
         {
-            Status = L.T("ServerManagerWindow_M04");
+            ShowStatus(L.T("ServerManagerWindow_M04"), StatusLevel.Warning);
             return;
         }
 
@@ -75,7 +73,7 @@ public sealed partial class ServerManagerViewModel : ViewModelBase
         if (!await TryAsync(() => AppServices.Profiles.DeleteAsync(item.Profile))) return;
 
         await RefreshAsync();
-        Status = L.T("ServerManagerWindow_M06", name);
+        ShowStatus(L.T("ServerManagerWindow_M06", name), StatusLevel.Good);
     }
 
     [RelayCommand]

@@ -1,0 +1,658 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Dc2_HaFencing" xml:space="preserve">
+    <value>펜싱</value>
+  </data>
+  <data name="Tables_State_armed" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="Tables_State_standby" xml:space="preserve">
+    <value>대기</value>
+  </data>
+  <data name="Tables_State_disarming" xml:space="preserve">
+    <value>HA 해제 중</value>
+  </data>
+  <data name="Tables_State_disarmed" xml:space="preserve">
+    <value>HA 해제됨</value>
+  </data>
+  <data name="Tables_State_disarm_mode" xml:space="preserve">
+    <value>HA 해제됨</value>
+  </data>
+  <data name="Tables_State_dead" xml:space="preserve">
+    <value>응답 없음</value>
+  </data>
+  <data name="Dc2_ProblemHa_disarmed" xml:space="preserve">
+    <value>HA 해제됨 — 노드가 고장 나도 게스트를 자동으로 되살리지 않습니다</value>
+  </data>
+  <data name="Dc2_ProblemHa_disarming" xml:space="preserve">
+    <value>HA 해제 중 — 끝나면 노드가 고장 나도 게스트를 자동으로 되살리지 않습니다</value>
+  </data>
+  <data name="Dc2_BackupNodesOff" xml:space="preserve">
+    <value>꺼진 노드: {0}
+이 노드의 게스트는 백업되지 않습니다.</value>
+  </data>
+  <data name="Dc2_BackupStarted" xml:space="preserve">
+    <value>{0}개 노드에서 백업을 시작했습니다</value>
+  </data>
+  <data name="Dc2_BackupSkipped" xml:space="preserve">
+    <value>{0}: 꺼져 있어 건너뜀</value>
+  </data>
+  <data name="Dc2_BackupFailed" xml:space="preserve">
+    <value>{0}: 시작 못 함 — {1}</value>
+  </data>
+  <data name="Dc2_BackupNothing" xml:space="preserve">
+    <value>켜진 노드에는 이 작업이 백업할 게스트가 없습니다</value>
+  </data>
+  <data name="Dc2_HaMaster" xml:space="preserve">
+    <value>마스터 {0}</value>
+  </data>
+  <data name="Dc2_HaNode" xml:space="preserve">
+    <value>노드 {0}</value>
+  </data>
+  <data name="Dc2_HaLastSeen" xml:space="preserve">
+    <value>마지막 응답</value>
+  </data>
+  <data name="Dc2_HaMessage" xml:space="preserve">
+    <value>서버 메시지</value>
+  </data>
+  <data name="Dc2_HaFailback" xml:space="preserve">
+    <value>되돌아가기</value>
+  </data>
+  <data name="Dc2_HaRebalance" xml:space="preserve">
+    <value>자동 부하 분산</value>
+  </data>
+  <data name="Dc2_HaRebalanceHint" xml:space="preserve">
+    <value>노드의 부하를 고르게 맞출 때 HA 가 이 게스트를 옮겨도 됩니다</value>
+  </data>
+  <data name="Tables_State_clearing_error_flag" xml:space="preserve">
+    <value>오류 지우는 중</value>
+  </data>
+  <data name="Tables_State_request_stop" xml:space="preserve">
+    <value>정지 요청됨</value>
+  </data>
+  <data name="Tables_State_request_start" xml:space="preserve">
+    <value>시작 요청됨</value>
+  </data>
+  <data name="Tables_State_request_start_balance" xml:space="preserve">
+    <value>시작할 노드 찾는 중</value>
+  </data>
+  <data name="Dc2_RuleReasons" xml:space="preserve">
+    <value>충돌 까닭 보기</value>
+  </data>
+  <data name="Dc2_RuleNoConflict" xml:space="preserve">
+    <value>충돌이 없는 규칙입니다</value>
+  </data>
+  <data name="Dc2_RuleConflicts" xml:space="preserve">
+    <value>충돌해서 적용되지 않는 규칙 {0}개</value>
+  </data>
+  <data name="Dc2_RuleSavedConflict" xml:space="preserve">
+    <value>다른 설정과 충돌해 적용되지 않습니다.</value>
+  </data>
+  <data name="Dc2_NodesPrefer" xml:space="preserve">
+    <value>이 노드에 두기</value>
+  </data>
+  <data name="Dc2_NodesAvoid" xml:space="preserve">
+    <value>이 노드에는 두지 않기</value>
+  </data>
+  <data name="Dc2_StrictHint" xml:space="preserve">
+    <value>켜면 꼭 지키고(둘 곳이 없으면 멈춥니다), 끄면 되도록 지킵니다</value>
+  </data>
+  <data name="Tables_State_conflict" xml:space="preserve">
+    <value>충돌 - 적용 안 됨</value>
+  </data>
+  <data name="Dc2_HaRemove" xml:space="preserve">
+    <value>HA 에서 빼기</value>
+  </data>
+  <data name="Dc2_HaInRules" xml:space="preserve">
+    <value>이 게스트가 든 HA 규칙: {0}</value>
+  </data>
+  <data name="Dc2_HaPurge" xml:space="preserve">
+    <value>HA 규칙에서도 빼기</value>
+  </data>
+  <data name="Dc2_HaPurgeRule" xml:space="preserve">
+    <value>{0} — 이 게스트만 빠집니다</value>
+  </data>
+  <data name="Dc2_HaPurgeAlone" xml:space="preserve">
+    <value>{0} — 이 게스트만 들어 있어 규칙이 함께 지워집니다</value>
+  </data>
+  <data name="Dc2_HaPurgePair" xml:space="preserve">
+    <value>{0} — 게스트가 하나만 남아 더는 적용되지 않습니다</value>
+  </data>
+  <data name="Dc2_DisarmNotice" xml:space="preserve">
+    <value>해제한 동안 노드가 고장 나도 게스트를 자동으로 되살리지 않습니다.</value>
+  </data>
+  <data name="Dc2_AlreadyDisarmed" xml:space="preserve">
+    <value>이미 해제한 상태입니다.</value>
+  </data>
+  <data name="Dc2_AlreadyArmed" xml:space="preserve">
+    <value>HA 가 이미 켜져 있습니다.</value>
+  </data>
+  <data name="Dc2_FewVotes" xml:space="preserve">
+    <value>HA 는 투표가 3개 이상이어야 안전합니다(지금 {0}개). 노드나 QDevice 를 더하세요.</value>
+  </data>
+  <data name="Dc2_HaDisabledNotice" xml:space="preserve">
+    <value>게스트를 끄고, HA 가 다시 켜거나 옮기지 않습니다.</value>
+  </data>
+  <data name="Dc2_HaIgnoredNotice" xml:space="preserve">
+    <value>HA 가 이 게스트를 지켜보지 않습니다. 노드가 고장 나도 되살리지 않습니다.</value>
+  </data>
+  <data name="Dc2_Condition" xml:space="preserve">
+    <value>조건</value>
+  </data>
+  <data name="Dc2_ConditionKept" xml:space="preserve">
+    <value>웹에서 만든 조건이라 여기서는 보기만 합니다. 저장해도 그대로 남고, 웹에서 바꿀 수 있습니다.</value>
+  </data>
+  <data name="Dc2_CondAlways" xml:space="preserve">
+    <value>모든 알림</value>
+  </data>
+  <data name="Dc2_CondNever" xml:space="preserve">
+    <value>해당 없음(보내지 않음)</value>
+  </data>
+  <data name="Dc2_CondAnd" xml:space="preserve">
+    <value>그리고</value>
+  </data>
+  <data name="Dc2_CondOr" xml:space="preserve">
+    <value>또는</value>
+  </data>
+  <data name="Dc2_CondNot" xml:space="preserve">
+    <value>{0}이(가) 아닐 때</value>
+  </data>
+  <data name="Dc2_CondOne" xml:space="preserve">
+    <value>하나만 맞을 때({0})</value>
+  </data>
+  <data name="Dc2_CondSeverity" xml:space="preserve">
+    <value>심각도 {0}</value>
+  </data>
+  <data name="Dc2_Severity_info" xml:space="preserve">
+    <value>정보</value>
+  </data>
+  <data name="Dc2_Severity_notice" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="Dc2_Severity_warning" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="Dc2_Severity_error" xml:space="preserve">
+    <value>오류</value>
+  </data>
+  <data name="Dc2_Severity_unknown" xml:space="preserve">
+    <value>알 수 없음</value>
+  </data>
+  <data name="Dc2_AnyIfNone" xml:space="preserve">
+    <value>고르지 않으면 심각도를 가리지 않습니다.</value>
+  </data>
+  <data name="Dc2_MatchValues" xml:space="preserve">
+    <value>알림 내용</value>
+  </data>
+  <data name="Dc2_MatchValuesHint" xml:space="preserve">
+    <value>같은 필드에서 여럿을 고르면 그 가운데 하나면 됩니다.</value>
+  </data>
+  <data name="Dc2_MatchRegex" xml:space="preserve">
+    <value>정규식으로 고르기</value>
+  </data>
+  <data name="Dc2_MatchRegexHint" xml:space="preserve">
+    <value>줄마다 하나 - 예: hostname=^pve</value>
+  </data>
+  <data name="Dc2_Days" xml:space="preserve">
+    <value>요일</value>
+  </data>
+  <data name="Dc2_DaysHint" xml:space="preserve">
+    <value>고르지 않으면 매일입니다.</value>
+  </data>
+  <data name="Dc2_TimeRange" xml:space="preserve">
+    <value>시간대</value>
+  </data>
+  <data name="Dc2_TimeRangeHint" xml:space="preserve">
+    <value>예: 9:00-17:00 - 비우면 하루 종일</value>
+  </data>
+  <data name="Dc2_BadTimeRange" xml:space="preserve">
+    <value>9:00-17:00 처럼 시작과 끝을 적으세요.</value>
+  </data>
+  <data name="Dc2_ResetBuiltIn" xml:space="preserve">
+    <value>기본값으로 되돌리기</value>
+  </data>
+  <data name="Dc2_ResetOnlyModified" xml:space="preserve">
+    <value>고친 기본 제공 항목만 되돌릴 수 있습니다.</value>
+  </data>
+  <data name="Dc2_ResetConfirm" xml:space="preserve">
+    <value>{0}을(를) 처음 설정으로 되돌릴까요? 고친 내용은 사라집니다.</value>
+  </data>
+  <data name="Dc2_ResetDone" xml:space="preserve">
+    <value>기본값으로 되돌렸습니다.</value>
+  </data>
+  <data name="Dc2_Origin_user-created" xml:space="preserve">
+    <value>직접 만듦</value>
+  </data>
+  <data name="Dc2_Origin_builtin" xml:space="preserve">
+    <value>기본 제공</value>
+  </data>
+  <data name="Dc2_Origin_modified-builtin" xml:space="preserve">
+    <value>고친 기본값</value>
+  </data>
+  <data name="Dc2_NoMailAddress" xml:space="preserve">
+    <value>메일 주소 없음</value>
+  </data>
+  <data name="Dc2_MailToUsers" xml:space="preserve">
+    <value>받는 사용자</value>
+  </data>
+  <data name="Dc2_MailTo" xml:space="preserve">
+    <value>받는 주소</value>
+  </data>
+  <data name="Dc2_Secrets" xml:space="preserve">
+    <value>비밀 값</value>
+  </data>
+  <data name="Dc2_SecretsHint" xml:space="preserve">
+    <value>줄마다 '이름: 값'. 주소·머리글·본문에 {{ secrets.이름 }} 으로 넣습니다.</value>
+  </data>
+  <data name="Dc2_SecretsEditHint" xml:space="preserve">
+    <value>줄마다 '이름: 값'. 저장된 값은 보이지 않으며, 비워 두면 그대로 둡니다. 줄을 지우면 삭제됩니다.</value>
+  </data>
+  <data name="Dc2_SecretsBad" xml:space="preserve">
+    <value>비밀 값은 줄마다 '이름: 값' 으로 적으세요. 이름은 겹칠 수 없고, 새 이름에는 값이 필요합니다.</value>
+  </data>
+  <data name="Dc2_PciId" xml:space="preserve">
+    <value>장치 ID</value>
+  </data>
+  <data name="Dc2_PciSubsystem" xml:space="preserve">
+    <value>하위 장치 ID</value>
+  </data>
+  <data name="Dc2_PciIommu" xml:space="preserve">
+    <value>IOMMU 그룹</value>
+  </data>
+  <data name="Dc2_PciMissing" xml:space="preserve">
+    <value>{0}: 이 노드에 없는 장치입니다.</value>
+  </data>
+  <data name="Dc2_PciDiffers" xml:space="preserve">
+    <value>{0}: {1} 값이 실제와 다릅니다. 적은 값 {2}, 실제 {3}</value>
+  </data>
+  <data name="Dc2_PciNeedsMdev" xml:space="preserve">
+    <value>{0}: 중재 장치(mdev)를 지원하므로 '중재 장치'를 켜야 합니다.</value>
+  </data>
+  <data name="Dc2_PciNoMdev" xml:space="preserve">
+    <value>{0}: 중재 장치(mdev)를 지원하지 않으므로 '중재 장치'를 꺼야 합니다.</value>
+  </data>
+  <data name="Dc2_PciUnknown" xml:space="preserve">
+    <value>{0}: 장치를 확인하지 못했습니다. {1}</value>
+  </data>
+  <data name="Dc2_PciWrongConfirm" xml:space="preserve">
+    <value>{0}
+
+이대로 저장하면 이 매핑을 쓰는 게스트가 켜지지 않습니다. 그래도 저장할까요?</value>
+  </data>
+  <data name="Dc2_PciUnknownConfirm" xml:space="preserve">
+    <value>{0}
+
+빠지거나 틀린 값이 있으면 이 매핑을 쓰는 게스트가 켜지지 않습니다. 그대로 저장할까요?</value>
+  </data>
+  <data name="Dc2_None" xml:space="preserve">
+    <value>(없음)</value>
+  </data>
+  <data name="Dc2_SecurityIdHint" xml:space="preserve">
+    <value>바꾸면 이미 등록한 보안 키·패스키를 모두 다시 등록해야 합니다.</value>
+  </data>
+  <data name="Dc2_SecurityIdConfirm" xml:space="preserve">
+    <value>{0}: {1} → {2}
+
+이미 등록한 보안 키·패스키를 모두 쓸 수 없게 됩니다. 그것으로 로그인하던 사용자는 다시 등록해야 합니다. 그래도 저장할까요?</value>
+  </data>
+  <data name="Dc2_WebAuthnNeedsDomain" xml:space="preserve">
+    <value>지금은 IP 주소로 접속해 있습니다. 보안 키와 패스키에는 도메인 이름이 필요합니다.</value>
+  </data>
+  <data name="Dc2_WebAuthnNeedsBoth" xml:space="preserve">
+    <value>이름과 ID 를 모두 적으세요. 설정을 지우려면 모두 비우세요.</value>
+  </data>
+  <data name="Dc2_WebAuthnBadId" xml:space="preserve">
+    <value>주소에서 도메인 이름만 적으세요(https:// 와 포트는 빼고).</value>
+  </data>
+  <data name="Dc2_FillAddress" xml:space="preserve">
+    <value>지금 접속 주소로 채우기</value>
+  </data>
+  <data name="Dc2_PoolCannotRemove" xml:space="preserve">
+    <value>이 앱에서 뺄 수 없는 구성원입니다.</value>
+  </data>
+  <data name="Dc2_Every15" xml:space="preserve">
+    <value>15분마다</value>
+  </data>
+  <data name="Dc2_Every30" xml:space="preserve">
+    <value>30분마다</value>
+  </data>
+  <data name="Dc2_Every2Hours" xml:space="preserve">
+    <value>2시간마다</value>
+  </data>
+  <data name="Dc2_Daily" xml:space="preserve">
+    <value>매일 21:00</value>
+  </data>
+  <data name="Dc2_TwiceDaily" xml:space="preserve">
+    <value>매일 02:30, 22:30</value>
+  </data>
+  <data name="Dc2_Weekdays" xml:space="preserve">
+    <value>월~금 00:00</value>
+  </data>
+  <data name="Dc2_WeekdaysHourly" xml:space="preserve">
+    <value>월~금 한 시간마다</value>
+  </data>
+  <data name="Dc2_WorkHours" xml:space="preserve">
+    <value>월~금 07:00~18:45, 15분마다</value>
+  </data>
+  <data name="Dc2_Sunday" xml:space="preserve">
+    <value>일요일 01:00</value>
+  </data>
+  <data name="Dc2_Monthly" xml:space="preserve">
+    <value>매달 1일 00:00</value>
+  </data>
+  <data name="Dc2_FirstSaturday" xml:space="preserve">
+    <value>매달 첫 토요일 15:00</value>
+  </data>
+  <data name="Dc2_Yearly" xml:space="preserve">
+    <value>해마다 1월 1일 00:00</value>
+  </data>
+  <data name="Dc2_NextRuns" xml:space="preserve">
+    <value>다음 실행: {0}</value>
+  </data>
+  <data name="Dc2_NeverRuns" xml:space="preserve">
+    <value>앞으로 도는 때가 없는 일정입니다.</value>
+  </data>
+  <data name="Dc2_BadSchedule" xml:space="preserve">
+    <value>읽을 수 없는 일정입니다.</value>
+  </data>
+  <data name="Dc2_GuestMissing" xml:space="preserve">
+    <value>{0} - 없거나 볼 수 없는 게스트</value>
+  </data>
+  <data name="Dc2_SelectExclude" xml:space="preserve">
+    <value>일부만 빼고 모두</value>
+  </data>
+  <data name="Dc2_BackupElsewhere" xml:space="preserve">
+    <value>고른 노드에 없는 게스트가 들어 있습니다. 그 게스트는 백업되지 않습니다.</value>
+  </data>
+  <data name="Dc2_NotesUid" xml:space="preserve">
+    <value>{{uid}} 게스트 고유 ID(9.3 미만인 노드가 섞여 있으면 쓰지 마세요. 그 노드의 백업이 실패합니다)</value>
+  </data>
+  <data name="Dc2_NotBackedUp" xml:space="preserve">
+    <value>백업 작업에 없는 게스트 {0}개: {1}</value>
+  </data>
+  <data name="Dc2_ShowList" xml:space="preserve">
+    <value>보기</value>
+  </data>
+  <data name="Dc2_AddToJob" xml:space="preserve">
+    <value>백업 작업에 넣기</value>
+  </data>
+  <data name="Dc2_WhichJob" xml:space="preserve">
+    <value>넣을 작업</value>
+  </data>
+  <data name="Dc2_NewJob" xml:space="preserve">
+    <value>새 작업 만들기</value>
+  </data>
+  <data name="Dc2_HaMoveInError" xml:space="preserve">
+    <value>오류 상태인 리소스는 옮길 수 없습니다. [편집]에서 요청 상태를 '비활성'으로 바꾸고, 원인을 고친 뒤 다시 시작하세요.</value>
+  </data>
+  <data name="Dc2_HaMoveBlocked" xml:space="preserve">
+    <value>HA 규칙 때문에 옮겨지지 않습니다: {0}</value>
+  </data>
+  <data name="Dc2_HaBlockApart" xml:space="preserve">
+    <value>{0} - 같은 노드에 둘 수 없음</value>
+  </data>
+  <data name="Dc2_HaBlockNode" xml:space="preserve">
+    <value>{0} - 이 노드에 둘 수 없음</value>
+  </data>
+  <data name="Dc2_HaMovedTogether" xml:space="preserve">
+    <value>함께 옮겨지는 게스트: {0}</value>
+  </data>
+  <data name="Dc2_JobDetail" xml:space="preserve">
+    <value>작업 상세</value>
+  </data>
+  <data name="Dc2_JobDetailTitle" xml:space="preserve">
+    <value>백업 작업 {0}</value>
+  </data>
+  <data name="Dc2_JobSettings" xml:space="preserve">
+    <value>설정</value>
+  </data>
+  <data name="Dc2_JobSettingsHint" xml:space="preserve">
+    <value>고급 설정은 정해 둔 것만 보입니다.</value>
+  </data>
+  <data name="Dc2_Keep" xml:space="preserve">
+    <value>보존</value>
+  </data>
+  <data name="Dc2_KeepByStorage" xml:space="preserve">
+    <value>저장소 설정 따름</value>
+  </data>
+  <data name="Dc2_keep_last" xml:space="preserve">
+    <value>최근 {0}</value>
+  </data>
+  <data name="Dc2_keep_hourly" xml:space="preserve">
+    <value>시간 {0}</value>
+  </data>
+  <data name="Dc2_keep_daily" xml:space="preserve">
+    <value>일 {0}</value>
+  </data>
+  <data name="Dc2_keep_weekly" xml:space="preserve">
+    <value>주 {0}</value>
+  </data>
+  <data name="Dc2_keep_monthly" xml:space="preserve">
+    <value>월 {0}</value>
+  </data>
+  <data name="Dc2_keep_yearly" xml:space="preserve">
+    <value>년 {0}</value>
+  </data>
+  <data name="Dc2_Excluded" xml:space="preserve">
+    <value>제외</value>
+  </data>
+  <data name="Dc2_ServerDefault" xml:space="preserve">
+    <value>비우면 서버 기본값</value>
+  </data>
+  <data name="Dc2_StartTimeout" xml:space="preserve">
+    <value>시작 대기(초)</value>
+  </data>
+  <data name="Dc2_StartTimeoutHint" xml:space="preserve">
+    <value>VM 에만 쓰입니다. 비우면 게스트마다 알맞게 정합니다.</value>
+  </data>
+  <data name="Dc2_CtRestart" xml:space="preserve">
+    <value>켜진 컨테이너는 껐다 켜며 옮깁니다. 그동안 서비스가 끊깁니다.</value>
+  </data>
+  <data name="Dc2_CtRestartNames" xml:space="preserve">
+    <value>켜진 컨테이너 {0}개({1})는 껐다 켜며 옮깁니다. 그동안 서비스가 끊깁니다.</value>
+  </data>
+  <data name="Dc2_PoolAclTitle" xml:space="preserve">
+    <value>풀 {0} 권한</value>
+  </data>
+  <data name="Dc2_PoolAclHint" xml:space="preserve">
+    <value>이 풀에 직접 준 권한입니다. 풀에 든 게스트와 저장소에도 적용됩니다.</value>
+  </data>
+  <data name="Dc2_PoolName" xml:space="preserve">
+    <value>영문자로 시작하고 영문, 숫자, 점, -, _ 만 씁니다.</value>
+  </data>
+  <data name="Dc2_PoolParent" xml:space="preserve">
+    <value>부모 풀</value>
+  </data>
+  <data name="Dc2_PoolNoStorages" xml:space="preserve">
+    <value>넣을 저장소가 없습니다. 모두 이 풀에 있습니다.</value>
+  </data>
+  <data name="Dc2_PoolNoGuests" xml:space="preserve">
+    <value>넣을 게스트가 없습니다. 모두 이 풀에 있습니다.</value>
+  </data>
+  <data name="Dc2_PoolGuestsElsewhere" xml:space="preserve">
+    <value>다른 풀에 있는 게스트는 먼저 그 풀에서 빼야 넣을 수 있습니다.</value>
+  </data>
+  <data name="Dc2_PoolMovesHint" xml:space="preserve">
+    <value>다른 풀에 있던 게스트는 그 풀에서 빠집니다.</value>
+  </data>
+  <data name="Dc2_PoolMoves" xml:space="preserve">
+    <value>게스트 {0}개는 지금 있는 풀에서 빠집니다: {1}</value>
+  </data>
+  <data name="Dc2_PoolAddVnet" xml:space="preserve">
+    <value>VNet 추가</value>
+  </data>
+  <data name="Dc2_PoolNoVnets" xml:space="preserve">
+    <value>넣을 VNet 이 없습니다. SDN 에서 먼저 만드세요.</value>
+  </data>
+  <data name="Dc2_PoolVlan" xml:space="preserve">
+    <value>허용할 VLAN</value>
+  </data>
+  <data name="Dc2_PoolVlanHint" xml:space="preserve">
+    <value>풀 권한만 있는 사용자가 이 VNet 에 연결할 때 쓸 수 있는 태그입니다.</value>
+  </data>
+  <data name="Dc2_VlanUntagged" xml:space="preserve">
+    <value>태그 없이만</value>
+  </data>
+  <data name="Dc2_VlanOne" xml:space="preserve">
+    <value>태그 하나</value>
+  </data>
+  <data name="Dc2_VlanAll" xml:space="preserve">
+    <value>모든 태그</value>
+  </data>
+  <data name="Dc2_PickPool" xml:space="preserve">
+    <value>풀 {0}</value>
+  </data>
+  <data name="Dc2_KindRunning" xml:space="preserve">
+    <value>{0} 실행 {1}</value>
+  </data>
+  <data name="Dc2_AndStopped" xml:space="preserve">
+    <value> · 정지 {0}</value>
+  </data>
+  <data name="Dc2_CountedStorages" xml:space="preserve">
+    <value>합계에 넣을 저장소</value>
+  </data>
+  <data name="Dc2_CountedHint" xml:space="preserve">
+    <value>이 기기에만 저장합니다. 뺀 저장소도 가득 차면 문제로 알립니다.</value>
+  </data>
+  <data name="Dc2_CountedOf" xml:space="preserve">
+    <value>저장소 {0}개 중 {1}개</value>
+  </data>
+  <data name="Dc2_Choose" xml:space="preserve">
+    <value>고르기</value>
+  </data>
+  <data name="Dc2_MixedSubscription" xml:space="preserve">
+    <value>노드마다 구독 수준이 다릅니다.</value>
+  </data>
+  <data name="Dc2_NoSubscription" xml:space="preserve">
+    <value>구독 없음</value>
+  </data>
+  <data name="Dc2_Subscription" xml:space="preserve">
+    <value>구독 {0}</value>
+  </data>
+  <data name="Dc2_MaintenanceOn" xml:space="preserve">
+    <value>유지 보수 켜기</value>
+  </data>
+  <data name="Dc2_MaintenanceOff" xml:space="preserve">
+    <value>유지 보수 끄기</value>
+  </data>
+  <data name="Dc2_MaintenanceOnBlocked" xml:space="preserve">
+    <value>유지 보수 중이 아닌 노드 줄을 고르세요. HA 를 해제한 동안에는 켤 수 없습니다.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffBlocked" xml:space="preserve">
+    <value>유지 보수 중인 노드 줄을 고르세요.</value>
+  </data>
+  <data name="Dc2_MaintenanceOnConfirm" xml:space="preserve">
+    <value>{0} 노드를 유지 보수로 바꿀까요?
+
+이 노드의 HA 게스트가 다른 노드로 옮겨집니다. 재부팅해도 유지되며, 끄면 게스트가 되돌아옵니다.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffConfirm" xml:space="preserve">
+    <value>{0} 노드의 유지 보수를 끌까요?
+
+옮겨 두었던 HA 게스트가 이 노드로 되돌아옵니다.</value>
+  </data>
+  <data name="Dc2_MaintenanceOffDisarmed" xml:space="preserve">
+    <value>{0} 노드의 유지 보수를 끌까요?
+
+옮겨 두었던 HA 게스트는 HA 를 다시 켠 뒤에 이 노드로 되돌아옵니다.</value>
+  </data>
+  <data name="Dc2_MaintenanceRequested" xml:space="preserve">
+    <value>유지 보수를 요청했습니다.</value>
+  </data>
+  <data name="Dc2_MaintenanceEndRequested" xml:space="preserve">
+    <value>유지 보수를 끄도록 요청했습니다.</value>
+  </data>
+  <data name="Tables_State_maintenance_queued" xml:space="preserve">
+    <value>유지 보수 처리 중</value>
+  </data>
+  <data name="Tables_State_maintenance_requested" xml:space="preserve">
+    <value>유지 보수 요청됨</value>
+  </data>
+  <data name="Dc2_LogWarnings" xml:space="preserve">
+    <value>경고 이상</value>
+  </data>
+  <data name="Dc2_LogErrors" xml:space="preserve">
+    <value>오류만</value>
+  </data>
+  <data name="Dc2_LogPid" xml:space="preserve">
+    <value>PID</value>
+  </data>
+  <data name="Tables_State_warning" xml:space="preserve">
+    <value>경고</value>
+  </data>
+  <data name="Dc2_NotifyType_vzdump" xml:space="preserve">
+    <value>백업</value>
+  </data>
+  <data name="Dc2_NotifyType_replication" xml:space="preserve">
+    <value>복제 작업</value>
+  </data>
+  <data name="Dc2_NotifyType_fencing" xml:space="preserve">
+    <value>노드 펜싱</value>
+  </data>
+  <data name="Dc2_NotifyType_package-updates" xml:space="preserve">
+    <value>패키지 업데이트</value>
+  </data>
+  <data name="Dc2_NotifyType_system-mail" xml:space="preserve">
+    <value>root 로 온 시스템 메일</value>
+  </data>
+  <data name="Dc2_NotifyType_multipath" xml:space="preserve">
+    <value>다중 경로 디스크</value>
+  </data>
+  <data name="Dc2_OnlineHint" xml:space="preserve">
+    <value>끄면 켜진 게스트는 옮기지 못합니다.</value>
+  </data>
+  <data name="Dc2_NodePriority" xml:space="preserve">
+    <value>{0} (우선순위 {1})</value>
+  </data>
+  <data name="Dc2_VnetTagVlan" xml:space="preserve">
+    <value>VLAN 번호(1~4094)</value>
+  </data>
+  <data name="Dc2_VnetTagQinq" xml:space="preserve">
+    <value>안쪽 VLAN 번호(1~4094). 비우면 서비스 VLAN만 씁니다.</value>
+  </data>
+  <data name="Dc2_VnetTagVni" xml:space="preserve">
+    <value>VNI(1~16777215). 다른 VNet 과 겹치지 않게 적습니다.</value>
+  </data>
+  <data name="Dc2_VnetTagNeeded" xml:space="preserve">
+    <value>{0} 영역의 VNet 에는 태그가 있어야 합니다.</value>
+  </data>
+  <data name="Dc2_DhcpLine" xml:space="preserve">
+    <value>DHCP 범위의 {0}번째 줄을 읽을 수 없습니다: {1}
+'10.0.0.100 - 10.0.0.200'처럼 적으세요.</value>
+  </data>
+  <data name="Dc2_TokenPolicy" xml:space="preserve"><value>API 토큰 정책</value></data>
+  <data name="Dc2_TokenMaxDays" xml:space="preserve"><value>최대 유효 기간(일)</value></data>
+  <data name="Dc2_TokenMaxDaysHint" xml:space="preserve"><value>비우면 제한하지 않습니다. 정하면 토큰마다 만료 날짜가 꼭 있어야 합니다.</value></data>
+  <data name="Dc2_TokenUsesMax" xml:space="preserve"><value>만료 날짜가 없으면 최대 기간으로 만들기</value></data>
+  <data name="Dc2_TokenNeedsExpiry" xml:space="preserve"><value>만료 날짜 필수</value></data>
+  <data name="Dc2_TokenNoExtension" xml:space="preserve"><value>만료 늦추기 금지</value></data>
+  <data name="Dc2_TokenExtendsOnRegenerate" xml:space="preserve"><value>비밀 값을 새로 발급할 때는 늦추기 허용</value></data>
+  <data name="Dc2_TokenNeedsPrivsep" xml:space="preserve"><value>권한 분리 필수</value></data>
+  <data name="Dc2_NextIdUnique" xml:space="preserve"><value>쓴 적 없는 번호만 권하기</value></data>
+  <data name="Dc2_NextIdEnforce" xml:space="preserve"><value>규칙에 맞지 않는 번호는 거절</value></data>
+  <data name="Dc2_NextIdEnforceHint" xml:space="preserve"><value>범위 밖의 번호로는 만들지 못합니다. 위를 켰으면 쓴 적 있는 번호로도 만들지 못합니다.</value></data>
+  <data name="Dc2_LogRate" xml:space="preserve"><value>허용할 로그 수</value></data>
+  <data name="Dc2_LogRateUnit" xml:space="preserve"><value>기간</value></data>
+  <data name="Dc2_LogBurst" xml:space="preserve"><value>한꺼번에 허용할 로그 수</value></data>
+  <data name="Dc2_LogRateText" xml:space="preserve"><value>{1} {0}개, 한꺼번에 {2}개까지</value></data>
+  <data name="Dc2_Per_second" xml:space="preserve"><value>1초에</value></data>
+  <data name="Dc2_Per_minute" xml:space="preserve"><value>1분에</value></data>
+  <data name="Dc2_Per_hour" xml:space="preserve"><value>1시간에</value></data>
+  <data name="Dc2_Per_day" xml:space="preserve"><value>하루에</value></data>
+  <data name="Dc2_SmurfLog" xml:space="preserve"><value>SMURF 로그 수준</value></data>
+  <data name="Dc2_TcpFlagsLog" xml:space="preserve"><value>잘못된 TCP 플래그 로그 수준</value></data>
+  <data name="Dc2_ConntrackTimeout" xml:space="preserve"><value>연결 추적 유지 시간(초)</value></data>
+  <data name="Dc2_MapPickHint" xml:space="preserve"><value>고르면 아래 '노드별 설정'에 한 줄을 적습니다. 노드마다 되풀이하세요.</value></data>
+  <data name="Dc2_MapPickDirHint" xml:space="preserve"><value>고르면 아래 '노드별 설정'에 그 노드의 줄을 적습니다. 경로를 이어서 적으세요.</value></data>
+  <data name="Dc2_FabricPick" xml:space="preserve"><value>인터페이스 고르기</value></data>
+  <data name="Dc2_FabricPickHint" xml:space="preserve"><value>고르면 아래에 한 줄을 적습니다.</value></data>
+  <data name="Dc2_RoutePickMatch" xml:space="preserve"><value>조건 고르기</value></data>
+  <data name="Dc2_RoutePickSet" xml:space="preserve"><value>설정 고르기</value></data>
+  <data name="Dc2_RoutePickHint" xml:space="preserve"><value>고르면 아래에 한 줄을 적습니다. 값을 이어서 적으세요.</value></data>
+  <data name="Dc2_RouteTarget" xml:space="preserve"><value>이동할 순서</value></data>
+  <data name="Dc2_NoValue" xml:space="preserve"><value>값이 없습니다: {0}</value></data>
+</root>

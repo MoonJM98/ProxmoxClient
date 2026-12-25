@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -16,12 +17,20 @@ namespace ProxmoxClient.UI.Views.Guest.Tabs;
 ///     게스트 창의 하드웨어 "간편" 탭 — CPU·메모리·네트워크와 일반 설정을 바꾼다(WPF HardwareTab 과 같은 칸·저장 규칙).
 ///     WPF 의 XAML 대신 코드로 만든다. 칸은 412px 폭에 맞춰 세로로 쌓는다.
 /// </summary>
-public sealed class HardwareTab : UserControl
+public sealed class HardwareTab : UserControl, IUnsavedChanges
 {
     private const string DefaultBridge = "vmbr0";
     private const string DefaultNicModel = "virtio";
     private const long MiB = 1024 * 1024;
 
+    /// <summary>이 화면이 다루는 설정 — 대기 중 표시와 되돌리기도 이것만 한다(나머지는 목록 탭).</summary>
+    private static readonly (string Key, string LabelKey)[] Keys =
+    [
+        ("sockets", "GuestSettingsWindow_11"), ("cores", "CreateGuestWindow_08"), ("cpulimit", "GuestSettingsWindow_12"),
+        ("memory", "CreateGuestWindow_09"), ("balloon", "GuestSettingsWindow_14"), ("net0", "GuestSettingsWindow_16")
+    ];
+
+    private readonly ServerSession _session;
     private readonly ProxmoxApiClient _api;
     private readonly PveResource _guest;
     private readonly TextBox _sockets = HardwareInput.Numeric(false, 140);
@@ -29,19 +38,13 @@ public sealed class HardwareTab : UserControl
     private readonly TextBox _cpuLimit = HardwareInput.Numeric(true, 140);
     private readonly TextBox _memory = HardwareInput.Numeric(false, 140);
     private readonly TextBox _balloon = HardwareInput.Numeric(false, 140);
-    private readonly AutoCompleteBox _bridge = new()
-    {
-        Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign, FilterMode = AutoCompleteFilterMode.None
-    };
-    private readonly ComboBox _nicModel = new() { Width = HardwareInput.PcWidth(260), HorizontalAlignment = HardwareInput.PcAlign };
-    private readonly TextBox _mac = new() { Width = HardwareInput.PcWidth(220), HorizontalAlignment = HardwareInput.PcAlign };
+    private readonly SuggestBox _bridge = new SuggestBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
+    private readonly ComboBox _nicModel = new ComboBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(280);
+    private readonly TextBox _mac = new TextBox { HorizontalAlignment = HardwareInput.PcAlign }.WidthOnPc(220);
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
     private readonly TextBox _ip = new();
     private readonly CheckBox _nicFirewall = new() { Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _status = new()
-    {
-        Classes = { "DialogStatus" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap
-    };
+    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Control _rowSockets;
     private readonly Control _rowCores;
     private readonly Control _rowCpuLimit;
@@ -50,27 +53,34 @@ public sealed class HardwareTab : UserControl
     private readonly Control _rowNicModel;
     private readonly Control _rowMac;
     private readonly Control _rowIp;
-    private readonly Button _save;
+    private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12") };
+    private readonly NoticeBar _waiting;
+    private readonly List<string> _lacking = []; // 칸을 바꾸는 데 모자란 권한
+    private readonly bool _canSave;
     private bool _busy;
-    private bool _loaded;
     /// <summary>
     ///     대기 중 변경까지 반영한 설정(…/pending 의 Effective) — 하드웨어 화면과 같다. 현재 값(config)으로 채우면
     ///     재시작 후 적용될 변경을 모른 채 저장해 그 변경을 지워 버린다.
     /// </summary>
     private GuestPendingConfig _pending = GuestPendingConfig.Empty;
 
-    /// <summary>불러온 직후 네트워크 칸으로 만든 net0 — 저장 때 이와 같으면 사용자가 칸을 건드리지 않은 것이다.</summary>
-    private string _loadedNet0 = string.Empty;
+    /// <summary>불러온 직후 네트워크 칸으로 만든 net0 — 저장 때 이와 같으면 사용자가 칸을 건드리지 않은 것이다. 못 읽었으면 null.</summary>
+    private string? _loadedNet0;
+
+    /// <summary>불러온 직후의 네트워크 칸 — 저장할 때 무엇이 바뀌는지 견준다. 장치가 없었으면 비어 있다.</summary>
+    private IReadOnlyList<FormField> _loadedNic = [];
 
     /// <summary>게스트가 있는 노드의 CPU·메모리 — 최대치 안내와 저장 전 검사에 쓴다(못 읽으면 null).</summary>
     private PveNodeStatus? _host;
 
-    public HardwareTab(ProxmoxApiClient api, PveResource guest)
+    public HardwareTab(ServerSession session, PveResource guest)
     {
-        _api = api;
+        _session = session;
+        _api = session.Api;
         _guest = guest;
 
         ComboChoices.Fill(_nicModel, ChoiceLists.NicModels);
+        if (!IsVm) _cores.PlaceholderText = Loc.T("Ct_Unlimited");
 
         _rowSockets = HardwareInput.Form(Loc.T("GuestSettingsWindow_11"), _sockets);
         _rowCores = HardwareInput.Form(Loc.T("CreateGuestWindow_08"), _cores);
@@ -81,37 +91,65 @@ public sealed class HardwareTab : UserControl
         _rowMac = HardwareInput.Form(Loc.T("GuestSettingsWindow_19"), _mac, Loc.T("GuestSettingsWindow_20"));
         _rowIp = HardwareInput.Form("IP", _ip, Loc.T("CreateGuestWindow_19"));
 
-        // WPF: 저장 단추(강조색 · 최소 폭 120 · 여백 없음)
-        _save = HardwareInput.Button(Loc.T("AppSettingsWindow_12"), "IconSave");
-        _save.Classes.Add("AccentButton");
-        _save.MinWidth = 120;
+        _save.IsEnabled = false; // 읽기 전에 저장하면 빈 칸으로 덮어쓴다
         _save.Click += async (_, _) => await OnSaveAsync();
+
+        var reboot = ActionBar.IconButton(Loc.T("Guest2_RebootNow"), "IconRotate", this);
+        reboot.IsVisible = session.Permissions.CanPowerMgmt;
+        reboot.Click += async (_, _) => await RebootAsync();
+        var revert = ActionBar.IconButton(Loc.T("OptionsTab_Revert"), "IconUndo", this);
+        revert.Click += async (_, _) => await RevertAsync();
+        _waiting = new NoticeBar(reboot, revert) { Classes = { "body" } };
+
+        Lock(HardwareItem.Processors, _sockets, _cores, _cpuLimit);
+        Lock(HardwareItem.Memory, _memory, _balloon);
+        Lock(HardwareItem.Network, _bridge, _nicModel, _mac, _vlan, _ip, _nicFirewall);
+        _canSave = _lacking.Count < 3;
+        var lacking = string.Join(", ", _lacking);
+        if (!_canSave) _save.DisableWithout(lacking);
+        revert.DisableWithout(session.Permissions.LackingRevert(lacking));
 
         Content = BuildLayout();
         ApplyKindVisibility();
 
+        var refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, RefreshAsync);
         AttachedToVisualTree += async (_, _) =>
         {
-            if (_loaded) return;
-
-            _loaded = true;
-            await LoadAsync();
-            await LoadHostLimitsAsync();
+            refresher.Start();
+            await RefreshAsync();
+            if (_host is null) await LoadHostLimitsAsync();
         };
+        DetachedFromVisualTree += (_, _) => refresher.Stop();
+        // 재부팅이 끝나면 대기 중이던 값이 적용됐다
+        GuestTasks.Watch(this, session.Tasks, guest, task =>
+        {
+            if (!task.IsRunning) _ = RefreshAsync();
+        });
     }
 
     private bool IsVm => _guest.Kind == ResourceKind.Qemu;
 
+    /// <summary>권한이 모자라면 그 장치의 칸들을 끈다.</summary>
+    private void Lock(HardwareItem item, params Control[] inputs)
+    {
+        if (_session.Permissions.Lacking(item) is not { } lacking) return;
+
+        _lacking.Add(lacking);
+        foreach (var input in inputs) input.DisableWithout(lacking);
+    }
+
+    public bool HasUnsavedChanges => Changes().Count > 0;
+
+    public void DiscardChanges() => Fill();
+
     private Control BuildLayout()
     {
-        // WPF: 데스크톱은 칸 줄을 FormRow 로 두고 여백 20,16 · 저장 줄의 i 아이콘(InfoTip)을 쓴다.
-        // 모바일은 412px 폭에 맞춰 세로로 쌓고 설명은 본문 아래 글로 둔다.
-        var desktop = PlatformInfo.IsDesktop;
+        _waiting.Margin = new Thickness(0, 0, 0, PlatformInfo.IsDesktop ? 12 : 0);
         var body = new StackPanel
         {
-            Margin = desktop ? new Thickness(20, 16, 20, 10) : new Thickness(16, 12, 16, 10),
-            Spacing = desktop ? 0 : 10
+            Classes = { "body" }, Margin = PageMargin.All, Spacing = PlatformInfo.IsDesktop ? 0 : 10, Children = { _waiting }
         };
+        if (_lacking.Count > 0 && PlatformInfo.IsTouch) body.Children.Add(PrivilegeTip.Line(string.Join(", ", _lacking)));
         body.Children.Add(Section(Loc.T("CreateGuestWindow_07")));
         body.Children.Add(_rowSockets);
         body.Children.Add(_rowCores);
@@ -125,34 +163,26 @@ public sealed class HardwareTab : UserControl
         body.Children.Add(HardwareInput.Form(Loc.T("GuestSettingsWindow_21"), _vlan, Loc.T("GuestSettingsWindow_22")));
         body.Children.Add(_rowIp);
         body.Children.Add(HardwareInput.Form(Loc.T("FirewallWindow_01"), _nicFirewall));
-        if (!desktop)
-            body.Children.Add(new TextBlock
-            {
-                Text = Loc.T("GuestSettingsWindow_26"), Classes = { "subtle" },
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 12
-            });
-
-        var footer = new DockPanel { Margin = desktop ? new Thickness(20, 0, 20, 16) : new Thickness(16, 0, 16, 12) };
-        DockPanel.SetDock(_save, Dock.Right);
-        footer.Children.Add(_save);
-        if (desktop)
+        body.Children.Add(new TextBlock
         {
-            var tip = HardwareInput.InfoTip(Loc.T("GuestSettingsWindow_26"));
-            DockPanel.SetDock(tip, Dock.Right);
-            footer.Children.Add(tip);
-        }
-
-        footer.Children.Add(_status);
-
-        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        grid.Children.Add(new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = body
+            Text = Loc.T("GuestSettingsWindow_26"), Classes = { "subtle" },
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12)
         });
-        grid.Children.Add(footer);
-        Grid.SetRow(footer, 1);
-        return grid;
+
+        var footer = new DialogFooter { Primary = _save, Status = _status };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        return new DockPanel
+        {
+            Children =
+            {
+                footer,
+                new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                    Content = new LeftColumn(body)
+                }
+            }
+        };
     }
 
     /// <summary>구역 제목 — WPF FormSection(데스크톱), 모바일은 기존 구역 글자.</summary>
@@ -162,15 +192,17 @@ public sealed class HardwareTab : UserControl
     }
 
     /// <summary>
-    ///     노드가 가진 CPU·메모리를 칸 아래에 보여 준다. 소켓 × 코어가 노드의 논리 CPU 수를 넘으면
-    ///     Proxmox 가 게스트를 시작하지 못하고, 메모리는 넘겨도 되지만 여유를 넘기면 스왑·OOM 위험이 있다.
+    ///     노드가 가진 CPU·메모리를 칸 아래에 보여 준다. VM 은 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 시작하지 못하고,
+    ///     CT 는 노드의 수만큼만 쓴다. 메모리는 넘겨도 되지만 여유를 넘기면 스왑·OOM 위험이 있다.
     /// </summary>
     private async Task LoadHostLimitsAsync()
     {
         try
         {
             _host = await _api.GetNodeStatusAsync(_guest.Node);
-            HardwareInput.SetHint(_rowCores, Loc.T("HostLimit_Cores", _host.CpuCores, Math.Max(_host.CpuSockets, 1)));
+            HardwareInput.SetHint(_rowCores, IsVm
+                ? Loc.T("HostLimit_Cores", _host.CpuCores, Math.Max(_host.CpuSockets, 1))
+                : Loc.T("Gs_CtCoresHint", _host.CpuCores));
             var total = _host.MemTotalBytes;
             HardwareInput.SetHint(_rowMemory,
                 Loc.T("HostLimit_Memory", total / MiB, Math.Max(total - _host.MemUsedBytes, 0) / MiB));
@@ -200,30 +232,68 @@ public sealed class HardwareTab : UserControl
         {
             _pending = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId);
             await LoadBridgesAsync();
-
-            _cores.Text = Get("cores");
-            _sockets.Text = Get("sockets");
-            _memory.Text = Get("memory");
-            _balloon.Text = Get("balloon");
-            _cpuLimit.Text = Get("cpulimit");
-
-            ParseNet0(Get("net0"));
-            _loadedNet0 = BuildNet0();
-            SetStatus(Loc.T("GuestSettingsWindow_M02"));
+            Fill();
             return true;
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("GuestSettingsWindow_M03", ex.Message));
+            _loadedNet0 = null; // 칸의 값이 지금 설정이 아니다 — 다시 읽을 때까지 저장을 막는다
+            _save.IsEnabled = false;
+            _status.Show(Loc.T("GuestSettingsWindow_M03", ex.Message), StatusLevel.Error);
             return false;
         }
+    }
+
+    /// <summary>다른 곳에서 바뀐 것을 저절로 맞춘다 — 고치는 중이거나 창이 떠 있으면 쉬고, 이 화면의 값이 그대로면 칸을 건드리지 않는다.</summary>
+    private async Task RefreshAsync()
+    {
+        bool IsEditing() => _busy || AppServices.Dialogs.IsDialogOpen || AppServices.Dialogs.IsSheetOpen || Changes().Count > 0;
+        static string Shown(GuestPendingConfig config) => string.Join('\n',
+            Keys.Select(k => $"{config.Effective.GetValueOrDefault(k.Key)} {config.PendingKeys.Contains(k.Key)}"));
+
+        if (IsEditing()) return;
+
+        if (_loadedNet0 is null)
+        {
+            await LoadAsync();
+            return;
+        }
+
+        try
+        {
+            var fresh = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId);
+            if (IsEditing()) return; // 읽는 사이 고치기 시작했다
+
+            var changed = Shown(fresh) != Shown(_pending);
+            _pending = fresh;
+            if (changed) Fill();
+        }
+        catch (Exception ex)
+        {
+            PresentationLog.Warn($"[설정] {_guest.VmId} 새로 고침 실패: {ex.Message}"); // 다음 차례에 다시 읽는다
+        }
+    }
+
+    private void Fill()
+    {
+        _cores.Text = Get("cores");
+        _sockets.Text = Get("sockets");
+        _memory.Text = Get("memory");
+        _balloon.Text = Get("balloon");
+        _cpuLimit.Text = Get("cpulimit");
+        ParseNet0(Get("net0"));
+        _loadedNet0 = BuildNet0();
+        _loadedNic = NicFields(isEmpty: Get("net0").Length == 0);
+        _save.IsEnabled = _canSave;
+        ShowWaiting();
+        _status.Show(Loc.T("GuestSettingsWindow_M02"));
     }
 
     private async Task LoadBridgesAsync()
     {
         try
         {
-            _bridge.ItemsSource = await _api.GetNodeBridgesAsync(_guest.Node);
+            _bridge.Fill(await BridgeChoices.LoadAsync(_api, _guest.Node));
         }
         catch (Exception ex)
         {
@@ -297,6 +367,8 @@ public sealed class HardwareTab : UserControl
     /// <summary>입력 필터로 걸러지지 않는 범위(최소값 등) 검증. 오류 메시지 또는 null.</summary>
     private string? Validate()
     {
+        if (!IsVm && !GuestInputChecks.IsCtCores(_cores.Text ?? string.Empty)) return Loc.T("Ct_CoresRange");
+
         if (!IsPositiveOrEmpty(_cores.Text ?? string.Empty) || (IsVm && !IsPositiveOrEmpty(_sockets.Text ?? string.Empty)))
             return Loc.T("GuestSettings_CoresMin");
 
@@ -320,8 +392,8 @@ public sealed class HardwareTab : UserControl
         if (!IsVm && !GuestInputChecks.IsCtIpv4(_ip.Text ?? string.Empty))
             return Loc.T("GuestSettings_CtIpInvalid");
 
-        // 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 Proxmox 가 시작을 거부한다
-        if (_host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores)
+        // 소켓 × 코어가 노드의 논리 CPU 수를 넘으면 Proxmox 가 시작을 거부한다. 이미 넘던 게스트의 다른 칸은 저장하게 둔다
+        if (IsVm && _host is { CpuCores: > 0 } host && TotalVcpus() > host.CpuCores && Changes().Keys.Any(key => key is "cores" or "sockets"))
             return Loc.T("HostLimit_TooManyCores", TotalVcpus(), host.CpuCores);
 
         return null;
@@ -330,9 +402,8 @@ public sealed class HardwareTab : UserControl
     /// <summary>입력한 소켓 × 코어(빈 칸은 서버 기본값 1).</summary>
     private int TotalVcpus()
     {
-        static int OrOne(string text) => int.TryParse(text, out var v) && v > 0 ? v : 1;
-        var sockets = IsVm ? OrOne(_sockets.Text ?? string.Empty) : 1;
-        return sockets * OrOne(_cores.Text ?? string.Empty);
+        static int OrOne(string? text) => int.TryParse(text, out var v) && v > 0 ? v : 1;
+        return OrOne(_sockets.Text) * OrOne(_cores.Text);
     }
 
     private static bool IsPositiveOrEmpty(string text)
@@ -340,17 +411,50 @@ public sealed class HardwareTab : UserControl
         return text.Trim().Length == 0 || (int.TryParse(text, out var value) && value >= 1);
     }
 
-    private async Task OnSaveAsync()
+    /// <summary>이 화면의 칸에 대기 중인 변경(재부팅 후 적용)을 지금 값과 함께 보인다.</summary>
+    private void ShowWaiting()
     {
-        if (_busy) return;
-
-        if (Validate() is { } error)
+        var lines = Keys.Where(k => _pending.PendingKeys.Contains(k.Key)).Select(k =>
         {
-            SetStatus(error);
-            return;
-        }
+            var name = Loc.T(k.LabelKey);
+            if (k.Key == "net0") return name; // 값이 길다 — 아래 칸에 새 값이 보인다
 
+            var before = _pending.Current.GetValueOrDefault(k.Key) ?? Loc.T("Guest2_Default");
+            var after = _pending.DeletedKeys.Contains(k.Key) ? Loc.T("Guest2_Default") : Get(k.Key);
+            return $"{name} {before} → {after}";
+        }).ToList();
+        _waiting.Text = lines.Count == 0 ? null : Loc.T("Guest2_AfterReboot", string.Join(", ", lines));
+    }
+
+    private async Task RebootAsync()
+    {
+        if (await GuestPower.RunAsync(_session, _guest, GuestPowerAction.Reboot)) _status.Show(Loc.T("Guest2_Rebooting"));
+    }
+
+    /// <summary>대기 중인 변경을 버리고 지금 값으로 — 켜져 있는 게스트에는 영향이 없다.</summary>
+    private async Task RevertAsync()
+    {
+        var keys = Keys.Select(k => k.Key).Where(_pending.PendingKeys.Contains).ToList();
+        try
+        {
+            using var flow = WriteConfirmation.Begin(Loc.T("OptionsTab_Revert"));
+            await _api.RevertGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, keys);
+            if (await LoadAsync()) _status.Show(Loc.T("Guest2_Reverted"), StatusLevel.Good);
+        }
+        catch (WriteCancelledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _status.Show(Loc.T("TableTab_ActionFailed", ex.Message), StatusLevel.Error);
+        }
+    }
+
+    /// <summary>불러온 값과 달라진 칸.</summary>
+    private Dictionary<string, string> Changes()
+    {
         var changes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (_loadedNet0 is null) return changes;
 
         void Change(string key, string value)
         {
@@ -372,49 +476,103 @@ public sealed class HardwareTab : UserControl
             Change("cpulimit", (_cpuLimit.Text ?? string.Empty).Trim());
         }
 
+        return changes;
+    }
+
+    /// <summary>보내기 전에 묻는 창에 보일 줄 — 네트워크는 바뀐 칸마다.</summary>
+    private IReadOnlyList<string> ChangeLines(IReadOnlyDictionary<string, string> changes)
+    {
+        var fields = Keys.Where(k => k.Key != "net0" && changes.ContainsKey(k.Key))
+            .Select(k => new FormField { Key = k.Key, LabelKey = k.LabelKey, Initial = Get(k.Key) }).ToList();
+        var lines = FormChanges.Lines(fields, changes, changedOnly: true);
+        if (!changes.ContainsKey("net0")) return lines;
+
+        return [..lines, ..FormChanges.Lines(_loadedNic, NicFields().ToDictionary(f => f.Key, f => f.Initial), changedOnly: true)];
+    }
+
+    /// <summary>네트워크 칸의 이름과 지금 적힌 값.</summary>
+    private List<FormField> NicFields(bool isEmpty = false)
+    {
+        FormField Of(string labelKey, string? value, FormFieldKind kind = FormFieldKind.Text) => new()
+        {
+            Key = labelKey, LabelKey = labelKey, Kind = kind, Initial = isEmpty ? string.Empty : value?.Trim() ?? string.Empty,
+            Choices = kind == FormFieldKind.Choice ? ChoiceLists.NicModels : null
+        };
+
+        return
+        [
+            Of("GuestSettingsWindow_17", _bridge.Text),
+            ..IsVm
+                ? [Of("GuestSettingsWindow_18", ComboChoices.Selected(_nicModel), FormFieldKind.Choice), Of("GuestSettingsWindow_19", _mac.Text)]
+                : new[] { Of("IP", _ip.Text) },
+            Of("GuestSettingsWindow_21", _vlan.Text),
+            Of("FirewallWindow_01", _nicFirewall.IsChecked == true ? "1" : "0", FormFieldKind.Bool)
+        ];
+    }
+
+    private async Task OnSaveAsync()
+    {
+        if (_busy) return;
+
+        if (Validate() is { } error)
+        {
+            _status.Show(error, StatusLevel.Error);
+            return;
+        }
+
+        var changes = Changes();
         if (changes.Count == 0)
         {
-            SetStatus(Loc.T("GuestSettingsWindow_M04"));
+            _status.Show(Loc.T("GuestSettingsWindow_M04"));
             return;
         }
 
         _busy = true;
         _save.IsEnabled = false;
-        SetStatus(Loc.T("GuestSettingsWindow_M05", changes.Count));
+        _status.Show(Loc.T("GuestSettingsWindow_M05", changes.Count));
 
         try
         {
             // 비운 칸은 delete 로 보내 서버 기본값으로 되돌린다("memory=" 같은 빈 값은 서버가 거절한다)
-            using var flow = WriteConfirmation.Begin(Loc.T("GuestTab_Hardware"));
+            var lines = ChangeLines(changes);
+            using var flow = WriteConfirmation.Begin(Loc.T("GuestTab_Hardware"), changes: _ => lines);
             // 읽을 때 받은 digest — 그 사이 다른 곳에서 설정이 바뀌었으면 서버가 거절한다(덮어쓰지 않음)
             await _api.UpdateGuestConfigAsync(_guest.Node, _guest.Kind, _guest.VmId,
                 _pending.AddDigest(FormHelpers.UpdateForm(changes)));
             // 다시 읽은 뒤에 써야 "불러왔습니다" 에 덮이지 않는다. 다시 읽기 실패 문구는 남긴다
-            if (await LoadAsync()) SetStatus(Loc.T("GuestSettingsWindow_M06"));
+            if (!await LoadAsync()) return;
+
+            _status.Show(SavedText(changes.Keys), StatusLevel.Good);
+            // 아래쪽 칸을 고치다 저장했어도 재부팅 안내와 단추가 보이게
+            Dispatcher.UIThread.Post(_waiting.BringIntoView, DispatcherPriority.Loaded);
         }
         catch (WriteCancelledException)
         {
-            SetStatus(string.Empty); // 확인 창에서 취소 — 저장하지 않았다
+            _status.Show(string.Empty); // 확인 창에서 취소 — 저장하지 않았다
         }
         catch (ProxmoxApiException ex) when (ex.IsDigestMismatch)
         {
             // 다른 곳에서 바뀐 설정을 다시 읽어 칸을 채운 뒤 알린다
-            if (await LoadAsync()) SetStatus(Loc.T("Digest_Changed"));
+            if (await LoadAsync()) _status.Show(Loc.T("Digest_Changed"), StatusLevel.Warning);
         }
         catch (Exception ex)
         {
-            SetStatus(Loc.T("AppSettingsWindow_M03", ex.Message));
+            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
             PresentationLog.Warn($"[설정] {_guest.Kind.Label()} {_guest.VmId} 저장 실패: {ex.Message}");
         }
         finally
         {
             _busy = false;
-            _save.IsEnabled = true;
+            _save.IsEnabled = _loadedNet0 is not null;
         }
     }
 
-    private void SetStatus(string text)
+    /// <summary>저장 결과 — 바로 적용된 것과 재부팅해야 적용되는 것을 가른다.</summary>
+    private string SavedText(IEnumerable<string> saved)
     {
-        _status.Text = text;
+        var waiting = Keys.Where(k => saved.Contains(k.Key) && _pending.PendingKeys.Contains(k.Key)).Select(k => Loc.T(k.LabelKey)).ToList();
+        if (waiting.Count > 0) return Loc.T("Guest2_SavedAfterReboot", string.Join(", ", waiting));
+
+        return Loc.T(_guest.IsRunning ? "Guest2_SavedNow" : "GuestSettingsWindow_M06");
     }
 }

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Views.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -15,9 +16,6 @@ namespace ProxmoxClient.UI.Views.Datacenter;
 /// </summary>
 internal static class TfaRegistration
 {
-    /// <summary>웹 UI 와 같은 발급자 이름 — 인증 앱 목록에 이 이름으로 보인다.</summary>
-    private const string Issuer = "Proxmox Web UI";
-
     /// <summary>TOTP 비밀 값 길이(160비트, RFC 4226 권장).</summary>
     private const int SecretBytes = 20;
 
@@ -29,7 +27,8 @@ internal static class TfaRegistration
         [
             new TableAction
             {
-                LabelKey = "DcTfa_AddTotp", IconKey = "IconPlus", Run = (_, owner) => AddTotpAsync(api, owner)
+                LabelKey = "DcTfa_AddTotp", IconKey = "IconPlus",
+                Run = async (_, _) => await TotpSheet.ShowAsync(api, await UserFieldAsync(api)) ? Loc.T("DcTfa_Added") : null
             },
             new TableAction
             {
@@ -43,67 +42,25 @@ internal static class TfaRegistration
         ];
     }
 
-    private static async Task<string?> AddTotpAsync(ProxmoxApiClient api, object? owner)
-    {
-        var users = await UserChoicesAsync(api);
-        var target = await FormDialog.ShowAsync(Loc.T("DcTfa_AddTotp"),
-        [
-            new FormField
-            {
-                Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users, Required = true
-            },
-            new FormField { Key = "description", LabelKey = "Table_Description", Initial = "TOTP" }
-        ]);
-        if (target is null) return null;
-
-        var userId = target["userid"];
-        var secret = NewSecret();
-        var uri = TotpUri(userId, secret);
-
-        // 인증 앱으로 찍을 QR 코드와 직접 입력용 비밀 값(웹 UI 와 같다) — 닫을 때까지 기다린다
-        await TotpQrWindow.ShowAsync(secret, uri);
-
-        return await SubmitAsync(owner, Loc.T("DcTfa_VerifyTitle", userId),
-        [
-            new FormField { Key = "value", LabelKey = "DcTfa_Code", Required = true },
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
-        ], async values =>
-        {
-            var form = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["type"] = "totp", ["totp"] = uri, ["value"] = values["value"],
-                ["description"] = target["description"]
-            };
-            if (values["password"].Length > 0) form["password"] = values["password"];
-            await api.Tfa.AddAsync(userId, form);
-            return string.Empty;
-        }, "DcTfa_Added", titleIsKey: false,
-            validate: values => values["value"].Length == 6 && values["value"].All(char.IsAsciiDigit)
-                ? null
-                : Loc.T("DcTfa_CodeInvalid"));
-    }
-
     /// <summary>
     ///     Yubico OTP — 키를 눌러 나온 OTP 를 넣으면 서버가 키 ID 를 등록한다. 영역에 Yubico 설정(API ID·키)이 있어야 한다.
     /// </summary>
     private static async Task<string?> AddYubicoAsync(ProxmoxApiClient api, object? owner)
     {
-        var users = await UserChoicesAsync(api);
         return await SubmitAsync(owner, "DcTfa_AddYubico",
         [
-            new FormField { Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users,
-                Required = true },
+            await UserFieldAsync(api),
             new FormField { Key = "description", LabelKey = "Table_Description", Initial = "YubiKey" },
             new FormField { Key = "value", LabelKey = "DcTfa_YubicoOtp", Required = true, Trim = true,
                 Hint = Loc.T("DcTfa_YubicoHint") },
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
+            ..AccountActions.PasswordField(api)
         ], async values =>
         {
             var form = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["type"] = "yubico", ["value"] = values["value"], ["description"] = values["description"]
             };
-            if (values["password"].Length > 0) form["password"] = values["password"];
+            if (values.TryGetValue("password", out var password)) form["password"] = password;
             await api.Tfa.AddAsync(values["userid"], form);
             return string.Empty;
         }, "DcTfa_Added", validate: values => values["value"].Length >= 32 ? null : Loc.T("DcTfa_YubicoInvalid"));
@@ -112,40 +69,43 @@ internal static class TfaRegistration
     /// <summary>복구 코드 — 서버가 만든 일회용 코드를 지금 한 번만 보여 준다.</summary>
     private static async Task<string?> AddRecoveryAsync(ProxmoxApiClient api, object? owner)
     {
-        var users = await UserChoicesAsync(api);
-        var values = await FormDialog.ShowAsync(Loc.T("DcTfa_AddRecovery"),
+        IReadOnlyDictionary<string, string>? created = null;
+        var sent = await FormDialog.SubmitAsync(Loc.T("DcTfa_AddRecovery"),
         [
-            new FormField
-            {
-                Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Choices = users, Required = true
-            },
-            new FormField { Key = "password", LabelKey = "DcUsers_MyPassword", Kind = FormFieldKind.Password }
-        ]);
-        if (values is null) return null;
-
-        var form = new Dictionary<string, string>(StringComparer.Ordinal) { ["type"] = "recovery" };
-        if (values["password"].Length > 0) form["password"] = values["password"];
-        var created = await api.Tfa.AddAsync(values["userid"], form);
+            await UserFieldAsync(api),
+            ..AccountActions.PasswordField(api)
+        ], async values =>
+        {
+            var form = new Dictionary<string, string>(StringComparer.Ordinal) { ["type"] = "recovery" };
+            if (values.TryGetValue("password", out var password)) form["password"] = password;
+            created = await api.Tfa.AddAsync(values["userid"], form);
+        });
+        if (sent is null || created is null) return null;
 
         var codes = Value(created, "recovery").Replace(", ", Environment.NewLine);
         TextViewWindow.ShowModal(owner, Loc.T("DcTfa_RecoveryTitle"), Loc.T("DcTfa_RecoveryText", codes));
         return Loc.T("DcTfa_Added");
     }
 
-    private static async Task<List<(string, string)>> UserChoicesAsync(ProxmoxApiClient api)
+    /// <summary>등록할 사용자 — 처음은 로그인한 나(토큰 로그인이면 그 토큰의 사용자). 목록에 없으면 비워 두고 고르게 한다.</summary>
+    private static async Task<FormField> UserFieldAsync(ProxmoxApiClient api)
     {
-        return (await api.Users.ListAsync())
-            .Select(u => (Value(u, "userid"), Value(u, "userid")))
-            .OrderBy(u => u.Item1, StringComparer.Ordinal)
-            .ToList();
+        var users = (await api.Users.ListAsync()).Select(u => Value(u, "userid")).Order(StringComparer.Ordinal).ToList();
+        var me = api.AuthenticatedUser ?? api.Profile.ApiTokenId?.Split('!')[0];
+        return new FormField
+        {
+            Key = "userid", LabelKey = "Table_UserId", Kind = FormFieldKind.Choice, Required = true,
+            Choices = users.Select(u => (u, u)).ToList(), Initial = users.Find(u => u == me) ?? string.Empty
+        };
     }
 
     /// <summary>인증 앱이 읽는 otpauth 주소 — 웹 UI 와 같은 형식(SHA1·6자리·30초).</summary>
-    internal static string TotpUri(string userId, string secret)
+    /// <param name="issuer">인증 앱 목록에 보일 서버 이름.</param>
+    internal static string TotpUri(string issuer, string userId, string secret)
     {
-        var label = Uri.EscapeDataString($"{Issuer}:{userId}");
+        var label = Uri.EscapeDataString($"{issuer}:{userId}");
         return $"otpauth://totp/{label}?secret={secret}&period=30&digits=6&algorithm=SHA1"
-               + $"&issuer={Uri.EscapeDataString(Issuer)}";
+               + $"&issuer={Uri.EscapeDataString(issuer)}";
     }
 
     internal static string NewSecret()

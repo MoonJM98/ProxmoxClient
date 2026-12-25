@@ -19,13 +19,16 @@ public sealed class PeriodicRefresher : IDisposable
         _refresh = refresh;
         _timer = new DispatcherTimer { Interval = interval };
         _timer.Tick += OnTick;
-        AppLifecycle.ForegroundChanged += OnForegroundChanged;
     }
 
     public bool IsActive { get; private set; }
 
+    public TimeSpan Interval { set => _timer.Interval = value; }
+
     public void Start()
     {
+        // 도는 동안만 구독한다 — 정적 이벤트가 닫힌 화면을 붙잡지 않게
+        if (!IsActive) AppLifecycle.ForegroundChanged += OnForegroundChanged;
         IsActive = true;
         if (AppLifecycle.IsForeground) _timer.Start();
     }
@@ -34,12 +37,12 @@ public sealed class PeriodicRefresher : IDisposable
     {
         IsActive = false;
         _timer.Stop();
+        AppLifecycle.ForegroundChanged -= OnForegroundChanged;
     }
 
     public void Dispose()
     {
         Stop();
-        AppLifecycle.ForegroundChanged -= OnForegroundChanged;
     }
 
     private void OnForegroundChanged(bool foreground)

@@ -10,12 +10,6 @@ import time
 NOW = int(time.time())
 
 
-@route('GET', r'/version')
-def version(m, query, body):
-    v = os.environ.get('DC_CLUSTER_PVE_VERSION', '9.0.10')
-    return dict(version=v, release='.'.join(v.split('.')[:2]), repoid='abcdef')
-
-
 @route('GET', r'/cluster/status')
 def cluster_status(m, query, body):
     return [
@@ -41,67 +35,22 @@ def storage_list(m, query, body):
     ]
 
 
-@route('GET', r'/cluster/backup')
-def backup_jobs(m, query, body):
-    return [
-        dict(id='backup-weekly-all', enabled=1, schedule='sat 02:00', **{'next-run': NOW + 86400 * 2},
-             storage='nas', node='', all=1, exclude='9000', mode='snapshot',
-             comment='Weekly full backup (templates excluded)'),
-        dict(id='backup-db-daily', enabled=1, schedule='21:00', **{'next-run': NOW + 3600 * 5},
-             storage='nas', node='pve1', vmid='101', mode='snapshot', comment='Database, daily'),
-        dict(id='backup-prod-pool', enabled=0, schedule='mon..fri 23:30', **{'next-run': NOW + 86400},
-             storage='pbs-main', node='', pool='prod', mode='stop', comment=''),
-    ]
-
-
-@route('GET', r'/cluster/backup/([^/]+)')
-def backup_job(m, query, body):
-    return {
-        'storage': 'nas', 'schedule': 'sat 02:00', 'all': 1, 'exclude': '9000', 'mode': 'snapshot',
-        'compress': 'zstd', 'enabled': 1, 'notes-template': '{{guestname}}',
-        'prune-backups': {'keep-last': 3, 'keep-weekly': 4},
-    }
-
-
 @route('GET', r'/cluster/backup/([^/]+)/included_volumes')
 def backup_included(m, query, body):
     return {
         'children': [
             {'id': 100, 'type': 'qemu', 'name': 'web-01', 'children': [
-                {'id': 'local-lvm:vm-100-disk-0', 'name': 'scsi0', 'included': 1, 'reason': 'all'},
-                {'id': 'local-lvm:vm-100-cloudinit', 'name': 'ide2', 'included': 0, 'reason': 'cdrom'},
+                {'id': 'scsi0', 'name': 'local-lvm:vm-100-disk-0', 'included': 1, 'reason': 'all'},
+                {'id': 'ide2', 'name': 'local-lvm:vm-100-cloudinit', 'included': 0, 'reason': 'cdrom'},
             ]},
             {'id': 101, 'type': 'qemu', 'name': 'db-01', 'children': [
-                {'id': 'local-lvm:vm-101-disk-0', 'name': 'scsi0', 'included': 1, 'reason': 'all'},
+                {'id': 'scsi0', 'name': 'local-lvm:vm-101-disk-0', 'included': 1, 'reason': 'all'},
             ]},
             {'id': 200, 'type': 'lxc', 'name': 'dns', 'children': [
-                {'id': 'local-lvm:subvol-200-disk-0', 'name': 'rootfs', 'included': 1, 'reason': 'all'},
+                {'id': 'rootfs', 'name': 'local-lvm:subvol-200-disk-0', 'included': 1, 'reason': 'all'},
             ]},
         ]
     }
-
-
-@route('GET', r'/cluster/backup-info/not-backed-up')
-def backup_not_backed_up(m, query, body):
-    return [
-        dict(vmid='102', name='win11-test', type='qemu'),
-        dict(vmid='9000', name='debian-12-template', type='qemu'),
-    ]
-
-
-@route('GET', r'/cluster/jobs/schedule-analyze')
-def backup_schedule(m, query, body):
-    return [dict(timestamp=NOW + 3600 * i, utc='2026-11-05T%02d:00:00Z' % (i % 24)) for i in range(1, 6)]
-
-
-@route('GET', r'/cluster/replication')
-def replication_jobs(m, query, body):
-    return [
-        dict(id='100-0', guest='100', type='local', source='pve1', target='pve2', schedule='*/15',
-             disable=0, comment='web-01 standby', rate=''),
-        dict(id='101-0', guest='101', type='local', source='pve1', target='pve2', schedule='*/30',
-             disable=1, comment='', rate='50'),
-    ]
 
 
 @route('GET', r'/cluster/options')
@@ -115,10 +64,9 @@ def cluster_options(m, query, body):
         'migration': {'type': 'secure', 'network': '10.10.0.0/24'},
         'ha': {'shutdown_policy': 'migrate'},
         'crs': {'ha': 'basic', 'ha-rebalance-on-start': 1},
-        'bwlimit': 'migration=102400,clone=51200',
+        'bwlimit': 'migration=100000,clone=51200',
         'max_workers': 4,
         'next-id': {'lower': 100, 'upper': 100000},
-        'tag-style': {'shape': 'circle', 'ordering': 'config'},
         'user-tag-access': {'user-allow': 'list', 'user-allow-list': 'ops;dev'},
         'registered-tags': ['prod', 'web'],
         'webauthn': {'rp': 'PVE Lab', 'origin': 'https://pve1.lab.example:8006', 'id': 'pve1.lab.example'},
@@ -129,23 +77,13 @@ def cluster_options(m, query, body):
 def cluster_log(m, query, body):
     return [
         dict(uid='7', time=NOW - 120, node='pve1', user='root@pam', tag='pvedaemon', pri='6',
-             msg='starting task UPID:pve1:0000A1B2:0012C3D4:qmstart:100:root@pam:'),
+             msg='starting task UPID:pve1:0000A1B2:0012C3D4:68E5A6C0:qmstart:100:root@pam:'),
         dict(uid='6', time=NOW - 900, node='pve2', user='root@pam', tag='pvescheduler', pri='6',
              msg='backup job backup-db-daily started'),
         dict(uid='5', time=NOW - 3600, node='pve1', user='root@pam', tag='pmxcfs', pri='6',
              msg='received new cluster configuration'),
         dict(uid='4', time=NOW - 7200, node='pve2', user='root@pam', tag='corosync', pri='5',
              msg='Token has not been received in 4000 ms'),
-    ]
-
-
-@route('GET', r'/cluster/qemu/custom-cpu-models')
-def cpu_models(m, query, body):
-    return [
-        dict(cputype='lab-epyc', **{'reported-model': 'EPYC-Rome'}, flags='+aes;-avx2', hidden=0,
-             **{'phys-bits': 'host'}),
-        dict(cputype='lab-xeon-legacy', **{'reported-model': 'Skylake-Server'}, flags='-pcid', hidden=1,
-             **{'phys-bits': '40'}),
     ]
 
 

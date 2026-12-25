@@ -13,6 +13,8 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public static class WriteConfirmation
 {
+    private const int MaxChanges = 12;
+
     private static readonly AsyncLocal<Flow?> CurrentFlow = new();
 
     /// <summary>
@@ -23,10 +25,12 @@ public static class WriteConfirmation
     /// <summary>작업 흐름을 시작한다. 반환값을 Dispose 하면 이전 흐름으로 돌아간다.</summary>
     /// <param name="description">확인 창에 보일 작업 이름(예: "사용자 추가").</param>
     /// <param name="confirmed">화면이 이미 확인을 받았으면 true.</param>
-    public static IDisposable Begin(string? description, bool confirmed = false)
+    /// <param name="changes">무엇이 바뀌는지 — 요청 방식(POST·PUT·DELETE)을 받아 보일 줄을 돌려준다.</param>
+    public static IDisposable Begin(string? description, bool confirmed = false,
+        Func<string, IReadOnlyList<string>>? changes = null)
     {
         var previous = CurrentFlow.Value;
-        CurrentFlow.Value = new Flow(description) { Confirmed = confirmed };
+        CurrentFlow.Value = new Flow(description, changes) { Confirmed = confirmed };
         return new Restore(previous);
     }
 
@@ -39,15 +43,13 @@ public static class WriteConfirmation
         var flow = CurrentFlow.Value;
         if (flow is { Confirmed: true }) return true;
 
-        var message = flow?.Description is { Length: > 0 } description
-            ? L.T("Write_ConfirmTextNamed", description, request.Method, path)
-            : L.T("Write_ConfirmText", request.Method, path);
+        var message = Describe(flow, request.Method);
         var destructive = request.Method == "DELETE";
 
         Task<bool> Ask()
         {
             return AppServices.Dialogs.ConfirmAsync(L.T("Write_ConfirmTitle"), message, L.T("Write_Apply"),
-                destructive);
+                destructive, $"{request.Method} /{path.TrimStart('/')}");
         }
 
         var ok = Dispatcher.UIThread.CheckAccess()
@@ -57,9 +59,26 @@ public static class WriteConfirmation
         return ok;
     }
 
-    private sealed class Flow(string? description)
+    /// <summary>작업 이름과 바뀌는 것 — 많으면 앞의 것만.</summary>
+    private static string Describe(Flow? flow, string method)
+    {
+        var text = flow?.Description is { Length: > 0 } description
+            ? L.T("Write_ConfirmTextNamed", description)
+            : L.T("Write_ConfirmText");
+        var changes = flow?.Changes?.Invoke(method) ?? [];
+        if (changes.Count == 0) return text;
+
+        var lines = string.Join('\n', changes.Take(MaxChanges));
+        return changes.Count > MaxChanges
+            ? $"{text}\n\n{lines}\n{L.T("Write_MoreChanges", changes.Count - MaxChanges)}"
+            : $"{text}\n\n{lines}";
+    }
+
+    private sealed class Flow(string? description, Func<string, IReadOnlyList<string>>? changes)
     {
         public string? Description { get; } = description;
+
+        public Func<string, IReadOnlyList<string>>? Changes { get; } = changes;
 
         public bool Confirmed { get; set; }
     }

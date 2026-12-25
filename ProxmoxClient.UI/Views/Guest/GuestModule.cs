@@ -25,46 +25,52 @@ internal static class GuestModule
 
     private static void RegisterFeatures()
     {
-        // "관리" 목록 순서 — 요약은 상세 화면 자체라 뺀다. 하드웨어·리소스처럼 VM·CT 이름이 다른 탭은 종류별로 따로 등록한다.
+        // "관리" 목록 순서. 하드웨어·리소스처럼 VM·CT 이름이 다른 탭은 종류별로 따로 등록한다.
         var order = 0;
-        foreach (var tab in GuestTabs.All)
+        foreach (var tab in GuestTabs.All.Where(tab => tab.Id != GuestTabs.Console)) // 콘솔은 따로 둔 단추가 바로 연다
         {
             order += 10;
-            if (tab.Id == "summary") continue;
-
-            if (tab.CtLabelKey is { } ctLabel)
+            if (tab.Id == "summary")
             {
-                Register(tab, tab.LabelKey, order, guest => guest.Kind == ResourceKind.Qemu);
-                Register(tab, ctLabel, order, guest => guest.Kind == ResourceKind.Lxc);
+                // 휴대폰은 상세 화면이 요약이다 — 거기 없는 그래프만 따로 연다
+                FeatureRegistry.GuestFeatures.Add(new GuestFeature(tab.Id, "Phone_UsageGraph", "IconChart", order,
+                    (session, guest) => new UsageGraphView(async (timeframe, cf) =>
+                        new UsageHistory(timeframe, await session.Api.GetGuestRrdDataAsync(guest.Node, guest.Kind, guest.VmId, timeframe, cf))),
+                    (_, _) => !PlatformInfo.IsDesktop));
+            }
+            else if (tab.CtLabelKey is { } ctLabel)
+            {
+                Register(tab, tab.LabelKey, order, ResourceKind.Qemu);
+                Register(tab, ctLabel, order, ResourceKind.Lxc);
             }
             else
             {
-                Register(tab, tab.LabelKey, order, _ => true);
+                Register(tab, tab.LabelKey, order);
             }
         }
 
         // 복제 — 탭이 아니라 화면 하나(WPF 의 CloneWindow). 메인 화면의 복제 버튼이 이 항목을 연다.
         FeatureRegistry.GuestFeatures.Add(new GuestFeature("clone", "CloneWindow_01", "IconCopy", order + 10,
-            (session, guest) => new CloneWindow(session.Api, guest)));
+            (session, guest) => new CloneWindow(session.Api, guest), (session, _) => session.Permissions.CanClone));
     }
 
     /// <summary>
     ///     탭 하나를 진입점으로 등록한다. 데스크톱은 탐색 창을 그 탭에 맞춰 열고(WPF 와 같다), 휴대폰은 "관리" 에서 누른 탭 화면을 바로 연다.
-    ///     보이는 조건(권한)은 게스트 목록만 받으므로 관리자 권한으로 게스트 종류와 상태만 본다 — 권한에 없는 탭은 탐색 창에서 빠진다.
     /// </summary>
-    private static void Register(GuestTab tab, string labelKey, int order, Func<PveResource, bool> kind)
+    /// <param name="kind">이 종류의 게스트만(없으면 모두).</param>
+    private static void Register(GuestTab tab, string labelKey, int order, ResourceKind? kind = null)
     {
         FeatureRegistry.GuestFeatures.Add(new GuestFeature(tab.Id, labelKey, tab.IconKey, order,
             (session, guest) => PlatformInfo.IsDesktop
                 ? GuestNavigator.Create(session, guest, tab.Id)
                 : GuestNavigator.Page(session, guest, tab.Id) ?? GuestNavigator.Create(session, guest),
-            guest => kind(guest) && tab.IsVisible(PermissionsInfo.Admin, guest)));
+            (session, guest) => (kind ?? guest.Kind) == guest.Kind && tab.IsVisible(session.Permissions, guest)));
     }
 
     private static void RegisterPreviews()
     {
         const string area = "guest";
-        foreach (var tab in GuestTabs.All)
+        foreach (var tab in GuestTabs.All.Where(tab => tab.Id != GuestTabs.Console))
         {
             var id = tab.Id;
             if (tab.IsVisible(PermissionsInfo.Admin, Sample(ResourceKind.Qemu)))

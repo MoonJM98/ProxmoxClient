@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace ProxmoxClient.Core.Settings;
@@ -17,6 +18,8 @@ public abstract class JsonSettingsStore<T> where T : class, new()
         PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() }
     };
+
+    private static readonly SemaphoreSlim Updates = new(1, 1);
 
     private readonly Func<T, T> _normalize;
 
@@ -65,11 +68,33 @@ public abstract class JsonSettingsStore<T> where T : class, new()
     {
         try
         {
-            return JsonSerializer.Deserialize(raw, CoreJson.Settings<T>(SerializerOptions)) ?? new T();
+            // 빌드 때 만든 직렬화는 파일에 없는 값(그 뒤에 생긴 설정)을 기본값이 아니라 0·false 로 읽는다 — 기본값 위에 얹어 읽는다
+            var type = CoreJson.Settings<T>(SerializerOptions);
+            var values = JsonSerializer.SerializeToNode(new T(), type)!.AsObject();
+            using var file = JsonDocument.Parse(raw);
+            foreach (var property in file.RootElement.EnumerateObject())
+                values[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+            return values.Deserialize(type);
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return null;
+            return null; // 깨진 파일({ } 가 아닌 JSON 포함)
+        }
+    }
+
+    /// <summary>파일의 지금 값에서 일부만 바꿔 저장한다 — 여러 화면이 서로의 값을 덮어쓰지 않게.</summary>
+    public async Task<T> UpdateAsync(Func<T, T> update, CancellationToken ct = default)
+    {
+        await Updates.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var settings = _normalize(update(await LoadAsync(ct).ConfigureAwait(false)));
+            await SaveAsync(settings, ct).ConfigureAwait(false);
+            return settings;
+        }
+        finally
+        {
+            Updates.Release();
         }
     }
 

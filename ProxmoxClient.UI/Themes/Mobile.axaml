@@ -1,12 +1,10 @@
 <!-- 모바일(Android) — WPF 와 같은 색·모양에 손가락으로 누르기 좋은 크기만 더한다 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Style Selector="TextBox">
-        <Setter Property="MinHeight" Value="44" />
-    </Style>
-    <Style Selector="ComboBox">
-        <Setter Property="MinHeight" Value="44" />
-    </Style>
+    <Styles.Resources>
+        <!-- 테마는 이 높이의 가운데에 네모를 그린다 — 키운 칸 높이와 같아야 글자와 나란하다 -->
+        <x:Double x:Key="CheckBoxMinHeight">48</x:Double>
+    </Styles.Resources>
     <!-- 손가락 크기 — 단추·토글·선택 칸은 48×48 이상(Android 권장 누름 영역, 스크롤 막대의 작은 단추는 제외) -->
     <Style Selector="Button, ToggleButton, RadioButton">
         <Setter Property="MinHeight" Value="48" />
@@ -16,14 +14,37 @@
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="MinWidth" Value="48" />
     </Style>
+    <!-- 네모·동그라미가 틀 위쪽에 붙어 있어 높이를 키우면 글자보다 올라간다 — 가운데로(틀에 적힌 값은 조건이 있는 스타일만 이긴다) -->
+    <Style Selector="CheckBox[IsThreeState=False] /template/ Grid > Grid, RadioButton[IsThreeState=False] /template/ Grid > Grid">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <!-- 휴대폰은 폭이 좁아 한 줄로 두면 긴 이름(볼륨 ID·파일 이름)이 '…'로 잘린다 — 줄을 바꿔 다 보인다 -->
     <Style Selector="TextBlock.title, TextBlock.subtle">
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <Style Selector="DataGrid">
-        <Setter Property="RowHeight" Value="40" />
-    </Style>
     <Style Selector="ListBoxItem">
         <Setter Property="MinHeight" Value="40" />
+    </Style>
+    <Style Selector="MenuItem, ComboBoxItem">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <!-- 밑줄 탭 — 한 줄을 옆으로 민다 -->
+    <Style Selector="ListBox.SubTabs">
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.SubTabs > ListBoxItem">
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="DataGridCell">
+        <Setter Property="MinHeight" Value="{DynamicResource RowHeight}" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 </Styles>

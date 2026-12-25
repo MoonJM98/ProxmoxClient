@@ -6,13 +6,6 @@ namespace ProxmoxClient.Presentation.Guest.Hardware;
 /// <summary>장치 연결 편집기 — PCI 통과와 Virtiofs.</summary>
 internal static partial class PassthroughEditors
 {
-    /// <summary>PCI 의 이름순 키(웹 UI printPropertyString) — host 는 키 없이 맨 앞.</summary>
-    private static readonly string[] PciSortedKeys =
-    [
-        "device-id", "mapping", "mdev", "pcie", "rombar", "romfile", "sub-device-id", "sub-vendor-id",
-        "vendor-id", "x-vga"
-    ];
-
     /// <summary>고른 PCI 장치(또는 매핑)가 제공하는 mdev 유형 — 남은 개수와 설명을 함께 보인다.</summary>
     private static Func<IReadOnlyDictionary<string, string>, Task<IReadOnlyList<(string, string)>>> MdevTypes(
         HardwareContext ctx)
@@ -28,7 +21,7 @@ internal static partial class PassthroughEditors
 
             return (await ctx.Api.Nodes.MdevTypesAsync(ctx.Guest.Node, device))
                 .Select(r => (FormHelpers.Value(r, "type"),
-                    $"{FormHelpers.Value(r, "available")} · {FormHelpers.Value(r, "description")}".Trim(' ', '·')))
+                    $"{UiText.T("Gs_MdevFree", FormHelpers.Value(r, "available"))} · {FormHelpers.Value(r, "description")}".Trim(' ', '·')))
                 .Where(r => r.Item1.Length > 0)
                 .ToList();
         };
@@ -36,7 +29,7 @@ internal static partial class PassthroughEditors
 
     /// <summary>
     ///     PCI 장치 — 매핑된 장치 또는 원시 장치(모든 기능), MDev·주 GPU, 고급: ROM-Bar(기본 켬)·ID 들·PCI-Express(q35 만).
-    ///     예: hostpci0=0000:01:00,pcie=1,x-vga=1 / hostpci1=mapping=gpu1,mdev=nvidia-63,rombar=0
+    ///     화면에 없는 설정(romfile·driver·legacy-igd)은 그대로 둔다. 예: hostpci0=0000:01:00,pcie=1,x-vga=1 / hostpci1=mapping=gpu1,mdev=nvidia-63,rombar=0
     /// </summary>
     public static async Task<HardwareEdit> PciAsync(HardwareContext ctx, string? key)
     {
@@ -45,28 +38,25 @@ internal static partial class PassthroughEditors
         var host = pci.Get("host");
         if (host.Length > 0 && host.Count(c => c == ':') == 1) host = "0000:" + host; // 도메인 없는 옛 값
         var multifunction = host.Length > 0 && !host.Contains('.');
-        var devices = (await HostDevicesAsync(ctx, "pci"))
-            .Select(d => (FormHelpers.Value(d, "id"),
-                $"{FormHelpers.Value(d, "id")} - {FormHelpers.Value(d, "vendor_name")} "
-                + FormHelpers.Value(d, "device_name")))
-            .Where(d => d.Item1.Length > 0).ToList();
+        var devices = PciChoices(await HostDevicesAsync(ctx, "pci"));
         var hostChoice = multifunction ? host + ".0" : host;
         var isQ35 = ctx.Get("machine").Contains("q35", StringComparison.Ordinal);
+        var mappings = await MappingsAsync(ctx, "pci");
         return new HardwareEdit
         {
             Title = key is null ? UiText.T("HwAdd_Pci") : UiText.T("Hw_Pci", key),
             Fields =
             [
                 new FormField { Key = "mode", LabelKey = "HwEd_PciMode", Kind = FormFieldKind.Choice,
-                    Initial = key is null || pci.Has("mapping") ? "mapped" : "raw",
-                    Choices = [("mapped", "HwEd_PciMapped"), ("raw", "HwEd_PciRaw")] },
-                new FormField { Key = "mapping", LabelKey = "HwEd_MappedDevice", Kind = FormFieldKind.Choice,
-                    Choices = await MappingsAsync(ctx, "pci"), Initial = pci.Get("mapping") },
-                new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice,
+                    Initial = pci.Has("mapping") || key is null && mappings.Count > 0 || !ctx.Api.IsRoot ? "mapped" : "raw",
+                    Choices = [("mapped", "HwEd_PciMapped"), .. ctx.Api.IsRoot ? [("raw", "HwEd_PciRaw")] : Array.Empty<(string, string)>()],
+                    Hint = RootOnlyHint(ctx) },
+                MappingField("mapping", "HwEd_MappedDevice", mappings, pci.Get("mapping"), Mode("mapped")),
+                new FormField { Key = "host", LabelKey = "HwEd_PciDevice", Kind = FormFieldKind.Choice, Required = true, VisibleWhen = Mode("raw"),
                     Choices = [.. devices, .. hostChoice.Length > 0 && devices.All(d => d.Item1 != hostChoice)
                         ? [(hostChoice, hostChoice)] : Array.Empty<(string, string)>()],
                     Initial = hostChoice },
-                Check("multifunction", "HwEd_AllFunctions", multifunction, UiText.T("HwEd_AllFunctionsHint")),
+                Check("multifunction", "HwEd_AllFunctions", multifunction, UiText.T("HwEd_AllFunctionsHint"), visible: Mode("raw")),
                 new FormField { Key = "mdev", LabelKey = "HwEd_Mdev", Initial = pci.Get("mdev"),
                     Hint = UiText.T("HwEd_MdevHint"), Suggest = MdevTypes(ctx) },
                 Check("x-vga", "HwEd_PrimaryGpu", pci.IsOn("x-vga")),
@@ -82,23 +72,29 @@ internal static partial class PassthroughEditors
                     Initial = pci.Get("sub-device-id"), Hint = UiText.T("HwEd_FromDevice") }
             ],
             Validate = values => target is null ? UiText.T("HwEd_NoFreeSlot", "hostpci") : ValidatePci(values, isQ35),
-            Build = values => One(target!, FormatPci(values, pci.Get("romfile")))
+            Build = values => One(target!, FormatPci(values, pci))
         };
     }
 
-    private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false)
+    internal static List<(string Value, string Label)> PciChoices(IEnumerable<IReadOnlyDictionary<string, string>> devices)
+    {
+        return devices.Select(d => (FormHelpers.Value(d, "id"),
+                $"{FormHelpers.Value(d, "id")} - {FormHelpers.Value(d, "vendor_name")} {FormHelpers.Value(d, "device_name")}"))
+            .Where(d => d.Item1.Length > 0).ToList();
+    }
+
+    private static FormField Check(string key, string labelKey, bool on, string? hint = null, bool advanced = false,
+        Func<IReadOnlyDictionary<string, string>, bool>? visible = null)
     {
         return new FormField
         {
             Key = key, LabelKey = labelKey, Kind = FormFieldKind.Bool, Initial = on ? "1" : "0", Hint = hint,
-            Advanced = advanced
+            Advanced = advanced, VisibleWhen = visible
         };
     }
 
     private static string? ValidatePci(IReadOnlyDictionary<string, string> values, bool isQ35)
     {
-        var mapped = V(values, "mode") == "mapped";
-        if (mapped ? V(values, "mapping").Length == 0 : V(values, "host").Length == 0) return UiText.T("HwEd_PickDevice");
         if (V(values, "pcie") == "1" && !isQ35) return UiText.T("HwEd_PcieQ35Only");
         var ids = new[] { "vendor-id", "device-id", "sub-vendor-id", "sub-device-id" };
         return ids.All(k => V(values, k).Length == 0 || PciId().IsMatch(V(values, k)))
@@ -106,28 +102,24 @@ internal static partial class PassthroughEditors
             : UiText.T("HwEd_PciIdInvalid");
     }
 
-    /// <summary>host(또는 없음) 다음 나머지 키 이름순. 모든 기능이면 host 의 ".기능번호" 를 뗀다. ROM-Bar 는 끌 때만 0.</summary>
-    internal static string FormatPci(IReadOnlyDictionary<string, string> values, string romfile)
+    /// <summary>host 는 키 없이 맨 앞, 나머지는 원래 설정에 바꾼 것만 얹는다. 모든 기능이면 host 의 ".기능번호" 를 뗀다. ROM-Bar 는 끌 때만 0.</summary>
+    internal static string FormatPci(IReadOnlyDictionary<string, string> values, PropertyString original)
     {
         var mapped = V(values, "mode") == "mapped";
         var host = V(values, "host");
         if (!mapped && V(values, "multifunction") == "1" && V(values, "mdev").Length == 0 && host.Contains('.'))
             host = host[..host.LastIndexOf('.')];
-        var map = new Dictionary<string, string>(StringComparer.Ordinal)
+        return original.With(new Dictionary<string, string?>
         {
-            ["mapping"] = mapped ? V(values, "mapping") : "",
+            ["host"] = mapped ? null : host,
+            ["mapping"] = mapped ? V(values, "mapping") : null,
             ["mdev"] = V(values, "mdev"),
-            ["pcie"] = V(values, "pcie") == "1" ? "1" : "",
-            ["rombar"] = V(values, "rombar") == "1" ? "" : "0",
-            ["romfile"] = romfile,
-            ["x-vga"] = V(values, "x-vga") == "1" ? "1" : "",
+            ["pcie"] = V(values, "pcie") == "1" ? "1" : null,
+            ["rombar"] = V(values, "rombar") == "1" ? null : "0",
+            ["x-vga"] = V(values, "x-vga") == "1" ? "1" : null,
             ["vendor-id"] = V(values, "vendor-id"), ["device-id"] = V(values, "device-id"),
             ["sub-vendor-id"] = V(values, "sub-vendor-id"), ["sub-device-id"] = V(values, "sub-device-id")
-        };
-        var parts = new List<string>();
-        if (!mapped) parts.Add(host);
-        parts.AddRange(PciSortedKeys.Where(k => map[k].Length > 0).Select(k => $"{k}={map[k]}"));
-        return string.Join(',', parts);
+        }).Format("host");
     }
 
     // ------------------------------------------------------------ Virtiofs
@@ -140,16 +132,12 @@ internal static partial class PassthroughEditors
     {
         var target = key ?? ctx.FreeSlot("virtiofs", MaxVirtiofs);
         var fs = key is null ? PropertyString.Empty : PropertyString.Parse(ctx.Get(key), "dirid");
-        var dirs = await MappingsAsync(ctx, "dir");
         return new HardwareEdit
         {
             Title = key is null ? UiText.T("HwAdd_Virtiofs") : UiText.T("Hw_Virtiofs", key),
             Fields =
             [
-                new FormField { Key = "dirid", LabelKey = "HwEd_DirId", Kind = FormFieldKind.Choice, Required = true,
-                    Choices = [.. dirs, .. fs.Get("dirid") is { Length: > 0 } d && dirs.All(x => x.Item1 != d)
-                        ? [(d, d)] : Array.Empty<(string, string)>()],
-                    Initial = fs.Get("dirid"), Hint = UiText.T("HwEd_DirIdHint") },
+                MappingField("dirid", "HwEd_DirId", await MappingsAsync(ctx, "dir"), fs.Get("dirid"), hint: UiText.T("HwEd_DirIdHint")),
                 new FormField { Key = "cache", LabelKey = "HwEd_Cache", Kind = FormFieldKind.Choice, Advanced = true,
                     Initial = fs.Get("cache"),
                     Choices = [("", "HwEd_VirtiofsCacheDefault"), ("auto", "auto"), ("always", "always"),

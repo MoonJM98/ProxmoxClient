@@ -26,25 +26,27 @@ internal static class NodePowerActions
             actions.Add(new TableAction
             {
                 LabelKey = "NodePower_StartAll", IconKey = "IconPlay", MenuKey = BulkMenu,
-                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StartAll", g => !g.IsRunning,
+                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StartAll", g => g.Status == "stopped",
                 [
                     new FormField
                     {
                         Key = "force", LabelKey = "NodePower_IgnoreOnboot", Kind = FormFieldKind.Bool, Initial = "1"
-                    }
-                ],
-                    form => api.Nodes.StartAllAsync(node, form))
+                    },
+                    BulkFields.Workers
+                ], form => api.Nodes.StartAllAsync(node, form), api.Nodes.Feature(nameof(NodesApi.StartAllAsync)))
             });
             actions.Add(new TableAction
             {
-                LabelKey = "NodePower_StopAll", IconKey = "IconSquare", MenuKey = BulkMenu,
-                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StopAll", g => g.IsRunning,
+                LabelKey = "NodePower_StopAll", IconKey = "IconSquare", MenuKey = BulkMenu, IsDanger = true,
+                Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_StopAll", g => g.IsPoweredOn,
                 [
-                    new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Initial = "180" },
+                    new FormField { Key = "timeout", LabelKey = "NodePower_Timeout", Initial = "180",
+                        Number = BulkFields.ShutdownTimeout },
                     new FormField
                     {
                         Key = "force-stop", LabelKey = "NodePower_ForceStop", Kind = FormFieldKind.Bool, Initial = "1"
-                    }
+                    },
+                    BulkFields.Workers
                 ], form => api.Nodes.StopAllAsync(node, form), api.Nodes.Feature(nameof(NodesApi.StopAllAsync)))
             });
             var suspendAll = api.Nodes.Feature(nameof(NodesApi.SuspendAllAsync));
@@ -52,7 +54,7 @@ internal static class NodePowerActions
             {
                 LabelKey = "NodePower_SuspendAll", IconKey = "IconPause", MenuKey = BulkMenu, Requires = suspendAll,
                 Run = (_, owner) => BulkAsync(api, node, owner, "NodePower_SuspendAll",
-                    g => g.IsRunning && g.Kind == ResourceKind.Qemu, [],
+                    g => g.IsRunning && g.Kind == ResourceKind.Qemu, [BulkFields.Workers],
                     form => api.Nodes.SuspendAllAsync(node, form), suspendAll)
             });
         }
@@ -63,11 +65,7 @@ internal static class NodePowerActions
                 LabelKey = "NodePower_MigrateAll", IconKey = "IconSwitch", MenuKey = BulkMenu,
                 Run = async (_, owner) =>
                 {
-                    var targets = (await api.GetNodesAsync())
-                        .Where(n => n.Node != node
-                                    && string.Equals(n.Status, "online", StringComparison.OrdinalIgnoreCase))
-                        .Select(n => (n.Node, n.Node))
-                        .ToList();
+                    var targets = PlaceChoices.OnlineNodes(await api.GetNodesAsync(), except: node);
                     return await BulkAsync(api, node, owner, "NodePower_MigrateAll", _ => true,
                     [
                         new FormField
@@ -75,11 +73,10 @@ internal static class NodePowerActions
                             Key = "target", LabelKey = "Table_Target", Kind = FormFieldKind.Choice, Choices = targets,
                             Required = true
                         },
-                        new FormField { Key = "max-workers", LabelKey = "NodePower_MaxWorkers", Initial = "1" },
-                        new FormField
-                        {
-                            Key = "with-local-disks", LabelKey = "NodePower_LocalDisks", Kind = FormFieldKind.Bool
-                        }
+                        // 이 값이 비면 서버는 데이터센터 옵션에 정한 값을 찾고, 그것도 없으면 거절한다
+                        new FormField { Key = "max-workers", LabelKey = "NodePower_MaxWorkers", Initial = "1", Required = true,
+                            Number = new NumberRange(1, 64) },
+                        BulkFields.LocalDisks
                     ], form => api.Nodes.MigrateAllAsync(node, form));
                 }
             });
@@ -99,9 +96,9 @@ internal static class NodePowerActions
     {
         return new TableAction
         {
-            LabelKey = labelKey, IconKey = iconKey,
+            LabelKey = labelKey, IconKey = iconKey, IsDanger = true,
             Run = (_, owner) => SubmitAsync(owner, UiText.T("NodePower_CommandTitle", UiText.T(labelKey), node),
-                [TypeToConfirmField()],
+                [TypeToConfirmField(labelKey)],
                 _ => api.Nodes.PowerAsync(node, command),
                 "NodePower_CommandSent", titleIsKey: false, validate: TypedMatches(node))
         };
@@ -125,8 +122,9 @@ internal static class NodePowerActions
             new FormField
             {
                 Key = "vms", LabelKey = "NodePower_Guests", Kind = FormFieldKind.MultiChoice, Choices = choices,
-                Initial = string.Join(",", choices.Select(c => c.Item1)), Required = true
+                Guests = guests, Initial = string.Join(",", choices.Select(c => c.Item1)), Required = true
             },
+            ..titleKey == "NodePower_MigrateAll" ? [BulkFields.CtRestart(guests)] : Array.Empty<FormField>(),
             ..extra
         ], values => start(NonEmpty(values)), "NodePower_BulkStarted", target: target);
     }

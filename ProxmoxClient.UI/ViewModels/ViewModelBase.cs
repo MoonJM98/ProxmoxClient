@@ -4,6 +4,20 @@ using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.ViewModels;
 
+/// <summary>결과를 알리는 상태 줄이 있는 화면 — 글과 그 뜻(색)을 함께 바꾼다.</summary>
+public abstract partial class StatusViewModelBase : ViewModelBase
+{
+    [ObservableProperty] public partial string Status { get; private set; } = string.Empty;
+
+    [ObservableProperty] public partial StatusLevel StatusLevel { get; private set; }
+
+    protected void ShowStatus(string text, StatusLevel level = StatusLevel.Neutral)
+    {
+        StatusLevel = level;
+        Status = text;
+    }
+}
+
 /// <summary>페이지 뷰모델 공통 — 화면 진입·이탈 알림과 오류를 대화상자로 보여 주는 실행 도우미.</summary>
 public abstract partial class ViewModelBase : ObservableObject
 {
@@ -38,6 +52,12 @@ public abstract partial class ViewModelBase : ObservableObject
     {
     }
 
+    /// <summary>창으로 알리지 않는 실패 — 작업의 실패는 작업 추적이 이미 알렸고, 화면을 떠나면 기다리던 것이 끊긴다.</summary>
+    protected bool IsReported(Exception ex)
+    {
+        return ex is TaskFailedException || (IsRemoved && ex is OperationCanceledException);
+    }
+
     /// <summary>
     ///     작업을 실행하고 실패하면 오류 대화상자를 띄운다. 성공하면 true.
     ///     <paramref name="cancel" /> 을 주면 진행 표시에 취소 단추가 생기고, 취소하면 조용히 false.
@@ -59,6 +79,10 @@ public abstract partial class ViewModelBase : ObservableObject
         catch (Core.Api.WriteCancelledException)
         {
             return false; // 사용자가 변경 확인을 거절함
+        }
+        catch (Exception ex) when (IsReported(ex))
+        {
+            return false;
         }
         catch (Exception ex)
         {

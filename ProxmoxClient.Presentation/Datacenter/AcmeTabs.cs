@@ -1,6 +1,9 @@
 using System.Text;
+using ProxmoxClient.Presentation.Guest;
+using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -17,118 +20,72 @@ internal static class AcmeTabs
     private static readonly IReadOnlyList<TableColumn> PluginColumns =
     [
         new() { Key = "plugin", HeaderKey = "Table_Name", Width = 160 },
-        new() { Key = "type", HeaderKey = "Table_Type", Width = 80 },
+        new() { Key = "type", HeaderKey = "Table_Type", Width = 80, Format = type => type.ToUpperInvariant() },
         new() { Key = "api", HeaderKey = "DcAcme_Api", Width = 120 },
         new() { Key = "validation-delay", HeaderKey = "DcAcme_Delay", Width = 100 },
         new() { Key = "nodes", HeaderKey = "Table_Nodes", Width = 0 },
-        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag }
+        new() { Key = "disable", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.InverseFlag, Mobile = MobileColumn.Status }
     ];
 
-    public static SubTabsSpec Create(ProxmoxApiClient api, bool canEdit)
+    public static SubTabsSpec Create(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new SubTabsSpec(
         [
             ("DcAcme_Accounts", () => new TableSpec(() => api.Acme.ListAccountsAsync(), AccountColumns,
-                "DcAcme_AccountsHint", canEdit ? AccountActions(api) : null)),
-            ("DcAcme_Plugins", () => new TableSpec(() => api.Acme.ListPluginsAsync(), PluginColumns,
-                "DcAcme_PluginsHint", canEdit ? PluginActions(api) : null))
+                "DcAcme_AccountsHint", AccountActions(api))),
+            ("DcAcme_Plugins", () => new TableSpec(() => DnsPluginsAsync(api), PluginColumns,
+                "DcAcme_PluginsHint", PluginActions(api).Needing(permissions.Missing("Sys.Modify"))))
         ]);
     }
 
+    /// <summary>고칠 수 있는 DNS 플러그인만 — 서버는 내장된 HTTP 검증(standalone)도 함께 준다.</summary>
+    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> DnsPluginsAsync(ProxmoxApiClient api)
+    {
+        return (await api.Acme.ListPluginsAsync()).Where(plugin => Value(plugin, "type") != "standalone").ToList();
+    }
+
+    /// <summary>계정은 root@pam 만 보고 바꾼다 — 이름 목록과 인증 기관 정보는 누구나 본다.</summary>
     private static IReadOnlyList<TableAction> AccountActions(ProxmoxApiClient api)
     {
+        var lacking = api.MissingRoot;
         return
         [
             new TableAction
             {
-                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Run = (_, owner) => RegisterAsync(api, owner)
+                LabelKey = "DcAcme_Register", IconKey = "IconPlus", Lacks = _ => lacking,
+                Run = (_, owner) => AcmeAccounts.RegisterAsync(api, owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => lacking,
                 Confirm = row => UiText.T("DcAcme_DeleteAccountConfirm", row!["name"]),
                 Run = async (row, _) => await RunTaskAsync(api,
                     api.Acme.DeactivateAccountAsync(row!["name"]), "DcAcme_AccountDeleted")
             },
             new TableAction
             {
-                LabelKey = "DcAcme_EditContact", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, owner) => SubmitTaskAsync(api, owner, UiText.T("DcAcme_EditContactTitle", row!["name"]),
-                [
-                    new FormField { Key = "contact", LabelKey = "Table_Email", Required = true, Trim = true }
-                ], values => api.Acme.UpdateAccountAsync(row["name"], values["contact"]), "DcAcme_ContactUpdated")
+                LabelKey = "DcAcme_EditContact", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
+                Run = async (row, owner) =>
+                {
+                    var contact = AcmeAccounts.ContactOf(await api.Acme.AccountAsync(row!["name"]));
+                    return await SubmitTaskAsync(api, owner, UiText.T("DcAcme_EditContactTitle", row["name"]),
+                    [
+                        new FormField { Key = "contact", LabelKey = "Table_Email", Required = true, Trim = true, Initial = contact }
+                    ], values => api.Acme.UpdateAccountAsync(row["name"], values["contact"]), "DcAcme_ContactUpdated");
+                }
             },
             new TableAction
             {
                 LabelKey = "DcAcme_DirectoryMeta", IconKey = "IconSearch",
-                Requires = api.Acme.Feature(nameof(Core.Api.Domains.AcmeApi.DirectoryMetaJsonAsync)),
-                Run = async (_, owner) =>
-                {
-                    var directories = (await api.Acme.DirectoriesAsync())
-                        .Select(d => (Value(d, "url"), Value(d, "name"))).ToList();
-                    string? json = null;
-                    var picked = await SubmitAsync(owner, "DcAcme_DirectoryMeta",
-                    [
-                        new FormField { Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice,
-                            Choices = directories, Required = true }
-                    ], async values =>
-                    {
-                        json = await api.Acme.DirectoryMetaJsonAsync(values["directory"]);
-                        return string.Empty;
-                    }, "DcAcme_DirectoryMeta");
-                    return picked is null || json is null
-                        ? null
-                        : AppUi.ShowText(owner, UiText.T("DcAcme_DirectoryMeta"), json);
-                }
+                Run = (_, owner) => AcmeAccounts.ShowDirectoryAsync(api, owner)
             },
             // 계정 정보 보기(연락처·상태·약관 등) — 웹 UI 의 View 버튼
             new TableAction
             {
-                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true,
-                Run = async (row, owner) => AppUi.ShowText(owner, UiText.T("DcAcme_ViewAccount"),
-                    await api.Acme.AccountJsonAsync(row!["name"]))
+                LabelKey = "DcAcme_ViewAccount", IconKey = "IconList", NeedsSelection = true, IsDefault = true, Lacks = _ => lacking,
+                Run = (row, owner) => Task.FromResult(AppUi.ShowView(owner, UiText.T("DcAcme_ViewAccount"), AcmeAccounts.Account(api, row!["name"])))
             }
         ];
-    }
-
-    /// <summary>
-    ///     계정 등록 — 인증 기관(디렉터리)을 고르고, 그 기관의 이용 약관 주소를 보여 준 뒤 사용자가 직접 동의해야 등록한다.
-    /// </summary>
-    private static async Task<string?> RegisterAsync(ProxmoxApiClient api, object? owner)
-    {
-        var directories = (await api.Acme.DirectoriesAsync())
-            .Select(d => (Value(d, "url"), Value(d, "name")))
-            .ToList();
-
-        var account = await AppUi.FormAsync(owner, UiText.T("DcAcme_Register"),
-        [
-            new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Initial = "default" },
-            new FormField { Key = "contact", LabelKey = "Table_Email", Required = true },
-            new FormField
-            {
-                Key = "directory", LabelKey = "DcAcme_Directory", Kind = FormFieldKind.Choice, Choices = directories,
-                Required = true
-            }
-        ]);
-        if (account is null) return null;
-
-        var tos = await api.Acme.TermsOfServiceAsync(account["directory"]);
-        var fields = new List<FormField>();
-        if (tos.Length > 0)
-            fields.Add(new FormField
-            {
-                Key = "accept", LabelKey = "DcAcme_AcceptTos", Kind = FormFieldKind.Bool, Initial = "0"
-            });
-
-        return await SubmitTaskAsync(api, owner, UiText.T("DcAcme_TosTitle", tos.Length > 0 ? tos : "-"), fields,
-            _ =>
-            {
-                var form = new Dictionary<string, string>(account, StringComparer.Ordinal);
-                if (tos.Length > 0) form["tos_url"] = tos;
-                return api.Acme.RegisterAccountAsync(form);
-            },
-            "DcAcme_Registered",
-            values => tos.Length == 0 || values["accept"] == "1" ? null : UiText.T("DcAcme_TosRequired"));
     }
 
     private static IReadOnlyList<TableAction> PluginActions(ProxmoxApiClient api)
@@ -187,7 +144,8 @@ internal static class AcmeTabs
         });
         fields.Add(new FormField
         {
-            Key = "validation-delay", LabelKey = "DcAcme_Delay", Initial = Initial("validation-delay", "30")
+            Key = "validation-delay", LabelKey = "DcAcme_Delay", Initial = Initial("validation-delay", "30"),
+            Number = new NumberRange(0, 172_800), Hint = UiText.T("Sec_AcmeDelayHint")
         });
         fields.Add(new FormField { Key = "nodes", LabelKey = "DcStorage_Nodes", Initial = Initial("nodes") });
 
@@ -210,11 +168,8 @@ internal static class AcmeTabs
                 return api.Acme.CreatePluginAsync(form);
             }
 
-            return api.Acme.UpdatePluginAsync(row["plugin"], UpdateForm(edited));
-        }, row is null ? "DcAcme_PluginAdded" : "DcAcme_PluginUpdated", titleIsKey: false,
-            validate: values => int.TryParse(values["validation-delay"], out var d) && d is >= 0 and <= 172800
-                ? null
-                : UiText.T("DcAcme_BadDelay"));
+            return api.Acme.UpdatePluginAsync(row["plugin"], UpdateForm(edited), DigestGuard.Of(row));
+        }, row is null ? "DcAcme_PluginAdded" : "DcAcme_PluginUpdated", titleIsKey: false);
     }
 
     private static async Task<IReadOnlyList<(string, string)>> DnsApiChoicesAsync(ProxmoxApiClient api)

@@ -26,35 +26,32 @@ internal static class GuestAgentTools
     public static IEnumerable<TableAction> Create(ProxmoxApiClient api, PveResource guest,
         PermissionsInfo permissions)
     {
-        // 9.x 는 VM.GuestAgent.* 세분 권한, 그 전은 VM.Monitor 하나로 모두 허용했다
-        const string Legacy = "VM.Monitor";
-        const string Unrestricted = "VM.GuestAgent.Unrestricted";
-        if (permissions.HasAny(Unrestricted, Legacy))
+        if (permissions.CanUseAgent())
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Exec", IconKey = "IconTerminal",
                 Run = (_, owner) => ExecAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileRead", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileRead"))
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Read", IconKey = "IconList",
                 Run = (_, owner) => ReadAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileWrite", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileWrite"))
             yield return new TableAction
             {
                 LabelKey = "AgentTool_Write", IconKey = "IconSave",
                 Run = (_, owner) => WriteAsync(api, guest, owner)
             };
-        if (permissions.HasAny("VM.GuestAgent.FileSystemMgmt", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("FileSystemMgmt"))
         {
             yield return Freeze(api, guest, "freeze", "AgentTool_Freeze", "IconPause",
                 UiText.T("AgentTool_FreezeConfirm", guest.VmId));
             yield return Freeze(api, guest, "thaw", "AgentTool_Thaw", "IconPlay", null);
         }
 
-        if (permissions.HasAny("VM.GuestAgent.Audit", "VM.GuestAgent.FileSystemMgmt", Unrestricted, Legacy))
+        if (permissions.CanUseAgent("Audit", "FileSystemMgmt"))
             yield return Freeze(api, guest, "status", "AgentTool_FreezeStatus", "IconSearch", null);
     }
 
@@ -80,21 +77,25 @@ internal static class GuestAgentTools
             new() { Key = "input", LabelKey = "AgentTool_Input", Kind = FormFieldKind.Multiline,
                 CanLoadFile = false, Trim = false, Advanced = true }
         };
-        if (await AppUi.FormAsync(owner, UiText.T("AgentTool_ExecTitle", guest.VmId), fields) is not { } values)
-            return null;
+        var pid = 0;
+        IReadOnlyList<string> command = [];
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ExecTitle", guest.VmId), fields, async values =>
+        {
+            command = GuestAgentApi.SplitCommandLine(values["command"])!;
+            var shown = string.Join(" ", command.Select(Quote));
+            if (values["input"].Length > 0) shown += "\n" + UiText.T("AgentTool_WithInput", values["input"].Length);
+            if (!await AppUi.ConfirmAsync(owner, UiText.T("AgentTool_ExecConfirm", guest.VmId, shown),
+                    UiText.T("TableTab_ConfirmTitle")))
+                throw new WriteCancelledException("POST", "agent/exec");
 
-        var command = GuestAgentApi.SplitCommandLine(values["command"]);
-        if (command is null) return UiText.T("AgentTool_UnbalancedQuote");
-        if (command.Count == 0) return null;
-        var shown = string.Join(" ", command.Select(Quote));
-        if (values["input"].Length > 0) shown += "\n" + UiText.T("AgentTool_WithInput", values["input"].Length);
-        if (!await AppUi.ConfirmAsync(owner, UiText.T("AgentTool_ExecConfirm", guest.VmId, shown),
-                UiText.T("TableTab_ConfirmTitle")))
-            return null;
+            // 위에서 확인을 받았으므로 이 실행 요청은 다시 묻지 않는다
+            using var flow = AppUi.BeginWrite(UiText.T("AgentTool_Exec"), confirmed: true);
+            pid = await api.Agent.ExecAsync(guest.Node, guest.VmId, command, values["input"]);
+        }, values => GuestAgentApi.SplitCommandLine(values["command"]) is { Count: > 0 }
+            ? null
+            : UiText.T("AgentTool_UnbalancedQuote"));
+        if (sent is null) return null;
 
-        // 위에서 확인을 받았으므로 이 실행 요청은 다시 묻지 않는다
-        using var flow = AppUi.BeginWrite(UiText.T("AgentTool_Exec"), confirmed: true);
-        var pid = await api.Agent.ExecAsync(guest.Node, guest.VmId, command, values["input"]);
         var deadline = DateTime.UtcNow + ExecWait;
         while (DateTime.UtcNow < deadline)
         {
@@ -144,10 +145,12 @@ internal static class GuestAgentTools
             new() { Key = "path", LabelKey = "Table_Path", Required = true, Trim = true,
                 Hint = UiText.T("AgentTool_PathHint") }
         };
-        if (await AppUi.FormAsync(owner, UiText.T("AgentTool_ReadTitle", guest.VmId), fields) is not { } values)
+        IReadOnlyDictionary<string, string> result = new Dictionary<string, string>();
+        if (await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ReadTitle", guest.VmId), fields,
+                async input => result = await api.Agent.FileReadAsync(guest.Node, guest.VmId, input["path"]))
+            is not { } values)
             return null;
 
-        var result = await api.Agent.FileReadAsync(guest.Node, guest.VmId, values["path"]);
         var content = Value(result, "content");
         if (Value(result, "truncated") is "1" or "true") content += "\n\n" + UiText.T("AgentTool_Truncated");
         AppUi.ShowText(owner, values["path"], content);
@@ -163,18 +166,17 @@ internal static class GuestAgentTools
             new() { Key = "content", LabelKey = "AgentTool_Content", Kind = FormFieldKind.Multiline,
                 Trim = false, Hint = UiText.T("AgentTool_WriteHint") }
         };
-        if (await AppUi.FormAsync(owner, UiText.T("AgentTool_WriteTitle", guest.VmId), fields, input =>
-                Encoding.UTF8.GetByteCount(input["content"]) > MaxWriteBytes
-                    ? UiText.T("AgentTool_WriteTooLarge", MaxWriteBytes / 1024)
-                    : null) is not { } values)
-            return null;
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_WriteTitle", guest.VmId), fields, async values =>
+        {
+            if (!await AppUi.ConfirmAsync(owner, UiText.T("AgentTool_WriteConfirm", guest.VmId, values["path"]),
+                    UiText.T("TableTab_ConfirmTitle")))
+                throw new WriteCancelledException("POST", "agent/file-write");
 
-        if (!await AppUi.ConfirmAsync(owner, UiText.T("AgentTool_WriteConfirm", guest.VmId, values["path"]),
-                UiText.T("TableTab_ConfirmTitle")))
-            return null;
-
-        using var flow = AppUi.BeginWrite(UiText.T("AgentTool_Write"), confirmed: true);
-        await api.Agent.FileWriteAsync(guest.Node, guest.VmId, values["path"], values["content"]);
-        return UiText.T("AgentTool_Written", values["path"]);
+            using var flow = AppUi.BeginWrite(UiText.T("AgentTool_Write"), confirmed: true);
+            await api.Agent.FileWriteAsync(guest.Node, guest.VmId, values["path"], values["content"]);
+        }, values => Encoding.UTF8.GetByteCount(values["content"]) > MaxWriteBytes
+            ? UiText.T("AgentTool_WriteTooLarge", MaxWriteBytes / 1024)
+            : null);
+        return sent is null ? null : UiText.T("AgentTool_Written", sent["path"]);
     }
 }

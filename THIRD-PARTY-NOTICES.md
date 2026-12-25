@@ -88,7 +88,7 @@ Signer  : CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washin
   (Feather 에서 파생된 일부 아이콘은 Copyright (c) 2013-2022 Cole Bemis, MIT)
 - 라이선스: ISC
 - 출처: https://lucide.dev
-- 포함 형태: `ProxmoxClient.App/Themes/Icons.xaml` 의 아이콘 경로 데이터 37개
+- 포함 형태: `ProxmoxClient.UI/Themes/Icons.axaml`·`Templates.axaml` 과 `ProxmoxClient.App/Themes/Icons.xaml` 의 아이콘 경로 데이터
 
 라이선스 전문과 Feather 파생 아이콘 목록은 `third-party/lucide-LICENSE.txt` 에 있습니다.
 

@@ -60,7 +60,7 @@ public static class GuestNavigator
             "snapshots" => new Tabs.SnapshotsTab(api, guest),
             "firewall" => Datacenter.FirewallTabs.ForGuest(api, guest, permissions.CanConfigure),
             "monitor" => new Tabs.MonitorTab(api, guest),
-            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, guest.Node, guest.VmId, canEdit: true)),
+            "replication" => ViewSpecs.Build(NodeSystemTabs.Replication(api, permissions, () => guest.Node, guest.VmId)),
             "permissions" => CreatePermissionsTab(api, guest, permissions),
             _ => throw new ArgumentOutOfRangeException(nameof(tabId), tabId, "알 수 없는 게스트 탭")
         };

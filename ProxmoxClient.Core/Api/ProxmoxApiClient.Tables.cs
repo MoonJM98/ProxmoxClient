@@ -25,7 +25,18 @@ public sealed partial class ProxmoxApiClient
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetTableAsync(
         string relativePath, TimeSpan? timeout, CancellationToken ct = default)
     {
-        var data = await GetJsonAsync(relativePath, ct, timeout).ConfigureAwait(false);
+        return Rows(await GetJsonAsync(relativePath, ct, timeout).ConfigureAwait(false));
+    }
+
+    /// <summary>행의 한 칸에 글로 든 목록("{…}, {…}")을 다시 행으로.</summary>
+    public static IReadOnlyList<IReadOnlyDictionary<string, string>> NestedRows(string field)
+    {
+        using var list = JsonDocument.Parse($"[{field}]");
+        return Rows(list.RootElement);
+    }
+
+    private static List<IReadOnlyDictionary<string, string>> Rows(in JsonElement data)
+    {
         if (data.ValueKind != JsonValueKind.Array) return [];
 
         var rows = new List<IReadOnlyDictionary<string, string>>(data.GetArrayLength());
@@ -60,8 +71,9 @@ public sealed partial class ProxmoxApiClient
     ///     배열 응답의 각 항목 안에 든 하위 배열을 한 행씩 펼친다(예: 2단계 인증 — 사용자마다 entries).
     ///     하위 행에는 부모 항목의 단순 값 필드도 함께 담는다(같은 이름이면 하위 값이 우선).
     /// </summary>
+    /// <param name="parentField">부모에서는 이 필드만 담는다 — 같은 이름의 다른 뜻(사용자의 만료와 토큰의 만료)이 섞이지 않게.</param>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetFlattenedTableAsync(
-        string relativePath, string childProperty, CancellationToken ct = default)
+        string relativePath, string childProperty, CancellationToken ct = default, string? parentField = null)
     {
         var data = await GetJsonAsync(relativePath, ct).ConfigureAwait(false);
         if (data.ValueKind != JsonValueKind.Array) return [];
@@ -75,7 +87,7 @@ public sealed partial class ProxmoxApiClient
                 continue;
 
             var parentFields = parent.EnumerateObject()
-                .Where(p => p.Value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
+                .Where(p => p.Value.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object) && (parentField ?? p.Name) == p.Name)
                 .ToDictionary(p => p.Name, p => ToText(p.Value), StringComparer.Ordinal);
 
             foreach (var child in children.EnumerateArray())
@@ -127,17 +139,49 @@ public sealed partial class ProxmoxApiClient
     }
 
     /// <summary>
-    ///     응답 봉투에서 data 옆에 붙은 문자열 속성(GET {relativePath}) — 예: 노드 네트워크 목록의 "changes"
+    ///     목록과, 응답 봉투에서 data 옆에 붙은 속성 하나(GET {relativePath}) — 예: 노드 네트워크 목록의 "changes"
     ///     (적용 전 바뀐 내용의 diff). 없으면 빈 문자열.
     /// </summary>
-    public async Task<string> GetEnvelopeTextAsync(string relativePath, string attribute,
-        CancellationToken ct = default)
+    public async Task<(IReadOnlyList<IReadOnlyDictionary<string, string>> Rows, string Attribute)> GetTableWithAsync(
+        string relativePath, string attribute, CancellationToken ct = default)
     {
         using var doc = await GetDocumentAsync(relativePath, ct).ConfigureAwait(false);
         var root = doc.RootElement;
-        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(attribute, out var value)
+        return (Rows(DataElement(doc)), root.ValueKind == JsonValueKind.Object && root.TryGetProperty(attribute, out var value)
             ? ToText(value)
-            : string.Empty;
+            : string.Empty);
+    }
+
+    /// <summary>
+    ///     로그 파일의 마지막 <paramref name="lines" /> 줄(n·t) — 서버는 앞에서부터만 주므로 전체 줄 수(total)를 먼저 묻는다.
+    ///     그 사이 늘어난 줄도 들어오게 조금 넉넉히 요청한다.
+    /// </summary>
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetLogTailAsync(
+        string relativePath, int lines, CancellationToken ct = default)
+    {
+        var (_, total) = await GetTableWithAsync($"{relativePath}?limit=1", "total", ct).ConfigureAwait(false);
+        var start = int.TryParse(total, out var count) ? Math.Max(0, count - lines) : 0;
+        return await GetLogAsync($"{relativePath}?start={start}&limit={lines + 100}", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>로그의 줄(n·t). 기록이 하나도 없으면 서버는 "no content" 한 줄을 준다 — 그것은 뺀다.</summary>
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, string>>> GetLogAsync(string relativePath, CancellationToken ct = default)
+    {
+        var rows = await GetTableAsync(relativePath, ct).ConfigureAwait(false);
+        return rows is [var only] && only.GetValueOrDefault("t") == NoLog ? [] : rows;
+    }
+
+    private const string NoLog = "no content";
+
+    /// <summary>로그의 일부(<paramref name="start" />(0부터)번째 줄에서 <paramref name="limit" /> 줄)와 전체 줄 수.</summary>
+    /// <param name="relativePath">조건(기간·서비스 등)이 있으면 ?부터 붙여 준다.</param>
+    public async Task<(IReadOnlyList<string> Lines, int Total)> GetLogPageAsync(
+        string relativePath, int start, int limit, CancellationToken ct = default)
+    {
+        var separator = relativePath.Contains('?') ? '&' : '?';
+        var (rows, total) = await GetTableWithAsync($"{relativePath}{separator}start={start}&limit={limit}", "total", ct).ConfigureAwait(false);
+        var lines = rows.Select(row => row.GetValueOrDefault("t", string.Empty)).ToList();
+        return lines is [NoLog] ? ([], 0) : (lines, int.TryParse(total, out var count) ? count : start + lines.Count);
     }
 
     /// <summary>문자열 응답(GET {relativePath}) — 패키지 변경 기록처럼 긴 글.</summary>
@@ -231,8 +275,7 @@ public sealed partial class ProxmoxApiClient
                 ct)
             .ConfigureAwait(false);
         using var doc = await ReadJsonDocumentAsync(response, ct).ConfigureAwait(false);
-        var data = DataElement(doc);
-        return data.ValueKind == JsonValueKind.String ? data.GetString() ?? string.Empty : string.Empty;
+        return WriteResult(doc);
     }
 
     /// <summary>설정을 바꾼다(PUT {relativePath}).</summary>
@@ -257,7 +300,7 @@ public sealed partial class ProxmoxApiClient
         return map;
     }
 
-    private static string ToText(in JsonElement value)
+    internal static string ToText(JsonElement value)
     {
         return value.ValueKind switch
         {

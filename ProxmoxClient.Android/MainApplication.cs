@@ -24,11 +24,10 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) =>
             ProxmoxClient.UI.Platform.AppLog.Error("Android (fatal)", e.Exception);
         // 비밀번호·토큰은 Android 키스토어 키로 암호화해 앱 전용 저장소에 둔다
-        // 짧은 변이 600dp 이상(7인치 이상 태블릿)이면 PC 와 같은 배치, 아니면 휴대폰 배치
+        // 짧은 변이 600dp 이상(7인치 이상 태블릿)이면 PC 와 같은 배치, 아니면 휴대폰 배치 — 접거나 펴면 셸이 바꾼다
+        MainActivity.ApplyDisplay(Resources!.Configuration!);
         ProxmoxClient.UI.Platform.PlatformInfo.FormFactor =
-            Resources?.Configuration?.SmallestScreenWidthDp >= 600
-                ? ProxmoxClient.UI.Platform.FormFactor.Tablet
-                : ProxmoxClient.UI.Platform.FormFactor.Mobile;
+            ProxmoxClient.UI.Platform.PlatformInfo.LayoutFor(ProxmoxClient.UI.Platform.PlatformInfo.ShortSide!.Value, TextScale.Current);
         AppServices.SecretStore = new KeystoreSecretStore(this);
         // SPICE 콘솔 — .vv 파일을 SPICE 앱(aSPICE·Opaque 등)에 ACTION_VIEW 로 넘긴다(데스크톱의 remote-viewer 대신)
         ProxmoxClient.UI.Platform.SpiceLaunchers.Current = new AndroidSpiceLauncher(this);
@@ -38,6 +37,11 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         ProxmoxClient.UI.Platform.WebAuthnProviders.Current = new AndroidWebAuthnProvider(this);
         // 설정의 "화면 보호" — 액티비티 창에 FLAG_SECURE
         ProxmoxClient.UI.Platform.ScreenSecurity.Host = new AndroidScreenSecurityHost();
+        // 토스트·대화상자를 TalkBack 이 읽게
+#pragma warning disable CA1422 // 대신 권하는 라이브 영역은 View 마다 거는 것이라, View 하나에 모두 그리는 이 앱에는 맞지 않는다
+        ProxmoxClient.UI.Platform.ScreenReader.Announce = text =>
+            MainActivity.Current?.Window?.DecorView.AnnounceForAccessibility(text);
+#pragma warning restore CA1422
         AppServices.ProfilesDirectory = Path.Combine(FilesDir!.AbsolutePath, "profiles");
 #if DEBUG
         DebugTestHook.Register(this); // 디버그 빌드 전용 자동 검사 고리(에뮬레이터 검사)

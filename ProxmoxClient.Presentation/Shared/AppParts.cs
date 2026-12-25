@@ -1,4 +1,5 @@
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Presentation.Datacenter;
 
 namespace ProxmoxClient.Presentation.Shared;
 
@@ -18,9 +19,29 @@ public interface IAppParts
     IGuestSecretStore GuestSecrets { get; }
 
     /// <summary>VNet 방화벽 화면 — 방화벽 옵션 화면이 앱마다 다르다(WPF OptionsTab · Avalonia 표).</summary>
-    ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, bool canEdit);
+    /// <param name="lacking">바꾸는 데 모자란 권한.</param>
+    ViewSpec VnetFirewall(ProxmoxApiClient api, string vnet, string? lacking);
 
-    /// <summary>노드 네트워크 표의 작업 버튼 — Avalonia 는 VLAN·IPv6 칸과 적용 전 바뀐 내용 확인이 더 있다.</summary>
+    /// <summary>SDN 적용 미리 보기 — Avalonia 는 노드를 골라 바뀌는 줄을 색으로 보인다. WPF 는 첫 노드를 글로만 보인다.</summary>
+    ViewSpec SdnPreview(ProxmoxApiClient api)
+    {
+        return new TextSpec(async () =>
+        {
+            var (frr, interfaces) = await api.Sdn.DryRunAsync((await api.GetNodesAsync()).First(n => n.IsOnline).Node);
+            return ($"{frr}\n{interfaces}", string.Empty);
+        }, null, "DcSdn_DryRun");
+    }
+
+    /// <summary>사용자·토큰의 실제 권한 — Avalonia 는 경로를 골라 본다. WPF 는 표 하나로 보인다.</summary>
+    ViewSpec Permissions(ProxmoxApiClient api, string id)
+    {
+        return new TableSpec(async () => UserPermissions.Rows(await UserPermissions.ReadAsync(api, id)), UserPermissions.Columns,
+            "DcUsers_PermissionsHint");
+    }
+
+    /// <summary>
+    ///     노드 네트워크 표의 작업 버튼 — Avalonia 는 VLAN·IPv6 칸이 더 있고, 적용·변경 취소는 남은 변경을 알리는 안내에 있다.
+    /// </summary>
     IReadOnlyList<TableAction> NetworkActions(ProxmoxApiClient api, string node);
 
     /// <summary>
@@ -35,8 +56,8 @@ public interface IAppParts
     /// </summary>
     string? ResizeSize(string text, int maxGib);
 
-    /// <summary>저장소 사용량 그래프 탭 — 그래프 컨트롤이 앱마다 다르다.</summary>
-    ViewSpec StorageGraph(ProxmoxApiClient api, string node, string storage);
+    /// <summary>저장소 요약 탭 — Avalonia 는 상태와 그래프를 한 화면에, WPF 는 표와 그래프 두 탭으로.</summary>
+    IReadOnlyList<NavTabSpec> StorageSummary(ProxmoxApiClient api, string node, string storage);
 
     /// <summary>PBS 백업 속 파일 복원 단추 — 파일 탐색 화면이 앱마다 다르다.</summary>
     TableAction FileRestore(ProxmoxApiClient api, string node, string storage);
@@ -46,9 +67,6 @@ public interface IAppParts
     ///     체크섬 입력). 결과 문구(취소면 null 또는 취소 문구).
     /// </summary>
     Task<string?> UploadAsync(ProxmoxApiClient api, string node, string storage, string content, object? owner);
-
-    /// <summary>Ceph 설치(노드 셸에서 pveceph install) — Avalonia 는 셸을 열기 전에 확인을 받는다.</summary>
-    TableAction CephInstall(ProxmoxApiClient api, string node);
 
     /// <summary>apt 업그레이드(노드 셸에서 apt dist-upgrade) — Avalonia 는 셸을 열기 전에 확인을 받는다.</summary>
     TableAction AptUpgrade(ProxmoxApiClient api, string node);

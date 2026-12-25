@@ -20,16 +20,17 @@ internal static partial class CtNetwork
 
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
-        new() { Key = "id", HeaderKey = "Table_Id", Width = 60 },
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 70 },
-        new() { Key = "bridge", HeaderKey = "GuestSettingsWindow_17", Width = 80 },
+        new() { Key = "id", HeaderKey = "Table_Id", Width = 50 },
+        new() { Key = "name", HeaderKey = "Table_Name", Width = 50, Mobile = MobileColumn.Summary },
+        new() { Key = "bridge", HeaderKey = "GuestSettingsWindow_17", Width = 60, Mobile = MobileColumn.Summary },
         new() { Key = "firewall", HeaderKey = "FirewallWindow_01", Width = 70, Format = TableFormats.Flag },
-        new() { Key = "tag", HeaderKey = "GuestSettingsWindow_21", Width = 60 },
+        new() { Key = "tag", HeaderKey = "GuestSettingsWindow_21", Width = 50 },
         new() { Key = "hwaddr", HeaderKey = "GuestSettingsWindow_19", Width = 130 },
-        new() { Key = "address", HeaderKey = "Table_Address", Width = 0 },
-        new() { Key = "gateway", HeaderKey = "CtNet_Gateway", Width = 130 },
-        new() { Key = "mtu", HeaderKey = "HwEd_Mtu", Width = 60 },
-        new() { Key = "link_down", HeaderKey = "HwEd_Disconnect", Width = 70, Format = TableFormats.Flag }
+        new() { Key = "address", HeaderKey = "Table_Address", Width = 0, Mobile = MobileColumn.Summary },
+        new() { Key = "gateway", HeaderKey = "CtNet_Gateway", Width = 80 },
+        new() { Key = "mtu", HeaderKey = "HwEd_Mtu", Width = 50 },
+        new() { Key = "link_down", HeaderKey = "HwEd_Disconnect", Width = 70, Format = TableFormats.Flag,
+            Mobile = MobileColumn.Chip, MobileText = row => row["link_down"] is "1" ? Loc.T("Main2_Lost") : string.Empty }
     ];
 
     [GeneratedRegex(@"^net(\d+)$")]
@@ -40,38 +41,38 @@ internal static partial class CtNetwork
         return values.TryGetValue(key, out var v) ? v.Trim() : string.Empty;
     }
 
-    public static TableTab Create(ProxmoxApiClient api, PveResource guest)
+    public static TableTab Create(ProxmoxApiClient api, PveResource guest, PermissionsInfo permissions)
     {
         // 표는 대기 중 변경까지 반영한 값(하드웨어 화면과 같다). 지우기는 이 목록을 읽을 때의 digest 로 보낸다
         var loaded = GuestPendingConfig.Empty;
         return new TableTab(async () =>
             {
                 loaded = await api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId);
-                return ToRows(loaded.Effective);
+                return ToRows(loaded.Effective, (await api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId)).Interfaces);
             },
-            Columns, "CtNet_Hint",
+            Columns, "Gs_CtNetHint", GuestPrivileges.Needing(
         [
             new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus",
-                Run = (_, _) => DigestGuard.RunAsync(() => EditAsync(api, guest, null)) },
+                Run = (_, _) => EditAsync(api, guest, null) },
             new TableAction { LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
-                Run = (row, _) => DigestGuard.RunAsync(() => EditAsync(api, guest, row!["id"])) },
+                Run = (row, _) => EditAsync(api, guest, row!["id"]) },
             new TableAction
             {
                 LabelKey = "Hw_Remove", IconKey = "IconTrash", NeedsSelection = true,
                 Confirm = row => Loc.T("Hw_RemoveConfirm", row!["id"]),
-                Run = (row, _) => DigestGuard.RunAsync(async () =>
+                Run = async (row, _) =>
                 {
                     await api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
                         loaded.AddDigest(new Dictionary<string, string> { ["delete"] = row!["id"] }));
                     return Loc.T("Hw_Removed");
-                })
+                }
             }
-        ]);
+        ], permissions.Lacking(HardwareItem.Network)), refreshEvery: GuestNavigator.RefreshEvery);
     }
 
     /// <summary>netN 설정들을 표 행으로 — 주소·게이트웨이는 IPv4·IPv6 를 함께 보인다.</summary>
-    internal static IReadOnlyList<IReadOnlyDictionary<string, string>> ToRows(
-        IReadOnlyDictionary<string, string> config)
+    private static IReadOnlyList<IReadOnlyDictionary<string, string>> ToRows(
+        IReadOnlyDictionary<string, string> config, IReadOnlyList<GuestInterface> interfaces)
     {
         return config.Where(kv => NetKey().IsMatch(kv.Key))
             .OrderBy(kv => int.Parse(NetKey().Match(kv.Key).Groups[1].Value, CultureInfo.InvariantCulture))
@@ -81,17 +82,26 @@ internal static partial class CtNetwork
                 var row = new Dictionary<string, string>(StringComparer.Ordinal) { ["id"] = kv.Key };
                 foreach (var key in new[] { "name", "bridge", "firewall", "tag", "hwaddr", "mtu", "link_down" })
                     row[key] = net.Get(key);
+                var card = interfaces.FirstOrDefault(i => i.Mac == net.Get("hwaddr").ToUpperInvariant());
                 row["address"] = string.Join(", ",
-                    new[] { Addr("ip", net), Addr("ip6", net) }.Where(a => a.Length > 0));
+                    new[] { Address("ip", net, card), Address("ip6", net, card) }.Where(a => a.Length > 0));
                 row["gateway"] = string.Join(", ", new[] { net.Get("gw"), net.Get("gw6") }.Where(a => a.Length > 0));
                 return (IReadOnlyDictionary<string, string>)row;
             }).ToList();
     }
 
-    private static string Addr(string key, PropertyString net)
+    /// <summary>지금 쓰는 주소 — 모르면(꺼짐·8.1 전 서버) 설정 값, 설정과 다르면 둘 다.</summary>
+    private static string Address(string key, PropertyString net, GuestInterface? card)
     {
-        var value = net.Get(key);
-        return value is "dhcp" or "auto" ? $"{key}: {value}" : value;
+        var isV6 = key == "ip6";
+        var set = net.Get(key);
+        var mode = set switch { "dhcp" => "DHCP", "auto" => "SLAAC", _ => string.Empty };
+        var inUse = string.Join(", ", card?.Reachable.Where(address => address.Contains(':') == isV6) ?? []);
+        if (inUse.Length == 0) return mode.Length > 0 ? $"{(isV6 ? "IPv6" : "IPv4")} {mode}" : set;
+
+        if (mode.Length > 0) return $"{inUse} ({mode})";
+
+        return inUse.Contains(set, StringComparison.OrdinalIgnoreCase) ? inUse : Loc.T("Gs_AddressNow", set, inUse);
     }
 
     private static async Task<string?> EditAsync(ProxmoxApiClient api, PveResource guest, string? key)
@@ -99,13 +109,11 @@ internal static partial class CtNetwork
         var config = await api.GetGuestPendingAsync(guest.Node, guest.Kind, guest.VmId);
         var ctx = new HardwareContext(api, guest, config, await IsRunningAsync(api, guest));
         var edit = await EditorAsync(ctx, key);
-        var values = await FormDialog.ShowAsync(edit.Title, edit.Fields, edit.Validate,
-            api.Guests.Feature(nameof(Core.Api.Domains.GuestsApi.SetConfigAsync)));
-        if (values is null) return null;
-
-        await api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
-            config.AddDigest(FormHelpers.UpdateForm(edit.Build(values))));
-        return Loc.T("GuestSettingsWindow_M06");
+        var sent = await FormDialog.SubmitAsync(edit.Title, edit.Fields,
+            values => api.UpdateGuestConfigAsync(guest.Node, guest.Kind, guest.VmId,
+                config.AddDigest(FormHelpers.UpdateForm(edit.Build(values)))),
+            edit.Validate, api.Guests.Feature(nameof(Core.Api.Domains.GuestsApi.SetConfigAsync)));
+        return sent is null ? null : Loc.T("GuestSettingsWindow_M06");
     }
 
     /// <summary>실행 중인가 — 못 읽으면 목록의 상태로.</summary>
@@ -113,7 +121,7 @@ internal static partial class CtNetwork
     {
         try
         {
-            return await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId) == "running";
+            return PveResource.IsOn(await api.GetGuestCurrentStatusAsync(guest.Node, guest.Kind, guest.VmId));
         }
         catch (ProxmoxApiException)
         {
@@ -130,63 +138,37 @@ internal static partial class CtNetwork
         var names = ctx.Effective.Where(kv => NetKey().IsMatch(kv.Key) && kv.Key != key)
             .Select(kv => PropertyString.Parse(kv.Value).Get("name")).ToHashSet(StringComparer.Ordinal);
         var defaultName = Enumerable.Range(0, MaxNet).Select(i => $"eth{i}").First(n => !names.Contains(n));
-        var v4 = net.Get("ip") == "dhcp" ? "dhcp" : "static";
-        var v6 = net.Get("ip6") is "dhcp" or "auto" ? net.Get("ip6") : "static";
         return new HardwareEdit
         {
             Title = key is null ? Loc.T("CtNet_Add") : Loc.T("CtNet_Edit", key),
             Fields =
             [
-                new FormField { Key = "name", LabelKey = "Table_Name", Required = true,
+                new FormField { Key = "name", LabelKey = "Table_Name", Required = true, Check = WizardChecks.NetName,
                     Initial = key is null ? defaultName : net.Get("name") },
                 new FormField { Key = "hwaddr", LabelKey = "GuestSettingsWindow_19", Initial = net.Get("hwaddr"),
-                    Hint = Loc.T("HwEd_MacAuto") },
+                    Hint = Loc.T("HwEd_MacAuto"), Check = WizardChecks.Mac },
                 new FormField { Key = "bridge", LabelKey = "GuestSettingsWindow_17", Kind = FormFieldKind.Choice,
                     Required = true, Choices = bridges,
                     Initial = key is null ? bridges.FirstOrDefault().Value ?? "" : net.Get("bridge") },
                 new FormField { Key = "tag", LabelKey = "GuestSettingsWindow_21", Initial = net.Get("tag"),
-                    Hint = Loc.T("HwEd_NoVlan") },
+                    Hint = Loc.T("HwEd_NoVlan"), Number = NumberRange.Vlan },
                 new FormField { Key = "firewall", LabelKey = "FirewallWindow_01", Kind = FormFieldKind.Bool,
                     Initial = key is null || net.IsOn("firewall") ? "1" : "0" },
-                new FormField { Key = "v4", LabelKey = "IpConfig_V4Mode", Kind = FormFieldKind.Choice, Initial = v4,
-                    Choices = [("static", "IpConfig_Static"), ("dhcp", "DHCP")] },
-                new FormField { Key = "ip", LabelKey = "IpConfig_V4Cidr", Initial = v4 == "static" ? net.Get("ip") : "",
-                    Hint = Loc.T("IpConfig_StaticOnly") },
-                new FormField { Key = "gw", LabelKey = "IpConfig_V4Gateway", Initial = net.Get("gw") },
-                new FormField { Key = "v6", LabelKey = "IpConfig_V6Mode", Kind = FormFieldKind.Choice, Initial = v6,
-                    Choices = [("static", "IpConfig_Static"), ("dhcp", "DHCP"), ("auto", "SLAAC")] },
-                new FormField { Key = "ip6", LabelKey = "IpConfig_V6Cidr",
-                    Initial = v6 == "static" ? net.Get("ip6") : "",
-                    Hint = Loc.T("IpConfig_StaticOnly") },
-                new FormField { Key = "gw6", LabelKey = "IpConfig_V6Gateway", Initial = net.Get("gw6") },
+                ..OptionEditors.IpFields(net, "Guest2_NoIpHint"),
                 new FormField { Key = "link_down", LabelKey = "HwEd_Disconnect", Kind = FormFieldKind.Bool,
                     Advanced = true, Initial = net.IsOn("link_down") ? "1" : "0" },
                 new FormField { Key = "mtu", LabelKey = "HwEd_Mtu", Advanced = true, Initial = net.Get("mtu"),
-                    Hint = Loc.T("CtNet_MtuHint") },
+                    Hint = Loc.T("CtNet_MtuHint"), Number = new NumberRange(576, 65535) },
                 new FormField { Key = "rate", LabelKey = "HwEd_RateLimit", Advanced = true, Initial = net.Get("rate"),
-                    Hint = Loc.T("HwEd_UnlimitedHint") }
+                    Hint = Loc.T("HwEd_UnlimitedHint"), Number = new NumberRange(0, 10240, Decimals: true) }
             ],
-            Validate = values => target is null ? Loc.T("HwEd_NoFreeSlot", "net") : Validate(values, names),
+            Validate = values => target is null ? Loc.T("HwEd_NoFreeSlot", "net")
+                : names.Contains(V(values, "name")) ? Loc.T("CtNet_NameInUse") : null,
             Build = values => new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [target!] = FormatNetwork(values, net)
             }
         };
-    }
-
-    private static string? Validate(IReadOnlyDictionary<string, string> values, IReadOnlySet<string> otherNames)
-    {
-        if (otherNames.Contains(V(values, "name"))) return Loc.T("CtNet_NameInUse");
-        if (!GuestInputChecks.IsMacOrEmpty(V(values, "hwaddr"))) return Loc.T("HwEd_MacInvalid");
-        if (V(values, "tag") is { Length: > 0 } tag && !(int.TryParse(tag, out var t) && t is >= 1 and <= 4094))
-            return Loc.T("GuestSettings_VlanRange");
-        if (V(values, "mtu") is { Length: > 0 } mtu && !(int.TryParse(mtu, out var m) && m is >= 576 and <= 65535))
-            return Loc.T("CtNet_MtuRange");
-        return V(values, "rate") is { Length: > 0 } rate
-               && !(double.TryParse(rate, NumberStyles.Float, CultureInfo.InvariantCulture, out var r)
-                    && r is >= 0 and <= 10240)
-            ? Loc.T("HwEd_RateRange")
-            : null;
     }
 
     /// <summary>화면 칸을 정해진 순서로 쓰고, 화면에 없는 기존 키(host-managed·trunks 등)는 뒤에 남긴다(type 은 뺀다).</summary>

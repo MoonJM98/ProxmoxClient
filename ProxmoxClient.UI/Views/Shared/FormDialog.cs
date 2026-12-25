@@ -1,88 +1,93 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Platform.Storage;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Versioning;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>
-///     입력 대화상자 — WPF FormDialog 와 같은 칸 정의(<see cref="FormField" />)를 받아 화면 위에 띄운다.
-///     <see cref="ShowAsync" /> 는 확인하면 값(키 → 문자열), 취소하면 null.
-///     확인을 눌러도 서버 변경은 실제 요청 직전에 한 번 더 확인한다(<see cref="WriteConfirmation" />).
+///     입력 대화상자 — 칸 정의(<see cref="FormField" />)를 받아 화면 위에 띄운다. 돌려주는 것은 값(키 → 문자열), 취소하면 null.
 /// </summary>
-public sealed class FormDialog : UserControl, IDismissible
+public sealed class FormDialog : FormSheet
 {
-    private const long MaxLoadBytes = 256 * 1024;
-
-    private readonly List<(FormField Field, Func<string> Read)> _inputs = [];
-    private readonly List<Control> _advancedRows = [];
+    private readonly List<FormInput> _inputs;
     private readonly Func<IReadOnlyDictionary<string, string>, string?>? _validate;
-    private readonly StackPanel _fields = new() { Spacing = 10 };
-    private readonly TextBlock _error = new() { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap };
-    private readonly CheckBox _advanced = new() { Content = L.T("FormDialog_Advanced") };
-    private IReadOnlyDictionary<string, string>? _result;
+    private readonly Func<IReadOnlyDictionary<string, string>, Task>? _send;
+    private readonly AdvancedToggle _advanced = new();
+    private readonly List<string> _submits;
+    private readonly HashSet<FormInput> _shownFirst;
+    private string? _pressed;
 
     private FormDialog(string title, IReadOnlyList<FormField> fields,
-        Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target)
+        Func<IReadOnlyDictionary<string, string>, string?>? validate, ApiFeature? target,
+        Func<IReadOnlyDictionary<string, string>, Task>? send) : base(title)
     {
         _validate = validate;
-        foreach (var field in Available(fields, target)) _inputs.Add((field, AddField(field)));
-
-        _advanced.IsVisible = _advancedRows.Count > 0;
-        _advanced.IsCheckedChanged += (_, _) => ApplyAdvanced();
-        ApplyAdvanced();
-
-        var ok = new Button { Content = L.T("Common_Ok"), MinWidth = 88, MinHeight = 40 };
-        ok.Classes.Add("accent");
-        ok.Click += (_, _) => Submit();
-        var cancel = new Button { Content = L.T("Common_Cancel"), MinWidth = 88, MinHeight = 40 };
-        cancel.Click += (_, _) => Dismiss();
-
-        Content = new DockPanel
+        _send = send;
+        var shown = Available(fields, target).ToLookup(field => field.Kind == FormFieldKind.Submit);
+        _inputs = shown[false].Select(field => new FormInput(field, Values)).ToList();
+        _submits = shown[true].Select(field => field.Key).ToList();
+        if (_submits.Count > 0) UseSubmits(shown[true].Select(field => (L.T(field.LabelKey), (Action)(() => _pressed = field.Key))));
+        AddInputs();
+        foreach (var input in _inputs)
         {
-            Children =
-            {
-                Docked(new TextBlock { Text = title, Classes = { "headline" }, Margin = new Thickness(20, 18, 20, 8) },
-                    Dock.Top),
-                Docked(new StackPanel
-                {
-                    Margin = new Thickness(20, 8, 20, 16), Spacing = 10,
-                    Children =
-                    {
-                        _error,
-                        new DockPanel
-                        {
-                            Children =
-                            {
-                                Docked(new StackPanel
-                                {
-                                    Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, ok }
-                                }, Dock.Right),
-                                _advanced
-                            }
-                        }
-                    }
-                }, Dock.Bottom),
-                new ScrollViewer
-                {
-                    MaxHeight = 520, Padding = new Thickness(20, 4, 20, 4),
-                    Content = _fields
-                }
-            }
-        };
+            input.Changed += UpdateShown;
+            input.Filled += Fill;
+        }
+
+        _advanced.IsCheckedChanged += (_, _) => UpdateShown();
+        Options.Add(_advanced);
+        UpdateShown();
+        _shownFirst = _inputs.Where(i => i.IsNeeded).ToHashSet();
     }
 
-    public static async Task<IReadOnlyDictionary<string, string>?> ShowAsync(string title,
-        IReadOnlyList<FormField> fields, Func<IReadOnlyDictionary<string, string>, string?>? validate = null,
-        ApiFeature? target = null)
+    /// <summary>칸을 차례로 놓는다 — 접을 수 있는 구역은 다음 구역 제목까지를 한 묶음으로 넣는다.</summary>
+    private void AddInputs()
     {
-        var dialog = new FormDialog(title, fields, validate, target);
-        await AppServices.Dialogs.ShowSheetAsync(dialog);
-        return dialog._result;
+        var into = Body;
+        Expander? fold = null;
+        foreach (var input in _inputs)
+        {
+            if (input.Field.Kind == FormFieldKind.Section)
+            {
+                fold = null;
+                into = Body;
+            }
+
+            if (input.Field.CanFold)
+            {
+                var group = new StackPanel { Spacing = 10 };
+                fold = new Expander { Header = L.T(input.Field.LabelKey), Content = group, HorizontalAlignment = HorizontalAlignment.Stretch };
+                Body.Add(fold);
+                into = group.Children;
+                continue;
+            }
+
+            into.Add(input);
+            if (fold is not null && input.Field.Initial is not ("" or "0")) fold.IsExpanded = true;
+        }
+    }
+
+    /// <summary>값만 받는다 — 확인하면 닫고 돌려준다. 받은 값을 서버로 보낼 것이면 <see cref="SubmitAsync" /> 를 쓴다.</summary>
+    public static Task<IReadOnlyDictionary<string, string>?> ShowAsync(string title, IReadOnlyList<FormField> fields,
+        Func<IReadOnlyDictionary<string, string>, string?>? validate = null, ApiFeature? target = null)
+    {
+        return RunAsync(new FormDialog(title, fields, validate, target, null));
+    }
+
+    /// <summary>
+    ///     받은 값을 창을 둔 채 보낸다 — 서버를 바꾸는 요청은 무엇이 바뀌는지 보이고 한 번 더 확인한다(<see cref="WriteConfirmation" />).
+    /// </summary>
+    public static Task<IReadOnlyDictionary<string, string>?> SubmitAsync(string title, IReadOnlyList<FormField> fields,
+        Func<IReadOnlyDictionary<string, string>, Task> send,
+        Func<IReadOnlyDictionary<string, string>, string?>? validate = null, ApiFeature? target = null)
+    {
+        return RunAsync(new FormDialog(title, fields, validate, target, send));
     }
 
     public static IReadOnlyList<FormField> Available(IReadOnlyList<FormField> fields, ApiFeature? target)
@@ -91,213 +96,99 @@ public sealed class FormDialog : UserControl, IDismissible
             .ToList();
     }
 
-    public void Dismiss()
+    private static async Task<IReadOnlyDictionary<string, string>?> RunAsync(FormDialog dialog)
     {
-        _result = null;
-        AppServices.Dialogs.CloseSheet();
+        return await dialog.RunAsync() ? dialog.Values() : null;
     }
 
-    private static T Docked<T>(T control, Dock dock) where T : Control
-    {
-        DockPanel.SetDock(control, dock);
-        return control;
-    }
+    protected override bool HasDraft => _inputs.Exists(input => input.HasDraft);
 
-    private void ApplyAdvanced()
+    protected override bool Check()
     {
-        foreach (var row in _advancedRows) row.IsVisible = _advanced.IsChecked == true;
-    }
-
-    private Func<string> AddField(FormField field)
-    {
-        var label = L.T(field.LabelKey);
-        var group = new StackPanel { Spacing = 4 };
-        Func<string> read;
-        switch (field.Kind)
+        var wrong = _inputs.Where(input => !input.Check()).ToList();
+        if (wrong.Count > 0)
         {
-            case FormFieldKind.Section:
-                group.Children.Add(new TextBlock { Text = label, Classes = { "section" } });
-                read = () => string.Empty;
-                break;
-            case FormFieldKind.Bool:
-            {
-                var check = new CheckBox { Content = label, IsChecked = field.Initial == "1" };
-                group.Children.Add(check);
-                read = () => check.IsChecked == true ? "1" : "0";
-                break;
-            }
-            case FormFieldKind.Choice:
-            {
-                var choices = field.Choices ?? [];
-                var combo = new ComboBox
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    ItemsSource = choices.Select(c => L.T(c.Label)).ToList()
-                };
-                var index = choices.ToList().FindIndex(c => c.Value == field.Initial);
-                combo.SelectedIndex = index >= 0 ? index : choices.Count > 0 && field.Initial.Length == 0 ? -1 : -1;
-                if (index < 0 && choices.Count > 0 && field.Required) combo.SelectedIndex = 0;
-                AddLabeled(group, label, combo);
-                read = () => combo.SelectedIndex >= 0 ? choices[combo.SelectedIndex].Value : string.Empty;
-                break;
-            }
-            case FormFieldKind.MultiChoice:
-                read = AddMultiChoice(group, label, field);
-                break;
-            case FormFieldKind.Multiline:
-                read = AddMultiline(group, label, field);
-                break;
-            case FormFieldKind.Password:
-            {
-                var box = new TextBox { PasswordChar = '•' };
-                Avalonia.Input.TextInput.TextInputOptions.SetIsSensitive(box, true);
-                AddLabeled(group, label, box);
-                read = () => box.Text ?? string.Empty;
-                break;
-            }
-            case FormFieldKind.Text when field.Suggest is not null:
-                read = AddSuggest(group, label, field);
-                break;
-            default:
-            {
-                var box = new TextBox { Text = field.Initial };
-                AddLabeled(group, label, box);
-                read = () => field.Trim ? (box.Text ?? string.Empty).Trim() : box.Text ?? string.Empty;
-                break;
-            }
+            Reveal(wrong[0]);
+            return false;
         }
 
-        if (field.Hint is { Length: > 0 } hint)
-            group.Children.Add(new TextBlock { Text = hint, Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, FontSize = 12 });
+        Error.Text = _validate?.Invoke(Values());
+        if (string.IsNullOrEmpty(Error.Text)) return true;
 
-        _fields.Children.Add(group);
-        if (field.Advanced) _advancedRows.Add(group);
-        return read;
+        _advanced.IsChecked = true; // 접어 둔 고급 칸 때문일 수 있다
+        return false;
     }
 
-    private static void AddLabeled(Panel group, string label, Control input)
+    protected override async Task SendAsync()
     {
-        group.Children.Add(new TextBlock { Text = label, Classes = { "label" } });
-        group.Children.Add(input);
-    }
+        if (_send is null) return;
 
-    private Func<string> AddSuggest(Panel group, string label, FormField field)
-    {
-        var box = new AutoCompleteBox { Text = field.Initial, FilterMode = AutoCompleteFilterMode.None, MinimumPrefixLength = 0 };
-        var refresh = new Button { Content = L.T("FormDialog_Refresh") };
-        refresh.Click += async (_, _) =>
+        var values = Values();
+        // 확인 흐름은 AsyncLocal 이라 보내기와 같은 메서드에서 시작한다. 이름을 적어 확인한 창은 다시 묻지 않는다
+        using var flow = WriteConfirmation.Begin(Title, _inputs.Exists(i => i.IsNeeded && i.Field.IsConfirmation), method =>
         {
-            _error.Text = L.T("FormDialog_Scanning");
-            try
-            {
-                var found = await field.Suggest!(CurrentValues());
-                box.ItemsSource = found.Select(f => f.Value).ToList();
-                _error.Text = found.Count == 0 ? L.T("FormDialog_NothingFound") : string.Empty;
-                if (found.Count > 0) box.IsDropDownOpen = true;
-            }
-            catch (Exception ex)
-            {
-                _error.Text = L.T("FormDialog_ScanFailed", ex.Message);
-            }
-        };
-        group.Children.Add(new TextBlock { Text = label, Classes = { "label" } });
-        group.Children.Add(new DockPanel { Children = { Docked(refresh, Dock.Right), box } });
-        return () => field.Trim ? (box.Text ?? string.Empty).Trim() : box.Text ?? string.Empty;
+            var editing = method == "PUT";
+            // 고칠 때 다른 것을 골라 사라진 칸도 보인다
+            var asked = _inputs.Where(i => i.IsNeeded || editing && _shownFirst.Contains(i)).ToList();
+            return FormChanges.Lines([.. asked.Select(i => i.Field)], values, changedOnly: editing,
+                hidden: [.. asked.Where(i => !i.IsNeeded).Select(i => i.Field)]);
+        });
+        await _send(values);
     }
 
-    private Func<string> AddMultiChoice(Panel group, string label, FormField field)
+    /// <summary>칸별 까닭은 그 칸 아래에, 나머지는 창 아래에.</summary>
+    protected override void ShowRefusal(ProxmoxApiException ex)
     {
-        var selected = field.Initial.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToHashSet(StringComparer.Ordinal);
-        var choices = (field.Choices ?? []).ToList();
-        choices.AddRange(selected.Where(v => choices.All(c => c.Value != v)).Order(StringComparer.Ordinal)
-            .Select(v => (v, v)));
-        var panel = new WrapPanel();
-        var checks = new List<(CheckBox Box, string Value)>();
-        foreach (var (value, text) in choices)
+        var wrong = _inputs.Where(i => i.IsNeeded && ex.FieldErrors.ContainsKey(i.Field.Key)).ToList();
+        foreach (var input in wrong) input.Problem = ex.FieldErrors[input.Field.Key];
+
+        if (wrong.Count == 0 || wrong.Count < ex.FieldErrors.Count) base.ShowRefusal(ex);
+        else Error.Text = L.T("FormDialog_FixFields");
+        if (wrong.Count > 0) Reveal(wrong[0]);
+    }
+
+    private Dictionary<string, string> Values()
+    {
+        return _inputs.Where(i => i.Field.IsInput).Select(i => (i.Field.Key, i.Value))
+            .Concat(_submits.Select(key => (key, key == _pressed ? "1" : "0")))
+            .ToDictionary(StringComparer.Ordinal);
+    }
+
+    private void Fill(IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var input in _inputs)
+            if (values.TryGetValue(input.Field.Key, out var value)) input.Fill(value);
+    }
+
+    /// <summary>지금 값에 필요한 칸만 보인다 — 한 칸이 사라지면 그 칸을 보는 다른 칸도 달라지므로 멎을 때까지.</summary>
+    private void UpdateShown()
+    {
+        for (var pass = 0; pass <= _inputs.Count; pass++)
         {
-            var check = new CheckBox { Content = L.T(text), IsChecked = selected.Contains(value), Margin = new Thickness(0, 0, 12, 0) };
-            panel.Children.Add(check);
-            checks.Add((check, value));
+            foreach (var input in _inputs) input.Follow(Values()); // 새로 보이는 칸의 값도 안내에 들어간다
+            var values = Values();
+            if (_inputs.Count(i => i.UpdateNeeded(values)) == 0) break;
         }
 
-        if (checks.Count == 0) panel.Children.Add(new TextBlock { Text = L.T("FormDialog_NoChoices"), Opacity = 0.7 });
-        AddLabeled(group, label, panel);
-        return () => string.Join(",", checks.Where(c => c.Box.IsChecked == true).Select(c => c.Value));
+        _advanced.IsVisible = _inputs.Exists(i => i.IsNeeded && i.Field.Advanced);
+        foreach (var input in _inputs)
+            input.IsVisible = input.IsNeeded && (!input.Field.Advanced || _advanced.IsChecked == true);
+        CanSend = !_inputs.Exists(i => i.IsNeeded && i.Field.IsBlocking);
+        if (_submits.Count > 0) return;
+
+        var named = _inputs.Find(i => i.IsNeeded && i.Field.SubmitKey is not null)?.Field;
+        Submit.Content = L.T(named?.SubmitKey ?? "Common_Ok");
+        Submit.Classes.Set("destructive", named is { IsConfirmation: true }); // 이름을 적어 확인하는 일은 되돌릴 수 없다
     }
 
-    private Func<string> AddMultiline(Panel group, string label, FormField field)
+    private void Reveal(FormInput input)
     {
-        var box = new TextBox
+        if (input.Field.Advanced) _advanced.IsChecked = true;
+        if (input.FindLogicalAncestorOfType<Expander>() is { } fold) fold.IsExpanded = true;
+        Dispatcher.UIThread.Post(() =>
         {
-            Text = field.Initial, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = 120,
-            FontFamily = ProxmoxClient.UI.AppFonts.MonoText
-        };
-        AddLabeled(group, label, box);
-        if (field.CanLoadFile)
-        {
-            var load = new Button { Content = L.T("FormDialog_LoadFile"), HorizontalAlignment = HorizontalAlignment.Left };
-            load.Click += async (_, _) => await LoadFileIntoAsync(box);
-            group.Children.Add(load);
-        }
-
-        return () => field.Trim ? (box.Text ?? string.Empty).Trim() : box.Text ?? string.Empty;
-    }
-
-    private async Task LoadFileIntoAsync(TextBox box)
-    {
-        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage) return;
-
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = false });
-        if (files.Count == 0) return;
-
-        try
-        {
-            await using var stream = await files[0].OpenReadAsync();
-            if (stream.CanSeek && stream.Length > MaxLoadBytes)
-            {
-                _error.Text = L.T("FormDialog_FileTooLarge");
-                return;
-            }
-
-            using var reader = new StreamReader(stream);
-            box.Text = await reader.ReadToEndAsync();
-            _error.Text = string.Empty;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _error.Text = L.T("FormDialog_FileReadFailed", ex.Message);
-        }
-    }
-
-    private Dictionary<string, string> CurrentValues()
-    {
-        return _inputs.Where(i => i.Field.Kind != FormFieldKind.Section)
-            .ToDictionary(i => i.Field.Key, i => i.Read(), StringComparer.Ordinal);
-    }
-
-    private void Submit()
-    {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (field, read) in _inputs)
-        {
-            var value = read();
-            if (field.Required && value.Length == 0 && field.Kind != FormFieldKind.Section)
-            {
-                _error.Text = L.T("FormDialog_Required", L.T(field.LabelKey));
-                return;
-            }
-
-            if (field.Kind != FormFieldKind.Section) values[field.Key] = value;
-        }
-
-        if (_validate?.Invoke(values) is { } problem)
-        {
-            _error.Text = problem;
-            return;
-        }
-
-        _result = values;
-        AppServices.Dialogs.CloseSheet();
+            input.BringIntoView();
+            if (!PlatformInfo.IsTouch) input.FocusEditor(); // 손가락 화면은 키보드가 까닭을 가린다
+        });
     }
 }

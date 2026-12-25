@@ -57,14 +57,14 @@ public static class CompactButton
         AutomationLabel(button, label);
         button.SetValue(LabelProperty, label);
         Panel? row = null;
-        var lastKey = (Width: -1.0, Count: -1);
+        var lastKey = (Width: -1.0, Count: -1, Visible: false);
 
-        // 줄의 폭이나 버튼 수가 바뀐 레이아웃마다 다시 판단한다(처음 그려질 때 포함 — 그 전에는 폭이 0)
+        // 줄의 폭·버튼 수가 바뀌거나 이 버튼이 나타난 레이아웃마다 다시 판단한다(처음 그려질 때 포함 — 그 전에는 폭이 0)
         void OnLayoutUpdated(object? sender, EventArgs e)
         {
             if (row is null || row.Bounds.Width <= 0) return;
 
-            var key = (row.Bounds.Width, row.Children.Count);
+            var key = (row.Bounds.Width, row.Children.Count, button.IsVisible);
             if (key == lastKey) return;
 
             lastKey = key;
@@ -74,7 +74,7 @@ public static class CompactButton
         button.AttachedToVisualTree += (_, _) =>
         {
             row = RowOf(button);
-            lastKey = (-1, -1);
+            lastKey = (-1, -1, false);
             if (row is not null) row.LayoutUpdated += OnLayoutUpdated;
         };
         button.DetachedFromVisualTree += (_, _) =>

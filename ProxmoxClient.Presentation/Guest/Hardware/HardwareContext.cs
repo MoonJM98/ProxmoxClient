@@ -15,19 +15,13 @@ internal sealed class HardwareEdit
     public required Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> Build { get; init; }
     public Func<IReadOnlyDictionary<string, string>, string?>? Validate { get; init; }
 
+    /// <summary>보내기 전 확인 창에 칸 이름·값 대신 보일 문장.</summary>
+    public Func<IReadOnlyDictionary<string, string>, string>? Summary { get; init; }
+
     /// <summary>
     ///     웹 UI 가 POST + background_delay=5 로 보내는 편집(디스크·CD·EFI) — 서버 작업(UPID)이 생길 수 있어 끝날 때까지 기다린다.
     /// </summary>
     public bool Background { get; init; }
-}
-
-/// <summary>저장소 하나 — id 와 종류(파일 기반이면 qcow2 를 쓸 수 있다).</summary>
-internal sealed record StorageInfo(string Id, string Type)
-{
-    /// <summary>웹 UI 는 qcow2 를 지원하는 저장소에서 qcow2 를 기본으로 고른다.</summary>
-    public bool SupportsQcow2 => Type is "dir" or "nfs" or "cifs" or "glusterfs";
-
-    public bool IsFileBased => SupportsQcow2 || Type == "btrfs";
 }
 
 /// <summary>하드웨어 편집기가 쓰는 공통 정보 — API·게스트·현재 설정과 노드 목록 조회.</summary>
@@ -53,28 +47,35 @@ internal sealed class HardwareContext(ProxmoxApiClient api, PveResource guest, G
     public bool IsWindows => Get("ostype") is "w2k" or "wxp" or "w2k8" or "win7" or "win8" or "win10" or "win11";
 
     /// <summary>이 노드에서 쓸 수 있고 켜진 저장소(content 로 거른다).</summary>
-    public async Task<IReadOnlyList<StorageInfo>> StoragesAsync(string content)
+    public Task<IReadOnlyList<StorageInfo>> StoragesAsync(string content)
     {
-        var rows = await Api.Storage.NodeStoragesAsync(Guest.Node, content);
-        return rows.Select(r => new StorageInfo(FormHelpers.Value(r, "storage"), FormHelpers.Value(r, "type")))
-            .Where(s => s.Id.Length > 0)
-            .OrderBy(s => s.Id, StringComparer.Ordinal)
-            .ToList();
+        return StorageInfo.LoadAsync(Api, Guest.Node, content);
     }
 
-    /// <summary>ISO 이미지 전체(저장소:iso/이름) — 웹 UI 의 저장소·ISO 두 칸을 한 목록으로 합친다.</summary>
-    public async Task<IReadOnlyList<(string Value, string Label)>> IsoChoicesAsync()
+    /// <summary>
+    ///     저장소마다의 파일 전체(ISO·가져올 이미지) — 웹 UI 의 저장소·파일 두 칸을 한 목록으로 합친다.
+    ///     읽지 못한 저장소(꺼진 NAS 등)는 빼고 까닭을 함께 준다.
+    /// </summary>
+    public async Task<(IReadOnlyList<PveContentFile> Files, string? Unread)> FilesAsync(string content)
     {
-        var result = new List<(string, string)>();
-        foreach (var storage in await StoragesAsync("iso"))
-            result.AddRange((await Api.GetStorageContentAsync(Guest.Node, storage.Id, "iso"))
-                .Select(f => (f.Volid, f.Volid)));
-        return result;
+        var files = new List<PveContentFile>();
+        var unread = new List<string>();
+        foreach (var storage in await StoragesAsync(content))
+            try
+            {
+                files.AddRange(await Api.GetStorageContentAsync(Guest.Node, storage.Id, content));
+            }
+            catch (ProxmoxApiException ex)
+            {
+                unread.Add(UiText.T("HwEd_StorageUnread", storage.Id, ex.Message));
+            }
+
+        return (files, unread.Count == 0 ? null : string.Join('\n', unread));
     }
 
-    public async Task<IReadOnlyList<(string Value, string Label)>> BridgeChoicesAsync()
+    public Task<IReadOnlyList<(string Value, string Label)>> BridgeChoicesAsync()
     {
-        return (await Api.GetNodeBridgesAsync(Guest.Node)).Select(b => (b, b)).ToList();
+        return BridgeChoices.LoadAsync(Api, Guest.Node);
     }
 
     /// <summary>노드의 CPU·메모리 — 최대치 안내용(못 읽으면 null).</summary>

@@ -1,31 +1,62 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>서버 프로필 추가·편집.</summary>
-public sealed partial class ProfileEditViewModel : ViewModelBase
+public sealed partial class ProfileEditViewModel : StatusViewModelBase
 {
     private readonly ConnectionProfile? _original;
     private readonly bool _hadSecret;
+    private object? _loaded;
 
     public ProfileEditViewModel(ConnectionProfile? profile)
     {
         _original = profile;
-        var source = profile ?? new ConnectionProfile();
+        _hadSecret = profile is not null && AppServices.Profiles.GetSecret(profile) is not null;
+        LoadFields();
+    }
+
+    private void LoadFields()
+    {
+        var source = _original ?? new ConnectionProfile();
         Name = source.Name;
         Host = source.Host;
         Port = source.Port.ToString();
         IsTokenAuth = source.AuthMode == AuthMode.ApiToken;
         UserName = source.UserName;
-        SplitUser(source.UserName); // 모바일 화면은 사용자·영역을 따로(PC 와 같이)
+        SplitUser(source); // 모바일 화면은 사용자·영역을 따로(PC 와 같이)
         TokenId = source.ApiTokenId ?? string.Empty;
         AcceptSelfSigned = source.AcceptSelfSignedCertificate;
-        _hadSecret = profile is not null && AppServices.Profiles.GetSecret(profile) is not null;
-        RememberSecret = profile is null || _hadSecret;
+        Password = TokenSecret = string.Empty;
+        RememberSecret = IsNew || _hadSecret;
+    }
+
+    /// <summary>사용자가 고치는 값 모두.</summary>
+    private object Fields => (Name, Host, Port, IsTokenAuth, UserOnly, SelectedRealm?.Realm, Password, TokenId, TokenSecret, RememberSecret,
+        AcceptSelfSigned, ProxyMode, ProxyHost, ProxyPortText, ProxyUserName, ProxyPassword, UseVpn, VpnConfigPath, VpnExePath);
+
+    private bool IsChanged => _desktopReady && !Fields.Equals(_loaded);
+
+    /// <summary>고치던 것을 버리고 화면을 열었을 때로.</summary>
+    [RelayCommand(CanExecute = nameof(IsChanged))]
+    private void Revert()
+    {
+        _desktopReady = false; // 채우는 동안에는 인증서를 확인하지 않는다
+        LoadFields();
+        LoadDesktopState();
+        if (!PlatformInfo.IsDesktop) AutoFetchRealms();
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        RevertCommand.NotifyCanExecuteChanged();
     }
 
     public bool IsNew => _original is null;
@@ -42,7 +73,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
     [ObservableProperty] public partial string Port { get; set; } = "8006";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPasswordAuth))]
+    [NotifyPropertyChangedFor(nameof(IsPasswordAuth), nameof(ShowRememberSecret))]
     public partial bool IsTokenAuth { get; set; }
 
     public bool IsPasswordAuth
@@ -69,7 +100,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
     [RelayCommand]
     private async Task Save()
     {
-        var host = NormalizeHost(Host);
+        var host = CleanHost();
         if (host.Length == 0)
         {
             await AppServices.Dialogs.AlertAsync(L.T("Profile_InvalidTitle"), L.T("Profile_HostRequired"));
@@ -82,7 +113,8 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             return;
         }
 
-        if (IsTokenAuth ? TokenId.Trim().Length == 0 || !TokenId.Contains('!') : UserOnly.Trim().Length == 0)
+        var openIdRealm = IsPasswordAuth && IsOpenIdRealm ? SelectedRealm!.Realm : null;
+        if (IsTokenAuth ? TokenId.Trim().Length == 0 || !TokenId.Contains('!') : openIdRealm is null && UserOnly.Trim().Length == 0)
         {
             await AppServices.Dialogs.AlertAsync(L.T("Profile_InvalidTitle"),
                 IsTokenAuth ? L.T("Profile_TokenIdInvalid") : L.T("Profile_UserRequired"));
@@ -105,7 +137,10 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
         profile.Host = host;
         profile.Port = port;
         profile.AuthMode = IsTokenAuth ? AuthMode.ApiToken : AuthMode.Password;
-        profile.UserName = NormalizeUser(ComposedUser);
+        // OpenID 는 누구인지를 로그인한 뒤에 서버가 정한다
+        profile.UserName = openIdRealm is null ? ComposedUser
+            : openIdRealm == profile.OpenIdRealm ? profile.UserName : string.Empty;
+        profile.OpenIdRealm = openIdRealm;
         profile.ApiTokenId = IsTokenAuth ? TokenId.Trim() : profile.ApiTokenId;
         profile.AcceptSelfSignedCertificate = AcceptSelfSigned;
         ApplyTrustedThumbprint(profile);
@@ -116,7 +151,7 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             await AppServices.Profiles.SaveAsync(profile);
 
             var secret = IsTokenAuth ? TokenSecret : Password;
-            if (!RememberSecret || !CanRememberSecret)
+            if (!RememberSecret || !ShowRememberSecret)
                 AppServices.Profiles.ForgetSecret(profile);
             else if (secret.Length > 0)
                 AppServices.Profiles.RememberSecret(profile, secret);
@@ -140,24 +175,12 @@ public sealed partial class ProfileEditViewModel : ViewModelBase
             await AppServices.Navigator.PopAsync();
     }
 
-    /// <summary>"https://pve.example:8006/" 처럼 붙여 넣어도 호스트만 남긴다(포트가 있으면 포트 칸에 반영).</summary>
-    private string NormalizeHost(string raw)
+    /// <summary>주소 칸을 정리한다 — 브라우저 주소를 붙여 넣어도 호스트만 남기고, 포트가 적혀 있으면 포트 칸에 옮긴다.</summary>
+    private string CleanHost()
     {
-        var text = raw.Trim();
-        if (Uri.TryCreate(text.Contains("://") ? text : "https://" + text, UriKind.Absolute, out var uri) &&
-            uri.Host.Length > 0)
-        {
-            if (!uri.IsDefaultPort && text.Contains(':' + uri.Port.ToString())) Port = uri.Port.ToString();
-            return uri.Host;
-        }
-
-        return text;
-    }
-
-    /// <summary>영역(realm)을 빼먹으면 PVE 기본인 @pam 을 붙인다.</summary>
-    private static string NormalizeUser(string raw)
-    {
-        var user = raw.Trim();
-        return user.Length > 0 && !user.Contains('@') ? user + "@pam" : user;
+        var (host, port) = ServerAddress.Parse(Host);
+        Host = host;
+        if (port is not null) Port = port.Value.ToString();
+        return host;
     }
 }

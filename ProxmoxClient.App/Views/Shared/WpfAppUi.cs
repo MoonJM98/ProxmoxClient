@@ -29,7 +29,7 @@ internal sealed class WpfAppUi : IAppUi
         return TextViewWindow.ShowModal(owner as Window, title, text);
     }
 
-    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive)
+    public Task<bool> ConfirmAsync(object? owner, string text, string title, bool destructive, string? confirmText)
     {
         var answer = ThemedMessageBox.Show(owner as Window ?? Application.Current.MainWindow!, text, title,
             MessageBoxButton.YesNo, MessageBoxImage.Warning);
@@ -58,7 +58,7 @@ internal static class ViewSpecs
     public static TableTab Build(TableSpec spec)
     {
         return new TableTab(spec.Load, spec.Columns, spec.HintKey, spec.Actions, spec.Filterable,
-            spec.Open is { } open ? (row, owner) => open(row, owner) : null);
+            spec.Open is { } open ? (row, owner) => open(row, owner) : null) { Banner = spec.Banner };
     }
 
     public static UIElement Build(ViewSpec spec)

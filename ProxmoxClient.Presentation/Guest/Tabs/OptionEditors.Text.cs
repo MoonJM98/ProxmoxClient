@@ -1,7 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Create;
+using ProxmoxClient.Presentation.Shared;
 
 namespace ProxmoxClient.Presentation.Guest.Tabs;
 
@@ -85,23 +86,27 @@ internal static partial class OptionEditors
 
     // ------------------------------------------------------------ DNS (searchdomain + nameserver, 한 창에서 함께)
 
-    /// <summary>DNS 도메인·서버 — 서버 목록은 공백·쉼표·세미콜론으로 나눠 공백 하나로 다시 잇는다.</summary>
-    public static OptionEditor Dns()
+    /// <summary>
+    ///     DNS 도메인·서버 — 서버 목록은 공백·쉼표·세미콜론으로 나눠 공백 하나로 다시 잇는다.
+    ///     도메인 형식은 CT 만 본다(Cloud-Init 은 서버가 아무 글이나 받는다).
+    /// </summary>
+    public static OptionEditor Dns(bool isCt)
     {
         return new OptionEditor
         {
             Fields = (_, config) =>
             [
                 new FormField { Key = "searchdomain", LabelKey = "GuestSettingsWindow_25",
-                    Initial = config.GetValueOrDefault("searchdomain", ""), Hint = UiText.T("GuestOptions_UseHost") },
+                    Initial = config.GetValueOrDefault("searchdomain", ""), Hint = UiText.T("GuestOptions_UseHost"),
+                    Check = isCt ? WizardChecks.SearchDomain : null },
                 new FormField { Key = "nameserver", LabelKey = "GuestSettingsWindow_23",
-                    Initial = config.GetValueOrDefault("nameserver", ""), Hint = UiText.T("Dns_ServersHint") }
+                    Initial = config.GetValueOrDefault("nameserver", ""), Hint = UiText.T("Dns_ServersHint"),
+                    Check = WizardChecks.DnsServers }
             ],
             Build = (values, _) => new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["searchdomain"] = V(values, "searchdomain"),
-                ["nameserver"] = string.Join(' ', V(values, "nameserver")
-                    .Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries))
+                ["nameserver"] = string.Join(' ', WizardChecks.Items(V(values, "nameserver")))
             }
         };
     }
@@ -116,7 +121,7 @@ internal static partial class OptionEditors
             Fields = (raw, _) =>
             [
                 new FormField { Key = "keys", LabelKey = "CloudInit_SshKeys", Kind = FormFieldKind.Multiline,
-                    Initial = DecodeSshKeys(raw), Trim = false }
+                    Initial = DecodeSshKeys(raw), Trim = false, AppendsFile = true, Check = WizardChecks.SshKeys }
             ],
             Build = (values, _) => One(key, values.TryGetValue("keys", out var text) && text.Trim().Length > 0
                 ? EncodeUriComponent(text.Replace("\r\n", "\n"))
@@ -141,7 +146,7 @@ internal static partial class OptionEditors
         {
             Fields = (raw, _) =>
             [
-                new FormField { Key = "hostname", LabelKey = "MainWindow_40", Initial = raw, Required = true }
+                new FormField { Key = "hostname", LabelKey = "MainWindow_40", Initial = raw, Required = true, Check = WizardChecks.Name }
             ],
             Build = (values, _) => One("hostname", V(values, "hostname"))
         };
@@ -175,36 +180,59 @@ internal static partial class OptionEditors
 
     // ------------------------------------------------------------ 단순 입력 몇 가지
 
-    /// <summary>여러 줄 메모(description) — 줄바꿈을 그대로 저장한다.</summary>
-    public static OptionEditor Notes(string key, string labelKey)
+    /// <summary>여러 줄 메모(description) — 줄바꿈을 그대로 저장한다. 한도는 게스트 8 KiB, 노드·데이터센터 64 KiB.</summary>
+    public static OptionEditor Notes(string key, string labelKey, int maxKib = 8)
     {
         return new OptionEditor
         {
             Fields = (raw, _) =>
             [
                 new FormField { Key = "text", LabelKey = labelKey, Kind = FormFieldKind.Multiline,
-                    Initial = raw, CanLoadFile = false }
+                    Initial = raw, CanLoadFile = false, Rows = 10 }
             ],
             Build = (values, _) => One(key, V(values, "text")),
-            // 서버는 8 KiB 넘는 설명을 거절한다(VM·CT description maxLength)
-            Validate = values => GuestInputChecks.IsDescriptionLengthOk(V(values, "text"))
+            Validate = values => GuestInputChecks.IsDescriptionLengthOk(V(values, "text"), maxKib)
                 ? null
-                : UiText.T("GuestOptions_DescriptionTooLong", GuestInputChecks.DescriptionMaxBytes / 1024),
+                : UiText.T("GuestOptions_DescriptionTooLong", maxKib),
             Display = raw => raw.Replace("\r", "").Replace('\n', ' ')
         };
     }
 
-    /// <summary>비밀번호 — 서버는 가린 값만 돌려주므로 빈 칸으로 열고, 비워 두면 삭제.</summary>
+    /// <summary>태그 — 지금 태그와 데이터센터의 태그를 골라 넣고 빼며, 없는 태그는 적어서 넣는다.</summary>
+    public static OptionEditor Tags(string key)
+    {
+        return new OptionEditor
+        {
+            Fields = (raw, _) =>
+            {
+                var current = GuestTags.Split(raw);
+                var fields = new List<FormField>();
+                if (current.Union(GuestTags.Allowed).Select(tag => (tag, tag)).ToList() is { Count: > 0 } choices)
+                    fields.Add(new FormField { Key = "tags", LabelKey = "MainWindow_23", Kind = FormFieldKind.MultiChoice,
+                        Choices = choices, Initial = string.Join(',', current), IsOrdered = GuestTags.KeepsOrder });
+                fields.Add(new FormField { Key = "new", LabelKey = "Guest2_TagsNew", Hint = UiText.T("Wz_TagsHint"), Check = WizardChecks.Tags });
+                return fields;
+            },
+            Build = (values, _) => One(key,
+                string.Join(';', GuestTags.Split(V(values, "tags")).Union(GuestTags.Split(V(values, "new"))))),
+            Display = raw => string.Join(", ", GuestTags.Split(raw))
+        };
+    }
+
+    /// <summary>비밀번호 — 서버는 가린 값만 돌려주므로 빈 칸으로 열고, 비우면 그대로 둔다. 지우기는 따로 고른다.</summary>
     public static OptionEditor Password(string key, string labelKey)
     {
         return new OptionEditor
         {
-            Fields = (_, _) =>
-            [
-                new FormField { Key = "password", LabelKey = labelKey, Kind = FormFieldKind.Password,
-                    Hint = UiText.T("CloudInit_PasswordHint") }
-            ],
-            Build = (values, _) => One(key, values.TryGetValue("password", out var p) ? p : string.Empty)
+            Fields = (raw, _) =>
+            {
+                var password = new FormField { Key = "password", LabelKey = labelKey, Kind = FormFieldKind.Password,
+                    Hint = raw.Length > 0 ? UiText.T("StorageHint_KeepSecret") : null, VisibleWhen = values => V(values, "clear") != "1" };
+                return raw.Length == 0 ? [password]
+                    : [password, new FormField { Key = "clear", LabelKey = "CloudInit_PasswordClear", Kind = FormFieldKind.Bool }];
+            },
+            Build = (values, raw) => One(key, V(values, "clear") == "1" ? string.Empty
+                : values.GetValueOrDefault("password") is { Length: > 0 } password ? password : raw)
         };
     }
 

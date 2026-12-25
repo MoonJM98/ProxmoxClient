@@ -2,13 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProxmoxClient.UI.ViewModels"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:s="using:ProxmoxClient.UI.Views.Shared"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              xmlns:login="using:ProxmoxClient.UI.Views.Login"
              x:Class="ProxmoxClient.UI.Views.Login.ServerManagerView"
              x:DataType="login:ServerManagerViewModel">
     <!-- WPF ServerManagerWindow 과 같은 배치: 600 폭 한 칸, 위는 목록, 아래는 상태 줄과 닫기 -->
-    <Grid ColumnDefinitions="*,600,*" RowDefinitions="*,Auto">
-        <Grid Grid.Column="1" Grid.Row="0" Margin="20,16,20,16" RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="*,Auto">
+        <Grid Margin="20,16,20,16" MaxWidth="{DynamicResource Size560}" RowDefinitions="Auto,*,Auto">
             <DockPanel Grid.Row="0" Margin="0,0,0,8">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button c:IconAssist.Icon="{StaticResource IconPlus}" Content="{l:Tr ServerManagerWindow_02}"
@@ -19,7 +20,7 @@
                     <Button Classes="DangerButton" MinWidth="84" Margin="8,0,0,0" Command="{Binding DeleteCommand}"
                             HorizontalContentAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <Path Classes="icon" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center"
+                            <Path Classes="icon" Width="{DynamicResource Size15}" Height="{DynamicResource Size15}" Margin="0,0,6,0" VerticalAlignment="Center"
                                   Stroke="{StaticResource BrushErr}" Data="{StaticResource IconTrash}" />
                             <TextBlock Text="{l:Tr FirewallWindow_04}" VerticalAlignment="Center" />
                         </StackPanel>
@@ -33,17 +34,19 @@
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:ProfileItem">
-                        <StackPanel Orientation="Horizontal" Margin="2,4">
-                            <Path Classes="icon" Width="18" Height="18" Margin="0,0,10,0"
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,4">
+                            <Path Classes="icon" Width="{c:Size 18}" Height="{c:Size 18}" Margin="0,0,10,0"
                                   VerticalAlignment="Center" Data="{StaticResource IconServer}" />
-                            <StackPanel>
+                            <StackPanel Grid.Column="1">
                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-                                <TextBlock Classes="subtle" FontSize="11">
+                                <TextBlock Classes="subtle" FontSize="{c:Font 11}">
                                     <Run Text="{Binding Profile.Host}" /><Run Text=":" /><Run
                                         Text="{Binding Profile.Port, StringFormat='{}{0}'}" />
                                 </TextBlock>
                             </StackPanel>
-                        </StackPanel>
+                            <TextBlock Grid.Column="2" Classes="subtle" FontSize="{c:Font 11}" Text="{Binding LastConnected}"
+                                       VerticalAlignment="Center" Margin="12,0,4,0" />
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -51,14 +54,14 @@
             <login:InfoTip Grid.Row="2" Margin="0,10,0,0" Text="{l:Tr ServerManagerWindow_05}" />
         </Grid>
 
-        <Border Grid.Column="1" Grid.Row="1" Classes="DialogFooter">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button c:IconAssist.Icon="{StaticResource IconX}" Content="{l:Tr FirewallWindow_18}"
-                            Classes="DialogButton" Command="{Binding CloseCommand}" />
-                </StackPanel>
-                <TextBlock Classes="DialogStatus" Foreground="{StaticResource BrushDim}" Text="{Binding Status}" />
-            </DockPanel>
-        </Border>
+        <s:DialogFooter Grid.Row="1" Centered="True" FormWidth="560">
+            <s:DialogFooter.Status>
+                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
+                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
+            </s:DialogFooter.Status>
+            <s:DialogFooter.Cancel>
+                <Button Content="{l:Tr FirewallWindow_18}" Command="{Binding CloseCommand}" />
+            </s:DialogFooter.Cancel>
+        </s:DialogFooter>
     </Grid>
 </UserControl>

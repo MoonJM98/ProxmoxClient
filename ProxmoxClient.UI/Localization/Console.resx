@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Con_CloseAllTitle" xml:space="preserve">
+    <value>터미널 연결 끊기</value>
+  </data>
+  <data name="Con_CloseAllText" xml:space="preserve">
+    <value>연결된 터미널 창 {0}개가 함께 닫힙니다. 실행 중인 명령이 멈출 수 있습니다.
+
+{1}</value>
+  </data>
+  <data name="Con_CloseAllConfirm" xml:space="preserve">
+    <value>끊고 닫기</value>
+  </data>
+  <data name="Con_LeaveTitle" xml:space="preserve">
+    <value>터미널 연결 끊기</value>
+  </data>
+  <data name="Con_LeaveShell" xml:space="preserve">
+    <value>{0} 연결을 끊을까요? 실행 중인 명령이 멈출 수 있고, 다시 열면 새 셸로 시작합니다.</value>
+  </data>
+  <data name="Con_LeaveGuest" xml:space="preserve">
+    <value>{0} 연결을 끊을까요? 실행 중인 명령이 있으면 멈출 수 있습니다.</value>
+  </data>
+  <data name="Con_GuestOff" xml:space="preserve">
+    <value>게스트가 꺼져 있습니다. 켜지면 자동으로 연결합니다.</value>
+  </data>
+  <data name="Con_RetryIn" xml:space="preserve">
+    <value>{0}
+{1}초 뒤 다시 연결합니다({2}/{3}).</value>
+  </data>
+  <data name="Con_Retrying" xml:space="preserve">
+    <value>다시 연결하는 중… ({0}/{1})</value>
+  </data>
+  <data name="Con_StopRetry" xml:space="preserve">
+    <value>그만</value>
+  </data>
+  <data name="Con_TerminalState" xml:space="preserve">
+    <value>연결됨 · 글을 고르고 Ctrl+C로 복사 · Ctrl+V로 붙여넣기(그림·파일도)</value>
+  </data>
+  <data name="Con_Power" xml:space="preserve">
+    <value>전원</value>
+  </data>
+  <data name="Con_SendKeys" xml:space="preserve">
+    <value>키 보내기</value>
+  </data>
+  <data name="Con_Clipboard" xml:space="preserve">
+    <value>클립보드·파일</value>
+  </data>
+  <data name="Con_View" xml:space="preserve">
+    <value>화면: {0}</value>
+  </data>
+  <data name="Con_RightAlt" xml:space="preserve">
+    <value>오른쪽 Alt</value>
+  </data>
+  <data name="Con_InputModeTip" xml:space="preserve">
+    <value>손가락 누르기 방식 — 마우스(커서를 옮겨 클릭) · 터치(누른 곳을 바로 클릭)</value>
+  </data>
+  <data name="Con_StickyTip" xml:space="preserve">
+    <value>한 번 누르면 다음 키에 함께 눌리고, 두 번 누르면 다시 누를 때까지 계속 눌려 있습니다.</value>
+  </data>
+  <data name="Con_FullScreen" xml:space="preserve">
+    <value>전체 화면</value>
+  </data>
+  <data name="Con_LeaveFullScreen" xml:space="preserve">
+    <value>전체 화면 끝내기</value>
+  </data>
+  <data name="Con_FullScreenTip" xml:space="preserve">
+    <value>전체 화면으로 보기/나오기 ({0})</value>
+  </data>
+  <data name="Con_FullScreenHint" xml:space="preserve">
+    <value>전체 화면 끝내기: {0}</value>
+  </data>
+  <data name="Con_NeedsPassword" xml:space="preserve">
+    <value>VNC와 터미널은 비밀번호로 로그인해야 열 수 있습니다. API 토큰으로는 RDP와 SPICE만 됩니다.</value>
+  </data>
+  <data name="Con_ChooseTitle" xml:space="preserve">
+    <value>콘솔 여는 방식</value>
+  </data>
+  <data name="Con_SaveScreen" xml:space="preserve">
+    <value>화면 저장</value>
+  </data>
+  <data name="Con_SaveToFile" xml:space="preserve">
+    <value>파일로 저장</value>
+  </data>
+  <data name="Con_CopyImage" xml:space="preserve">
+    <value>이미지 복사</value>
+  </data>
+  <data name="Con_ImageCopied" xml:space="preserve">
+    <value>화면 이미지를 복사했습니다.</value>
+  </data>
+  <data name="Con_NoScreen" xml:space="preserve">
+    <value>아직 받은 화면이 없습니다.</value>
+  </data>
+  <data name="Con_Saved" xml:space="preserve">
+    <value>저장했습니다.</value>
+  </data>
+  <data name="Con_SaveFailed" xml:space="preserve">
+    <value>저장하지 못했습니다. {0}</value>
+  </data>
+  <data name="Con_Guide" xml:space="preserve">
+    <value>조작 안내</value>
+  </data>
+  <data name="Con_GuideMenu" xml:space="preserve">
+    <value>떠 있는 단추</value>
+  </data>
+  <data name="Con_GuideMenuDo" xml:space="preserve">
+    <value>메뉴 열기 — 키보드·키 보내기·클립보드·파일·마우스 단추·전원. 끌어서 옮길 수 있습니다.</value>
+  </data>
+  <data name="Con_GuideTap" xml:space="preserve">
+    <value>한 번 탭</value>
+  </data>
+  <data name="Con_GuideTapDo" xml:space="preserve">
+    <value>왼쪽 클릭 (두 번 탭하면 더블 클릭)</value>
+  </data>
+  <data name="Con_GuideDrag" xml:space="preserve">
+    <value>한 손가락 끌기</value>
+  </data>
+  <data name="Con_GuideDragDo" xml:space="preserve">
+    <value>커서 이동(마우스) · 왼쪽 끌기(터치)</value>
+  </data>
+  <data name="Con_GuideTwoTap" xml:space="preserve">
+    <value>두 손가락 탭</value>
+  </data>
+  <data name="Con_GuideTwoTapDo" xml:space="preserve">
+    <value>오른쪽 클릭</value>
+  </data>
+  <data name="Con_GuideHold" xml:space="preserve">
+    <value>길게 누르기</value>
+  </data>
+  <data name="Con_GuideHoldDo" xml:space="preserve">
+    <value>오른쪽 클릭. 누른 채 끌면 왼쪽 단추로 끌기</value>
+  </data>
+  <data name="Con_GuideTwoDrag" xml:space="preserve">
+    <value>두 손가락 끌기</value>
+  </data>
+  <data name="Con_GuideTwoDragDo" xml:space="preserve">
+    <value>스크롤. 확대했을 때는 화면 이동</value>
+  </data>
+  <data name="Con_GuidePinch" xml:space="preserve">
+    <value>두 손가락 벌리기</value>
+  </data>
+  <data name="Con_GuidePinchDo" xml:space="preserve">
+    <value>확대·축소</value>
+  </data>
+  <data name="Con_GuideThreeTap" xml:space="preserve">
+    <value>세 손가락 탭</value>
+  </data>
+  <data name="Con_GuideThreeTapDo" xml:space="preserve">
+    <value>가운데 클릭</value>
+  </data>
+  <data name="Con_Find" xml:space="preserve">
+    <value>찾기</value>
+  </data>
+  <data name="Con_FindHint" xml:space="preserve">
+    <value>출력에서 찾기</value>
+  </data>
+  <data name="Con_FindNone" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Con_FindOlder" xml:space="preserve">
+    <value>위로 찾기 (Enter)</value>
+  </data>
+  <data name="Con_FindNewer" xml:space="preserve">
+    <value>아래로 찾기 (Shift+Enter)</value>
+  </data>
+  <data name="Con_CopyAll" xml:space="preserve">
+    <value>전체 복사</value>
+  </data>
+  <data name="Con_SaveOutput" xml:space="preserve">
+    <value>출력을 파일로 저장</value>
+  </data>
+</root>

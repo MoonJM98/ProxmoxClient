@@ -1,0 +1,71 @@
+<!-- 최근 작업 — 메인 화면 아래 패널과 관리 창의 시트가 함께 쓴다. 두 번 누르거나(터치는 한 번) Enter 로 로그를 연다 -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:ProxmoxClient.UI.Services"
+             xmlns:m="using:ProxmoxClient.Core.Models"
+             xmlns:c="using:ProxmoxClient.UI.Converters"
+             xmlns:v="using:ProxmoxClient.UI.Views.Shared"
+             xmlns:vm="using:ProxmoxClient.UI.Views.Main"
+             xmlns:l="using:ProxmoxClient.UI.Localization"
+             x:Class="ProxmoxClient.UI.Views.Shared.RecentTaskList"
+             x:DataType="s:RecentTasks">
+    <UserControl.Styles>
+        <Style Selector="Grid.columns > TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style Selector="Border.head TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font12}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border Classes="head" Padding="12,6" Background="{StaticResource BrushPanel}" BorderBrush="{StaticResource BrushBorder}"
+                BorderThickness="0,0,0,1">
+            <Grid Classes="columns" ColumnDefinitions="Auto,3*,3*,Auto,Auto,Auto,Auto">
+                <TextBlock Width="{DynamicResource Size78}" Text="{l:Tr MainWindow_42}" />
+                <TextBlock Grid.Column="1" Text="{l:Tr Main2_TaskName}" />
+                <TextBlock Grid.Column="2" Text="{l:Tr Main2_Reason}" />
+                <TextBlock Grid.Column="3" Width="{DynamicResource Size68}" Text="{l:Tr MainWindow_41}" />
+                <TextBlock Grid.Column="4" Width="{DynamicResource Size118}" Text="{l:Tr MainWindow_60}"
+                           IsVisible="{Binding $parent[v:RecentTaskList].ShowsUser}" />
+                <TextBlock Grid.Column="5" Width="{DynamicResource Size92}" Text="{l:Tr Main2_TaskStart}" />
+                <TextBlock Grid.Column="6" Width="{DynamicResource Size52}" Text="{l:Tr Main2_Elapsed}" />
+            </Grid>
+        </Border>
+        <TextBlock Grid.Row="1" Margin="12,8" Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource BrushErr}"
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ListBox Grid.Row="2" x:Name="List" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:PveTask">
+                    <Grid Classes="columns" ColumnDefinitions="Auto,3*,3*,Auto,Auto,Auto,Auto" Margin="4,0" Background="Transparent">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Width="{DynamicResource Size90}">
+                            <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                     Fill="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
+                            <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskStatusName}}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Converter={x:Static c:Conv.TaskTitle}}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
+                                   ToolTip.Tip="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
+                                   Foreground="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
+                        <TextBlock Grid.Column="3" Width="{DynamicResource Size68}" Text="{Binding Node}" />
+                        <TextBlock Grid.Column="4" Width="{DynamicResource Size118}" Text="{Binding User}"
+                                   IsVisible="{Binding $parent[v:RecentTaskList].ShowsUser}" />
+                        <TextBlock Grid.Column="5" Width="{DynamicResource Size92}" Text="{Binding StartTimeUtc, Converter={x:Static c:Conv.LocalTime}}" />
+                        <TextBlock Grid.Column="6" Width="{DynamicResource Size52}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static vm:MainConv.Elapsed}">
+                                    <Binding Path="StartTimeUtc" />
+                                    <Binding Path="EndTimeUtc" />
+                                    <Binding Path="$parent[ListBox].((s:RecentTasks)DataContext).Now" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <vm:EmptyNote Grid.Row="2" IsVisible="{Binding IsEmpty}" Icon="{StaticResource IconList}" Text="{l:Tr Cluster_NoTasks}" />
+    </Grid>
+</UserControl>

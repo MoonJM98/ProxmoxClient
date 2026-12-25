@@ -1,5 +1,4 @@
 # RDP 콘솔(rdpproxy, 아직 정식 PVE 에 없는 기능) — 웹소켓 프록시는 ../rdp.py
-import re
 import rdp
 
 DISPLAY_RDP = set()  # /__fake/rdp 로 디스플레이를 rdp 로 바꾼 VM
@@ -32,17 +31,8 @@ def drop(m, query, body):
     return rdp.drop_all()
 
 
-# 설정 읽기: 다른 경로 파일이 주는 설정에 vga=type=rdp 만 덧씌운다(맨 앞에 끼워 두고, 나머지 처리기는 그대로 부른다)
-def _config_with_rdp(m, query, body):
-    vmid = int(m.group(1))
-    base = {}
-    for method, rx, fn in STATE.ROUTES:
-        if method == 'GET' and fn is not _config_with_rdp and rx.fullmatch(m.string):
-            base = fn(rx.fullmatch(m.string), query, body)
-            break
-    if vmid in DISPLAY_RDP and isinstance(base, dict):
-        base = dict(base, vga='type=rdp,clipboard=vnc')
-    return base
-
-
-STATE.ROUTES.insert(0, ('GET', re.compile(r'/nodes/[^/]+/qemu/(\d+)/config'), _config_with_rdp))
+# 설정 읽기: 다른 파일이 주는 설정에 vga=type=rdp 만 덧씌운다
+@front('GET', r'/nodes/[^/]+/qemu/(\d+)/config')
+def config_with_rdp(m, query, body):
+    config = answer('GET', m.string, query, body)
+    return dict(config, vga='type=rdp,clipboard=vnc') if int(m.group(1)) in DISPLAY_RDP else config

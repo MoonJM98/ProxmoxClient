@@ -19,8 +19,6 @@ namespace ProxmoxClient.UI.Views.Files;
 /// </summary>
 public partial class GuestFilesPanel
 {
-    private const double CrumbLabelMaxWidth = 220;
-
     private string? _addressPath;
     private IReadOnlyList<string> _crumbPaths = [];
     private Button? _trailingArrow;
@@ -46,7 +44,7 @@ public partial class GuestFilesPanel
             var part = _crumbPaths[i];
             var label = new TextBlock
             {
-                Text = CrumbLabel(files, part, i == 0), MaxWidth = CrumbLabelMaxWidth,
+                Text = CrumbLabel(files, part, i == 0), [!MaxWidthProperty] = TextScale.Size(220),
                 TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
             var button = CrumbButton(label, part);
@@ -93,7 +91,7 @@ public partial class GuestFilesPanel
         var button = new Button
         {
             Content = content, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Padding = new Thickness(7, 0), Height = 23, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            Padding = new Thickness(7, 0), [!HeightProperty] = TextScale.Size(23), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
             CornerRadius = new CornerRadius(3)
         };
         ToolTip.SetTip(button, tooltip);
@@ -102,7 +100,7 @@ public partial class GuestFilesPanel
 
     private static Avalonia.Controls.Shapes.Path ChevronIcon(string key) => new()
     {
-        Data = Icon(key), Width = 10, Height = 10, Classes = { "icon" }, Stretch = Stretch.Uniform,
+        Data = Icon(key), [!WidthProperty] = TextScale.Size(10), [!HeightProperty] = TextScale.Size(10), Classes = { "icon" }, Stretch = Stretch.Uniform,
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
     };
 
@@ -164,12 +162,14 @@ public partial class GuestFilesPanel
 
     private static MenuItem FolderMenuItem(string label, bool enabled) => new()
     {
-        Header = new TextBlock { Text = label, MaxWidth = 280, TextTrimming = enabled ? TextTrimming.CharacterEllipsis : TextTrimming.None, TextWrapping = enabled ? TextWrapping.NoWrap : TextWrapping.Wrap },
+        Header = new TextBlock { Text = label, [!MaxWidthProperty] = TextScale.Size(280), TextTrimming = enabled ? TextTrimming.CharacterEllipsis : TextTrimming.None, TextWrapping = enabled ? TextWrapping.NoWrap : TextWrapping.Wrap },
         IsEnabled = enabled
     };
 
     private void BeginAddressEdit()
     {
+        if (_files is null) return; // 갈 곳이 없다 — 앞 연결의 경로를 보이지 않게
+
         _pathBox.Text = _current;
         _crumbScroll.IsVisible = false;
         _pathBox.IsVisible = true;

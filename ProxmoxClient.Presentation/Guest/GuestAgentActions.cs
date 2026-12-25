@@ -11,14 +11,6 @@ namespace ProxmoxClient.Presentation.Guest;
 /// </summary>
 internal static class GuestAgentActions
 {
-    private static readonly IReadOnlyList<TableColumn> InterfaceColumns =
-    [
-        new() { Key = "name", HeaderKey = "Table_Name", Width = 90 },
-        new() { Key = "hwaddr", HeaderKey = "GuestAgent_Mac", Width = 140 },
-        new() { Key = "inet", HeaderKey = "GuestAgent_Ipv4", Width = 150 },
-        new() { Key = "inet6", HeaderKey = "GuestAgent_Ipv6", Width = 0 }
-    ];
-
     /// <summary>서버가 받는 게스트 암호 최소 길이.</summary>
     private const int MinPasswordLength = 5;
 
@@ -32,31 +24,32 @@ internal static class GuestAgentActions
                 {
                     LabelKey = "GuestAgent_CtNetwork", IconKey = "IconSwitch",
                     Requires = api.Guests.Feature(nameof(GuestsApi.CtInterfacesAsync)),
-                    Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                        UiText.T("GuestAgent_CtNetworkTitle", guest.VmId),
-                        new TableSpec(() => api.Guests.CtInterfacesAsync(guest.Node, guest.VmId), InterfaceColumns,
-                            "GuestAgent_CtNetworkHint")))
+                    Run = (_, owner) => Task.FromResult(GuestNetworkView.Show(api, guest, owner))
                 }
             ];
 
-        var actions = new List<TableAction>
-        {
-            new()
-            {
-                LabelKey = "GuestAgent_Details", IconKey = "IconList",
-                Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                    UiText.T("GuestAgent_DetailsTitle", guest.VmId), Details(api, guest)))
-            },
-            new()
-            {
-                LabelKey = "GuestAgent_Ping", IconKey = "IconCheck",
-                Run = async (_, _) =>
+        var actions = new List<TableAction>();
+        if (permissions.CanUseAgent("Audit"))
+            actions.AddRange(
+            [
+                new TableAction
                 {
-                    await api.Guests.AgentPingAsync(guest.Node, guest.VmId);
-                    return UiText.T("GuestAgent_PingOk");
+                    LabelKey = "GuestAgent_Details", IconKey = "IconList",
+                    Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
+                        UiText.T("GuestAgent_DetailsTitle", guest.VmId), Details(api, guest)))
+                },
+                new TableAction
+                {
+                    LabelKey = "GuestAgent_Ping", IconKey = "IconCheck",
+                    Run = async (_, _) =>
+                    {
+                        await api.Guests.AgentPingAsync(guest.Node, guest.VmId);
+                        return UiText.T("GuestAgent_PingOk");
+                    }
                 }
-            },
-            new()
+            ]);
+        if (permissions.CanUseAgent("FileSystemMgmt"))
+            actions.Add(new TableAction
             {
                 LabelKey = "GuestAgent_FsTrim", IconKey = "IconDatabase",
                 Run = async (_, _) =>
@@ -64,11 +57,8 @@ internal static class GuestAgentActions
                     var result = await api.Guests.AgentFsTrimAsync(guest.Node, guest.VmId);
                     return UiText.T("GuestAgent_FsTrimDone", Summary(result));
                 }
-            }
-        };
-
-        // 게스트 안 계정 암호 — 콘솔 권한(VM.Console)이 있는 사용자에게만
-        if (permissions.CanConsole)
+            });
+        if (permissions.CanUseAgent())
             actions.Add(new TableAction
             {
                 LabelKey = "GuestAgent_SetPassword", IconKey = "IconShield",

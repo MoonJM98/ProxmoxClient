@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
+using ProxmoxClient.Core.Models;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -16,12 +17,13 @@ internal static partial class RealmSyncJobs
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "id", HeaderKey = "Table_Id", Width = 130 },
-        new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110 },
-        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.Flag },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120 },
-        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
-        new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 80 },
-        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0 }
+        new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110, Mobile = MobileColumn.Title },
+        new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
+            MobileText = CardText.NextRun },
+        new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 110, Format = ScopeName },
+        new() { Key = "comment", HeaderKey = "Table_Comment", Width = 0, Mobile = MobileColumn.Summary }
     ];
 
     private static readonly (string, string)[] Scopes =
@@ -39,31 +41,43 @@ internal static partial class RealmSyncJobs
         ("properties", "DcRealms_VanishedProps")
     ];
 
+    private static string ScopeName(string scope)
+    {
+        return Scopes.FirstOrDefault(s => s.Item1 == scope) is { Item2: { } label } ? UiText.T(label) : scope;
+    }
+
     /// <summary>인증 영역 화면 — 영역 목록과 동기화 작업(8.0+, 낮은 서버엔 탭이 없다)을 하위 탭으로 나눈다.</summary>
-    public static SubTabsSpec View(ProxmoxApiClient api, bool canEdit, Func<ViewSpec> realms)
+    public static SubTabsSpec View(ProxmoxApiClient api, PermissionsInfo permissions)
     {
         return new SubTabsSpec(new List<SubTabSpec>
         {
-            new("DcTab_Realms", realms),
-            new("DcRealmJob_Tab", () => new TableSpec(() => api.Realms.ListSyncJobsAsync(), Columns,
-                    "DcRealmJob_Hint", canEdit ? Actions(api) : null),
+            new("DcTab_Realms", () => DatacenterTables.Realms(api, permissions)),
+            new("DcRealmJob_Tab", () => new TableSpec(
+                    async () => (await api.Realms.ListSyncJobsAsync()).Select(DatacenterTables.WithNextRun).ToList(), Columns,
+                    "DcRealmJob_Hint", Actions(api, permissions)),
                 api.Realms.Feature(nameof(RealmsApi.ListSyncJobsAsync)))
         });
     }
 
-    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api)
+    private static IReadOnlyList<TableAction> Actions(ProxmoxApiClient api, PermissionsInfo permissions)
     {
+        var lacking = permissions.MissingForUsers;
         return
         [
-            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Run = (_, owner) => AddAsync(api, owner) },
+            new TableAction { LabelKey = "Action_Add", IconKey = "IconPlus", Lacks = _ => lacking, Run = (_, owner) => AddAsync(api, owner) },
             new TableAction
             {
-                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true,
+                LabelKey = "Action_Edit", IconKey = "IconPencil", NeedsSelection = true, Lacks = _ => lacking,
                 Run = (row, owner) => EditAsync(api, row!["id"], owner)
             },
             new TableAction
             {
-                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true,
+                LabelKey = "DcBackup_RunNow", IconKey = "IconPlay", NeedsSelection = true, Lacks = _ => lacking,
+                Run = async (row, owner) => await RealmActions.SyncAsync(api, row!["realm"], owner, await api.Realms.GetSyncJobAsync(row["id"]))
+            },
+            new TableAction // 지우는 것만 서버가 시스템 권한으로 본다
+            {
+                LabelKey = "Action_Delete", IconKey = "IconTrash", NeedsSelection = true, Lacks = _ => permissions.Missing("Sys.Modify"),
                 Confirm = row => UiText.T("DcRealmJob_DeleteConfirm", row!["id"]),
                 Run = async (row, _) =>
                 {
@@ -88,7 +102,7 @@ internal static partial class RealmSyncJobs
             new FormField { Key = "id", LabelKey = "Table_Id", Required = true, Trim = true },
             new FormField { Key = "realm", LabelKey = "DcRealmJob_Realm", Kind = FormFieldKind.Choice,
                 Choices = realms, Initial = realms[0].Item1 },
-            ..CommonFields(new Dictionary<string, string>())
+            ..CommonFields(api, new Dictionary<string, string>())
         ];
         return await SubmitAsync(owner, "DcRealmJob_AddTitle", fields,
             values => api.Realms.CreateSyncJobAsync(values["id"], CreateForm(values)),
@@ -100,15 +114,14 @@ internal static partial class RealmSyncJobs
         var job = await api.Realms.GetSyncJobAsync(id);
         // 영역은 만든 뒤 바꿀 수 없다 — 제목에만 보인다
         return await SubmitAsync(owner, UiText.T("DcRealmJob_EditTitle", id, Value(job, "realm")),
-            CommonFields(job).ToList(),
+            CommonFields(api, job).ToList(),
             values => api.Realms.UpdateSyncJobAsync(id, EditForm(values)),
             "DcRealmJob_Updated", false, values => Validate(values, false));
     }
 
-    private static IEnumerable<FormField> CommonFields(IReadOnlyDictionary<string, string> job)
+    private static IEnumerable<FormField> CommonFields(ProxmoxApiClient api, IReadOnlyDictionary<string, string> job)
     {
-        yield return new FormField { Key = "schedule", LabelKey = "Table_Schedule", Required = true, Trim = true,
-            Initial = job.TryGetValue("schedule", out var s) ? s : "sat 01:00", Hint = UiText.T("DcBackup_ScheduleHint") };
+        yield return ScheduleField.Create(api, job.TryGetValue("schedule", out var s) ? s : "sat 01:00");
         yield return new FormField { Key = "enabled", LabelKey = "Table_Enabled", Kind = FormFieldKind.Bool,
             Initial = Flag(Value(job, "enabled")) is "0" ? "0" : "1" };
         yield return new FormField { Key = "scope", LabelKey = "DcRealms_SyncScope", Kind = FormFieldKind.Choice,
