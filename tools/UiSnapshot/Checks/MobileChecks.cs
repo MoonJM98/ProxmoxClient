@@ -457,9 +457,14 @@ public static class MobileChecks
         }
 
         c.Window.TouchEnd(touch, at - new Vector(0, 200), RawInputModifiers.None);
-        c.Pump(500);
+        double moved;
+        do
+        {
+            moved = scroll.Offset.Y;
+            c.Pump(500);
+        } while (scroll.Offset.Y != moved); // 미끄러지는 사이에 다음 단추를 누르면 빗나간다
+
         c.Shot("memo-swipe");
-        var moved = scroll.Offset.Y;
         c.Check("메모 위에서 밀기", "화면이 밀리고 고른 글자는 없음", $"{moved:0} · 고름 '{text.SelectedText}'", moved > 100 && text.SelectedText.Length == 0);
     }
 

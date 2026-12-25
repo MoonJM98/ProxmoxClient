@@ -83,6 +83,7 @@ public static partial class LookChecks
     /// <summary>표 첫 줄의 칸마다 — 머리글 글자와 칸 내용의 왼쪽 차이. 사용률 칸은 막대가 없어도 글자를 막대 뒤에 맞추므로 뺀다.</summary>
     private static List<(string Title, double Off)> Offsets(CheckContext c)
     {
+        c.WaitFor(() => Visible<DataGrid>(c).All(grid => grid.GetVisualDescendants().OfType<DataGridRow>().Any(row => row.IsEffectivelyVisible))); // 표를 다 읽은 뒤에
         var offsets = new List<(string, double)>();
         foreach (var grid in Visible<DataGrid>(c))
         {
