@@ -10,11 +10,10 @@
         <ApplicationId>io.github.moonjm98.proxmoxclient</ApplicationId>
         <ApplicationTitle>Proxmox Client</ApplicationTitle>
         <!--
-            버전 — 보이는 버전은 $(Version)(기본 1.0.3, 빌드 때 -p:Version=1.2.0 으로 바꾼다).
+            버전 — 보이는 버전은 $(Version)(Directory.Build.props, 빌드 때 -p:Version=1.2.0 으로 바꾼다).
             스토어용 정수 버전(versionCode)은 -p:VersionCode=... 또는 환경 변수 VERSION_CODE, 없으면 보이는 버전으로 계산한다
             (1.0.3 → 10003, 주·부·수 = 주×10000 + 부×100 + 수).
         -->
-        <Version Condition="'$(Version)' == '' Or '$(Version)' == '1.0.0'">1.0.3</Version>
         <VersionCode Condition="'$(VersionCode)' == '' And '$(VERSION_CODE)' != ''">$(VERSION_CODE)</VersionCode>
         <_VersionCore>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+(\.\d+){0,2}').Value)</_VersionCore>
         <_VersionCore Condition="'$(_VersionCore)' == ''">1.0.3</_VersionCore>
