@@ -1,4 +1,4 @@
-import json, ssl, time, sys, re, os, glob, importlib.util, urllib.parse, subprocess, threading
+import json, ssl, time, sys, re, os, glob, importlib.util, urllib.parse, subprocess, threading, shutil, tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # 보안 키(webauthn@pam) 질문의 challenge(base64url)
 WEBAUTHN_CHALLENGE='q83vEjRWeJA-_w'
@@ -258,10 +258,13 @@ class H(BaseHTTPRequestHandler):
 if __name__=='__main__':
     port=int(sys.argv[1]) if len(sys.argv)>1 else 8006
     here=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here)
-    cert=os.path.join(os.environ.get('TMPDIR','/tmp'),'fakepve-cert'); os.makedirs(cert,exist_ok=True)
+    cert=os.path.join(os.environ.get('TMPDIR','/tmp'),'fakepve-cert')
     c,k=os.path.join(cert,'cert.pem'),os.path.join(cert,'key.pem')
-    if not os.path.exists(c):
-        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',k,'-out',c,'-days','30','-subj','/CN=pve1.local/O=PVE Cluster Manager CA'],check=True,capture_output=True)
+    if not os.path.exists(c): # 따로 만들어 폴더째 옮긴다 — 함께 켜진 서버와 같은 파일에 쓰면 인증서와 키가 어긋난다
+        mine=tempfile.mkdtemp(dir=os.path.dirname(cert))
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout',os.path.join(mine,'key.pem'),'-out',os.path.join(mine,'cert.pem'),'-days','30','-subj','/CN=pve1.local/O=PVE Cluster Manager CA'],check=True,capture_output=True)
+        try: os.rename(mine,cert)
+        except OSError: shutil.rmtree(mine) # 다른 서버가 먼저 만들었다
     load_routes()
     srv=ThreadingHTTPServer((os.environ.get('FAKEPVE_BIND','127.0.0.1'),port),H)
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(c,k); srv.socket=ctx.wrap_socket(srv.socket,server_side=True)
