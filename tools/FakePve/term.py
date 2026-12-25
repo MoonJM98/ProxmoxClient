@@ -220,7 +220,8 @@ def prepare_sandbox():
         with open(os.path.join(root, 'var/log/syslog'), 'w') as f:
             f.write('log line\n' * 100)
         os.symlink('/srv/www', os.path.join(root, 'www'))
-        os.chown(os.path.join(root, 'home/user'), 1000, 1000)
+        if os.geteuid() == 0:  # 다른 사용자는 주인을 바꿀 수 없다
+            os.chown(os.path.join(root, 'home/user'), 1000, 1000)
     os.makedirs(os.path.join(SANDBOX, 'home'), exist_ok=True)
     return shims
 
@@ -287,7 +288,8 @@ def serve_real(ws, send, log):
                         break
                     data, pending = rest[:n], rest[n:]
                     log('input %r' % data.decode('utf-8', errors='replace')[:4000])
-                    os.write(fd, data)
+                    while data:  # 한 번에 다 써지지 않을 수 있다
+                        data = data[os.write(fd, data):]
                     continue
                 pending = b''
     except (EOFError, ConnectionError, OSError):

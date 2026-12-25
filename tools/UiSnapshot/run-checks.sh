@@ -5,7 +5,9 @@
 set -u
 cd "$(dirname "$0")/../.."
 export MODE=${1:?desktop · tablet · mobile 가운데 하나}
-export CONFIG=${CONFIG:-Debug} OUT=${OUT:-shots} LIMIT=${LIMIT:-1800}
+export CONFIG=${CONFIG:-Debug} LIMIT=${LIMIT:-1800}
+OUT=$(realpath -m "${OUT:-shots}") # 검사 도중 현재 폴더가 바뀐다
+export OUT
 shift
 checks=("$@")
 [ $# -gt 0 ] || mapfile -t checks < <(basename -a tools/UiSnapshot/Checks/*Checks.cs | sed 's/Checks\.cs$//')
