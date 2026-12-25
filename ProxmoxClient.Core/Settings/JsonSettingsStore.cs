@@ -35,7 +35,8 @@ public abstract class JsonSettingsStore<T> where T : class, new()
     public static string InAppData(string fileName)
     {
         return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            // 리눅스에는 ~/.config 가 아직 없을 수 있는데, 확인하게 두면 빈 경로가 온다 — 폴더는 저장할 때 만든다
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
             "ProxmoxClient",
             fileName);
     }

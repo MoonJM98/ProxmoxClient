@@ -203,7 +203,6 @@ public sealed partial class MainViewModel
         }
 
         UpdatePowerActivity();
-        await _refresh; // 이미 도는 새로 고침은 작업이 끝나기 전 값을 읽었을 수 있다
         await RefreshDataAsync();
     }
 

@@ -25,10 +25,7 @@ public sealed class ProfileStore
     }
 
     /// <summary>Default directory: %APPDATA%\ProxmoxClient\profiles.</summary>
-    public static string DefaultDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ProxmoxClient",
-        "profiles");
+    public static string DefaultDirectory => JsonSettingsStore<object>.InAppData("profiles");
 
     /// <summary>Directory this store reads from / writes to.</summary>
     public string ProfilesDirectory { get; }

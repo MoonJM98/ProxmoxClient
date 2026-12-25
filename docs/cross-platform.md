@@ -131,7 +131,8 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 ## 안전 규칙
 
 서버 상태를 바꾸는 작업(전원, 스냅숏 만들기·되돌리기·삭제 등)은 **모두 확인을 받는다.**
-작업을 시작하는 창(스냅숏·지금 백업·이전·올리기·VM/CT 만들기·저장소 갱신)은 그 창의 단추가 확인이라 다시 묻지 않고, 설정을 바꾸는 창은 무엇이 바뀌는지 한 번 더 보인다.
+작업을 시작하는 창(스냅숏·지금 백업·이전·올리기·VM/CT 만들기·저장소 갱신), 사용자 추가, Ceph 상태 화면의 경고 음소거, 규칙에 든 게스트를 HA 에서 빼기, 이름을 적어 확인하는 창은 그 창의 단추가 확인이라 다시 묻지 않는다.
+그 밖에 설정을 바꾸는 창(방화벽 규칙 추가 등)은 무엇이 바뀌는지 한 번 더 보인다.
 통신 계층의 `WriteConfirmation` 이 확인받지 않은 쓰기 요청을 보내기 직전에 물으므로 확인 없이 실행되는 경로가 없다.
 화면이 먼저 물었으면 `WriteConfirmation.Begin(이름, confirmed: true)` 안에서 보낸다. 자세한 것은 [porting-guide.md](porting-guide.md).
 
@@ -174,6 +175,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | Windows 빌드(Wine 9, Xvfb) | win-x64 자체 포함 빌드를 Wine 으로 실행 | Win32 플랫폼으로 시작. ANGLE(D3D11) 은 Wine 의 D3D 변환에서 창이 검게 나옴(Wine 한계 — 실제 Windows 에서는 정상) → `PROXMOXCLIENT_RENDER=software` 로 로그인 화면 정상(라벨 'Software · Windows · Desktop'). 가짜 서버에 Windows 빌드로 접속: 자체 서명 인증서 확인 창 → 신뢰 → 영역 목록 받기 → 틀린 비밀번호는 '사용자 이름·비밀번호·영역이 맞지 않습니다' → 맞는 비밀번호로 메인(게스트 5·노드 2, 자동 새로고침, 상세 그래프) → 더블클릭으로 VNC 콘솔(웹소켓·화면·커서 모양, 클릭 mask=1, 키 a/b → QEMU 스캔코드 0x1e/0x30) |
 | Android 실제 동작 | GitHub Actions 에뮬레이터(API 35, x86_64) + 디버그 전용 자동화 고리 + `tools/AndroidE2E/e2e.sh` (`.github/workflows/android-e2e.yml`) | 37개 통과 — 안전 영역(제스처·3버튼), 밀어서 뒤로 가기, 액티비티 재생성 뒤 같은 셸, 연결 유지 서비스·알림·[모두 끊기]·연결 직후 끊김 10회, 마우스 우클릭(uinput)·뒤로 가기, 화면 보호. 알려진 것: 보호한 채 최근 앱에서 돌아온 뒤 끄면 앱을 나갈 때까지 캡처가 검다(시스템 최근 앱 상태 — 앱 밖) |
 | Android 화면 키보드 | 가상 기기(Android 14, x86_64) + 실제 Gboard(한국어·영어)와 시험용 키보드 | 셸·원격 화면의 한글 조합·지우기·추천 낱말·고정 Ctrl, 클립보드 그림 올리기 확인. 삼성 키보드·iOS·실기기는 미확인 |
+| Android 배포 APK | 서명한 1.0.4 APK(arm64)를 GitHub 의 ARM 러너에서 Android 컨테이너(redroid 13·14·15)에 깔고 가짜 PVE 에 접속 | 설치·로그인·게스트·VNC 화면·노드 셸 통과. x86 에뮬레이터의 ARM 번역으로는 켜지지 않거나 멈춘다(번역기의 한계 — x64 는 `-p:ApkAbi=x64` 로 따로 만든다). 실기기는 미확인 |
 | Windows 실제 동작 | 배포 파일을 GitHub 러너(Windows Server 2025)에 깔고, WSL 2 의 가짜 PVE 에 붙여 마우스·키보드로 조작(한국어·영어) | 새 앱(Direct3D 11): 로그인·Ctrl+K·셸(한글·여러 줄 붙여넣기, 복사), 그림 Alt+V·Ctrl+V, 화면 캡처, 탐색기 파일 복사·끌어다 놓기, VNC 창 통과. WPF 앱: 1.0.3 위에 MSI 로 올려 깔기·제거, 로그인·관리 창의 탭 열기 통과. Credential Manager·remote-viewer·openvpn 은 실기기 확인 필요 |
 | macOS 실제 동작 | 배포 파일을 GitHub 러너(arm64·x64)에서 풀어 켬 | 첫 화면까지 정상(Metal). 로그인 뒤와 Keychain·remote-viewer·openvpn 은 실기기 확인 필요 |
 | 실제 Proxmox 서버 | GitHub 러너의 특권 Docker 안 실제 PVE 9.3.1(KVM·Alpine VM 100·CT 200, TOTP 사용자·API 토큰) + `--real 1 --target real` (`.github/workflows/pve-e2e.yml`, `tools/PveE2E`) | 데스크톱·모바일 통과 — 로그인(비밀번호·TOTP·API 토큰)·인증서 신뢰, 모든 탭, 작업 기록, VNC 콘솔(입력 → poweroff 로 실제 종료), 노드 셸(termproxy, stty 크기), CT 콘솔, digest 편집·충돌 안내(VM·CT·방화벽), 스냅숏, 백업, 복제·삭제, 하나만 고쳐 저장해도 나머지 값이 그대로인지(DNS·브리지·ACME·API 토큰·LDAP 영역), 쓰는 디스크 이미지 보호, 백업 복원(새 번호·덮어쓰기), 노드 셸·CT 에 그림과 3MB 파일 올리기. 여기서 찾아 고친 것: VM digest 문구, 스냅숏 snapname, CT 복제 hostname, PVE 9 SDN, 방화벽 옵션 기본값 |
@@ -184,7 +186,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 
 | OS | 만드는 법 | 비고 |
 |---|---|---|
-| Android | `dotnet publish ProxmoxClient.Android -c Release` | arm64, 전체 AOT(x64 는 `-p:ApkAbi=x64`). 배포용은 서명 키가 있어야 한다 |
+| Android | `dotnet publish ProxmoxClient.Android -c Release` | Android 8.0 이상. arm64, 전체 AOT(x64 는 `-p:ApkAbi=x64`). 배포용은 서명 키가 있어야 한다 |
 | macOS | `tools/packaging/make-macos-app.sh arm64` (또는 `x64`) — macOS 에서(다른 OS 에서 만들면 묶음 서명이 빠진다) | `Proxmox Client.app` zip, 임시(ad-hoc) 서명. 개발자 ID 서명·공증은 하지 않으므로 받은 사람은 처음 한 번 시스템 설정 → 개인정보 보호 및 보안 → [그래도 열기] |
 | Windows · Linux | `dotnet publish ProxmoxClient.Desktop -c Release -r win-x64 --self-contained true` / `linux-x64` (`arm64` 도) | 폴더째 압축. Linux 는 X11 과 `libicu`·`fontconfig` 가 있어야 한다 |
 | Windows(WPF 앱) | `dotnet build installer/ProxmoxClient.Installer.wixproj -c Release -p:Platform=x64` (`x86`·`arm64`) — Windows 에서만 | MSI. x86 에는 RDP 콘솔이 없다 |

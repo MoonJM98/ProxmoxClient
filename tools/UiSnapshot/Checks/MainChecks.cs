@@ -52,6 +52,8 @@ public static class MainChecks
             }
 
             Overview();
+            RefreshAgain();
+            CertificateChanged();
             Tabs();
             Search();
             Detail(store);
@@ -93,6 +95,66 @@ public static class MainChecks
         _c.Check("문제 누르기", "작업 탭의 실패한 작업만", $"탭 {_main.NavIndex} · {_main.TaskFilter} · {_main.VisibleTasks.Count}줄",
             _main is { NavIndex: 3, TaskFilter: TaskFilter.Failed, VisibleTasks.Count: 1 });
         Press(Key.Escape);
+    }
+
+    /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
+    private static void RefreshAgain()
+    {
+        var auto = _main.AutoRefresh;
+        _main.AutoRefresh = false;
+        Reload();
+        _ = _main.RefreshDataAsync();
+        Thread.Sleep(500); // 답이 와 있지만 화면은 아직 받지 않았다
+        _c.Fake("vmid=200&node=pve1", "main2");
+        Finish(_main.RefreshDataAsync());
+        var node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("읽는 중에 새로 고침", "끝난 뒤 한 번 더 읽어 방금 옮긴 노드가 보임", node, node == "pve1");
+
+        // 읽기가 막 끝나고 기다리던 것은 아직 깨어나지 않은 순간
+        var last = Task.CompletedTask;
+        _ = _main.RefreshDataAsync().ContinueWith(_ =>
+        {
+            _main.RefreshDataAsync();
+            Thread.Sleep(500);
+            _c.Fake("vmid=200&node=pve2", "main2");
+            last = _main.RefreshDataAsync();
+        }, TaskContinuationOptions.ExecuteSynchronously);
+        Finish(_main.RefreshDataAsync());
+        Finish(last);
+        node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("읽기가 막 끝난 순간에 새로 고침", "그 뒤에 다시 읽어 방금 옮긴 노드가 보임", node, node == "pve2");
+        _main.AutoRefresh = auto;
+        Reload();
+    }
+
+    /// <summary>인증서가 바뀌어 멈췄으면 저절로는 다시 잇지 않는다 — 원래 인증서가 돌아와도 경고가 남는다.</summary>
+    private static void CertificateChanged()
+    {
+        var auto = _main.AutoRefresh;
+        _main.AutoRefresh = true;
+        var profile = _c.Session.Profile;
+        var trusted = profile.CertificateThumbprint;
+        profile.CertificateThumbprint = "00";
+        _ = _main.RefreshDataAsync();
+        var waiting = _main.RefreshDataAsync();
+        Thread.Sleep(1000); // 연결은 거부됐지만 화면은 아직 모른다
+        profile.CertificateThumbprint = trusted;
+        Finish(waiting);
+        Finish(_main.RefreshDataAsync()); // 작업이 끝나면 저절로 부르는 것
+        TablesChecks.RunTimers(_c, 2500);
+        _c.Shot("main-certificate");
+        _c.Check("인증서가 바뀜", "저절로 다시 잇지 않아 경고가 남는다", $"끊김 {_main.IsConnectionLost} · {_main.StatusMessage}",
+            _main.IsConnectionLost && _main.StatusMessage.EndsWith(L.T("MainViewModel_M06", "")));
+
+        _c.Fake("vmid=200&node=pve1", "main2");
+        Press(Key.F5);
+        _c.WaitFor(() => !_main.IsConnectionLost);
+        _c.Fake("vmid=200&node=pve2", "main2");
+        TablesChecks.RunTimers(_c, 2500);
+        var node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("인증서가 바뀐 뒤 F5", "다시 잇고, 자동 새로고침도 다시 돈다", $"끊김 {_main.IsConnectionLost} · {node}",
+            !_main.IsConnectionLost && node == "pve2");
+        _main.AutoRefresh = auto;
     }
 
     private static void Tabs()
@@ -344,10 +406,12 @@ public static class MainChecks
 
         ClickRow(100);
         _c.Fake("tasks_late=1"); // 강제 정지가 끝나도 서버의 목록에서는 한동안 종료가 도는 중이다
+        _c.Session.Api.TaskStopping += Busy;
         Click(Find<Button>("StopButton"));
         var asked = Dialogs.Current?.Message ?? "";
         Confirm();
         _c.WaitFor(() => _main.SelectedGuest is { Status: "stopped" }, 15000);
+        _c.Session.Api.TaskStopping -= Busy;
         _c.Pump(500);
         _c.Shot("main-force-stopped");
         var aborted = _main.Tasks.FirstOrDefault(t => t is { Type: "qmshutdown", Id: "100" })?.Status;
@@ -377,6 +441,9 @@ public static class MainChecks
             notice?.Message.Contains("timeout") == true && Visible("ShutdownSplit") && _main.PowerActivity.Count == 0);
         notice?.CloseCommand.Execute(null);
         _c.Fake("power_fail=");
+
+        // 멈추기를 보낸 사이 화면이 바쁘다 — 그동안 멈춘 종료의 결과가 온다
+        static void Busy(string upid, bool stopping) => Dispatcher.UIThread.Post(() => Thread.Sleep(1200), DispatcherPriority.Send);
     }
 
     /// <summary>결과를 읽지 못한 작업 — 그 뒤로는 서버의 목록이 아는 대로 보인다.</summary>
@@ -1110,10 +1177,9 @@ public static class MainChecks
         _c.Pump(300);
     }
 
-    /// <summary>바꾼 값을 화면에 옮긴다 — 이미 도는 새로 고침은 바꾸기 전 값을 읽었을 수 있어 두 번 한다.</summary>
+    /// <summary>바꾼 값을 화면에 옮긴다.</summary>
     private static void Reload()
     {
-        Finish(_main.RefreshDataAsync());
         Finish(_main.RefreshDataAsync());
         _c.Pump(200);
     }

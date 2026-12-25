@@ -142,7 +142,7 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
         {
             if (stopping) _silent.Add(upid);
             else _silent.Remove(upid);
-        });
+        }, DispatcherPriority.Send); // 화면이 바쁘면 기본 순위는 작업의 결과(await 뒤)보다 늦다
     }
 
     private async Task<PveTask> WatchAsync(PveTask task)

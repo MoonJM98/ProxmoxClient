@@ -328,20 +328,19 @@ public static class Node2Checks
         c.Check("시각이 흐른다", "2.5초 뒤에는 2~4초 뒤", $"{(Clocks(c).Server - server).TotalSeconds}", (Clocks(c).Server - server).TotalSeconds is >= 2 and <= 4);
         await BackAsync(c);
 
-        foreach (var (skew, text) in new[]
-                 {
-                     (20, L.T("Nd_ServerAhead", Format.Duration(TimeSpan.FromSeconds(20)))), (90, L.T("Nd_ServerAhead", Format.Duration(TimeSpan.FromSeconds(90)))),
-                     (-600, L.T("Nd_ServerBehind", Format.Duration(TimeSpan.FromSeconds(600))))
-                 })
+        foreach (var (skew, key) in new[] { (20, "Nd_ServerAhead"), (90, "Nd_ServerAhead"), (-600, "Nd_ServerBehind") })
         {
             c.Fake("time_skew=" + skew);
             await OpenNodeAsync(c, "pve1", "NodeTab_Time");
-            c.WaitFor(() => Shows(c, text));
+            c.WaitFor(() => Difference().Length > 0);
             c.Shot($"time-{skew}");
             var clocks = Clocks(c);
-            c.Check($"서버가 {skew}초 어긋나면", "30초 넘으면 주의", $"{text} / {Notice(c)}", Shows(c, text) && Notice(c).Length > 0 == Math.Abs(skew) > 30
+            c.Check($"서버가 {skew}초 어긋나면", "30초 넘으면 주의", $"{Difference()} / {Notice(c)}", Difference().Length > 0 && Notice(c).Length > 0 == Math.Abs(skew) > 30
                 && Math.Abs((clocks.Server - clocks.Device).TotalSeconds - skew) <= 2);
             await BackAsync(c);
+
+            // 서버가 초 단위로만 알려 주므로 1초는 다를 수 있다
+            string Difference() => Enumerable.Range(Math.Abs(skew) - 1, 3).Select(s => L.T(key, Format.Duration(TimeSpan.FromSeconds(s)))).FirstOrDefault(t => Shows(c, t)) ?? string.Empty;
         }
 
         c.Fake("time_skew=0");

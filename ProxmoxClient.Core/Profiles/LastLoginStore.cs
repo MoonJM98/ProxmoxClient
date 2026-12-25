@@ -19,10 +19,7 @@ public sealed class LastLoginStore
         _path = path ?? DefaultPath;
     }
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ProxmoxClient",
-        "last-login.json");
+    public static string DefaultPath => JsonSettingsStore<object>.InAppData("last-login.json");
 
     public async Task<LastLogin?> LoadAsync(CancellationToken ct = default)
     {

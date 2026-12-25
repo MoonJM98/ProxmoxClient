@@ -23,7 +23,7 @@ public static class WriteConfirmation
     private static readonly string[] NonChangingSuffixes = ["/vncproxy", "/termproxy", "/spiceproxy", "/rdpproxy"];
 
     /// <summary>작업 흐름을 시작한다. 반환값을 Dispose 하면 이전 흐름으로 돌아간다.</summary>
-    /// <param name="description">확인 창에 보일 작업 이름(예: "사용자 추가").</param>
+    /// <param name="description">확인 창에 보일 작업 이름(예: "그룹 추가").</param>
     /// <param name="confirmed">화면이 이미 확인을 받았으면 true.</param>
     /// <param name="changes">무엇이 바뀌는지 — 요청 방식(POST·PUT·DELETE)을 받아 보일 줄을 돌려준다.</param>
     public static IDisposable Begin(string? description, bool confirmed = false,

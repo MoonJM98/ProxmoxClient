@@ -168,11 +168,9 @@ public static class SecurityChecks
         c.Shot("user-add-email");
         var shown = HasRow(c, "kim@example.com@corp-ad");
         ClearRequests(c);
-        Click(c, "Common_Ok");
-        c.Pump(300);
-        var refused = SheetError(c);
-        if (refused.Length == 0) Confirm(c);
-        c.WaitFor(() => Dialogs.Sheet is null || refused.Length > 0);
+        Click(c, "Action_Add");
+        c.WaitFor(() => Dialogs.Sheet is null || SheetError(c).Length > 0);
+        var refused = Dialogs.Sheet is null ? string.Empty : SheetError(c);
         var sent = string.Join(" / ", Requests(c, clear: true).Select(Text));
         Dialogs.CloseSheet();
         c.Check("이메일 아이디인 사용자 추가", "만들어질 아이디를 보이고 그대로 보냄", $"{shown} · {refused} · {sent}",
