@@ -23,7 +23,8 @@ public static class AppLog
     public static string Directory
     {
         get => _directory ??= Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProxmoxClient", "logs");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+            "ProxmoxClient", "logs");
         set => _directory = value;
     }
 

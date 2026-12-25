@@ -94,7 +94,8 @@ public static class SessionKeepAlive
     }
 
     private static string _statePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProxmoxClient", "open-terminals.txt");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "ProxmoxClient", "open-terminals.txt");
 
     private static List<OpenTerminalEntry>? _pending;
 

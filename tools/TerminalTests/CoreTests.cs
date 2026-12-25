@@ -93,6 +93,27 @@ public static class CoreTests
         }
     }
 
+    /// <summary>리눅스에는 ~/.config 가 아직 없을 수 있다 — 켠 폴더가 아니라 그 자리에 만들어 저장한다.</summary>
+    public static void FirstSaveWithoutConfigFolder(Checker c)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        var home = TempDir();
+        var before = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(home, "config"));
+        try
+        {
+            new ProfileStore().SaveAsync(new ConnectionProfile { Name = "first", Host = "pve1" }).GetAwaiter().GetResult();
+            c.Is(Directory.Exists(Path.Combine(home, "config", "ProxmoxClient", "profiles")), "설정 폴더를 만들어 저장",
+                ProfileStore.DefaultDirectory);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", before);
+            Directory.Delete(home, true);
+        }
+    }
+
     /// <summary>예전 휴대폰 앱은 쓰지도 않는 1초를 저장해 두었다 — 휴대폰에서는 5초로 읽는다.</summary>
     public static void PhoneRefreshInterval(Checker c)
     {
