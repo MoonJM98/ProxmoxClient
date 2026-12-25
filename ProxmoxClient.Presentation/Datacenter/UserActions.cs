@@ -77,7 +77,7 @@ internal static class UserActions
         [
             new FormField
             {
-                Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true,
+                Key = "name", LabelKey = "DcUsers_UserName", Required = true, Trim = true, SubmitKey = "Action_Add",
                 // 이메일 아이디에도 영역이 붙는다 — 영역까지 적은 것이면 두 번 붙은 것이 보인다
                 LiveHint = values => values["name"].Contains('@') ? UiText.T("Sec_FullUserId", $"{values["name"]}@{values["realm"]}") : null
             },
@@ -97,7 +97,7 @@ internal static class UserActions
             new FormField { Key = "firstname", LabelKey = "Table_FirstName" },
             new FormField { Key = "lastname", LabelKey = "Table_LastName" },
             new FormField { Key = "email", LabelKey = "Table_Email", Trim = true }
-        ], values =>
+        ], async values =>
         {
             var form = NonEmpty(values);
             foreach (var key in new[] { "name", "realm", "password", "confirm", "expire" }) form.Remove(key);
@@ -106,7 +106,8 @@ internal static class UserActions
             // 암호는 PVE 영역만 — PAM·LDAP 등은 그 인증 시스템의 암호를 쓴다
             if (values["realm"] == "pve" && values["password"].Length > 0) form["password"] = values["password"];
             if (ExpireDate.Changed(values["expire"], "") is { } expire) form["expire"] = expire;
-            return api.Users.CreateAsync(form);
+            using var flow = AppUi.BeginWrite(UiText.T("DcUsers_AddTitle"), confirmed: true); // 창의 [추가]가 확인이다
+            return await api.Users.CreateAsync(form);
         }, "DcUsers_Added", validate: values => ValidateNew(values));
     }
 

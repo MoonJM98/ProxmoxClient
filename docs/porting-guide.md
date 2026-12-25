@@ -42,7 +42,8 @@ WPF 와 **같은 클래스 이름·같은 생성자**로 이미 옮겨 두었으
 
 1. **서버 상태를 바꾸는 작업은 확인 없이 실행하지 않는다.** 통신 계층(`WriteConfirmation`)이 확인 없는 쓰기를 막으므로
    보통은 따로 할 일이 없다. 절대로 `WriteGuard` 를 바꾸거나 우회하지 말 것.
-   `WriteConfirmation.Begin(이름, confirmed: true)` 는 바로 앞에서 `Ask.ConfirmAsync` 가 true 를 돌려준 경우에만 쓴다.
+   `WriteConfirmation.Begin(이름, confirmed: true)` 는 바로 앞에서 `Ask.ConfirmAsync` 가 true 를 돌려준 경우나,
+   창의 단추가 곧 확인인 경우([cross-platform.md](cross-platform.md)의 안전 규칙에 적은 창)에만 쓴다.
 2. 데스크톱·모바일 모두에서 동작해야 한다(같은 코드). 화면 폭이 412px 여도 잘리지 않게(가로 고정 폭 피하기, WrapPanel 사용).
 3. `ProxmoxClient.Core`, `Views/Shared`, `Services`, `App.axaml`, 다른 영역 폴더는 고치지 않는다.
    부족한 공용 기능은 자기 영역 안에 작은 도우미로 만들고 보고에 적는다.

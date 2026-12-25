@@ -26,6 +26,9 @@ public static class FormChecks
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "alice@pve"));
         Refused(c);
         Edited(c);
+        SecretHidden(c);
+        await HomeAsync(c, home);
+        await AskedAsync(c);
         await HomeAsync(c, home);
         await OutdatedAsync(c);
         await HomeAsync(c, home);
@@ -50,7 +53,7 @@ public static class FormChecks
         await ExpiredAsync(c); // 되돌릴 수 없어 맨 끝에
     }
 
-    /// <summary>새로 만들기 — 취소·거절·고쳐서 다시.</summary>
+    /// <summary>사용자 추가 — 창의 [추가]가 확인이라 다시 묻지 않는다. 거절되면 고쳐서 다시.</summary>
     private static void Refused(CheckContext c)
     {
         Click(c, "Action_Add");
@@ -60,45 +63,27 @@ public static class FormChecks
         Type(c, Field(c, "DcUsers_ConfirmPassword"), Secret);
         Type(c, Field(c, "Table_Email"), "carol@bad");
         ClearRequests(c);
-        Click(c, "Common_Ok");
-        c.WaitFor(() => Dialogs.Current is not null);
-        c.Pump(200);
-        c.Shot("form-confirm");
-        var asked = Dialogs.Current!;
-        c.Check("변경 확인", "적은 값을 보이고 비밀번호와 요청 주소는 감춤", asked.Message.Replace("\n", " / "),
-            asked.Message.Contains($"{L.T("DcUsers_UserName")}: carol") && asked.Message.Contains("carol@bad")
-            && !asked.Message.Contains(Secret) && !asked.Message.Contains("/access/users") && !DialogTexts(c).Contains("POST /access/users"));
-        c.Window.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "DetailsButton").IsChecked = true;
-        c.Pump(200);
-        c.Shot("form-confirm-details");
-        c.Check("변경 확인 [자세히]", "요청 주소가 보임", asked.Details ?? "-", DialogTexts(c).Contains("POST /access/users"));
-
-        asked.CancelCommand.Execute(null);
-        c.Pump(300);
-        c.Check("변경 확인에서 취소", "보내지 않고 적은 값이 남음", $"요청 {Requests(c).Count}개, 이름 {FieldOrNull(c, "DcUsers_UserName")?.Text}",
-            Requests(c).Count == 0 && FieldOrNull(c, "DcUsers_UserName")?.Text == "carol" && Field(c, "DcUsers_InitialPassword").Text == Secret);
-
-        Click(c, "Common_Ok");
-        Confirm(c);
-        c.WaitFor(() => SheetErrors(c).Count > 1);
+        Click(c, "Action_Add");
+        c.WaitFor(() => SheetErrors(c).Count > 1 || Dialogs.Current is not null);
         c.Shot("form-refused");
+        c.Check("사용자 추가", "[추가]를 누르면 다시 묻지 않고 보냄", $"물음 {Dialogs.Current?.Message ?? "없음"} · 요청 {Requests(c).Count}개",
+            Dialogs.Current is null && Requests(c).Count == 1);
         c.Check("서버가 거절", "창이 남고 그 칸 아래에 까닭", string.Join(" / ", SheetErrors(c)),
             SheetErrors(c).Any(p => p.Contains("valid email address")) && SheetErrors(c).Contains(L.T("FormDialog_FixFields"))
-            && Field(c, "DcUsers_UserName").Text == "carol");
+            && Field(c, "DcUsers_UserName").Text == "carol" && Field(c, "DcUsers_InitialPassword").Text == Secret);
 
-        c.Fake("form_delay_ms=900");
         Type(c, Field(c, "Table_Email"), "carol@example.com");
         c.Check("고쳐 적으면", "그 칸의 붉은 글이 사라짐", string.Join(" / ", SheetErrors(c)), !SheetErrors(c).Any(p => p.Contains("valid email")));
         ClearRequests(c);
-        Click(c, "Common_Ok");
-        Confirm(c);
+        c.Fake("form_hold=1");
+        Click(c, "Action_Add");
         c.WaitFor(() => Visible<ProgressBar>(c).Any());
         c.Shot("form-sending");
         Dialogs.HandleBack(); // 보내는 중에는 닫히지 않는다
         c.Pump(100);
-        var kept = Dialogs.Sheet is not null && !Visible<Button>(c).First(b => b.Content as string == L.T("Common_Ok")).IsEffectivelyEnabled;
+        var kept = Dialogs.Sheet is not null && !SubmitButton().IsEffectivelyEnabled;
+        c.Fake("form_hold=0");
         c.WaitFor(() => Dialogs.Sheet is null);
-        c.Fake("form_delay_ms=0");
         c.Check("다시 보내기", "보내는 동안 잠겨 있다가 받아들이면 닫힘", $"보내는 중 잠김 {kept} · {Text(Requests(c).Single())}",
             kept && Requests(c).Single() is { } sent && sent["userid"] == "carol@pve" && sent["email"] == "carol@example.com");
         c.Pump(500);
@@ -121,6 +106,57 @@ public static class FormChecks
         Dialogs.Current.CancelCommand.Execute(null);
         c.Pump(200);
         Dialogs.HandleBack();
+        c.Pump(300);
+    }
+
+    /// <summary>비밀번호 — 적었다는 것만 보이고 값은 감춘다.</summary>
+    private static void SecretHidden(CheckContext c)
+    {
+        SelectRow(c, "alice@pve");
+        Click(c, "DcUsers_Password");
+        c.WaitFor(() => FieldOrNull(c, "DcUsers_NewPassword") is not null);
+        Type(c, Field(c, "DcUsers_NewPassword"), Secret);
+        Type(c, Field(c, "DcUsers_ConfirmPassword"), Secret);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => Dialogs.Current is not null);
+        c.Pump(200);
+        var message = Dialogs.Current!.Message;
+        c.Check("변경 확인의 비밀번호", "적었다는 것만 보임", message.Replace("\n", " / "),
+            message.EndsWith($"{L.T("DcUsers_NewPassword")}: {L.T("FormChange_Entered")}") && !DialogTexts(c).Any(t => t?.Contains(Secret) == true));
+        Dialogs.Current!.CancelCommand.Execute(null);
+        c.Pump(200);
+        var kept = FieldOrNull(c, "DcUsers_NewPassword")?.Text;
+        c.Check("비밀번호 변경에서 취소", "적은 비밀번호가 남음", $"{kept?.Length ?? 0}자", kept == Secret);
+        Dialogs.CloseSheet();
+        c.Pump(300);
+    }
+
+    /// <summary>방화벽 규칙은 새로 더할 때도 무엇을 보내는지 보이고 묻는다.</summary>
+    private static async Task AskedAsync(CheckContext c)
+    {
+        const string address = "POST /nodes/pve1/qemu/100/firewall/rules";
+        await OpenAsync(c, 100, "firewall");
+        Click(c, "Action_Add");
+        c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
+        Type(c, Field(c, "Table_Comment"), "웹 서버");
+        ClearRequests(c);
+        Click(c, "Common_Ok");
+        c.WaitFor(() => Dialogs.Current is not null);
+        c.Pump(200);
+        c.Shot("form-confirm");
+        var asked = Dialogs.Current!;
+        c.Check("방화벽 규칙 추가", "보내기 전에 적은 값을 보이며 묻고, 요청 주소는 감춤", asked.Message.Replace("\n", " / "),
+            asked.Message.Contains($"{L.T("Table_Comment")}: 웹 서버") && !DialogTexts(c).Any(t => t?.Contains("/firewall/rules") == true) && Requests(c).Count == 0);
+        c.Window.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "DetailsButton").IsChecked = true;
+        c.Pump(200);
+        c.Shot("form-confirm-details");
+        c.Check("변경 확인 [자세히]", "요청 주소가 보임", asked.Details ?? "-", DialogTexts(c).Contains(address));
+
+        asked.CancelCommand.Execute(null);
+        c.Pump(300);
+        c.Check("변경 확인에서 취소", "보내지 않고 적은 값이 남음", $"요청 {Requests(c).Count}개, 설명 {FieldOrNull(c, "Table_Comment")?.Text}",
+            Requests(c).Count == 0 && FieldOrNull(c, "Table_Comment")?.Text == "웹 서버");
+        Dialogs.CloseSheet();
         c.Pump(300);
     }
 
@@ -276,7 +312,7 @@ public static class FormChecks
         c.Fake("vmid=102&node=pve2", "main2");
     }
 
-    /// <summary>[확인]을 누르는 순간 세션이 끝나 있다 — 알린 뒤 창을 모두 닫고 로그인 화면으로.</summary>
+    /// <summary>[추가]를 누르는 순간 세션이 끝나 있다 — 알린 뒤 창을 모두 닫고 로그인 화면으로.</summary>
     private static async Task ExpiredAsync(CheckContext c)
     {
         await OpenDatacenterAsync(c, "DcTab_Users");
@@ -288,8 +324,7 @@ public static class FormChecks
         Type(c, Field(c, "DcUsers_ConfirmPassword"), Secret);
         var waiting = Dialogs.ShowSheetAsync(new TextBlock { Text = "기다리던 창" });
         c.Fake("", "expire");
-        Click(c, "Common_Ok");
-        Confirm(c);
+        Click(c, "Action_Add");
         c.WaitFor(() => Dialogs.Current is not null);
         c.Shot("form-expired");
         var asked = Dialogs.Current?.Title;
@@ -404,11 +439,11 @@ public static class FormChecks
         await OpenDatacenterAsync(c, "DcTab_Users");
         Click(c, "Action_Add");
         c.WaitFor(() => Dialogs.Sheet is not null);
-        Write("입력 창", Dialogs.Sheet!, () => Click(c, "Common_Ok"));
+        Write("입력 창", Dialogs.Sheet!, () => Click(c, "Action_Add"));
         var refused = SheetErrors(c).Count;
         Dialogs.HandleBack();
         await HomeAsync(c, home);
-        c.Check("눕힌 휴대폰에서 적기", "키보드가 떠도 적는 칸이 다 보이고, 입력 창의 [확인]도 누를 수 있음", $"잘린 칸 [{string.Join(", ", cut)}] · 붉은 글 {refused}개", cut.Count == 0 && refused > 0);
+        c.Check("눕힌 휴대폰에서 적기", "키보드가 떠도 적는 칸이 다 보이고, 입력 창의 [추가]도 누를 수 있음", $"잘린 칸 [{string.Join(", ", cut)}] · 붉은 글 {refused}개", cut.Count == 0 && refused > 0);
 
         void Write(string name, Visual root, Action? then = null)
         {
