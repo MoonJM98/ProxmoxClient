@@ -331,7 +331,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
     private async Task RefreshCoreAsync()
     {
-        if (_disposed || IsRemoved) return;
+        if (_disposed || IsRemoved || _haltedByCertificate) return;
 
         try
         {
@@ -354,7 +354,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         }
         catch (CertificateTrustException ex)
         {
-            // 연결 중 서버 인증서가 바뀜 — 중간자 가능성이 있으므로 조용히 재시도하지 않고 자동 새로고침을 멈춘다
+            // 연결 중 서버 인증서가 바뀜 — 중간자 가능성이 있으므로 조용히 재시도하지 않는다. 사용자가 새로고침을 누르면 다시 잇는다
             MarkLost(L.T("MainViewModel_M06", ex.Message));
             _haltedByCertificate = true;
             _timer.Stop();
@@ -475,6 +475,12 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
     [RelayCommand]
     private Task RefreshAsync()
     {
+        if (_haltedByCertificate)
+        {
+            _haltedByCertificate = false;
+            _timer.Start();
+        }
+
         return RefreshDataAsync();
     }
 

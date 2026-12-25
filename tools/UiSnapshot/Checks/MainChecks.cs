@@ -53,6 +53,7 @@ public static class MainChecks
 
             Overview();
             RefreshAgain();
+            CertificateChanged();
             Tabs();
             Search();
             Detail(store);
@@ -124,6 +125,36 @@ public static class MainChecks
         _c.Check("읽기가 막 끝난 순간에 새로 고침", "그 뒤에 다시 읽어 방금 옮긴 노드가 보임", node, node == "pve2");
         _main.AutoRefresh = auto;
         Reload();
+    }
+
+    /// <summary>인증서가 바뀌어 멈췄으면 저절로는 다시 잇지 않는다 — 원래 인증서가 돌아와도 경고가 남는다.</summary>
+    private static void CertificateChanged()
+    {
+        var auto = _main.AutoRefresh;
+        _main.AutoRefresh = true;
+        var profile = _c.Session.Profile;
+        var trusted = profile.CertificateThumbprint;
+        profile.CertificateThumbprint = "00";
+        _ = _main.RefreshDataAsync();
+        var waiting = _main.RefreshDataAsync();
+        Thread.Sleep(1000); // 연결은 거부됐지만 화면은 아직 모른다
+        profile.CertificateThumbprint = trusted;
+        Finish(waiting);
+        Finish(_main.RefreshDataAsync()); // 작업이 끝나면 저절로 부르는 것
+        TablesChecks.RunTimers(_c, 2500);
+        _c.Shot("main-certificate");
+        _c.Check("인증서가 바뀜", "저절로 다시 잇지 않아 경고가 남는다", $"끊김 {_main.IsConnectionLost} · {_main.StatusMessage}",
+            _main.IsConnectionLost && _main.StatusMessage.EndsWith(L.T("MainViewModel_M06", "")));
+
+        _c.Fake("vmid=200&node=pve1", "main2");
+        Press(Key.F5);
+        _c.WaitFor(() => !_main.IsConnectionLost);
+        _c.Fake("vmid=200&node=pve2", "main2");
+        TablesChecks.RunTimers(_c, 2500);
+        var node = _main.Guests.First(g => g.VmId == 200).Node;
+        _c.Check("인증서가 바뀐 뒤 F5", "다시 잇고, 자동 새로고침도 다시 돈다", $"끊김 {_main.IsConnectionLost} · {node}",
+            !_main.IsConnectionLost && node == "pve2");
+        _main.AutoRefresh = auto;
     }
 
     private static void Tabs()
