@@ -6,7 +6,7 @@
 
     <!-- 앱 버전 — 첫 화면에 보이는 버전은 공용 화면 프로젝트(ProxmoxClient.UI)의 것이라 모든 프로젝트가 같은 값을 쓴다 -->
     <PropertyGroup>
-        <Version>1.0.4</Version>
+        <Version>1.0.5</Version>
     </PropertyGroup>
 
     <!--
