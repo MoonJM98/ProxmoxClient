@@ -736,9 +736,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         else
         {
             _arranging = true;
-            _view!.Refresh();
-            _grid.SelectedItem = selected is not null && Matches(selected) ? selected : null; // 두면 첫 행이 골라진다
-            _arranging = false;
+            try
+            {
+                _view!.Refresh();
+                _grid.SelectedItem = selected is not null && Matches(selected) ? selected : null; // 두면 첫 행이 골라진다
+            }
+            finally
+            {
+                _arranging = false;
+            }
+
             UpdateActionState();
         }
 
