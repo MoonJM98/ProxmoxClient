@@ -85,6 +85,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private bool _running; // 작업 실행 중
     private bool _reading;
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
+    private bool _arranging; // 다시 그리는 동안 고른 행이 잠깐 풀린다 — 그때 단추를 끄면 누르던 것이 끊긴다
     private long? _readAt; // 없으면 다시 보일 때 새로 읽는다
     private string? _error;
     private TableBanner? _shownBanner;
@@ -734,8 +735,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         }
         else
         {
+            _arranging = true;
             _view!.Refresh();
             _grid.SelectedItem = selected is not null && Matches(selected) ? selected : null; // 두면 첫 행이 골라진다
+            _arranging = false;
+            UpdateActionState();
         }
 
         ShowStatus();

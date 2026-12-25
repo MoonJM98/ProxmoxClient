@@ -70,7 +70,10 @@ public sealed partial class TableTab
             FitColumns(ratio);
         });
         grid.SizeChanged += (_, _) => FitFillColumns();
-        grid.SelectionChanged += (_, _) => UpdateActionState();
+        grid.SelectionChanged += (_, _) =>
+        {
+            if (!_arranging) UpdateActionState();
+        };
         grid.DoubleTapped += (_, e) =>
         {
             if (RowAt(e.Source) is { } row) Activate(row);

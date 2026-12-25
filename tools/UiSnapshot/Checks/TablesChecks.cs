@@ -946,7 +946,14 @@ public static class TablesChecks
         if (c.Desktop) Click(c, RowOf(c, IsReboot)!);
         else Hold(c, RowOf(c, IsReboot)!); // 누르면 로그가 열린다
         c.Shot("guest-tasks-stop");
-        Click(c, WindowButton(c, "Tables_StopTask")!);
+        var stop = WindowButton(c, "Tables_StopTask")!;
+        var at = stop.TranslatePoint(new Point(stop.Bounds.Width / 2, stop.Bounds.Height / 2), c.Window)!.Value;
+        c.Window.MouseMove(at);
+        c.Window.MouseDown(at, MouseButton.Left);
+        c.Pump(1100); // 걸린 시간이 달라져 표가 새로 그려진다
+        await c.Wait(tab.RefreshAsync()); // 누르고 있는 사이에 저절로 새로 읽어도 눌린다
+        c.Window.MouseUp(at, MouseButton.Left);
+        c.Pump(150);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         var question = AppServices.Dialogs.Current?.Message;
         AppServices.Dialogs.Current?.ConfirmCommand.Execute(null);
