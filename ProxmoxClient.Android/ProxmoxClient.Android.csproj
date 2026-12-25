@@ -69,4 +69,11 @@
         <ProjectReference Include="..\ProxmoxClient.UI\ProxmoxClient.UI.csproj" />
     </ItemGroup>
 
+    <!-- 오픈소스 고지 — PC 배포 파일처럼 함께 넣는다(APK 의 assets/licenses) -->
+    <ItemGroup>
+        <AndroidAsset Include="..\LICENSE;..\THIRD-PARTY-NOTICES.md" LogicalName="licenses/%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\third-party\**" LogicalName="licenses/third-party/%(RecursiveDir)%(Filename)%(Extension)" />
+        <AndroidAsset Include="..\ProxmoxClient.UI\Assets\**\*.txt" LogicalName="licenses/third-party/fonts/%(Filename)%(Extension)" />
+    </ItemGroup>
+
 </Project>
