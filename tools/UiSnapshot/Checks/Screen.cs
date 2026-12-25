@@ -88,7 +88,11 @@ public static class Screen
     /// <summary>처음 화면이 나올 때까지 뒤로 — 휴대폰은 탭도 화면 하나다.</summary>
     public static async Task HomeAsync(CheckContext c, object? home)
     {
-        while (c.Nav.CurrentPage != home) await BackAsync(c);
+        for (var i = 0; c.Nav.CurrentPage != home; i++)
+        {
+            if (i == 20) throw new InvalidOperationException("처음 화면으로 돌아가지 못함");
+            await BackAsync(c);
+        }
     }
 
     public static void FakeNode(CheckContext c, string query)

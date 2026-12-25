@@ -45,7 +45,12 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
                 c.Shot($"real-{name}-stuck");
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
-                for (var i = 0; i < 5 && AppServices.Dialogs.HandleBack(); i++) c.Pump(300);
+                for (var i = 0; i < 5 && AppServices.Dialogs.HandleBack(); i++)
+                {
+                    c.Pump(300);
+                    AppServices.Dialogs.Current?.ConfirmCommand.Execute(null); // 적던 것을 버릴지 물으면 버린다
+                    c.Pump(300);
+                }
             }
 
             await HomeAsync(c, home);
@@ -183,14 +188,19 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
 
         // 방금 만든 것 위에 덮어쓴다 — 이름을 적어야 하고, 9.3 은 고유 ID 가 다르다고 한 번 더 묻는다
         exec($"qm set {vmid} --name e2e-old --memory 128");
-        await c.Wait(c.Cluster.RefreshAsync(false));
+        for (var i = 0; i < 30 && c.Cluster.Guests.All(g => g.Name != "e2e-old"); i++) // 목록의 이름은 서버에서 조금 늦게 바뀐다
+        {
+            c.Pump(1000);
+            await c.Wait(c.Cluster.RefreshAsync(false));
+        }
+
         OpenRestore(note);
         Type(c, Field(c, "BackupList_TargetId"), vmid);
         Click(c, "Common_Ok");
         c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
         var allow = Visible<CheckBox>(c).FirstOrDefault(b => b.Content as string == L.T("Bk_AllowOtherGuest"));
         if (allow is not null) ClickAt(c, allow);
-        Type(c, Field(c, "Action_TypeToConfirm"), Guest(c, int.Parse(vmid)).Name); // 목록의 이름은 서버에서 조금 늦게 바뀐다
+        Type(c, Field(c, "Action_TypeToConfirm"), "e2e-old");
         c.Shot("real-restore-overwrite");
         Submit(c);
         ended = Ended();
