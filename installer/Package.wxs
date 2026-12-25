@@ -25,7 +25,7 @@
         -->
         <Icon Id="AppIcon.ico" SourceFile="$(PublishDir)\app.ico"/>
         <Property Id="ARPPRODUCTICON" Value="AppIcon.ico"/>
-        <Property Id="ARPURLINFOABOUT" Value="https://github.com/microsoft/terminal"/>
+        <Property Id="ARPURLINFOABOUT" Value="https://github.com/MoonJM98/ProxmoxClient"/>
         <Property Id="ARPNOREPAIR" Value="1"/>
 
         <!-- 자체 포함(self-contained) 배포라 별도의 .NET 런타임 설치가 필요 없다 -->
