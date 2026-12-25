@@ -3,7 +3,8 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net10.0-android</TargetFramework>
-        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <!-- Android 8.0 — 7.x 는 시스템 TLS 가 핸드셰이크 도중 멈춰 서버에 이어지지 않는다 -->
+        <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>ProxmoxClient.Droid</RootNamespace>

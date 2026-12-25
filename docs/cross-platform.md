@@ -186,7 +186,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 
 | OS | 만드는 법 | 비고 |
 |---|---|---|
-| Android | `dotnet publish ProxmoxClient.Android -c Release` | arm64, 전체 AOT(x64 는 `-p:ApkAbi=x64`). 배포용은 서명 키가 있어야 한다 |
+| Android | `dotnet publish ProxmoxClient.Android -c Release` | Android 8.0 이상. arm64, 전체 AOT(x64 는 `-p:ApkAbi=x64`). 배포용은 서명 키가 있어야 한다 |
 | macOS | `tools/packaging/make-macos-app.sh arm64` (또는 `x64`) — macOS 에서(다른 OS 에서 만들면 묶음 서명이 빠진다) | `Proxmox Client.app` zip, 임시(ad-hoc) 서명. 개발자 ID 서명·공증은 하지 않으므로 받은 사람은 처음 한 번 시스템 설정 → 개인정보 보호 및 보안 → [그래도 열기] |
 | Windows · Linux | `dotnet publish ProxmoxClient.Desktop -c Release -r win-x64 --self-contained true` / `linux-x64` (`arm64` 도) | 폴더째 압축. Linux 는 X11 과 `libicu`·`fontconfig` 가 있어야 한다 |
 | Windows(WPF 앱) | `dotnet build installer/ProxmoxClient.Installer.wixproj -c Release -p:Platform=x64` (`x86`·`arm64`) — Windows 에서만 | MSI. x86 에는 RDP 콘솔이 없다 |

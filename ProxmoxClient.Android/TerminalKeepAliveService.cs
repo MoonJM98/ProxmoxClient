@@ -66,7 +66,7 @@ internal sealed class TerminalKeepAliveService : Service
         {
             // 시작을 기다리는 사이 터미널이 모두 끊겼다 — 바로 내려간다
             IsRunning = false;
-            StopForegroundCompat();
+            StopForeground(StopForegroundFlags.Remove);
             StopSelf(startId);
             return StartCommandResult.NotSticky;
         }
@@ -80,16 +80,6 @@ internal sealed class TerminalKeepAliveService : Service
         IsRunning = false;
         StartPending = false;
         base.OnDestroy();
-    }
-
-    private void StopForegroundCompat()
-    {
-        if (OperatingSystem.IsAndroidVersionAtLeast(24))
-            StopForeground(StopForegroundFlags.Remove);
-        else
-#pragma warning disable CA1422
-            StopForeground(true);
-#pragma warning restore CA1422
     }
 
     /// <summary>알림 문구 바꾸기(서비스가 떠 있을 때).</summary>
@@ -134,8 +124,6 @@ internal sealed class TerminalKeepAliveService : Service
 
     private static void EnsureChannel(Context context)
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(26)) return;
-
         var channel = new NotificationChannel(ChannelId, L.T("KeepAlive_Channel"), NotificationImportance.Low)
         {
             Description = L.T("KeepAlive_ChannelDesc")
