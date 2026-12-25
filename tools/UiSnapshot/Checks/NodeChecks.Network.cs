@@ -217,7 +217,7 @@ public static partial class NodeChecks
 
     internal static bool HasButton(CheckContext c, string key) => Visible<Button>(c).Any(b => LabelOf(b) == L.T(key));
 
-    private static void EditInterface(CheckContext c, string name)
+    internal static void EditInterface(CheckContext c, string name)
     {
         ClickAt(c, TextBlocks(c).First(t => t.Text == name));
         c.Pump(300);

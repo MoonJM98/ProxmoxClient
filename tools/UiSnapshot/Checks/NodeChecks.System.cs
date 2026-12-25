@@ -68,7 +68,7 @@ public static partial class NodeChecks
         IEnumerable<int> Shown() => Enumerable.Range(1, 6).Where(n => FieldOrNull(c, L.T("Nh_AcmeDomain", n)) is not null);
     }
 
-    private static void OpenAcme(CheckContext c)
+    internal static void OpenAcme(CheckContext c)
     {
         TableAction(c, "NodeCert_AcmeSettings");
         c.WaitFor(() => FieldOrNull(c, L.T("Nh_AcmeDomain", 1)) is not null);

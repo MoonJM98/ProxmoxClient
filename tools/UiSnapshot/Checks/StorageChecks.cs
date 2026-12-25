@@ -1482,7 +1482,7 @@ public static class StorageChecks
 
     private static bool HasTextPart(CheckContext c, string part) => TextBlocks(c).Any(t => t.Text?.Contains(part) == true);
 
-    private static void DeleteRow(CheckContext c, string text) => RowAction(c, text, "Action_Delete");
+    internal static void DeleteRow(CheckContext c, string text) => RowAction(c, text, "Action_Delete");
 
     /// <summary>줄을 골라 작업을 누른다 — 휴대폰은 카드의 상세 시트에, PC 에서 자리가 모자라면 [더보기]에 있다.</summary>
     private static void RowAction(CheckContext c, string text, string labelKey)

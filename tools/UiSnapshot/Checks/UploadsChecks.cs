@@ -466,7 +466,7 @@ public static class UploadsChecks
         return reader.ReadToEnd();
     }
 
-    private static Bitmap Picture()
+    internal static Bitmap Picture()
     {
         var picture = new RenderTargetBitmap(new PixelSize(240, 120));
         using var context = picture.CreateDrawingContext();

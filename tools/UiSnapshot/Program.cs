@@ -479,11 +479,7 @@ if (target.StartsWith("check:", StringComparison.Ordinal))
     }
     else
     {
-        await (Task)checkType.GetMethod("RunAsync")!.Invoke(null, [new UiSnapshot.Checks.CheckContext
-        {
-            Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
-            Cluster = cluster, Desktop = desktop, Port = port, Save = Shot, Check = Check0, Pump = Pump, Wait = Wait
-        }])!;
+        await (Task)checkType.GetMethod("RunAsync")!.Invoke(null, [CheckContextOf(Check0)])!;
         if (checks == 0)
         {
             var picked = Environment.GetEnvironmentVariable("ONLY") ?? Environment.GetEnvironmentVariable("CHECK_ONLY");
@@ -1533,6 +1529,10 @@ async Task RealPveCheck()
         });
     }
 
+    // 저장·복원·올리기 — 서버의 파일로 확인한다
+    await new UiSnapshot.Checks.RealServer(CheckContextOf((name, expect, got, pass) => Result(name, pass, $"{got} (기대: {expect})")),
+        nodeName, hasCt, Exec).RunAsync();
+
     // 10) TOTP 로그인(tfa@pve) · 11) API 토큰 로그인 — 서버 목록으로 돌아가 새 프로필로 연결
     async Task<ServerSession?> ConnectProfile(ConnectionProfile profile, string secretKind, string secret, Func<ProxmoxClient.UI.Views.Login.TfaDialog, Task>? tfa)
     {
@@ -1613,6 +1613,12 @@ async Task RealPveCheck()
 }
 
 // ------------------------------------------------------------------ helpers
+
+UiSnapshot.Checks.CheckContext CheckContextOf(Action<string, string, string, bool> check) => new()
+{
+    Window = window, Nav = nav, Session = cluster.Session, Main = nav.CurrentPage?.DataContext as MainViewModel,
+    Cluster = cluster, Desktop = desktop, Port = port, Save = Shot, Check = check, Pump = Pump, Wait = Wait
+};
 
 void Check0(string name, string expect, string got, bool pass)
 {
