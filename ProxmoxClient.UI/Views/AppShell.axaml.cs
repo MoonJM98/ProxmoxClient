@@ -5,7 +5,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Shared;
@@ -20,6 +22,7 @@ public partial class AppShell : UserControl
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
     private Page? _untitled; // 제목 줄을 잠깐 감춘 화면
+    private List<Visual> _hidden = []; // 잠깐 감춘 줄
 
     static AppShell()
     {
@@ -158,17 +161,22 @@ public partial class AppShell : UserControl
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
         Overlay.OnKeyboardChanged(inset > 0);
-        HideBars(inset > 0 && Bounds.Height - inset < 240);
+        HideBars(inset > 0 && Bounds.Height - inset < (PlatformInfo.IsDesktop ? 380 : 240)); // 태블릿은 위아래 줄이 더 높다
         if (inset > 0) RevealFocused();
     }
 
-    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml)을 감춘다.</summary>
+    /// <summary>눕힌 휴대폰·작은 태블릿에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml), 태블릿의 도구 모음과 상태 줄(.chrome)을 감춘다.</summary>
     private void HideBars(bool hide)
     {
         Classes.Set("typing", hide);
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
         _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
+
+        // 스타일 선택자로 하면 모든 컨트롤이 셸의 클래스를 지켜보아 지나간 화면이 버려지지 않는다
+        foreach (var bar in _hidden) bar.IsVisible = true;
+        _hidden = hide ? this.GetVisualDescendants().Where(x => x.Classes.Contains("chrome")).ToList() : [];
+        foreach (var bar in _hidden) bar.IsVisible = false;
     }
 
     public double KeyboardInset { get; private set; }

@@ -66,6 +66,8 @@ public partial class GuestListPane : UserControl
         }
     }
 
+    public bool IsSearching => SearchBox.IsFocused;
+
     public void FocusSearch()
     {
         SearchBox.Focus();

@@ -10,15 +10,16 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" MinHeight="10" />
-            <RowDefinition Height="*" MinHeight="200" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid Grid.Row="0" x:Name="Overview" RowDefinitions="Auto,*" IsVisible="{Binding NoSelectedGuest}">
-            <vm:ClusterSummary />
-            <vm:EmptyNote x:Name="PickNote" Grid.Row="1" Icon="{StaticResource IconMonitor}" Text="{l:Tr Main2_PickGuest}" />
-        </Grid>
-        <vm:GuestDetailPane Grid.Row="0" IsVisible="{Binding HasSelectedGuest}" />
-        <GridSplitter Grid.Row="1" Classes="PaneSplitterH" IsVisible="{Binding IsDetailOpen}"
-                      DragCompleted="OnSplitterDragCompleted" />
+        <Panel Grid.Row="0" x:Name="Top">
+            <Grid x:Name="Overview" RowDefinitions="Auto,*" IsVisible="{Binding NoSelectedGuest}">
+                <vm:ClusterSummary />
+                <vm:EmptyNote x:Name="PickNote" Grid.Row="1" Icon="{StaticResource IconMonitor}" Text="{l:Tr Main2_PickGuest}" />
+            </Grid>
+            <vm:GuestDetailPane IsVisible="{Binding HasSelectedGuest}" />
+        </Panel>
+        <GridSplitter Grid.Row="1" x:Name="Splitter" Classes="PaneSplitterH" DragCompleted="OnSplitterDragCompleted" />
         <vm:GuestListPane Grid.Row="2" x:Name="List" />
     </Grid>
 </UserControl>

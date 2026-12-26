@@ -8,6 +8,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -28,7 +29,11 @@ public static class RoomChecks
             await TypingAsync(c, home);
             await BigTextAsync(c, home);
         }
-        else if (PlatformInfo.IsTouch) await RowsAsync(c, home);
+        else if (PlatformInfo.IsTouch)
+        {
+            await SearchingAsync(c, home);
+            await RowsAsync(c, home);
+        }
     }
 
     /// <summary>화면을 띄운 채 글자를 키운다 — 최소 크기인 단추는 바깥이 그대로라 안의 글만 다시 놓여야 한다.</summary>
@@ -159,6 +164,65 @@ public static class RoomChecks
             if (whole < 2) bad.Add($"{name}: 다 보이는 줄 {whole}, 목록 높이 {scroller.Bounds.Height:F0}");
         }
     }
+
+    /// <summary>키보드가 뜬 태블릿 — 요약·상세를 접어 찾기 칸 아래에 결과가 보인다. 결과를 누르면 키보드가 내려간 뒤에 상세가 열린다.</summary>
+    private static async Task SearchingAsync(CheckContext c, Page home)
+    {
+        var (width, height) = (c.Window.Width, c.Window.Height);
+        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
+        var guest = c.Main!.Guests.First(g => g.VmId == 100);
+        var bad = new List<string>();
+        foreach (var (w, h, keyboard) in new[] { (960, 600, 300), (1005, 600, 300), (1280, 800, 350), (690, 829, 330) })
+        foreach (var selected in new[] { null, guest })
+        {
+            Turn(c, w, h);
+            c.Main.SelectedGuest = selected;
+            c.Pump(500);
+            var grid = Visible<DataGrid>(c).First();
+            var rows = RowsOver(keyboard);
+            c.Shot($"room-tablet-{w}{(selected is null ? "" : "-detail")}");
+            var top = TopOf(c, grid);
+            Tap(c, Visible<DataGridRow>(c).MinBy(x => TopOf(c, x))!);
+            var moved = TopOf(c, grid) - top;
+            shell.ApplyKeyboardInset(0);
+            c.Pump(500);
+            var opened = Visible<GuestDetailPane>(c).Any();
+            if (rows < 3 || moved != 0 || !opened) bad.Add($"{w}x{h}{(selected is null ? "" : " 상세")} {rows}줄, 누르면 {moved:0} 밀림, 내려가면 상세 {opened}");
+        }
+
+        c.Check("키보드가 뜬 태블릿에서 게스트 찾기", "찾기 칸과 결과 세 줄, 눌러도 밀리지 않고 키보드가 내려가면 상세", bad.Count == 0 ? "모두" : string.Join(" · ", bad), bad.Count == 0);
+
+        Turn(c, 960, 600);
+        var found = new List<int>();
+        foreach (var tab in new[] { "NodeTab_Services", "GuestTab_Tasks" })
+        {
+            await OpenNodeAsync(c, "pve1", tab);
+            c.WaitFor(() => Visible<DataGridRow>(c).Any());
+            found.Add(RowsOver(300));
+            c.Shot($"room-tablet-{tab}");
+            shell.ApplyKeyboardInset(0);
+            await HomeAsync(c, home);
+        }
+
+        c.Check("키보드가 뜬 작은 태블릿의 노드 창", "서비스와 작업 기록이 한 줄은 보임", string.Join(" · ", found), found.All(rows => rows > 0));
+        c.Main.SelectedGuest = null;
+        Turn(c, width, height);
+
+        // 첫 칸(찾기·거르기)에 적는 동안 키보드 위로 다 보이는 줄
+        int RowsOver(double keyboard)
+        {
+            var box = Visible<TextBox>(c).First();
+            box.Focus();
+            shell.ApplyKeyboardInset(keyboard);
+            c.Pump(500);
+            return IsOver(box) ? Visible<DataGridRow>(c).Count(IsOver) : 0;
+
+            bool IsOver(Control control) => control.GetTransformedBounds() is { } shown && shown.Clip.Y <= TopOf(c, control) + 1
+                && TopOf(c, control) + control.Bounds.Height <= Math.Min(shown.Clip.Bottom, c.Window.Height - keyboard) + 1;
+        }
+    }
+
+    private static double TopOf(CheckContext c, Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
 
     private static void Turn(CheckContext c, double width, double height)
     {
@@ -300,14 +364,14 @@ public static class RoomChecks
         await OpenNodeAsync(c, "pve1", "NodeTab_Services");
         c.WaitFor(() => Visible<DataGridRow>(c).Count() > 5);
         var grid = Visible<DataGrid>(c).First();
-        var top = Top(grid);
+        var top = TopOf(c, grid);
         var moved = new List<string>();
         var reasons = new HashSet<string>();
         foreach (var row in Visible<DataGridRow>(c).Take(6).ToList())
         {
             Tap(c, row);
             c.Pump(700);
-            if (Math.Abs(Top(grid) - top) > 1) moved.Add($"{Top(grid) - top:+0;-0}");
+            if (Math.Abs(TopOf(c, grid) - top) > 1) moved.Add($"{TopOf(c, grid) - top:+0;-0}");
             reasons.UnionWith(TextBlocks(c).Select(t => t.Text ?? "").Where(t => t.Contains(L.T("Nh_ServiceNoStart"))));
         }
 
@@ -359,7 +423,7 @@ public static class RoomChecks
             {
                 table.SelectedItem = null;
                 c.Pump(700);
-                return Visible<DataGridRow>(c).Where(x => CenterOf(c, x).Y < Top(table) + table.Bounds.Height - 4).MaxBy(Top)!;
+                return Visible<DataGridRow>(c).Where(x => CenterOf(c, x).Y < TopOf(c, table) + table.Bounds.Height - 4).MaxBy(x => TopOf(c, x))!;
             }
         }
 
@@ -372,7 +436,6 @@ public static class RoomChecks
             }
         }
 
-        double Top(Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
         static string NameOf(DataGridRow row) => row.GetVisualDescendants().OfType<TextBlock>().First(t => !string.IsNullOrWhiteSpace(t.Text)).Text!;
     }
 }

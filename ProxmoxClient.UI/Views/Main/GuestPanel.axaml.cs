@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Services;
@@ -15,11 +16,16 @@ namespace ProxmoxClient.UI.Views.Main;
 public partial class GuestPanel : UserControl
 {
     private const double MinDetailHeight = 110;
+    private const double MinListHeight = 200;
+
+    /// <summary>화면 키보드가 떠 이보다 낮아지면 찾는 동안 요약·상세를 접는다 — 찾기 칸 아래에 결과가 보이게.</summary>
+    private const double MinTypingHeight = 450;
 
     private MainViewModel? _vm;
     private double _detailHeight = AppSettings.DefaultGuestDetailHeight; // 배율을 곱하기 전의 높이
     private PveResource? _pressed;
     private double _listHeight;
+    private bool _typing;
 
     public GuestPanel()
     {
@@ -98,13 +104,18 @@ public partial class GuestPanel : UserControl
     {
         if (_vm is not { } vm) return;
 
+        // 찾은 게스트를 눌러 초점이 떠나도 키보드가 내려갈 때까지는 접어 둔다 — 누른 줄이 밀리지 않게
+        _typing = (_typing || List.IsSearching) && Bounds.Height < TextScale.Of(MinTypingHeight) && this.FindAncestorOfType<AppShell>()?.KeyboardInset > 0;
+        Top.IsVisible = !_typing;
         _listHeight = List.FullHeight;
         var rows = Layout.RowDefinitions;
-        var most = Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - rows[2].MinHeight);
+        rows[2].MinHeight = _typing ? 0 : MinListHeight;
+        var most = Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - MinListHeight);
         // 글자가 커진 만큼 높이되, 그 때문에 목록이 절반보다 낮아지지는 않게
         var height = Math.Min(most, Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2)));
 
-        var open = vm.IsDetailOpen;
+        var open = vm.IsDetailOpen && !_typing;
+        Splitter.IsVisible = open;
         rows[0].Height = open ? new GridLength(height) : GridLength.Auto;
         rows[0].MinHeight = open ? MinDetailHeight : 0;
         rows[0].MaxHeight = open ? most : double.PositiveInfinity;

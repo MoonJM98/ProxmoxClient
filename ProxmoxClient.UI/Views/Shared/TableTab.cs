@@ -151,6 +151,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         {
             Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _status, _retry, _log, _showHidden, _footer, _blocked }
         };
+        if (PlatformInfo.IsDesktop) bottom.Classes.Add("chrome");
         Grid.SetRow(_body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
