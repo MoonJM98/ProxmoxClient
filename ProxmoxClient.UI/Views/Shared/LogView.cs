@@ -570,6 +570,7 @@ public sealed class LogLine : TextBlock
         TextWrapping = PlatformInfo.IsTouch ? TextWrapping.Wrap : TextWrapping.NoWrap;
         // 줄을 바꾸는 화면에서는 어디서 다음 줄이 시작하는지 보이게 조금 띄운다
         if (PlatformInfo.IsTouch) Padding = new Thickness(0, 0, 0, 5);
+        Background = Brushes.Transparent; // 줄 사이나 짧은 줄의 옆을 눌러도 메뉴가 뜨게
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 

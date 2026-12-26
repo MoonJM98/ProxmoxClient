@@ -313,7 +313,8 @@ public static class CopyChecks
         _c.Check("긴 로그 줄", PlatformInfo.IsTouch ? "줄을 바꿔 다 보임" : "한 줄(옆으로 민다)", $"{rows}줄", rows > 1 == PlatformInfo.IsTouch);
 
         var items = Names("Tables_CopyLine", "Task_LogCopyAll");
-        var plain = Press(Find<LogLine>(start), 2);
+        var brief = Find<LogLine>(start);
+        var plain = PressAt(brief.TranslatePoint(new Point(brief.TextLayout.Width + 40, brief.Bounds.Height - 2), _c.Window)!.Value); // 글자 밖이어도 그 줄이다
         Close();
         var menu = Press(line, refused.IndexOf(second, StringComparison.Ordinal) + 10);
         _c.Shot("log-address");
@@ -322,7 +323,7 @@ public static class CopyChecks
         var nearest = Choose("Term_CopyLink");
         Press(line);
         var opened = OpenAddress();
-        _c.Check("주소가 있는 로그 줄", "[주소 복사]·[주소 열기] — 누른 자리의 주소, 아니면 첫 주소", $"[{menu}] → {there} · {nearest} · 열기 {opened} · 주소가 없는 줄 [{plain}]",
+        _c.Check("주소가 있는 로그 줄", "[주소 복사]·[주소 열기] — 누른 자리의 주소, 아니면 첫 주소", $"[{menu}] → {there} · {nearest} · 열기 {opened} · 짧은 줄의 옆 [{plain}]",
             menu == items + " | " + Names("Term_CopyLink", "Tables_OpenAddress") && there == second + Told && nearest == first + Told && opened == first && plain == items);
         await HomeAsync(_c, home);
 
