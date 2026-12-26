@@ -578,9 +578,12 @@ public static class MobileChecks
             var close = Button("Common_Close");
             var end = Bottom(close);
             var stop = Button("GuestPower_Stop");
+            var widest = Visible<Button>(c).Max(b => b.Bounds.Width);
             stop.BringIntoView();
             c.Pump(300);
             var reached = Bottom(stop) <= close.TranslatePoint(default, c.Window)!.Value.Y;
+            c.Shot(turned ? "sheet-low-turned-end" : "sheet-low-end");
+            c.Check($"시트의 단추 폭({(turned ? "연 채 눕힘" : "눕힘")})", "400 까지", $"가장 넓은 단추 {widest:0}", widest <= 400);
             ClickAt(c, close);
             c.Check(turned ? "시트를 연 채 눕힌 화면" : "낮은 화면의 시트", "[닫기]가 화면 안에 있어 눌리고, 맨 아래 작업까지 밀어서 보인다",
                 $"[닫기] 끝 {end:0} / {c.Window.Height:0} · 닫힘 {sheet.IsCompleted} · 강제 정지 {reached}", end <= 360 && sheet.IsCompleted && reached);

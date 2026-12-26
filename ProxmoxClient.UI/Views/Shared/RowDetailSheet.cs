@@ -21,10 +21,13 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     /// <summary>이보다 낮으면(눕힌 휴대폰) 단추가 다 들어가지 않는다.</summary>
     private const double LowScreen = 520;
 
+    /// <summary>눕힌 휴대폰에서도 다른 주 단추(Phone.axaml 의 Button.wide)만큼만 넓어진다.</summary>
+    private const double ButtonsWidth = 400;
+
     private readonly Grid _layout;
     private readonly StackPanel _list = new();
     private readonly StackPanel _scrolled;
-    private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0), [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
+    private readonly StackPanel _buttons = new() { Spacing = 6, MaxWidth = ButtonsWidth, Margin = new Thickness(0, 12, 0, 0), [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private TopLevel? _screen;
     private readonly bool _isMenu;
 
@@ -92,7 +95,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         var close = new Button
         {
             Content = L.T("Common_Close"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center, MinHeight = 48, Margin = new Thickness(0, 6, 0, 0)
+            HorizontalContentAlignment = HorizontalAlignment.Center, MinHeight = 48, MaxWidth = ButtonsWidth, Margin = new Thickness(0, 6, 0, 0)
         };
         close.Click += (_, _) => Dismiss();
 
