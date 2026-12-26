@@ -16,6 +16,7 @@ public static partial class NodeChecks
         c.Pump(300);
         c.Shot("updates");
         c.Check("저장소가 멀쩡하면", "안내 없음", Notice(c), Notice(c).Length == 0);
+        c.Check("밖에 보이는 단추", "[업그레이드]는 휴대폰에서도 '더 보기'에 숨지 않음", "", HasText(c, "NodeApt_Upgrade"));
         const string kernel = "proxmox-kernel-6.17.4-1-pve-signed";
         var packages = c.Desktop
             ? RowTexts(c, "pve-manager", kernel).Select(row => string.Join(" | ", row.Take(4))).ToList()
@@ -104,7 +105,7 @@ public static partial class NodeChecks
         c.Pump(300);
         c.Shot("updates-not-root");
         c.Check("root@pam 이 아닌 관리자", "[업그레이드]는 까닭을 알리며 꺼지고, 목록은 새로 받을 수 있음", $"{WhyOff(c, "NodeApt_Upgrade")} · {WhyOff(c, "NodeUpdates_RefreshRepo")}",
-            WhyOff(c, "NodeApt_Upgrade").Contains(Needs("root@pam")) && WhyOff(c, "NodeUpdates_RefreshRepo") == "켜짐");
+            WhyOff(c, "NodeApt_Upgrade").Contains(Needs("root@pam")) && WhyOff(c, "NodeUpdates_RefreshRepo") == "켜짐" && HasText(c, "NodeUpdates_RefreshRepo"));
         await PrivilegeChecks.SignInAsync(c, "root@pam", "0");
 
         await HomeAsync(c, home);

@@ -1988,6 +1988,9 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>설치할 수 있는 패키지 업데이트입니다. 목록을 새로 받으려면 '저장소 갱신'을 누르세요.</value>
     <comment>NodeTables</comment>
   </data>
+  <data name="NodeUpdates_Hint_Mobile" xml:space="preserve">
+    <value>설치할 수 있는 패키지 업데이트입니다.</value>
+  </data>
   <data name="NodeUpdates_RefreshRepo" xml:space="preserve">
     <value>저장소 갱신</value>
     <comment>NodeTables</comment>

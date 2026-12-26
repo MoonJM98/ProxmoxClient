@@ -316,8 +316,7 @@ public static partial class Restore2Checks
     {
         await OpenStorageAsync(c, "local", "StorageContent_Templates");
         ClearRequests(c);
-        if (c.Desktop) Click(c, "StorageTemplates_Button");
-        else ClickMenu(c, "GuestLife_MoreMenu", "StorageTemplates_Button");
+        Click(c, "StorageTemplates_Button"); // 휴대폰에서도 '더 보기'에 숨지 않는다
         c.WaitFor(() => Shows(c, "debian-13-standard"));
         var filter = Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("TableTab_Filter"));
         c.Check("찾기 칸", "PC 는 바로 적을 수 있고, 손가락 화면은 키보드가 올라오지 않음", $"{filter.IsFocused}", filter.IsFocused != PlatformInfo.IsTouch);
@@ -364,12 +363,11 @@ public static partial class Restore2Checks
             Dialogs.Current is null && Shows(c, "debian-12-turnkey-wordpress_18.2-1") && Shows(c, L.T("StorageTemplates_Done")));
 
         // 고르지 않고 돌아와도 다시 할 수 있다
-        if (c.Desktop) Click(c, "StorageTemplates_Button");
-        else ClickMenu(c, "GuestLife_MoreMenu", "StorageTemplates_Button");
+        Click(c, "StorageTemplates_Button"); // 휴대폰에서도 '더 보기'에 숨지 않는다
         c.WaitFor(() => Shows(c, "debian-13-standard"));
         await BackAsync(c);
         c.Pump(300);
-        c.Check("고르지 않고 뒤로", "단추가 다시 켜짐", WhyOff(c, "StorageUpload_Button"), WhyOff(c, "StorageUpload_Button") == "켜짐" && Requests(c).Count == 1);
+        c.Check("고르지 않고 뒤로", "단추가 다시 켜짐", WhyOff(c, "StorageTemplates_Button"), WhyOff(c, "StorageTemplates_Button") == "켜짐" && Requests(c).Count == 1);
     }
 
     private static int Rows(CheckContext c) =>

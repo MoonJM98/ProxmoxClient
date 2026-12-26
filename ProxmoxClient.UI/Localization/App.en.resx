@@ -1515,6 +1515,9 @@ Try again, or install it yourself with [Open download page].</value>
   <data name="NodeUpdates_Hint" xml:space="preserve">
     <value>Available package updates. Press 'Refresh repositories' to fetch a new list.</value>
   </data>
+  <data name="NodeUpdates_Hint_Mobile" xml:space="preserve">
+    <value>Package updates that can be installed.</value>
+  </data>
   <data name="NodeUpdates_RefreshRepo" xml:space="preserve">
     <value>Refresh repositories</value>
   </data>
