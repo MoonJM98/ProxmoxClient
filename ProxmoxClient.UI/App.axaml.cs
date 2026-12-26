@@ -27,7 +27,11 @@ public partial class App : Application
         PullSlop.Install();
         PickerWheel.Install();
         AvaloniaXamlLoader.Load(this);
-        TextScale.Install(this, _settings.TextPercent);
+        TextScale.Install(this, settings.TextPercent);
+        // 입력 칸의 기본 메뉴 — 테마에는 영어만 있다
+        Resources["StringTextFlyoutCutText"] = L.T("Common_Cut");
+        Resources["StringTextFlyoutCopyText"] = L.T("Common_Copy");
+        Resources["StringTextFlyoutPasteText"] = L.T("Common_Paste");
 
         // 휴대폰·태블릿은 같은 모양에 손가락 크기만 키운다(데스크톱은 WPF 와 같은 크기)
         if (PlatformInfo.IsTouch) Styles.Add(Theme("Mobile"));
