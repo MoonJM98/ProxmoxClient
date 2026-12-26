@@ -33,7 +33,7 @@ public static partial class Restore2Checks
         else await PhoneDetailAsync(c, home);
     }
 
-    /// <summary>역할마다 보이는 탭 — 휴대폰은 상세의 '관리' 목록.</summary>
+    /// <summary>역할마다 보이는 탭 — 휴대폰은 상세의 목록.</summary>
     private static async Task RoleTabsAsync(CheckContext c, Page? home, int vmid)
     {
         var all = await Tabs("0");
@@ -56,10 +56,13 @@ public static partial class Restore2Checks
             c.Pump(500);
             List<string> tabs = c.Desktop
                 ? [.. Visible<ListBox>(c).First(list => list.Classes.Contains("nav")).Items.OfType<ListBoxItem>().Select(i => i.Tag).OfType<NavTab>().Select(tab => tab.Id)]
-                : [.. ((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!).ManagementEntries.Select(entry => ((GuestFeature)entry.Parameter!).Id)];
+                : [.. Listed((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!)];
             await HomeAsync(c, home);
             return tabs;
         }
+
+        static IEnumerable<string> Listed(GuestDetailViewModel detail) =>
+            detail.ManagementEntries.Concat(detail.ActionEntries).Select(entry => entry.Parameter).OfType<GuestFeature>().Select(feature => feature.Id);
     }
 
     private static readonly (int VmId, string Tab, string[] Parts)[] ChangeableTabs =

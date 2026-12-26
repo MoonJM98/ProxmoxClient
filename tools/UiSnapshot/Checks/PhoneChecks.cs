@@ -33,6 +33,7 @@ public static class PhoneChecks
             Tasks(c);
             LostResult(c);
             SeenFailure(c);
+            await ManageCardsAsync(c);
             Facts(c);
             GuestDetail(c);
             ForceStop(c);
@@ -430,6 +431,37 @@ public static class PhoneChecks
         c.Shot("facts-agent-on");
         c.Check("에이전트 켜기", "그 자리에서 켜고 주소를 다시 물음", "", Find(c, "192.168.10.21") is not null && Find(c, L.T("Gs_TurnAgentOn")) is null);
         c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
+        c.Pump(300);
+    }
+
+    /// <summary>상세의 목록 — 여는 화면과 게스트에 하는 일이 제목 달린 두 카드로 나뉜다. 템플릿은 [게스트 복제]가 맨 위에 있다.</summary>
+    private static async Task ManageCardsAsync(CheckContext c)
+    {
+        Tap(c, Row(c, Guest(c, 100))!);
+        c.Pump(300);
+        Center(c, Find(c, L.T("GuestLife_Delete"))!); // 거기까지 민다
+        c.Shot("manage-cards");
+        var texts = Text((Visual)c.Nav.CurrentPage!);
+        var places = new[] { "Guest_Manage", "GuestTab_Hardware", "GuestTab_Backup", "Guest_Actions", "Shell_BackupNow", "CloneWindow_01", "GuestLife_Delete" }
+            .Select(key => texts.IndexOf(L.T(key))).ToList();
+        var same = c.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("row")).Select(b => b.DataContext).OfType<MenuEntry>()
+            .GroupBy(entry => entry.IconKey).Where(icon => icon.Count() > 1).Select(icon => string.Join("=", icon.Select(entry => entry.Label))).ToList();
+        c.Check("상세의 두 카드", "관리(여는 화면) 아래에 작업(하는 일), 같은 그림 없음", $"차례 {string.Join("<", places)}, 같은 그림 [{string.Join(", ", same)}]",
+            places[0] >= 0 && places.SequenceEqual(places.Order()) && same.Count == 0);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+
+        Tap(c, Row(c, Guest(c, 9000))!);
+        c.Pump(300);
+        c.Shot("detail-template");
+        var clone = Find(c, L.T("CloneWindow_01"))!;
+        var top = clone.TranslatePoint(default, c.Window)!.Value.Y;
+        Tap(c, clone);
+        c.Check("템플릿의 첫 단추", "요약 바로 아래의 [게스트 복제]가 복제 화면을 엶", $"위 끝 {top:F0}, {c.Nav.CurrentPage?.Header}",
+            top < 260 && c.Nav.CurrentPage?.Header is string title && title.StartsWith(L.T("CloneWindow_01")));
+        c.Shot("detail-template-clone");
+        await c.Wait(AppServices.Navigator.PopAsync());
+        await c.Wait(AppServices.Navigator.PopAsync());
         c.Pump(300);
     }
 

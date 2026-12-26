@@ -90,6 +90,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 _managementEntries = null; // 템플릿에는 스냅숏·모니터·파일이 없다
                 OnPropertyChanged(nameof(ManagementEntries));
                 OnPropertyChanged(nameof(ActionEntries));
+                OnPropertyChanged(nameof(CanCloneTemplate));
                 break;
             case nameof(PveResource.RunningTask):
                 OnPropertyChanged(nameof(IsTaskRunning));
@@ -247,16 +248,20 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public ObservableCollection<ConfigEntry> Config { get; } = [];
 
-    /// <summary>등록된 게스트 기능(하드웨어·옵션·백업·방화벽 등) — "관리" 목록.</summary>
+    /// <summary>등록된 게스트 기능 가운데 여는 화면(하드웨어·옵션·백업·방화벽 등) — "관리" 목록.</summary>
     public IReadOnlyList<MenuEntry> ManagementEntries => _managementEntries ??= FeatureRegistry.GuestFeatures
-        .Where(f => f.IsAvailable(Session, Guest))
+        .Where(f => f != CloneFeature && f.IsAvailable(Session, Guest))
         .OrderBy(f => f.Order)
         .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, OpenFeatureCommand, f))
         .ToList();
 
     private IReadOnlyList<MenuEntry>? _managementEntries;
 
-    /// <summary>"관리" 목록 끝에 이어지는 작업 — 이전·에이전트·디스크 정리·템플릿 변환·삭제(권한에 맞는 것만).</summary>
+    public GuestFeature CloneFeature { get; } = FeatureRegistry.GuestFeatures.First(f => f.Id == "clone");
+
+    public bool CanCloneTemplate => Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest);
+
+    /// <summary>게스트에 하는 일 — 지금 백업·복제·이전·에이전트·디스크 정리·템플릿 변환·삭제(권한에 맞는 것만).</summary>
     public IReadOnlyList<MenuEntry> ActionEntries => BuildActionEntries();
 
     private List<MenuEntry> BuildActionEntries()
@@ -265,7 +270,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
             .Where(action => action.Requires is not { IsAvailable: false }).ToList();
         var agent = actions.Where(action => action.MenuKey == AgentMenu).ToList();
         var entries = new List<MenuEntry>();
-        if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconArchive", BackUpNowCommand));
+        if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconSave", BackUpNowCommand));
+        if (!Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest)) // 템플릿은 위에 단추가 있다
+            entries.Add(new MenuEntry(L.T(CloneFeature.LabelKey), CloneFeature.IconKey, OpenFeatureCommand, CloneFeature));
         foreach (var action in actions)
             if (agent.Count < 2 || !agent.Contains(action))
                 entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action,

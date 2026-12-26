@@ -246,6 +246,9 @@ Proxmox 웹 UI의 [노드 → 시스템 → 인증서]에 표시된 지문과 �
   <data name="Guest_Manage" xml:space="preserve">
     <value>관리</value>
   </data>
+  <data name="Guest_Actions" xml:space="preserve">
+    <value>작업</value>
+  </data>
   <data name="Guest_Power" xml:space="preserve">
     <value>전원</value>
   </data>

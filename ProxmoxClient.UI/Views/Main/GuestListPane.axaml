@@ -38,7 +38,7 @@
             <MenuItem Header="{l:Tr Shell_TakeSnapshot}" Icon="{vm:MenuIcon IconCamera}" Command="{Binding TakeSnapshotCommand}"
                       IsVisible="{Binding CanOpenSnapshots}" IsEnabled="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNull}}"
                       ToolTip.Tip="{Binding NoSnapshotReason}" ToolTip.ShowOnDisabled="True" />
-            <MenuItem Header="{l:Tr Shell_BackupNow}" Icon="{vm:MenuIcon IconArchive}" Command="{Binding BackupNowCommand}"
+            <MenuItem Header="{l:Tr Shell_BackupNow}" Icon="{vm:MenuIcon IconSave}" Command="{Binding BackupNowCommand}"
                       IsVisible="{Binding Session.Permissions.CanBackup}" />
             <Separator IsVisible="{Binding Session.Permissions.CanBackup}" />
             <MenuItem Header="{l:Tr Shell_SnapshotList}" Icon="{vm:MenuIcon IconCamera}"
@@ -61,7 +61,7 @@
                           IsEnabled="{Binding HasGuestAddress}" />
             </MenuItem>
             <Separator IsVisible="{Binding Session.Permissions.CanAllocate}" />
-            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template" IsVisible="{Binding CanConvertToTemplate}" />
             <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Delete" IsVisible="{Binding Session.Permissions.CanAllocate}" />

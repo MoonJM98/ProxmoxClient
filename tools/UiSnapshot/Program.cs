@@ -1026,9 +1026,8 @@ foreach (var (prefix, vmid) in new[] { ("guest", 100), ("lxc", 200) })
     if (guest is null) continue;
 
     var detail = new GuestDetailViewModel(cluster.Session, guest);
-    foreach (var entry in detail.ManagementEntries)
+    foreach (var feature in detail.ManagementEntries.Concat(detail.ActionEntries).Select(entry => entry.Parameter).OfType<GuestFeature>())
     {
-        var feature = (GuestFeature)entry.Parameter!;
         await Wait(AppServices.Navigator.PushViewAsync($"{guest.VmId} · {L.T(feature.LabelKey)}", feature.Create(cluster.Session, guest)));
         Pump(1200);
         Shot($"{prefix}{id}-{feature.Id}");
@@ -1193,9 +1192,8 @@ async Task RealPveCheck()
             CheckStatus($"real-guestdetail-{id}");
             await Wait(AppServices.Navigator.PopAsync());
             var detail = new GuestDetailViewModel(session, guest);
-            foreach (var entry in detail.ManagementEntries)
+            foreach (var feature in detail.ManagementEntries.Concat(detail.ActionEntries).Select(entry => entry.Parameter).OfType<GuestFeature>())
             {
-                var feature = (GuestFeature)entry.Parameter!;
                 await Wait(AppServices.Navigator.PushViewAsync($"{id} · {L.T(feature.LabelKey)}", feature.Create(session, guest)));
                 Pump(1500);
                 Shot($"real-guest{id}-{feature.Id}");

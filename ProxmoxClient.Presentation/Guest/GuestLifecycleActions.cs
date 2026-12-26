@@ -80,7 +80,7 @@ internal static class GuestLifecycleActions
     {
         return new TableAction
         {
-            LabelKey = "GuestLife_Template", IconKey = "IconCopy",
+            LabelKey = "GuestLife_Template", IconKey = "IconFile",
             Confirm = _ => UiText.T("GuestLife_TemplateConfirm", guest.VmId),
             Run = async (_, _) =>
             {

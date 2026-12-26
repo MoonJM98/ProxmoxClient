@@ -246,6 +246,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Guest_Manage" xml:space="preserve">
     <value>Manage</value>
   </data>
+  <data name="Guest_Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
   <data name="Guest_Power" xml:space="preserve">
     <value>Power</value>
   </data>

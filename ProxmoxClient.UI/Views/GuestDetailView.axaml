@@ -212,6 +212,9 @@
 
             <Button Classes="wide" Classes.accent="{Binding Guest.IsRunning}" Content="{l:Tr Console_Open}" Command="{Binding OpenConsoleCommand}"
                     IsVisible="{Binding CanOpenConsole}" v:IconAssist.Icon="{StaticResource IconMonitor}" />
+            <!-- 템플릿은 켤 수 없고 복제하려고 둔다 -->
+            <Button Classes="wide accent" Content="{l:Tr CloneWindow_01}" Command="{Binding OpenFeatureCommand}" CommandParameter="{Binding CloneFeature}"
+                    IsVisible="{Binding CanCloneTemplate}" v:IconAssist.Icon="{StaticResource IconCopy}" />
 
             <!-- 메모 -->
             <StackPanel Spacing="8" IsVisible="{Binding HasNote}">
@@ -281,13 +284,14 @@
                 </Border>
             </StackPanel>
 
-            <!-- 관리 — 등록된 기능(하드웨어·옵션·백업·방화벽 등)과 게스트 작업(이전·템플릿 변환·삭제) -->
+            <!-- 여는 화면(하드웨어·옵션·백업·방화벽 등)과 게스트에 하는 일(지금 백업·복제·이전·삭제 등) -->
             <TextBlock Classes="section" Text="{l:Tr Guest_Manage}" />
             <Border Classes="card" Padding="0">
-                <StackPanel>
-                    <ItemsControl ItemsSource="{Binding ManagementEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
-                    <ItemsControl ItemsSource="{Binding ActionEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
-                </StackPanel>
+                <ItemsControl ItemsSource="{Binding ManagementEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
+            </Border>
+            <TextBlock Classes="section" Text="{l:Tr Guest_Actions}" IsVisible="{Binding !!ActionEntries.Count}" />
+            <Border Classes="card" Padding="0" IsVisible="{Binding !!ActionEntries.Count}">
+                <ItemsControl ItemsSource="{Binding ActionEntries}" ItemTemplate="{StaticResource MenuEntryTemplate}" />
             </Border>
 
             <!-- 설정 -->

@@ -91,7 +91,7 @@
                                 <MenuItem Header="{l:Tr GuestLife_Migrate}" Icon="{vm:MenuIcon IconSwitch}"
                                           Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Migrate"
                                           IsVisible="{Binding CanMigrate}" />
-                                <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+                                <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile}"
                                           Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template"
                                           IsVisible="{Binding CanConvertToTemplate}" />
                                 <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
