@@ -186,6 +186,7 @@ public static class GuestTasks
             ToggleFavorite(session, guest);
             return Task.CompletedTask;
         }));
+        actions.Add(PhoneSheet.Action(L.T("Main2_CopyName"), "IconCopy", () => ClipboardHelper.SetTextAsync(guest.Name)));
 
         await PhoneSheet.ChooseAsync(Title(guest), actions, task is null ? StatusNames.Guest(guest.Status, guest.Lock) : Doing(task),
             task is null ? StatusNames.ResourceLevel(guest.Status) : StatusLevel.Busy);

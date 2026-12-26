@@ -34,6 +34,7 @@ public static class CopyChecks
         await ErrorsAsync(home);
         await MemoAsync(home);
         await AddressesAsync(home);
+        if (!c.Desktop) RowMenus();
         ServerAddress();
         await LoginChecks.LogoutAsync(c);
         if (c.Desktop) LoginError();
@@ -129,6 +130,47 @@ public static class CopyChecks
         CopyWhole("작업 로그의 실패한 까닭", ((TaskLogViewModel)_c.Nav.CurrentPage!.DataContext!).TaskItem.Status!, "error-tasklog");
         _c.Fake("power_fail=&power_ms=1500");
         await HomeAsync(_c, home);
+    }
+
+    /// <summary>휴대폰의 게스트·작업 메뉴 — 셸에 옮겨 적게 되는 이름과 작업 번호.</summary>
+    private static void RowMenus()
+    {
+        var (name, buttons) = CopyFrom(row => row is PveResource { VmId: 100 }, "Main2_CopyName", "guest-menu");
+        _c.Check("게스트 메뉴의 [이름 복사]", "web-01", $"{name} · 단추 {buttons}개", name == "web-01" + Told);
+        BigText(true);
+        Hold(_c, Visible<Button>(_c).First(b => b.DataContext is PveResource { VmId: 100 }));
+        _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        _c.Pump(300);
+        _c.Shot("guest-menu-big");
+        var close = AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<Button>().Single(b => LabelOf(b) == L.T("Common_Close"));
+        _c.Check("작은 휴대폰에서 글자를 키운 게스트 메뉴", "[닫기]가 다 보임", IsWhole(close) ? "다 보임" : "잘림", IsWhole(close));
+        AppServices.Dialogs.CloseSheets();
+        BigText(false);
+
+        Tap(_c, Visible<TabItem>(_c).ElementAt(3));
+        (name, buttons) = CopyFrom(row => row is PveTask { IsFailed: true }, "Mb_CopyTaskNumber", "task-menu");
+        _c.Check("작업 메뉴의 [작업 번호 복사]", "UPID:…", $"{name} · 단추 {buttons}개", name.StartsWith("UPID:") && name.EndsWith(Told));
+
+        static void BigText(bool on)
+        {
+            (_c.Window.Width, _c.Window.Height) = on ? (360, 560) : (412, 860);
+            TextScale.UserPercent = on ? 180 : 100;
+            _c.Pump(800);
+        }
+
+        static (string Copied, int Buttons) CopyFrom(Func<object?, bool> isRow, string key, string shot)
+        {
+            Hold(_c, Visible<Button>(_c).First(b => isRow(b.DataContext)));
+            _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+            _c.Pump(300);
+            _c.Shot(shot);
+            var buttons = AppServices.Dialogs.Sheet!.GetVisualDescendants().OfType<Button>().ToList();
+            var copy = buttons.FirstOrDefault(b => LabelOf(b) == L.T(key));
+            var copied = copy is null ? "항목 없음" : Pick(copy);
+            if (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.CloseSheets();
+            _c.Pump(300);
+            return (copied, buttons.Count);
+        }
     }
 
     /// <summary>로그인한 뒤에도 접속한 서버의 웹 화면을 열고 주소를 복사한다 — PC·태블릿은 계정 메뉴, 휴대폰은 관리 탭.</summary>

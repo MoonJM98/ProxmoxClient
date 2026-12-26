@@ -18,7 +18,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     /// <summary>시트가 화면을 덮는 최대 비율 — 위에 원래 화면이 조금 보여 시트임을 알 수 있게.</summary>
     private const double MaxSheetFraction = 0.88;
 
-    /// <summary>이보다 낮으면(눕힌 휴대폰) 단추가 다 들어가지 않는다.</summary>
+    /// <summary>이보다 낮으면(눕힌 휴대폰, 글자를 키운 작은 휴대폰) 단추가 다 들어가지 않는다.</summary>
     private const double LowScreen = 520;
 
     private readonly Grid _layout;
@@ -131,7 +131,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     private void Fit(double screenHeight)
     {
         _layout.MaxHeight = screenHeight * MaxSheetFraction;
-        Panel place = screenHeight < LowScreen ? _scrolled : _layout;
+        Panel place = screenHeight < TextScale.Of(LowScreen) ? _scrolled : _layout;
         if (_buttons.Parent == place) return;
 
         ((Panel)_buttons.Parent!).Children.Remove(_buttons);
