@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Core.Settings;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 
@@ -48,6 +50,10 @@ public static class ConsoleWindows
             window.Title += $" ({number})";
         }
 
+        // 셸과 게스트 화면은 알맞은 크기가 달라 따로 기억한다
+        var settings = new AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
+        if (viewModel is TerminalViewModel) WindowPlaces.Remember(window, settings.ShellWindow, (s, place) => s with { ShellWindow = place });
+        else WindowPlaces.Remember(window, settings.ScreenWindow, (s, place) => s with { ScreenWindow = place });
         Place(window, AppServices.Navigator.Window);
         Opened.Add(window);
         window.Closed += (_, _) => Opened.Remove(window);
@@ -74,18 +80,13 @@ public static class ConsoleWindows
     /// </summary>
     private static void Place(ConsoleWindow window, Window? main)
     {
-        if (main?.Screens.ScreenFromWindow(main) is not { WorkingArea: var area, Scaling: var scaling }) return;
+        if (main?.Screens.ScreenFromWindow(main) is not { Scaling: var scaling } screen) return;
 
         window.Icon = main.Icon;
-        window.Width = Math.Min(window.Width, area.Width / scaling);
-        window.Height = Math.Min(window.Height, area.Height / scaling);
-        var (width, height) = ((int)(window.Width * scaling), (int)(window.Height * scaling));
         var right = main.Position.X + (int)((main.FrameSize ?? main.ClientSize).Width * scaling);
-        var beside = right + width <= area.Right;
+        var beside = right + (int)(window.Width * scaling) <= screen.WorkingArea.Right;
         var step = (int)(36 * scaling) * (Opened.Count % 6 + (beside ? 0 : 1));
-        window.Position = new PixelPoint(
-            Math.Clamp((beside ? right : main.Position.X) + step, area.X, area.Right - width),
-            Math.Clamp(main.Position.Y + step, area.Y, area.Bottom - height));
+        WindowPlaces.Put(window, screen, new PixelPoint((beside ? right : main.Position.X) + step, main.Position.Y + step));
     }
 
     /// <summary>
