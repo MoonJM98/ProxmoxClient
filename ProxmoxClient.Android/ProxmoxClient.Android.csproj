@@ -47,6 +47,11 @@
         <RuntimeIdentifiers Condition="'$(ApkAbi)' == 'x64'">android-x64</RuntimeIdentifiers>
     </PropertyGroup>
 
+    <!-- 줄이기 표시가 없어 통째로 들어가던 암호 라이브러리 — 쓰는 부분(SSH)만 남긴다 -->
+    <ItemGroup>
+        <TrimmableAssembly Include="BouncyCastle.Cryptography" />
+    </ItemGroup>
+
     <!--
         배포 서명 — 환경 변수(또는 같은 이름의 -p: 속성)가 있을 때만. 키 파일·비밀번호는 저장소에 넣지 않는다.
           ANDROID_KEYSTORE_PATH  ANDROID_KEYSTORE_PASSWORD  ANDROID_KEY_ALIAS  ANDROID_KEY_PASSWORD(없으면 키스토어 비밀번호)
