@@ -7,6 +7,7 @@ using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Main;
@@ -28,6 +29,7 @@ public static class RoomChecks
         {
             await LowAsync(c, home);
             await LowGuestAsync(c, home);
+            await LowTaskLogAsync(c, home);
             await TypingAsync(c, home);
             await BigTextAsync(c, home);
         }
@@ -202,6 +204,59 @@ public static class RoomChecks
         }
 
         c.Check("눕혀 연 게스트", "전원·콘솔 단추가 첫 화면에 다 보임", bad.Count == 0 ? "모두" : "안 보임 " + string.Join(", ", bad), bad.Count == 0);
+    }
+
+    /// <summary>눕혀 보는 작업 로그 — 상태가 로그 옆에 있어, [자세히]를 펼치거나 찾는 동안에도 로그가 남는다. 세우면 다시 로그 위다.</summary>
+    private static async Task LowTaskLogAsync(CheckContext c, Page home)
+    {
+        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
+        var task = c.Cluster.Tasks.First(t => t.IsFailed);
+        var seen = new List<string>();
+        var ok = true;
+        c.Fake("tasklog_lines=60");
+        foreach (var (width, height) in new[] { (860, 412), (740, 360) })
+        {
+            Turn(c, width, height);
+            await c.Wait(AppServices.Navigator.PushAsync(new TaskLogViewModel(c.Session.Api, task)));
+            var log = LogOf(c);
+            c.Shot($"room-low-task-{width}");
+            var room = View(log).Bounds.Height;
+            ok &= room >= 200 && Lines(log).LastOrDefault() == Count(log) - 1;
+
+            ClickAt(c, Visible<Button>(c).First(b => b.Name == "DetailsButton"));
+            c.Pump(300);
+            var number = TextBlocks(c).First(t => t.Text == task.Upid);
+            number.BringIntoView();
+            c.Pump(300);
+            c.Shot($"room-low-task-details-{width}");
+            var opened = View(log).Bounds.Height;
+            ok &= opened >= 200 && IsWhole(number);
+
+            var find = Visible<TextBox>(c).First(b => b.PlaceholderText == L.T("Tables_LogFind"));
+            find.Focus();
+            shell.ApplyKeyboardInset(200);
+            c.Pump(500);
+            Type(c, find, "line");
+            c.Shot($"room-low-task-find-{width}");
+            ok &= IsWhole(find) && Lines(log).Count >= 2;
+            seen.Add($"{width}: {room:F0}, 펼치면 {opened:F0}, 찾는 동안 {Lines(log).Count}줄");
+            shell.ApplyKeyboardInset(0);
+            await HomeAsync(c, home);
+        }
+
+        c.Check("눕혀 보는 작업 로그", "로그가 200 이상이고 마지막 줄까지, [자세히]를 펼쳐도 그대로, 키보드가 떠도 찾기 칸과 두 줄 넘게",
+            string.Join(" · ", seen), ok);
+
+        await c.Wait(AppServices.Navigator.PushAsync(new TaskLogViewModel(c.Session.Api, task)));
+        var turned = LogOf(c);
+        Turn(c, 412, 860);
+        c.Shot("room-low-task-upright");
+        var status = TextBlocks(c).First(t => t.Text == StatusNames.Task(task.Status));
+        var above = turned.TranslatePoint(default, status)!.Value.Y;
+        c.Check("작업 로그를 세우기", "상태가 로그 위에, 로그는 폭을 채움", $"로그가 상태보다 {above:F0} 아래, 폭 {turned.Bounds.Width:F0}",
+            above > 0 && turned.Bounds.Width > 380);
+        c.Fake("tasklog_lines=3");
+        await HomeAsync(c, home);
     }
 
     private static void Turn(CheckContext c, double width, double height)
