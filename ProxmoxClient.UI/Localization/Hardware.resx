@@ -94,8 +94,8 @@
   <data name="Gs_NetworkRefused" xml:space="preserve">
     <value>읽지 못함</value>
   </data>
-  <data name="Gs_VmNetworkTitle" xml:space="preserve">
-    <value>VM {0} 네트워크</value>
+  <data name="Gs_NetworkTitle" xml:space="preserve">
+    <value>네트워크 정보 · {0}</value>
   </data>
   <data name="Gs_NetworkDetails" xml:space="preserve">
     <value>자세히</value>
@@ -119,7 +119,7 @@
     <value>당시 설정</value>
   </data>
   <data name="Gs_SnapshotConfigTitle" xml:space="preserve">
-    <value>{0} 스냅숏의 설정</value>
+    <value>스냅숏의 설정 · {0}</value>
   </data>
   <data name="Gs_SnapshotThen" xml:space="preserve">
     <value>당시 값</value>

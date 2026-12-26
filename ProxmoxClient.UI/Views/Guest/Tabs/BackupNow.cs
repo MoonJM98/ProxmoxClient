@@ -13,7 +13,7 @@ internal static class BackupNow
 {
     public static Task ShowAsync(ProxmoxApiClient api, PveResource guest)
     {
-        var title = L.T("Shell_BackupNowTitle", GuestTasks.Title(guest));
+        var title = L.T("Shell_BackupNowTitle", $"{guest.VmId} {guest.Name}");
         return PlatformInfo.IsDesktop
             ? AppServices.Dialogs.ShowSheetAsync(new BackupSheet(title, api, guest))
             : AppServices.Navigator.PushViewAsync(title, new BackupTab(api, guest, () => _ = AppServices.Navigator.PopAsync()));

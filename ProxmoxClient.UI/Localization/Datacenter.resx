@@ -420,7 +420,7 @@
     <value>작업 상세</value>
   </data>
   <data name="Dc2_JobDetailTitle" xml:space="preserve">
-    <value>백업 작업 {0}</value>
+    <value>백업 작업 · {0}</value>
   </data>
   <data name="Dc2_JobSettings" xml:space="preserve">
     <value>설정</value>
@@ -471,7 +471,7 @@
     <value>켜진 컨테이너 {0}개({1})는 껐다 켜며 옮깁니다. 그동안 서비스가 끊깁니다.</value>
   </data>
   <data name="Dc2_PoolAclTitle" xml:space="preserve">
-    <value>풀 {0} 권한</value>
+    <value>풀 권한 · {0}</value>
   </data>
   <data name="Dc2_PoolAclHint" xml:space="preserve">
     <value>이 풀에 직접 준 권한입니다. 풀에 든 게스트와 저장소에도 적용됩니다.</value>

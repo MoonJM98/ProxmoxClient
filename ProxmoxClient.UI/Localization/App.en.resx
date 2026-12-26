@@ -1363,7 +1363,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>No</value>
   </data>
   <data name="GuestOptions_EditTitle" xml:space="preserve">
-    <value>Edit: {0}</value>
+    <value>Edit · {0}</value>
   </data>
   <data name="GuestOptions_DescriptionTooLong" xml:space="preserve">
     <value>The description cannot exceed {0} KiB.</value>
@@ -1732,10 +1732,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add user</value>
   </data>
   <data name="DcUsers_EditTitle" xml:space="preserve">
-    <value>Edit user: {0}</value>
+    <value>Edit user · {0}</value>
   </data>
   <data name="DcUsers_PasswordTitle" xml:space="preserve">
-    <value>Change password: {0}</value>
+    <value>Change password · {0}</value>
   </data>
   <data name="DcUsers_UserName" xml:space="preserve">
     <value>User name</value>
@@ -1816,7 +1816,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add backup job</value>
   </data>
   <data name="DcBackup_EditTitle" xml:space="preserve">
-    <value>Edit backup job: {0}</value>
+    <value>Edit backup job · {0}</value>
   </data>
   <data name="DcBackup_Added" xml:space="preserve">
     <value>Backup job added.</value>
@@ -1843,7 +1843,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add replication job</value>
   </data>
   <data name="DcReplication_EditTitle" xml:space="preserve">
-    <value>Edit replication job: {0}</value>
+    <value>Edit replication job · {0}</value>
   </data>
   <data name="DcReplication_Added" xml:space="preserve">
     <value>Replication job added.</value>
@@ -1864,7 +1864,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add HA resource</value>
   </data>
   <data name="DcHa_EditTitle" xml:space="preserve">
-    <value>Edit HA resource: {0}</value>
+    <value>Edit HA resource · {0}</value>
   </data>
   <data name="DcHa_Added" xml:space="preserve">
     <value>HA resource added.</value>
@@ -1894,7 +1894,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add {0} storage</value>
   </data>
   <data name="DcStorage_EditTitle" xml:space="preserve">
-    <value>Edit storage: {0}</value>
+    <value>Edit storage · {0}</value>
   </data>
   <data name="DcStorage_Added" xml:space="preserve">
     <value>Storage added.</value>
@@ -1993,7 +1993,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Resource rule</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
-    <value>Edit HA rule: {0}</value>
+    <value>Edit HA rule · {0}</value>
   </data>
   <data name="DcHaRules_NodesHint" xml:space="preserve">
     <value>Nodes (e.g. pve1:2,pve2)</value>
@@ -2055,7 +2055,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add VLAN</value>
   </data>
   <data name="NodeNetwork_EditTitle" xml:space="preserve">
-    <value>Edit interface: {0}</value>
+    <value>Edit interface · {0}</value>
   </data>
   <data name="NodeNetwork_BridgePorts" xml:space="preserve">
     <value>Bridge ports</value>
@@ -2286,7 +2286,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Wipe disk</value>
   </data>
   <data name="NodeDisks_WipeTitle" xml:space="preserve">
-    <value>Wipe disk: {0} on node {1} (all data will be lost)</value>
+    <value>Wipe disk · {0} on {1} (all data will be lost)</value>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
     <value>Disk wiped.</value>
@@ -2295,13 +2295,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Create</value>
   </data>
   <data name="NodeDisks_CreateTitle" xml:space="preserve">
-    <value>Create {0} on node {1}</value>
+    <value>Create {0} · {1}</value>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
     <value>Created.</value>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
-    <value>Destroy {0} on node {1}</value>
+    <value>Destroy {0} · {1}</value>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
     <value>Removed.</value>
@@ -2355,7 +2355,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Changelog</value>
   </data>
   <data name="NodeApt_ChangelogTitle" xml:space="preserve">
-    <value>{0} changelog</value>
+    <value>Changelog · {0}</value>
   </data>
   <data name="NodeApt_Upgrade" xml:space="preserve">
     <value>Upgrade</value>
@@ -2496,7 +2496,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Shut down node</value>
   </data>
   <data name="NodePower_CommandTitle" xml:space="preserve">
-    <value>{0}: {1} - all guests on this node will stop</value>
+    <value>{0} · {1} - all guests on this node will stop</value>
   </data>
   <data name="NodePower_CommandSent" xml:space="preserve">
     <value>Request sent. The connection to the node may drop for a while.</value>
@@ -2628,7 +2628,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Log</value>
   </data>
   <data name="NodeReplication_LogTitle" xml:space="preserve">
-    <value>Replication {0} log</value>
+    <value>Replication log · {0}</value>
   </data>
   <data name="DcFirewall_Rules" xml:space="preserve">
     <value>Rules</value>
@@ -2694,13 +2694,13 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Entries</value>
   </data>
   <data name="DcFirewall_EntriesTitle" xml:space="preserve">
-    <value>IP set {0}</value>
+    <value>IP set · {0}</value>
   </data>
   <data name="DcFirewall_EntriesHint" xml:space="preserve">
     <value>Addresses in this set.</value>
   </data>
   <data name="DcFirewall_GroupRulesTitle" xml:space="preserve">
-    <value>Security group {0} rules</value>
+    <value>Security group rules · {0}</value>
   </data>
   <data name="DcFirewall_Added" xml:space="preserve">
     <value>Added.</value>
@@ -2748,7 +2748,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add {0} metric server</value>
   </data>
   <data name="DcMetrics_EditTitle" xml:space="preserve">
-    <value>Edit metric server: {0}</value>
+    <value>Edit metric server · {0}</value>
   </data>
   <data name="DcMetrics_Path" xml:space="preserve">
     <value>Path prefix</value>
@@ -2850,7 +2850,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add {0} realm</value>
   </data>
   <data name="DcRealms_EditTitle" xml:space="preserve">
-    <value>Edit realm: {0}</value>
+    <value>Edit realm · {0}</value>
   </data>
   <data name="DcRealms_Default" xml:space="preserve">
     <value>Default for login</value>
@@ -2904,7 +2904,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Sync</value>
   </data>
   <data name="DcRealms_SyncTitle" xml:space="preserve">
-    <value>Sync realm: {0}</value>
+    <value>Sync realm · {0}</value>
   </data>
   <data name="DcRealms_SyncScope" xml:space="preserve">
     <value>Scope</value>
@@ -2940,7 +2940,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Add role</value>
   </data>
   <data name="DcRoles_EditTitle" xml:space="preserve">
-    <value>Edit role: {0}</value>
+    <value>Edit role · {0}</value>
   </data>
   <data name="DcRoles_Added" xml:space="preserve">
     <value>Role added.</value>
@@ -2964,7 +2964,7 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Created</value>
   </data>
   <data name="DcTfa_ToggleTitle" xml:space="preserve">
-    <value>Enable/disable TFA: {0} {1}</value>
+    <value>Enable/disable TFA · {0} {1}</value>
   </data>
   <data name="DcTfa_Toggled" xml:space="preserve">
     <value>Updated.</value>
@@ -2988,10 +2988,10 @@ Try again, or install it yourself with [Open download page].</value>
     <value>Privilege separation</value>
   </data>
   <data name="DcTokens_AddTitle" xml:space="preserve">
-    <value>Add token for {0}</value>
+    <value>Add token · {0}</value>
   </data>
   <data name="DcTokens_EditTitle" xml:space="preserve">
-    <value>Edit token: {0}</value>
+    <value>Edit token · {0}</value>
   </data>
   <data name="DcTokens_SecretTitle" xml:space="preserve">
     <value>Token secret</value>
@@ -3214,7 +3214,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>ISO image</value>
   </data>
   <data name="DeviceTable_ResizeTitle" xml:space="preserve">
-    <value>Resize disk: {0}</value>
+    <value>Resize disk · {0}</value>
   </data>
   <data name="DeviceTable_SizeInvalid" xml:space="preserve">
     <value>The size must be a number greater than 0.</value>
@@ -3232,7 +3232,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Migrate</value>
   </data>
   <data name="GuestLife_MigrateTitle" xml:space="preserve">
-    <value>Migrate guest {0} ({1})</value>
+    <value>Migrate guest · {0} {1}</value>
   </data>
   <data name="GuestLife_Online" xml:space="preserve">
     <value>Online (live) migration</value>
@@ -3253,7 +3253,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Delete guest</value>
   </data>
   <data name="GuestLife_DeleteTitle" xml:space="preserve">
-    <value>Delete guest {0} ({1})</value>
+    <value>Delete guest · {0} {1}</value>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
     <value>Also remove from backup jobs, replication and HA</value>
@@ -3286,10 +3286,10 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Show configuration</value>
   </data>
   <data name="BackupList_ConfigTitle" xml:space="preserve">
-    <value>Guest configuration in {0}</value>
+    <value>Guest configuration in backup · {0}</value>
   </data>
   <data name="BackupList_NotesTitle" xml:space="preserve">
-    <value>Backup notes: {0}</value>
+    <value>Backup notes · {0}</value>
   </data>
   <data name="BackupList_Saved" xml:space="preserve">
     <value>Saved.</value>
@@ -3364,7 +3364,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>ISO images for installing VMs. Upload them or download directly from a URL.</value>
   </data>
   <data name="StorageContent_TemplatesHint" xml:space="preserve">
-    <value>Container templates. Use 'Templates' to download ones provided by Proxmox.</value>
+    <value>CT templates. Use 'Templates' to download ones provided by Proxmox.</value>
   </data>
   <data name="StorageContent_ImagesHint" xml:space="preserve">
     <value>VM disks and CT volumes. 'No guest' means the guest was removed or you are not allowed to see it.</value>
@@ -3409,7 +3409,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Log</value>
   </data>
   <data name="TasksTab_LogTitle" xml:space="preserve">
-    <value>Task log: {0} {1}</value>
+    <value>Task log · {0} {1}</value>
   </data>
   <data name="TasksTab_Stopped" xml:space="preserve">
     <value>Task stopped.</value>
@@ -3418,7 +3418,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Members</value>
   </data>
   <data name="DcPools_MembersTitle" xml:space="preserve">
-    <value>Members of pool {0}</value>
+    <value>Pool members · {0}</value>
   </data>
   <data name="DcPools_MembersHint" xml:space="preserve">
     <value>Guests and storages in this pool. Permissions on the pool apply to them.</value>
@@ -3538,7 +3538,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Guest agent info</value>
   </data>
   <data name="GuestLife_AgentInfoTitle" xml:space="preserve">
-    <value>Guest {0} information</value>
+    <value>Guest agent info · {0}</value>
   </data>
   <data name="GuestLife_AgentInfoHint" xml:space="preserve">
     <value>Information reported by the QEMU guest agent. The agent must be installed and running.</value>
@@ -3589,7 +3589,7 @@ Network changes made on a node but not applied yet are applied too. A wrong conf
     <value>Prune</value>
   </data>
   <data name="Prune_Title" xml:space="preserve">
-    <value>Prune backups - {0} ({1})</value>
+    <value>Prune backups · {0} ({1})</value>
   </data>
   <data name="Prune_NoGuest" xml:space="preserve">
     <value>The guest of this backup is unknown, so it can't be pruned.</value>
@@ -3662,7 +3662,7 @@ Continue?</value>
     <value>Edit notes</value>
   </data>
   <data name="SnapshotDialog_EditNoteTitle" xml:space="preserve">
-    <value>Snapshot notes - {0}</value>
+    <value>Snapshot notes · {0}</value>
   </data>
   <data name="SnapshotDialog_NoteSaved" xml:space="preserve">
     <value>Saved notes of snapshot '{0}'.</value>
@@ -3691,9 +3691,6 @@ Continue?</value>
   <data name="GuestAgent_CtNetwork" xml:space="preserve">
     <value>Network info</value>
   </data>
-  <data name="GuestAgent_CtNetworkTitle" xml:space="preserve">
-    <value>CT {0} network</value>
-  </data>
   <data name="GuestAgent_CtNetworkHint" xml:space="preserve">
     <value>Interfaces and IPs inside the container (running only).</value>
   </data>
@@ -3716,7 +3713,7 @@ Continue?</value>
     <value>Set guest password</value>
   </data>
   <data name="GuestAgent_SetPasswordTitle" xml:space="preserve">
-    <value>VM {0} - guest user password</value>
+    <value>Set guest password · {0}</value>
   </data>
   <data name="GuestAgent_PasswordConfirm" xml:space="preserve">
     <value>Confirm password</value>
@@ -3731,7 +3728,7 @@ Continue?</value>
     <value>Pending values</value>
   </data>
   <data name="CloudInit_PendingTitle" xml:space="preserve">
-    <value>VM {0} Cloud-Init pending values</value>
+    <value>Cloud-Init pending values · {0}</value>
   </data>
   <data name="CloudInit_PendingHint" xml:space="preserve">
     <value>Pending values reach the drive after 'Regenerate Image'.</value>
@@ -3749,7 +3746,7 @@ Continue?</value>
     <value>Generated config</value>
   </data>
   <data name="CloudInit_DumpTitle" xml:space="preserve">
-    <value>Generated Cloud-Init config · VM {0}</value>
+    <value>Generated Cloud-Init config · {0}</value>
   </data>
   <data name="CloudInit_DumpUser" xml:space="preserve">
     <value>User</value>
@@ -3770,7 +3767,7 @@ Continue?</value>
     <value>Relocate</value>
   </data>
   <data name="DcHa_MoveTitle" xml:space="preserve">
-    <value>HA {0} - {1}</value>
+    <value>HA {0} · {1}</value>
   </data>
   <data name="DcHa_MoveRequested" xml:space="preserve">
     <value>Requested from the HA manager (the move shows up shortly).</value>
@@ -3794,7 +3791,7 @@ Continue?</value>
     <value>Ceph flags changed.</value>
   </data>
   <data name="CephPool_EditTitle" xml:space="preserve">
-    <value>Edit pool - {0}</value>
+    <value>Edit pool · {0}</value>
   </data>
   <data name="CephPool_TargetRatio" xml:space="preserve">
     <value>Target ratio</value>
@@ -3821,7 +3818,7 @@ Continue?</value>
     <value>System report</value>
   </data>
   <data name="NodeReport_Title" xml:space="preserve">
-    <value>{0} system report</value>
+    <value>System report · {0}</value>
   </data>
   <data name="GuestAgent_PasswordShort" xml:space="preserve">
     <value>The password needs at least {0} characters.</value>
@@ -3833,7 +3830,7 @@ Continue?</value>
     <value>Change contact</value>
   </data>
   <data name="DcAcme_EditContactTitle" xml:space="preserve">
-    <value>ACME account contact - {0}</value>
+    <value>ACME account contact · {0}</value>
   </data>
   <data name="DcAcme_ContactUpdated" xml:space="preserve">
     <value>Account contact updated.</value>
@@ -3907,7 +3904,7 @@ HA will recover guests again if a node fails.</value>
     <value>Details</value>
   </data>
   <data name="CephOsd_DetailsTitle" xml:space="preserve">
-    <value>{0} details</value>
+    <value>OSD details · {0}</value>
   </data>
   <data name="DcSdn_DryRun" xml:space="preserve">
     <value>Preview apply</value>
@@ -3979,7 +3976,7 @@ HA will recover guests again if a node fails.</value>
     <value>Status</value>
   </data>
   <data name="CephPool_StatusTitle" xml:space="preserve">
-    <value>Pool {0} status</value>
+    <value>Pool status · {0}</value>
   </data>
   <data name="HwEd_MdevPickDevice" xml:space="preserve">
     <value>Pick the PCI device (or mapping) first.</value>
@@ -3991,7 +3988,7 @@ HA will recover guests again if a node fails.</value>
     <value>File restore</value>
   </data>
   <data name="FileRestore_Title" xml:space="preserve">
-    <value>File restore - {0}</value>
+    <value>File restore · {0}</value>
   </data>
   <data name="FileRestore_Hint" xml:space="preserve">
     <value>Double-click to open a folder. The first listing can take a while while the server starts a restore VM.</value>
@@ -4096,7 +4093,7 @@ HA will recover guests again if a node fails.</value>
     <value>Unsupported</value>
   </data>
   <data name="CephFs_DeleteTitle" xml:space="preserve">
-    <value>Delete CephFS - {0}</value>
+    <value>Delete CephFS · {0}</value>
   </data>
   <data name="CephFs_RemovePools" xml:space="preserve">
     <value>Also remove data and metadata pools</value>
@@ -4201,7 +4198,7 @@ HA will recover guests again if a node fails.</value>
     <value>Add CPU model</value>
   </data>
   <data name="CpuModel_EditTitle" xml:space="preserve">
-    <value>Edit CPU model - {0}</value>
+    <value>Edit CPU model · {0}</value>
   </data>
   <data name="CpuModel_Added" xml:space="preserve">
     <value>CPU model added.</value>
@@ -4261,7 +4258,7 @@ HA will recover guests again if a node fails.</value>
     <value>Set up Ceph and created the first monitor.</value>
   </data>
   <data name="DcSdn_VnetFirewallTitle" xml:space="preserve">
-    <value>VNet {0} firewall</value>
+    <value>VNet firewall · {0}</value>
   </data>
   <data name="DcSdn_IpAdd" xml:space="preserve">
     <value>Add IP mapping</value>
@@ -4384,7 +4381,7 @@ HA will recover guests again if a node fails.</value>
     <value>Agent details</value>
   </data>
   <data name="GuestAgent_DetailsTitle" xml:space="preserve">
-    <value>VM {0} guest agent info</value>
+    <value>Agent details · {0}</value>
   </data>
   <data name="GuestAgent_DetailsHint" xml:space="preserve">
     <value>Values reported by the guest agent (read-only).</value>
@@ -4429,7 +4426,7 @@ HA will recover guests again if a node fails.</value>
     <value>Run command</value>
   </data>
   <data name="AgentTool_ExecTitle" xml:space="preserve">
-    <value>VM {0} - run a command in the guest</value>
+    <value>Run a command in the guest · {0}</value>
   </data>
   <data name="AgentTool_Command" xml:space="preserve">
     <value>Command</value>
@@ -4448,7 +4445,7 @@ HA will recover guests again if a node fails.</value>
 Continue?</value>
   </data>
   <data name="AgentTool_ExecResultTitle" xml:space="preserve">
-    <value>Result - {0}</value>
+    <value>Result · {0}</value>
   </data>
   <data name="AgentTool_ExecDone" xml:space="preserve">
     <value>Command finished (exit code {0}).</value>
@@ -4472,7 +4469,7 @@ Continue?</value>
     <value>Read file</value>
   </data>
   <data name="AgentTool_ReadTitle" xml:space="preserve">
-    <value>VM {0} - read a guest file</value>
+    <value>Read a guest file · {0}</value>
   </data>
   <data name="AgentTool_PathHint" xml:space="preserve">
     <value>Full path inside the guest - e.g. /etc/hostname, C:\Windows\win.ini</value>
@@ -4481,7 +4478,7 @@ Continue?</value>
     <value>Write file</value>
   </data>
   <data name="AgentTool_WriteTitle" xml:space="preserve">
-    <value>VM {0} - write a guest file</value>
+    <value>Write a guest file · {0}</value>
   </data>
   <data name="AgentTool_Content" xml:space="preserve">
     <value>Content</value>
@@ -4547,7 +4544,7 @@ Continue?</value>
     <value>Import</value>
   </data>
   <data name="Import_Title" xml:space="preserve">
-    <value>Import guest - {0}</value>
+    <value>Import guest · {0}</value>
   </data>
   <data name="Import_TargetStorage" xml:space="preserve">
     <value>Target storage</value>
@@ -4614,7 +4611,7 @@ Continue?</value>
     <value>No unused disks.</value>
   </data>
   <data name="GuestLife_UnlinkTitle" xml:space="preserve">
-    <value>VM {0} - delete unused disks</value>
+    <value>Delete unused disks · {0}</value>
   </data>
   <data name="GuestLife_UnlinkPick" xml:space="preserve">
     <value>Disks to delete</value>
@@ -4747,7 +4744,7 @@ Add one to set the user, password and network.</value>
     <value>Files</value>
   </data>
   <data name="GuestFiles_WindowTitle" xml:space="preserve">
-    <value>Files - {0}</value>
+    <value>Files · {0}</value>
   </data>
   <data name="GuestFiles_ShowHidden" xml:space="preserve">
     <value>Show hidden files</value>
@@ -4995,7 +4992,7 @@ Overwrite them?</value>
     <value>Pool created.</value>
   </data>
   <data name="CephTab_DeletePoolTitle" xml:space="preserve">
-    <value>Delete Ceph pool {0} - all data in it is lost</value>
+    <value>Delete Ceph pool · {0} - all data in it is lost</value>
   </data>
   <data name="CephTab_PoolDeleted" xml:space="preserve">
     <value>Pool deleted.</value>
@@ -5123,7 +5120,7 @@ Overwrite them?</value>
     <value>OSD created.</value>
   </data>
   <data name="CephTab_DeleteOsdTitle" xml:space="preserve">
-    <value>Destroy {0} - it must be out and stopped first</value>
+    <value>Destroy OSD · {0} - it must be out and stopped first</value>
   </data>
   <data name="CephTab_OsdDeleted" xml:space="preserve">
     <value>OSD deleted.</value>
@@ -5144,7 +5141,7 @@ Overwrite them?</value>
     <value>Created.</value>
   </data>
   <data name="CephTab_DeleteServiceTitle" xml:space="preserve">
-    <value>Destroy {0}</value>
+    <value>Destroy service · {0}</value>
   </data>
   <data name="CephTab_ServiceDeleted" xml:space="preserve">
     <value>Deleted.</value>
@@ -5171,7 +5168,7 @@ Overwrite them?</value>
     <value>Add HA group</value>
   </data>
   <data name="DcHaGroups_EditTitle" xml:space="preserve">
-    <value>Edit HA group: {0}</value>
+    <value>Edit HA group · {0}</value>
   </data>
   <data name="DcHaGroups_Added" xml:space="preserve">
     <value>HA group added.</value>
@@ -5636,10 +5633,10 @@ Overwrite them?</value>
     <value>Virtiofs</value>
   </data>
   <data name="HwDisk_MoveTitle" xml:space="preserve">
-    <value>Move disk: {0}</value>
+    <value>Move disk · {0}</value>
   </data>
   <data name="HwDisk_ReassignTitle" xml:space="preserve">
-    <value>Reassign disk: {0}</value>
+    <value>Reassign disk · {0}</value>
   </data>
   <data name="HwDisk_TargetGuest" xml:space="preserve">
     <value>Target Guest</value>
@@ -6305,7 +6302,7 @@ Overwrite them?</value>
     <value>Separate with commas or spaces</value>
   </data>
   <data name="Wz_NoTemplate" xml:space="preserve">
-    <value>No container templates on this node's storages.</value>
+    <value>No CT templates on this node's storages.</value>
   </data>
   <data name="Wz_PickTemplate" xml:space="preserve">
     <value>Select a template.</value>
@@ -6653,7 +6650,7 @@ Overwrite them?</value>
     <value>API token {0}</value>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
-    <value>Edit Group - {0}</value>
+    <value>Edit Group · {0}</value>
   </data>
   <data name="DcGroups_Updated" xml:space="preserve">
     <value>Group updated.</value>
@@ -6734,13 +6731,13 @@ Overwrite them?</value>
     <value>Copy</value>
   </data>
   <data name="FwRule_CopyTitle" xml:space="preserve">
-    <value>Copy Rule - #{0}</value>
+    <value>Copy Rule · #{0}</value>
   </data>
   <data name="FwRule_Dest" xml:space="preserve">
     <value>Destination</value>
   </data>
   <data name="FwRule_EditTitle" xml:space="preserve">
-    <value>Edit Rule - #{0}</value>
+    <value>Edit Rule · #{0}</value>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
     <value>Rules apply from top to bottom. Drag a row with the mouse to reorder.</value>
@@ -6821,7 +6818,7 @@ Overwrite them?</value>
     <value>Container</value>
   </data>
   <data name="StorageContent_vztmpl" xml:space="preserve">
-    <value>Container template</value>
+    <value>CT template</value>
   </data>
   <data name="StorageContent_backup" xml:space="preserve">
     <value>VZDump backup file</value>
@@ -7169,7 +7166,7 @@ Overwrite them?</value>
     <value>EBGP Multihop</value>
   </data>
   <data name="DcSdn_EditTitle" xml:space="preserve">
-    <value>Edit SDN - {0}</value>
+    <value>Edit SDN · {0}</value>
   </data>
   <data name="DcSdn_ExitLocalRouting" xml:space="preserve">
     <value>Exit Nodes Local Routing</value>
@@ -7295,7 +7292,7 @@ Overwrite them?</value>
     <value>e.g. https://gotify.example.com</value>
   </data>
   <data name="DcMapping_EditTitle" xml:space="preserve">
-    <value>Edit Mapping - {0}</value>
+    <value>Edit Mapping · {0}</value>
   </data>
   <data name="DcMapping_Updated" xml:space="preserve">
     <value>Mapping updated.</value>
@@ -7406,7 +7403,7 @@ Overwrite them?</value>
     <value>Zstd Threads</value>
   </data>
   <data name="DcPools_EditTitle" xml:space="preserve">
-    <value>Edit Pool - {0}</value>
+    <value>Edit Pool · {0}</value>
   </data>
   <data name="DcPools_Updated" xml:space="preserve">
     <value>Pool updated.</value>
@@ -7472,7 +7469,7 @@ Overwrite them?</value>
     <value>Add Sync Job</value>
   </data>
   <data name="DcRealmJob_EditTitle" xml:space="preserve">
-    <value>Edit Sync Job - {0} ({1})</value>
+    <value>Edit Sync Job · {0} ({1})</value>
   </data>
   <data name="DcRealmJob_Added" xml:space="preserve">
     <value>Sync job added.</value>
@@ -7580,10 +7577,10 @@ Overwrite them?</value>
     <value>Add Fabric</value>
   </data>
   <data name="DcFabric_AddTypeTitle" xml:space="preserve">
-    <value>Add Fabric - {0} ({1})</value>
+    <value>Add Fabric · {0} ({1})</value>
   </data>
   <data name="DcFabric_EditTitle" xml:space="preserve">
-    <value>Edit Fabric - {0}</value>
+    <value>Edit Fabric · {0}</value>
   </data>
   <data name="DcFabric_Added" xml:space="preserve">
     <value>Fabric added. Press 'Apply' to activate it.</value>
@@ -7604,7 +7601,7 @@ Overwrite them?</value>
     <value>Nodes</value>
   </data>
   <data name="DcFabric_NodesTitle" xml:space="preserve">
-    <value>Fabric Nodes - {0}</value>
+    <value>Fabric Nodes · {0}</value>
   </data>
   <data name="DcFabric_NodesHint" xml:space="preserve">
     <value>Nodes in this fabric and the interfaces that connect them. SDN 'Apply' is needed afterwards.</value>
@@ -7637,7 +7634,7 @@ Overwrite them?</value>
     <value>Add Fabric Node</value>
   </data>
   <data name="DcFabric_NodeEditTitle" xml:space="preserve">
-    <value>Edit Fabric Node - {0}</value>
+    <value>Edit Fabric Node · {0}</value>
   </data>
   <data name="DcFabric_NodeAdded" xml:space="preserve">
     <value>Node added to the fabric.</value>
@@ -7809,10 +7806,10 @@ Accept only if you have verified this change with the server administrator. Trus
     <value>Open the guest file window</value>
   </data>
   <data name="Remote_SmbTitle" xml:space="preserve">
-    <value>SMB connection - {0}</value>
+    <value>SMB connection · {0}</value>
   </data>
   <data name="Remote_FtpTitle" xml:space="preserve">
-    <value>FTP connection - {0}</value>
+    <value>FTP connection · {0}</value>
   </data>
   <data name="Remote_Host" xml:space="preserve">
     <value>Address</value>

@@ -16,7 +16,7 @@ internal static class SnapshotForm
     public static async Task<(string Name, string Upid)?> ShowAsync(ProxmoxApiClient api, PveResource guest, string? name = null)
     {
         var options = await SnapshotOptions.LoadAsync(api, guest);
-        var title = L.T("Shell_TakeSnapshotTitle", GuestTasks.Title(guest));
+        var title = L.T("Shell_TakeSnapshotTitle", $"{guest.VmId} {guest.Name}");
         var upid = string.Empty;
         var values = await FormDialog.SubmitAsync(title, options.Fields(name ?? $"snap-{DateTime.Now:yyyyMMdd-HHmm}"), async form =>
         {

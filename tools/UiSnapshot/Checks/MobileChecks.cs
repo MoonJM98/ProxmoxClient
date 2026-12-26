@@ -660,12 +660,23 @@ public static class MobileChecks
         Open("GuestTab_Snapshots");
         await BackAsync(c);
         Open("Phone_UsageGraph");
+        await BackAsync(c);
+        Open("Shell_BackupNow");
+        await HomeAsync(c, home);
+        await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 200))));
+        c.Pump(500);
+        Open("GuestAgent_CtNetwork");
         await HomeAsync(c, home);
         await c.Wait(AppServices.Navigator.PushAsync(new NodeDetailViewModel(c.Session, c.Cluster.Nodes.First(n => n.Node == "pve1"), c.Cluster.Guests)));
         c.Pump(500);
         Open("Phone_UsageGraph");
+        await BackAsync(c);
+        Open("NodeTab_Shell");
         c.Check("하위 화면 제목", "기능 · 대상", string.Join(" | ", titles), titles.SequenceEqual(
-            [$"{L.T("GuestTab_Snapshots")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · pve1"]));
+        [
+            $"{L.T("GuestTab_Snapshots")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · 100 web-01", $"{L.T("Shell_BackupNow").TrimEnd('…')} · 100 web-01",
+            $"{L.T("GuestAgent_CtNetwork")} · 200 dns", $"{L.T("Phone_UsageGraph")} · pve1", $"{L.T("NodeTab_Shell")} · pve1"
+        ]));
         await HomeAsync(c, home);
 
         void Open(string labelKey)

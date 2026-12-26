@@ -39,7 +39,7 @@ internal static class GuestNetworkView
     public static string? Show(ProxmoxApiClient api, PveResource guest, object? owner)
     {
         var isCt = guest.Kind == ResourceKind.Lxc;
-        return AppUi.ShowView(owner, UiText.T(isCt ? "GuestAgent_CtNetworkTitle" : "Gs_VmNetworkTitle", guest.VmId),
+        return AppUi.ShowView(owner, UiText.T("Gs_NetworkTitle", $"{guest.VmId} {guest.Name}"),
             new TableSpec(async () =>
             {
                 var network = await api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId);

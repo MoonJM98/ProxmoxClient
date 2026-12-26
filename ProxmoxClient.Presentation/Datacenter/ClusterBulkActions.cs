@@ -107,7 +107,7 @@ internal static class ClusterBulkActions
         if (guests.Count == 0) return UiText.T("DcBulk_NoGuests");
 
         var choices = guests.Select(g => (g.VmId.ToString(), $"{g.VmId}  {g.Name} - {g.Node}")).ToList();
-        return await SubmitTaskAsync(api, owner, pool is null ? UiText.T(labelKey) : $"{UiText.T(labelKey)} - {pool}",
+        return await SubmitTaskAsync(api, owner, pool is null ? UiText.T(labelKey) : $"{UiText.T(labelKey)} · {pool}",
         [
             new FormField
             {

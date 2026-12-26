@@ -54,7 +54,7 @@ Set in the web interface. Saving here leaves them unchanged.</value>
     <value>View changes</value>
   </data>
   <data name="Nh_NetworkChangesTitle" xml:space="preserve">
-    <value>{0} network — pending changes</value>
+    <value>Pending network changes · {0}</value>
   </data>
   <data name="Nh_NetworkApplied" xml:space="preserve">
     <value>Network configuration applied.</value>

@@ -229,8 +229,8 @@ if (target == "restore")
     var statePath = Path.Combine(profileDir, "open-terminals.txt");
     OpenTerminalEntry[] crashed =
     [
-        OpenTerminalEntry.From(fakeProfile, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "pve1 · 셸", null),
-        OpenTerminalEntry.From(otherProfile, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("x"), "x · 셸", null),
+        OpenTerminalEntry.From(fakeProfile, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "셸 · pve1", null),
+        OpenTerminalEntry.From(otherProfile, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("x"), "셸 · x", null),
         OpenTerminalEntry.From(fakeProfile,
             ProxmoxClient.Core.Models.ConsoleTarget.ForGuest("pve2", ProxmoxClient.Core.Models.ResourceKind.Lxc, 200),
             "200 · dns", new ProxmoxClient.Core.Models.PveResource { Name = "dns" })
@@ -261,7 +261,7 @@ if (target == "restore")
         Pump(150);
     }
     Check0("로그인 뒤 묻기", "터미널 2개 제목", askedText.Replace("\n", " "),
-        askedText.Contains("2") && askedText.Contains("pve1 · 셸") && askedText.Contains("200 · dns") && !askedText.Contains("x · 셸"));
+        askedText.Contains("2") && askedText.Contains("셸 · pve1") && askedText.Contains("200 · dns") && !askedText.Contains("셸 · x"));
 
     string TermScreen(ProxmoxClient.UI.Views.Terminal.TerminalPage tp)
     {
@@ -284,13 +284,13 @@ if (target == "restore")
     var left = SessionKeepAlive.ReadState(statePath);
     Check0("남은 기록", "다른 서버 것만 남고 연 터미널은 새로 기록",
         string.Join(", ", left.Select(e => e.Title)),
-        SessionKeepAlive.Pending.Count == 1 && SessionKeepAlive.Pending[0].Title == "x · 셸"
-        && left.Any(e => e.Title == "200 · dns") && left.Any(e => e.Title == "x · 셸"));
+        SessionKeepAlive.Pending.Count == 1 && SessionKeepAlive.Pending[0].Title == "셸 · x"
+        && left.Any(e => e.Title == "200 · dns") && left.Any(e => e.Title == "셸 · x"));
 
     await Wait(AppServices.Navigator.PopAsync()); // 아래 터미널은 보일 때 연결한다
-    WaitFor(() => Connected("pve1 · 셸"), 10000);
-    Check0("뒤로 → 아래 터미널", "pve1 · 셸 연결", (nav.CurrentPage?.DataContext as TerminalViewModel)?.Title ?? "(없음)",
-        Connected("pve1 · 셸"));
+    WaitFor(() => Connected("셸 · pve1"), 10000);
+    Check0("뒤로 → 아래 터미널", "셸 · pve1 연결", (nav.CurrentPage?.DataContext as TerminalViewModel)?.Title ?? "(없음)",
+        Connected("셸 · pve1"));
 
     await Wait(AppServices.Navigator.PopToRootAsync());
     await Wait(profiles.LoadAsync());
@@ -1288,7 +1288,7 @@ async Task RealPveCheck()
     // 6) 노드 셸(실제 termproxy): echo 결과가 화면에
     await Step("node-shell", async () =>
     {
-        var vm = new TerminalViewModel(api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode(nodeName), $"{nodeName} · 셸");
+        var vm = new TerminalViewModel(api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode(nodeName), $"셸 · {nodeName}");
         await Wait(AppServices.Navigator.PushAsync(vm));
         var page = (ProxmoxClient.UI.Views.Terminal.TerminalPage)nav.CurrentPage!;
         WaitFor(() => vm.IsConnected, 20000);
@@ -1691,7 +1691,7 @@ async Task RealShellCheck()
 {
     var results = new List<(string Name, string Expect, string Got, bool Pass)>();
     void Check(string name, string expect, string got, bool pass) => results.Add((name, expect, got, pass));
-    var vm = new TerminalViewModel(cluster.Session.Api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "pve1 · 셸");
+    var vm = new TerminalViewModel(cluster.Session.Api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "셸 · pve1");
     await Wait(AppServices.Navigator.PushAsync(vm));
     var page = (ProxmoxClient.UI.Views.Terminal.TerminalPage)nav.CurrentPage!;
     var term = page.Terminal;
@@ -1874,7 +1874,7 @@ async Task RealShellCheck()
         // 연결 유지 장치가 있으면(Android 포그라운드 서비스) 배경으로 가도 끊지 않는다 — 같은 셸이 그대로(사용자 요청)
         var keep = new FakeKeepAliveHost();
         ProxmoxClient.UI.Platform.SessionKeepAlive.Host = keep;
-        var listed = keep.Titles.SequenceEqual(["pve1 · 셸"]);
+        var listed = keep.Titles.SequenceEqual(["셸 · pve1"]);
         Run("export KEEPMARK=$((6*7))kept");
         Pump(300);
         SetForeground(false);
@@ -1968,7 +1968,7 @@ async Task TerminalCheck()
     var results = new List<(string Name, string Expect, string Got, bool Pass)>();
     void Check(string name, string expect, string got, bool pass) => results.Add((name, expect, got, pass));
 
-    var vm = new TerminalViewModel(cluster.Session.Api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "pve1 · 셸");
+    var vm = new TerminalViewModel(cluster.Session.Api, ProxmoxClient.Core.Models.ConsoleTarget.ForNode("pve1"), "셸 · pve1");
     await Wait(AppServices.Navigator.PushAsync(vm));
     var page = (ProxmoxClient.UI.Views.Terminal.TerminalPage)nav.CurrentPage!;
     var term = page.Terminal;

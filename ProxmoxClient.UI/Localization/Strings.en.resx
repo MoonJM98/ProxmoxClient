@@ -204,10 +204,10 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Console</value>
   </data>
   <data name="Console_SerialTitle" xml:space="preserve">
-    <value>{0} · serial</value>
+    <value>Serial · {0}</value>
   </data>
   <data name="Console_NodeShellTitle" xml:space="preserve">
-    <value>{0} · Shell</value>
+    <value>Shell · {0}</value>
   </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>The server did not respond in time.</value>

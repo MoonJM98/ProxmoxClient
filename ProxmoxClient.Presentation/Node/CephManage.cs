@@ -128,7 +128,7 @@ internal static class CephManage
                     var name = Value(row!, "name");
                     var host = HostOf(row!, node);
                     if (!await CephExtras.ConfirmSafeAsync(api, host, $"{kind}.{name}", "destroy", owner)) return null;
-                    return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
+                    return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", $"{kind}.{name}"),
                         [TypeToConfirmField(expected: name)],
                         _ => api.Ceph.DeleteServiceAsync(host, kind, name),
                         "CephTab_ServiceDeleted", TypedMatches(name));

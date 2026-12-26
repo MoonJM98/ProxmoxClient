@@ -36,7 +36,7 @@ internal static class GuestAgentActions
                 {
                     LabelKey = "GuestAgent_Details", IconKey = "IconList",
                     Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                        UiText.T("GuestAgent_DetailsTitle", guest.VmId), Details(api, guest)))
+                        UiText.T("GuestAgent_DetailsTitle", $"{guest.VmId} {guest.Name}"), Details(api, guest)))
                 },
                 new TableAction
                 {
@@ -71,7 +71,7 @@ internal static class GuestAgentActions
 
     private static Task<string?> SetPasswordAsync(ProxmoxApiClient api, PveResource guest, object? owner)
     {
-        return ActionHelpers.SubmitAsync(owner, UiText.T("GuestAgent_SetPasswordTitle", guest.VmId),
+        return ActionHelpers.SubmitAsync(owner, UiText.T("GuestAgent_SetPasswordTitle", $"{guest.VmId} {guest.Name}"),
         [
             new FormField { Key = "username", LabelKey = "DcUsers_UserName", Required = true, Initial = "root" },
             new FormField { Key = "password", LabelKey = "DcStorage_Password", Kind = FormFieldKind.Password,

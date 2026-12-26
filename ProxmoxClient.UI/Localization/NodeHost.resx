@@ -54,7 +54,7 @@
     <value>내용 보기</value>
   </data>
   <data name="Nh_NetworkChangesTitle" xml:space="preserve">
-    <value>{0} 네트워크 — 적용 전 변경</value>
+    <value>적용 전 네트워크 변경 · {0}</value>
   </data>
   <data name="Nh_NetworkApplied" xml:space="preserve">
     <value>네트워크 설정을 적용했습니다.</value>

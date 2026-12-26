@@ -116,7 +116,7 @@ public sealed partial class TerminalPage
     private Task OpenFilesAsync()
     {
         var (api, guest) = (_vm!.Api, _vm.Guest!);
-        return Navigator.For(this).PushViewAsync($"{guest.Name} · {L.T("GuestFiles_Title")}",
+        return Navigator.For(this).PushViewAsync($"{L.T("GuestFiles_Title")} · {guest.VmId} {guest.Name}",
             GuestFilesWindow.Create(api, guest, FilesModule.DefaultSftp(api, guest)));
     }
 

@@ -1786,7 +1786,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>OptionsTab.xaml.cs</comment>
   </data>
   <data name="GuestOptions_EditTitle" xml:space="preserve">
-    <value>편집: {0}</value>
+    <value>편집 · {0}</value>
     <comment>OptionEditDialog.xaml.cs</comment>
   </data>
   <data name="GuestOptions_DescriptionTooLong" xml:space="preserve">
@@ -2275,11 +2275,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>AccessActions</comment>
   </data>
   <data name="DcUsers_EditTitle" xml:space="preserve">
-    <value>사용자 편집: {0}</value>
+    <value>사용자 편집 · {0}</value>
     <comment>AccessActions</comment>
   </data>
   <data name="DcUsers_PasswordTitle" xml:space="preserve">
-    <value>비밀번호 변경: {0}</value>
+    <value>비밀번호 변경 · {0}</value>
     <comment>AccessActions</comment>
   </data>
   <data name="DcUsers_UserName" xml:space="preserve">
@@ -2387,7 +2387,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_EditTitle" xml:space="preserve">
-    <value>백업 작업 편집: {0}</value>
+    <value>백업 작업 편집 · {0}</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcBackup_Added" xml:space="preserve">
@@ -2422,7 +2422,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcReplication_EditTitle" xml:space="preserve">
-    <value>복제 작업 편집: {0}</value>
+    <value>복제 작업 편집 · {0}</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcReplication_Added" xml:space="preserve">
@@ -2450,7 +2450,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcHa_EditTitle" xml:space="preserve">
-    <value>HA 리소스 편집: {0}</value>
+    <value>HA 리소스 편집 · {0}</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcHa_Added" xml:space="preserve">
@@ -2488,7 +2488,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>ClusterActions</comment>
   </data>
   <data name="DcStorage_EditTitle" xml:space="preserve">
-    <value>저장소 편집: {0}</value>
+    <value>저장소 편집 · {0}</value>
     <comment>ClusterActions</comment>
   </data>
   <data name="DcStorage_Added" xml:space="preserve">
@@ -2617,7 +2617,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>관계 규칙</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
-    <value>HA 규칙 편집: {0}</value>
+    <value>HA 규칙 편집 · {0}</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="DcHaRules_NodesHint" xml:space="preserve">
@@ -2699,7 +2699,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Node/NetworkActions</comment>
   </data>
   <data name="NodeNetwork_EditTitle" xml:space="preserve">
-    <value>인터페이스 편집: {0}</value>
+    <value>인터페이스 편집 · {0}</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
   <data name="NodeNetwork_BridgePorts" xml:space="preserve">
@@ -3007,7 +3007,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_WipeTitle" xml:space="preserve">
-    <value>디스크 지우기: 노드 {1}의 {0} (모든 데이터가 사라집니다)</value>
+    <value>디스크 지우기 · {1}의 {0} (모든 데이터가 사라집니다)</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_WipeDone" xml:space="preserve">
@@ -3019,7 +3019,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_CreateTitle" xml:space="preserve">
-    <value>노드 {1}에 {0} 만들기</value>
+    <value>{0} 만들기 · {1}</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Created" xml:space="preserve">
@@ -3027,7 +3027,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_DeleteTitle" xml:space="preserve">
-    <value>노드 {1}의 {0} 없애기</value>
+    <value>{0} 삭제 · {1}</value>
     <comment>DiskTabs</comment>
   </data>
   <data name="NodeDisks_Deleted" xml:space="preserve">
@@ -3099,7 +3099,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>UpdateTabs</comment>
   </data>
   <data name="NodeApt_ChangelogTitle" xml:space="preserve">
-    <value>{0} 변경 기록</value>
+    <value>변경 기록 · {0}</value>
     <comment>UpdateTabs</comment>
   </data>
   <data name="NodeApt_Upgrade" xml:space="preserve">
@@ -3287,7 +3287,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeSystem</comment>
   </data>
   <data name="NodePower_CommandTitle" xml:space="preserve">
-    <value>{0}: {1} - 이 노드의 게스트가 모두 멈춥니다</value>
+    <value>{0} · {1} - 이 노드의 게스트가 모두 멈춥니다</value>
     <comment>NodeSystem</comment>
   </data>
   <data name="NodePower_CommandSent" xml:space="preserve">
@@ -3463,7 +3463,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>NodeSystem</comment>
   </data>
   <data name="NodeReplication_LogTitle" xml:space="preserve">
-    <value>복제 작업 {0} 로그</value>
+    <value>복제 로그 · {0}</value>
     <comment>NodeSystem</comment>
   </data>
   <data name="DcFirewall_Rules" xml:space="preserve">
@@ -3550,7 +3550,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcFirewall_EntriesTitle" xml:space="preserve">
-    <value>IP 집합 {0}</value>
+    <value>IP 집합 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcFirewall_EntriesHint" xml:space="preserve">
@@ -3558,7 +3558,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcFirewall_GroupRulesTitle" xml:space="preserve">
-    <value>보안 그룹 {0} 규칙</value>
+    <value>보안 그룹 규칙 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcFirewall_Added" xml:space="preserve">
@@ -3621,7 +3621,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcMetrics_EditTitle" xml:space="preserve">
-    <value>메트릭 서버 편집: {0}</value>
+    <value>메트릭 서버 편집 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcMetrics_Path" xml:space="preserve">
@@ -3757,7 +3757,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_EditTitle" xml:space="preserve">
-    <value>인증 영역 편집: {0}</value>
+    <value>인증 영역 편집 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_Default" xml:space="preserve">
@@ -3829,7 +3829,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_SyncTitle" xml:space="preserve">
-    <value>인증 영역 동기화: {0}</value>
+    <value>인증 영역 동기화 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRealms_SyncScope" xml:space="preserve">
@@ -3877,7 +3877,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRoles_EditTitle" xml:space="preserve">
-    <value>역할 편집: {0}</value>
+    <value>역할 편집 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcRoles_Added" xml:space="preserve">
@@ -3909,7 +3909,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTfa_ToggleTitle" xml:space="preserve">
-    <value>2단계 인증 켜기/끄기: {0} {1}</value>
+    <value>2단계 인증 켜기/끄기 · {0} {1}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTfa_Toggled" xml:space="preserve">
@@ -3941,11 +3941,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTokens_AddTitle" xml:space="preserve">
-    <value>{0} 토큰 추가</value>
+    <value>토큰 추가 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTokens_EditTitle" xml:space="preserve">
-    <value>토큰 편집: {0}</value>
+    <value>토큰 편집 · {0}</value>
     <comment>DatacenterExtras</comment>
   </data>
   <data name="DcTokens_SecretTitle" xml:space="preserve">
@@ -4236,7 +4236,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="DeviceTable_ResizeTitle" xml:space="preserve">
-    <value>디스크 늘리기: {0}</value>
+    <value>디스크 늘리기 · {0}</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="DeviceTable_SizeInvalid" xml:space="preserve">
@@ -4260,7 +4260,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_MigrateTitle" xml:space="preserve">
-    <value>게스트 {0} ({1}) 이전</value>
+    <value>게스트 이전 · {0} {1}</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Online" xml:space="preserve">
@@ -4288,7 +4288,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_DeleteTitle" xml:space="preserve">
-    <value>게스트 {0} ({1}) 삭제</value>
+    <value>게스트 삭제 · {0} {1}</value>
     <comment>GuestDevices</comment>
   </data>
   <data name="GuestLife_Purge" xml:space="preserve">
@@ -4332,11 +4332,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>BackupList</comment>
   </data>
   <data name="BackupList_ConfigTitle" xml:space="preserve">
-    <value>{0} 안의 게스트 설정</value>
+    <value>백업 안의 게스트 설정 · {0}</value>
     <comment>BackupList</comment>
   </data>
   <data name="BackupList_NotesTitle" xml:space="preserve">
-    <value>백업 메모: {0}</value>
+    <value>백업 메모 · {0}</value>
     <comment>BackupList</comment>
   </data>
   <data name="BackupList_Saved" xml:space="preserve">
@@ -4436,7 +4436,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Storage</comment>
   </data>
   <data name="StorageContent_TemplatesHint" xml:space="preserve">
-    <value>컨테이너 템플릿입니다. '템플릿 받기'로 Proxmox 제공 템플릿을 받습니다.</value>
+    <value>CT 템플릿입니다. '템플릿 받기'로 Proxmox 제공 템플릿을 받습니다.</value>
     <comment>Storage</comment>
   </data>
   <data name="StorageContent_ImagesHint" xml:space="preserve">
@@ -4496,7 +4496,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>TasksPools</comment>
   </data>
   <data name="TasksTab_LogTitle" xml:space="preserve">
-    <value>작업 로그: {0} {1}</value>
+    <value>작업 로그 · {0} {1}</value>
     <comment>TasksPools</comment>
   </data>
   <data name="TasksTab_Stopped" xml:space="preserve">
@@ -4508,7 +4508,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>TasksPools</comment>
   </data>
   <data name="DcPools_MembersTitle" xml:space="preserve">
-    <value>풀 {0} 구성원</value>
+    <value>풀 구성원 · {0}</value>
     <comment>TasksPools</comment>
   </data>
   <data name="DcPools_MembersHint" xml:space="preserve">
@@ -4668,7 +4668,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephAgent</comment>
   </data>
   <data name="GuestLife_AgentInfoTitle" xml:space="preserve">
-    <value>게스트 {0} 내부 정보</value>
+    <value>게스트 에이전트 정보 · {0}</value>
     <comment>CephAgent</comment>
   </data>
   <data name="GuestLife_AgentInfoHint" xml:space="preserve">
@@ -4724,7 +4724,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>정리</value>
   </data>
   <data name="Prune_Title" xml:space="preserve">
-    <value>백업 정리 - {0} ({1})</value>
+    <value>백업 정리 · {0} ({1})</value>
   </data>
   <data name="Prune_NoGuest" xml:space="preserve">
     <value>어느 게스트의 백업인지 알 수 없어 정리할 수 없습니다.</value>
@@ -4797,7 +4797,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>설명 편집</value>
   </data>
   <data name="SnapshotDialog_EditNoteTitle" xml:space="preserve">
-    <value>스냅숏 설명 - {0}</value>
+    <value>스냅숏 설명 · {0}</value>
   </data>
   <data name="SnapshotDialog_NoteSaved" xml:space="preserve">
     <value>'{0}' 스냅숏 설명을 저장했습니다.</value>
@@ -4826,9 +4826,6 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
   <data name="GuestAgent_CtNetwork" xml:space="preserve">
     <value>네트워크 정보</value>
   </data>
-  <data name="GuestAgent_CtNetworkTitle" xml:space="preserve">
-    <value>CT {0} 네트워크</value>
-  </data>
   <data name="GuestAgent_CtNetworkHint" xml:space="preserve">
     <value>컨테이너 안 인터페이스와 IP 입니다(실행 중일 때만).</value>
   </data>
@@ -4851,7 +4848,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>게스트 비밀번호 변경</value>
   </data>
   <data name="GuestAgent_SetPasswordTitle" xml:space="preserve">
-    <value>VM {0} - 게스트 안 사용자 비밀번호</value>
+    <value>게스트 비밀번호 변경 · {0}</value>
   </data>
   <data name="GuestAgent_PasswordConfirm" xml:space="preserve">
     <value>비밀번호 확인</value>
@@ -4866,7 +4863,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>대기 값 보기</value>
   </data>
   <data name="CloudInit_PendingTitle" xml:space="preserve">
-    <value>VM {0} Cloud-Init 대기 값</value>
+    <value>Cloud-Init 대기 값 · {0}</value>
   </data>
   <data name="CloudInit_PendingHint" xml:space="preserve">
     <value>대기 값은 '이미지 다시 만들기' 뒤에 드라이브에 반영됩니다.</value>
@@ -4884,7 +4881,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>생성된 설정 보기</value>
   </data>
   <data name="CloudInit_DumpTitle" xml:space="preserve">
-    <value>Cloud-Init 생성 설정 · VM {0}</value>
+    <value>Cloud-Init 생성 설정 · {0}</value>
   </data>
   <data name="CloudInit_DumpUser" xml:space="preserve">
     <value>사용자</value>
@@ -4905,7 +4902,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>재배치</value>
   </data>
   <data name="DcHa_MoveTitle" xml:space="preserve">
-    <value>HA {0} - {1}</value>
+    <value>HA {0} · {1}</value>
   </data>
   <data name="DcHa_MoveRequested" xml:space="preserve">
     <value>HA 관리자에 요청했습니다(실제 이동은 조금 뒤에 보입니다).</value>
@@ -4929,7 +4926,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>Ceph 플래그를 바꿨습니다.</value>
   </data>
   <data name="CephPool_EditTitle" xml:space="preserve">
-    <value>풀 편집 - {0}</value>
+    <value>풀 편집 · {0}</value>
   </data>
   <data name="CephPool_TargetRatio" xml:space="preserve">
     <value>목표 비율</value>
@@ -4956,7 +4953,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>시스템 보고서</value>
   </data>
   <data name="NodeReport_Title" xml:space="preserve">
-    <value>{0} 시스템 보고서</value>
+    <value>시스템 보고서 · {0}</value>
   </data>
   <data name="GuestAgent_PasswordShort" xml:space="preserve">
     <value>비밀번호는 {0}자 이상이어야 합니다.</value>
@@ -4968,7 +4965,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>연락처 변경</value>
   </data>
   <data name="DcAcme_EditContactTitle" xml:space="preserve">
-    <value>ACME 계정 연락처 - {0}</value>
+    <value>ACME 계정 연락처 · {0}</value>
   </data>
   <data name="DcAcme_ContactUpdated" xml:space="preserve">
     <value>계정 연락처를 바꿨습니다.</value>
@@ -5042,7 +5039,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>자세히</value>
   </data>
   <data name="CephOsd_DetailsTitle" xml:space="preserve">
-    <value>{0} 자세한 정보</value>
+    <value>OSD 상세 · {0}</value>
   </data>
   <data name="DcSdn_DryRun" xml:space="preserve">
     <value>적용 미리 보기</value>
@@ -5114,7 +5111,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>상태</value>
   </data>
   <data name="CephPool_StatusTitle" xml:space="preserve">
-    <value>풀 {0} 상태</value>
+    <value>풀 상태 · {0}</value>
   </data>
   <data name="HwEd_MdevPickDevice" xml:space="preserve">
     <value>먼저 PCI 장치(또는 매핑)를 고르세요.</value>
@@ -5126,7 +5123,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>파일 복원</value>
   </data>
   <data name="FileRestore_Title" xml:space="preserve">
-    <value>파일 복원 - {0}</value>
+    <value>파일 복원 · {0}</value>
   </data>
   <data name="FileRestore_Hint" xml:space="preserve">
     <value>두 번 눌러 폴더에 들어갑니다. 처음 열 때 서버가 복원용 가상 머신을 띄워 시간이 걸릴 수 있습니다.</value>
@@ -5231,7 +5228,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>지원 끝남</value>
   </data>
   <data name="CephFs_DeleteTitle" xml:space="preserve">
-    <value>CephFS 삭제 - {0}</value>
+    <value>CephFS 삭제 · {0}</value>
   </data>
   <data name="CephFs_RemovePools" xml:space="preserve">
     <value>데이터·메타데이터 풀도 지우기</value>
@@ -5336,7 +5333,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>CPU 모델 추가</value>
   </data>
   <data name="CpuModel_EditTitle" xml:space="preserve">
-    <value>CPU 모델 편집 - {0}</value>
+    <value>CPU 모델 편집 · {0}</value>
   </data>
   <data name="CpuModel_Added" xml:space="preserve">
     <value>CPU 모델을 추가했습니다.</value>
@@ -5396,7 +5393,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>Ceph 를 설정하고 첫 모니터를 만들었습니다.</value>
   </data>
   <data name="DcSdn_VnetFirewallTitle" xml:space="preserve">
-    <value>VNet {0} 방화벽</value>
+    <value>VNet 방화벽 · {0}</value>
   </data>
   <data name="DcSdn_IpAdd" xml:space="preserve">
     <value>IP 매핑 추가</value>
@@ -5519,7 +5516,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>에이전트 상세</value>
   </data>
   <data name="GuestAgent_DetailsTitle" xml:space="preserve">
-    <value>VM {0} 게스트 에이전트 정보</value>
+    <value>에이전트 상세 · {0}</value>
   </data>
   <data name="GuestAgent_DetailsHint" xml:space="preserve">
     <value>게스트 에이전트가 알려 준 값입니다(읽기 전용).</value>
@@ -5564,7 +5561,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>명령 실행</value>
   </data>
   <data name="AgentTool_ExecTitle" xml:space="preserve">
-    <value>VM {0} - 게스트 안에서 명령 실행</value>
+    <value>게스트 안에서 명령 실행 · {0}</value>
   </data>
   <data name="AgentTool_Command" xml:space="preserve">
     <value>명령</value>
@@ -5583,7 +5580,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
 계속할까요?</value>
   </data>
   <data name="AgentTool_ExecResultTitle" xml:space="preserve">
-    <value>실행 결과 - {0}</value>
+    <value>실행 결과 · {0}</value>
   </data>
   <data name="AgentTool_ExecDone" xml:space="preserve">
     <value>명령이 끝났습니다(종료 코드 {0}).</value>
@@ -5607,7 +5604,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>파일 읽기</value>
   </data>
   <data name="AgentTool_ReadTitle" xml:space="preserve">
-    <value>VM {0} - 게스트 파일 읽기</value>
+    <value>게스트 파일 읽기 · {0}</value>
   </data>
   <data name="AgentTool_PathHint" xml:space="preserve">
     <value>게스트 안의 전체 경로 - 예: /etc/hostname, C:\Windows\win.ini</value>
@@ -5616,7 +5613,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>파일 쓰기</value>
   </data>
   <data name="AgentTool_WriteTitle" xml:space="preserve">
-    <value>VM {0} - 게스트 파일 쓰기</value>
+    <value>게스트 파일 쓰기 · {0}</value>
   </data>
   <data name="AgentTool_Content" xml:space="preserve">
     <value>내용</value>
@@ -5682,7 +5679,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>가져오기</value>
   </data>
   <data name="Import_Title" xml:space="preserve">
-    <value>게스트 가져오기 - {0}</value>
+    <value>게스트 가져오기 · {0}</value>
   </data>
   <data name="Import_TargetStorage" xml:space="preserve">
     <value>디스크를 둘 저장소</value>
@@ -5749,7 +5746,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>안 쓰는 디스크가 없습니다.</value>
   </data>
   <data name="GuestLife_UnlinkTitle" xml:space="preserve">
-    <value>VM {0} - 안 쓰는 디스크 지우기</value>
+    <value>안 쓰는 디스크 지우기 · {0}</value>
   </data>
   <data name="GuestLife_UnlinkPick" xml:space="preserve">
     <value>지울 디스크</value>
@@ -5882,7 +5879,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>파일</value>
   </data>
   <data name="GuestFiles_WindowTitle" xml:space="preserve">
-    <value>파일 - {0}</value>
+    <value>파일 · {0}</value>
   </data>
   <data name="GuestFiles_ShowHidden" xml:space="preserve">
     <value>숨김 파일 표시</value>
@@ -6156,7 +6153,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephAgent</comment>
   </data>
   <data name="CephTab_DeletePoolTitle" xml:space="preserve">
-    <value>Ceph 풀 {0} 삭제 - 안의 데이터가 모두 사라집니다</value>
+    <value>Ceph 풀 삭제 · {0} - 안의 데이터가 모두 사라집니다</value>
     <comment>CephAgent</comment>
   </data>
   <data name="CephTab_PoolDeleted" xml:space="preserve">
@@ -6326,7 +6323,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_DeleteOsdTitle" xml:space="preserve">
-    <value>{0} 삭제 - 먼저 빼기(out)·정지되어 있어야 합니다</value>
+    <value>OSD 삭제 · {0} - 먼저 빼기(out)·정지되어 있어야 합니다</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_OsdDeleted" xml:space="preserve">
@@ -6354,7 +6351,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_DeleteServiceTitle" xml:space="preserve">
-    <value>{0} 삭제</value>
+    <value>서비스 삭제 · {0}</value>
     <comment>CephManage</comment>
   </data>
   <data name="CephTab_ServiceDeleted" xml:space="preserve">
@@ -6390,7 +6387,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>HaGroups</comment>
   </data>
   <data name="DcHaGroups_EditTitle" xml:space="preserve">
-    <value>HA 그룹 편집: {0}</value>
+    <value>HA 그룹 편집 · {0}</value>
     <comment>HaGroups</comment>
   </data>
   <data name="DcHaGroups_Added" xml:space="preserve">
@@ -7007,11 +7004,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwDisk_MoveTitle" xml:space="preserve">
-    <value>디스크 이동: {0}</value>
+    <value>디스크 이동 · {0}</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwDisk_ReassignTitle" xml:space="preserve">
-    <value>디스크 소유자 변경: {0}</value>
+    <value>디스크 소유자 변경 · {0}</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="HwDisk_TargetGuest" xml:space="preserve">
@@ -7631,7 +7628,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="CtAdd_MountPoint" xml:space="preserve">
-    <value>마운트 포인트</value>
+    <value>마운트 지점</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="CtAdd_Device" xml:space="preserve">
@@ -7675,11 +7672,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_MountPoint" xml:space="preserve">
-    <value>마운트 포인트 ({0})</value>
+    <value>마운트 지점 ({0})</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_MountPointId" xml:space="preserve">
-    <value>마운트 포인트 ID</value>
+    <value>마운트 지점 ID</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_MountPath" xml:space="preserve">
@@ -7715,7 +7712,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_KeepAttrsHint" xml:space="preserve">
-    <value>마운트 포인트 디렉터리의 소유자·권한을 유지합니다(PVE 9).</value>
+    <value>마운트 지점 디렉터리의 소유자·권한을 유지합니다(PVE 9).</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
   <data name="Ct_Device" xml:space="preserve">
@@ -7995,7 +7992,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_MountTitle" xml:space="preserve">
-    <value>마운트 포인트 {0}</value>
+    <value>마운트 지점 {0}</value>
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_MountPath" xml:space="preserve">
@@ -8007,11 +8004,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_AddMount" xml:space="preserve">
-    <value>마운트 포인트 추가</value>
+    <value>마운트 지점 추가</value>
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_DuplicatePath" xml:space="preserve">
-    <value>두 마운트 포인트의 경로가 같습니다.</value>
+    <value>두 마운트 지점의 경로가 같습니다.</value>
     <comment>Views/Create</comment>
   </data>
   <data name="Wz_CpuLimit" xml:space="preserve">
@@ -8361,7 +8358,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcGroups_EditTitle" xml:space="preserve">
-    <value>그룹 편집 - {0}</value>
+    <value>그룹 편집 · {0}</value>
     <comment>Views/Datacenter/UserActions</comment>
   </data>
   <data name="DcGroups_Updated" xml:space="preserve">
@@ -8469,7 +8466,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_CopyTitle" xml:space="preserve">
-    <value>규칙 복사 - {0}번</value>
+    <value>규칙 복사 · {0}번</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_Dest" xml:space="preserve">
@@ -8477,7 +8474,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_EditTitle" xml:space="preserve">
-    <value>규칙 편집 - {0}번</value>
+    <value>규칙 편집 · {0}번</value>
     <comment>Views/Guest/Tabs/FirewallRules</comment>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
@@ -8585,7 +8582,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/StorageActions</comment>
   </data>
   <data name="StorageContent_vztmpl" xml:space="preserve">
-    <value>컨테이너 템플릿</value>
+    <value>CT 템플릿</value>
     <comment>Views/Datacenter/StorageActions</comment>
   </data>
   <data name="StorageContent_backup" xml:space="preserve">
@@ -9049,7 +9046,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SdnActions</comment>
   </data>
   <data name="DcSdn_EditTitle" xml:space="preserve">
-    <value>SDN 편집 - {0}</value>
+    <value>SDN 편집 · {0}</value>
     <comment>Views/Datacenter/SdnActions</comment>
   </data>
   <data name="DcSdn_ExitLocalRouting" xml:space="preserve">
@@ -9215,7 +9212,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/NotificationActions</comment>
   </data>
   <data name="DcMapping_EditTitle" xml:space="preserve">
-    <value>매핑 편집 - {0}</value>
+    <value>매핑 편집 · {0}</value>
     <comment>Views/Datacenter/ClusterTabs</comment>
   </data>
   <data name="DcMapping_Updated" xml:space="preserve">
@@ -9361,7 +9358,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/BackupJobEditor</comment>
   </data>
   <data name="DcPools_EditTitle" xml:space="preserve">
-    <value>풀 편집 - {0}</value>
+    <value>풀 편집 · {0}</value>
     <comment>Views/Datacenter</comment>
   </data>
   <data name="DcPools_Updated" xml:space="preserve">
@@ -9449,7 +9446,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/RealmSyncJobs.cs</comment>
   </data>
   <data name="DcRealmJob_EditTitle" xml:space="preserve">
-    <value>동기화 작업 편집 - {0} ({1})</value>
+    <value>동기화 작업 편집 · {0} ({1})</value>
     <comment>Views/Datacenter/RealmSyncJobs.cs</comment>
   </data>
   <data name="DcRealmJob_Added" xml:space="preserve">
@@ -9593,11 +9590,11 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_AddTypeTitle" xml:space="preserve">
-    <value>패브릭 추가 - {0} ({1})</value>
+    <value>패브릭 추가 · {0} ({1})</value>
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_EditTitle" xml:space="preserve">
-    <value>패브릭 편집 - {0}</value>
+    <value>패브릭 편집 · {0}</value>
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_Added" xml:space="preserve">
@@ -9625,7 +9622,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_NodesTitle" xml:space="preserve">
-    <value>패브릭 노드 - {0}</value>
+    <value>패브릭 노드 · {0}</value>
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_NodesHint" xml:space="preserve">
@@ -9669,7 +9666,7 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_NodeEditTitle" xml:space="preserve">
-    <value>패브릭 노드 편집 - {0}</value>
+    <value>패브릭 노드 편집 · {0}</value>
     <comment>Views/Datacenter/SdnFabrics.cs</comment>
   </data>
   <data name="DcFabric_NodeAdded" xml:space="preserve">
@@ -9849,10 +9846,10 @@ SHA256:{1}
     <value>게스트 파일 창 열기</value>
   </data>
   <data name="Remote_SmbTitle" xml:space="preserve">
-    <value>SMB 연결 - {0}</value>
+    <value>SMB 연결 · {0}</value>
   </data>
   <data name="Remote_FtpTitle" xml:space="preserve">
-    <value>FTP 연결 - {0}</value>
+    <value>FTP 연결 · {0}</value>
   </data>
   <data name="Remote_Host" xml:space="preserve">
     <value>주소</value>

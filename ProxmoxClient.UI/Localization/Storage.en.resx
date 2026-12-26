@@ -24,7 +24,7 @@ Deleting it would make the snapshot unusable. Delete the snapshot instead and th
     <value>Node {0} is offline, so its guests could not be checked.</value>
   </data>
   <data name="St_DiskDeleteTitle" xml:space="preserve">
-    <value>Delete {0}</value>
+    <value>Delete disk · {0}</value>
   </data>
   <data name="St_DiskUnused" xml:space="preserve">
     <value>No guest found that uses this disk</value>
@@ -90,7 +90,7 @@ Deleting it would make the snapshot unusable. Delete the snapshot instead and th
     <value>Delete anyway</value>
   </data>
   <data name="St_CephInstallTitle" xml:space="preserve">
-    <value>Install Ceph - {0}</value>
+    <value>Install Ceph · {0}</value>
   </data>
   <data name="St_CephInstallRoot" xml:space="preserve">
     <value>Sign in as root@pam to install Ceph.</value>
@@ -150,7 +150,7 @@ Deleting it would make the snapshot unusable. Delete the snapshot instead and th
     <value>Show the warning '{0}' again?</value>
   </data>
   <data name="St_CephMuteTitle" xml:space="preserve">
-    <value>Mute warning - {0}</value>
+    <value>Mute warning · {0}</value>
   </data>
   <data name="St_CephMuteAbout" xml:space="preserve">
     <value>Muted warnings no longer affect the overall Ceph health.</value>
@@ -600,7 +600,7 @@ Deleting it would make the snapshot unusable. Delete the snapshot instead and th
     <value>Free</value>
   </data>
   <data name="St_CephSetupTitle" xml:space="preserve">
-    <value>Set up Ceph - {0}</value>
+    <value>Set up Ceph · {0}</value>
   </data>
   <data name="St_CephSetupAbout" xml:space="preserve">
     <value>Done once per cluster</value>

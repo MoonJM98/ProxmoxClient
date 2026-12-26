@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Rs_DownloadTitle" xml:space="preserve">
-    <value>Download {0}</value>
+    <value>Download · {0}</value>
   </data>
   <data name="Rs_ArchiveFormat" xml:space="preserve">
     <value>Archive format</value>
@@ -35,7 +35,7 @@
     <value>No other node is online. Start the node you want to replicate to, then try again.</value>
   </data>
   <data name="Rs_TemplatesTitle" xml:space="preserve">
-    <value>Download CT templates: {0}</value>
+    <value>Download CT templates · {0}</value>
   </data>
   <data name="Rs_TemplatesHint" xml:space="preserve">
     <value>Templates provided by Proxmox. The one you choose is downloaded to this storage.</value>
