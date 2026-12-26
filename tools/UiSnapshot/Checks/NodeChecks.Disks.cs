@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Localization;
@@ -84,6 +85,10 @@ public static partial class NodeChecks
             var cards = Visible<ListBoxItem>(c).Select(item => string.Join(" ", Texts(item))).ToList();
             c.Check("휴대폰 카드", "쓴 양과 메타데이터를 이름과 함께", string.Join(" / ", cards), cards.Exists(t =>
                 t.Contains(L.T("Nh_UsedOf", "310 GiB", "800 GiB", "38.8 %")) && t.Contains(L.T("Nh_MetadataOf", "4.2 %"))));
+            var colored = TextBlocks(c).SelectMany(t => t.Inlines ?? []).OfType<Run>().Where(run => run.IsSet(TextElement.ForegroundProperty))
+                .Select(run => $"{run.Text}:{run.Foreground}").ToList();
+            c.Check("휴대폰 카드의 찬 풀", "80% 부터 주황, 90% 부터 빨강 — 그 글만", string.Join(" / ", colored), colored.SequenceEqual(
+                [$"{L.T("Nh_MetadataOf", "91.0 %")}:{Conv.ErrorBrush}", $"{L.T("Nh_UsedOf", "85 GiB", "100 GiB", "85.0 %")}:{Conv.WarnBrush}"]));
         }
 
         Click(c, "NodeDisks_TabZfs");
