@@ -544,7 +544,7 @@ public static class BackupChecks
         c.WaitFor(() => SheetError(c).Length > 0);
         c.Shot("restore-ct-overwrite-unread");
         c.Check("CT 설정을 읽지 못함", "무엇이 지워질지 몰라 묻지 않고 까닭을 알림", SheetError(c),
-            SheetError(c).Contains("Permission check failed") && FieldOrNull(c, "Action_TypeToConfirm") is null);
+            SheetError(c).Contains("Permission check failed") && FieldOrNull(c, AskName("dns")) is null);
         c.Fake("bk_guest_config_fail=0");
 
         OpenOverwrite(c);
@@ -568,7 +568,7 @@ public static class BackupChecks
         c.Fake("vmid=200&uid=11111111-2222-4333-8444-555555555555", "uid");
         OpenOverwrite(c);
         ClearRequests(c);
-        Type(c, Field(c, "Action_TypeToConfirm"), "dns");
+        Type(c, Field(c, AskName("dns")), "dns");
         Submit(c);
         c.Pump(300);
         c.Shot("restore-other-guest");
@@ -596,17 +596,17 @@ public static class BackupChecks
 
     private static string Placeholders(CheckContext c, params string[] labelKeys) => string.Join(", ", labelKeys.Select(key => Field(c, key).PlaceholderText));
 
-    private static void OpenOverwrite(CheckContext c)
+    private static void OpenOverwrite(CheckContext c, string name = "dns")
     {
         Click(c, "Common_Ok");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName(name)) is not null);
     }
 
     /// <summary>이름을 적고 덮어쓴다 — 보낸 복원 요청을 돌려준다(앞에 끄기 요청이 있을 수 있다).</summary>
     private static string Overwritten(CheckContext c)
     {
         ClearRequests(c);
-        Type(c, Field(c, "Action_TypeToConfirm"), "dns");
+        Type(c, Field(c, AskName("dns")), "dns");
         Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         return Text(Requests(c).Last());
@@ -655,10 +655,10 @@ public static class BackupChecks
         Type(c, Field(c, "BackupList_TargetId"), "100");
         ClearRequests(c);
         Click(c, "Common_Ok");
-        c.WaitFor(() => SheetError(c).Length > 0 || FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => SheetError(c).Length > 0 || FieldOrNull(c, AskName("web-01")) is not null);
         c.Shot("protected-restore");
         c.Check("보호된 게스트 덮어쓰기", "묻지도 끄지도 않고 까닭을 알림", $"{SheetError(c)} · 요청 {Requests(c).Count}건",
-            SheetError(c) == isProtected && Requests(c).Count == 0 && FieldOrNull(c, "Action_TypeToConfirm") is null);
+            SheetError(c) == isProtected && Requests(c).Count == 0 && FieldOrNull(c, AskName("web-01")) is null);
         while (AppServices.Dialogs.IsSheetOpen && AppServices.Dialogs.HandleBack()) c.Pump(300);
         await BackAsync(c);
 
@@ -673,7 +673,7 @@ public static class BackupChecks
 
         c.Fake("bk_refuse=100");
         await OpenDeleteAsync(c, 100);
-        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        Type(c, Field(c, AskName("web-01")), "web-01");
         ClearRequests(c);
         Submit(c);
         c.WaitFor(() => SheetError(c).Length > 0, 15000);
@@ -719,9 +719,9 @@ public static class BackupChecks
         c.Shot("limited-restore");
         c.Check("새로 만들 권한이 없음", "원래 게스트로만 복원하고 까닭을 보임", $"{Combo(c, "BackupList_TargetId").SelectedItem}",
             $"{Combo(c, "BackupList_TargetId").SelectedItem}" == "100 · web-01" && HasText(c, "Bk_RestoreOverOnly"));
-        OpenOverwrite(c);
+        OpenOverwrite(c, "web-01");
         ClearRequests(c);
-        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        Type(c, Field(c, AskName("web-01")), "web-01");
         Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         var sent = Text(Requests(c).Last());
@@ -1177,7 +1177,7 @@ public static class BackupChecks
         // 남은 디스크를 지우기 전에 목록을 보인다. 그만두면 게스트를 끄지도 않는다
         ClearRequests(c);
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        Type(c, Field(c, AskName("web-01")), "web-01");
         Submit(c);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("delete-leftovers");
@@ -1186,7 +1186,7 @@ public static class BackupChecks
         c.Pump(500);
         c.Check("남은 디스크", "설정과 스냅숏에 없는 것만 크기와 함께 보이고, 취소하면 아무것도 보내지 않음", $"{asked.Replace("\n", " / ")} · 요청 {Requests(c).Count}건",
             asked == L.T("Bk_LeftoverDisks", 1) + "\n\nlocal-lvm:vm-100-disk-9 · 10 GiB" && Requests(c).Count == 0
-            && Field(c, "Action_TypeToConfirm").Text == "web-01");
+            && Field(c, AskName("web-01")).Text == "web-01");
 
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
         Submit(c);
@@ -1199,7 +1199,7 @@ public static class BackupChecks
         await OpenDeleteAsync(c, 101);
         ClickAt(c, CheckBoxOf(c, "GuestLife_Purge"));
         ClickAt(c, CheckBoxOf(c, "GuestLife_DestroyUnreferenced"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "db-01");
+        Type(c, Field(c, AskName("db-01")), "db-01");
         c.Fake("guest_storage_down=local-lvm");
         Submit(c);
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
@@ -1216,9 +1216,9 @@ public static class BackupChecks
     {
         await OpenAsync(c, vmid, "summary");
         ClickMenu(c, "GuestLife_MoreMenu", "GuestLife_Delete");
-        c.WaitFor(() => AppServices.Dialogs.Current is not null || FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => AppServices.Dialogs.Current is not null || FieldOrNull(c, AskName(Guest(c, vmid).Name)) is not null);
         if (AppServices.Dialogs.Current is not null) Confirm(c); // 켜져 있으면 먼저 끄고 지울지 묻는다
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName(Guest(c, vmid).Name)) is not null);
     }
 
     /// <summary>삭제 요청이 갈 때까지 기다리고, 보낸 것을 차례로 돌려준다.</summary>

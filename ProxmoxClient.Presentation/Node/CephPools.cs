@@ -96,7 +96,7 @@ internal static class CephPools
                 return SubmitTaskAsync(api, owner, UiText.T("CephTab_DeletePoolTitle", name),
                 [
                     new FormField { Key = "remove_storages", LabelKey = "NodeDisks_CleanupConfig", Kind = FormFieldKind.Bool, Initial = "1" },
-                    TypeToConfirmField()
+                    TypeToConfirmField(expected: name)
                 ], values => api.Ceph.DeletePoolAsync(node, name, values["remove_storages"] == "1"), "CephTab_PoolDeleted", TypedMatches(name));
             }
         };

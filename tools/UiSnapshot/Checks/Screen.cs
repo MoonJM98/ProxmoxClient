@@ -257,6 +257,9 @@ public static class Screen
     public static TextBox Field(CheckContext c, string labelKey) =>
         FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
 
+    /// <summary>이름을 적어 확인하는 칸 — 적을 이름이 칸의 이름에 보인다.</summary>
+    public static string AskName(string name) => L.T("St_TypeToConfirm", name);
+
     /// <summary>입력 창이 가진 칸 — '고급'에 접혀 있거나 지금은 맞지 않아 숨은 것까지.</summary>
     public static List<FormField> Fields() =>
         [.. AppServices.Dialogs.Sheet!.GetVisualDescendants().Where(v => v.GetType().Name == "FormInput").Select(v => (FormField)v.GetType().GetProperty("Field")!.GetValue(v)!)];

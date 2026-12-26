@@ -195,7 +195,7 @@ public sealed partial class HardwareView : UserControl
     {
         var destroys = row.Item is HardwareItem.Unused or HardwareItem.VmState;
         var asked = destroys
-            ? await FormDialog.ShowAsync(L.T("Hw_DestroyConfirm", row.Key), [FormHelpers.TypeToConfirmField()],
+            ? await FormDialog.ShowAsync(L.T("Hw_DestroyConfirm", row.Key), [FormHelpers.TypeToConfirmField(expected: row.Key)],
                 FormHelpers.TypedMatches(row.Key)) is not null
             : await Ask.ConfirmAsync(L.T("Hw_RemoveConfirm", row.Header), L.T("Hw_Remove"), destructive: true);
         if (!asked) return null;

@@ -122,12 +122,12 @@ public static partial class NodeChecks
         // 지우기 — 장치 이름을 똑같이 적어야 보낸다
         SelectRow(c, "/dev/sdc");
         TableAction(c, "NodeDisks_Wipe");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("/dev/sdc")) is not null);
         c.Shot("disk-wipe");
         var shown = string.Join(" / ", TextBlocks(c).Select(t => t.Text).Where(t => t?.Contains("1839E1D9E5F7") == true)).ReplaceLineEndings(" · ");
         c.Check("지우기 창", "종류·용도·크기·모델·일련번호", shown,
             shown.Contains("SSD") && shown.Contains(L.T("Nh_DiskPartitions")) && shown.Contains("465.66 GiB") && shown.Contains("CT500MX500SSD1"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "/dev/sdc");
+        Type(c, Field(c, AskName("/dev/sdc")), "/dev/sdc");
         var sent = Send(c, typed: true);
         c.Check("지우기", "그 디스크만", Text(sent), Text(sent) == "PUT /nodes/pve1/disks/wipedisk disk=/dev/sdc");
         c.Pump(1500);

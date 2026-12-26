@@ -197,10 +197,10 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
         OpenRestore(note);
         Type(c, Field(c, "BackupList_TargetId"), vmid);
         Click(c, "Common_Ok");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("e2e-old")) is not null);
         var allow = Visible<CheckBox>(c).FirstOrDefault(b => b.Content as string == L.T("Bk_AllowOtherGuest"));
         if (allow is not null) ClickAt(c, allow);
-        Type(c, Field(c, "Action_TypeToConfirm"), "e2e-old");
+        Type(c, Field(c, AskName("e2e-old")), "e2e-old");
         c.Shot("real-restore-overwrite");
         Submit(c);
         ended = Ended();

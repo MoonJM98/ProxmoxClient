@@ -660,7 +660,7 @@ public static partial class Restore2Checks
 
         static string Fingerprint(string key) => System.Text.Json.Nodes.JsonNode.Parse(key)!["fingerprint"]!.GetValue<string>();
 
-        static TextBox? NameBox(CheckContext c) => FieldOrNull(c, L.T("St_TypeToConfirm", "pbs-safe"));
+        static TextBox? NameBox(CheckContext c) => FieldOrNull(c, AskName("pbs-safe"));
 
         static void ChooseKey(CheckContext c, int index)
         {

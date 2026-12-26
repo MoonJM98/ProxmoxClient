@@ -275,8 +275,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
             entries.Add(new MenuEntry(L.T(CloneFeature.LabelKey), CloneFeature.IconKey, OpenFeatureCommand, CloneFeature));
         foreach (var action in actions)
             if (agent.Count < 2 || !agent.Contains(action))
-                entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action,
-                    action.IconKey == "IconTrash"));
+                entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action, action.IsDanger));
             else if (action == agent[0]) // 에이전트 작업은 여럿이라 한 줄로 두고 시트에서 고른다
                 entries.Add(new MenuEntry(L.T(AgentMenu), action.MenuIconKey!, ShowAgentMenuCommand, agent));
         return entries;

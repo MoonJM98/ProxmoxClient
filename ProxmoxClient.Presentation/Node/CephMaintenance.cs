@@ -150,7 +150,7 @@ internal static class CephMaintenance
         [
             new FormField { Key = "remove-pools", LabelKey = "CephFs_RemovePools", Kind = FormFieldKind.Bool },
             new FormField { Key = "remove-storages", LabelKey = "NodeDisks_CleanupConfig", Kind = FormFieldKind.Bool },
-            TypeToConfirmField()
+            TypeToConfirmField(expected: name)
         ], values => api.Ceph.DeleteFileSystemAsync(node, name, values["remove-pools"] == "1",
             values["remove-storages"] == "1"), "CephFs_Deleted", TypedMatches(name));
     }

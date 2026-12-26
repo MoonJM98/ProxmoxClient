@@ -57,7 +57,7 @@ internal static class CephManage
                             Key = "cleanup", LabelKey = "NodeDisks_CleanupDisks", Kind = FormFieldKind.Bool,
                             Initial = "1"
                         },
-                        TypeToConfirmField()
+                        TypeToConfirmField(expected: name)
                     ], values => api.Ceph.DeleteOsdAsync(host, Value(osd, "id"), values["cleanup"] == "1"),
                         "CephTab_OsdDeleted", TypedMatches(name));
                 }
@@ -129,7 +129,7 @@ internal static class CephManage
                     var host = HostOf(row!, node);
                     if (!await CephExtras.ConfirmSafeAsync(api, host, $"{kind}.{name}", "destroy", owner)) return null;
                     return await SubmitTaskAsync(api, owner, UiText.T("CephTab_DeleteServiceTitle", name),
-                        [TypeToConfirmField()],
+                        [TypeToConfirmField(expected: name)],
                         _ => api.Ceph.DeleteServiceAsync(host, kind, name),
                         "CephTab_ServiceDeleted", TypedMatches(name));
                 }

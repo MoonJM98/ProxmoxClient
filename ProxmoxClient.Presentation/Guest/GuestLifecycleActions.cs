@@ -80,8 +80,8 @@ internal static class GuestLifecycleActions
     {
         return new TableAction
         {
-            LabelKey = "GuestLife_Template", IconKey = "IconFile",
-            Confirm = _ => UiText.T("GuestLife_TemplateConfirm", guest.VmId),
+            LabelKey = "GuestLife_Template", IconKey = "IconFile", IsDanger = true,
+            Confirm = _ => UiText.T("GuestLife_TemplateConfirm", $"{guest.VmId} {guest.Name}"),
             Run = async (_, _) =>
             {
                 // 실행 중인 게스트는 템플릿으로 바꿀 수 없다 — 서버 오류 대신 먼저 알려 준다
@@ -162,7 +162,7 @@ internal static class GuestLifecycleActions
                 Key = "destroy-unreferenced-disks", LabelKey = "GuestLife_DestroyUnreferenced",
                 Kind = FormFieldKind.Bool, Hint = UiText.T("Bk_UnreferencedHint")
             },
-            TypeToConfirmField()
+            TypeToConfirmField(expected: guest.Name)
         ], async values =>
         {
             var leftovers = values["destroy-unreferenced-disks"] == "1";
@@ -199,7 +199,7 @@ internal static class GuestLifecycleActions
                 [
                     new FormField { Key = "disks", LabelKey = "GuestLife_UnlinkPick", Kind = FormFieldKind.MultiChoice,
                         Choices = unused, Required = true, Hint = UiText.T("GuestLife_UnlinkHint") },
-                    TypeToConfirmField()
+                    TypeToConfirmField(expected: guest.Name)
                 ], values => api.Guests.UpdateConfigAsync(guest, GuestPendingConfig.FromConfig(config).AddDigest(
                     new Dictionary<string, string> { ["delete"] = values["disks"], ["background_delay"] = "5" })),
                     "GuestLife_Unlinked", TypedMatches(guest.Name));

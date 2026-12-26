@@ -121,7 +121,7 @@ public static class HardwareChecks
         RunRow(c, "Hw_Remove");
         WaitForm(c);
         c.Shot("destroy-unused");
-        Type(c, Visible<TextBox>(c).Last(), "unused0");
+        Type(c, Field(c, AskName("unused0")), "unused0");
         Submit(c);
         c.WaitFor(() => HasText(c, "Hw_Removed"));
         c.Check("미사용 디스크 지우기", "이름을 적어야 지움", Text(Requests(c).Single()),
