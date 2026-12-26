@@ -2606,9 +2606,15 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>노드 선호 규칙 추가</value>
     <comment>NodeDatacenterEdit</comment>
   </data>
+  <data name="DcHaRules_AddNode_Mobile" xml:space="preserve">
+    <value>노드 규칙</value>
+  </data>
   <data name="DcHaRules_AddResource" xml:space="preserve">
     <value>리소스 관계 규칙 추가</value>
     <comment>NodeDatacenterEdit</comment>
+  </data>
+  <data name="DcHaRules_AddResource_Mobile" xml:space="preserve">
+    <value>관계 규칙</value>
   </data>
   <data name="DcHaRules_EditTitle" xml:space="preserve">
     <value>HA 규칙 편집: {0}</value>

@@ -172,6 +172,26 @@ public static partial class DatacenterChecks
         await HomeAsync(c, home);
     }
 
+    /// <summary>좁은 화면·큰 글자에서도 그림만 남지 않는 단추들.</summary>
+    private static void KeepsNames(CheckContext c, params string[] labelKeys)
+    {
+        var width = c.Window.Width;
+        var lost = new List<string>();
+        foreach (var (narrow, percent) in new[] { (360, 100), (360, 130), (360, 160), (412, 160) })
+        {
+            c.Window.Width = narrow;
+            TextScale.UserPercent = percent;
+            c.Pump(500);
+            c.Shot($"names-{narrow}-{percent}");
+            lost.AddRange(labelKeys.Where(key => !Visible<Button>(c).Any(b => b.Content as string == L.T(key))).Select(key => $"{L.T(key)}({narrow} · {percent}%)"));
+        }
+
+        TextScale.UserPercent = 100;
+        c.Window.Width = width;
+        c.Pump(300);
+        c.Check("추가 단추의 이름", "폭 360 이나 큰 글자에서도 보임", $"잃은 이름 [{string.Join(", ", lost)}]", lost.Count == 0);
+    }
+
     /// <summary>충돌해서 적용되지 않는 규칙 — 상태, 표 위의 안내, 까닭, 저장한 뒤의 결과 글.</summary>
     private static async Task RulesAsync(CheckContext c)
     {
@@ -184,6 +204,7 @@ public static partial class DatacenterChecks
         c.Check("HA 규칙 — 충돌", "'충돌 - 적용 안 됨'과 표 위의 안내", string.Join(" · ", RowText(c, "apart-db")),
             RowText(c, "apart-db").Contains(L.T("Tables_State_conflict")) && HasText(c, "Dc2_RuleConflicts", 1) &&
             RowText(c, "pin-web").Contains(L.T("Tables_State_ok")));
+        if (!c.Desktop) KeepsNames(c, "DcHaRules_AddNode", "DcHaRules_AddResource");
 
         Button InBanner() => Visible<NoticeBar>(c).First().GetVisualDescendants().OfType<Button>().First();
         var button = InBanner();
