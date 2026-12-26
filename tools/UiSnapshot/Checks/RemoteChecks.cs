@@ -142,8 +142,7 @@ public static partial class RemoteChecks
 
     private static void Until(Func<bool> condition) => _c.WaitFor(condition, 10000);
 
-    private static void Shot(string name) =>
-        _window.CaptureRenderedFrame()!.Save(Path.Combine(_out, $"{name}.png"), PngBitmapEncoderOptions.Default);
+    private static void Shot(string name) => _window.SaveFrame(Path.Combine(_out, $"{name}.png"));
 
     /// <summary>원격 화면 아래의 띠 — 없으면 null.</summary>
     private static Control? Note => _page.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.GetType().Name == "ConsoleNote" && b.IsVisible);
@@ -194,7 +193,7 @@ public static partial class RemoteChecks
         Click(owner);
         var items = ((MenuFlyout)owner.Flyout!).Items.OfType<MenuItem>().ToList();
         if (shot is not null)
-            TopLevel.GetTopLevel(items.First(i => i.IsVisible))!.CaptureRenderedFrame()!.Save(Path.Combine(_out, $"{shot}.png"), PngBitmapEncoderOptions.Default);
+            TopLevel.GetTopLevel(items.First(i => i.IsVisible))!.SaveFrame(Path.Combine(_out, $"{shot}.png"));
         return items;
     }
 

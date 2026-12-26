@@ -140,10 +140,17 @@ public static class SftpChecks
         var key = Path.Combine(AppServices.ProfilesDirectory!, "id_u2"); // 검사가 끝나면 함께 지우는 폴더
         ClickAt(c, SubTab(c, "SshSetup_GenerationTab"));
         Type(c, Visible<TextBox>(c).First(box => box.Text?.Contains("id_") == true), key);
+        Type(c, Box(c, "SshSetup_NewPassphrase"), "한글 암호");
+        Type(c, Box(c, "SshSetup_ConfirmPassphrase"), "한글 암호");
         Enter(c);
         c.WaitFor(() => HasText(c, "SshSetup_Generated", key), 30000);
         c.Shot("ssh-made");
         c.Check("경로를 적고 Enter", "키를 만들고 등록 탭으로", $"{File.Exists(key)} · {SubTabs(c).Single(tab => tab.IsSelected).Content}", File.Exists(key) && SubTab(c, "SshSetup_RegistrationTab").IsSelected);
+
+        ClickAt(c, Named(c, "SshSetup_ReadPublicKey"));
+        c.WaitFor(() => HasText(c, "SshSetup_PublicKeyReady"), 30000);
+        c.Shot("ssh-read-again");
+        c.Check("한글 암호로 만든 RSA 키", "같은 암호로 다시 읽음", $"공개키를 읽었습니다 {HasText(c, "SshSetup_PublicKeyReady")}", HasText(c, "SshSetup_PublicKeyReady"));
         await BackAsync(c);
         c.WaitFor(() => result.IsCompleted);
     }

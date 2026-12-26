@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
+using System.Text;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Pkcs;
 using ProxmoxClient.Core.Localization;
@@ -114,7 +115,7 @@ public sealed class SftpAuthentication : IDisposable
                 do { line = reader.ReadLine(); } while (line is not null && string.IsNullOrWhiteSpace(line));
                 if (line?.Trim() == "-----BEGIN ENCRYPTED PRIVATE KEY-----")
                 {
-                    key = LoadEncryptedKey(path, passphrase);
+                    key = LoadPkcs8Key(path, passphrase);
                     _keys.Add(key);
                     return key;
                 }
@@ -141,6 +142,14 @@ public sealed class SftpAuthentication : IDisposable
             return key;
         }
         catch (Exception ex) when (IsKeyParseError(ex)) { throw new SftpPassphraseException(path); }
+    }
+
+    /// <summary>SSH.NET 은 PKCS#8 암호의 글자를 하나씩 한 바이트로 줄인다 — UTF-8 바이트를 글자 하나씩에 실어 읽고, 안 되면 적은 그대로 읽는다(옛 PKCS#12 방식).</summary>
+    private PrivateKeyFile LoadPkcs8Key(string path, string? passphrase)
+    {
+        if (passphrase is null || Ascii.IsValid(passphrase)) return LoadEncryptedKey(path, passphrase);
+        try { return LoadEncryptedKey(path, Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(passphrase))); }
+        catch (SftpPassphraseException) { return LoadEncryptedKey(path, passphrase); }
     }
 
     private static IPrivateKeySource LoadCertificate(PrivateKeyFile key, string path)
@@ -181,7 +190,7 @@ public sealed class SftpAuthentication : IDisposable
 
     private static bool IsKeyParseError(Exception exception) => exception is
         SshException or ArgumentException or FormatException or InvalidOperationException or NotSupportedException
-        or CryptographicException or AsnContentException or CryptoException or PkcsException;
+        or CryptographicException or AsnContentException or CryptoException or PkcsException or OverflowException;
     private static bool IsKeyFileError(Exception exception) =>
         IsKeyParseError(exception) || exception is IOException or UnauthorizedAccessException;
 

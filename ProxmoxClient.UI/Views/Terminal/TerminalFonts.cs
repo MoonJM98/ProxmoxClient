@@ -9,8 +9,9 @@ namespace ProxmoxClient.UI.Views.Terminal;
 ///         <item>기호(Assets/TerminalFonts, 약 7MB): DejaVu Sans Mono(그리스·키릴·화살표·수학·도형), Noto Sans Math,
 ///             Noto Sans Symbols 1·2, Symbols Nerd Font Mono(프롬프트 아이콘·Powerline), Noto Emoji(흑백 — 기기에
 ///             컬러 이모지가 없을 때).</item>
-///         <item>한자·가나·중국어(Assets/CjkFonts): Noto Sans Mono CJK KR(16MB). 크니까 그런 글자가 처음 나올 때 읽는다.
-///             굵은 글씨는 보통 굵기로 그린다(굵은 파일을 더 넣으면 16MB 가 또 는다).</item>
+///         <item>한자·가나·중국어(Assets/CjkFonts): Noto Sans Mono CJK KR(8MB). 크니까 그런 글자가 처음 나올 때 읽는다.
+///             여기까지 오는 글자만 남긴 파일이다 — 찾는 순서나 범위를 바꾸면 tools/fonts/subset_cjk.py 로 다시 만든다.
+///             굵은 글씨는 보통 굵기로 그린다(굵은 파일을 더 넣으면 8MB 가 또 는다).</item>
 ///     </list>
 ///     글꼴 묶음은 터미널이 처음 쓸 때 등록한다(앱 시작이 느려지지 않게).
 /// </summary>

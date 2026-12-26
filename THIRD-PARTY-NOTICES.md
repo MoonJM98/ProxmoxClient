@@ -242,8 +242,8 @@ Android·iOS 앱은 .NET 런타임(MIT, (c) .NET Foundation and Contributors)을
 - 저작권: (c) 2014-2021 Adobe (http://www.adobe.com/), Noto 는 Google LLC 의 상표
 - 라이선스: SIL Open Font License 1.1
 - 출처: https://github.com/notofonts/noto-cjk
-- 포함 형태: 글꼴 파일을 앱에 내장(`ProxmoxClient.UI/Assets/CjkFonts/NotoSansMonoCJKkr-Regular.otf`,
-  라이선스 `NotoCJK-LICENSE.txt`) — 터미널의 한자·가나·중국어 등 넓은 글자.
+- 포함 형태: 원본에서 앱이 쓰는 글자만 남긴 글꼴 파일을 앱에 내장(`tools/fonts/subset_cjk.py`, 글자 모양은 그대로 —
+  `ProxmoxClient.UI/Assets/CjkFonts/NotoSansMonoCJKkr-Regular.otf`, 라이선스 `NotoCJK-LICENSE.txt`) — 터미널의 한자·가나·중국어 등 넓은 글자.
 
 ---
 

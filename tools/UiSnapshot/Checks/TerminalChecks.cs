@@ -944,7 +944,7 @@ public static partial class TerminalChecks
         Dialogs.Current?.ConfirmCommand.Execute(null);
         _c.Pump(1500);
         var args = Environment.GetCommandLineArgs();
-        window.CaptureRenderedFrame()!.Save(Path.Combine(args[Array.IndexOf(args, "--out") + 1], "terminal-files-window.png"), PngBitmapEncoderOptions.Default);
+        window.SaveFrame(Path.Combine(args[Array.IndexOf(args, "--out") + 1], "terminal-files-window.png"));
         var (page, main) = (window.Navigator.CurrentPage, _c.Nav.CurrentPage);
         _c.Check("따로 연 창의 파일 관리자", "그 창 안에서 열리고, 셸은 이어져 있다", $"{page?.Header} · 메인 {main?.GetType().Name} · 연결 {window.HasConnectedTerminal}",
             $"{page?.Header}".Contains(guest.Name) && page is not TerminalPage && window.HasConnectedTerminal && main?.Header != page?.Header);

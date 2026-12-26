@@ -755,7 +755,7 @@ public static class ConsoleWindowChecks
         Click(owner);
         var menu = ((MenuFlyout)owner.Flyout!).Items.OfType<MenuItem>().First(i => i.Header as string == item);
         if (shot is not null && TopLevel.GetTopLevel(menu) is { } popup)
-            popup.CaptureRenderedFrame()!.Save(Path.Combine(_out, $"{shot}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            popup.SaveFrame(Path.Combine(_out, $"{shot}.png"));
         Click(menu);
         _c.Pump(500);
     }
@@ -789,7 +789,7 @@ public static class ConsoleWindowChecks
 
     private static void Shot(Window window, string name)
     {
-        window.CaptureRenderedFrame()!.Save(Path.Combine(_out, $"{name}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        window.SaveFrame(Path.Combine(_out, $"{name}.png"));
     }
 
     /// <summary>열린 창을 자리대로 겹쳐 그린 바탕 화면.</summary>
@@ -800,7 +800,8 @@ public static class ConsoleWindowChecks
         foreach (var window in ConsoleWindows.All.Prepend<Window>(_c.Window))
         {
             using var stream = new MemoryStream();
-            window.CaptureRenderedFrame()!.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            using var frame = window.CaptureRenderedFrame()!;
+            frame.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             using var image = SKImage.FromEncodedData(stream.ToArray());
             surface.Canvas.DrawRect(window.Position.X - 1, window.Position.Y - 1, image.Width + 2, image.Height + 2, new SKPaint { Color = SKColors.Black });
             surface.Canvas.DrawImage(image, window.Position.X, window.Position.Y);
