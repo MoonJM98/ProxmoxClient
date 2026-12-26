@@ -27,6 +27,7 @@ public static class RoomChecks
         if (!c.Desktop)
         {
             await LowAsync(c, home);
+            await LowGuestAsync(c, home);
             await TypingAsync(c, home);
             await BigTextAsync(c, home);
         }
@@ -178,6 +179,29 @@ public static class RoomChecks
                                             && row.TranslatePoint(new Point(0, row.Bounds.Height), scroller)!.Value.Y <= scroller.Bounds.Height + 1);
             if (whole < 2) bad.Add($"{name}: 다 보이는 줄 {whole}, 목록 높이 {scroller.Bounds.Height:F0}");
         }
+    }
+
+    /// <summary>눕혀서 연 게스트 — 단추가 요약 카드 옆에 있어 밀지 않아도 누를 수 있고, 세우면 카드 아래로 간다.</summary>
+    private static async Task LowGuestAsync(CheckContext c, Page home)
+    {
+        var bad = new List<string>();
+        foreach (var vmid in new[] { 100, 200 })
+        {
+            Turn(c, 860, 412);
+            await c.Wait(c.Cluster.OpenGuestCommand.ExecuteAsync(Guest(c, vmid)));
+            c.WaitFor(() => Shows(c, "↓") && Visible<Button>(c).Any(b => b.Classes.Contains("copy")));
+            foreach (var (width, height) in new[] { (860, 412), (740, 360), (412, 860) })
+            {
+                Turn(c, width, height);
+                c.Shot($"room-low-guest-{vmid}-{width}");
+                bad.AddRange(Visible<Button>(c).Where(b => b.Classes.Contains("tile") || LabelOf(b) == L.T("Console_Open")).Where(b => !IsWhole(b))
+                    .Select(b => $"{vmid} {width}: {LabelOf(b)}"));
+            }
+
+            await HomeAsync(c, home);
+        }
+
+        c.Check("눕혀 연 게스트", "전원·콘솔 단추가 첫 화면에 다 보임", bad.Count == 0 ? "모두" : "안 보임 " + string.Join(", ", bad), bad.Count == 0);
     }
 
     private static void Turn(CheckContext c, double width, double height)
