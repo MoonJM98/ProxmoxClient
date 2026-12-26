@@ -214,6 +214,9 @@
   <data name="Tables_CopyRow" xml:space="preserve">
     <value>Copy row</value>
   </data>
+  <data name="Tables_OpenAddress" xml:space="preserve">
+    <value>Open link</value>
+  </data>
   <data name="Tables_TasksHint" xml:space="preserve">
     <value>Double-click a task to open its log.</value>
   </data>

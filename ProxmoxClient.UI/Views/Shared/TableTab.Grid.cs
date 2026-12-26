@@ -368,7 +368,7 @@ public sealed partial class TableTab
             : null;
     }
 
-    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사].</summary>
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사], 값이 웹 주소면 [주소 열기].</summary>
     private void ShowCellMenu(object? sender, ContextRequestedEventArgs e)
     {
         if (RowAt(e.Source) is not { } row) return;
@@ -389,6 +389,13 @@ public sealed partial class TableTab
 
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
         menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)))));
+        if (ColumnAt(e.Source) is { } at && WebLink.Parse(FullText(row, at)) is { } address)
+        {
+            var open = new MenuItem { Header = L.T("Tables_OpenAddress"), Icon = MenuIcon("IconExternal") };
+            open.Click += async (_, _) => await WebLink.OpenAsync(address);
+            menu.Items.Add(open);
+        }
+
         menu.ShowAt(_grid, showAtPointer: true);
     }
 

@@ -76,9 +76,9 @@ public sealed class LogView : UserControl
         };
         _scroll = new ScrollViewer
         {
-            // 휴대폰은 폭이 좁아 줄을 바꾸고, PC 는 옆으로 민다
+            // 휴대폰·태블릿은 폭이 좁아 줄을 바꾸고, PC 는 옆으로 민다
             HorizontalScrollBarVisibility =
-                PlatformInfo.IsDesktop ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+                PlatformInfo.IsTouch ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
             Content = _list
         };
         _scroll.ScrollChanged += OnScrollChanged;
@@ -463,8 +463,28 @@ public sealed class LogView : UserControl
         copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(selected.Length > 0 ? selected : line.Text ?? "");
         var copyAll = new MenuItem { Header = L.T("Task_LogCopyAll") };
         copyAll.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Text);
-        new MenuFlyout { Items = { copy, copyAll } }.ShowAt(line, true);
+        var menu = new MenuFlyout { Items = { copy, copyAll } };
+        if (AddressAt(line, e) is { } address)
+        {
+            var copyAddress = new MenuItem { Header = L.T("Term_CopyLink") };
+            copyAddress.Click += async (_, _) => await ClipboardHelper.SetTextAsync(address);
+            var open = new MenuItem { Header = L.T("Tables_OpenAddress") };
+            open.Click += async (_, _) => await WebLink.OpenAsync(new Uri(address));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(copyAddress);
+            menu.Items.Add(open);
+        }
+
+        menu.ShowAt(line, true);
         e.Handled = true;
+    }
+
+    /// <summary>누른 자리의 주소, 거기에 없으면 그 줄의 첫 주소.</summary>
+    private static string? AddressAt(LogLine line, ContextRequestedEventArgs e)
+    {
+        var text = line.Text ?? string.Empty;
+        var at = e.TryGetPosition(line, out var point) ? line.TextLayout.HitTestPoint(point).TextPosition : 0;
+        return WebLink.Find(text).OrderBy(a => at < a.Start || at >= a.Start + a.Length).Select(a => text.Substring(a.Start, a.Length)).FirstOrDefault();
     }
 
     // ------------------------------------------------------------ 그리기
@@ -547,9 +567,9 @@ public sealed class LogLine : TextBlock
         _marks = marks;
         FontFamily = AppFonts.MonoText;
         this[!FontSizeProperty] = TextScale.Font(12);
-        TextWrapping = PlatformInfo.IsDesktop ? TextWrapping.NoWrap : TextWrapping.Wrap;
+        TextWrapping = PlatformInfo.IsTouch ? TextWrapping.Wrap : TextWrapping.NoWrap;
         // 줄을 바꾸는 화면에서는 어디서 다음 줄이 시작하는지 보이게 조금 띄운다
-        if (!PlatformInfo.IsDesktop) Padding = new Thickness(0, 0, 0, 5);
+        if (PlatformInfo.IsTouch) Padding = new Thickness(0, 0, 0, 5);
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 

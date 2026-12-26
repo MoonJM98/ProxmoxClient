@@ -214,6 +214,9 @@
   <data name="Tables_CopyRow" xml:space="preserve">
     <value>줄 복사</value>
   </data>
+  <data name="Tables_OpenAddress" xml:space="preserve">
+    <value>주소 열기</value>
+  </data>
   <data name="Tables_TasksHint" xml:space="preserve">
     <value>두 번 누르면 로그가 열립니다.</value>
   </data>

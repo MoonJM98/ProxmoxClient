@@ -32,6 +32,7 @@ public static class CopyChecks
         InputMenu();
         await ErrorsAsync(home);
         await MemoAsync(home);
+        await AddressesAsync(home);
         if (c.Desktop) await LoginErrorAsync(); // 로그아웃한다 — 마지막에
     }
 
@@ -62,6 +63,13 @@ public static class CopyChecks
                 kept == part && picked == part + Told && outside == message + Told);
         }
 
+        AppServices.Dialogs.HandleBack();
+        await _c.Wait(alert);
+
+        alert = AppServices.Dialogs.AlertAsync("오류", message);
+        _c.Pump(300);
+        var left = Find<SelectableTextBlock>(message).SelectedText;
+        _c.Check("글을 누른 뒤 뜬 다음 대화상자", "고른 것 없음", left.Length == 0 ? "고른 것 없음" : $"'{left}'가 골라짐", left.Length == 0);
         AppServices.Dialogs.HandleBack();
         await _c.Wait(alert);
     }
@@ -147,7 +155,7 @@ public static class CopyChecks
         FakeConfig(_c, 100, $"description=# web-01\n관리 페이지: [그라파나]({address})\n\n```\n{code}\n```\n끝");
         if (_c.Desktop) await OpenAsync(_c, 100, "summary");
         else await _c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(_c.Session, Guest(_c, 100))));
-        _c.WaitFor(() => Link() is not null);
+        _c.WaitFor(() => Link() is not null && Shows(_c, "2001:db8::21")); // 주소가 오면 메모가 아래로 밀린다
         _c.Pump(500);
 
         OpenLink();
@@ -184,6 +192,7 @@ public static class CopyChecks
         {
             var text = Link()!;
             text.BringIntoView();
+            _c.Window.MouseMove(default); // 떠 있던 툴팁이 누르기를 가로챈다
             _c.Pump(200);
             var at = CenterOf(text, text.Inlines!.Text!.IndexOf("그라파나", StringComparison.Ordinal) + 1);
             _c.Window.MouseMove(at);
@@ -194,6 +203,70 @@ public static class CopyChecks
         }
 
         List<Button> CodeButtons() => [.. Visible<MarkdownView>(_c).SelectMany(v => v.GetVisualDescendants().OfType<Button>())];
+    }
+
+    /// <summary>로그·표·상세 시트에 나온 주소를 복사하고 연다. 손에 드는 기기의 로그는 줄을 바꿔 다 보인다.</summary>
+    private static async Task AddressesAsync(object? home)
+    {
+        const string first = "https://enterprise.proxmox.com/debian/pve";
+        const string second = "https://pve.proxmox.com/wiki/Package_Repositories";
+        const string start = "starting apt-get update";
+        const string refused = $"Err:5 {first} trixie InRelease 401 Unauthorized [IP: 212.224.123.70 443] ({second}), the repository is not signed and can not be used until a valid subscription key has been uploaded";
+        await _c.Wait(AppServices.Navigator.PushViewAsync("로그", new LogView([start, refused], "log")));
+        _c.Pump(500);
+        var line = Find<LogLine>(refused);
+        var rows = line.TextLayout.TextLines.Count;
+        _c.Check("긴 로그 줄", PlatformInfo.IsTouch ? "줄을 바꿔 다 보임" : "한 줄(옆으로 민다)", $"{rows}줄", rows > 1 == PlatformInfo.IsTouch);
+
+        var items = Names("Tables_CopyLine", "Task_LogCopyAll");
+        var plain = Press(Find<LogLine>(start), 2);
+        Close();
+        var menu = Press(line, refused.IndexOf(second, StringComparison.Ordinal) + 10);
+        _c.Shot("log-address");
+        var there = Choose("Term_CopyLink");
+        Press(line);
+        var nearest = Choose("Term_CopyLink");
+        Press(line);
+        var opened = OpenAddress();
+        _c.Check("주소가 있는 로그 줄", "[주소 복사]·[주소 열기] — 누른 자리의 주소, 아니면 첫 주소", $"[{menu}] → {there} · {nearest} · 열기 {opened} · 주소가 없는 줄 [{plain}]",
+            menu == items + " | " + Names("Term_CopyLink", "Tables_OpenAddress") && there == second + Told && nearest == first + Told && opened == first && plain == items);
+        await HomeAsync(_c, home);
+
+        await OpenNodeAsync(_c, "pve1", "NodeTab_Updates");
+        ClickAt(_c, SubTab(_c, "NodeApt_Repositories"));
+        _c.WaitFor(() => Shows(_c, _c.Desktop ? first : "pve-enterprise"));
+        _c.Pump(500);
+        if (!_c.Desktop)
+        {
+            Tap(_c, Visible<ListBoxItem>(_c).First(i => i.Parent is ListBox list && list.Classes.Contains("cards") && LabelOf(i).Contains("pve-enterprise")));
+            _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+            _c.Pump(500);
+        }
+
+        var value = Visible<TextBlock>(_c).Last(t => t.Text == first);
+        menu = Press(value, 5);
+        _c.Shot("cell-address");
+        opened = OpenAddress();
+        _c.Check(_c.Desktop ? "표의 값이 주소" : "상세 시트의 값이 주소", "[주소 열기]", $"[{menu}] → {opened}", menu.EndsWith(L.T("Tables_OpenAddress")) && opened == first);
+        if (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.CloseSheets();
+        await HomeAsync(_c, home);
+    }
+
+    /// <summary>떠 있는 메뉴의 [주소 열기] — 헤드리스에는 브라우저가 없어 열지 못했다는 창에 그 주소가 보인다.</summary>
+    private static string OpenAddress()
+    {
+        if (Menu().FirstOrDefault(i => i.Header as string == L.T("Tables_OpenAddress")) is not { } item)
+        {
+            Close();
+            return "항목 없음";
+        }
+
+        ClickAt(_c, item);
+        _c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
+        var message = AppServices.Dialogs.Current!.Message;
+        AppServices.Dialogs.HandleBack();
+        _c.Pump(300);
+        return message.Split('\n')[^1];
     }
 
     private static List<Button> DialogButtonList() => [.. _c.Window.GetVisualDescendants().OfType<DialogLayer>().SelectMany(l => l.GetVisualDescendants().OfType<Button>()).Where(b => b.IsEffectivelyVisible)];

@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.RegularExpressions;
+using ProxmoxClient.UI.Views.Shared;
 using Cell = (long Row, int Col);
 using CellRange = ((long Row, int Col) Start, (long Row, int Col) End);
 
@@ -29,7 +29,7 @@ public sealed partial class TerminalBuffer
     private void SetLink(string value)
     {
         var address = value[(value.IndexOf(';') + 1)..];
-        if (_linkNumbers.TryGetValue(value, out _link) || !Ascii.IsValid(address) || WebAddress(address) is null) return;
+        if (_linkNumbers.TryGetValue(value, out _link) || !Ascii.IsValid(address) || WebLink.Parse(address) is null) return;
 
         if (_links.Count > MaxLinks) ForgetLinks();
         _link = (ushort)_links.Count;
@@ -88,7 +88,7 @@ public sealed partial class TerminalBuffer
     {
         var line = Join(at.Row, LinkReach, IsAlternateScreen ? Joining.Edges : Joining.Words);
         var index = line.IndexOf(at);
-        foreach (var (start, length) in Addresses(line.Text))
+        foreach (var (start, length) in WebLink.Find(line.Text))
             if (index >= start && index < start + length)
                 return (line.Text.Substring(start, length), line.RangeOf(start, length));
 
@@ -106,39 +106,4 @@ public sealed partial class TerminalBuffer
         while (Same(last + 1)) last++;
         return line.RangeOf(first, last - first + 1);
     }
-
-    /// <summary>글 속의 주소들.</summary>
-    private static IEnumerable<(int Start, int Length)> Addresses(string text)
-    {
-        foreach (Match match in AddressPattern().Matches(text))
-        {
-            var length = AddressLength(match.Value);
-            if (WebAddress(match.Value[..length]) is not null) yield return (match.Index, length);
-        }
-    }
-
-    /// <summary>끝의 문장 부호와 짝이 없는 닫는 괄호(주소를 감싼 것)를 뺀 길이.</summary>
-    private static int AddressLength(string address)
-    {
-        var round = address.Count(c => c == '(') - address.Count(c => c == ')');
-        var square = address.Count(c => c == '[') - address.Count(c => c == ']');
-        for (var length = address.Length; length > 0; length--)
-        {
-            var last = address[length - 1];
-            if (last == ')' && round < 0) round++;
-            else if (last == ']' && square < 0) square++;
-            else if (!".,;:!?*".Contains(last)) return length;
-        }
-
-        return 0;
-    }
-
-    private static Uri? WebAddress(string text)
-    {
-        return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri : null;
-    }
-
-    // 주소에 쓰는 영문 글자만 — "https://…에서" 처럼 조사가 바로 붙는다
-    [GeneratedRegex(@"[Hh][Tt][Tt][Pp][Ss]?://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+")]
-    private static partial Regex AddressPattern();
 }
