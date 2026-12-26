@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Shared;
@@ -19,6 +20,13 @@ namespace UiSnapshot.Checks;
 /// <summary>검사들이 함께 쓰는 화면 다루기 — <c>using static UiSnapshot.Checks.Screen;</c></summary>
 public static class Screen
 {
+    /// <summary>창에 그려진 것을 파일로. 그림을 붙들고 저장한다 — 안 그러면 저장 도중 GC 가 치워 검사가 죽는다.</summary>
+    public static void SaveFrame(this TopLevel window, string path)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        frame.Save(path, PngBitmapEncoderOptions.Default);
+    }
+
     public static PveResource Guest(CheckContext c, int vmid) => c.Cluster.Guests.First(g => g.VmId == vmid);
 
     /// <summary>게스트 화면 — PC 는 관리 창을 그 탭으로, 휴대폰은 그 탭 화면만.</summary>
