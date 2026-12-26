@@ -56,6 +56,7 @@ public static class MainChecks
             CertificateChanged();
             Tabs();
             Search();
+            Steady();
             Detail(store);
             await LimitedAsync();
             Menus();
@@ -202,6 +203,43 @@ public static class MainChecks
     }
 
     // ---- 상세
+
+    /// <summary>게스트를 골라 상세가 열려도 누른 줄은 그 자리에 있다.</summary>
+    private static void Steady()
+    {
+        double Top(int vmid) => Row(vmid).TranslatePoint(default, _c.Window)!.Value.Y;
+
+        _c.Shot("main-before-pick");
+        var before = Top(200);
+        ClickRow(200);
+        _c.Pump(300);
+        _c.Shot("main-after-pick");
+        _c.Check("처음 고르기", "목록이 밀리지 않음", $"dns 줄 {before:F0} → {Top(200):F0}", _main.IsDetailOpen && Top(200) == before);
+        Press(Key.Escape);
+
+        _c.Fake("extra_guests=60");
+        Reload();
+        _c.Pump(300);
+        _c.Shot("main-many-before-pick");
+        var low = Grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsEffectivelyVisible && Screen.IsWhole(r)).MaxBy(r => r.Index)!;
+        var vmid = ((PveResource)low.DataContext!).VmId;
+        before = Top(vmid);
+        ClickRow(vmid);
+        _c.Pump(300);
+        _c.Shot("main-many-after-pick");
+        var picked = Top(vmid);
+        Press(Key.Escape);
+        _c.Pump(300);
+        _c.Check("게스트가 많을 때", "아래쪽 줄은 누른 자리에 남고, 상세를 닫으면 처음 모양으로", $"{vmid} 줄 {before:F0} → {picked:F0} → {Top(vmid):F0} · 맨 윗줄 {FirstRow()}",
+            Math.Abs(picked - before) < 1 && Math.Abs(Top(vmid) - before) < 1 && FirstRow() == "web-01");
+        ClickRow(100);
+        _c.Pump(300);
+        _c.Check("게스트가 많을 때 맨 위의 줄", "상세에 가리지 않고 보임", $"맨 윗줄 {FirstRow()}", FirstRow() == "web-01" && Screen.IsWhole(Row(100)));
+        Press(Key.Escape);
+        _c.Fake("bulk=0", "main2");
+        Reload();
+        _c.Pump(300);
+    }
 
     private static void Detail(AppSettingsStore store)
     {
@@ -1132,6 +1170,8 @@ public static class MainChecks
     private static void ClickRow(int vmid, RawInputModifiers mods = RawInputModifiers.None, MouseButton button = MouseButton.Left)
     {
         _c.Pump(600); // 앞 클릭과 더블클릭으로 묶이지 않게
+        Grid.ScrollIntoView(_main.Guests.First(g => g.VmId == vmid), null); // 상세가 열려 있으면 화면 밖일 수 있다
+        _c.Pump(100);
         var row = Row(vmid);
         Click(row.TranslatePoint(new Point(300, row.Bounds.Height / 2), _c.Window)!.Value, mods, button);
         _c.Pump(200);

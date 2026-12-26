@@ -64,6 +64,9 @@
   <data name="Main2_ConsoleHint" xml:space="preserve">
     <value>콘솔 열기 (Enter · 더블클릭)</value>
   </data>
+  <data name="Main2_PickGuest" xml:space="preserve">
+    <value>게스트를 고르면 여기에 상세 정보와 사용량 그래프가 보입니다.</value>
+  </data>
   <data name="Main2_ToggleDetail" xml:space="preserve">
     <value>상세 접기 · 펼치기</value>
   </data>

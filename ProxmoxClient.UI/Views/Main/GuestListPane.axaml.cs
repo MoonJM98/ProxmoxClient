@@ -4,6 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -50,6 +51,19 @@ public partial class GuestListPane : UserControl
         _fitColumns = Tables.KeepFitted(GuestGrid, ExtraColumns);
         SizeChanged += (_, _) => FitHeader();
         TextScale.Watch(this, _ => FitHeader());
+    }
+
+    /// <summary>게스트를 모두 보이는 높이 — 찾거나 걸러 줄이 줄어도 그대로다.</summary>
+    public double FullHeight
+    {
+        get
+        {
+            if (_vm is not { } vm) return 0;
+
+            var groups = vm.Groups.By == GuestGrouping.None ? 0 : vm.Guests.Select(vm.Groups.Of).Distinct().Count();
+            // 찾기 줄(한 줄 반)과 표의 제목 줄도 센다
+            return (vm.Guests.Count + groups + 2.5) * (double)Application.Current!.FindResource("RowHeight")!;
+        }
     }
 
     public void FocusSearch()
@@ -105,11 +119,25 @@ public partial class GuestListPane : UserControl
             case nameof(MainViewModel.GroupingIndex):
                 FitHeader();
                 break;
-            case nameof(MainViewModel.IsDetailOpen) when _vm!.SelectedGuest is { } guest:
+            case nameof(MainViewModel.IsDetailOpen):
+                KeepRowsInPlace();
                 // 상세가 열려 목록이 줄면 방금 고른 줄이 가려질 수 있다
-                Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
+                if (_vm!.SelectedGuest is { } guest)
+                    Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
                 break;
         }
+    }
+
+    /// <summary>상세가 목록의 위쪽을 밀거나 비켜 준 만큼 굴린다 — 누른 줄이 그 자리에 남는다.</summary>
+    private void KeepRowsInPlace()
+    {
+        var top = Bounds.Y;
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateLayout();
+            GuestGrid.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault()
+                ?.RaiseEvent(new ScrollGestureEventArgs(ScrollGestureEventArgs.GetNextFreeId(), new Vector(0, Bounds.Y - top)));
+        });
     }
 
     /// <summary>

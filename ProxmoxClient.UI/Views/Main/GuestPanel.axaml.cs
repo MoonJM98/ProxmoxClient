@@ -8,7 +8,10 @@ using ProxmoxClient.UI.Services;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>게스트 탭의 위아래 나눔 — 상세가 펼쳐져 있을 때만 정한 높이를 쓰고, 요약·접은 상세는 내용만큼만 쓴다.</summary>
+/// <summary>
+///     게스트 탭의 위아래 나눔 — 상세가 펼쳐져 있으면 정한 높이를 쓰고, 접으면 내용만큼만 쓴다. 고르기 전에도 게스트를 모두 보일 수 있으면
+///     그 높이를 비워 두어, 골라서 상세가 열려도 목록이 밀리지 않는다.
+/// </summary>
 public partial class GuestPanel : UserControl
 {
     private const double MinDetailHeight = 110;
@@ -16,6 +19,7 @@ public partial class GuestPanel : UserControl
     private MainViewModel? _vm;
     private double _detailHeight = AppSettings.DefaultGuestDetailHeight; // 배율을 곱하기 전의 높이
     private PveResource? _pressed;
+    private double _listHeight;
 
     public GuestPanel()
     {
@@ -63,11 +67,17 @@ public partial class GuestPanel : UserControl
 
     private async void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (_vm is not null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.RowsArranged -= OnRowsArranged;
+        }
+
         _vm = DataContext as MainViewModel;
         if (_vm is not { } vm) return;
 
         vm.PropertyChanged += OnVmPropertyChanged;
+        vm.RowsArranged += OnRowsArranged;
         _detailHeight = (await vm.LoadSettingsAsync()).GuestDetailHeight;
         ApplyHeight();
     }
@@ -77,19 +87,31 @@ public partial class GuestPanel : UserControl
         if (e.PropertyName == nameof(MainViewModel.IsDetailOpen)) ApplyHeight();
     }
 
+    /// <summary>게스트가 늘거나 줄었을 때만 — 경계를 끄는 중에 새로 읽어도 되돌리지 않는다.</summary>
+    private void OnRowsArranged()
+    {
+        if (List.FullHeight != _listHeight) ApplyHeight();
+    }
+
     /// <summary>큰 창에서 정한 높이가 작은 창에서 목록을 화면 밖으로 밀어내지 않게 막는다 — 창을 키우면 정한 높이로 돌아온다.</summary>
     private void ApplyHeight()
     {
-        var open = _vm?.IsDetailOpen == true;
+        if (_vm is not { } vm) return;
+
+        _listHeight = List.FullHeight;
         var rows = Layout.RowDefinitions;
+        var most = Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - rows[2].MinHeight);
         // 글자가 커진 만큼 높이되, 그 때문에 목록이 절반보다 낮아지지는 않게
-        rows[0].Height = open
-            ? new GridLength(Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2)))
-            : GridLength.Auto;
+        var height = Math.Min(most, Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2)));
+
+        var open = vm.IsDetailOpen;
+        rows[0].Height = open ? new GridLength(height) : GridLength.Auto;
         rows[0].MinHeight = open ? MinDetailHeight : 0;
-        rows[0].MaxHeight = open
-            ? Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - rows[2].MinHeight)
-            : double.PositiveInfinity;
+        rows[0].MaxHeight = open ? most : double.PositiveInfinity;
+
+        var holds = vm is { IsDetailCollapsed: false, HasNoGuests: false } && Bounds.Height - rows[1].MinHeight - height >= _listHeight;
+        Overview.MinHeight = holds ? height : 0;
+        PickNote.IsVisible = holds && vm.Guests.Count > 0;
     }
 
     private void OnSplitterDragCompleted(object? sender, VectorEventArgs e)

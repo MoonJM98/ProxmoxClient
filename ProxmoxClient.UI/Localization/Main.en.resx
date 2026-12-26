@@ -64,6 +64,9 @@
   <data name="Main2_ConsoleHint" xml:space="preserve">
     <value>Open console (Enter · double-click)</value>
   </data>
+  <data name="Main2_PickGuest" xml:space="preserve">
+    <value>Select a guest to see its details and usage graphs here.</value>
+  </data>
   <data name="Main2_ToggleDetail" xml:space="preserve">
     <value>Collapse or expand details</value>
   </data>
