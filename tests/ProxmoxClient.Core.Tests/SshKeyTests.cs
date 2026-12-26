@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using ProxmoxClient.Core.Files;
 
 namespace ProxmoxClient.Core.Tests;
@@ -36,5 +37,16 @@ public sealed class SshKeyTests : IDisposable
 
         Assert.StartsWith("ssh-rsa ", SshKeySetup.ReadPublicKey(_path, passphrase));
         Assert.Throws<SftpPassphraseException>(() => SshKeySetup.ReadPublicKey(_path, "틀린 암호"));
+    }
+
+    /// <summary>글자 하나를 한 바이트로 넣은 암호 — 서유럽어 Windows 콘솔의 openssl 이 이렇게 만든다.</summary>
+    [Fact]
+    public void Latin1_passphrase_key_opens()
+    {
+        using var rsa = RSA.Create(2048);
+        File.WriteAllText(_path, rsa.ExportEncryptedPkcs8PrivateKeyPem(Encoding.Latin1.GetBytes("café"),
+            new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 2048)));
+
+        Assert.StartsWith("ssh-rsa ", SshKeySetup.ReadPublicKey(_path, "café"));
     }
 }
