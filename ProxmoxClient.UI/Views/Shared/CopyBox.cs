@@ -12,16 +12,22 @@ internal static class CopyBox
     /// <summary>짧은 값과 작은 [복사] 단추.</summary>
     public static Control Inline(string value, Control owner)
     {
+        return new DockPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { Button(value, owner), new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap } }
+        };
+    }
+
+    /// <summary>값의 오른쪽에 두는 작은 [복사] — DockPanel 에 값보다 먼저 넣는다(좁으면 단추가 잘리지 않고 값이 줄을 바꾼다).</summary>
+    public static Button Button(string value, Control owner)
+    {
         var copy = ActionBar.IconButton(L.T("Common_Copy"), "IconCopy", owner, iconOnly: true);
         copy.Classes.Add("icon");
         copy.Margin = new Thickness(0, -10); // 누르는 넓이는 두고 줄 높이만 글자에 맞춘다
         copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(value);
-        DockPanel.SetDock(copy, Dock.Right); // 좁으면 단추가 잘리지 않고 값이 줄을 바꾼다
-        return new DockPanel
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Children = { copy, new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap } }
-        };
+        DockPanel.SetDock(copy, Dock.Right);
+        return copy;
     }
 
     /// <param name="copied">복사한 뒤 할 일.</param>

@@ -377,9 +377,9 @@ public static partial class TerminalChecks
 
     private static async Task CloseOpenedAsync(string name, string address)
     {
-        Until(() => Dialogs.Current is { HasCancel: false });
+        Until(() => Dialogs.Current?.Message == L.T("Mb_OpenLinkFailed", address));
         _c.Check(name, address, Dialogs.Current?.Message ?? "없음", Dialogs.Current?.Message == L.T("Mb_OpenLinkFailed", address));
-        Dialogs.Current?.ConfirmCommand.Execute(null);
+        Dialogs.Current?.CancelCommand.Execute(null);
         _c.Pump(300);
         await Task.CompletedTask;
     }

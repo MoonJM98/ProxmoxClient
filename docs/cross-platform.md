@@ -81,7 +81,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 - 메인 화면의 상세 높이(`Views/Main/GuestPanel`): 목록이 다 보이면 고르기 전에도 그 높이를 비워 두어, 게스트를 골라도 목록이 밀리지
   않는다. 세로로 긴 화면에서는 목록 아래에 남는 자리만큼 그래프를 키운다. 사용자가 끌어서 정한 높이는 바꾸지 않는다.
 - 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·
-  굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다.
+  굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다(주소만 복사해도 된다).
 - 브라우저 로그인(OpenID): 앱이 `http://localhost:8766/` 에서 기다리고 브라우저가 그 주소로 돌아온다(`Presentation/OpenIdFlow.cs`).
   주소를 여는 방법만 기기마다 다르다(`Platform/BrowserSignIn.cs`). iPhone·iPad 는 브라우저로 넘어가면 앱이 멈춰 쓸 수 없다.
 - 새 OS 전용 기능은 `Platform/` 에 인터페이스 + OS 별 구현으로 넣고, 화면 코드에서 `OperatingSystem.IsXxx()` 를 직접 쓰지 않는다.

@@ -70,7 +70,7 @@
                                 <Button Grid.Column="1" Classes="link" Margin="0,-12,-8,-12" Content="{l:Tr Common_More}"
                                         Command="{Binding OpenTabCommand}" CommandParameter="notes" IsVisible="{Binding HasMoreMemo}" />
                             </Grid>
-                            <v:MarkdownView Text="{Binding Memo}" />
+                            <v:MarkdownView Text="{Binding Memo}" IsPreview="{Binding HasMoreMemo}" />
                         </StackPanel>
                     </Border>
 

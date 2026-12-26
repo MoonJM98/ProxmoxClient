@@ -23,6 +23,8 @@ public sealed class MarkdownView : StackPanel
 
     public static readonly StyledProperty<string?> HintProperty = AvaloniaProperty.Register<MarkdownView, string?>(nameof(Hint));
 
+    public static readonly StyledProperty<bool> IsPreviewProperty = AvaloniaProperty.Register<MarkdownView, bool>(nameof(IsPreview));
+
     public string? Text
     {
         get => GetValue(TextProperty);
@@ -34,6 +36,13 @@ public sealed class MarkdownView : StackPanel
     {
         get => GetValue(HintProperty);
         set => SetValue(HintProperty, value);
+    }
+
+    /// <summary>앞부분만 보인다 — 코드 조각도 잘려 있을 수 있어 [복사]를 두지 않는다.</summary>
+    public bool IsPreview
+    {
+        get => GetValue(IsPreviewProperty);
+        set => SetValue(IsPreviewProperty, value);
     }
 
     /// <summary>읽지 못했다 — 옛 글을 지금 것처럼 두지 않고 까닭을 보인다.</summary>
@@ -49,7 +58,7 @@ public sealed class MarkdownView : StackPanel
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty || change.Property == HintProperty) Build();
+        if (change.Property == TextProperty || change.Property == HintProperty || change.Property == IsPreviewProperty) Build();
     }
 
     private void Build()
@@ -88,10 +97,17 @@ public sealed class MarkdownView : StackPanel
                     Children = { new TextBlock { Text = block.Marker, [!TextBlock.LineHeightProperty] = TextScale.Size(20), MinWidth = 12, Margin = new Thickness(0, 0, 4, 0) }, text }
                 };
             case MarkdownKind.Code:
+                var code = new DockPanel { Children = { TextOf(block.Spans) } };
+                if (!IsPreview)
+                {
+                    var copy = CopyBox.Button(block.Text, this);
+                    copy.VerticalAlignment = VerticalAlignment.Top;
+                    code.Children.Insert(0, copy);
+                }
+
                 return new Border
                 {
-                    Background = RowDetailSheet.Brush("BrushControl"), CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 8),
-                    Child = TextOf(block.Spans)
+                    Background = RowDetailSheet.Brush("BrushControl"), CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 8), Child = code
                 };
             case MarkdownKind.Rule:
                 return new Border { Height = 1, Background = RowDetailSheet.Brush("BrushBorder") };
@@ -115,7 +131,7 @@ public sealed class MarkdownView : StackPanel
         };
         text.Tapped += (_, e) =>
         {
-            if (LinkAt(text, spans, e.GetPosition(text)) is { } link) _ = OpenAsync(link);
+            if (LinkAt(text, spans, e.GetPosition(text)) is { } link) _ = WebLink.AskAsync(link);
         };
         return text;
     }
@@ -146,13 +162,5 @@ public sealed class MarkdownView : StackPanel
         }
 
         return null;
-    }
-
-    private async Task OpenAsync(Uri link)
-    {
-        var dialogs = AppServices.Dialogs;
-        var launcher = TopLevel.GetTopLevel(this)!.Launcher;
-        if (await dialogs.ConfirmAsync(L.T("Mb_OpenLinkTitle"), link.AbsoluteUri, L.T("Mb_OpenLink")) && !await launcher.LaunchUriAsync(link))
-            await dialogs.AlertAsync(L.T("Mb_OpenLinkTitle"), L.T("Mb_OpenLinkFailed", link.AbsoluteUri));
     }
 }

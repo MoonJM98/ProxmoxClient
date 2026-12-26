@@ -222,7 +222,7 @@
                 </Grid>
                 <Border Classes="card">
                     <StackPanel>
-                        <v:MarkdownView Text="{Binding Note}" />
+                        <v:MarkdownView Text="{Binding Note}" IsPreview="{Binding HasMoreNote}" />
                         <Button Classes="link" HorizontalAlignment="Left" Margin="-8,6,0,-6" MinHeight="40" Content="{l:Tr Common_More}"
                                 Command="{Binding ShowWholeNoteCommand}" IsVisible="{Binding HasMoreNote}" />
                     </StackPanel>

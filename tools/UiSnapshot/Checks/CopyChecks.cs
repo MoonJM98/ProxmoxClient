@@ -11,6 +11,8 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -29,6 +31,7 @@ public static class CopyChecks
         await SelectableTextAsync();
         InputMenu();
         await ErrorsAsync(home);
+        await MemoAsync(home);
         if (c.Desktop) await LoginErrorAsync(); // 로그아웃한다 — 마지막에
     }
 
@@ -74,7 +77,7 @@ public static class CopyChecks
         Close();
         Type(_c, box, " ");
         box.Clear();
-        var expected = string.Join(" | ", new[] { "Common_Cut", "Common_Copy", "Common_Paste" }.Select(L.T));
+        var expected = Names("Common_Cut", "Common_Copy", "Common_Paste");
         _c.Check("입력 칸의 메뉴", expected, menu, menu == expected && L.Has("Common_Cut"));
     }
 
@@ -136,6 +139,79 @@ public static class CopyChecks
         _c.Check(name, "[복사] → 글 전체", $"[{menu}] → {copied}", menu.Length > 0 && copied == error + Told);
     }
 
+    /// <summary>메모의 링크 창과 열지 못한 창의 [주소 복사], 코드 조각의 [복사].</summary>
+    private static async Task MemoAsync(object? home)
+    {
+        const string address = "https://grafana.example.lan/d/abc?orgId=1";
+        const string code = "docker compose pull\n\ndocker compose up -d\ndocker image prune -f\njournalctl -fu docker";
+        FakeConfig(_c, 100, $"description=# web-01\n관리 페이지: [그라파나]({address})\n\n```\n{code}\n```\n끝");
+        if (_c.Desktop) await OpenAsync(_c, 100, "summary");
+        else await _c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(_c.Session, Guest(_c, 100))));
+        _c.WaitFor(() => Link() is not null);
+        _c.Pump(500);
+
+        OpenLink();
+        _c.Shot("memo-link");
+        var asked = DialogButtons();
+        var copied = Pick("Term_CopyLink");
+        _c.Check("메모의 링크 창", "[주소 복사] → 주소만 · 창이 닫힘", $"[{asked}] → {copied} · 창 {AppServices.Dialogs.IsDialogOpen}",
+            asked == Names("Term_CopyLink", "Common_Cancel", "Mb_OpenLink") && copied == address + Told && !AppServices.Dialogs.IsDialogOpen);
+
+        OpenLink();
+        AppServices.Dialogs.Current!.ConfirmCommand.Execute(null); // 헤드리스에는 브라우저가 없다
+        _c.WaitFor(() => AppServices.Dialogs.Current?.Message == L.T("Mb_OpenLinkFailed", address));
+        _c.Pump(300);
+        _c.Shot("memo-link-failed");
+        asked = DialogButtons();
+        copied = Pick("Term_CopyLink");
+        _c.Check("링크를 열지 못한 창", "[주소 복사]·[닫기] → 주소만", $"[{asked}] → {copied}", asked == Names("Common_Close", "Term_CopyLink") && copied == address + Told);
+        AppServices.Dialogs.HandleBack();
+
+        var cut = _c.Desktop ? 0 : CodeButtons().Count;
+        if (!_c.Desktop) ClickAt(_c, Visible<Button>(_c).First(b => b.Classes.Contains("link") && b.Content as string == L.T("Common_More")));
+        _c.Pump(300);
+        Visible<MarkdownView>(_c).First().BringIntoView();
+        _c.Shot("memo-code");
+        copied = CodeButtons().Count == 0 ? "단추 없음" : Pick(CodeButtons()[0]);
+        _c.Check("메모의 코드 조각", "[복사] → 빈 줄까지 그대로 · 앞부분만 보일 때는 단추 없음", $"{copied.Replace("\n", "⏎")} · 앞부분 {cut}개", copied == code + Told && cut == 0);
+        await HomeAsync(_c, home);
+        FakeConfig(_c, 100, "description= ");
+
+        SelectableTextBlock? Link() => Visible<MarkdownView>(_c).SelectMany(v => v.GetVisualDescendants().OfType<SelectableTextBlock>())
+            .FirstOrDefault(t => t.Inlines?.Text?.Contains("그라파나") == true);
+
+        void OpenLink()
+        {
+            var text = Link()!;
+            text.BringIntoView();
+            _c.Pump(200);
+            var at = CenterOf(text, text.Inlines!.Text!.IndexOf("그라파나", StringComparison.Ordinal) + 1);
+            _c.Window.MouseMove(at);
+            _c.Window.MouseDown(at, MouseButton.Left);
+            _c.Window.MouseUp(at, MouseButton.Left);
+            _c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
+            _c.Pump(300);
+        }
+
+        List<Button> CodeButtons() => [.. Visible<MarkdownView>(_c).SelectMany(v => v.GetVisualDescendants().OfType<Button>())];
+    }
+
+    private static List<Button> DialogButtonList() => [.. _c.Window.GetVisualDescendants().OfType<DialogLayer>().SelectMany(l => l.GetVisualDescendants().OfType<Button>()).Where(b => b.IsEffectivelyVisible)];
+
+    private static string DialogButtons() => string.Join(" | ", DialogButtonList().Select(LabelOf));
+
+    private static string Names(params string[] keys) => string.Join(" | ", keys.Select(L.T));
+
+    /// <summary>대화상자의 단추를 눌러 클립보드에 들어간 글과 알림.</summary>
+    private static string Pick(string key) => DialogButtonList().FirstOrDefault(b => LabelOf(b) == L.T(key)) is { } button ? Pick(button) : "단추 없음";
+
+    private static string Pick(Button button)
+    {
+        Clear();
+        ClickAt(_c, button);
+        return Clipboard();
+    }
+
     private const string Untouched = "(그대로)";
 
     /// <summary>복사한 글 뒤에 붙는 알림.</summary>
@@ -149,9 +225,12 @@ public static class CopyChecks
     {
         text.BringIntoView();
         _c.Pump(200);
-        var box = text.TextLayout.HitTestTextPosition(index);
-        return PressAt(text.TranslatePoint(box.Center + new Point(text.Padding.Left, text.Padding.Top), _c.Window)!.Value);
+        return PressAt(CenterOf(text, index));
     }
+
+    /// <summary>그 글자의 한가운데(창 기준).</summary>
+    private static Point CenterOf(TextBlock text, int index) =>
+        text.TranslatePoint(text.TextLayout.HitTestTextPosition(index).Center + new Point(text.Padding.Left, text.Padding.Top), _c.Window)!.Value;
 
     /// <summary>길게(PC 는 오른쪽 단추로) 눌러 뜬 메뉴 — 꺼진 것은 괄호로.</summary>
     private static string PressAt(Point at)
@@ -178,12 +257,17 @@ public static class CopyChecks
     /// <summary>떠 있는 메뉴에서 골라 클립보드에 들어간 글과 알림 — 없으면 메뉴만 닫는다.</summary>
     private static string Choose(string key)
     {
-        AppServices.Dialogs.Toast(Untouched);
-        var set = _c.Window.Clipboard!.SetTextAsync(Untouched);
-        _c.WaitFor(() => set.IsCompleted);
+        Clear();
         if (Menu().FirstOrDefault(i => i.Header as string == L.T(key)) is { } item) ClickAt(_c, item);
         Close();
         return Clipboard();
+    }
+
+    private static void Clear()
+    {
+        AppServices.Dialogs.Toast(Untouched);
+        var set = _c.Window.Clipboard!.SetTextAsync(Untouched);
+        _c.WaitFor(() => set.IsCompleted);
     }
 
     private static string Clipboard()

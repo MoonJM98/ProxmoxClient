@@ -6,6 +6,7 @@ using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -145,14 +146,9 @@ public sealed partial class TerminalView
     }
 
     /// <summary>링크를 연다 — 보이는 글이 주소와 다르면(OSC 8) 먼저 주소를 보이고 묻는다.</summary>
-    internal async Task OpenLinkAsync(TerminalBuffer.Link link)
+    internal Task OpenLinkAsync(TerminalBuffer.Link link)
     {
-        var dialogs = AppServices.Dialogs;
-        var address = link.Address.AbsoluteUri;
-        if (link.IsHidden && !await dialogs.ConfirmAsync(L.T("Mb_OpenLinkTitle"), address, L.T("Mb_OpenLink"))) return;
-
-        if (!await TopLevel.GetTopLevel(this)!.Launcher.LaunchUriAsync(link.Address))
-            await dialogs.AlertAsync(L.T("Mb_OpenLinkTitle"), L.T("Mb_OpenLinkFailed", address));
+        return link.IsHidden ? WebLink.AskAsync(link.Address) : WebLink.OpenAsync(link.Address);
     }
 
     private void DrawLink(DrawingContext context, int offset)
