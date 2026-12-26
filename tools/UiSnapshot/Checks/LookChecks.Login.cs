@@ -67,6 +67,7 @@ public static partial class LookChecks
     {
         if (c.Desktop)
         {
+            LoginGlow(c);
             Click(c, "Login_ServerManager");
             c.WaitFor(() => Visible<ListBox>(c).Any(list => list.SelectedItem is not null));
             Click(c, "ServerManagerWindow_03");
@@ -79,6 +80,7 @@ public static partial class LookChecks
 
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is ProfileEditViewModel);
         c.Pump(800);
+        if (!c.Desktop) SwitchInLine(c);
         var before = Values();
         var idle = Revert().IsEffectivelyEnabled;
         Type(c, Visible<TextBox>(c).First(), "고치던 이름");

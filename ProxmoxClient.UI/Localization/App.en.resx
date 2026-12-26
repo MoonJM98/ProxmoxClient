@@ -6740,7 +6740,7 @@ Overwrite them?</value>
     <value>Edit Rule · #{0}</value>
   </data>
   <data name="FwRule_Hint" xml:space="preserve">
-    <value>Rules apply from top to bottom. Drag a row with the mouse to reorder.</value>
+    <value>Rules apply from top to bottom. Reorder with the arrow buttons, or drag a row with the mouse.</value>
   </data>
   <data name="FwRule_IcmpHint" xml:space="preserve">
     <value>Leave empty for all types. You can also type a number (e.g. 8).</value>

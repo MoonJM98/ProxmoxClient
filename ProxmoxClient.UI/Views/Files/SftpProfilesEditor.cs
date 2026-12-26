@@ -583,7 +583,7 @@ internal sealed class SftpProfilesEditor : UserControl
             var addButton = ActionBar.IconButton(Loc.T("Sftp_Add"), "IconPlus", this);
             addButton.Click += (_, _) => add();
             _delete = ActionBar.IconButton(Loc.T("Sftp_Delete"), "IconTrash", this, keepLabel: true);
-            ActionBar.MarkDanger(_delete, apart: true);
+            ActionBar.MarkDanger(_delete, addButton);
             _delete.Click += (_, _) => delete();
             var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 4), Children = { addButton, _delete } };
 

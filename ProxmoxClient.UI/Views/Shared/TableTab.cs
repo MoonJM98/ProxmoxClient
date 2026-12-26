@@ -317,6 +317,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
         {
             _actionPanel.IsVisible = _actionPanel.Children.Count > 0;
+            _actionPanel.Margin = new Thickness(0, 0, 0, 4); // 단추의 여백까지 8 — 설명이 단추에 붙어 보이지 않게
             return new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { _actionPanel, _filter, _hint } };
         }
 
@@ -450,7 +451,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             ToolTip.SetTip(button, label);
             ToolTip.SetShowOnDisabled(button, true); // 꺼진 까닭
             if (action.IconOnly) button.Padding = new Thickness(8, 6);
-            if (action.IsDanger) ActionBar.MarkDanger(button, apart: _actionPanel.Children.Count > 0);
+            if (action.IsDanger) ActionBar.MarkDanger(button, _actionPanel.Children.LastOrDefault());
             button.Click += async (_, _) => await RunActionAsync(action, Selected);
             _actionPanel.Children.Add(button);
             _actions.Add((button, [action], label));

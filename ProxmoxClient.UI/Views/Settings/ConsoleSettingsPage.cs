@@ -89,7 +89,7 @@ public sealed class ConsoleSettingsPage : UserControl
         close.Click += (_, _) => _ = Navigator.For(this).PopAsync();
 
         Control footer = embedded
-            ? new Border { Padding = new Thickness(PageMargin.Side, 0, PageMargin.Side, 10), Child = _status }
+            ? new Border { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 10), Child = _status }
             : new DialogFooter { Primary = _save, Cancel = close, Status = _status };
         Content = _tabs = new SettingsTabs(tabs, vertical: false, footer);
         _tabs.Changed += OnTabChanged;

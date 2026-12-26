@@ -69,16 +69,16 @@ public static class ActionBar
         void AddDanger(TableAction action)
         {
             var button = CreateButton(action, host, status);
-            MarkDanger(button, apart: panel.Children.Count > 0);
+            MarkDanger(button, panel.Children.LastOrDefault());
             panel.Children.Add(button);
         }
     }
 
-    /// <summary>되돌리기 어려운 작업 — 빨간 글자로, 옆 단추와 떼어 둔다.</summary>
-    internal static void MarkDanger(Button button, bool apart)
+    /// <summary>되돌리기 어려운 작업 — 빨간 글자로, 앞 단추와 떼어 둔다. 간격은 앞 단추에 주어 다음 줄로 내려가도 왼쪽이 맞는다.</summary>
+    internal static void MarkDanger(Button button, Control? before)
     {
         button.Classes.Add("danger");
-        if (apart && PlatformInfo.IsDesktop) button.Margin = new Thickness(12, 0, 8, 4);
+        if (before is not null && PlatformInfo.IsDesktop) before.Margin = new Thickness(0, 0, 20, 4);
     }
 
     /// <summary>WPF 와 같은 아이콘 버튼(IconAssist — 아이콘 + 글자, 아이콘만이면 글자 없이 툴팁).</summary>

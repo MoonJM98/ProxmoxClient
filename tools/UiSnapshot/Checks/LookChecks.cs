@@ -14,7 +14,7 @@ using static UiSnapshot.Checks.Screen;
 namespace UiSnapshot.Checks;
 
 /// <summary>
-///     여러 화면에 걸친 모양 — 확인 줄, 본문의 왼쪽 선, 결과 글의 색, 같은 말, 제목, 그림, 옵션과 네트워크 입력 창.
+///     여러 화면에 걸친 모양 — 확인 줄, 본문의 왼쪽 선, 결과 글의 색, 같은 말, 제목, 그림, 간격, 옵션과 네트워크 입력 창.
 ///     환경 변수 ONLY=footers 처럼 쉼표로 일부만 돌릴 수 있다.
 /// </summary>
 public static partial class LookChecks
@@ -27,7 +27,7 @@ public static partial class LookChecks
                  {
                      ("footers", FootersAsync), ("keys", FooterKeysAsync), ("margins", MarginsAsync), ("near", NearTextAsync), ("results", ResultColorsAsync),
                      ("network", NetworkAsync), ("node", NodeOptionsAsync), ("datacenter", DatacenterOptionsAsync), ("words", WordsAsync),
-                     ("titles", TitlesAsync), ("icons", IconsAsync), ("login", (context, _) => LoginAsync(context)) // 로그아웃하므로 마지막에
+                     ("titles", TitlesAsync), ("icons", IconsAsync), ("details", DetailsAsync), ("login", (context, _) => LoginAsync(context)) // 로그아웃하므로 마지막에
                  })
             if (only is null || only.Contains(name)) await check(c, home);
     }
