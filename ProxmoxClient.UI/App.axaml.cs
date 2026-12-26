@@ -23,6 +23,7 @@ public partial class App : Application
         var settings = new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
         L.InitializeCulture(settings.Language);
         AccessibleNames.Install();
+        PullSlop.Install();
         AvaloniaXamlLoader.Load(this);
         TextScale.Install(this, settings.TextPercent);
 

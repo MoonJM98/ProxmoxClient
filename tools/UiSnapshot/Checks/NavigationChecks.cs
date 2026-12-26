@@ -1181,7 +1181,11 @@ public static class NavigationChecks
         c.Check("노드로 묶기", "제목 둘과 그 아래 게스트", Rows(),
             Rows() == $"[pve1 {Running(2, 2)} · {template}],100,101,9000,[pve2 {Running(1, 2)}],102,200");
 
-        ClickAt(c, Visible<Button>(c).First(b => b.DataContext is GuestGroup { Title: "pve1" }));
+        Button Title() => Visible<Button>(c).First(b => b.DataContext is GuestGroup { Title: "pve1" });
+        Hold(c, Title());
+        c.Check("묶음 제목을 길게 누르기", "메뉴 없이 접힌다", $"시트 {AppServices.Dialogs.IsSheetOpen} · {Rows()}", !AppServices.Dialogs.IsSheetOpen && !Rows().Contains("100"));
+        ClickAt(c, Title());
+        ClickAt(c, Title());
         Reload(c);
         c.Shot("nav-group-collapsed");
         c.Check("묶음 접기", "새로 읽어도 접힌 채로", Rows(), Rows() == $"[pve1 {Running(2, 2)} · {template}],[pve2 {Running(1, 2)}],102,200");
