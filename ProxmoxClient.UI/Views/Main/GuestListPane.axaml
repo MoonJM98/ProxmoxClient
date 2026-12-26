@@ -57,8 +57,16 @@
             <MenuItem Header="{l:Tr Common_Copy}" Icon="{vm:MenuIcon IconClipboard}">
                 <MenuItem Header="{l:Tr Main2_CopyId}" Command="{Binding CopyGuestCommand}" CommandParameter="id" />
                 <MenuItem Header="{l:Tr Main2_CopyName}" Command="{Binding CopyGuestCommand}" CommandParameter="name" />
+                <!-- 주소가 여럿이면 하위 메뉴에서 고른다 -->
                 <MenuItem Header="{l:Tr Main2_CopyIp}" Command="{Binding CopyGuestCommand}" CommandParameter="ip"
-                          IsEnabled="{Binding HasGuestAddress}" />
+                          IsEnabled="{Binding HasGuestAddress}" ItemsSource="{Binding AddressChoices}">
+                    <MenuItem.ItemContainerTheme>
+                        <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="x:String">
+                            <Setter Property="Command" Value="{Binding $parent[ContextMenu].((vm:MainViewModel)DataContext).CopyGuestCommand}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </ControlTheme>
+                    </MenuItem.ItemContainerTheme>
+                </MenuItem>
             </MenuItem>
             <Separator IsVisible="{Binding Session.Permissions.CanAllocate}" />
             <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile}"

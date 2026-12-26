@@ -379,6 +379,24 @@ public static class HardwareChecks
             }
 
             c.Shot("address-main");
+            c.Fake("guest_agent=many");
+            main.SelectedGuest = null;
+            main.SelectedGuest = main.Guests.First(g => g.VmId == 100);
+            c.WaitFor(() => HasText(c, "Phone_MoreCount", 1));
+            c.Pump(300);
+            c.Shot("address-main-many");
+            var copied = new List<string?>();
+            foreach (var copy in Visible<Button>(c).Where(b => b.DataContext is string && b.Classes.Contains("copy")).ToList())
+            {
+                ClickAt(c, copy);
+                copied.Add(await ClipboardAsync(c));
+            }
+
+            ClickAt(c, Visible<Button>(c).First(b => b.Content as string == L.T("Phone_MoreCount", 1)));
+            c.WaitFor(() => Rows(c).Count == 3);
+            c.Check("PC 상세 — 주소가 여럿", "두 개까지 하나씩 복사하고 나머지는 네트워크 카드 표에서", $"{string.Join(" · ", copied)} · 카드 {Rows(c).Count}개",
+                copied.SequenceEqual(["192.168.10.21", "172.17.0.1"]));
+            CloseSheet(c);
             main.SelectedGuest = null;
         }
 
@@ -393,6 +411,11 @@ public static class HardwareChecks
         c.Shot("address-cards");
         c.Check("네트워크 카드", "카드마다 MAC 과 주소", FindRow(c, "eth0")?.ToString() ?? "",
             FindRow(c, "eth0")?.ToString() is { } card && card.Contains("BC:24:11:AA:BB:CC") && card.Contains("192.168.10.21/24") && card.Contains("fe80::1/64, 2001:db8::21/64"));
+        var addresses = TextBlocks(c).First(t => t.Text == "fe80::1/64, 2001:db8::21/64");
+        var value = await CopyFromMenuAsync(c, addresses, "Tables_CopyValue");
+        var line = await CopyFromMenuAsync(c, addresses, "Tables_CopyRow");
+        c.Check("여러 주소의 [값 복사]", "주소마다 한 줄, [줄 복사]는 한 줄 그대로", $"{value?.Replace("\n", "⏎")} · {line?.Replace('\t', '|').Replace("\n", "⏎")}",
+            value == "fe80::1/64\n2001:db8::21/64" && line?.EndsWith("\tfe80::1/64, 2001:db8::21/64") == true);
         CloseSheet(c);
         await BackAsync(c);
 

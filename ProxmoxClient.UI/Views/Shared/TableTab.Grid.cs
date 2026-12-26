@@ -388,7 +388,9 @@ public sealed partial class TableTab
         menu.ShowAt(_grid, showAtPointer: true);
     }
 
-    private string RowText(TableRow row) => string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)));
+    /// <summary>줄의 모든 칸을 탭으로 — 여러 줄인 값(주소 여럿)도 한 줄로 이어야 표에 붙여 넣을 때 줄이 갈리지 않는다.</summary>
+    private string RowText(TableRow row) =>
+        string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c).Replace("\n", ", ")));
 
     internal static MenuItem CopyItem(string labelKey, string text)
     {

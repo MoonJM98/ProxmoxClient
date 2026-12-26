@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
@@ -26,9 +25,7 @@ public static partial class NodeChecks
         foreach (var copy in Visible<Button>(c).Where(b => b.DataContext is NodeInfoLine).ToList())
         {
             ClickAt(c, copy);
-            var text = c.Window.Clipboard!.TryGetTextAsync();
-            await c.Wait(text);
-            copied.Add(text.Result);
+            copied.Add(await ClipboardAsync(c));
         }
 
         c.Check("노드 정보의 [복사]", "CPU · 커널 · PVE 버전", string.Join(" | ", copied), copied.SequenceEqual(["AMD EPYC 7302P 16-Core Processor", "6.14.8-2-pve", "9.0.10"]));

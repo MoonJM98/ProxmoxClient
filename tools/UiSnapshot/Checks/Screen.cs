@@ -232,6 +232,11 @@ public static class Screen
         c.Pump(300);
         if (shot is not null) c.Shot(shot);
         ClickAt(c, c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == L.T(itemKey)));
+        return await ClipboardAsync(c);
+    }
+
+    public static async Task<string?> ClipboardAsync(CheckContext c)
+    {
         var text = c.Window.Clipboard!.TryGetTextAsync();
         await c.Wait(text);
         return text.Result;

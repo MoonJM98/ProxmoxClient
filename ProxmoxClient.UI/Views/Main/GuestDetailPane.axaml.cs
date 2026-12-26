@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Guest;
 
@@ -20,6 +21,7 @@ public partial class GuestDetailPane : UserControl
     public GuestDetailPane()
     {
         InitializeComponent();
+        Resources["AddressGap"] = PlatformInfo.IsTouch ? 28.0 : 8.0; // 줄마다 있는 [복사]가 위아래로 겹치지 않게
         Header.SizeChanged += (_, _) => FitHeader();
         Actions.SizeChanged += (_, _) => FitHeader();
         Body.SizeChanged += (_, e) => FitGraph(e.NewSize);

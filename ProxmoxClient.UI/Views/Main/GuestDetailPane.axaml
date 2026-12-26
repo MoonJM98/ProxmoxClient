@@ -197,15 +197,34 @@
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding SelectedGuest.UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="IP" />
+                                <!-- 주소를 모르는 까닭 -->
                                 <TextBlock x:Name="AddressText" Grid.Column="1" Text="{Binding GuestAddressText}"
-                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" />
-                                <Button x:Name="CopyAddressButton" Grid.Column="2" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}"
-                                        Command="{Binding CopyGuestCommand}" CommandParameter="ip"
-                                        IsVisible="{Binding HasGuestAddress}">
-                                    <Path Classes="icon" Width="{DynamicResource Size13}" Height="{DynamicResource Size13}" Data="{StaticResource IconCopy}" />
-                                </Button>
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" IsVisible="{Binding !HasGuestAddress}" />
+                                <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding HasGuestAddress}">
+                                    <ItemsControl x:Name="AddressList" ItemsSource="{Binding ShownAddresses}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel ItemSpacing="4" LineSpacing="{DynamicResource AddressGap}" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                                    <Button Grid.Column="1" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}" AutomationProperties.Name="{l:Tr Main2_CopyIp}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyGuestCommand}" CommandParameter="{Binding}">
+                                                        <Path Classes="icon" Width="{c:Size 13}" Height="{c:Size 13}" Data="{StaticResource IconCopy}" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button x:Name="MoreAddressesButton" Classes="link" Padding="0,2" HorizontalAlignment="Left" Content="{Binding MoreAddressesText}"
+                                            Command="{Binding ShowGuestNetworkCommand}"
+                                            IsVisible="{Binding MoreAddressesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasGuestNote}">
                                 <TextBlock Classes="dim" Text="{l:Tr NodeTab_Notes}" />

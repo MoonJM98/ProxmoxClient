@@ -280,8 +280,8 @@ public static class MainChecks
         _c.Shot("main-detail");
         var disk = Find<UsageMeter>("DiskMeter").Bar;
         _c.Check("상세", "상태 이름 · IP · 메모 첫 줄 · VM 디스크는 크기만",
-            $"{Find<TextBlock>("StateText").Text} · {Find<TextBlock>("AddressText").Text} · {Find<TextBlock>("NoteText").Text} · {disk.Text} ({disk.Percent?.ToString() ?? "막대 없음"})",
-            Find<TextBlock>("StateText").Text == L.T("Status_Running") && _main.GuestAddressText.StartsWith("192.168.10.21")
+            $"{Find<TextBlock>("StateText").Text} · {string.Join(", ", _main.ShownAddresses)} · {Find<TextBlock>("NoteText").Text} · {disk.Text} ({disk.Percent?.ToString() ?? "막대 없음"})",
+            Find<TextBlock>("StateText").Text == L.T("Status_Running") && _main.ShownAddresses is ["192.168.10.21", "2001:db8::21"]
             && Find<TextBlock>("NoteText").Text == "운영 DB — 밤 2시에 백업" && disk is { Text: "100 GiB", Percent: null });
 
         _main.SelectedGuest = _main.Guests.First(g => g.VmId == 100);
@@ -298,9 +298,12 @@ public static class MainChecks
         _c.Pump(300);
         _c.Check("꺼진 게스트의 그래프 자리", "빈칸 대신 기록된 값이 없다고 적음(켜진 게스트에는 없음)", $"{empty} → {Visible("NoGraphText")}", empty && !Visible("NoGraphText"));
 
-        Click(Find<Button>("CopyAddressButton"));
-        var copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
-        _c.Check("IP 복사", "192.168.10.21", copied ?? "없음", copied == "192.168.10.21");
+        var copied = Find<ItemsControl>("AddressList").GetVisualDescendants().OfType<Button>().Select(copy =>
+        {
+            Click(copy);
+            return Result(_c.Window.Clipboard!.TryGetTextAsync());
+        }).ToList();
+        _c.Check("IP 복사", "주소마다 하나씩", string.Join(" · ", copied), copied is ["192.168.10.21", "2001:db8::21"]);
 
         var before = Grid.Bounds.Height;
         Click(Find<Button>("CollapseButton"));
@@ -403,6 +406,9 @@ public static class MainChecks
         ClickMenu(L.T("Main2_CopyName"));
         var copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
         _c.Check("이름 복사", "win11-test", copied ?? "없음", copied == "win11-test");
+
+        copied = CopyAddress("2001:db8::21");
+        _c.Check("주소가 여럿인 게스트의 [IP 복사]", "하위 메뉴에서 고른 주소", copied, copied == "2001:db8::21");
 
         ClickRow(100, button: MouseButton.Right);
         var open = MenuTexts().Count;
@@ -1289,6 +1295,25 @@ public static class MainChecks
     {
         return _c.Window.GetVisualDescendants().OfType<MenuItem>().Where(m => m.IsEffectivelyVisible)
             .Select(m => m.Header as string ?? "").ToList();
+    }
+
+    /// <summary>101 의 메뉴 [복사 ▸ IP 복사 ▸ 주소] — 태블릿은 손가락으로.</summary>
+    private static string CopyAddress(string address)
+    {
+        if (PlatformInfo.IsTouch) Tap(() => Row(101), WaitForMenu);
+        else ClickRow(101, button: MouseButton.Right);
+        _c.WaitFor(() => _main.HasGuestAddress);
+        foreach (var text in new[] { L.T("Common_Copy"), L.T("Main2_CopyIp"), address })
+        {
+            _c.Pump(200);
+            var item = _c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == text);
+            if (text == address) _c.Shot("main-copy-ip-menu");
+            if (PlatformInfo.IsTouch) Tap(() => item);
+            else Click(item);
+            TablesChecks.RunTimers(_c, 600); // 하위 메뉴는 늦게 열리고, 벗어나면 늦게 닫힌다
+        }
+
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
     }
 
     private static void ClickMenu(string text)
