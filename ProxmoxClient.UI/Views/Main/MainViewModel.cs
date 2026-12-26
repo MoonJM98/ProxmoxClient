@@ -131,7 +131,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
     public bool ShowStoragePanel => NavIndex == 2;
 
-    public bool ShowTasksPanel => NavIndex == 3;
+    public bool ShowTasksPanel => NavIndex == TasksTab;
 
     /// <summary>상태 표시줄의 "게스트 5개 · 노드 2개".</summary>
     public string CountSummary =>

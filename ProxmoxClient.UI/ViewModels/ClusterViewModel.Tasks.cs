@@ -84,6 +84,15 @@ public sealed partial class ClusterViewModel
         ApplyTasks();
     }
 
+    /// <summary>작업 탭에 들어가고 나올 때 거기 보인 실패는 본 것이다.</summary>
+    partial void OnSectionIndexChanged(int oldValue, int newValue)
+    {
+        if (oldValue != TasksSection && newValue != TasksSection) return;
+
+        Session.RecentTasks.MarkSeen(Tasks);
+        FindProblems();
+    }
+
     private void ApplyTasks()
     {
         var all = Session.Tasks.Merge(_serverTasks);

@@ -44,7 +44,7 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     public TaskTracker Tasks { get; } = new(api);
 
     /// <summary>서버 전체의 최근 작업 — 다른 곳에서 시작한 것도.</summary>
-    public RecentTasks RecentTasks => field ??= new RecentTasks(Api, Tasks);
+    public RecentTasks RecentTasks => field ??= new RecentTasks(Api, Tasks, Profile.Id);
 
     public ConnectionProfile Profile { get; } = profile;
 

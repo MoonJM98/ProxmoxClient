@@ -290,7 +290,13 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         ApplyOverview(overview);
         ApplyTasks();
         MarkRunning();
-        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, Session.Tasks.Merge(_serverTasks)).Problems;
+        FindProblems();
+    }
+
+    private void FindProblems()
+    {
+        var failed = Session.RecentTasks.NewFailures(Session.Tasks.Merge(_serverTasks)).Count();
+        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, failed).Problems;
         if (!Problems.SequenceEqual(problems)) Problems = problems;
     }
 

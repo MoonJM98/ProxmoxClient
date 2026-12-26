@@ -77,7 +77,7 @@
     <value>Recent tasks</value>
   </data>
   <data name="Shell_RecentTasksHint" xml:space="preserve">
-    <value>Show recent tasks. Failures are counted for the last 24 hours.</value>
+    <value>Show recent tasks. Only failures from the last 24 hours that you have not seen yet are counted.</value>
   </data>
   <data name="Shell_TargetHint" xml:space="preserve">
     <value>Search by name, ID or node</value>

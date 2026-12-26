@@ -123,7 +123,7 @@ public static class MainScreensTests
         [
             new() { Id = "a", Storage = "a", Node = "pve1", Status = "unknown" }, new() { Id = "b", Storage = "b", Node = "pve2", Status = "unknown" }
         ];
-        var problems = ClusterTotals.From([], nodes, storages, []).Problems;
+        var problems = ClusterTotals.From([], nodes, storages, 0).Problems;
         c.Is(problems.Count == 2 && problems.Any(p => p.Target == storages[0]) && problems.All(p => p.Target != storages[1]),
             "꺼진 노드 하나와 켜진 노드의 저장소 하나", string.Join(" / ", problems.Select(p => p.Text)));
     }

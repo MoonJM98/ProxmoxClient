@@ -895,6 +895,9 @@ public static class TablesChecks
         c.Check("응답 없는 노드", "나머지는 보이고 못 읽은 노드 이름을 알림", $"{notice?.Text} · {Rows(c).Count}줄", notice is not null && Rows(c).Count > 0);
         c.Fake("tasks_down=-");
         await CloseTabAsync(c);
+        if (c.Desktop) OpenTab(c, "GuestTab_Summary");
+        c.WaitFor(() => Find<TextBlock>(c, IsFailedTasks) is null);
+        c.Check("요약에서 본 실패", "돌아오면 문제에서 빠짐", Find<TextBlock>(c, IsFailedTasks)?.Text ?? "없음", Find<TextBlock>(c, IsFailedTasks) is null);
         if (!c.Desktop) await c.Wait(AppServices.Navigator.PopAsync()); // 작업 기록 → 요약 → 메뉴
         c.Pump(300);
 

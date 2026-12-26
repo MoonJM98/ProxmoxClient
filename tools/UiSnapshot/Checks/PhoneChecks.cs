@@ -32,6 +32,7 @@ public static class PhoneChecks
             SortAndFilter(c);
             Tasks(c);
             LostResult(c);
+            SeenFailure(c);
             Facts(c);
             GuestDetail(c);
             ForceStop(c);
@@ -226,7 +227,38 @@ public static class PhoneChecks
         c.Cluster.TaskFilter = TaskFilter.All;
         c.Check("결과를 읽지 못한 작업", "도는 동안은 그 줄과 배지에, 실패로 끝나면 실패한 작업에", $"{running} → {failed} · {db.RunningTask?.Type} · {c.Cluster.ProblemText}",
             running == "qmreboot · 배지 1" && failed?.Contains("timeout") == true && db.RunningTask is null
-            && c.Cluster.Problems.Any(p => p.Text == L.T("Problem_TasksFailed", 2)));
+            && c.Cluster.Problems.Any(p => p.Text == L.T("Problem_TasksFailed", 1))); // 앞의 실패는 작업 탭에서 보았다
+    }
+
+    /// <summary>실패를 보고 돌아오면 배너가 사라지고 다시 켜도 그대로다 — 그 뒤에 새로 난 실패만 알린다.</summary>
+    private static void SeenFailure(CheckContext c)
+    {
+        string Refreshed(string shot)
+        {
+            Tap(c, Find(c, L.T("Common_Refresh"))!);
+            c.Pump(500);
+            c.Shot(shot);
+            return c.Cluster.ProblemText;
+        }
+
+        var first = c.Cluster.ProblemText;
+        Tap(c, Find(c, first)!);
+        c.Shot("failure-list");
+        c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+        c.Pump(400);
+        var seen = c.Cluster.ProblemText + Refreshed("failure-seen");
+        var kept = GuestListStore.Load(c.Session.Profile.Id).SeenFailures.Count;
+
+        c.Fake("running=200", "main2");
+        c.Fake("running=&result=job%20errors", "main2"); // 밤사이 예약 백업이 실패했다
+        var next = Refreshed("failure-new");
+        c.Cluster.TaskFilter = TaskFilter.Running; // 실패가 보이지 않는 목록
+        Tap(c, Tab(c, L.T("Cluster_TabTasks")));
+        Tap(c, Tab(c, L.T("Cluster_TabGuests")));
+        c.Check("본 실패", "배너를 눌러 보고 돌아오면 사라지고 이 기기에 남음, 새 실패만 다시, 진행 중만 보고 오면 그대로",
+            $"'{first}' → '{seen}' · 기억 {kept} → '{next}' → '{c.Cluster.ProblemText}'",
+            first == L.T("Problem_TasksFailed", 1) && seen.Length == 0 && kept == 2 && next == first && c.Cluster.ProblemText.Length > 0);
+        c.Cluster.TaskFilter = TaskFilter.All;
     }
 
     /// <summary>보기 권한만 있는 사용자 — 만들 수 없는 VM·CT 는 관리 탭에도 바로 찾기에도 없다.</summary>

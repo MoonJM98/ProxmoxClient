@@ -94,6 +94,7 @@ public sealed partial class TaskLogViewModel : ViewModelBase
 
         _refresher.Dispose();
         _lifetime.Cancel();
+        AppServices.Navigator.Home?.Session.RecentTasks.MarkSeen([TaskItem]);
     }
 
     [RelayCommand]
