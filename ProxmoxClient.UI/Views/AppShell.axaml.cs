@@ -173,6 +173,13 @@ public partial class AppShell : UserControl
 
     public double KeyboardInset { get; private set; }
 
+    /// <summary>키보드를 연 채 기기를 돌렸다 — 남은 높이로 다시 정한다.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (KeyboardInset > 0) ApplyKeyboardInset(KeyboardInset);
+    }
+
     /// <summary>키보드가 떠 있는 동안 다른 칸으로 옮겨도 그 칸을 보이게.</summary>
     private void OnFocusChanged(object? sender, FocusChangedEventArgs e)
     {

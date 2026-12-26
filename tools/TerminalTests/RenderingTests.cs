@@ -70,6 +70,16 @@ public static class RenderingTests
         c.Is(!Cell(t, 0, 1).Flags.HasFlag(CellFlags.Blink), "SGR 25 는 깜박임 끔");
     }
 
+    /// <summary>grep·ip 의 자주·파랑이 검은 바탕에서 보인다.</summary>
+    public static void ReadableColors(Checker c)
+    {
+        foreach (var color in new uint[] { 0xC50F1F, 0x0037DA, 0x881798, 0xB4009E, 0x767676 })
+            c.Is(TerminalColor.Readable(color, 0x0C0C0C) != color, $"{color:X6} 은 밝힌다");
+        c.Equal(0x3A96DDu, TerminalColor.Readable(0x3A96DD, 0x0C0C0C), "잘 보이는 색은 그대로");
+        c.Equal(0x0C0C0Cu, TerminalColor.Readable(0x0C0C0C, 0x0C0C0C), "숨긴 글은 그대로");
+        c.Equal(0x0037DAu, TerminalColor.Readable(0x0037DA, 0xFFFFFF), "밝은 바탕에서는 그대로");
+    }
+
     public static void PaletteOsc(Checker c)
     {
         var t = Checker.Term();

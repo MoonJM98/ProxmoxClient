@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -26,6 +27,9 @@ public sealed partial class TerminalView
 
     private const int EdgeScrollMs = 50;
 
+    /// <summary>고르는 동안 미뤄 두는 출력의 한도(글자) — 넘으면 한꺼번에 그리고 다시 멈춘다.</summary>
+    private const int MaxHeld = 4_000_000;
+
     private SelectUnit _unit;
 
     /// <summary>처음 고른 글자·단어·줄 — 끌어 넓혀도 늘 들어간다.</summary>
@@ -38,6 +42,12 @@ public sealed partial class TerminalView
     private bool _following; // 누르기 전에 맨 아래를 보고 있었다
     private Point _dragPos;
     private bool _edgeScrolling;
+
+    /// <summary>고른 순간의 글 — 같은 자리에 다시 그리는 프로그램(top)이 그 위에 덮어써도 고른 그대로 복사한다.</summary>
+    private string _picked = string.Empty;
+
+    /// <summary>고르는 동안 미뤄 둔 출력 — 미루지 않을 때는 null. <see cref="TerminalBuffer.Gate" /> 안에서 쓴다.</summary>
+    private StringBuilder? _held;
 
     /// <summary>선택이 생기거나 없어졌다.</summary>
     public event Action<bool>? SelectionChanged;
@@ -69,19 +79,73 @@ public sealed partial class TerminalView
     /// <summary>고른 부분 — 네모로 골랐으면 줄마다 하나.</summary>
     private IEnumerable<CellRange> SelectedParts => _unit == SelectUnit.Block ? Buffer.Block(_from!.Value.Start, _to.Start) : [Selected];
 
-    public string GetSelectedText()
+    /// <summary>고른 글. 고른 줄이 지난 출력에서도 버려졌으면 없는 것이다 — 보이지 않는 글이 Ctrl+C 를 막지 않게.</summary>
+    public string GetSelectedText() => HasSelection && Selected.End.Row >= Buffer.DroppedLines ? _picked : string.Empty;
+
+    private void Select(CellRange from, CellRange to)
     {
-        return HasSelection ? Buffer.GetText(SelectedParts) : string.Empty;
+        (_from, _to) = (from, to);
+        HasSelection = true;
+        _picked = ReadSelected();
+        Refresh();
+    }
+
+    private string ReadSelected()
+    {
+        if (SelectedLink is { IsHidden: false } link && link.Range == Selected) return link.Address.OriginalString; // tmux 가 끊은 자리에도 줄바꿈 없이
+
+        var text = Buffer.GetText(SelectedParts);
+        return _unit == SelectUnit.Block ? text : Unindent(text, Selected.Start.Col);
+    }
+
+    /// <summary>들여 쓴 글을 첫 글자부터 골랐으면 나머지 줄도 그만큼 당긴다 — 답변 속 코드를 그대로 붙여 넣을 수 있게.</summary>
+    public static string Unindent(string text, int indent)
+    {
+        var lines = text.Split('\n');
+        var margin = new string(' ', indent);
+        if (lines.Skip(1).Any(line => line.Length > 0 && !line.StartsWith(margin, StringComparison.Ordinal))) return text;
+
+        return string.Join('\n', lines.Select((line, i) => i == 0 || line.Length == 0 ? line : line[indent..]));
+    }
+
+    /// <summary>여러 줄을 한 줄로 잇는다 — 화면 폭에 맞춰 나뉜 명령을 붙여 넣을 수 있게. 줄 끝의 \ 는 뺀다.</summary>
+    public static string OneLine(string text)
+    {
+        return string.Join(' ', text.Split('\n').Select(line => line.Trim().TrimEnd('\\').TrimEnd()).Where(line => line.Length > 0));
+    }
+
+    /// <summary>한 줄(접힌 줄은 이어서 한 줄)보다 많이 골랐다.</summary>
+    public bool HasSeveralLines
+    {
+        get
+        {
+            if (!HasSelection) return false;
+
+            lock (Buffer.Gate) return Buffer.LineAt(Selected.Start.Row).End.Row < Selected.End.Row;
+        }
+    }
+
+    /// <summary>고른 것이 링크 하나이거나 그 일부면 그 링크.</summary>
+    private TerminalBuffer.Link? SelectedLink
+    {
+        get
+        {
+            if (!HasSelection) return null;
+
+            lock (Buffer.Gate)
+                return Buffer.LinkAt(Selected.Start) is { } link && Selected.End.CompareTo(link.Range.End) <= 0 ? link : null;
+        }
     }
 
     /// <summary>지난 출력까지 모두.</summary>
     public string GetAllText() => Buffer.GetAllText();
 
     /// <summary>고른 글을 복사한다. 고른 것이 없거나 클립보드를 쓸 수 없으면(이미 알렸다) false.</summary>
-    public async Task<bool> CopyAsync()
+    public async Task<bool> CopyAsync(bool oneLine = false)
     {
         var text = GetSelectedText();
-        if (text.Length == 0) ClearSelection(); // 빈칸뿐이거나 지난 출력에서 버려졌다
+        if (oneLine) text = OneLine(text);
+        if (text.Length == 0) ClearSelection(); // 빈칸뿐이다
         if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
         if (!await ClipboardHelper.UseAsync(() => clipboard.SetTextAsync(text))) return false;
 
@@ -94,10 +158,9 @@ public sealed partial class TerminalView
         _unit = SelectUnit.Cell;
         _touchHandles |= PlatformInfo.IsTouch;
         _menuAt = null;
-        lock (Buffer.Gate) _to = Buffer.Everything();
-        _from = _to;
-        HasSelection = true;
-        Refresh();
+        CellRange all;
+        lock (Buffer.Gate) all = Buffer.Everything();
+        Select(all, all);
     }
 
     /// <summary>가운데 단추 — 고른 글을, 없으면 클립보드를 붙여넣는다. 이어서 또 누를 수 있게 고른 것은 남긴다.</summary>
@@ -110,11 +173,9 @@ public sealed partial class TerminalView
             return;
         }
 
-        var (from, to) = (_from, _to);
+        var (from, to) = (_from!.Value, _to);
         await PasteAsync(text);
-        (_from, _to) = (from, to);
-        HasSelection = true;
-        Refresh();
+        Select(from, to);
     }
 
     public void ClearSelection()
@@ -156,12 +217,20 @@ public sealed partial class TerminalView
         }
 
         _unit = clicks switch { 1 => block ? SelectUnit.Block : SelectUnit.Cell, 2 => SelectUnit.Word, _ => SelectUnit.Line };
+        bool any;
         lock (Buffer.Gate)
         {
             _from = _to = UnitAt(cell);
-            HasSelection = _unit == SelectUnit.Word ? Buffer.WordAt(cell) is not null : _unit == SelectUnit.Line;
+            any = _unit == SelectUnit.Word ? Buffer.WordAt(cell) is not null : _unit == SelectUnit.Line;
         }
 
+        if (any)
+        {
+            Select(_to, _to);
+            return;
+        }
+
+        HasSelection = false;
         Refresh();
     }
 
@@ -178,9 +247,45 @@ public sealed partial class TerminalView
 
     private void ExtendTo(Cell cell)
     {
-        lock (Buffer.Gate) _to = UnitAt(cell);
-        HasSelection = true;
-        Refresh();
+        CellRange to;
+        lock (Buffer.Gate) to = UnitAt(cell);
+        Select(_from!.Value, to);
+    }
+
+    // ------------------------------------------------------------ 멈춰 두기
+
+    private bool Picking => HasSelection || _selecting || _touches.Count == 1 && !_touchMoved;
+
+    /// <summary>
+    ///     전체 화면 프로그램(Claude Code·htop)은 글을 제자리에 다시 그려, 고르는 동안 글이 달아난다 — 그동안 받은 출력은 미뤄 두었다가
+    ///     다 고르면 그린다. 지난 출력이 쌓이는 화면은 줄을 따라가면 되므로 미루지 않는다.
+    /// </summary>
+    private void HoldWhilePicking()
+    {
+        string? reply;
+        lock (Buffer.Gate)
+        {
+            if (Picking && Buffer.IsAlternateScreen)
+            {
+                _held ??= new StringBuilder();
+                return;
+            }
+
+            if (_held is null) return;
+
+            reply = LetGo();
+        }
+
+        if (reply is not null) Input?.Invoke(reply);
+        QueueRedraw();
+    }
+
+    /// <summary>미뤄 둔 출력을 화면에 넣는다. <see cref="TerminalBuffer.Gate" /> 안에서 부른다.</summary>
+    private string? LetGo()
+    {
+        var held = _held!.ToString();
+        _held = null;
+        return Buffer.Feed(held);
     }
 
     /// <summary>고르는 끝을 옮긴다. 화면 위·아래로 벗어나 있는 동안은 그쪽으로 계속 스크롤한다.</summary>
@@ -223,15 +328,15 @@ public sealed partial class TerminalView
         foreach (var rect in CellRects(range, offset)) context.FillRectangle(brush, rect);
     }
 
-    /// <summary>범위가 화면에서 차지하는 자리 — 줄마다 하나, 보이는 줄만.</summary>
-    private IEnumerable<Rect> CellRects(CellRange range, int offset)
+    /// <summary>범위가 화면에서 차지하는 자리 — 줄마다 하나, 보이는 줄만. <paramref name="textOnly" /> 면 이어지는 줄의 들여 쓴 칸은 뺀다.</summary>
+    private IEnumerable<Rect> CellRects(CellRange range, int offset, bool textOnly = false)
     {
         var r = _renderer;
         var (start, end) = range;
         var top = Buffer.AbsoluteRow(0, offset);
         for (var row = Math.Max(start.Row, top); row <= Math.Min(end.Row, top + Buffer.Rows - 1); row++)
         {
-            var x0 = Math.Round(Pad.Left + (row == start.Row ? start.Col : 0) * r.CellWidth);
+            var x0 = Math.Round(Pad.Left + (row == start.Row ? start.Col : textOnly ? Buffer.StartAfter(row - 1) : 0) * r.CellWidth);
             var x1 = Math.Round(Pad.Left + ((row == end.Row ? end.Col : Buffer.Columns - 1) + 1) * r.CellWidth);
             yield return new Rect(x0, Pad.Top + (row - top) * r.CellHeight, x1 - x0, r.CellHeight);
         }

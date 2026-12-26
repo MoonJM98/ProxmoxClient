@@ -107,7 +107,8 @@ public sealed partial class TerminalPage
     private void ShowFound((int Index, int Count) found)
     {
         _findCount!.Text = string.IsNullOrEmpty(_findText!.Text) ? string.Empty
-            : found.Count == 0 ? L.T("Con_FindNone") : $"{found.Index}/{found.Count}";
+            : found.Count > 0 ? $"{found.Index}/{found.Count}"
+            : L.T(_terminal.Buffer.IsAlternateScreen ? "Term_FindNoneShown" : "Con_FindNone"); // 전체 화면 프로그램은 보이는 데만 찾는다
     }
 
     /// <summary>메뉴·대화상자를 닫은 뒤 — 찾는 중이 아니면 터미널로 포커스를 돌린다.</summary>

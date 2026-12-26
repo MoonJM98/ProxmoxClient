@@ -35,6 +35,46 @@ public static class SelectionTests
         c.Equal("https://a.b/c?d=1&e=2#f", Word(t, 4, 1), "접힌 주소를 통째로");
     }
 
+    /// <summary>답변 속 명령·코드 — 들여 쓴 만큼 당기고, 한 줄로 잇는다.</summary>
+    public static void Pasteable(Checker c)
+    {
+        c.Equal("def f():\n    return 1\n\nf()", TerminalView.Unindent("def f():\n      return 1\n\n  f()", 2), "첫 줄만큼 당긴다");
+        c.Equal("a\n  b\nc", TerminalView.Unindent("a\n  b\nc", 2), "덜 들여 쓴 줄이 있으면 그대로");
+        c.Equal("a\n  b", TerminalView.Unindent("a\n  b", 0), "줄 처음부터 골랐으면 그대로");
+        c.Equal("docker run -p 80:80 nginx", TerminalView.OneLine("docker run \\\n    -p 80:80 \\\n\n    nginx  "), "줄 끝의 \\ 와 들여쓰기를 뺀다");
+        c.Equal("ls", TerminalView.OneLine("ls\n"), "한 줄이면 줄바꿈만");
+    }
+
+    /// <summary>마지막으로 실행한 명령의 결과만 — 명령 줄과 지금 프롬프트는 뺀다.</summary>
+    public static void LastOutput(Checker c)
+    {
+        var t = Checker.Term(20, 5);
+        Run("ls", "\r\na.txt\r\nb.txt\r\n");
+        Checker.Feed(t, "$ ");
+        c.Equal(("ls", "a.txt\nb.txt"), t.LastOutput(), "결과");
+        Run("cd /tmp", "\r\n");
+        Checker.Feed(t, "$ ec");
+        c.Equal(("ls", "a.txt\nb.txt"), t.LastOutput(), "결과가 없는 명령은 건너뛴다");
+        Checker.Feed(t, "\r\x1b[K");
+        Run("echo 0123456789 0123456789", "\r\n1\r\n\r\n2\r\n3\r\n4\r\n5\r\n");
+        c.Equal(("echo 0123456789 0123456789", "1\n\n2\n3\n4\n5"), t.LastOutput(), "접힌 명령, 화면 밖으로 밀린 결과, 아직 도는 명령");
+        t.Resize(12, 5);
+        c.Equal(("echo 0123456789 0123456789", "1\n\n2\n3\n4\n5"), t.LastOutput(), "좁혀도");
+        t.Resize(60, 9);
+        c.Equal(("echo 0123456789 0123456789", "1\n\n2\n3\n4\n5"), t.LastOutput(), "넓혀도");
+        Checker.Feed(t, "$ \x1b[?1049h화면");
+        c.Is(t.LastOutput() is null, "전체 화면 프로그램에서는 없다");
+        Checker.Feed(t, "\x1b[?1049l\x1b[H\x1b[2J\x1b[3J$ ");
+        c.Is(t.LastOutput() is null, "clear 로 지웠으면 없다");
+
+        void Run(string command, string output)
+        {
+            Checker.Feed(t, (t.CursorX == 0 ? "$ " : "") + command);
+            t.MarkCommand();
+            Checker.Feed(t, output);
+        }
+    }
+
     public static void Lines(Checker c)
     {
         var t = Checker.Term(10);

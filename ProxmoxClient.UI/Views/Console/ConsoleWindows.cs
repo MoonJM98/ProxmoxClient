@@ -29,17 +29,25 @@ public static class ConsoleWindows
     public static bool HasConnectedTerminal => Opened.Exists(w => w.HasConnectedTerminal);
 
     /// <summary>콘솔·터미널이면 창으로 열고 true. 다른 화면이거나 창을 쓸 수 없으면 false.</summary>
-    public static bool TryShow(ViewModelBase viewModel)
+    /// <param name="another">같은 것이 열려 있어도 하나 더 연다 — 노드 셸은 열 때마다 새 셸이다.</param>
+    public static bool TryShow(ViewModelBase viewModel, bool another = false)
     {
         if (!IsEnabled || KeyOf(viewModel) is not { } key) return false;
 
-        if (Opened.Find(w => w.Target == key) is { } open)
+        if (!another && Opened.Find(w => w.Target == key) is { } open)
         {
             open.BringToFront();
             return true;
         }
 
         var window = new ConsoleWindow(viewModel, key);
+        if (another)
+        {
+            var number = 2;
+            while (Opened.Exists(w => w.Target == key && w.Title!.EndsWith($"({number})", StringComparison.Ordinal))) number++;
+            window.Title += $" ({number})";
+        }
+
         Place(window, AppServices.Navigator.Window);
         Opened.Add(window);
         window.Closed += (_, _) => Opened.Remove(window);

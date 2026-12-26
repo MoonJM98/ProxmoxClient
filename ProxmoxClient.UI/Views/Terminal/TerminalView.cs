@@ -141,14 +141,27 @@ public sealed partial class TerminalView : Grid
     /// <summary>서버 출력(아무 스레드). 상태 질의 응답은 바로 <see cref="Input" /> 으로 보낸다.</summary>
     public void Write(ReadOnlySpan<char> text)
     {
-        if (Buffer.Feed(text) is { } reply) Input?.Invoke(reply);
+        string? reply = null;
+        lock (Buffer.Gate)
+        {
+            // 한 화면을 다 그리기 전(동기화 출력)에는 멈추지 않는다
+            if (_held is null || Buffer.SynchronizedOutput) reply = Buffer.Feed(text);
+            else if (_held.Append(text).Length > MaxHeld) reply = LetGo();
+        }
+
+        if (reply is not null) Input?.Invoke(reply);
         QueueRedraw();
     }
 
     /// <summary><inheritdoc cref="TerminalBuffer.StartOver" /> (아무 스레드)</summary>
     public void StartOver()
     {
-        Buffer.StartOver();
+        lock (Buffer.Gate)
+        {
+            if (_held is not null) LetGo();
+            Buffer.StartOver();
+        }
+
         QueueRedraw();
     }
 
@@ -196,8 +209,10 @@ public sealed partial class TerminalView : Grid
     /// <summary>보이는 곳이나 고른 것이 바뀌었다 — 떠 있는 단추를 맞추고 다시 그린다.</summary>
     private void Refresh()
     {
+        HoldWhilePicking();
         UpdateToBottom();
         PlaceBar();
+        PlaceLinkBar();
         if (_pointer is not null) UpdatePointer();
         _surface.InvalidateVisual();
     }
@@ -355,11 +370,16 @@ public sealed partial class TerminalView : Grid
         _fling = null;
         ScrollOffset = 0;
         ClearSelection();
+        HideLinkBar();
         // Enter — 지금 화면의 입력 줄을 명령으로 알린다(최근 명령 기록). 편집기 등 대체 화면·여러 줄 붙여넣기·Shift+Enter 는 제외
         if (text.EndsWith('\r') && text.IndexOf('\r') == text.Length - 1 && !text.Contains('\x1b') &&
             !Buffer.IsAlternateScreen &&
-            TerminalAssist.CommandFrom(TerminalAssist.CursorLine(Buffer).Text + text[..^1]) is { Length: > 0 } command)
+            TerminalAssist.CommandFrom(TerminalAssist.TypedLine(Buffer) + text[..^1]) is { Length: > 0 } command)
+        {
+            Buffer.MarkCommand();
             LineSubmitted?.Invoke(command);
+        }
+
         Input?.Invoke(text);
         RestartBlink();
     }
@@ -438,7 +458,7 @@ public sealed partial class TerminalView : Grid
 
         if (e.Key == Key.Apps)
         {
-            Menu?.Invoke(null).ShowAt(_input);
+            Menu?.Invoke(_link).ShowAt(_input);
             e.Handled = true;
             return;
         }

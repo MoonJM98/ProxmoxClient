@@ -1790,14 +1790,24 @@ public sealed partial class TerminalBuffer
         lock (Gate)
         {
             _state = State.Ground; // 제어열이 중간에 끊겼을 수 있다
+            var shown = IsAlternateScreen ? _alt[..(LastUsed(_alt) + 1)] : []; // Claude Code 의 답처럼 보고 있던 화면 — 지난 출력으로 남긴다
             ResetModes();
-            var last = Array.FindLastIndex(_main, line => !line.IsBlank);
+            var last = LastUsed(_main);
             _x = 0;
             _y = Math.Max(0, last);
             if (last >= 0) LineFeed();
+            foreach (var line in shown)
+            {
+                _main[_y] = line;
+                LineFeed();
+            }
+
+            if (shown.Length > 0) _alt = NewScreen(Columns, Rows);
             Version++;
         }
     }
+
+    private static int LastUsed(Line[] screen) => Array.FindLastIndex(screen, line => !line.IsBlank);
 
     /// <summary>프로그램이 바꾼 것을 모두 처음으로(대체 화면·마우스·색 등) — 글은 지우지 않는다.</summary>
     private void ResetModes()
@@ -1868,6 +1878,9 @@ public sealed partial class TerminalBuffer
 
         /// <summary>자동 줄바꿈으로 이어진 한 줄인가 — 사이에 다른 줄이 끼거나 한쪽이 지워지면 아니다.</summary>
         public bool ContinuesTo(Line next) => Wrapped && next.Continued;
+
+        /// <summary>이 줄에서 명령을 실행했다 — 그 아래가 결과다(<see cref="LastOutput" />).</summary>
+        public bool IsCommand { get; set; }
 
         public bool IsBlank
         {
@@ -1944,7 +1957,7 @@ public sealed partial class TerminalBuffer
         public Line Reset(uint background)
         {
             Array.Fill(Cells, TerminalCell.Blank(background));
-            Wrapped = Continued = false;
+            Wrapped = Continued = IsCommand = false;
             Extra = null;
             return this;
         }

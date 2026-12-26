@@ -47,8 +47,75 @@ public static class LinkTests
         t = Checker.Term(12, 4);
         Checker.Feed(t, "\x1b[?1049h\x1b[Hhttps://exam\x1b[2;1Hple.com/a b\x1b[3;1Hhttps://a.b\x1b[4;1Hc");
         c.Equal("https://example.com/a", Address(t, 1, 2), "맞닿은 다음 줄까지");
-        c.Equal("https://example.com/a", t.GetText([t.WordAt((t.AbsoluteRow(0, 0), 2))!.Value]).Replace("\n", ""), "두 번 눌러 고르는 것도 여는 주소와 같다");
+        c.Equal("https://example.com/a", t.GetText([t.WordAt((t.AbsoluteRow(0, 0), 2))!.Value]), "두 번 눌러 고르는 것도 여는 주소와 같다");
         c.Equal("https://a.b", Address(t, 2, 2), "줄 끝에 닿지 않으면 거기까지");
+    }
+
+    /// <summary>
+    ///     프로그램이 긴 주소·경로를 화면 끝에서 스스로 끊고 다음 줄에 들여 쓴 것(Claude Code 의 답변) — 열 때도 복사할 때도 온전한 하나다.
+    /// </summary>
+    public static void Broken(Checker c)
+    {
+        string Word(TerminalBuffer t, int row, int col) => t.WordAt((t.AbsoluteRow(row, 0), col)) is { } word ? t.GetText([word]) : "";
+        TerminalBuffer Screen(int columns, params string[] lines)
+        {
+            var t = Checker.Term(columns, 12);
+            Checker.Feed(t, string.Join("\r\n", lines));
+            return t;
+        }
+
+        const string address = "https://github.com/MoonJM98/ProxmoxClient/releases/download/v1.0.5/SHA256SUMS.txt";
+        var t = Screen(48, "  curl -fsSL " + address[..35], "  " + address[35..], "  -o SHA256SUMS.txt");
+        c.Equal(address, Address(t, 0, 20), "첫 줄에서 여는 주소");
+        c.Equal(address, Address(t, 1, 5), "들여 쓴 다음 줄에서 여는 주소");
+        c.Equal(address, Word(t, 0, 20), "고른 글도 같은 주소");
+        c.Equal($"curl -fsSL {address}\n  -o SHA256SUMS.txt", t.GetText(t.AbsoluteRow(0, 0), 2, t.AbsoluteRow(2, 0), 47), "여러 줄을 골라도 주소는 끊기지 않는다");
+        c.Equal(1, t.Links().Count, "모아 볼 때도 하나");
+
+        string Linked(string text) => $"\x1b]8;id=1;{address}\x07{text}\x1b]8;;\x07";
+        t = Screen(48, "  - 받는 곳(" + Linked(address[..36]), "    " + Linked(address[36..]) + ")에서");
+        c.Equal(address, Word(t, 0, 20), "링크를 건 주소");
+        c.Is(At(t, 1, 6) is { IsHidden: false } link && link.Range.Start == (t.AbsoluteRow(0, 0), 12), "끊긴 두 조각이 한 링크 — 글이 곧 주소", At(t, 1, 6));
+        t = Screen(48, "▎ " + Linked(address[..46]), "▎ " + Linked(address[46..]));
+        c.Equal(address, Word(t, 1, 5), "인용문의 세로줄은 빼고");
+        t = Screen(20, "\x1b]8;id=1;https://a.b/\x07가나다라마바사아자차\x1b]8;;\x07", "\x1b]8;id=2;https://a.b/\x07다른 링크\x1b]8;;\x07");
+        c.Equal(0L, At(t, 0, 0)!.Range.End.Row - t.AbsoluteRow(0, 0), "id 가 다르면 같은 주소여도 다른 링크");
+
+        const string path = "/home/worker/.claude/projects/-home-worker/0a1b2c3d-4e5f-4a6b-8c7d/tool-results/b1.txt";
+        t = Screen(40, "  " + path[..38], "  " + path[38..76], "  " + path[76..] + " 를 보세요");
+        c.Equal(path, Word(t, 0, 10), "세 줄에 걸친 경로");
+        c.Equal(path, Word(t, 2, 3), "마지막 줄에서 골라도");
+
+        // 화면 끝에 우연히 닿은 줄은 붙이지 않는다
+        const string full = "/usr/share/doc/proxmox-ve/images/logo.png"; // 41자
+        (string First, string Second, string Why)[] apart =
+        [
+            (full, "/usr/share/doc/proxmox-ve/index.html", "찾은 파일 목록"),
+            ("https://pve.example.com:8006/abcdefghijkl", "https://pve.example.com:8006/", "이어서 나온 다른 주소"),
+            ("https://pve.example.com:8006/abcdefghijkl", "root@pve1:~# ls", "프롬프트"),
+            ("https://pve.example.com:8006/abcdefghijkl", "$ ls", "짧은 프롬프트"),
+            ("https://pve.example.com:8006/abcdefghijkl", "--output a.txt", "다음 옵션"),
+            ("=========================================", "abcdefghijklmnopqrstuvwxyz", "구분선"),
+            ("│ android-1.0.5-aaaaaaaaaaaaaaaaaaaaaaa │", "│ linux-1.0.5.tar.gz                    │", "표"),
+            ("Setting up libproxmox-rs-perl (0.3.4) ...", "Setting up proxmox-widget-toolkit", "그냥 다음 줄")
+        ];
+        foreach (var (first, second, why) in apart)
+        {
+            t = Screen(41, first, second);
+            c.Equal($"{first}\n{second}", t.GetText([t.Everything()]), why);
+        }
+
+        t = Screen(20, "가 https://a.b/0123456789", "뒷줄");
+        c.Equal("https://a.b/0123456789", Address(t, 1, 0), "저절로 접힌 주소는 그대로");
+    }
+
+    /// <summary>출력에 나온 링크 모으기 — 새것부터, 지난 출력까지.</summary>
+    public static void Collected(Checker c)
+    {
+        var t = Checker.Term(30, 3);
+        Checker.Feed(t, "http://a.b/1 https://a.b/2\r\n\x1b]8;;https://a.b/3\x1b\\문서\x1b]8;;\x1b\\\r\nhtml\r\nhttps://a.b/1#x\r\nhttps://a.b/2\r\n끝");
+        c.Equal("https://a.b/2 https://a.b/1#x https://a.b/3 http://a.b/1", string.Join(' ', t.Links().Select(l => l.Address.OriginalString)), "새것부터, 겹치면 한 번");
+        c.Is(t.Links()[2].IsHidden, "글에 걸어 둔 주소도");
     }
 
     public static void Osc8(Checker c)

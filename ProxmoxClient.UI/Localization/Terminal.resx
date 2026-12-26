@@ -10,14 +10,41 @@
   <data name="Term_NewOutput" xml:space="preserve">
     <value>새 출력</value>
   </data>
-  <data name="Term_LinkTip" xml:space="preserve">
-    <value>Ctrl을 누르고 클릭하면 열립니다</value>
-  </data>
-  <data name="Term_LinkTip_Mac" xml:space="preserve">
-    <value>⌘을 누르고 클릭하면 열립니다</value>
-  </data>
   <data name="Term_CopyLink" xml:space="preserve">
-    <value>링크 주소 복사</value>
+    <value>주소 복사</value>
+  </data>
+  <data name="Term_CopyOneLine" xml:space="preserve">
+    <value>한 줄로 복사</value>
+  </data>
+  <data name="Term_Links" xml:space="preserve">
+    <value>링크 모아 보기</value>
+  </data>
+  <data name="Term_NoLinks" xml:space="preserve">
+    <value>출력에 링크가 없습니다.</value>
+  </data>
+  <data name="Term_CopiedScreen" xml:space="preserve">
+    <value>보이는 화면만 복사했습니다. 전체 화면 프로그램의 지난 글은 그 프로그램 안에 있습니다.</value>
+  </data>
+  <data name="Term_CopyLast" xml:space="preserve">
+    <value>마지막 결과 복사</value>
+  </data>
+  <data name="Term_CopiedLast" xml:space="preserve">
+    <value>'{0}' 결과 {1}줄을 복사했습니다.</value>
+  </data>
+  <data name="Term_NoLast" xml:space="preserve">
+    <value>복사할 명령 결과가 없습니다.</value>
+  </data>
+  <data name="Term_NewShell" xml:space="preserve">
+    <value>다시 연결하면 새 셸이 열립니다. 지금 보이는 글은 남습니다.</value>
+  </data>
+  <data name="Term_Forget" xml:space="preserve">
+    <value>기록에서 지우기</value>
+  </data>
+  <data name="Term_OpenAnother" xml:space="preserve">
+    <value>새 셸 창 열기</value>
+  </data>
+  <data name="Term_FindNoneShown" xml:space="preserve">
+    <value>보이는 화면에 없음</value>
   </data>
   <data name="Term_DragTold" xml:space="preserve">
     <value>마우스는 이 프로그램이 쓰고 있습니다. Shift를 누른 채 끌면 글을 고릅니다.</value>
@@ -83,10 +110,10 @@
     <value>네모로 고르기</value>
   </data>
   <data name="Term_GuideShift" xml:space="preserve">
-    <value>Shift+끌기</value>
+    <value>Shift+끌기·오른쪽 단추</value>
   </data>
   <data name="Term_GuideShiftDo" xml:space="preserve">
-    <value>마우스를 쓰는 프로그램(tmux·htop)에서 글 고르기</value>
+    <value>마우스를 쓰는 프로그램(tmux·htop)에서 글 고르기·붙여넣기</value>
   </data>
   <data name="Term_GuideExtend" xml:space="preserve">
     <value>Shift+클릭</value>
@@ -111,6 +138,15 @@
   </data>
   <data name="Term_GuideLink_Mac" xml:space="preserve">
     <value>⌘+클릭</value>
+  </data>
+  <data name="Term_GuideLinkRest" xml:space="preserve">
+    <value>링크 위에 두기</value>
+  </data>
+  <data name="Term_GuideLinkTap" xml:space="preserve">
+    <value>링크 누르기</value>
+  </data>
+  <data name="Term_GuideLinkDo" xml:space="preserve">
+    <value>주소 복사 · 열기</value>
   </data>
   <data name="Term_GuideDrop" xml:space="preserve">
     <value>끌어다 놓기</value>
