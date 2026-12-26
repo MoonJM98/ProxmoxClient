@@ -68,8 +68,9 @@
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
         <StyleInclude Source="avares://ProxmoxClient.UI/Themes/Styles.axaml" />
         <StyleInclude Source="avares://ProxmoxClient.UI/Themes/WpfTheme.axaml" />
-        <!-- 조건이 있어야 테마의 메뉴를 이긴다 -->
+        <!-- 조건이 있어야 테마의 메뉴를 이긴다. 배경이 없으면 줄 사이나 짧은 줄의 옆은 눌러지지 않는다 -->
         <Style Selector="SelectableTextBlock[IsEnabled=True]">
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="ContextFlyout">
                 <s:TextCopyMenu />
             </Setter>

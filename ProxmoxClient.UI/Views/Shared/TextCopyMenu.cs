@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using ProxmoxClient.UI.Localization;
 
 namespace ProxmoxClient.UI.Views.Shared;
@@ -17,6 +19,8 @@ public sealed class TextCopyMenu : MenuFlyout
     {
         // 대화상자는 같은 칸에 다음 글을 보인다 — 앞 글에서 누른 자리가 남으면 다음 글의 앞부분이 골라진 채로 뜬다
         TextBlock.TextProperty.Changed.AddClassHandler<SelectableTextBlock>((text, _) => text.SelectionStart = text.SelectionEnd = 0);
+        // 손가락으로 끄는 것은 화면을 미는 것이다 — 그대로 두면 지나간 글이 골라진 채로 남는다
+        InputElement.PointerMovedEvent.AddClassHandler<SelectableTextBlock>((_, e) => e.Handled |= e.Pointer.Type == PointerType.Touch, RoutingStrategies.Tunnel);
     }
 
     public TextCopyMenu()

@@ -194,7 +194,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         var text = new SelectableTextBlock
         {
             Text = value.Length == 0 ? "—" : value, TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 8)
+            VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(0, 8) // 줄 전체를 길게 누를 수 있게
         };
         if (value.Length == 0) text.Foreground = Brush("BrushDim");
         Grid.SetColumn(text, 1);

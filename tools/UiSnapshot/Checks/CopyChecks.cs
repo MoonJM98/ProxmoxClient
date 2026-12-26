@@ -67,14 +67,31 @@ public static class CopyChecks
             _c.Check("일부를 고르고 오른쪽 클릭", $"고른 글만 · 고른 글 밖에서는 전체", $"{kept} → {picked} · {outside}",
                 kept == part && picked == part + Told && outside == message + Told);
         }
+        else
+        {
+            var from = CenterOf(text, 10);
+            var finger = _c.Window.TouchBegin(from, RawInputModifiers.None);
+            for (var x = 5; x <= 100; x += 5) _c.Window.TouchMove(finger, from + new Vector(x, 0), RawInputModifiers.None);
+            _c.Window.TouchEnd(finger, from + new Vector(100, 0), RawInputModifiers.None);
+            _c.Pump(700);
+            _c.Shot("text-dragged");
+            _c.Check("글 위에서 손가락으로 끌기", "고른 것 없음", text.SelectedText.Length == 0 ? "고른 것 없음" : $"'{text.SelectedText}'가 골라짐", text.SelectedText.Length == 0);
+        }
 
         AppServices.Dialogs.HandleBack();
         await _c.Wait(alert);
 
-        alert = AppServices.Dialogs.AlertAsync("오류", message);
+        const string next = "mount error: exit code 32\nRPC: Timed out";
+        alert = AppServices.Dialogs.AlertAsync("오류", next);
         _c.Pump(300);
-        var left = Find<SelectableTextBlock>(message).SelectedText;
+        text = Find<SelectableTextBlock>(next);
+        var left = text.SelectedText;
         _c.Check("글을 누른 뒤 뜬 다음 대화상자", "고른 것 없음", left.Length == 0 ? "고른 것 없음" : $"'{left}'가 골라짐", left.Length == 0);
+        var corner = text.TranslatePoint(default, _c.Window)!.Value;
+        var gaps = Enumerable.Range(1, (int)text.Bounds.Height - 2).Count(y => _c.Window.InputHitTest(corner + new Vector(10, y)) != text);
+        menu = PressAt(corner + new Vector(text.Bounds.Width - 5, text.Bounds.Height - 8));
+        Close();
+        _c.Check("줄 사이나 짧은 줄의 옆", "빈틈 없이 [복사]", $"빈틈 {gaps}px · 옆 [{menu}]", gaps == 0 && menu == L.T("Common_Copy"));
         AppServices.Dialogs.HandleBack();
         await _c.Wait(alert);
     }
@@ -318,6 +335,10 @@ public static class CopyChecks
             Tap(_c, Visible<ListBoxItem>(_c).First(i => i.Parent is ListBox list && list.Classes.Contains("cards") && LabelOf(i).Contains("pve-enterprise")));
             _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
             _c.Pump(500);
+            var row = Visible<TextBlock>(_c).Last(t => t.Text == "deb").FindAncestorOfType<Border>()!;
+            PressAt(row.TranslatePoint(new Point(row.Bounds.Width - 8, 5), _c.Window)!.Value);
+            var end = Choose("Common_Copy");
+            _c.Check("상세 시트의 짧은 값", "줄의 오른쪽 끝을 눌러도 deb", end, end == "deb" + Told);
         }
 
         var value = Visible<TextBlock>(_c).Last(t => t.Text == first);
