@@ -60,8 +60,19 @@ public static class RoomChecks
     private static async Task LowAsync(CheckContext c, Page home)
     {
         var bad = new List<string>();
-        (c.Window.Width, c.Window.Height) = (740, 360);
-        c.Pump(700);
+        var cut = new List<string>();
+        foreach (var (width, height) in new[] { (568, 320), (860, 412), (740, 360) })
+        {
+            Turn(c, width, height);
+            c.Shot($"room-low-guests-{width}");
+            var chips = Visible<RadioButton>(c).Where(b => b.Classes.Contains("chip")).ToList();
+            var search = Visible<TextBox>(c).First(b => b.PlaceholderText == L.T("Cluster_SearchHint"));
+            if (!chips.All(IsWhole) || chips.Any(b => Top(b) != Top(search)) || search.Bounds.Width < 180) cut.Add($"{width}: 찾기 줄");
+            if (height >= 360 && !IsWhole(Visible<Button>(c).First(b => b.Classes.Contains("row")))) cut.Add($"{width}: 첫 게스트");
+        }
+
+        c.Check("눕힌 첫 화면", "알릴 문제가 있어도 찾기와 칩은 한 줄이고 게스트 한 대가 다 보임", $"{c.Cluster.ProblemText} · 잘린 것 {(cut.Count == 0 ? "없음" : string.Join(", ", cut))}",
+            c.Cluster.HasProblems && cut.Count == 0);
         Look("첫 화면", Visible<ScrollViewer>(c).First(s => s.IsVisualAncestorOf(Visible<Button>(c).First(b => b.Classes.Contains("row")))),
             () => Visible<Button>(c).Where(b => b.Classes.Contains("row")));
         await PageAsync("hardware", OpenHardwareAsync);
@@ -154,6 +165,8 @@ public static class RoomChecks
             Look(name, row.FindAncestorOfType<ScrollViewer>()!, () => Visible<ListBoxItem>(c).Where(x => x.DataContext is TableRow));
             await HomeAsync(c, home);
         }
+
+        double Top(Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
 
         void Look(string name, ScrollViewer scroller, Func<IEnumerable<Control>> rows)
         {

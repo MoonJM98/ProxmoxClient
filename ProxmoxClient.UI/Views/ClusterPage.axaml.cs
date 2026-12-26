@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
 
@@ -15,7 +17,20 @@ public partial class ClusterPage : TabbedPage
             var (from, to) = low ? (GuestTopPlace, GuestTopInList) : (GuestTopInList, GuestTopPlace);
             from.Child = null;
             to.Child = GuestTop;
+            GuestTop.Classes.Set("low", low);
         });
+        PlaceStateChips();
+        SearchRow.SizeChanged += (_, _) => PlaceStateChips();
+    }
+
+    /// <summary>폭이 되면 거르기 칩을 찾기 칸 옆에 둔다 — 눕힌 화면은 낮아서 한 줄이 아쉽다.</summary>
+    private void PlaceStateChips()
+    {
+        var beside = SearchRow.Bounds.Width >= TextScale.Of(480);
+        Grid.SetRow(StateChips, beside ? 0 : 1);
+        Grid.SetColumn(StateChips, beside ? 3 : 0);
+        Grid.SetColumnSpan(StateChips, beside ? 1 : 4);
+        StateChips.Margin = beside ? new Thickness(8, 0, -8, 0) : new Thickness(0, 4, 0, 0);
     }
 
     /// <summary>뒤로 가기(← · 밀기 · 기기 단추)로는 이 화면을 빼지 않는다 — 다른 탭이면 첫 탭(게스트)으로, 첫 탭이면 로그아웃을 묻는다.</summary>

@@ -21,6 +21,13 @@
         </StackPanel>
     </NavigationPage.TopCommandBar>
 
+    <TabbedPage.Styles>
+        <!-- 눕힌 화면에 알릴 문제가 있으면 이 줄을 빼서 게스트 한 대는 다 보이게 -->
+        <Style Selector="StackPanel.low Grid.problem">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </TabbedPage.Styles>
+
     <!-- 게스트 -->
     <ContentPage Header="{l:Tr Cluster_TabGuests}" Icon="IconMonitor" IconTemplate="{StaticResource TabIconTemplate}">
         <DockPanel>
@@ -41,12 +48,12 @@
                         </Grid>
                     </Button>
                     <StackPanel Classes="body" Margin="16,12,16,0" Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto" Classes.problem="{Binding HasProblems}">
                             <TextBlock Classes="subtle" Text="{Binding Subtitle}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding GuestSummary}"
                                        VerticalAlignment="Center" />
                         </Grid>
-                        <Grid ColumnDefinitions="*,8,Auto">
+                        <Grid x:Name="SearchRow" ColumnDefinitions="*,8,Auto,Auto" RowDefinitions="Auto,Auto">
                             <TextBox Text="{Binding SearchText}" PlaceholderText="{l:Tr Cluster_SearchHint}"
                                      TextInputOptions.ContentType="Search">
                                 <TextBox.InnerLeftContent>
@@ -64,32 +71,31 @@
                                     ToolTip.Tip="{l:Tr Phone_Filter}">
                                 <Path Classes="icon" Data="{StaticResource IconFilter}" />
                             </Button>
+                            <!-- 자리는 폭에 맞춰 PlaceStateChips 가 정한다 -->
+                            <StackPanel x:Name="StateChips" Orientation="Horizontal">
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
+                                             Content="{l:Tr Cluster_FilterAll}" />
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
+                                             Content="{l:Tr Cluster_FilterRunning}" />
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
+                                             Content="{l:Tr Cluster_FilterStopped}" />
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
-                    <StackPanel Classes="body" Margin="16,4,16,0">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
-                                         Content="{l:Tr Cluster_FilterAll}" />
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
-                                         Content="{l:Tr Cluster_FilterRunning}" />
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
-                                         Content="{l:Tr Cluster_FilterStopped}" />
-                        </StackPanel>
-                        <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
-                        <ItemsControl ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FilterChip">
-                                    <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
-                                            Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                    <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
+                    <ItemsControl Classes="body" Margin="16,0" ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilterChip">
+                                <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Decorator>
             <RefreshContainer RefreshRequested="OnRefreshRequested">
