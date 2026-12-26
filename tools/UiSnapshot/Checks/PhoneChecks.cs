@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -309,9 +310,24 @@ public static class PhoneChecks
         Tap(c, Tab(c, L.T("Cluster_TabGuests")));
     }
 
-    /// <summary>뒤로 가기는 로그아웃을 묻는다 — 취소하면 그대로, 확인하면 서버 목록.</summary>
+    /// <summary>기기의 뒤로 가기 — 다른 탭에서는 게스트 탭으로, 게스트 탭에서는 로그아웃을 묻는다(취소하면 그대로, 확인하면 서버 목록).</summary>
     private static async Task Logout(CheckContext c)
     {
+        var tabs = new List<string>();
+        foreach (var name in new[] { "Cluster_TabNodes", "Cluster_TabStorage", "Cluster_TabTasks", "Cluster_TabManage" }.Select(key => L.T(key)))
+        {
+            Tap(c, Tab(c, name));
+            c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            c.Pump(400);
+            tabs.Add($"{name} → {(AppServices.Dialogs.Current?.Title ?? c.Cluster.SectionIndex.ToString())}");
+            AppServices.Dialogs.HandleBack();
+            c.Pump(300);
+        }
+
+        c.Shot("back-to-guests");
+        c.Check("다른 탭에서 뒤로 가기", "로그아웃을 묻지 않고 게스트 탭(0)으로", string.Join(", ", tabs), tabs.All(tab => tab.EndsWith("→ 0")));
+        c.Cluster.SectionIndex = 0;
+
         c.Fake("power_ms=60000");
         Tap(c, Find(c, L.T("Phone_Menu"), Guest(c, 100))!);
         Tap(c, Find(c, L.T("GuestPower_Start"))!);

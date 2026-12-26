@@ -56,7 +56,8 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   `TapOpens`(누르면 바로 열고, 길게 누르면 시트).
 - 휴대폰 메인 화면(`ClusterPage`)·게스트 상세: 서버 작업은 모두 `GuestTasks` 를 거친다(확인 → 그 게스트에만 진행 표시 →
   결과는 `TaskTracker` 가 알림). 줄을 길게 누르거나 ⋯ 을 누르면 작업 시트(`RowMenu.Command` + `PhoneSheet`). 정렬과 즐겨찾기는
-  서버마다 이 기기에만 저장한다(`guest-list.json`). 검사는 `--target check:phone --mode mobile`.
+  서버마다 이 기기에만 저장한다(`guest-list.json`). 뒤로 가기는 다른 탭이면 게스트 탭으로 돌아가고, 게스트 탭에서만 로그아웃을 묻는다.
+  검사는 `--target check:phone --mode mobile`.
 - 하위 화면 제목은 '기능 · 대상'(`스냅숏 · 100 web-01`, `요약 · pve1`, `권한 · root@pam`) — 좁은 화면에서 잘려도 어느 화면인지는 남는다.
 - PC 관리 창(`NavWindow`)은 대상의 이름을 위 제목에만 둔다. 메뉴 위에는 다른 대상을 고르는 단추(`NavTargets`)가 있다.
 - 결과를 알리는 글은 `StatusText.Show(글, 뜻)` 으로 — 잘됨·주의·실패는 색으로 나누고, 하는 중과 안내는 흐린 글자.
