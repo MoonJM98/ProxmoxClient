@@ -265,13 +265,17 @@ public static class Screen
     public static string PickFrom(CheckContext c, string labelKey, string value, string? shot = null, string? typed = null)
     {
         if (typed is not null) Type(c, Field(c, labelKey), typed);
-        else ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        else ClickAt(c, ListButton(c, labelKey));
         c.WaitFor(() => Offered(c).Count > 0);
         var items = Offered(c);
         if (shot is not null) c.Shot(shot);
         ClickAt(c, items.First(i => $"{i.DataContext}" == value));
         return string.Join(" ", items.Select(i => $"{i.DataContext}"));
     }
+
+    /// <summary>적거나 고르는 칸의 목록을 펼치는 단추.</summary>
+    public static Button ListButton(CheckContext c, string labelKey) =>
+        ((Panel)Field(c, labelKey).FindAncestorOfType<AutoCompleteBox>()!.Parent!).Children.OfType<Button>().Single();
 
     /// <summary>적거나 고르는 칸의 목록 전체 — 펼친 목록에는 보이는 줄만 만들어진다.</summary>
     public static List<string> AllOf(CheckContext c, string labelKey) =>

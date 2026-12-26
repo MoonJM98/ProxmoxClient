@@ -105,8 +105,8 @@ internal sealed class SshKeySetupWindow : UserControl
         OnTabChanged();
         if (_existingKey.Text.Length == 0) _tabs.Open("SshSetup_GenerationTab");
         var footer = new FormFooter(_status, FormWidth, close, _generate);
-        DockPanel.SetDock(footer, Dock.Bottom);
-        Content = new DockPanel { Children = { footer, _tabs } };
+        Grid.SetRow(footer, 1);
+        Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { _tabs, footer } }; // 놓은 순서 = Tab 순서
 
         Navigator.OnClosed(this, () =>
         {
@@ -226,14 +226,11 @@ internal sealed class SshKeySetupWindow : UserControl
         Text = text, TextWrapping = TextWrapping.Wrap, Classes = { "subtle" }, Margin = new Thickness(left, top, 0, bottom)
     };
 
-    private static DockPanel Row(Button button, Control input)
+    private static Grid Row(Button button, Control input)
     {
         button.Margin = new Thickness(8, 0, 0, 0);
-        DockPanel.SetDock(button, Dock.Right);
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        row.Children.Add(button);
-        row.Children.Add(input);
-        return row;
+        Grid.SetColumn(button, 1);
+        return new Grid { Margin = new Thickness(0, 0, 0, 6), ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { input, button } };
     }
 
     private void OnKeyTypeChanged()

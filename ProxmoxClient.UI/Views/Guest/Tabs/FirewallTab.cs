@@ -25,7 +25,7 @@ public sealed class FirewallTab : UserControl
     private readonly CheckBox _toggle = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _apply;
     private readonly TextBlock _status = new() { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap };
-    private readonly DockPanel _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10) };
+    private readonly Grid _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10), ColumnDefinitions = new ColumnDefinitions("*,Auto") };
     private IReadOnlyDictionary<string, string>? _options; // 서버의 지금 값 — 읽지 못했으면 null
     private bool _busy;
 
@@ -43,9 +43,9 @@ public sealed class FirewallTab : UserControl
         _apply.Margin = new Thickness(8, 0, 0, 0);
         _apply.Click += async (_, _) => await ApplyAsync();
         _toggle.IsCheckedChanged += (_, _) => UpdateState();
-        DockPanel.SetDock(_apply, Dock.Right);
-        _optionsRow.Children.Add(_apply);
+        Grid.SetColumn(_apply, 1);
         _optionsRow.Children.Add(_toggle);
+        _optionsRow.Children.Add(_apply);
         _optionsRow.IsVisible = scope.HasOptions;
         _toggle.DisableWithout(lacking);
         _apply.DisableWithout(lacking);

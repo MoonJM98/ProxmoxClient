@@ -17,13 +17,13 @@
                     <TextBox Text="{Binding Host}" />
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr FirewallWindow_11}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconCheck}"
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Digits" Width="{DynamicResource Size140}" HorizontalAlignment="Left" />
+                        <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconCheck}"
                                 Content="{l:Tr ProfileRegisterWindow_04}" Classes="AccentButton" MinWidth="104"
                                 Margin="6,0,0,0" Command="{Binding VerifyCommand}" IsEnabled="{Binding !IsVerifying}"
                                 IsDefault="{Binding !CanRegister}" />
-                        <TextBox Text="{Binding Port}" TextInputOptions.ContentType="Digits" Width="{DynamicResource Size140}" HorizontalAlignment="Left" />
-                    </DockPanel>
+                    </Grid>
                 </c:FormRow>
                 <c:FormRow Label="{l:Tr ProfileDialog_05}">
                     <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding SelfSigned}" />

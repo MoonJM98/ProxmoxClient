@@ -54,7 +54,8 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         }
 
         list.Pressed += tab => _ = RunAsync(tab);
-        DockPanel.SetDock(_footer, Dock.Bottom);
+        Grid.SetRow(_footer, 1);
+        var menu = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = list }, _footer } }; // 놓은 순서 = Tab 순서
         if (PlatformInfo.IsDesktop)
         {
             list.SelectionChanged += (_, _) =>
@@ -72,8 +73,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                     {
                         Docked(_targets),
                         Docked(_headerContent),
-                        _footer,
-                        new ScrollViewer { Content = list }
+                        menu
                     }
                 }
             };
@@ -93,7 +93,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 var name = L.T(tab.LabelKey);
                 await AppServices.Navigator.PushViewAsync(Target is null ? name : $"{name} · {Target}", Get(tab));
             };
-            Content = new DockPanel { Children = { Docked(_headerContent), _footer, new ScrollViewer { Content = list } } };
+            Content = new DockPanel { Children = { Docked(_headerContent), menu } };
         }
     }
 

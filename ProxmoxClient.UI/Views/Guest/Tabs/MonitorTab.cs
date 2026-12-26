@@ -54,15 +54,8 @@ public sealed class MonitorTab : UserControl
         _run.VerticalAlignment = VerticalAlignment.Stretch;
         _run.Click += async (_, _) => await RunAsync();
 
-        var input = new DockPanel
-        {
-            Margin = new Thickness(0, 10, 0, 0),
-            Children =
-            {
-                Docked(_run, Dock.Right),
-                _command
-            }
-        };
+        var input = new Grid { Margin = new Thickness(0, 10, 0, 0), ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _command, _run } };
+        Grid.SetColumn(_run, 1);
         var grid = new Grid
         {
             Margin = PageMargin.All,
@@ -83,12 +76,6 @@ public sealed class MonitorTab : UserControl
         Content = grid;
 
         AttachedToVisualTree += (_, _) => _command.Focus();
-    }
-
-    private static T Docked<T>(T control, Dock dock) where T : Control
-    {
-        DockPanel.SetDock(control, dock);
-        return control;
     }
 
     private void OnCommandKeyDown(KeyEventArgs e)

@@ -212,6 +212,8 @@ public sealed class LogView : UserControl
         _next.Margin = new Thickness(0, 0, 0, 4);
         hint.Margin = new Thickness(4, 0, 12, 4);
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { right, new HintBar(left, hint) } };
+        KeyboardNavigation.SetTabNavigation(bar, KeyboardNavigationMode.Local); // 찾기 칸을 먼저 놓지만 Tab 은 왼쪽 단추부터
+        foreach (var button in buttons) button.TabIndex = 0;
         // 좁으면 찾기 칸을 단추 아래로 내린다
         bar.SizeChanged += (_, _) => DockPanel.SetDock(right, bar.Bounds.Width >= TextScale.Of(480) ? Dock.Right : Dock.Bottom);
         return bar;

@@ -170,17 +170,18 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         });
 
         var footer = new DialogFooter { Primary = _save, Status = _status };
-        DockPanel.SetDock(footer, Dock.Bottom);
-        return new DockPanel
+        Grid.SetRow(footer, 1);
+        return new Grid
         {
+            RowDefinitions = new RowDefinitions("*,Auto"), // 놓은 순서 = Tab 순서
             Children =
             {
-                footer,
                 new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                     Content = new LeftColumn(body)
-                }
+                },
+                footer
             }
         };
     }

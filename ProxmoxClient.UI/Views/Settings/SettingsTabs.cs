@@ -41,9 +41,8 @@ internal sealed class SettingsTabs : DockPanel
             _body.Children.Add(panel);
         }
 
-        DockPanel.SetDock(footer, Dock.Bottom);
-        Children.Add(footer);
-        Children.Add(_body);
+        Grid.SetRow(footer, 1);
+        Children.Add(new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { _body, footer } }); // 놓은 순서 = Tab 순서
 
         _bar.SelectionChanged += (_, _) => Show(Math.Max(0, _bar.SelectedIndex));
         _bar.SelectedIndex = 0;

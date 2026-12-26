@@ -405,8 +405,8 @@ internal sealed class FormInput : StackPanel
             OnChanged();
         };
         _write = value => box.Text = value;
-        DockPanel.SetDock(ask, Dock.Right);
-        AddLabeled(new DockPanel { Children = { ask, box } });
+        Grid.SetColumn(ask, 1);
+        AddLabeled(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { box, ask } });
         _editor = box;
         return () => box.Text ?? string.Empty;
     }

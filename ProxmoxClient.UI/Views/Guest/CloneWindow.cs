@@ -97,9 +97,9 @@ public sealed class CloneWindow : UserControl
         };
 
         var footer = new DialogFooter { Primary = _clone, Cancel = _cancel, Status = _status };
-        DockPanel.SetDock(footer, Dock.Bottom);
+        Grid.SetRow(footer, 1);
         var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = 16, Children = { _form, _task } };
-        Content = new DockPanel { Children = { footer, new ScrollViewer { Content = new LeftColumn(body) } } };
+        Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = new LeftColumn(body) }, footer } }; // 놓은 순서 = Tab 순서
 
         _full.IsCheckedChanged += (_, _) =>
         {

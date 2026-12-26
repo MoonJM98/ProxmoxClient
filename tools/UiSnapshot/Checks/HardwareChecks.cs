@@ -771,7 +771,7 @@ public static class HardwareChecks
     /// <summary>적거나 고르는 칸의 목록을 펼친다 — 돌려주는 것은 보이는 글들.</summary>
     private static List<string> Unfold(CheckContext c, string labelKey)
     {
-        ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        ClickAt(c, ListButton(c, labelKey));
         c.WaitFor(() => Offered(c).Count > 0);
         return [.. Offered(c).Select(item => item.GetVisualDescendants().OfType<TextBlock>().First().Inlines!.Text!)];
     }

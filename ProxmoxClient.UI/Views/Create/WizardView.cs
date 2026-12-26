@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -167,8 +168,16 @@ internal sealed class WizardView : UserControl
         }
 
         SetBusy(false);
-        if (_current < 0) ShowStep(0);
-        else Rebuild();
+        if (_current < 0)
+        {
+            ShowStep(0);
+            if (!PlatformInfo.IsTouch) Dispatcher.UIThread.Post(() => FocusManager.FindFirstFocusableElement(_page)?.Focus()); // 바로 칠 수 있게
+        }
+        else
+        {
+            Rebuild();
+        }
+
         SetStatus(problem ?? string.Empty, isProblem: problem is not null);
     }
 

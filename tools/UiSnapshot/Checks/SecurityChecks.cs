@@ -433,7 +433,7 @@ public static class SecurityChecks
         var slash = SheetErrors(c).Contains(L.T("Sec_AclPathSlash"));
         var kept = Dialogs.Sheet is not null && Dialogs.Current is null && Requests(c).Count == 0;
         Field(c, "Table_Path").Clear();
-        ClickAt(c, Field(c, "Table_Path").FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        ClickAt(c, ListButton(c, "Table_Path"));
         c.WaitFor(() => Offered(c).Count > 0);
         c.Shot("acl-paths");
         var paths = AllOf(c, "Table_Path");

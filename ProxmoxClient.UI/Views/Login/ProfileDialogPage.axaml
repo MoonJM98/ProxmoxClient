@@ -77,20 +77,20 @@
 
                 <StackPanel IsVisible="{Binding UseVpn}" IsEnabled="{Binding VpnSupported}">
                     <c:FormRow Label="{l:Tr ProfileDialog_20}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconFolder}"
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding VpnConfigPath}" />
+                            <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconFolder}"
                                     Content="{l:Tr ProfileDialog_21}" Margin="6,0,0,0"
                                     Command="{Binding BrowseVpnConfigCommand}" />
-                            <TextBox Text="{Binding VpnConfigPath}" />
-                        </DockPanel>
+                        </Grid>
                     </c:FormRow>
                     <c:FormRow Label="{Binding VpnExeLabel}" Hint="{Binding DetectedVpnExe}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconFolder}"
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding VpnExePath}" />
+                            <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconFolder}"
                                     Content="{l:Tr ProfileDialog_21}" Margin="6,0,0,0"
                                     Command="{Binding BrowseVpnExeCommand}" />
-                            <TextBox Text="{Binding VpnExePath}" />
-                        </DockPanel>
+                        </Grid>
                     </c:FormRow>
                 </StackPanel>
             </StackPanel>

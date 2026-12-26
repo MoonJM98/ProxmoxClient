@@ -11,7 +11,7 @@ using ProxmoxClient.UI.Services;
 namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>적거나 고르는 칸 — 적는 동안에는 맞는 것만, 단추를 누르면 모두 보인다. 고르면 값만 적힌다.</summary>
-internal sealed class SuggestBox : DockPanel
+internal sealed class SuggestBox : Grid
 {
     private readonly AutoCompleteBox _box = new()
     {
@@ -45,8 +45,9 @@ internal sealed class SuggestBox : DockPanel
             _showAll = true;
             _box.IsDropDownOpen = true;
         };
-        SetDock(open, Dock.Right);
-        Children.AddRange([open, _box]);
+        ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        SetColumn(open, 1);
+        Children.AddRange([_box, open]);
     }
 
     public event Action? TextChanged;

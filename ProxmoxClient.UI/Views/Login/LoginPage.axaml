@@ -144,10 +144,7 @@
 
                         <StackPanel IsVisible="{Binding IsPasswordLogin}">
                             <TextBlock Classes="FieldLabel" Text="{l:Tr LoginWindow_07}" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconRefresh}"
-                                        ToolTip.Tip="{l:Tr LoginWindow_08}" Margin="6,0,0,0" Padding="9,6"
-                                        Command="{Binding ReloadRealmsCommand}" IsEnabled="{Binding !IsFetchingRealms}" />
+                            <Grid ColumnDefinitions="*,Auto">
                                 <ComboBox ItemsSource="{Binding Realms}" SelectedItem="{Binding SelectedRealm}"
                                           PlaceholderText="{l:Tr Realm_Fetching}" HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
@@ -156,7 +153,10 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                            </DockPanel>
+                                <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconRefresh}"
+                                        ToolTip.Tip="{l:Tr LoginWindow_08}" Margin="6,0,0,0" Padding="9,6"
+                                        Command="{Binding ReloadRealmsCommand}" IsEnabled="{Binding !IsFetchingRealms}" />
+                            </Grid>
                         </StackPanel>
                         <TextBlock Text="{Binding OpenIdHint}" IsVisible="{Binding IsOpenIdRealm}" TextWrapping="Wrap"
                                    FontSize="{DynamicResource Font11}" Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
@@ -168,7 +168,12 @@
                 <TextBlock Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" TextWrapping="Wrap"
                            Margin="0,0,0,10" MinHeight="18" Text="{Binding Status}" />
 
-                <DockPanel>
+                <DockPanel LastChildFill="False">
+                    <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"
+                                     FontSize="{DynamicResource Font12}" Command="{Binding OpenServerManagerCommand}"
+                                     IsEnabled="{Binding !IsSigningIn}" ToolTip.Tip="{l:Tr LoginWindow_11}">
+                        <TextBlock Classes="link" Text="{l:Tr Login_ServerManager}" />
+                    </HyperlinkButton>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <!-- 로그인하는 동안은 [종료] 자리에 [취소] — 로그인 단추 자리에 두면 두 번 누를 때 바로 취소된다 -->
                         <Button Content="{l:Tr Common_Cancel}" Classes="DialogButton" IsCancel="True"
@@ -180,11 +185,6 @@
                         <Button x:Name="SignInButton" Content="{l:Tr LoginWindow_10}" Classes="DialogPrimaryButton"
                                 Command="{Binding SignInCommand}" IsEnabled="{Binding CanSignIn}" />
                     </StackPanel>
-                    <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"
-                                     FontSize="{DynamicResource Font12}" Command="{Binding OpenServerManagerCommand}"
-                                     IsEnabled="{Binding !IsSigningIn}" ToolTip.Tip="{l:Tr LoginWindow_11}">
-                        <TextBlock Classes="link" Text="{l:Tr Login_ServerManager}" />
-                    </HyperlinkButton>
                 </DockPanel>
 
                 <!-- 렌더링 방식(Direct3D·Metal·Vulkan·OpenGL·소프트웨어)과 버전 -->

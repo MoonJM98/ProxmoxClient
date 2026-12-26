@@ -138,16 +138,19 @@
                     <Button x:Name="FindButton" Classes="short" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
                             ToolTip.Tip="{Binding FindHint}" Command="{Binding FindCommand}" />
                 </StackPanel>
-                <Button x:Name="SettingsButton" DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconSettings}"
-                        Content="{l:Tr MainWindow_04}" Margin="12,0,0,0" ToolTip.Tip="{l:Tr MainWindow_05}"
-                        Command="{Binding OpenAppSettingsCommand}" />
-                <vm:AccountButton x:Name="Account" DockPanel.Dock="Right" Margin="12,0,0,0" />
-                <CheckBox DockPanel.Dock="Right" Content="{l:Tr MainWindow_06}" IsChecked="{Binding AutoRefresh}"
-                          VerticalAlignment="Center" />
-                <DockPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,16,0">
-                    <Ellipse Classes="dot" Fill="{StaticResource BrushOk}" IsVisible="{Binding !IsConnectionLost}" />
-                    <Ellipse Classes="dot" Fill="{StaticResource BrushErr}" IsVisible="{Binding IsConnectionLost}" />
-                    <TextBlock x:Name="ConnectionText" Text="{Binding ConnectionStatus}" TextTrimming="CharacterEllipsis" />
+                <!-- 오른쪽 끝부터 놓으므로 Tab 차례는 따로 정한다 -->
+                <DockPanel DockPanel.Dock="Right" LastChildFill="False" KeyboardNavigation.TabNavigation="Local">
+                    <Button x:Name="SettingsButton" DockPanel.Dock="Right" TabIndex="3" c:IconAssist.Icon="{StaticResource IconSettings}"
+                            Content="{l:Tr MainWindow_04}" Margin="12,0,0,0" ToolTip.Tip="{l:Tr MainWindow_05}"
+                            Command="{Binding OpenAppSettingsCommand}" />
+                    <vm:AccountButton x:Name="Account" DockPanel.Dock="Right" TabIndex="2" Margin="12,0,0,0" />
+                    <CheckBox DockPanel.Dock="Right" TabIndex="1" Content="{l:Tr MainWindow_06}" IsChecked="{Binding AutoRefresh}"
+                              VerticalAlignment="Center" />
+                    <DockPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,16,0">
+                        <Ellipse Classes="dot" Fill="{StaticResource BrushOk}" IsVisible="{Binding !IsConnectionLost}" />
+                        <Ellipse Classes="dot" Fill="{StaticResource BrushErr}" IsVisible="{Binding IsConnectionLost}" />
+                        <TextBlock x:Name="ConnectionText" Text="{Binding ConnectionStatus}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                 </DockPanel>
                 <TextBlock Classes="dim" Text="{Binding ServerInfo}" VerticalAlignment="Center" Margin="14,0,0,0"
                            TextTrimming="CharacterEllipsis" />
