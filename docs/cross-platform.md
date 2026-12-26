@@ -102,7 +102,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 출력 | 수신 스레드에서 VT 해석(화면 스레드 막지 않음) → 다시 그리기는 한 프레임에 한 번으로 모은다 | `Views/Terminal/TerminalView.cs` `Write` |
 | 터미널 그리기 | 같은 모양이 이어지는 글자를 GlyphRun 한 번으로, 바탕은 같은 색 구간을 사각형 하나로. 대체 글꼴(한글) 글리프는 캐시. 선·블록 문자는 도형 | `Views/Terminal/TerminalRenderer.cs`, `BoxDrawing.cs` |
 | 터미널 크기 | 창 크기를 바꾸는 동안 바뀐 크기를 모아 한 번만 PTY 에 보낸다(같은 크기는 세션이 거른다) | `Views/Terminal/TerminalPage.cs` |
-| 터미널 대체 글꼴 | JetBrains Mono → Pretendard(한글) → 이모지는 기기 컬러 이모지 먼저 → DejaVu Sans Mono·Noto Sans Math·Symbols 1/2·Symbols Nerd Font Mono → Noto Sans Mono CJK KR(한자·가나·중국어, 16MB — 그런 글자가 처음 나올 때 읽음) → 기기 글꼴 → Noto Emoji(흑백) → 네모 | `Views/Terminal/TerminalFonts.cs`, `Assets/TerminalFonts`, `Assets/CjkFonts` |
+| 터미널 대체 글꼴 | JetBrains Mono → Pretendard(한글) → 이모지는 기기 컬러 이모지 먼저 → DejaVu Sans Mono·Noto Sans Math·Symbols 1/2·Symbols Nerd Font Mono → Noto Sans Mono CJK KR(한자·가나·중국어, 8MB — 쓰는 글자만 남긴 것. 그런 글자가 처음 나올 때 읽음) → 기기 글꼴 → Noto Emoji(흑백) → 네모 | `Views/Terminal/TerminalFonts.cs`, `Assets/TerminalFonts`, `Assets/CjkFonts` |
 | 터미널 다시 감기 | 폭이 바뀌면 이어진 줄(자동 줄바꿈)을 다시 감는다 — 좁혔다 넓히면 원래대로. 커서·저장 커서·보던 위치 유지. PTY 크기는 120ms 모아 보냄 | `Views/Terminal/TerminalBuffer.Reflow.cs`, `TerminalPage.cs` |
 | 터미널 글자 | 유니코드 16 폭 표(생성: `tools/TerminalTests/gen_width.py`), 결합 문자·NFD 한글·ZWJ 이모지·국기 묶음, 기울임·밑줄 모양(4:n)·밑줄 색(58)·윗줄, 색 OSC 4/10/11/12/104/110~112, 화면 반전 ?5, 깜박임 | `TerminalCell.cs`, `TerminalRenderer.cs`, `BoxDrawing.cs` |
 | 터미널 입력 | 키보드 앱 붙여넣기도 괄호 붙여넣기, 고정 Shift(⇧Tab), AltGr, 휠 한 칸=보고 한 번, 마우스 수식키·?1003 움직임·좌표 95 제한, 포커스 보고 ?1004, ?1007, 숫자 키패드는 늘 숫자로, 4KB 씩 나눠 보내기 | `TerminalKeys.cs`, `TerminalView.cs`, `ProxmoxTerminalSession.cs` |
