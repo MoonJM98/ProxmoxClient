@@ -24,7 +24,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     private readonly ContentControl _body = new();
     private readonly ContentControl _targets = new();
     private readonly ContentControl _headerContent = new() { Classes = { "body" }, IsVisible = false };
-    private readonly ContentControl _footer = new();
+    private readonly StackPanel _footer = new();
     private readonly MenuList _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
     private readonly string? _kind;
     private readonly ServerSession? _session;
@@ -54,6 +54,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         }
 
         list.Pressed += tab => _ = RunAsync(tab);
+        DockPanel.SetDock(_footer, Dock.Bottom);
         if (PlatformInfo.IsDesktop)
         {
             list.SelectionChanged += (_, _) =>
@@ -62,7 +63,6 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 if (_opened) RememberTab();
             };
             list.SelectedItem = Item(initialTabId);
-            DockPanel.SetDock(_footer, Dock.Bottom);
             var side = new Border
             {
                 MinWidth = 230, [!WidthProperty] = TextScale.Size(190), BorderThickness = new Thickness(0, 0, 1, 0),
@@ -93,7 +93,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 var name = L.T(tab.LabelKey);
                 await AppServices.Navigator.PushViewAsync(Target is null ? name : $"{name} · {Target}", Get(tab));
             };
-            Content = new DockPanel { Children = { Docked(_headerContent), new ScrollViewer { Content = list } } };
+            Content = new DockPanel { Children = { Docked(_headerContent), _footer, new ScrollViewer { Content = list } } };
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 
             var chip = TaskChip.ForWindow(value);
             chip.Margin = new Thickness(12, 6);
-            _footer.Content = chip;
+            _footer.Children.Add(chip);
         }
     }
 
@@ -128,6 +128,12 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
             _headerContent.Content = value;
             _headerContent.IsVisible = value is not null;
         }
+    }
+
+    /// <summary>메뉴 아래에 둘 것 — 예: 걸린 작업. 여기서는 나타나도 메뉴가 밀리지 않는다.</summary>
+    public Control FooterContent
+    {
+        init => _footer.Children.Insert(0, value);
     }
 
     /// <summary>탭을 연다 — 목록에서 고른 것과 같다. 그 내용을 돌려준다(없는 탭이면 null).</summary>

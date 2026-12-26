@@ -306,6 +306,8 @@ public static class GuestChecks
         c.Check("켜진 게스트", "종료·재부팅·콘솔·전원", string.Join(" · ", HeaderButtons(c)),
             HeaderButtons(c).SequenceEqual([L.T("GuestPower_Shutdown"), L.T("GuestPower_Reboot"), L.T("GuestTab_Console"), L.T("Guest_Power")]));
 
+        var menu = Visible<ListBox>(c).First(list => list.Classes.Contains("nav")).FindAncestorOfType<ScrollViewer>()!;
+        var top = menu.TranslatePoint(default, c.Window)!.Value.Y;
         ClearRequests(c);
         Click(c, "GuestPower_Shutdown");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
@@ -315,6 +317,9 @@ public static class GuestChecks
         c.Shot("header-stopped");
         c.Check("종료", "상태와 단추가 바뀜", string.Join(" · ", HeaderButtons(c)) + " / " + Text(Requests(c).Single()),
             HasText(c, "Status_Stopped") && HeaderButtons(c)[0] == L.T("GuestPower_Start") && Requests(c).Single()["path"].EndsWith("/100/status/shutdown"));
+        var (moved, task) = (menu.TranslatePoint(default, c.Window)!.Value.Y, CenterOf(c, Tip(c, "Guest2_TaskLog")).Y);
+        c.Check("작업을 걸면", "메뉴는 제자리, 작업은 메뉴 아래에", $"메뉴 {top:0} → {moved:0} · 작업 {task:0}",
+            Math.Abs(moved - top) < 3 && task > moved + menu.Bounds.Height);
 
         Click(c, "GuestPower_Start");
         Confirm(c);
