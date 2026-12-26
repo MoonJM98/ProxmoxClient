@@ -340,6 +340,10 @@ public sealed partial class TableTab
         if (room < SqueezedColumnWidth) room = Room(shown.FindLastIndex(c => c.Width.IsStar));
         foreach (var column in fills)
             column.MinWidth = room < SqueezedColumnWidth ? MinFillColumnWidth : Math.Min(room, MinFillColumnWidth);
+
+        // 옆으로 밀어도 누구의 값인지 보이게 이름까지는 붙들어 둔다 — 좁은 표에서는 다른 열을 볼 자리가 없어진다
+        var named = _grid.Columns.Take(_titleColumn + 1).Where(shown.Contains).Sum(c => c.Width.IsStar ? c.MinWidth : c.Width.Value);
+        _grid.FrozenColumnCount = named * 2 < _grid.Bounds.Width ? _titleColumn + 1 : 0;
     }
 
     private static double TextWidth(string text, Typeface face)

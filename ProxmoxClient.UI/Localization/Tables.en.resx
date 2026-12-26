@@ -199,6 +199,9 @@
   <data name="Tables_State_deleted" xml:space="preserve">
     <value>Deleted, pending</value>
   </data>
+  <data name="Tables_State_template" xml:space="preserve">
+    <value>Template</value>
+  </data>
   <data name="Tables_State_established" xml:space="preserve">
     <value>Established</value>
   </data>

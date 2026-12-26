@@ -101,7 +101,6 @@ public static class MainChecks
         Press(Key.Escape);
     }
 
-    /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
     /// <summary>이름의 풍선은 잘렸을 때만 — 다 보이는 이름에 띄우면 아랫줄을 가린다.</summary>
     private static void NameTip()
     {
@@ -130,6 +129,7 @@ public static class MainChecks
         }
     }
 
+    /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
     private static void RefreshAgain()
     {
         var auto = _main.AutoRefresh;

@@ -199,6 +199,9 @@
   <data name="Tables_State_deleted" xml:space="preserve">
     <value>삭제됨(적용 전)</value>
   </data>
+  <data name="Tables_State_template" xml:space="preserve">
+    <value>템플릿</value>
+  </data>
   <data name="Tables_State_established" xml:space="preserve">
     <value>연결됨</value>
   </data>

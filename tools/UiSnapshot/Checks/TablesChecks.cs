@@ -761,6 +761,20 @@ public static class TablesChecks
         c.WaitFor(() => Find<TextBlock>(c, t => t.Text == "web-01") is not null);
         c.Pump(300);
         c.Shot("dc-search");
+        var template = RowOf(c, r => r["description"] == "debian-12-template")!.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0).Select(t => t.Text).ToList();
+        c.Check("검색의 템플릿", "꺼진 게스트가 아니라 템플릿", string.Join(" · ", template), template.Contains(L.T("MainWindow_43")));
+        if (Find<DataGrid>(c) is { } grid)
+        {
+            grid.ScrollIntoView(Rows(c)[0], grid.Columns[^1]);
+            c.Pump(300);
+            c.Shot("dc-search-scrolled");
+            double At(string text) => Find<TextBlock>(c, t => t.Text == text)!.TranslatePoint(default, grid)!.Value.X;
+            var pool = grid.Columns.Any(column => column.IsVisible && column.Header as string == L.T("Table_Pool"));
+            c.Check("옆으로 민 검색 표", "이름은 그대로 보이고, 모두 빈 풀 열은 없음", $"이름 {At("web-01"):0} · 업타임 {At(L.T("Table_Uptime")):0} · 풀 열 {pool}",
+                At("web-01") > 0 && At(L.T("Table_Uptime")) < grid.Bounds.Width && !pool);
+        }
+
         foreach (var (id, title) in new[] { ("qemu/100", "web-01"), ("node/pve2", "pve2"), ("storage/pve2/nas", "nas") })
         {
             Type(c, Find<TableTab>(c)!, title);

@@ -19,8 +19,8 @@ internal static class SearchTab
         new() { Key = "vmid", HeaderKey = "Table_Id", Width = 60, Mobile = MobileColumn.Summary },
         new() { Key = "node", HeaderKey = "Table_Node", Width = 90, Mobile = MobileColumn.Summary },
         new() { Key = "status", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
-        new() { Key = "tags", HeaderKey = "MainWindow_23", Width = 90, Format = GuestTags.Text, Mobile = MobileColumn.Summary },
-        new() { Key = "pool", HeaderKey = "Table_Pool", Width = 90, Mobile = MobileColumn.Summary },
+        new() { Key = "tags", HeaderKey = "MainWindow_23", Width = 90, Format = GuestTags.Text, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
+        new() { Key = "pool", HeaderKey = "Table_Pool", Width = 90, HideWhenEmpty = true, Mobile = MobileColumn.Summary },
         new() { Key = "cpu", HeaderKey = "Table_Cpu", Width = 70, Format = TableFormats.Percent },
         new() { Key = "memusage", HeaderKey = "Table_MemoryUsage", Width = 100, Format = TableFormats.Percent },
         new() { Key = "diskusage", HeaderKey = "Table_DiskUsage", Width = 100, Format = TableFormats.Percent },
@@ -66,8 +66,7 @@ internal static class SearchTab
         return new TableSpec(
             async () => ToSearchRows(await api.Cluster.ResourcesAsync())
                 .Where(row => row["type"] is "qemu" or "lxc" && row["node"] == node).ToList(),
-            Columns.Where(column => column.Key != "node")
-                .Select(column => column with { HideWhenEmpty = column.Key is "tags" or "pool" }).ToList(),
+            Columns.Where(column => column.Key != "node").ToList(),
             "Nh_GuestsHint", filterable: true, open: open)
         {
             IsLive = true
@@ -86,6 +85,8 @@ internal static class SearchTab
             return new Dictionary<string, string>(row)
             {
                 ["description"] = Describe(row),
+                // 서버는 템플릿도 stopped 라고 한다 — 켤 수 있는 게스트로 보이지 않게
+                ["status"] = row.GetValueOrDefault("template") == "1" ? "template" : row.GetValueOrDefault("status", ""),
                 ["cpu"] = isOff ? string.Empty : row.GetValueOrDefault("cpu", ""),
                 ["memusage"] = isOff ? string.Empty : Ratio(Number(row, "mem"), Number(row, "maxmem")),
                 // VM 의 디스크 사용량은 서버가 모른다(늘 0)
