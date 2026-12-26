@@ -288,8 +288,15 @@ public static class MainChecks
         _c.Check("다른 게스트로 바꾸면", "읽을 때까지 앞 게스트의 IP·메모·그래프가 남지 않음",
             $"{_main.GuestAddressText} · 메모 '{_main.GuestNoteLine}' · 그래프 {_main.GuestUsage is not null}",
             _main is { HasGuestAddress: false, HasGuestNote: false, GuestUsage: null });
+        ClickRow(102);
+        _c.WaitFor(() => _main.GuestUsage is not null);
+        _c.Pump(300);
+        _c.Shot("main-detail-no-graph");
+        var empty = Visible("NoGraphText");
         ClickRow(101);
-        _c.WaitFor(() => _main is { HasGuestAddress: true, HasGuestNote: true });
+        _c.WaitFor(() => _main is { HasGuestAddress: true, HasGuestNote: true, GuestUsage: not null });
+        _c.Pump(300);
+        _c.Check("꺼진 게스트의 그래프 자리", "빈칸 대신 기록된 값이 없다고 적음(켜진 게스트에는 없음)", $"{empty} → {Visible("NoGraphText")}", empty && !Visible("NoGraphText"));
 
         Click(Find<Button>("CopyAddressButton"));
         var copied = Result(_c.Window.Clipboard!.TryGetTextAsync());

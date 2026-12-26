@@ -242,6 +242,9 @@
                             <c:UsageGraphs History="{Binding GuestUsage}" MinGraphWidth="190"
                                            MinHeight="{Binding #GraphScroll.Viewport.Height}" />
                         </ScrollViewer>
+                        <!-- 꺼져 있던 게스트는 그릴 값이 없다 -->
+                        <TextBlock x:Name="NoGraphText" Grid.Row="1" Classes="subtle" Text="{l:Tr StorageGraph_NoData}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !GuestUsage.Graphs.Count, FallbackValue=False}" />
                     </Grid>
                 </Grid>
             </Border>
