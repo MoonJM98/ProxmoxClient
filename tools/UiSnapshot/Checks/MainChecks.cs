@@ -999,6 +999,7 @@ public static class MainChecks
             var bad = new List<string>();
             _c.Shot($"main-{name}-overview");
             bad.AddRange(Misplaced());
+            bad.AddRange(new[] { "GroupPicker", "TemplateCheck" }.Where(x => !Visible(x)).Select(x => $"{x} 없음"));
             ClickRow(101);
             _c.Pump(600);
             _c.Shot($"main-{name}-detail");
@@ -1018,7 +1019,7 @@ public static class MainChecks
             }
 
             Press(Key.D1, RawInputModifiers.Control);
-            _c.Check($"창 {size.Width:F0}x{size.Height:F0}", "겹치거나 밖으로 나간 단추 · 가로 스크롤 막대 없음",
+            _c.Check($"창 {size.Width:F0}x{size.Height:F0}", "겹치거나 밖으로 나가거나 빠진 단추 · 가로 스크롤 막대 없음",
                 bad.Count == 0 ? "없음" : string.Join(" / ", bad.Distinct()), bad.Count == 0);
         }
     }

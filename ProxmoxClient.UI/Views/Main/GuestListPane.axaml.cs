@@ -153,7 +153,7 @@ public partial class GuestListPane : UserControl
     }
 
     /// <summary>
-    ///     좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀다. 그래도 넘치면(작은 태블릿, 큰 글자)
+    ///     좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 개수를 뺀다. 그래도 넘치면(세운 태블릿, 큰 글자)
     ///     단추를 아랫줄로 내려 다시 다 보이고, 아랫줄에서도 넘치는 단추는 아이콘만 남긴다.
     /// </summary>
     private void FitHeader()
@@ -163,18 +163,13 @@ public partial class GuestListPane : UserControl
         Button[] buttons = [ClearButton, ..BulkPower.Children.OfType<Button>().Reverse()];
         foreach (var button in buttons) Shorten(button, false);
         PlaceBelow(false);
-        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 남기고 템플릿 표시를 뺀다
-        Control[] extras = [CountText, _vm?.GroupingIndex > 0 ? TemplateCheck : GroupPicker];
-        foreach (var extra in extras) extra.IsVisible = true;
+        CountText.IsVisible = true;
         if (Fits()) return;
 
-        foreach (var extra in extras)
-        {
-            extra.IsVisible = false;
-            if (Fits()) return;
-        }
+        CountText.IsVisible = false;
+        if (Fits()) return;
 
-        foreach (var extra in (Control[])[FilterChips, .. extras]) extra.IsVisible = true;
+        FilterChips.IsVisible = CountText.IsVisible = true;
         PlaceBelow(true);
         foreach (var button in buttons.TakeWhile(_ => WidthOf(bar) > Bounds.Width)) Shorten(button, true);
 
