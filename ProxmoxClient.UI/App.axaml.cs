@@ -24,6 +24,7 @@ public partial class App : Application
         L.InitializeCulture(settings.Language);
         AccessibleNames.Install();
         PullSlop.Install();
+        PickerWheel.Install();
         AvaloniaXamlLoader.Load(this);
         TextScale.Install(this, settings.TextPercent);
 
