@@ -4,6 +4,7 @@
              xmlns:n="using:ProxmoxClient.UI.Views.Node"
              xmlns:shared="using:ProxmoxClient.UI.Views.Shared"
              xmlns:l="using:ProxmoxClient.UI.Localization"
+             xmlns:c="using:ProxmoxClient.UI.Views.Controls"
              x:Class="ProxmoxClient.UI.Views.Node.NodeStatusView">
     <shared:TilePanel MinTileWidth="320">
         <Border Classes="card">
@@ -40,9 +41,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="n:NodeInfoLine">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <TextBlock Classes="subtle" Width="{DynamicResource Size96}" Text="{Binding Label}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" TextTrimming="None" />
+                            <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
+                                <TextBlock Classes="subtle" Width="{DynamicResource Size96}" Text="{Binding Label}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
+                                <Button Grid.Column="2" Classes="icon" Margin="{DynamicResource CopyMargin}" Padding="8,6" c:IconAssist.Icon="{StaticResource IconCopy}"
+                                        ToolTip.Tip="{l:Tr Common_Copy}" AutomationProperties.Name="{l:Tr Common_Copy}"
+                                        IsVisible="{Binding CanCopy}" Click="OnCopy" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

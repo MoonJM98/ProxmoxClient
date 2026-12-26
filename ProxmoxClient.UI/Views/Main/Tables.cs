@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -38,6 +39,57 @@ internal static class Tables
             command()?.Execute(item);
             e.Handled = true;
         }
+    }
+
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기)과 Ctrl+C — 관리 창의 표처럼 줄을 열거나 칸의 값과 줄을 복사한다.</summary>
+    /// <param name="more">그 줄에서 더 복사할 것.</param>
+    public static void OfferMenu(DataGrid grid, Func<object, MenuItem> open, Func<object, MenuItem>? more = null)
+    {
+        CopyOnKey(grid, row => RowText(grid, row));
+        grid.ContextRequested += (_, e) =>
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext is not { } row) return;
+
+            e.Handled = true;
+            grid.SelectedItem = row;
+            var column = DataGridColumn.GetColumnContainingElement((Control)e.Source);
+            ShowMenu(grid, open(row), column is null ? string.Empty : TextOf(column, row), RowText(grid, row), more?.Invoke(row));
+        };
+    }
+
+    /// <summary>누른 자리에 줄의 메뉴를 — 여는 것과 [값 복사][줄 복사].</summary>
+    public static void ShowMenu(Control list, MenuItem open, string value, string line, MenuItem? more)
+    {
+        var menu = new MenuFlyout
+        {
+            Items = { open, new Separator(), TableTab.CopyItem("Tables_CopyValue", value), TableTab.CopyItem("Tables_CopyRow", line) }
+        };
+        if (more is not null) menu.Items.Add(more);
+        menu.ShowAt(list, showAtPointer: true);
+    }
+
+    /// <summary>Ctrl+C — 고른 줄을 [줄 복사]와 같은 글로 넣고 알린다. 표에 맡기면 따옴표가 붙고 복사됐는지 알 수 없다.</summary>
+    public static void CopyOnKey(DataGrid grid, Func<object, string> textOf)
+    {
+        grid.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.C || e.KeyModifiers != AppKeys.Command || grid.SelectedItems.Count == 0) return;
+
+            e.Handled = true;
+            _ = ClipboardHelper.SetTextAsync(string.Join('\n', grid.SelectedItems.Cast<object>().Select(textOf)));
+        }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>보이는 칸의 글을 탭으로 이은 것.</summary>
+    public static string RowText(DataGrid grid, object row) =>
+        string.Join('\t', grid.Columns.Where(c => c.IsVisible).Select(c => TextOf(c, row)));
+
+    /// <summary>칸의 글 — 화면 밖의 줄은 그려져 있지 않으므로 열에 정해 둔 값(ClipboardContentBinding)을 읽는다.</summary>
+    private static string TextOf(DataGridColumn column, object row)
+    {
+        var cell = new ContentControl { DataContext = row };
+        using var _ = cell.Bind(ContentControl.ContentProperty, column.ClipboardContentBinding);
+        return cell.Content?.ToString() ?? string.Empty;
     }
 
     /// <summary>뷰모델이 줄을 맞출 때마다 표의 순서도 맞춘다.</summary>

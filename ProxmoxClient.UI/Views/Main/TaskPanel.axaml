@@ -41,7 +41,8 @@
                   SelectedItem="{Binding SelectedTask, Mode=TwoWay}" SelectionMode="Single" AutoGenerateColumns="False"
                   IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="90" MinWidth="60" SortMemberPath="Status">
+                <DataGridTemplateColumn Header="{l:Tr MainWindow_42}" Width="90" MinWidth="60" SortMemberPath="Status"
+                                        ClipboardContentBinding="{Binding Status, Converter={x:Static vm:MainConv.TaskStatusName}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
                             <vm:CellPanel Background="Transparent">
@@ -61,7 +62,8 @@
                                     Binding="{Binding StartTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />
                 <DataGridTextColumn Header="{l:Tr Main2_TaskEnd}" Width="148" SortMemberPath="EndTimeUtc"
                                     Binding="{Binding EndTimeUtc, Converter={x:Static vm:MainConv.LocalTime}}" />
-                <DataGridTemplateColumn Header="{l:Tr Main2_Elapsed}" Width="90" Tag="Elapsed">
+                <DataGridTemplateColumn Header="{l:Tr Main2_Elapsed}" Width="90" Tag="Elapsed"
+                                        ClipboardContentBinding="{Binding Converter={x:Static vm:MainConv.TaskElapsed}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
                             <TextBlock VerticalAlignment="Center">
@@ -76,7 +78,8 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="{l:Tr Main2_Reason}" Width="1.8*" MinWidth="100" Tag="Reason">
+                <DataGridTemplateColumn Header="{l:Tr Main2_Reason}" Width="1.8*" MinWidth="100" Tag="Reason"
+                                        ClipboardContentBinding="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="m:PveTask">
                             <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"

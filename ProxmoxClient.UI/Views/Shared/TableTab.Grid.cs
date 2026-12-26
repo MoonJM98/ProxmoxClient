@@ -94,6 +94,7 @@ public sealed partial class TableTab
         LetColumnsShrink(grid);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;
+        Tables.CopyOnKey(grid, row => RowText((TableRow)row));
         AddDragging(grid);
         return grid;
     }
@@ -376,33 +377,30 @@ public sealed partial class TableTab
         e.Handled = true;
         _grid!.SelectedItem = row;
         var menu = new MenuFlyout();
-        if (CanOpen(row))
-        {
-            var open = new MenuItem { Header = L.T("TableTab_Open"), Icon = MenuIcon("IconExternal") };
-            open.Click += (_, _) => Open(row);
-            menu.Items.Add(open);
-        }
+        if (CanOpen(row)) menu.Items.Add(Item("TableTab_Open", "IconExternal", () => Open(row)));
 
         AddItems(menu, _rowActions.Where(a => Applies(a, row)));
         UpdateItems(menu);
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
-        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)))));
-        if (ColumnAt(e.Source) is { } at && WebLink.Parse(FullText(row, at)) is { } address)
-        {
-            var open = new MenuItem { Header = L.T("Tables_OpenAddress"), Icon = MenuIcon("IconExternal") };
-            open.Click += async (_, _) => await WebLink.OpenAsync(address);
-            menu.Items.Add(open);
-        }
-
+        menu.Items.Add(CopyItem("Tables_CopyRow", RowText(row)));
         menu.ShowAt(_grid, showAtPointer: true);
     }
 
-    private static MenuItem CopyItem(string labelKey, string text)
+    private string RowText(TableRow row) => string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)));
+
+    internal static MenuItem CopyItem(string labelKey, string text)
     {
-        var item = new MenuItem { Header = L.T(labelKey), Icon = MenuIcon("IconCopy"), IsEnabled = text.Length > 0 };
-        item.Click += async (_, _) => await ClipboardHelper.SetTextAsync(text);
+        var item = Item(labelKey, "IconCopy", () => _ = ClipboardHelper.SetTextAsync(text));
+        item.IsEnabled = text.Length > 0;
+        return item;
+    }
+
+    internal static MenuItem Item(string labelKey, string iconKey, Action run)
+    {
+        var item = new MenuItem { Header = L.T(labelKey), Icon = MenuIcon(iconKey) };
+        item.Click += (_, _) => run();
         return item;
     }
 

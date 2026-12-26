@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
@@ -20,6 +21,17 @@ public static partial class NodeChecks
             StatusLines(c).Contains(L.T("Nh_IoWait") + " 3.4%") && StatusLines(c).Contains(L.T("Nh_PveVersion") + " 9.0.10")
             && StatusLines(c).Contains("6.14.8-2-pve") && !StatusLines(c).Contains("PREEMPT") && StatusLines(c).Contains("UEFI · " + L.T("Nh_SecureBoot"))
             && StatusLines(c).Contains("2 GiB") && StatusLines(c).Contains("EPYC"));
+
+        var copied = new List<string?>();
+        foreach (var copy in Visible<Button>(c).Where(b => b.DataContext is NodeInfoLine).ToList())
+        {
+            ClickAt(c, copy);
+            var text = c.Window.Clipboard!.TryGetTextAsync();
+            await c.Wait(text);
+            copied.Add(text.Result);
+        }
+
+        c.Check("노드 정보의 [복사]", "CPU · 커널 · PVE 버전", string.Join(" | ", copied), copied.SequenceEqual(["AMD EPYC 7302P 16-Core Processor", "6.14.8-2-pve", "9.0.10"]));
 
         await LeaveNodeAsync(c);
         c.Fake("old_node_status=1");

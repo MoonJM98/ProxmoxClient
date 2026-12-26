@@ -17,6 +17,7 @@ using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Main;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace UiSnapshot.Checks;
 
@@ -67,6 +68,7 @@ public static class MainChecks
             Sort(store);
             if (PlatformInfo.IsTouch) Touch();
             TaskList();
+            Copying();
             NodesAndStorages();
             DatacenterSearch();
             Sizes();
@@ -371,10 +373,9 @@ public static class MainChecks
         Press(Key.Escape);
         _c.Check("메뉴에서 Esc", "메뉴만 닫히고 상세는 그대로", $"{open} → {MenuTexts().Count} · {_main.SelectedGuest?.VmId}",
             open > 0 && MenuTexts().Count == 0 && _main.SelectedGuest?.VmId == 100);
-        Press(Key.C, RawInputModifiers.Control);
-        copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
-        _c.Check("줄에서 Ctrl+C", "보이는 글자 그대로(종류·이름·상태)", copied?.Trim().Replace('\t', '|') ?? "없음",
-            copied?.StartsWith("\"VM\"\t\"100\"\t\"web-01\"") == true && copied.Contains(L.T("Status_Running")));
+        copied = CopyByKey();
+        _c.Check("줄에서 Ctrl+C", "보이는 글자 그대로(종류·이름·상태) · 복사했다고 알림", $"{copied.Replace('\t', '|')} · {Dialogs.ToastText}",
+            copied.StartsWith("VM\t100\tweb-01\t") && copied.Contains(L.T("Status_Running")) && Dialogs.ToastText == L.T("Common_Copied"));
 
         // 디스플레이가 RDP 인 VM — 기본 콘솔은 RDP 지만 메뉴의 VNC 는 VNC 로 열려야 한다
         Post("rdp", "vmid=102");
@@ -705,16 +706,21 @@ public static class MainChecks
         var items = new List<string>();
         Tap(() => Row(vmid), () =>
         {
-            _c.WaitFor(() =>
-            {
-                Dispatcher.UIThread.Post(() => { }); // 헤드리스는 할 일이 있을 때만 타이머(길게 누르기)를 돌린다
-                return MenuTexts().Count > 0;
-            }, 3000);
+            WaitForMenu();
             items = MenuTexts();
             _c.Shot("main-long-press");
         });
         Tap(() => Find<TextBlock>("StatusText")); // 바깥을 눌러 닫는다
         return items;
+    }
+
+    private static void WaitForMenu()
+    {
+        _c.WaitFor(() =>
+        {
+            Dispatcher.UIThread.Post(() => { }); // 헤드리스는 할 일이 있을 때만 타이머(길게 누르기)를 돌린다
+            return MenuTexts().Count > 0;
+        }, 3000);
     }
 
     // ---- 작업 탭
@@ -783,6 +789,65 @@ public static class MainChecks
             _main.VisibleTasks.Count == 1 && _main.VisibleTasks[0].Type == "qmreboot" && Find<TextBlock>("TaskBadge").Text == "1");
         _c.Fake("running=", "main2");
         Press(Key.Escape);
+    }
+
+    // ---- 복사
+
+    /// <summary>작업·스토리지 표와 최근 작업 — 관리 창의 표처럼 오른쪽 메뉴와 Ctrl+C 로 복사하고, 그려서 보이는 칸도 빠지지 않는다.</summary>
+    private static void Copying()
+    {
+        Press(Key.D4, RawInputModifiers.Control);
+        CheckTask("작업 표", Find<DataGrid>("TaskGrid"), "main-task-menu");
+
+        Press(Key.D3, RawInputModifiers.Control);
+        var meter = Find<DataGrid>("StorageGrid").GetVisualDescendants().OfType<UsageMeter>().First(m => m is { IsEffectivelyVisible: true, Bar.Percent: > 0 });
+        var (value, line, byKey) = Copies(meter, "main-storage-menu");
+        _c.Check("스토리지 표의 복사", "값은 사용량 그대로, 줄은 상태와 사용량까지 · Ctrl+C 도 같음", $"{value} | {line.Replace('\t', '|')} | 같음 {byKey == line}",
+            value == meter.Bar.Text && line.Contains($"\t{L.T("Status_Available")}\t") && line.Contains($"\t{value}\t") && byKey == line);
+
+        Press(Key.D1, RawInputModifiers.Control);
+        Click(Find<TaskChip>("TaskChip"));
+        _c.Pump(400);
+        CheckTask("최근 작업", Find<RecentTaskList>("TaskDock"), "main-recent-menu");
+        Click(Find<TaskChip>("TaskChip"));
+    }
+
+    private static void CheckTask(string name, Control list, string shot)
+    {
+        var reason = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text?.Contains("timeout") == true);
+        var task = (PveTask)reason.DataContext!;
+        var (value, line, byKey) = Copies(reason, shot);
+        _c.Check($"{name}의 복사", "값은 까닭 그대로, 줄은 상태·걸린 시간·까닭까지 · Ctrl+C 도 같고 알림", $"{value} | {line.Replace('\t', '|')} | 같음 {byKey == line} · {Dialogs.ToastText}",
+            value == task.Status && line.StartsWith($"{L.T("TaskStatus_Failed")}\t") && line.Contains($"\t{value}") && line.Split('\t').All(text => text.Length > 0)
+            && byKey == line && Dialogs.ToastText == L.T("Common_Copied"));
+        var number = Copy(reason, "Mb_CopyTaskNumber");
+        _c.Check($"{name}의 작업 번호", "UPID", number, number == task.Upid);
+    }
+
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) 메뉴의 [값 복사][줄 복사]와 Ctrl+C 로 얻은 글.</summary>
+    private static (string Value, string Line, string ByKey) Copies(Control cell, string shot)
+    {
+        var value = Copy(cell, "Tables_CopyValue", shot);
+        var line = Copy(cell, "Tables_CopyRow"); // 이때 그 줄이 골라져 있다
+        ((InputElement?)cell.FindAncestorOfType<ListBoxItem>() ?? cell.FindAncestorOfType<DataGrid>()!).Focus();
+        return (value, line, CopyByKey());
+    }
+
+    private static string Copy(Control cell, string key, string? shot = null)
+    {
+        if (PlatformInfo.IsTouch) Tap(() => cell, WaitForMenu);
+        else Click(Center(cell), button: MouseButton.Right);
+        _c.Pump(300);
+        if (shot is not null) _c.Shot(shot);
+        ClickMenu(L.T(key));
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
+    }
+
+    private static string CopyByKey()
+    {
+        Dialogs.Toast("-");
+        Press(Key.C, RawInputModifiers.Control);
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
     }
 
     // ---- 노드 · 스토리지

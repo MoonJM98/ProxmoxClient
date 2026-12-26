@@ -320,6 +320,12 @@ public static class TablesChecks
         c.Check("오른쪽 클릭 복사", "그 줄이 골라지고 값·줄(탭으로 나눔)이 복사됨", $"{chosen} · '{value}' · {line.Split('\t').Length}칸",
             chosen == note["name"] && value == note["size"] && line.Split('\t').Length == 6 && line.StartsWith(note["name"] + "\t"));
 
+        grid.Focus();
+        AppServices.Dialogs.Toast("-");
+        Key(c, Avalonia.Input.Key.C, RawInputModifiers.Control);
+        var byKey = await ClipboardAsync(c);
+        c.Check("Ctrl+C", "[줄 복사]와 같은 글 · 복사했다고 알림", $"{byKey.Replace('\t', '|')} · {AppServices.Dialogs.ToastText}", byKey == line && AppServices.Dialogs.ToastText == L.T("Common_Copied"));
+
         ClickHeader(c, "Table_Size");
         ClickHeader(c, "Table_Size");
         var before = opened();

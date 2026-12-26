@@ -89,6 +89,10 @@ public static class MainConv
     public static readonly IMultiValueConverter StorageBar = new FuncMultiValueConverter<object?, UsageBar>(values =>
         values is [true, long used, long total] ? UsageBar.Of(used, total) : UsageBar.Empty);
 
+    /// <summary>스토리지 → 막대 옆의 글 — 복사할 때 쓴다.</summary>
+    public static readonly IValueConverter StorageUsage = new FuncValueConverter<PveStorage?, string>(s =>
+        s is { IsActive: true } ? UsageBar.Of(s.DiskBytes, s.MaxDiskBytes).Text : UsageBar.Empty.Text);
+
     /// <summary>스토리지 유형(lvmthin) → 이름.</summary>
     public static readonly IValueConverter StorageTypeName =
         new FuncValueConverter<string?, string>(type => TableFormats.StorageType(type ?? string.Empty));
@@ -157,13 +161,20 @@ public static class MainConv
 
     /// <summary>(시작, 끝, 지금) → 걸린 시간 "2:05" · "1:02:05". 도는 작업은 지금까지.</summary>
     public static readonly IMultiValueConverter Elapsed = new FuncMultiValueConverter<object?, string>(values =>
-    {
-        if (values is not [DateTime start, var end, DateTime now] || start == default) return "-";
+        values is [DateTime start, var end, DateTime now] ? ElapsedText(start, end as DateTime? ?? now) : "-");
 
-        var span = (end as DateTime? ?? now) - start;
+    /// <summary>작업 → 걸린 시간 — 복사할 때 쓴다.</summary>
+    public static readonly IValueConverter TaskElapsed = new FuncValueConverter<PveTask?, string>(task =>
+        task is null ? "-" : ElapsedText(task.StartTimeUtc, task.EndTimeUtc ?? DateTime.UtcNow));
+
+    private static string ElapsedText(DateTime start, DateTime end)
+    {
+        if (start == default) return "-";
+
+        var span = end - start;
         if (span < TimeSpan.Zero) span = TimeSpan.Zero; // 서버 시계가 앞서면 음수가 된다
         return $"{(span.TotalHours >= 1 ? $"{(int)span.TotalHours}:{span:mm}" : $"{span.Minutes}")}:{span:ss}";
-    });
+    }
 
     /// <summary>업타임 → 기간 문구(0 이하는 "-" — WPF UptimeConverter).</summary>
     public static readonly IValueConverter Uptime = new FuncValueConverter<long, string>(seconds =>
