@@ -165,8 +165,8 @@
                     </StackPanel>
                 </Border>
 
-                <TextBlock Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" TextWrapping="Wrap"
-                           Margin="0,0,0,10" MinHeight="18" Text="{Binding Status}" />
+                <SelectableTextBlock Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" TextWrapping="Wrap"
+                                     Margin="0,0,0,10" MinHeight="18" Text="{Binding Status}" KeyboardNavigation.IsTabStop="False" />
 
                 <DockPanel LastChildFill="False">
                     <HyperlinkButton Classes="ServerLink" DockPanel.Dock="Left" VerticalAlignment="Center"

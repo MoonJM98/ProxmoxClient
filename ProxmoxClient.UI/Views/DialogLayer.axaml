@@ -22,8 +22,9 @@
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="4" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Classes="subtle" Text="{Binding Message}" TextWrapping="Wrap" MaxLines="3"
-                                           ToolTip.Tip="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <SelectableTextBlock Classes="subtle" Text="{Binding Message}" TextWrapping="Wrap" MaxLines="3"
+                                                     ToolTip.Tip="{Binding Message}" IsVisible="{Binding HasMessage}"
+                                                     KeyboardNavigation.IsTabStop="False" />
                                 <Button Classes="accent" Content="{Binding ActionText}" Margin="0,4,0,0"
                                         Command="{Binding RunActionCommand}" IsVisible="{Binding HasAction}" />
                             </StackPanel>

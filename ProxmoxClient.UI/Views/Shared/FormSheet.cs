@@ -103,7 +103,10 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     protected Avalonia.Controls.Controls Options => _options.Children;
 
     /// <summary>창 아래의 붉은 글.</summary>
-    protected TextBlock Error { get; } = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
+    protected TextBlock Error { get; } = new SelectableTextBlock
+    {
+        Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap, [KeyboardNavigation.IsTabStopProperty] = false
+    };
 
     /// <summary>기본 단추(처음에는 [확인]).</summary>
     protected Button Submit => (Button)_submits.Children[^1];

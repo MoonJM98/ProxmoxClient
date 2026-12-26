@@ -4,9 +4,14 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
+using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -20,8 +25,11 @@ public static class CopyChecks
     {
         _c = c;
         c.WaitFor(() => c.Cluster.Guests.Any());
+        var home = c.Nav.CurrentPage;
         await SelectableTextAsync();
         InputMenu();
+        await ErrorsAsync(home);
+        if (c.Desktop) await LoginErrorAsync(); // 로그아웃한다 — 마지막에
     }
 
     /// <summary>고를 수 있는 글 — 고른 것이 없으면 전체를, PC 에서 일부를 골랐으면 그것만 복사하고 알린다.</summary>
@@ -68,6 +76,64 @@ public static class CopyChecks
         box.Clear();
         var expected = string.Join(" | ", new[] { "Common_Cut", "Common_Copy", "Common_Paste" }.Select(L.T));
         _c.Check("입력 칸의 메뉴", expected, menu, menu == expected && L.Has("Common_Cut"));
+    }
+
+    /// <summary>실패한 까닭은 찾아보거나 남에게 보내게 된다 — 어디에 보이든 복사할 수 있다.</summary>
+    private static async Task ErrorsAsync(object? home)
+    {
+        const string refused = "create storage failed: mount error: mount.nfs: access denied by server while mounting 192.168.10.5:/volume1/proxmox";
+        var form = FormDialog.SubmitAsync("저장소 추가", [new FormField { Key = "id", LabelKey = "Table_Name", Initial = "nas2" }], _ => throw new ProxmoxApiException(500, null, refused));
+        _c.Pump(500);
+        Submit(_c);
+        CopyWhole("입력 창에서 서버가 거절한 까닭", refused, "error-form");
+        AppServices.Dialogs.CloseSheets();
+        await _c.Wait(form);
+
+        var fails = false;
+        var table = new TableTab(() => fails ? throw new ProxmoxApiException(500, null, "unable to open file - Permission denied") : Task.FromResult<IReadOnlyList<IReadOnlyDictionary<string, string>>>([new Dictionary<string, string> { ["a"] = "nas2" }]),
+            [new TableColumn { Key = "a", HeaderKey = "Table_Name", Width = 0 }], string.Empty, []);
+        await _c.Wait(AppServices.Navigator.PushViewAsync("표", table));
+        _c.WaitFor(() => Shows(_c, "nas2"));
+        fails = true;
+        await _c.Wait(table.ReloadAsync());
+        var unread = L.T("MainViewModel_M07", "unable to open file - Permission denied");
+        CopyWhole("표를 다시 읽지 못한 까닭", unread, "error-table");
+        await BackAsync(_c);
+        await _c.Wait(AppServices.Navigator.PushViewAsync("표", new TableTab(() => throw new ProxmoxApiException(500, null, "unable to open file - Permission denied"), [], string.Empty, [])));
+        _c.Pump(500);
+        CopyWhole("표를 처음부터 읽지 못한 까닭", unread, "error-table-empty");
+        await HomeAsync(_c, home);
+
+        _c.Fake("power_fail=100&power_ms=300");
+        using (WriteConfirmation.Begin("test", confirmed: true)) await _c.Wait(_c.Session.Api.RebootGuestAsync("pve1", ResourceKind.Qemu, 100));
+        _c.WaitFor(() => AppServices.Dialogs.Notices.Count > 0);
+        var notice = AppServices.Dialogs.Notices[0];
+        CopyWhole("작업 실패 알림", notice.Message, "error-notice");
+        await _c.Wait(notice.RunActionCommand.ExecuteAsync(null));
+        _c.WaitFor(() => _c.Nav.CurrentPage?.DataContext is TaskLogViewModel { IsLoaded: true });
+        CopyWhole("작업 로그의 실패한 까닭", ((TaskLogViewModel)_c.Nav.CurrentPage!.DataContext!).TaskItem.Status!, "error-tasklog");
+        _c.Fake("power_fail=&power_ms=1500");
+        await HomeAsync(_c, home);
+    }
+
+    /// <summary>PC·태블릿 로그인 화면 — 휴대폰은 창으로 알린다(고를 수 있는 글).</summary>
+    private static async Task LoginErrorAsync()
+    {
+        await LoginChecks.LogoutAsync(_c);
+        Type(_c, Visible<TextBox>(_c).First(b => b.PasswordChar != default), "wrong");
+        Click(_c, "LoginWindow_10");
+        var login = (ProfilesViewModel)_c.Nav.CurrentPage!.DataContext!;
+        _c.WaitFor(() => login.StatusLevel == StatusLevel.Error);
+        CopyWhole("로그인 실패", login.Status!, "error-login");
+    }
+
+    private static void CopyWhole(string name, string error, string shot)
+    {
+        var text = _c.Window.GetVisualDescendants().OfType<TextBlock>().First(t => t is { IsEffectivelyVisible: true, Name: not "Announcer" } && t.Text == error);
+        var menu = Press(text, 3);
+        _c.Shot(shot);
+        var copied = Choose("Common_Copy");
+        _c.Check(name, "[복사] → 글 전체", $"[{menu}] → {copied}", menu.Length > 0 && copied == error + Told);
     }
 
     private const string Untouched = "(그대로)";

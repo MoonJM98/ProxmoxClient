@@ -47,16 +47,17 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly FitWrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
-    private readonly TextBlock _empty = new()
+    private readonly SelectableTextBlock _empty = new()
     {
-        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
     };
     private readonly Button _retryEmpty = new()
         { Content = L.T("Tables_Retry"), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _notice;
     private readonly NoticeBar _banner = new() { Margin = new Thickness(0, 2, 0, 10) };
     private readonly WrapPanel _rowFilters = new() { IsVisible = false, Margin = new Thickness(0, 2, 0, 8) };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly SelectableTextBlock _status = new() { Classes = { "DialogStatus" }, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new() { Margin = new Thickness(12, 0, 0, 0) };

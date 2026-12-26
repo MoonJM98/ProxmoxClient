@@ -17,8 +17,9 @@
                         <TextBlock Classes="subtle" VerticalAlignment="Center" Text="{Binding Elapsed}" />
                     </StackPanel>
                     <!-- 실패 까닭 — 서버 문구 그대로 -->
-                    <TextBlock TextWrapping="Wrap" Text="{Binding TaskItem.Status}" IsVisible="{Binding TaskItem.IsFailed}"
-                               Foreground="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskBrush}}" />
+                    <SelectableTextBlock TextWrapping="Wrap" Text="{Binding TaskItem.Status}" IsVisible="{Binding TaskItem.IsFailed}"
+                                         Foreground="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskBrush}}"
+                                         KeyboardNavigation.IsTabStop="False" />
                     <TextBlock Classes="subtle" TextWrapping="Wrap" Text="{Binding Summary}" />
                     <TextBlock Classes="subtle" TextWrapping="Wrap" Text="{Binding Times}" />
                     <ToggleButton x:Name="DetailsButton" Classes="link" AutomationProperties.Name="{l:Tr Dialog_Details}">

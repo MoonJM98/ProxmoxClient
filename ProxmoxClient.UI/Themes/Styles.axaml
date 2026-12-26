@@ -37,7 +37,7 @@
         <Setter Property="FontSize" Value="{DynamicResource Font20}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="TextBlock.subtle">
+    <Style Selector=":is(TextBlock).subtle">
         <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
