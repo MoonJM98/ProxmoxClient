@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
@@ -26,10 +27,21 @@ public static partial class DatacenterChecks
         await UseVersionAsync(c, "9.0.10");
     }
 
+    /// <summary>백업 작업의 일정 — 휴대폰 카드에는 말로 풀려 있다.</summary>
+    private static string Weekly(CheckContext c) => c.Desktop ? "sat 02:00"
+        : L.T("Dc2_ScheduleAt", CultureInfo.CurrentUICulture.DateTimeFormat.GetDayName(DayOfWeek.Saturday), "02:00");
+
+    internal static string Weekdays(CheckContext c)
+    {
+        var days = CultureInfo.CurrentUICulture.DateTimeFormat;
+        return c.Desktop ? "mon..fri 23:30" : L.T("Dc2_ScheduleAt",
+            L.T("Dc2_DayRange", days.GetAbbreviatedDayName(DayOfWeek.Monday), days.GetAbbreviatedDayName(DayOfWeek.Friday)), "23:30");
+    }
+
     private static async Task OpenBackupAsync(CheckContext c)
     {
         await OpenDatacenterAsync(c, "GuestTab_Backup");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("sat 02:00") == true));
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains(Weekly(c)) == true));
         c.Pump(300);
     }
 
@@ -39,7 +51,7 @@ public static partial class DatacenterChecks
         await OpenBackupAsync(c);
         string Keep(string kind, string number) => L.T("Dc2_keep_" + kind, number);
         var retention = $"{Keep("last", "3")} · {Keep("weekly", "4")}";
-        SelectRow(c, "sat 02:00"); // 휴대폰은 카드의 상세 시트가 열린다
+        SelectRow(c, Weekly(c)); // 휴대폰은 카드의 상세 시트가 열린다
         c.Shot("backup-row");
         c.Check("보존 규칙", "JSON 이 아니라 말로", "", TextBlocks(c).Any(t => t.Text == retention) && !Texts(c).Contains("keep-last"));
 
@@ -86,7 +98,7 @@ public static partial class DatacenterChecks
     private static async Task EditJobAsync(CheckContext c)
     {
         await OpenBackupAsync(c);
-        OpenEditor(c, "sat 02:00");
+        OpenEditor(c, Weekly(c));
         c.Shot("backup-edit-exclude");
         c.Check("백업 작업 — 일부만 빼고 모두", "빼는 게스트가 체크된 채 보이고 풀·대상 칸은 없음", Guests(c).Picked,
             Guests(c).Picked == "9000" && HasText(c, "DcBackup_Exclude") && !HasText(c, "DcBackup_Guests") && !HasText(c, "Table_Pool"));
@@ -138,7 +150,7 @@ public static partial class DatacenterChecks
         {
             c.Fake("pbs_storage=" + state);
             await OpenBackupAsync(c);
-            OpenEditor(c, "mon..fri 23:30");
+            OpenEditor(c, Weekdays(c));
             ShowAdvanced(c);
             c.Shot("backup-edit-storage-" + state);
             var storage = $"{Combo(c, "Table_Storage").SelectedItem}";
@@ -181,8 +193,9 @@ public static partial class DatacenterChecks
         await HomeAsync(c, home);
 
         await OpenDatacenterAsync(c, "DcTab_Replication");
-        c.WaitFor(() => Shows(c, "101-0"));
-        SelectRow(c, "101-0");
+        var job = c.Desktop ? "101-0" : "101 db-01";
+        c.WaitFor(() => Shows(c, job));
+        SelectRow(c, job);
         ClickTool(c, "Action_Edit");
         c.WaitFor(() => Below().Length > 0);
         c.Shot("schedule-replication");
@@ -217,8 +230,8 @@ public static partial class DatacenterChecks
         FakeNode(c, "node=pve3&status=offline&type=node&id=node/pve3");
         c.Fake("vzdump_fail=pve1");
         await OpenDatacenterAsync(c, "GuestTab_Backup");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("sat 02:00") == true));
-        SelectRow(c, "sat 02:00");
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains(Weekly(c)) == true));
+        SelectRow(c, Weekly(c));
         ClearRequests(c);
         Click(c, "DcBackup_RunNow");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
@@ -286,7 +299,7 @@ public static partial class DatacenterChecks
         c.Fake("not_backed_up=denied");
         await c.Wait(Visible<TableTab>(c).First().ReloadAsync());
         c.Pump(300);
-        c.Check("볼 권한이 없음", "목록만 보이고 줄은 없음", Banner(), Banner().Length == 0 && TextBlocks(c).Any(t => t.Text?.Contains("sat 02:00") == true));
+        c.Check("볼 권한이 없음", "목록만 보이고 줄은 없음", Banner(), Banner().Length == 0 && TextBlocks(c).Any(t => t.Text?.Contains(Weekly(c)) == true));
         c.Fake("not_backed_up=-");
     }
 }

@@ -206,10 +206,12 @@ public static partial class Restore2Checks
     private static async Task ReplicationAsync(CheckContext c)
     {
         var home = c.Nav.CurrentPage;
+        // 휴대폰 카드의 제목은 작업 번호 대신 '게스트 → 대상'
+        var (first, second) = c.Desktop ? ("100-0", "100-1") : ("100 web-01 → pve2", "100 web-01 → pve3");
         await OpenAsync(c, 100, "replication");
-        c.WaitFor(() => Shows(c, "100-1"));
+        c.WaitFor(() => Shows(c, second));
         c.Shot("replication-guest");
-        Choose(c, "100-1", "Action_Edit");
+        Choose(c, second, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         c.Shot("replication-edit");
         Type(c, Field(c, "Table_Schedule"), "*/30");
@@ -219,10 +221,10 @@ public static partial class Restore2Checks
         var sent = Send(c);
         c.Check("게스트 탭에서 복제 작업 편집", "일정·속도·설명·사용을 함께 보냄", Text(sent),
             Text(sent).StartsWith("PUT /cluster/replication/100-1 ") && Has(sent, "schedule=*/30", "rate=25", "comment=밤에만", "disable=0") && sent["digest"].Length == 40);
-        c.WaitFor(() => Shows(c, "*/30"));
+        c.WaitFor(() => Shows(c, c.Desktop ? "*/30" : L.T("Dc2_Every30")));
 
-        if (c.Desktop) OpenRow(c, "100-0");
-        else Choose(c, "100-0", "Action_Edit");
+        if (c.Desktop) OpenRow(c, first);
+        else Choose(c, first, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         Type(c, Field(c, "Table_Comment"), "");
         c.Window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
@@ -264,8 +266,9 @@ public static partial class Restore2Checks
         await HomeAsync(c, home);
 
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");
-        c.WaitFor(() => Shows(c, "101-0"));
-        Choose(c, "101-0", "Action_Edit");
+        var other = c.Desktop ? "101-0" : "101 db-01";
+        c.WaitFor(() => Shows(c, other));
+        Choose(c, other, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         Type(c, Field(c, "Table_Comment"), "노드에서");
         sent = Send(c);
@@ -280,8 +283,8 @@ public static partial class Restore2Checks
 
         await UsePrivilegesAsync(c, "VM.Audit,VM.Config.Options,Sys.Audit");
         await OpenAsync(c, 100, "replication");
-        c.WaitFor(() => Shows(c, "100-1"));
-        SelectRow(c, "100-1");
+        c.WaitFor(() => Shows(c, second));
+        SelectRow(c, second);
         c.Shot("replication-lacking");
         var why = L.T("Rs_NeedsPrivilege", "VM.Replicate");
         c.Check("복제 권한이 없으면", "편집·삭제가 꺼지고 필요한 권한 이름", $"{WhyOff(c, "Action_Edit")} | {WhyOff(c, "Action_Delete")} | 로그 {WhyOff(c, "NodeReplication_Log")}",

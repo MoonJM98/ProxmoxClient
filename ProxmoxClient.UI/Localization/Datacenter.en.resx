@@ -350,6 +350,21 @@ Every registered security key and passkey will stop working, and users who sign 
   <data name="Dc2_Yearly" xml:space="preserve">
     <value>January 1 at 00:00</value>
   </data>
+  <data name="Dc2_EveryMinutes" xml:space="preserve">
+    <value>Every {0} minutes</value>
+  </data>
+  <data name="Dc2_EveryHours" xml:space="preserve">
+    <value>Every {0} hours</value>
+  </data>
+  <data name="Dc2_ScheduleAt" xml:space="preserve">
+    <value>{0} at {1}</value>
+  </data>
+  <data name="Dc2_EveryDay" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Dc2_DayRange" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
   <data name="Dc2_NextRuns" xml:space="preserve">
     <value>Next runs: {0}</value>
   </data>

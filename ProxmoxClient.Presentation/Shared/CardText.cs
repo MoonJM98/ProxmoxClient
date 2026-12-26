@@ -48,6 +48,21 @@ internal static partial class CardText
         return devices.Count > 1 ? UiText.T("Mb_AndMore", devices[0], devices.Count - 1) : devices.FirstOrDefault(string.Empty);
     }
 
+    /// <summary>일정 — 서버의 말 대신 입력 창에서 고르는 이름으로.</summary>
+    public static string Schedule(Row row)
+    {
+        return ScheduleField.NameOf(Value(row, "schedule"));
+    }
+
+    /// <summary>번호 목록 → "101 db-01 외 1" — 지워졌거나 볼 권한이 없는 게스트는 번호만.</summary>
+    public static string Guests(string vmids, IReadOnlyDictionary<string, PveResource>? known)
+    {
+        var ids = Split(vmids);
+        var first = ids.FirstOrDefault(string.Empty);
+        if (known?.GetValueOrDefault(first) is { } guest) first = $"{first} {guest.Name}";
+        return ids.Length > 1 ? UiText.T("Mb_AndMore", first, ids.Length - 1) : first;
+    }
+
     public static string Replication(Row row)
     {
         return $"{Value(row, "source")} → {Value(row, "target")}";

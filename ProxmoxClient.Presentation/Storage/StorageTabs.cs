@@ -92,8 +92,8 @@ public static class StorageTabs
         }
     }
 
-    /// <summary>번호 → 게스트. 읽지 못해도 백업 목록은 보여야 하므로 null 로 둔다.</summary>
-    private static async Task<IReadOnlyDictionary<string, PveResource>?> GuestsAsync(ProxmoxApiClient api)
+    /// <summary>번호 → 게스트. 읽지 못해도 목록은 보여야 하므로 null 로 둔다.</summary>
+    internal static async Task<IReadOnlyDictionary<string, PveResource>?> GuestsAsync(ProxmoxApiClient api)
     {
         try
         {
@@ -101,7 +101,7 @@ public static class StorageTabs
         }
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
         {
-            PresentationLog.Warn($"[백업] 게스트 이름을 읽지 못함: {ex.Message}");
+            PresentationLog.Warn($"[목록] 게스트 이름을 읽지 못함: {ex.Message}");
             return null;
         }
     }
