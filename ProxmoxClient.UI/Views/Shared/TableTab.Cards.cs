@@ -137,6 +137,9 @@ public sealed partial class TableTab
     private string CardTextOf(TableRow row, TableColumn column) =>
         column.MobileText is { } text ? text(row.Source) : CellText(row, column);
 
+    private static string CardNoteOf(TableRow row, TableColumn column) =>
+        column.MobileNoteKey is { } key && row.Source.TryGetValue(key, out var brief) ? brief : NoteOf(row, column);
+
     /// <summary>줄여 적은 값(볼륨 이름 등)은 전체로, 비었으면 그 뜻으로.</summary>
     private string FullText(TableRow row, TableColumn column) =>
         column.Full?.Invoke(row.Source) ?? (column.Format == TableFormats.VolumeName ? RawOf(row, column)
@@ -199,7 +202,7 @@ public sealed partial class TableTab
                 grid.RowDefinitions = RowDefinitions.Parse("*"); // 제목뿐이면 가운데에
             }
 
-            if (_summaryColumns.Select(i => NoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
+            if (_summaryColumns.Select(i => CardNoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
             {
                 var note = NoteLine(added);
                 note.TextWrapping = TextWrapping.Wrap;

@@ -27,7 +27,7 @@ public static class HardwareChecks
         var home = c.Nav.CurrentPage;
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
-                     ("tabs", TabsAsync), ("rows", RowsAsync), ("refresh", RefreshAsync), ("agent", AgentAsync),
+                     ("tabs", TabsAsync), ("rows", RowsAsync), ("brief", BriefAsync), ("refresh", RefreshAsync), ("agent", AgentAsync),
                      ("boot", BootOrderAsync), ("reassign", ReassignAsync), ("modes", ModesAsync), ("narrow", NarrowAsync),
                      ("formats", FormatsAsync), ("state", StateStorageAsync), ("ct-cores", CtCoresAsync), ("graphs", GraphsAsync),
                      ("addresses", AddressesAsync), ("tags", TagsAsync), ("cloudinit", CloudInitAsync), ("bridge", BridgeAsync),
@@ -85,7 +85,8 @@ public static class HardwareChecks
         var memory = Notes(c).FirstOrDefault();
         ShowRow(c, L.T("Hw_Serial", "serial0"));
         c.Check("대기 중인 값", "값 아래에 재시작 후의 값, 지워질 값은 취소선", $"{memory} / {string.Join(" / ", Struck(c))}",
-            memory == L.T("Gs_AfterRestart", "2.00 GiB/8.00 GiB [shares=1000]") && Struck(c).SequenceEqual(["socket"]) &&
+            memory == L.T("Gs_AfterRestart", c.Desktop ? "2.00 GiB/8.00 GiB [shares=1000]" : "8 GiB · " + L.T("Hw_BriefMinimum", "2 GiB")) &&
+            Struck(c).SequenceEqual(["socket"]) &&
             Notes(c).Contains(L.T("Gs_AfterRestart", L.T("Gs_Gone"))));
 
         if (c.Desktop)
@@ -131,12 +132,61 @@ public static class HardwareChecks
         c.WaitFor(() => FindRow(c, L.T("Hw_Unused", "0")) is not null);
 
         PickRow(c, L.T("Hw_Memory"));
+        c.Check("고른 줄의 대기 값", "서버의 글 그대로", "", Shows(c, L.T("Gs_AfterRestart", "2.00 GiB/8.00 GiB [shares=1000]")));
         ClearRequests(c);
         RunRow(c, "OptionsTab_Revert");
         Confirm(c);
         c.WaitFor(() => HasText(c, "OptionsTab_Reverted", L.T("Hw_Memory")));
         c.Check("되돌리기", "그 줄의 대기 값만", Text(Requests(c).Single()), Requests(c).Single()["revert"] == "memory");
         await BackAsync(c);
+    }
+
+    // ---------------------------------------------------------------- 휴대폰 목록의 줄인 글
+
+    private static async Task BriefAsync(CheckContext c)
+    {
+        const string disk = "local-lvm:vm-100-disk-0,discard=on,iothread=1,size=32G,ssd=1";
+        await OpenHardwareAsync(c, 100);
+        c.Shot("brief-vm");
+        var rows = Rows(c);
+        if (c.Desktop)
+        {
+            c.Check("PC 의 표", "웹 UI 와 같은 차례와 글", $"{rows[0]["header"]} … {TextBlocks(c).Count(t => t.Text == disk)}",
+                rows[0]["header"] == L.T("Hw_Arch") && TextBlocks(c).Any(t => t.Text == disk));
+            await BackAsync(c);
+            return;
+        }
+
+        c.Check("휴대폰 목록의 차례", "메모리부터, 아키텍처는 맨 뒤", $"{rows[0]["header"]} … {rows[^1]["header"]}",
+            rows[0]["header"] == L.T("Hw_Memory") && rows[^1]["header"] == L.T("Hw_Arch"));
+        c.Check("그림", "메모리·프로세서·BIOS 가 서로 다름", $"{rows[0].Source["_icon"]} {rows[1].Source["_icon"]} {rows[2].Source["_icon"]}",
+            rows.Take(3).Select(row => row.Source["_icon"]).Distinct().Count() == 3);
+
+        foreach (var (header, brief) in new[]
+                 {
+                     (L.T("Hw_Processors"), L.T("Hw_BriefProcessors", 4, 1)), (L.T("Hw_Disk", "scsi0"), "32 GiB · local-lvm"),
+                     (L.T("Hw_Cdrom", "ide2"), "debian-12.12.0-amd64-netinst.iso"), (L.T("Hw_Net", "net0"), "vmbr0 · VLAN 10 · BC:24:11:AA:BB:CC"),
+                     (L.T("Hw_Unused", "0"), "local-lvm:vm-100-disk-3")
+                 })
+            c.Check(header, brief, BriefOf(c, header), BriefOf(c, header) == brief);
+
+        PickRow(c, L.T("Hw_Disk", "scsi0"));
+        c.Shot("brief-sheet");
+        c.Check("상세 시트", "서버의 글 그대로", string.Join(" / ", TextBlocks(c).Select(t => t.Text)), Shows(c, disk));
+        CloseSheet(c);
+        await BackAsync(c);
+
+        await OpenHardwareAsync(c, 200);
+        c.Shot("brief-ct");
+        c.Check("CT 의 마운트", "크기 · 저장소 · 경로", BriefOf(c, "(mp0)"), BriefOf(c, "(mp0)") == "8 GiB · nas · /mnt/data");
+        await BackAsync(c);
+    }
+
+    /// <summary>카드의 제목 아래 요약.</summary>
+    private static string BriefOf(CheckContext c, string header)
+    {
+        var title = ShowRow(c, header);
+        return TextBlocks(c).First(t => t.DataContext == title.DataContext && t != title).Text!;
     }
 
     // ---------------------------------------------------------------- 다른 곳에서 바뀐 것

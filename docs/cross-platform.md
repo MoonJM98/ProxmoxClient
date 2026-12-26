@@ -52,7 +52,8 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   시트의 큰 단추로 한다(지우기는 빨간 글자로 맨 아래). 위 단추 줄에는 항목을 고르지 않는 작업(추가 등)만, 둘을 넘으면
   "더 보기" 메뉴. 열마다 `TableColumn.Mobile`(Title·Status·Chip·Summary·Detail)로 카드 자리를 정하고, 정하지 않으면
   첫 열 = 제목, status·state 열 = 상태 칩, 다음 두 열 = 요약. 카드에는 열 이름이 없으므로 숫자나 서버 값만으로 뜻을
-  모르는 열은 `TableColumn.MobileText` 로 풀어 쓴다(`CardText`). 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
+  모르는 열은 `TableColumn.MobileText` 로 풀어 쓴다(`CardText`). 하드웨어는 크기·저장소·브리지만 적고(`HardwareBrief`)
+  서버의 글은 상세 시트에 그대로 둔다. 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
   `TapOpens`(누르면 바로 열고, 길게 누르면 시트).
 - 휴대폰 메인 화면(`ClusterPage`)·게스트 상세: 서버 작업은 모두 `GuestTasks` 를 거친다(확인 → 그 게스트에만 진행 표시 →
   결과는 `TaskTracker` 가 알림). 줄을 길게 누르거나 ⋯ 을 누르면 작업 시트(`RowMenu.Command` + `PhoneSheet`). 정렬과 즐겨찾기는

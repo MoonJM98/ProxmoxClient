@@ -5521,6 +5521,12 @@ Overwrite them?</value>
   <data name="Hw_ProcessorsValue" xml:space="preserve">
     <value>{0} (sockets: {1}, cores: {2})</value>
   </data>
+  <data name="Hw_BriefProcessors" xml:space="preserve">
+    <value>Cores: {0} (sockets: {1})</value>
+  </data>
+  <data name="Hw_BriefMinimum" xml:space="preserve">
+    <value>minimum {0}</value>
+  </data>
   <data name="Hw_Display" xml:space="preserve">
     <value>Display</value>
   </data>

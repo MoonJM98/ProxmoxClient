@@ -6857,6 +6857,14 @@ VM 이 실행 중이고 하드웨어의 디스플레이가 SPICE(qxl)로 설정�
     <value>{0} ({1} 소켓, {2} 코어)</value>
     <comment>Views/Guest/Hardware</comment>
   </data>
+  <data name="Hw_BriefProcessors" xml:space="preserve">
+    <value>{0}코어({1}소켓)</value>
+    <comment>Views/Guest/Hardware</comment>
+  </data>
+  <data name="Hw_BriefMinimum" xml:space="preserve">
+    <value>최소 {0}</value>
+    <comment>Views/Guest/Hardware</comment>
+  </data>
   <data name="Hw_Display" xml:space="preserve">
     <value>디스플레이</value>
     <comment>Views/Guest/Hardware</comment>
