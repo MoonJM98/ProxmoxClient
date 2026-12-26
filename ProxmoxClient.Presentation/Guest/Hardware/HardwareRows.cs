@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ProxmoxClient.Core.Formatting;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.Presentation.Guest.Tabs;
 
 namespace ProxmoxClient.Presentation.Guest.Hardware;
 
@@ -89,6 +90,10 @@ internal static partial class HardwareRows
         HardwareItem.Serial => value is not ("" or "socket"),
         _ => false
     };
+
+    /// <summary>네트워크 장치의 MAC 주소(없으면 빈 글) — VM 은 '모델=MAC' 이라 키로는 찾을 수 없다.</summary>
+    internal static string MacOf(string net) =>
+        PropertyString.Parse(net).Items.Select(item => item.Value).FirstOrDefault(value => value.Length > 0 && GuestInputChecks.IsMacOrEmpty(value), "");
 
     /// <summary>장치 키의 종류·머리글·정렬 자리. 장치가 아니면 null.</summary>
     private static (int Group, int Index, HardwareItem Item, string Header)? Describe(string key,

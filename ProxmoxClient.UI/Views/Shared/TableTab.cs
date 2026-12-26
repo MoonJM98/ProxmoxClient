@@ -216,6 +216,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>평소에는 감추는 행과, 그것도 보이는 확인란의 이름 — 감춘 행이 있을 때만 확인란이 나온다.</summary>
     public (string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Hides)? Hidden { get; init; }
 
+    /// <summary>줄에서 이것만 따로 복사할 값(MAC 주소·작업 번호) — 메뉴와 상세 시트에 나온다.</summary>
+    public (string LabelKey, Func<IReadOnlyDictionary<string, string>, string> Of)? CopyPart { get; init; }
+
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
 

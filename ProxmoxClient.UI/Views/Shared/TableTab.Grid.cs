@@ -358,7 +358,7 @@ public sealed partial class TableTab
         var full = RowAt(cell) is { } row && ColumnAt(cell) is { } column && !TableFormats.IsCheck(column.Format)
             ? FullText(row, column)
             : cell.Text;
-        var isCut = full != cell.Text || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
+        var isCut = OneLine(full) != OneLine(cell.Text) || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
         ToolTip.SetTip(cell, isCut ? full : null);
     }
 
@@ -385,12 +385,15 @@ public sealed partial class TableTab
 
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
         menu.Items.Add(CopyItem("Tables_CopyRow", RowText(row)));
+        if (CopyPart is { } part && part.Of(row.Source) is { Length: > 0 } text) menu.Items.Add(CopyItem(part.LabelKey, text));
         menu.ShowAt(_grid, showAtPointer: true);
     }
 
     /// <summary>줄의 모든 칸을 탭으로 — 여러 줄인 값(주소 여럿)도 한 줄로 이어야 표에 붙여 넣을 때 줄이 갈리지 않는다.</summary>
     private string RowText(TableRow row) =>
-        string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c).Replace("\n", ", ")));
+        string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => OneLine(FullText(row, c))));
+
+    private static string OneLine(string? text) => text?.Replace("\n", ", ") ?? string.Empty;
 
     internal static MenuItem CopyItem(string labelKey, string text)
     {

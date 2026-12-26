@@ -100,6 +100,9 @@
   <data name="Gs_NetworkDetails" xml:space="preserve">
     <value>자세히</value>
   </data>
+  <data name="Hw_CopyMac" xml:space="preserve">
+    <value>MAC 주소 복사</value>
+  </data>
   <data name="Gs_TurnAgentOn" xml:space="preserve">
     <value>에이전트 켜기</value>
   </data>

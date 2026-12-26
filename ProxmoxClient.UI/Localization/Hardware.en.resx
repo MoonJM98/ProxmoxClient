@@ -100,6 +100,9 @@
   <data name="Gs_NetworkDetails" xml:space="preserve">
     <value>Details</value>
   </data>
+  <data name="Hw_CopyMac" xml:space="preserve">
+    <value>Copy MAC address</value>
+  </data>
   <data name="Gs_TurnAgentOn" xml:space="preserve">
     <value>Turn on agent</value>
   </data>

@@ -16,7 +16,7 @@ internal static class GuestNetworkView
     ];
 
     /// <summary>복사해 하나씩 쓰기 좋게 주소마다 한 줄.</summary>
-    private static string Lines(string addresses) => addresses.Replace(", ", "\n");
+    internal static string Lines(string addresses) => addresses.Replace(", ", "\n");
 
     /// <summary>주소를 모르는 까닭을 두어 낱말로.</summary>
     public static string Short(GuestNetwork network) => UiText.T(network.Reason switch

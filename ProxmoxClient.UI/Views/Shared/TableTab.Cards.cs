@@ -261,6 +261,8 @@ public sealed partial class TableTab
         if (CanOpen(row)) actions.Add(new SheetAction(L.T("TableTab_Open"), "IconChevronRight", true, false, null));
         foreach (var action in _rowActions.Where(a => Applies(a, row)))
             actions.Add(new SheetAction(LabelOf(action, row), action.IconKey, false, action.IsDanger, action, Task.FromResult(LackOf([action], row))));
+        if (CopyPart is { } part && part.Of(row.Source) is { Length: > 0 } text)
+            actions.Add(new SheetAction(L.T(part.LabelKey), "IconCopy", false, false, text));
 
         var title = _columns[_titleColumn].MobileText?.Invoke(row.Source) ?? FullText(row, _columns[_titleColumn]);
         var status = StatusOf(row);
@@ -272,6 +274,9 @@ public sealed partial class TableTab
         {
             case { Tag: TableAction action }:
                 await RunActionAsync(action, row);
+                break;
+            case { Tag: string copied }:
+                await ClipboardHelper.SetTextAsync(copied);
                 break;
             case { Tag: null }:
                 Open(row);

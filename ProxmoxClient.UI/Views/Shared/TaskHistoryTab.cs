@@ -95,7 +95,8 @@ public sealed class TaskHistoryTab : UserControl
         _table = new TableTab(LoadAsync, columns.Where(c => node is null && guest is null || c.Key != "node").ToList(), "Tables_TasksHint",
             [LogAction(), StopAction()], refreshEvery: TimeSpan.FromSeconds(10))
         {
-            TapOpens = true, Footer = _more, Above = new StackPanel { Children = { Conditions(), _missing } }
+            TapOpens = true, Footer = _more, Above = new StackPanel { Children = { Conditions(), _missing } },
+            CopyPart = ("Mb_CopyTaskNumber", row => row["upid"])
         };
         DialogFooter.Track(_more);
         Content = _table;

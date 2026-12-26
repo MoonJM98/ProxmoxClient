@@ -939,6 +939,22 @@ public static class TablesChecks
         c.Shot("guest-tasks-filtered");
         c.Check("게스트 작업 기록 조건", "유형·사용자로 이 게스트의 작업을 거름", $"{Status()}",
             Status() == L.T("TableTab_Count", 51) && Rows(c).TrueForAll(r => r.Source["user"] == "backup@pve"));
+
+        var upid = Rows(c)[0].Source["upid"];
+        if (c.Desktop)
+        {
+            Click(c, RowOf(c, r => r["upid"] == upid)!, MouseButton.Right);
+            ClickMenu(c, "Mb_CopyTaskNumber");
+        }
+        else
+        {
+            Hold(c, RowOf(c, r => r["upid"] == upid)!); // 누르면 로그가 열린다
+            c.Shot("guest-tasks-copy");
+            Click(c, WindowButton(c, "Mb_CopyTaskNumber")!);
+        }
+
+        var number = await ClipboardAsync(c);
+        c.Check("작업 번호 복사", "줄의 메뉴(휴대폰은 상세 시트)에서 그 작업의 번호", number, number == upid);
         Click(c, ButtonOf(c, "Tables_ClearConditions")!);
         RunTimers(c, 500); // 사용자 칸은 적기를 멈춘 뒤에 거른다
         if (!c.Desktop) Click(c, ButtonOf(c, "Tables_Conditions")!);

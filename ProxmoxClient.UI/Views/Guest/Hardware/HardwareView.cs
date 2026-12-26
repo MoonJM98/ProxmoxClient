@@ -41,7 +41,11 @@ public sealed partial class HardwareView : UserControl
             }
         ];
         Content = _table = new TableTab(LoadAsync, columns, string.Empty, Actions(),
-            refreshEvery: GuestNavigator.RefreshEvery) { Banner = () => Task.FromResult(WaitingBanner()) };
+            refreshEvery: GuestNavigator.RefreshEvery)
+        {
+            Banner = () => Task.FromResult(WaitingBanner()),
+            CopyPart = ("Hw_CopyMac", row => row["_key"].StartsWith("net", StringComparison.Ordinal) ? HardwareRows.MacOf(_ctx!.Get(row["_key"])) : "")
+        };
         GuestTasks.Watch(this, session.Tasks, guest, task =>
         {
             if (!task.IsRunning) _ = _table.RefreshAsync();

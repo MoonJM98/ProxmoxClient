@@ -78,6 +78,22 @@ public static class HardwareChecks
 
     // ---------------------------------------------------------------- 줄의 모양과 작업
 
+    /// <summary>줄의 [MAC 주소 복사] — PC 는 오른쪽 메뉴, 휴대폰은 상세 시트에 있다.</summary>
+    private static async Task CopyMacAsync(CheckContext c, string row, string mac)
+    {
+        var copied = string.Empty;
+        if (c.Desktop) copied = await CopyFromMenuAsync(c, ShowRow(c, row), "Hw_CopyMac", "copy-mac");
+        else
+        {
+            PickRow(c, row);
+            c.Shot("copy-mac");
+            Click(c, "Hw_CopyMac");
+            copied = await ClipboardAsync(c);
+        }
+
+        c.Check("네트워크 장치", "줄에서 MAC 주소만 복사", $"{row}: {copied}", copied == mac);
+    }
+
     private static async Task RowsAsync(CheckContext c)
     {
         await OpenHardwareAsync(c, 100);
@@ -88,6 +104,7 @@ public static class HardwareChecks
             memory == L.T("Gs_AfterRestart", c.Desktop ? "2.00 GiB/8.00 GiB [shares=1000]" : "8 GiB · " + L.T("Hw_BriefMinimum", "2 GiB")) &&
             Struck(c).SequenceEqual(["socket"]) &&
             Notes(c).Contains(L.T("Gs_AfterRestart", L.T("Gs_Gone"))));
+        await CopyMacAsync(c, L.T("Hw_Net", "net0"), "BC:24:11:AA:BB:CC");
 
         if (c.Desktop)
         {
@@ -610,6 +627,7 @@ public static class HardwareChecks
         c.Shot("network");
         c.Check("켜진 CT", "받은 주소와 받은 방법, 링크 로컬은 뺌", FindRow(c, "net0")!["address"],
             FindRow(c, "net0")!["address"] == "192.168.10.53/24 (DHCP), 2001:db8::53/64 (SLAAC)");
+        await CopyMacAsync(c, "net0", "BC:24:11:12:34:56");
 
         OpenRow(c, "net0");
         WaitForm(c);

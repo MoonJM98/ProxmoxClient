@@ -26,7 +26,7 @@ internal static partial class CtNetwork
         new() { Key = "firewall", HeaderKey = "FirewallWindow_01", Width = 70, Format = TableFormats.Flag },
         new() { Key = "tag", HeaderKey = "GuestSettingsWindow_21", Width = 50 },
         new() { Key = "hwaddr", HeaderKey = "GuestSettingsWindow_19", Width = 130 },
-        new() { Key = "address", HeaderKey = "Table_Address", Width = 0, Mobile = MobileColumn.Summary },
+        new() { Key = "address", HeaderKey = "Table_Address", Width = 0, Mobile = MobileColumn.Summary, Full = row => GuestNetworkView.Lines(row["address"]) },
         new() { Key = "gateway", HeaderKey = "CtNet_Gateway", Width = 80 },
         new() { Key = "mtu", HeaderKey = "HwEd_Mtu", Width = 50 },
         new() { Key = "link_down", HeaderKey = "HwEd_Disconnect", Width = 70, Format = TableFormats.Flag,
@@ -67,7 +67,7 @@ internal static partial class CtNetwork
                     return Loc.T("Hw_Removed");
                 }
             }
-        ], permissions.Lacking(HardwareItem.Network)), refreshEvery: GuestNavigator.RefreshEvery);
+        ], permissions.Lacking(HardwareItem.Network)), refreshEvery: GuestNavigator.RefreshEvery) { CopyPart = ("Hw_CopyMac", row => row["hwaddr"]) };
     }
 
     /// <summary>netN 설정들을 표 행으로 — 주소·게이트웨이는 IPv4·IPv6 를 함께 보인다.</summary>
