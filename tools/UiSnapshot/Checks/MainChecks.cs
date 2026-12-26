@@ -58,6 +58,7 @@ public static class MainChecks
             Tabs();
             Steady();
             Search();
+            NameTip();
             Detail(store);
             await LimitedAsync();
             Menus();
@@ -101,6 +102,34 @@ public static class MainChecks
     }
 
     /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
+    /// <summary>이름의 풍선은 잘렸을 때만 — 다 보이는 이름에 띄우면 아랫줄을 가린다.</summary>
+    private static void NameTip()
+    {
+        var column = Grid.Columns[2];
+        var (width, min) = (column.Width, column.MinWidth);
+        var whole = TipOf("win11-test");
+        column.MinWidth = 60;
+        column.Width = new DataGridLength(60);
+        _c.Pump(200);
+        var cut = TipOf("win11-test");
+        _c.Shot("main-name-tip");
+        _c.Window.MouseMove(default);
+        column.MinWidth = min;
+        column.Width = width;
+        _c.Pump(200);
+        _c.Check("이름의 풍선", "다 보이면 없고, 잘리면 전체 이름", $"{whole ?? "없음"} → {cut ?? "없음"}", whole is null && cut == "win11-test");
+
+        static string? TipOf(string guest)
+        {
+            var name = Grid.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == guest);
+            _c.Window.MouseMove(default);
+            _c.Window.MouseMove(Center(name));
+            _c.Window.MouseMove(Center(name) + new Vector(2, 0));
+            TablesChecks.RunTimers(_c, 900);
+            return ToolTip.GetIsOpen(name) ? ToolTip.GetTip(name) as string : null;
+        }
+    }
+
     private static void RefreshAgain()
     {
         var auto = _main.AutoRefresh;

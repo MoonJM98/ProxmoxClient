@@ -172,7 +172,7 @@
                             <!-- 태그는 이름 옆에 한 줄로 — 자리가 모자라면 태그부터 잘린다 -->
                             <vm:CellPanel Spacing="8">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding Name}" />
+                                           PointerMoved="OnNamePointerMoved" />
                                 <Border Classes="templateChip" IsVisible="{Binding IsTemplate}">
                                     <TextBlock Classes="dim" Text="{l:Tr MainWindow_43}" FontSize="{DynamicResource Font11}" />
                                 </Border>

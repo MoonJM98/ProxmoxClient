@@ -89,6 +89,13 @@ public partial class GuestListPane : UserControl
         return ((source as Visual)?.FindAncestorOfType<DataGridRowGroupHeader>(includeSelf: true)?.DataContext as DataGridCollectionViewGroup)?.Key as GuestGroup;
     }
 
+    /// <summary>이름이 잘렸을 때만 풍선으로 — 다 보이는 이름의 풍선은 아랫줄을 가리기만 한다.</summary>
+    private void OnNamePointerMoved(object? sender, PointerEventArgs e)
+    {
+        var name = (TextBlock)sender!;
+        ToolTip.SetTip(name, name.TextLayout.TextLines.Any(line => line.HasCollapsed) ? name.Text : null);
+    }
+
     private async void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_vm is not null)
