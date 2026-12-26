@@ -18,7 +18,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     /// <summary>시트가 화면을 덮는 최대 비율 — 위에 원래 화면이 조금 보여 시트임을 알 수 있게.</summary>
     private const double MaxSheetFraction = 0.88;
 
-    /// <summary>이보다 낮으면(눕힌 휴대폰, 글자를 키운 작은 휴대폰) 단추가 다 들어가지 않는다.</summary>
+    /// <summary>이보다 낮으면(눕힌 휴대폰) 단추가 다 들어가지 않는다.</summary>
     private const double LowScreen = 520;
 
     private readonly Grid _layout;
@@ -26,6 +26,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     private readonly StackPanel _scrolled;
     private readonly StackPanel _buttons = new() { Spacing = 6, Margin = new Thickness(0, 12, 0, 0), [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private TopLevel? _screen;
+    private readonly bool _isMenu;
 
     public RowDetailSheet(string title, string? status, StatusLevel level, IReadOnlyList<(string Label, string Value)> fields,
         IReadOnlyList<(string Key, string Value)> extra, IReadOnlyList<SheetAction> actions)
@@ -52,6 +53,7 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
             FontWeight = FontWeight.SemiBold
         });
 
+        _isMenu = fields.Count == 0;
         foreach (var (label, value) in fields) _list.Children.Add(FieldRow(label, value));
 
         if (extra.Count > 0)
@@ -127,11 +129,11 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
 
     private void OnScreenSizeChanged(object? sender, SizeChangedEventArgs e) => Fit(e.NewSize.Height);
 
-    /// <summary>화면이 낮으면 작업 단추도 정보와 함께 민다 — [닫기]는 늘 보인다.</summary>
+    /// <summary>화면이 낮거나 단추뿐인 메뉴면(글자를 키우면 넘친다) 작업 단추도 함께 민다 — [닫기]는 늘 보인다.</summary>
     private void Fit(double screenHeight)
     {
         _layout.MaxHeight = screenHeight * MaxSheetFraction;
-        Panel place = screenHeight < TextScale.Of(LowScreen) ? _scrolled : _layout;
+        Panel place = screenHeight < LowScreen || _isMenu ? _scrolled : _layout;
         if (_buttons.Parent == place) return;
 
         ((Panel)_buttons.Parent!).Children.Remove(_buttons);

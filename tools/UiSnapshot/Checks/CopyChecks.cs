@@ -337,7 +337,9 @@ public static class CopyChecks
             _c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
             _c.Pump(500);
             var row = Visible<TextBlock>(_c).Last(t => t.Text == "deb").FindAncestorOfType<Border>()!;
-            PressAt(row.TranslatePoint(new Point(row.Bounds.Width - 8, 5), _c.Window)!.Value);
+            row.BringIntoView();
+            _c.Pump(200);
+            PressAt(row.TranslatePoint(new Point(row.Bounds.Width - 30, 5), _c.Window)!.Value); // 맨 끝에는 스크롤 막대가 있다
             var end = Choose("Common_Copy");
             _c.Check("상세 시트의 짧은 값", "줄의 오른쪽 끝을 눌러도 deb", end, end == "deb" + Told);
         }
