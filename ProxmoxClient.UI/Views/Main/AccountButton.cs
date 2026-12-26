@@ -9,7 +9,7 @@ using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
-/// <summary>메인 도구 모음의 내 계정 — 누구로 접속했는지와 내 암호·2단계 인증·API 토큰·권한.</summary>
+/// <summary>메인 도구 모음의 내 계정 — 누구로 접속했는지와 내 암호·2단계 인증·API 토큰·권한, 접속한 서버의 웹 화면.</summary>
 public sealed class AccountButton : Button
 {
     private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
@@ -42,6 +42,9 @@ public sealed class AccountButton : Button
         foreach (var action in Presentation.Datacenter.AccountActions.Create(vm.Session.Api, vm.Session.Permissions))
             menu.Items.Add(ConsoleToolbar.Item(L.T(action.LabelKey), () => RunAsync(action), action.IconKey));
         menu.Items.Add(new Separator());
+        var web = vm.Session.Api.ServerOrigin;
+        menu.Items.Add(ConsoleToolbar.Item(L.T("Cluster_OpenWeb"), () => WebLink.OpenAsync(web), "IconExternal"));
+        menu.Items.Add(ConsoleToolbar.Item(L.T("Term_CopyLink"), () => ClipboardHelper.SetTextAsync(web.OriginalString), "IconCopy"));
         menu.Items.Add(ConsoleToolbar.Item(L.T("MainWindow_01"), () => vm.LeaveServerCommand.ExecuteAsync(null), "IconSwitch"));
         Flyout = menu;
     }

@@ -115,8 +115,8 @@
                             <ToggleSwitch Grid.Column="1" IsChecked="{Binding AcceptSelfSigned}" OnContent=""
                                           OffContent="" Margin="12,0,0,0" />
                         </Grid>
-                        <TextBlock Classes="subtle" Text="{Binding CertificateStatus}" TextWrapping="Wrap"
-                                   TextTrimming="None" />
+                        <SelectableTextBlock Classes="subtle" Text="{Binding CertificateStatus}" TextWrapping="Wrap"
+                                             TextTrimming="None" KeyboardNavigation.IsTabStop="False" />
                         <Button Classes="wide" Content="{l:Tr ProfileDialog_08}" Command="{Binding VerifyCertificateCommand}"
                                 IsEnabled="{Binding CanVerifyCertificate}" />
                         <TextBlock Classes="subtle" Text="{Binding Status}" TextWrapping="Wrap" TextTrimming="None"

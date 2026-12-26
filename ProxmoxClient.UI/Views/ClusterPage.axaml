@@ -234,6 +234,25 @@
                                   ItemTemplate="{StaticResource MenuEntryTemplate}" />
                 </Border>
                 <Border Classes="card" Padding="0">
+                    <StackPanel>
+                        <Button Classes="row" Padding="14,12" Command="{Binding OpenWebCommand}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Path Classes="icon" Data="{StaticResource IconExternal}" />
+                                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
+                                    <TextBlock Text="{l:Tr Cluster_OpenWeb}" />
+                                    <TextBlock Classes="subtle" Text="{Binding Session.Api.ServerOrigin.OriginalString}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Classes="row" Padding="14,12" Command="{Binding CopyAddressCommand}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Path Classes="icon" Data="{StaticResource IconCopy}" />
+                                <TextBlock Grid.Column="1" Margin="12,0" Text="{l:Tr Term_CopyLink}" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card" Padding="0">
                     <Button Classes="row" Command="{Binding LogoutCommand}">
                         <Grid ColumnDefinitions="Auto,*">
                             <Path Classes="icon" Data="{StaticResource IconLogOut}" />

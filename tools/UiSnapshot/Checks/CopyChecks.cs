@@ -13,6 +13,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -33,7 +34,10 @@ public static class CopyChecks
         await ErrorsAsync(home);
         await MemoAsync(home);
         await AddressesAsync(home);
-        if (c.Desktop) await LoginErrorAsync(); // 로그아웃한다 — 마지막에
+        ServerAddress();
+        await LoginChecks.LogoutAsync(c);
+        if (c.Desktop) LoginError();
+        await FingerprintAsync();
     }
 
     /// <summary>고를 수 있는 글 — 고른 것이 없으면 전체를, PC 에서 일부를 골랐으면 그것만 복사하고 알린다.</summary>
@@ -127,10 +131,41 @@ public static class CopyChecks
         await HomeAsync(_c, home);
     }
 
-    /// <summary>PC·태블릿 로그인 화면 — 휴대폰은 창으로 알린다(고를 수 있는 글).</summary>
-    private static async Task LoginErrorAsync()
+    /// <summary>로그인한 뒤에도 접속한 서버의 웹 화면을 열고 주소를 복사한다 — PC·태블릿은 계정 메뉴, 휴대폰은 관리 탭.</summary>
+    private static void ServerAddress()
     {
-        await LoginChecks.LogoutAsync(_c);
+        var address = $"https://127.0.0.1:{_c.Session.Profile.Port}";
+        if (!_c.Desktop) Tap(_c, Visible<TabItem>(_c).Last());
+        else ClickAt(_c, Visible<AccountButton>(_c).Single());
+        _c.Pump(300);
+        _c.Shot("server-address");
+        var copied = Run("Term_CopyLink") ? Clipboard() : "항목 없음";
+        if (_c.Desktop) ClickAt(_c, Visible<AccountButton>(_c).Single());
+        var opened = Run("Cluster_OpenWeb") ? Opened() : "항목 없음";
+        Close();
+        _c.Check("접속한 서버의 주소", $"복사 {address} · 열기 {address}/", $"복사 {copied} · 열기 {opened}", copied == address + Told && opened == address + "/");
+
+        bool Run(string key)
+        {
+            Clear();
+            var item = _c.Desktop ? (Control?)Menu().FirstOrDefault(i => i.Header as string == L.T(key)) : Visible<Button>(_c).FirstOrDefault(b => LabelOf(b).StartsWith(L.T(key)));
+            if (item is not null) ClickAt(_c, item);
+            return item is not null;
+        }
+    }
+
+    /// <summary>서버 편집 창의 신뢰한 인증서 지문.</summary>
+    private static async Task FingerprintAsync()
+    {
+        var list = (ProfilesViewModel)_c.Nav.CurrentPage!.DataContext!;
+        await _c.Wait(list.EditCommand.ExecuteAsync(list.Profiles[0]));
+        _c.WaitFor(() => Shows(_c, "SHA-256"));
+        CopyWhole("신뢰한 지문", TextBlocks(_c).First(t => t.Text?.Contains("SHA-256") == true).Text!, "fingerprint");
+    }
+
+    /// <summary>PC·태블릿 로그인 화면 — 휴대폰은 창으로 알린다(고를 수 있는 글).</summary>
+    private static void LoginError()
+    {
         Type(_c, Visible<TextBox>(_c).First(b => b.PasswordChar != default), "wrong");
         Click(_c, "LoginWindow_10");
         var login = (ProfilesViewModel)_c.Nav.CurrentPage!.DataContext!;
@@ -252,7 +287,7 @@ public static class CopyChecks
         await HomeAsync(_c, home);
     }
 
-    /// <summary>떠 있는 메뉴의 [주소 열기] — 헤드리스에는 브라우저가 없어 열지 못했다는 창에 그 주소가 보인다.</summary>
+    /// <summary>떠 있는 메뉴의 [주소 열기].</summary>
     private static string OpenAddress()
     {
         if (Menu().FirstOrDefault(i => i.Header as string == L.T("Tables_OpenAddress")) is not { } item)
@@ -262,6 +297,12 @@ public static class CopyChecks
         }
 
         ClickAt(_c, item);
+        return Opened();
+    }
+
+    /// <summary>열려던 주소 — 헤드리스에는 브라우저가 없어 열지 못했다는 창에 보인다.</summary>
+    private static string Opened()
+    {
         _c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
         var message = AppServices.Dialogs.Current!.Message;
         AppServices.Dialogs.HandleBack();

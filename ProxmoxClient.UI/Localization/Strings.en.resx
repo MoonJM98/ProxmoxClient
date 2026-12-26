@@ -63,6 +63,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Cluster_LogoutTitle" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="Cluster_OpenWeb" xml:space="preserve">
+    <value>Open web interface</value>
+  </data>
   <data name="Cluster_NoGuests" xml:space="preserve">
     <value>No guests to show</value>
   </data>

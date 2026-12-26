@@ -26,8 +26,8 @@
                     <StackPanel>
                         <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding AcceptSelfSigned}"
                                   Margin="0,6,0,0" />
-                        <TextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="{DynamicResource Font11}"
-                                   Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
+                        <SelectableTextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="{DynamicResource Font11}"
+                                             Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" KeyboardNavigation.IsTabStop="False" />
                         <Button c:IconAssist.Icon="{StaticResource IconShield}" Content="{l:Tr ProfileDialog_08}"
                                 HorizontalAlignment="Left" Margin="0,8,0,0"
                                 IsEnabled="{Binding CanVerifyCertificate}"

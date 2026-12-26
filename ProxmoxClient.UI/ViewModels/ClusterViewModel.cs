@@ -354,6 +354,18 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
     }
 
     [RelayCommand]
+    private Task OpenWeb()
+    {
+        return Views.Shared.WebLink.OpenAsync(Session.Api.ServerOrigin);
+    }
+
+    [RelayCommand]
+    private Task CopyAddress()
+    {
+        return ClipboardHelper.SetTextAsync(Session.Api.ServerOrigin.OriginalString);
+    }
+
+    [RelayCommand]
     private async Task Logout()
     {
         var text = L.T("Cluster_LogoutText", Session.DisplayName);
