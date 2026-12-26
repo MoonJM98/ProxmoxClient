@@ -19,7 +19,7 @@ internal static class TokenActions
     private static readonly IReadOnlyList<TableColumn> Columns =
     [
         new() { Key = "userid", HeaderKey = "Mb_AclUser", Width = 150, Mobile = MobileColumn.Detail },
-        new() { Key = "tokenid", HeaderKey = "Rs_Token", Width = 140, Mobile = MobileColumn.Title, MobileText = Id },
+        new() { Key = "tokenid", HeaderKey = "Rs_Token", Width = 140, Mobile = MobileColumn.Title, MobileText = Id, Full = Id },
         new()
         {
             Key = "expire", HeaderKey = "Table_Expires", Width = 140, Format = TableFormats.EpochMinutes,

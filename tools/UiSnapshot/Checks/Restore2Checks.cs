@@ -398,6 +398,11 @@ public static partial class Restore2Checks
             ColorOf(c, expired) == StatusChip.BrushOf(StatusLevel.Error) && ColorOf(c, soon) == StatusChip.BrushOf(StatusLevel.Warning));
         c.Check("토큰에 없는 값", "사용자의 만료·설명이 섞이지 않음", $"만료 없음 {TextBlocks(c).Count(t => t.Text?.Contains(L.T("Rs_NeverExpires")) == true)}줄",
             TextBlocks(c).Count(t => t.Text?.Contains(L.T("Rs_NeverExpires")) == true) == 2 && !Shows(c, "사용자 설명"));
+        if (c.Desktop)
+        {
+            var id = await CopyFromMenuAsync(c, TextBlocks(c).First(t => t.Text == "ci"), "Tables_CopyValue", "tokens-menu");
+            c.Check("토큰 칸의 [값 복사]", "사용자까지 붙은 전체 이름", id ?? "없음", id == "alice@pve!ci");
+        }
 
         Choose(c, Name("root@pam", "terraform"), "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Expires") is not null);

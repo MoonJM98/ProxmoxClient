@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
@@ -219,6 +220,21 @@ public static class Screen
         menu.Hide();
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         c.Pump(300);
+    }
+
+    /// <summary>표의 칸을 오른쪽 클릭해 복사 메뉴의 하나를 누른다 — 돌려주는 것은 클립보드의 글.</summary>
+    public static async Task<string?> CopyFromMenuAsync(CheckContext c, Control cell, string itemKey, string? shot = null)
+    {
+        cell.BringIntoView();
+        c.Pump(600); // 앞 클릭과 묶이지 않게
+        c.Window.MouseDown(CenterOf(c, cell), MouseButton.Right);
+        c.Window.MouseUp(CenterOf(c, cell), MouseButton.Right);
+        c.Pump(300);
+        if (shot is not null) c.Shot(shot);
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == L.T(itemKey)));
+        var text = c.Window.Clipboard!.TryGetTextAsync();
+        await c.Wait(text);
+        return text.Result;
     }
 
     /// <summary>
