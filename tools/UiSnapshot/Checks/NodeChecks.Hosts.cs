@@ -157,12 +157,4 @@ public static partial class NodeChecks
         c.Window.KeyTextInput(text);
         c.Pump(200);
     }
-
-    /// <summary>제목 줄의 ←.</summary>
-    private static void PressBack(CheckContext c)
-    {
-        c.Pump(500);
-        ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_BackButton" && b.IsEffectivelyVisible));
-        c.Pump(500);
-    }
 }

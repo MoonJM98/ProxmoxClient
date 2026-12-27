@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -129,8 +130,15 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         Submit.Classes.Add("accent");
     }
 
-    /// <summary>닫기 전에 버릴지 물을 글이 있는가.</summary>
-    public virtual bool HasDraft => false;
+    /// <summary>닫기 전에 버릴지 물을 만큼 적었는가 — 두 칸부터. 긴 글은 다시 적기 어려워 한 칸이어도 묻는다.</summary>
+    public virtual bool HasDraft
+    {
+        get
+        {
+            var edited = _body.GetLogicalDescendants().OfType<FormInput>().Where(input => input.IsEdited).ToList();
+            return edited.Count > 1 || edited.Exists(input => input.Field.Kind == FormFieldKind.Multiline);
+        }
+    }
 
     /// <summary>뒤로 가기·Esc — [취소]와 달리 실수로 누르기 쉽다.</summary>
     public async void Dismiss()

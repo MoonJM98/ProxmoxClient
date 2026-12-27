@@ -47,6 +47,8 @@ public static partial class DraftChecks
         c.Pump(300);
         c.Check("그 물음에서 취소", "글이 남는다", Hosts(c).Text!, Hosts(c).Text == text);
 
+        await UnsavedAsync(c);
+
         // 메인 창에서 올리는 중 — 콘솔 창은 VNC 하나
         await c.Wait(ConsoleLauncher.OpenAsync(c.Session, Guest(c, 100), ConsoleProtocol.Vnc));
         var vnc = Connected(c);
@@ -82,6 +84,28 @@ public static partial class DraftChecks
         c.WaitFor(() => !c.Window.IsVisible);
         c.Check("[닫기]", "올리던 것을 멈추고 앱이 끝난다", $"보임 {c.Window.IsVisible} · {(upload.IsCompleted ? upload.Result : "올리는 중")}",
             !c.Window.IsVisible && upload.IsCompleted && upload.Result == L.T("StorageUpload_Cancelled"));
+    }
+
+    /// <summary>적던 만들기 화면과 그 위의 입력 창 — 하나씩 묻지 않고 함께 적는다.</summary>
+    private static async Task UnsavedAsync(CheckContext c)
+    {
+        var under = c.Nav.CurrentPage;
+        await GuestChecks.OpenWizardAsync(c, "create-vm");
+        Type(c, Field(c, "Table_Name"), "web-03");
+        Following(c);
+        Type(c, Field(c, "Table_Name"), "mine");
+        PickItem(c, "Table_Type", "b");
+        var held = !Closes(c, c.Window);
+        c.Shot("close-drafts");
+        var asked = Asked();
+        c.Check("만들던 VM 과 적던 입력 창", "함께 적는다", asked.ReplaceLineEndings(" "), held && asked.Contains($"• {L.T("Wz_CreateVm")}") && asked.Contains("• 따라 바뀌는 칸"));
+        Dialogs.HandleBack();
+        c.Pump(300);
+        Click(c, "Common_Cancel");
+        var left = AppServices.Navigator.PopAsync();
+        Confirm(c);
+        await c.Wait(left);
+        c.WaitFor(() => c.Nav.CurrentPage == under);
     }
 
     /// <summary>콘솔 창에서 올리는 중에 그 창을 닫는다 — 묻는 창, 진행 표시, 파일 화면.</summary>

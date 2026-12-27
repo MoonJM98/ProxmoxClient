@@ -1,19 +1,21 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.ViewModels;
 
 /// <summary>서버 프로필 추가·편집.</summary>
-public sealed partial class ProfileEditViewModel : StatusViewModelBase
+public sealed partial class ProfileEditViewModel : StatusViewModelBase, IUnsavedChanges
 {
     private readonly ConnectionProfile? _original;
     private readonly bool _hadSecret;
-    private object? _loaded;
+    private ITuple? _loaded;
 
     public ProfileEditViewModel(ConnectionProfile? profile)
     {
@@ -38,10 +40,18 @@ public sealed partial class ProfileEditViewModel : StatusViewModelBase
     }
 
     /// <summary>사용자가 고치는 값 모두.</summary>
-    private object Fields => (Name, Host, Port, IsTokenAuth, UserOnly, SelectedRealm?.Realm, Password, TokenId, TokenSecret, RememberSecret,
+    private ITuple Fields => (Name, Host, Port, IsTokenAuth, UserOnly, SelectedRealm?.Realm, Password, TokenId, TokenSecret, RememberSecret,
         AcceptSelfSigned, ProxyMode, ProxyHost, ProxyPortText, ProxyUserName, ProxyPassword, UseVpn, VpnConfigPath, VpnExePath);
 
     private bool IsChanged => _desktopReady && !Fields.Equals(_loaded);
+
+    /// <summary>두 칸부터 묻는다 — 입력 창(<see cref="FormSheet.HasDraft" />)과 같다.</summary>
+    public bool HasUnsavedChanges => IsChanged && Enumerable.Range(0, Fields.Length).Count(i => !Equals(Fields[i], _loaded![i])) > 1;
+
+    /// <summary>화면째 버린다.</summary>
+    public void DiscardChanges()
+    {
+    }
 
     /// <summary>고치던 것을 버리고 화면을 열었을 때로.</summary>
     [RelayCommand(CanExecute = nameof(IsChanged))]

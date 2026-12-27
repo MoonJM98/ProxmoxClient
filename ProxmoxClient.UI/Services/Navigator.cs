@@ -70,7 +70,7 @@ public sealed class Navigator
         if (ConsoleWindows.TryShow(viewModel)) return Task.CompletedTask;
 
         ConsoleWindows.ShowMain(Window);
-        return Navigation.PushAsync(Views.PageFactory.Create(viewModel));
+        return Navigation.PushAsync(AskingBeforeLeave(Views.PageFactory.Create(viewModel)));
     }
 
     /// <summary>
@@ -93,25 +93,47 @@ public sealed class Navigator
         return Navigation.ReplaceAsync(Host(title, content), null);
     }
 
-    private ContentPage Host(string title, Control content)
+    private Page Host(string title, Control content)
     {
         var page = new ContentPage { Header = title, Content = content };
         if (content is NavWindow && PlatformInfo.IsDesktop) NavigationPage.SetTopCommandBar(page, QuickFind.CreateButton(content));
-        if (content is IUnsavedChanges view)
+        return AskingBeforeLeave(page);
+    }
+
+    /// <summary>고친 것이 있으면 뒤로 가기 전에 버릴지 묻는 화면으로 만든다.</summary>
+    private Page AskingBeforeLeave(Page page)
+    {
+        if (UnsavedIn(page) is { } view)
             page.Navigating += async e =>
             {
-                if (e.NavigationType == NavigationType.Pop && !IsClosing) e.Cancel = !await UnsavedChanges.MayLeaveAsync(view, title);
+                if (e.NavigationType == NavigationType.Pop && !IsClosing) e.Cancel = !await UnsavedChanges.MayLeaveAsync(view, $"{page.Header}");
             };
         return page;
+    }
+
+    /// <summary>고친 것이 있는지 아는 쪽 — 화면이거나 그 뷰모델.</summary>
+    private static IUnsavedChanges? UnsavedIn(Page page)
+    {
+        var content = (page as ContentPage)?.Content as Control;
+        return content as IUnsavedChanges ?? content?.DataContext as IUnsavedChanges;
+    }
+
+    private static bool HasUnsaved(Page page)
+    {
+        return UnsavedIn(page) is { HasUnsavedChanges: true } || page is ContentPage { Content: WizardView { HasDraft: true } };
     }
 
     /// <summary>로그인한 서버의 첫 화면. 로그인 전이면 null.</summary>
     internal IServerHome? Home => _navigation?.NavigationStack.Select(page => page.DataContext).OfType<IServerHome>().FirstOrDefault();
 
     /// <summary>저장하지 않은 글이 있는 화면들의 제목.</summary>
-    internal IEnumerable<string> UnsavedTitles => (_navigation?.NavigationStack ?? []).OfType<ContentPage>()
-        .Where(page => page.Content is IUnsavedChanges { HasUnsavedChanges: true } or WizardView { HasDraft: true })
-        .Select(page => $"{page.Header}");
+    internal IEnumerable<string> UnsavedTitles => (_navigation?.NavigationStack ?? []).Where(HasUnsaved).Select(page => $"{page.Header}");
+
+    /// <summary>지금 화면에 저장하지 않은 글이 있다.</summary>
+    internal bool IsUnsaved => CurrentPage is { } page && HasUnsaved(page);
+
+    /// <summary>사용자가 뒤로 간 것처럼 — 떠나도 되는지 묻는다.</summary>
+    internal Task GoBackAsync() => Navigation.PopAsync();
 
     /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
     public bool IsClosing { get; private set; }

@@ -90,6 +90,14 @@ public static class Screen
         c.Pump(500);
     }
 
+    /// <summary>제목 줄의 뒤로 단추를 누른다 — 버릴지 물을 수 있다.</summary>
+    public static void PressBack(CheckContext c)
+    {
+        c.Pump(500);
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_BackButton" && b.IsEffectivelyVisible));
+        c.Pump(500);
+    }
+
     /// <summary>입력 화면의 [취소] — 휴대폰은 뒤로 가기가 그 일을 한다. 버릴지 물을 수 있어 닫힐 때까지 기다리지 않는다.</summary>
     public static void CancelPage(CheckContext c)
     {

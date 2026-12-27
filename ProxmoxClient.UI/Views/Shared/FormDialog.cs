@@ -101,8 +101,6 @@ public sealed class FormDialog : FormSheet
         return await dialog.RunAsync() ? dialog.Values() : null;
     }
 
-    public override bool HasDraft => _inputs.Exists(input => input.HasDraft);
-
     protected override bool Check()
     {
         var wrong = _inputs.Where(input => !input.Check()).ToList();
