@@ -10,6 +10,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Controls;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -31,6 +32,7 @@ public static class PullChecks
             await c.Wait(main.RefreshCommand.ExecuteAsync(null));
             c.Pump(500);
             Stop("게스트 표", Visible<DataGrid>(c).First(), () => main.SelectedGuest?.VmId);
+            await GraphAsync();
             return;
         }
 
@@ -39,6 +41,7 @@ public static class PullChecks
         c.Pump(500);
 
         Stop("게스트", Guest().FindAncestorOfType<ScrollViewer>()!, () => (c.Nav.CurrentPage, AppServices.Dialogs.Sheet));
+        await GraphAsync();
         Pull("게스트", Guest);
         c.Cluster.SectionIndex = 3;
         c.Pump(600);
@@ -189,6 +192,27 @@ public static class PullChecks
         }
 
         _c.Check($"굴러가는 목록 멈추기 — {list}", "멈추기만 하고 아무것도 열리거나 골라지지 않으며, 그대로 움직이면 이어서 밀림", string.Join(" / ", seen), good);
+    }
+
+    /// <summary>그래프를 옆으로 끌면 값이 손가락을 따라온다 — 뒤로 가기 밀기가 손가락을 가로채지 않는다.</summary>
+    private static async Task GraphAsync()
+    {
+        if (_c.Desktop) await OpenAsync(_c, 100, "summary");
+        else await _c.Wait(AppServices.Navigator.PushViewAsync("그래프", FeatureRegistry.GuestFeatures.First(f => f.Id == "summary").Create(_c.Session, Screen.Guest(_c, 100))));
+        _c.WaitFor(() => Visible<GraphLine>(_c).Any());
+        _c.Pump(300);
+        var graph = Visible<GraphLine>(_c).First();
+        graph.BringIntoView();
+        _c.Pump(300);
+        var from = CenterOf(_c, graph) - new Vector(60, 0);
+        int? first = null, last = null;
+        Slide(from, 12, 10, 0, () =>
+        {
+            first ??= graph.Hover;
+            last = graph.Hover;
+        });
+        _c.Check("그래프를 옆으로 끌기", "값이 손가락을 따라옴", $"{first} → {last}", last - first > 5);
+        await BackAsync(_c);
     }
 
     /// <summary>장면마다 한 걸음씩 — 휙 밀면 놓은 뒤에도 굴러간다.</summary>
