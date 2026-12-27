@@ -99,7 +99,7 @@
                 </StackPanel>
             </Decorator>
             <RefreshContainer RefreshRequested="OnRefreshRequested">
-                <ScrollViewer>
+                <ScrollViewer x:Name="GuestScroll">
                     <StackPanel Classes="body" Margin="16,8,16,24">
                         <Decorator x:Name="GuestTopInList" Margin="-16,-8,-16,8" />
                         <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
@@ -202,7 +202,7 @@
                              Content="{l:Tr TaskStatus_Failed}" />
             </StackPanel>
             <RefreshContainer Grid.Row="3" RefreshRequested="OnRefreshRequested">
-                <ScrollViewer>
+                <ScrollViewer x:Name="TaskScroll">
                     <StackPanel Classes="body" Margin="16,8,16,24">
                         <ItemsControl ItemsSource="{Binding Tasks}" ItemTemplate="{StaticResource TaskRowTemplate}"
                                       Tag="{Binding OpenTaskCommand}" v:RowMenu.Command="{Binding ShowTaskMenuCommand}"

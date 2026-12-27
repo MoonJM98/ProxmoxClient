@@ -28,6 +28,7 @@ public sealed partial class ClusterViewModel
         {
             _groups.Select(value);
             ApplyFilter();
+            OnPropertyChanged();
         }
     }
 

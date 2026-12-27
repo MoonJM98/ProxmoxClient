@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using Avalonia;
@@ -114,6 +115,41 @@ internal static class Tables
         };
 
         void Resort() => Tables.Resort(grid);
+    }
+
+    /// <summary>
+    ///     찾는 말·거르기·정렬을 바꾸면 맨 위부터 보인다 — 보던 자리에 머물면 맨 앞에 온 줄을 못 보고 지나친다.
+    ///     새로 고침으로 줄이 바뀔 때는 자리를 지킨다.
+    /// </summary>
+    /// <param name="changes">바뀌면 맨 위로 갈 뷰모델의 값.</param>
+    public static void StartAtTop(DataGrid grid, params string[] changes)
+    {
+        MainViewModel? vm = null;
+        grid.DataContextChanged += (_, _) =>
+        {
+            if (vm is not null) vm.PropertyChanged -= OnChanged;
+            vm = grid.DataContext as MainViewModel;
+            if (vm is not null) vm.PropertyChanged += OnChanged;
+        };
+        grid.Sorting += (_, _) => Dispatcher.UIThread.Post(ShowTop); // 알림이 정렬보다 먼저 온다
+
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (changes.Contains(e.PropertyName)) ShowTop();
+        }
+
+        void ShowTop()
+        {
+            grid.UpdateLayout(); // 바뀐 줄이 놓인 뒤라야 굴러간다
+            Scroll(grid, -1e9);
+        }
+    }
+
+    /// <summary>표를 그만큼 굴린다 — 표에는 자리를 정하는 속성이 없다.</summary>
+    public static void Scroll(DataGrid grid, double by)
+    {
+        grid.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault()
+            ?.RaiseEvent(new ScrollGestureEventArgs(ScrollGestureEventArgs.GetNextFreeId(), new Vector(0, by)));
     }
 
     /// <summary>

@@ -15,6 +15,7 @@ public partial class TaskPanel : UserControl
             row => TableTab.Item("TaskNotice_OpenLog", "IconList", () => (DataContext as MainViewModel)?.OpenTaskCommand.Execute(row)),
             row => TableTab.CopyItem("Mb_CopyTaskNumber", ((PveTask)row).Upid));
         Tables.KeepSorted(TaskGrid);
+        Tables.StartAtTop(TaskGrid, nameof(MainViewModel.TaskQuery), nameof(MainViewModel.TaskFilter));
         Tables.KeepFitted(TaskGrid, () => [["Reason"], ["Elapsed"], ["Node"], ["User"], ["EndTimeUtc"]]);
     }
 

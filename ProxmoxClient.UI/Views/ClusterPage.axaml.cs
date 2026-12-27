@@ -12,6 +12,10 @@ public partial class ClusterPage : TabbedPage
     {
         InitializeComponent();
         Navigating += OnNavigating;
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is ClusterViewModel vm) vm.PropertyChanged += (_, e) => StartAtTop(e.PropertyName);
+        };
         LowScreen.Watch(this, low =>
         {
             var (from, to) = low ? (GuestTopPlace, GuestTopInList) : (GuestTopInList, GuestTopPlace);
@@ -21,6 +25,20 @@ public partial class ClusterPage : TabbedPage
         });
         PlaceStateChips();
         SearchRow.SizeChanged += (_, _) => PlaceStateChips();
+    }
+
+    /// <summary>찾는 말·거르기·정렬·묶기를 바꾸면 목록을 맨 위부터 보인다 — 보던 자리에 머물면 맨 앞에 온 줄을 못 보고 지나친다.</summary>
+    private void StartAtTop(string? changed)
+    {
+        switch (changed)
+        {
+            case nameof(ClusterViewModel.SearchText) or nameof(ClusterViewModel.Filter) or nameof(ClusterViewModel.Options) or nameof(ClusterViewModel.Grouping):
+                GuestScroll.Offset = default;
+                break;
+            case nameof(ClusterViewModel.TaskFilter):
+                TaskScroll.Offset = default;
+                break;
+        }
     }
 
     /// <summary>폭이 되면 거르기 칩을 찾기 칸 옆에 둔다 — 눕힌 화면은 낮아서 한 줄이 아쉽다.</summary>

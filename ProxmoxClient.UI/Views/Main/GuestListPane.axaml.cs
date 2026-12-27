@@ -50,6 +50,7 @@ public partial class GuestListPane : UserControl
         GuestGrid.Tapped += OnTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
         _fitColumns = Tables.KeepFitted(GuestGrid, ExtraColumns);
+        Tables.StartAtTop(GuestGrid, nameof(MainViewModel.GuestQuery), nameof(MainViewModel.GuestFilter), nameof(MainViewModel.GroupingIndex));
         SizeChanged += (_, _) => FitHeader();
         TextScale.Watch(this, _ => FitHeader());
     }
@@ -147,8 +148,7 @@ public partial class GuestListPane : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             UpdateLayout();
-            GuestGrid.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault()
-                ?.RaiseEvent(new ScrollGestureEventArgs(ScrollGestureEventArgs.GetNextFreeId(), new Vector(0, Bounds.Y - top)));
+            Tables.Scroll(GuestGrid, Bounds.Y - top);
         });
     }
 

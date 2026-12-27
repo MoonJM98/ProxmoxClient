@@ -1,12 +1,16 @@
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.ViewModels;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -16,10 +20,18 @@ public static class HomeChecks
     {
         _c = c;
         c.Fake("extra_guests=60");
-        if (!c.Desktop)
+        await RefreshAsync();
+        if (c.Desktop)
         {
+            c.Fake("running=" + string.Join(',', Enumerable.Range(5000, 40)), "main2");
             await RefreshAsync();
+            TablesStartAtTop();
+            c.Fake("running=", "main2");
+        }
+        else
+        {
             await ReturnsToPlaceAsync();
+            await ListsStartAtTopAsync();
         }
 
         c.Fake("bulk=0", "main2");
@@ -27,7 +39,7 @@ public static class HomeChecks
 
     private static async Task RefreshAsync()
     {
-        await _c.Wait(_c.Cluster.RefreshAsync(false));
+        await _c.Wait(_c.Main is { } main ? main.RefreshCommand.ExecuteAsync(null) : _c.Cluster.RefreshAsync(false));
         _c.Pump(400);
     }
 
@@ -65,12 +77,106 @@ public static class HomeChecks
         _c.Check($"{name} 열어 보고 돌아오기", $"누른 줄이 그 자리({before:F0})에", $"연 화면 {opened} · {after:F0}", opened && Math.Abs(after - before) < 1);
     }
 
+    // ---- 찾는 말·거르기·정렬·묶기를 바꾸면 맨 위부터
+
+    private static async Task ListsStartAtTopAsync()
+    {
+        var cluster = _c.Cluster;
+        await StepAsync("찾는 말", () => cluster.SearchText = "bulk", "5000", () => cluster.SearchText = string.Empty);
+        await StepAsync("거르기", () => cluster.FilterStopped = true, "102", () => cluster.FilterAll = true);
+        await StepAsync("정렬", () => cluster.Options = cluster.Options with { Sort = GuestSort.Name }, "5000", () => cluster.Options = new GuestListOptions());
+        await StepAsync("묶기", () => cluster.Grouping = GuestGrouping.Node, "pve1", () => cluster.Grouping = GuestGrouping.None);
+
+        cluster.SectionIndex = TasksSection;
+        _c.Pump(700);
+        List.Offset = new Vector(0, 300);
+        _c.Pump(400);
+        cluster.TaskFilterFailed = true;
+        cluster.TaskFilterAll = true;
+        _c.Pump(400);
+        _c.Check("작업 거르기", "맨 위부터", $"{List.Offset.Y:F0}", List.Offset.Y == 0);
+        cluster.SectionIndex = 0;
+        _c.Pump(700);
+
+        async Task StepAsync(string name, Action change, string first, Action undo)
+        {
+            List.Offset = new Vector(0, 2490);
+            _c.Pump(400);
+            change();
+            _c.Pump(400);
+            _c.Shot($"home-top-{name.Replace(' ', '-')}");
+            _c.Check($"{name} 바꾼 목록", $"맨 위에 {first}", Shown(), List.Offset.Y == 0 && NameOf(Rows.First()) == first);
+
+            List.Offset = new Vector(0, 1500);
+            _c.Pump(400);
+            var kept = Shown();
+            await RefreshAsync();
+            _c.Check($"{name} 뒤 새로 고침", $"보던 자리 {kept}", Shown(), Shown() == kept);
+            undo();
+            _c.Pump(400);
+        }
+
+        string Shown() => string.Join(" ", Rows.Where(r => Top(r) > Top(List)).Take(3).Select(NameOf));
+    }
+
+    private static void TablesStartAtTop()
+    {
+        var main = _c.Main!;
+        var guests = Visible<DataGrid>(_c).First(g => g.Name == "GuestGrid");
+        Step(guests, "찾는 말", () => main.GuestQuery = "bulk", "5000", () => main.GuestQuery = string.Empty);
+        Step(guests, "거르기", () => main.IsFilterStopped = true, "102", () => main.IsFilterAll = true);
+        Step(guests, "묶기", () => main.GroupingIndex = (int)GuestGrouping.Node, "pve1", () => main.GroupingIndex = 0);
+        Step(guests, "정렬", () => ClickHeader(guests, L.T("MainWindow_40")), "5000", () => ClickHeader(guests, "VMID"));
+
+        main.NavIndex = TasksSection;
+        _c.Pump(500);
+        var tasks = Visible<DataGrid>(_c).First(g => g.Name == "TaskGrid");
+        tasks.ScrollIntoView(main.VisibleTasks[^1], null);
+        _c.Pump(400);
+        main.TaskQuery = "bulk-50";
+        _c.Pump(400);
+        _c.Check("작업을 찾은 표", "맨 위에 첫 작업", Shown(tasks), Shown(tasks).StartsWith(main.VisibleTasks[0].Id));
+        main.TaskQuery = string.Empty;
+        main.NavIndex = 0;
+        _c.Pump(500);
+
+        void Step(DataGrid table, string name, Action change, string first, Action undo)
+        {
+            table.ScrollIntoView(main.Guests.First(g => g.VmId == 5045), null);
+            _c.Pump(400);
+            var before = Shown(table);
+            change();
+            _c.Pump(400);
+            _c.Shot($"home-top-{name.Replace(' ', '-')}");
+            _c.Check($"{name} 바꾼 표", $"맨 위에 {first}", $"{before} → {Shown(table)}", Shown(table).Split(' ')[0] == first);
+            undo();
+            _c.Pump(400);
+        }
+    }
+
+    private static void ClickHeader(DataGrid table, string text) =>
+        ClickAt(_c, table.GetVisualDescendants().OfType<DataGridColumnHeader>().First(h => h.IsEffectivelyVisible && LabelOf(h) == text));
+
+    /// <summary>표의 맨 위 줄들 — 제목 줄은 묶음의 이름.</summary>
+    private static string Shown(DataGrid table) => string.Join(" ", table.GetVisualDescendants().OfType<Control>()
+        .Where(r => r is DataGridRow or DataGridRowGroupHeader && r.IsEffectivelyVisible && r.TranslatePoint(new Point(0, r.Bounds.Height / 2), table)!.Value.Y > 30)
+        .OrderBy(Top).Take(3).Select(NameOf));
+
+    private static string NameOf(Control row) => row.DataContext switch
+    {
+        PveResource guest => $"{guest.VmId}",
+        PveTask task => task.Id,
+        DataGridCollectionViewGroup { Key: GuestGroup group } => group.Title,
+        GuestGroup group => group.Title,
+        var other => $"{other}"
+    };
+
     /// <summary>보이는 탭의 목록.</summary>
     private static ScrollViewer List => Visible<ScrollViewer>(_c).First(s => s.FindAncestorOfType<RefreshContainer>() is not null);
 
     /// <summary>목록의 줄 — 위부터.</summary>
     private static IEnumerable<Button> Rows =>
-        Visible<Button>(_c).Where(b => b.Classes.Contains("row") && b.DataContext is PveResource or PveTask).OrderBy(Top);
+        Visible<Button>(_c).Where(b => b.Classes.Contains("row") && b.DataContext is PveResource or PveTask or GuestGroup).OrderBy(Top);
 
     private static double Top(Control control) => control.TranslatePoint(default, _c.Window)!.Value.Y;
 }
