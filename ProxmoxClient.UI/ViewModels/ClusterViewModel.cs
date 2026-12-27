@@ -115,9 +115,14 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
 
     public override string Title => Session.DisplayName;
 
+    /// <summary>서버의 답이 늦다 — 제목 줄의 새로고침 그림이 돈다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    public partial bool IsSlow { get; private set; }
+
     /// <summary>접속한 계정과 서버 버전 — 자동 새로 고침을 껐으면 대신 언제 읽은 값인지.</summary>
-    public string Subtitle => IsLoaded && !Session.Settings.AutoRefreshOnStart
-        ? L.T("Phone_ManualRefresh", Format.LocalTime(_loadedAt))
+    public string Subtitle => IsSlow ? L.T("Main2_Waiting")
+        : IsLoaded && !Session.Settings.AutoRefreshOnStart ? L.T("Phone_ManualRefresh", Format.LocalTime(_loadedAt))
         : L.T("Cluster_Subtitle", Session.UserDisplay, Session.Version);
 
     public ObservableCollection<PveNode> Nodes { get; } = [];
@@ -255,6 +260,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         {
             var overviewTask = Session.ReadOverviewAsync();
             var tasksTask = Session.Api.GetClusterTasksAsync();
+            _ = SlowRead.WatchAsync(Task.WhenAll(overviewTask, tasksTask), slow => IsSlow = slow);
             var overview = await overviewTask;
             string? tasksError = null;
             try

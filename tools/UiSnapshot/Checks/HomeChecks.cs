@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
@@ -10,7 +11,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -35,13 +36,17 @@ public static class HomeChecks
         }
 
         c.Fake("bulk=0", "main2");
+        await RefreshAsync();
+        await TellsSlowServerAsync();
     }
 
     private static async Task RefreshAsync()
     {
-        await _c.Wait(_c.Main is { } main ? main.RefreshCommand.ExecuteAsync(null) : _c.Cluster.RefreshAsync(false));
+        await _c.Wait(StartRefresh());
         _c.Pump(400);
     }
+
+    private static Task StartRefresh() => _c.Main is { } main ? main.RefreshCommand.ExecuteAsync(null) : _c.Cluster.RefreshCommand.ExecuteAsync(null);
 
     // ---- 휴대폰: 열어 보고 돌아온 자리
 
@@ -170,6 +175,45 @@ public static class HomeChecks
         GuestGroup group => group.Title,
         var other => $"{other}"
     };
+
+    // ---- 답이 늦는 서버
+
+    private static async Task TellsSlowServerAsync()
+    {
+        INotifyPropertyChanged model = _c.Main is { } main ? main : _c.Cluster;
+        var changes = 0;
+        model.PropertyChanged += CountSlow;
+        for (var i = 0; i < 3; i++) await RefreshAsync();
+        model.PropertyChanged -= CountSlow;
+        _c.Check("빨리 끝난 새로 고침", "기다리는 표시가 켜지지 않는다", $"{changes}번 바뀜", changes == 0);
+
+        var before = Shown();
+        _c.Fake("resources_delay_ms=3000");
+        var load = StartRefresh();
+        _c.Pump(600);
+        var early = Shown();
+        _c.Pump(1200);
+        var late = Shown();
+        _c.Shot("home-slow");
+        _c.Fake("resources_delay_ms=0");
+        await _c.Wait(load);
+        _c.Pump(300);
+        _c.Check("답이 늦는 서버", $"1초까지는 '{before}', 그 뒤에는 기다리는 중, 답이 오면 다시 그대로", $"{early} → {late} → {Shown()}",
+            early == before && late == L.T("Main2_Waiting") + (_c.Desktop ? string.Empty : " · 도는 그림") && Shown() == before);
+
+        void CountSlow(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == "IsSlow") changes++;
+        }
+
+        // PC 는 도구 모음의 연결 상태, 휴대폰은 계정 줄과 제목 줄의 새로고침 그림
+        string Shown() => _c.Desktop
+            ? Visible<TextBlock>(_c).Single(t => t.Name == "ConnectionText").Text!
+            : TextBlocks(_c).First(t => t.Text == _c.Cluster.Subtitle).Text + (Spins() ? " · 도는 그림" : string.Empty);
+
+        bool Spins() => _c.Window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
+            .Any(p => p.Classes.Contains("spin") && p.RenderTransform is { Value.IsIdentity: false });
+    }
 
     /// <summary>보이는 탭의 목록.</summary>
     private static ScrollViewer List => Visible<ScrollViewer>(_c).First(s => s.FindAncestorOfType<RefreshContainer>() is not null);

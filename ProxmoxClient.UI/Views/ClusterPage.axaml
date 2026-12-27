@@ -16,7 +16,7 @@
                 <Path Classes="icon" Data="{StaticResource IconSearch}" />
             </Button>
             <Button Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
-                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+                <Path Classes="icon" Classes.spin="{Binding IsSlow}" Data="{StaticResource IconRefresh}" />
             </Button>
         </StackPanel>
     </NavigationPage.TopCommandBar>

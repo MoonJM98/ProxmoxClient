@@ -58,7 +58,6 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
         var profile = session.Profile;
         Groups = new GuestGroups(profile.Id);
-        ConnectionStatus = L.T("Main_ConnectedTo", session.DisplayName);
         ServerInfo = $"{profile.Host}:{profile.Port} · PVE {session.Version} · " +
                      (profile.AuthMode == AuthMode.Password ? L.T("Main_AuthPassword") : L.T("Main_AuthToken"));
         StatusMessage = L.T("MainViewModel_M04");
@@ -99,8 +98,17 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
     [ObservableProperty] public partial bool AutoRefresh { get; set; } = true;
 
-    /// <summary>"○○ 연결됨" 또는 "연결 끊김 · 마지막 갱신 12:03:04".</summary>
-    [ObservableProperty] public partial string ConnectionStatus { get; private set; }
+    /// <summary>"○○ 연결됨", 답이 늦으면 "응답을 기다리는 중…", 못 읽었으면 "연결 끊김 · 마지막 갱신 12:03:04".</summary>
+    public string ConnectionStatus => IsConnectionLost
+        ? IsLoaded ? L.T("Main2_LostSince", _refreshedAt.ToString("HH:mm:ss")) : L.T("Main2_Lost")
+        : IsSlow ? L.T("Main2_Waiting") : L.T("Main_ConnectedTo", Session.DisplayName);
+
+    public StatusLevel ConnectionLevel => IsConnectionLost ? StatusLevel.Error : IsSlow ? StatusLevel.Busy : StatusLevel.Good;
+
+    /// <summary>서버의 답이 늦다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionStatus), nameof(ConnectionLevel))]
+    public partial bool IsSlow { get; private set; }
 
     [ObservableProperty] public partial string ServerInfo { get; private set; }
 
@@ -113,7 +121,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
 
     /// <summary>마지막 새로 고침이 실패했다 — 화면의 값은 그 전에 읽은 것이다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoadFailed))]
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoadFailed), nameof(ConnectionStatus), nameof(ConnectionLevel))]
     public partial bool IsConnectionLost { get; private set; }
 
     public bool IsLoading => !IsLoaded && !IsConnectionLost;
@@ -337,6 +345,7 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         {
             var overviewTask = Session.ReadOverviewAsync();
             var tasksTask = Session.RecentTasks.ReadAsync();
+            _ = SlowRead.WatchAsync(Task.WhenAll(overviewTask, tasksTask), slow => IsSlow = slow);
             var overview = await overviewTask.ConfigureAwait(true);
             var tasks = await tasksTask.ConfigureAwait(true);
             if (_disposed) return;
@@ -408,16 +417,12 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
         if (!IsConnectionLost) return;
 
         IsConnectionLost = false;
-        ConnectionStatus = L.T("Main_ConnectedTo", Session.DisplayName);
         StatusMessage = L.T("MainViewModel_M04");
     }
 
     private void MarkLost(string reason)
     {
         IsConnectionLost = true;
-        ConnectionStatus = IsLoaded
-            ? L.T("Main2_LostSince", _refreshedAt.ToString("HH:mm:ss"))
-            : L.T("Main2_Lost");
         StatusMessage = reason;
     }
 
