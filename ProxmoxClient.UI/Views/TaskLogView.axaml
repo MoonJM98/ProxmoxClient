@@ -61,8 +61,8 @@
         </ScrollViewer>
         <Panel>
             <ContentControl x:Name="LogHost" />
-            <TextBlock Classes="subtle" Text="{Binding Message}" TextWrapping="Wrap"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasMessage}" />
+            <SelectableTextBlock Classes="subtle" Text="{Binding Message}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasMessage}" />
             <ProgressBar IsIndeterminate="True" VerticalAlignment="Center" Margin="24,0"
                          IsVisible="{Binding !IsLoaded}" />
         </Panel>

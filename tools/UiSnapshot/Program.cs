@@ -192,8 +192,9 @@ if (target == "tfa")
         await Wait(tfaDialog.SubmitAsync("000000"));
         Pump(300);
         Shot("tfa-wrong");
-        Check0("틀린 TOTP 코드", "오류를 보이고 창 유지(다시 입력)", tfaDialog.CurrentError,
+        Check0("틀린 TOTP 코드", "복사할 수 있는 오류를 보이고 창 유지(다시 입력)", tfaDialog.CurrentError,
             ReferenceEquals(AppServices.Dialogs.Sheet, tfaDialog) && !tfaDialog.Completed
+            && tfaDialog.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == tfaDialog.CurrentError)
             && tfaDialog.CurrentError.Length > 0 && tfaDialog.CurrentError != L.T("Tfa_Verifying"));
         await Wait(tfaDialog.SubmitAsync("123 456"));
         WaitFor(() => nav.CurrentPage?.DataContext is ClusterViewModel or MainViewModel, 15000);

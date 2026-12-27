@@ -62,7 +62,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly StackPanel _notice;
     private readonly NoticeBar _banner = new() { Margin = new Thickness(0, 2, 0, 10) };
     private readonly WrapPanel _rowFilters = new() { IsVisible = false, Margin = new Thickness(0, 2, 0, 8) };
-    private readonly SelectableTextBlock _status = new() { Classes = { "DialogStatus" }, [KeyboardNavigation.IsTabStopProperty] = false };
+    private readonly SelectableTextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new() { Margin = new Thickness(12, 0, 0, 0) };
@@ -154,7 +154,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock.Stop();
 
         _top = new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } };
-        _body = new Panel { Children = { list, _dropLine, _loading, _rowBar, _notice } };
+        _body = new Panel { Children = { list, _dropLine, _loading, _rowBar } };
         _body.LayoutUpdated += (_, _) =>
         {
             if (_running) ShowProgress(); // 줄이 밀리거나 다시 그려져도 따라간다
@@ -173,7 +173,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             Margin = PageMargin.All,
             Children = { _top, _body, bottom }
         };
-        if (list is RefreshContainer { Content: ListBox cards }) LowScreen.Watch(this, low => Lay(cards, low));
+        if (list is RefreshContainer { Content: ListBox cards })
+        {
+            cards.Tag = _notice; // 목록 안에 있어야 그 위에서도 당겨진다
+            LowScreen.Watch(this, low => Lay(cards, low));
+        }
+        else
+        {
+            _body.Children.Add(_notice);
+        }
+
         UpdateActionState();
 
         AttachedToVisualTree += (_, _) =>
@@ -352,8 +361,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         if (low)
         {
             _root.Children.Remove(_top);
-            _body.Children.Remove(_notice);
-            var header = new StackPanel { Children = { _top, _notice } };
+            var header = new StackPanel { Children = { _top } };
             // 목록이 화살표를 받으면 첫 줄이 골라져 열린다
             header.KeyDown += (_, e) => e.Handled |= e.Key.ToNavigationDirection()?.IsDirectional() == true;
             LowScreen.SetHeader(list, header);
@@ -363,7 +371,6 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             ((Panel)_top.Parent!).Children.Clear();
             LowScreen.SetHeader(list, null);
             _root.Children.Insert(0, _top);
-            _body.Children.Add(_notice);
         }
     }
 

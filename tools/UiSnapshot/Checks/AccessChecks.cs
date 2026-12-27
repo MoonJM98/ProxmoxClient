@@ -917,8 +917,8 @@ public static class AccessChecks
 
         Type($"https://127.0.0.1:{c.Port + 1}/");
         Shot(c, "register-dead");
-        c.Check("꺼진 서버 확인", "실패를 알리고 등록할 수 없음", $"{model.Status} · 등록 {model.CanRegister}",
-            !model.CanRegister && Refused(model.Status));
+        c.Check("꺼진 서버 확인", "실패를 복사할 수 있는 글로 알리고 등록할 수 없음", $"{model.Status} · 등록 {model.CanRegister}",
+            !model.CanRegister && Refused(model.Status) && Screen.TextBlocks(c).Single(t => t.Text == model.Status) is SelectableTextBlock);
 
         Type($"https://127.0.0.1:{c.Port}/#v1:0:18:4");
         Shot(c, "register-verified");

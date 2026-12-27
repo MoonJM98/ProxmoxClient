@@ -52,7 +52,7 @@ internal sealed class SshKeySetupWindow : UserControl
     private readonly TextBox _newPassphrase = new() { PasswordChar = '•' };
     private readonly TextBox _confirmPassphrase = new() { PasswordChar = '•' };
     private readonly TextBox _comment = new();
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _generate;
     private string _pasteCommand = string.Empty;
     private string? _loadedKeyPath;

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
@@ -10,8 +11,8 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// <summary>화면 위쪽에 두는 안내 — 주의할 상태와, 그 자리에서 할 수 있는 단추. 문구가 없으면 보이지 않는다.</summary>
 public sealed class NoticeBar : UserControl
 {
-    private readonly TextBlock _text = new()
-        { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _text = new SelectableTextBlock
+        { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, VerticalAlignment = VerticalAlignment.Center, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly WrapPanel _buttons = new() { LineSpacing = 8 };
     private readonly DockPanel _line;
     private readonly Border _box;

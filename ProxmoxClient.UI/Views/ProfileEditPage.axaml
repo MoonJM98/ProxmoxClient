@@ -71,9 +71,9 @@
                                         <Path Classes="icon" Data="{StaticResource IconRefresh}" />
                                     </Button>
                                 </Grid>
-                                <TextBlock Classes="subtle" Text="{Binding RealmStatus}" TextWrapping="Wrap"
-                                           Foreground="{Binding RealmLevel, Converter={x:Static s:StatusText.Brush}}"
-                                           IsVisible="{Binding RealmStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <SelectableTextBlock Classes="subtle" Text="{Binding RealmStatus}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False"
+                                                     Foreground="{Binding RealmLevel, Converter={x:Static s:StatusText.Brush}}"
+                                                     IsVisible="{Binding RealmStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBlock Classes="subtle" Text="{Binding OpenIdHint}" TextWrapping="Wrap" TextTrimming="None"
                                            IsVisible="{Binding IsOpenIdRealm}" />
                             </StackPanel>
@@ -119,9 +119,10 @@
                                              TextTrimming="None" KeyboardNavigation.IsTabStop="False" />
                         <Button Classes="wide" Content="{l:Tr ProfileDialog_08}" Command="{Binding VerifyCertificateCommand}"
                                 IsEnabled="{Binding CanVerifyCertificate}" />
-                        <TextBlock Classes="subtle" Text="{Binding Status}" TextWrapping="Wrap" TextTrimming="None"
-                                   Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}"
-                                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <SelectableTextBlock Classes="subtle" Text="{Binding Status}" TextWrapping="Wrap" TextTrimming="None"
+                                             KeyboardNavigation.IsTabStop="False"
+                                             Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}"
+                                             IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Classes="subtle" Text="{l:Tr ProfileDialog_06}" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
                 </Border>

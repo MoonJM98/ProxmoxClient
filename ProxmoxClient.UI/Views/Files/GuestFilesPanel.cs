@@ -62,8 +62,13 @@ public partial class GuestFilesPanel : UserControl
     private readonly DataGrid _grid = new();
     private readonly Grid _body = new();
     private readonly ProgressBar _progress = new() { Maximum = 1, Width = 160, Height = 6, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _placeholderText = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Classes = { "subtle" } };
+    private readonly TextBlock _status = new SelectableTextBlock
+    {
+        Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.Wrap,
+        [KeyboardNavigation.IsTabStopProperty] = false
+    };
+    private readonly TextBlock _placeholderText = new SelectableTextBlock
+        { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Classes = { "subtle" }, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly StackPanel _placeholder = new()
     {
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,

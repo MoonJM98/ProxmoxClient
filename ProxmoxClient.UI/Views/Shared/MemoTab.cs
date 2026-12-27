@@ -26,7 +26,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
         _load = load;
         _state = new LoadState(LoadAsync, "MainViewModel_M07");
         var bar = new WrapPanel { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 8) };
-        var status = new TextBlock { Classes = { "DialogStatus", "body" }, Margin = new Thickness(0, 10, 0, 0) };
+        var status = new SelectableTextBlock { Classes = { "DialogStatus", "body" }, Margin = new Thickness(0, 10, 0, 0) };
         var editor = new OptionsTab([new GuestOption { Key = Key, LabelKey = "NodeTab_Notes", Editor = OptionEditors.Notes(Key, "NodeTab_Notes", 64) }], load, save);
         ActionBar.Populate(bar, [new TableAction
         {

@@ -56,8 +56,8 @@
 
         <s:DialogFooter Grid.Row="1" Centered="True" FormWidth="560">
             <s:DialogFooter.Status>
-                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
-                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
+                <SelectableTextBlock Classes="DialogStatus" Text="{Binding Status}"
+                                     Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
             </s:DialogFooter.Status>
             <s:DialogFooter.Cancel>
                 <Button Content="{l:Tr FirewallWindow_18}" Command="{Binding CloseCommand}" />

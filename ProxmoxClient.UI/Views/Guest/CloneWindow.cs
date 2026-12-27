@@ -41,7 +41,7 @@ public sealed class CloneWindow : UserControl
     private readonly Button _clone = new() { Content = Loc.T("CloneWindow_11") };
     private readonly Button _cancel = new() { Content = Loc.T("AppSettingsWindow_13") };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private bool _done;
     private IReadOnlyList<(string Value, string Label)> _online = [];
     private IReadOnlyList<StorageInfo> _storages = [];

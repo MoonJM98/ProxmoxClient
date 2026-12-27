@@ -44,7 +44,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
     private readonly TextBox _ip = new();
     private readonly CheckBox _nicFirewall = new() { Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private readonly Control _rowSockets;
     private readonly Control _rowCores;
     private readonly Control _rowCpuLimit;

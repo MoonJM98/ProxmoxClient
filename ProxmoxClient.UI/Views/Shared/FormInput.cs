@@ -521,9 +521,11 @@ internal sealed class FormInput : StackPanel
 
     private static TextBlock Small(IBrush? color)
     {
-        var text = new TextBlock { [!TextBlock.FontSizeProperty] = TextScale.Font(12), TextWrapping = TextWrapping.Wrap };
-        if (color is null) text.Classes.Add("subtle");
-        else text.Foreground = color;
+        var text = color is null
+            ? new TextBlock { Classes = { "subtle" } }
+            : new SelectableTextBlock { Foreground = color, [KeyboardNavigation.IsTabStopProperty] = false };
+        text[!TextBlock.FontSizeProperty] = TextScale.Font(12);
+        text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.None;
         return text;
     }

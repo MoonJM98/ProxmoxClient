@@ -214,13 +214,18 @@ public static class CopyChecks
         }
     }
 
-    /// <summary>서버 편집 창의 신뢰한 인증서 지문.</summary>
+    /// <summary>서버 편집 창의 신뢰한 인증서 지문과 [연결 확인]의 결과.</summary>
     private static async Task FingerprintAsync()
     {
         var list = (ProfilesViewModel)_c.Nav.CurrentPage!.DataContext!;
         await _c.Wait(list.EditCommand.ExecuteAsync(list.Profiles[0]));
         _c.WaitFor(() => Shows(_c, "SHA-256"));
         CopyWhole("신뢰한 지문", TextBlocks(_c).First(t => t.Text?.Contains("SHA-256") == true).Text!, "fingerprint");
+
+        var profile = (ProfileEditViewModel)_c.Nav.CurrentPage!.DataContext!;
+        profile.Port = $"{_c.Port + 1}"; // 꺼진 서버
+        await _c.Wait(profile.VerifyCertificateCommand.ExecuteAsync(null));
+        CopyWhole("[연결 확인]이 실패한 까닭", profile.Status, "error-verify");
     }
 
     /// <summary>PC·태블릿 로그인 화면 — 휴대폰은 창으로 알린다(고를 수 있는 글).</summary>

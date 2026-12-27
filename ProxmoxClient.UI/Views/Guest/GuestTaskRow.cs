@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -18,9 +19,10 @@ internal sealed class GuestTaskRow : UserControl
 {
     private readonly ProgressBar _bar = new() { IsIndeterminate = true, Height = 3, MinWidth = 0 };
     private readonly Ellipse _dot = new() { Classes = { "dot" }, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBlock _text = new()
+    private readonly TextBlock _text = new SelectableTextBlock
     {
-        TextWrapping = TextWrapping.Wrap, MaxLines = 5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+        TextWrapping = TextWrapping.Wrap, MaxLines = 5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
     };
     private PveTask? _task;
 

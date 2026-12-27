@@ -13,7 +13,7 @@
         <ScrollViewer>
             <StackPanel x:Name="Body" Classes="body" Spacing="12">
                 <Border Classes="banner" IsVisible="{Binding HasError}">
-                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
                 </Border>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsLoaded}">

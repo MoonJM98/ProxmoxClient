@@ -22,7 +22,8 @@ public sealed class LogTab : UserControl, IShortcutTarget
 
     private readonly LogSource _source;
     private readonly AvaloniaList<LogText> _lines = [];
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+    private readonly TextBlock _status = new SelectableTextBlock
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly LogView _log;
     private readonly LogConditions? _conditions;
     private readonly PeriodicRefresher? _refresher;

@@ -46,7 +46,7 @@ public sealed class BackupTab : UserControl
     private readonly StackPanel _rowPrune;
     private readonly StackPanel _rowNotes;
     private readonly Button _start = new() { Content = Loc.T("BackupWindow_12") };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, Text = Loc.T("BackupWindow_11") };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" }, Text = Loc.T("BackupWindow_11") };
     private List<PveStorage> _storages = [];
     private RetentionRules _rules = RetentionRules.Parse(null);
     private int _unprotected;

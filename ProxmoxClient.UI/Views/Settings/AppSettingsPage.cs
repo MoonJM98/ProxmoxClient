@@ -43,7 +43,7 @@ public sealed class AppSettingsPage : UserControl
     private readonly SettingsTabs _tabs;
     private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12"), IsDefault = true };
     private readonly DialogFooter _footer;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private AppSettings _current;
     private int _textPercent = TextScale.UserPercent; // 저장된 글자 크기 — 저장하지 않고 나가면 이 크기로 돌아간다
 

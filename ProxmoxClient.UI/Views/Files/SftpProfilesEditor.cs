@@ -64,7 +64,7 @@ internal sealed class SftpProfilesEditor : UserControl
     private readonly Button _forgetSecret;
     private readonly Button _save;
     private readonly Button _useConnection;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<Guid, SessionSecret> _sessionSecrets = [];
     private readonly AuthenticationOption[] _authOptions;
     private readonly bool _allowConnect;

@@ -66,7 +66,7 @@ public sealed class NodeSummaryTab : UserControl
         Content = new Panel { Children = { new ScrollViewer { Content = body }, state.Bar } };
     }
 
-    private static TextBlock StatusLine() => new()
+    private static TextBlock StatusLine() => new SelectableTextBlock
     {
         Classes = { "DialogStatus" }, Margin = new Thickness(0, 12, 0, 0),
         [!IsVisibleProperty] = new Binding("Text") { RelativeSource = new RelativeSource(RelativeSourceMode.Self), Converter = StringConverters.IsNotNullOrEmpty }

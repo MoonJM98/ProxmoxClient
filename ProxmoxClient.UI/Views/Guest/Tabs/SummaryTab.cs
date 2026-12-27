@@ -49,7 +49,8 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _status = new SelectableTextBlock
         { TextWrapping = TextWrapping.Wrap, IsVisible = false, [KeyboardNavigation.IsTabStopProperty] = false };
     /// <summary>작업 결과 — 주기 조회의 상태(<see cref="_status" />)가 지우지 않게 따로 둔다.</summary>
-    private readonly TextBlock _actionStatus = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _actionStatus = new SelectableTextBlock
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly OptionsTab? _options;
     private CancellationTokenSource? _lifetime;
 

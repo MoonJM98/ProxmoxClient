@@ -44,6 +44,13 @@ public static class PullChecks
         c.Pump(500);
         Pull("클러스터 로그(카드)", Card);
         Hold("클러스터 로그(카드)", Card);
+
+        await BackAsync(c);
+        c.Fake("down=" + Uri.EscapeDataString("GET /pools.*"));
+        OpenTab(c, "DcTab_Pools");
+        c.WaitFor(() => Shows(c, "HTTP 500"));
+        Pull("읽지 못한 까닭", () => TextBlocks(c).First(t => t.Text?.Contains("HTTP 500") == true));
+        c.Fake("down=");
     }
 
     private static Button Guest() => Row<PveResource>();

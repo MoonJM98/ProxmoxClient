@@ -59,7 +59,7 @@ internal sealed class WizardView : UserControl
     private readonly StackPanel _page = new() { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 16) };
     private readonly ProgressBar _progress = new() { Classes = { "body" }, IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 6) };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private readonly AdvancedToggle _advanced = new();
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
     private readonly Button _next = new() { Content = Loc.T("Wizard_Next") };

@@ -35,7 +35,7 @@
             <Decorator x:Name="GuestTopPlace" DockPanel.Dock="Top">
                 <StackPanel x:Name="GuestTop">
                     <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                        <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
                     </Border>
                     <!-- 지금 볼 문제 — 있을 때만. 하나면 바로 그 화면을, 여럿이면 목록을 연다 -->
                     <Button Classes="problem body" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
@@ -136,7 +136,7 @@
     <ContentPage Header="{l:Tr Cluster_TabNodes}" Icon="IconServer" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
@@ -157,7 +157,7 @@
     <ContentPage Header="{l:Tr Cluster_TabStorage}" Icon="IconDatabase" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
@@ -187,11 +187,11 @@
         </ContentPage.IconTemplate>
         <Grid RowDefinitions="Auto,Auto,Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <!-- 작업 목록만 못 읽음(권한 없음 등) — 나머지 탭은 정상 -->
             <Border Grid.Row="1" Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasTasksError}">
-                <TextBlock Text="{Binding TasksErrorMessage}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding TasksErrorMessage}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <StackPanel Grid.Row="2" Classes="body" Orientation="Horizontal" Margin="16,8,16,0">
                 <RadioButton Classes="chip" GroupName="tasks" IsChecked="{Binding TaskFilterAll}"

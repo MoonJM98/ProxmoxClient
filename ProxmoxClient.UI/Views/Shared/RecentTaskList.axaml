@@ -34,8 +34,8 @@
                 <TextBlock Grid.Column="6" Width="{DynamicResource Size52}" Text="{l:Tr Main2_Elapsed}" />
             </Grid>
         </Border>
-        <TextBlock Grid.Row="1" Margin="12,8" Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource BrushErr}"
-                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <SelectableTextBlock Grid.Row="1" Margin="12,8" Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource BrushErr}"
+                             KeyboardNavigation.IsTabStop="False" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ListBox Grid.Row="2" x:Name="List" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="m:PveTask">

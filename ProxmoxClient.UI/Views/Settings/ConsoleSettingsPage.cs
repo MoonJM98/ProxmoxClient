@@ -46,7 +46,7 @@ public sealed class ConsoleSettingsPage : UserControl
     private readonly Action<ConsoleSettings>? _saved;
     private readonly SettingsTabs _tabs;
     private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12"), IsDefault = true };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private Control? _quality;
     private Control? _compression;
 

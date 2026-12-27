@@ -6,6 +6,7 @@ using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
@@ -28,6 +29,7 @@ public static class StatesChecks
         await GuestAsync(c);
         await NodeTimeAsync(c);
         await LostAsync(c);
+        await CopyableAsync(c);
         await SlowAsync(c);
         await GraphsAsync(c);
         await SavingAsync(c);
@@ -162,6 +164,76 @@ public static class StatesChecks
         }
 
         double Top(Func<TextBlock, bool> match) => TextBlocks(c).Where(match).Select(t => t.TranslatePoint(default, TopLevel.GetTopLevel(t)!)!.Value.Y).FirstOrDefault(double.PositiveInfinity);
+    }
+
+    /// <summary>실패한 까닭은 찾아보거나 남에게 보내게 된다 — 어느 화면에 보이든 고르고 복사할 수 있는 글이다.</summary>
+    private static async Task CopyableAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        (string Name, string Asked, Func<Task> Open)[] screens =
+        [
+            ("첫 화면", "GET /cluster/resources.*", ReloadAsync),
+            ("작업 목록", "GET /cluster/tasks.*", async () =>
+            {
+                ShowSection(3);
+                await ReloadAsync();
+            }),
+            ("데이터센터 요약", "GET /cluster/resources.*", () => OpenDatacenterAsync(c, "GuestTab_Summary")),
+            ("데이터센터 Ceph", "GET /cluster/ceph/status", () => OpenDatacenterAsync(c, "DcTab_Ceph")),
+            ("시스템 로그", "GET /nodes/pve1/(syslog|journal).*", () => OpenNodeAsync(c, "pve1", "NodeTab_Syslog")),
+            ("hosts", "GET /nodes/pve1/hosts", () => OpenNodeAsync(c, "pve1", "NodeTab_Hosts")),
+            ("노드 요약", "GET /nodes/pve1/status", () => OpenNodeAsync(c, "pve1", "GuestTab_Summary")),
+            ("저장소 요약", "GET /nodes/pve1/storage/local/status", () => OpenStorageAsync(c, "local", "GuestTab_Summary")),
+            ("하드웨어", Config, () => OpenAsync(c, 100, "hardware")),
+            ("방화벽", "GET /nodes/pve1/qemu/100/firewall/options", () => OpenAsync(c, 100, "firewall")),
+            ("파일", "(GET|POST) /nodes/pve1/qemu/100/agent.*", async () =>
+            {
+                await OpenAsync(c, 100, "files");
+                Confirm(c); // 에이전트에 명령을 보내도 되는지
+            }),
+            ("복제", "GET /cluster/nextid.*", () => c.Wait(AppServices.Navigator.PushViewAsync("복제", new CloneWindow(c.Session.Api, Guest(c, 100))))),
+            ("만들기 마법사", "POST /nodes/[^/]+/qemu", async () =>
+            {
+                await GuestChecks.OpenWizardAsync(c, "create-vm");
+                GuestChecks.NextTo(c, "Wz_Os");
+                c.WaitFor(() => AllOf(c, "DeviceTable_Iso").Count > 0);
+                PickFrom(c, "DeviceTable_Iso", AllOf(c, "DeviceTable_Iso")[0]);
+                GuestChecks.NextTo(c, "Wz_Confirm");
+                Click(c, "Wizard_Finish");
+            }),
+            ("게스트 상세", string.Join('|', Config, Snapshots, "GET /nodes/pve1/qemu/100/agent/.*"), () => c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 100)))))
+        ];
+        foreach (var (name, asked, open) in screens.Take(c.Desktop ? 13 : 14)) // 게스트 상세는 휴대폰에만 있다
+        {
+            Fail(c, asked);
+            await open();
+            c.WaitFor(() => Shows(c, Refusal), 5000);
+            c.Pump(200);
+            c.Shot("copy-" + name);
+            var plain = TextBlocks(c).Count(t => t is not SelectableTextBlock && t.Text?.Contains("HTTP 500") == true);
+            c.Check($"{name}의 읽지 못한 까닭", "모두 고르고 복사할 수 있음", $"고를 수 없는 글 {plain}개 · {Errors(c)}", Shows(c, Refusal) && plain == 0);
+            Fail(c);
+            ShowSection(0);
+            if (c.Nav.CurrentPage != home)
+            {
+                _ = AppServices.Navigator.PopAsync();
+                c.Pump(500);
+                if (AppServices.Dialogs.IsDialogOpen) Confirm(c); // 마법사는 적은 것을 버릴지 묻는다
+                c.Pump(500);
+            }
+
+            await HomeAsync(c, home);
+        }
+
+        await ReloadAsync();
+
+        Task ReloadAsync() => c.Main is { } main ? c.Wait(main.RefreshDataAsync()) : c.Wait(c.Cluster.RefreshAsync(false));
+
+        void ShowSection(int index)
+        {
+            if (c.Main is { } main) main.NavIndex = index;
+            else c.Cluster.SectionIndex = index;
+        }
     }
 
     // ------------------------------------------------------------ 읽는 중 · 저장 중

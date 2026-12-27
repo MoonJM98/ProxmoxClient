@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -24,7 +25,8 @@ public sealed class FirewallTab : UserControl
     private readonly NoticeBar _notice = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 12) };
     private readonly CheckBox _toggle = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _apply;
-    private readonly TextBlock _status = new() { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new SelectableTextBlock
+        { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly Grid _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10), ColumnDefinitions = new ColumnDefinitions("*,Auto") };
     private IReadOnlyDictionary<string, string>? _options; // 서버의 지금 값 — 읽지 못했으면 null
     private bool _busy;

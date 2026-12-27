@@ -87,8 +87,8 @@
                                 Command="{Binding ShowAllAddressesCommand}" IsVisible="{Binding HasMoreAddresses}" />
                         <!-- 주소 단추와 같은 높이 — 주소가 늦게 와도 아래 전원 단추가 밀려 잘못 눌리지 않게 -->
                         <Grid ColumnDefinitions="*,Auto" MinHeight="44" IsVisible="{Binding AddressHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <TextBlock Classes="subtle" Text="{Binding AddressHint}" TextWrapping="Wrap" TextTrimming="None"
-                                       VerticalAlignment="Center" />
+                            <SelectableTextBlock Classes="subtle" Text="{Binding AddressHint}" TextWrapping="Wrap" TextTrimming="None"
+                                                 KeyboardNavigation.IsTabStop="False" VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="link" Margin="8,0,-8,0" MinHeight="44" VerticalAlignment="Center" Content="{l:Tr Gs_TurnAgentOn}"
                                     Command="{Binding TurnAgentOnCommand}" IsVisible="{Binding CanTurnAgentOn}" />
                         </Grid>
@@ -230,8 +230,8 @@
                 </Grid>
                 <Border Classes="card">
                     <StackPanel>
-                        <TextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None"
-                                   Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
+                        <SelectableTextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None" KeyboardNavigation.IsTabStop="False"
+                                             Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
                         <v:MarkdownView Text="{Binding Note}" IsPreview="{Binding HasMoreNote}" />
                         <Button Classes="link" HorizontalAlignment="Left" Margin="-8,6,0,-6" MinHeight="40" Content="{l:Tr Common_More}"
                                 Command="{Binding ShowWholeNoteCommand}" IsVisible="{Binding HasMoreNote}" />
@@ -284,9 +284,9 @@
                                    IsVisible="{Binding HasNoSnapshots}" />
                         <TextBlock Classes="subtle" Margin="14,12" Text="{Binding NoSnapshotReason}" TextWrapping="Wrap" TextTrimming="None"
                                    IsVisible="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <TextBlock Classes="subtle" Margin="14,12" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
-                                   TextTrimming="None" Foreground="{StaticResource BrushErr}"
-                                   IsVisible="{Binding HasSnapshotsError}" />
+                        <SelectableTextBlock Classes="subtle" Margin="14,12" Text="{Binding SnapshotsError}" TextWrapping="Wrap"
+                                             TextTrimming="None" Foreground="{StaticResource BrushErr}" KeyboardNavigation.IsTabStop="False"
+                                             IsVisible="{Binding HasSnapshotsError}" />
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -304,8 +304,8 @@
             <!-- 설정 -->
             <Expander Header="{l:Tr Guest_Config}" HorizontalAlignment="Stretch" Margin="0,8,0,0">
                 <StackPanel>
-                    <TextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None"
-                               Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
+                    <SelectableTextBlock Classes="subtle" Text="{Binding ConfigError}" TextWrapping="Wrap" TextTrimming="None" KeyboardNavigation.IsTabStop="False"
+                                         Foreground="{StaticResource BrushErr}" IsVisible="{Binding HasConfigError}" />
                     <ItemsControl ItemsSource="{Binding Config}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ConfigEntry">

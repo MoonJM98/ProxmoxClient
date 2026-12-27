@@ -1174,7 +1174,7 @@ public static class GuestChecks
         Click(c, "Wizard_Finish");
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true), 15000);
         c.Shot("wizard-failed");
-        c.Check("만들기 실패", "까닭을 보이고 입력은 남음", Step(c), Step(c) == L.T("Wz_Confirm") && TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true));
+        c.Check("만들기 실패", "복사할 수 있는 까닭을 보이고 입력은 남음", Step(c), Step(c) == L.T("Wz_Confirm") && TextBlocks(c).First(t => t.Text?.Contains("unexpected status") == true) is SelectableTextBlock);
         c.Fake("guest_task_fail=none");
         ClearRequests(c);
         Click(c, "Wizard_Finish");

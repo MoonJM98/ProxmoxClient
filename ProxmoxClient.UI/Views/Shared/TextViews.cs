@@ -23,8 +23,11 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
     private readonly string _title;
     private readonly TextBox _editor;
     private readonly Button _saveButton;
-    private readonly TextBlock _status = new()
-        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly TextBlock _status = new SelectableTextBlock
+    {
+        Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
+    };
     private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
     private readonly ProgressBar _progress = new()
         { IsIndeterminate = true, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsVisible = false };

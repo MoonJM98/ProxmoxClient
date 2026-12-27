@@ -437,8 +437,9 @@ public static class ConsoleWindowChecks
         _c.WaitFor(() => terminal.CanReconnect);
         _c.Pump(300);
         Shot(window, "terminal-rejected");
-        _c.Check("터미널 인증 거절", "'인증 중' 에서 멈추지 않고 까닭과 [다시 연결]", $"{terminal.Status?.ReplaceLineEndings(" ")}",
-            terminal is { IsConnected: false, IsConnecting: false, CanReconnect: true } && terminal.Status!.Contains(L.T("ConsoleWindow_M06", "").Trim()));
+        _c.Check("터미널 인증 거절", "'인증 중' 에서 멈추지 않고 복사할 수 있는 까닭과 [다시 연결]", $"{terminal.Status?.ReplaceLineEndings(" ")}",
+            terminal is { IsConnected: false, IsConnecting: false, CanReconnect: true } && terminal.Status!.Contains(L.T("ConsoleWindow_M06", "").Trim())
+            && window.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == terminal.Status));
         _c.Fake("term_reject=0");
         window.Close();
     }
