@@ -191,7 +191,7 @@ public sealed partial class TerminalView
         ReportMouse(0, (range.Start.Col, (int)(range.Start.Row - top)), false, KeyModifiers.None);
         ReportMouse(32, (range.End.Col, (int)(range.End.Row - top)), false, KeyModifiers.None);
         ReportMouse(0, (range.End.Col, (int)(range.End.Row - top)), true, KeyModifiers.None);
-        if (await Task.WhenAny(asked.Task, Task.Delay(patience)) != asked.Task) _late = Letters(text);
+        if (await Task.WhenAny(asked.Task, Task.Delay(patience)) != asked.Task) (_lateAt, _late) = (Environment.TickCount64, Letters(text));
         _asked = null;
         return asked.Task.IsCompletedSuccessfully && Letters(await asked.Task) == Letters(text) ? await asked.Task : null;
     }
@@ -202,8 +202,10 @@ public sealed partial class TerminalView
     /// <summary>원문을 물어 두었다.</summary>
     private volatile TaskCompletionSource<string>? _asked;
 
-    /// <summary>제때 오지 않은 원문(글자만) — 늦게 오면 버린다. 그사이 복사한 다른 글을 덮지 않게.</summary>
+    /// <summary>제때 오지 않은 원문(글자만) — 30초 안에 늦게 오면 버린다. 그사이 복사한 다른 글을 덮지 않게.</summary>
     private volatile string? _late;
+
+    private long _lateAt;
 
     /// <summary>원격 프로그램이 이 기기의 클립보드에 넣으라고 보낸 글(tmux·vim 의 복사). 수신 스레드에서 불린다.</summary>
     public event Action<string>? RemoteCopied;
@@ -211,7 +213,7 @@ public sealed partial class TerminalView
     private void OnRemoteCopy(string text)
     {
         if (_asked?.TrySetResult(text) == true) return;
-        if (_late is { } late && late == Letters(text)) _late = null;
+        if (_late is { } late && late == Letters(text) && Environment.TickCount64 - _lateAt < 30_000) _late = null;
         else RemoteCopied?.Invoke(text);
     }
 

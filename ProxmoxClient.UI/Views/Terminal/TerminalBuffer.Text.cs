@@ -91,7 +91,8 @@ public sealed partial class TerminalBuffer
     /// </summary>
     private int BreakColumn(long row)
     {
-        var (last, next) = (GetAbsoluteLine(row)!.Cells[^1], GetAbsoluteLine(row + 1)!.Cells);
+        var line = GetAbsoluteLine(row)!;
+        var (last, next) = (line.Cells[^1], GetAbsoluteLine(row + 1)!.Cells);
         if (last.IsEmpty) return -1;
         if (last.Link != 0)
         {
@@ -101,7 +102,7 @@ public sealed partial class TerminalBuffer
 
         var indent = Array.FindIndex(next, 0, Columns / 2, cell => !cell.IsEmpty);
         if (indent < 0 || next[indent].Link != 0 || Continues(row - 1)) return -1; // 앞줄이 저절로 접혔으면 스스로 끊는 프로그램이 아니다
-        if (indent == 0 && !IsAlternateScreen && !FocusReporting) return -1; // 보통 셸의 줄 끝은 정확히 안다 — 폭에 딱 맞는 인증서·base64
+        if (indent == 0 && line.Ended && !IsAlternateScreen && !FocusReporting) return -1; // 보통 셸의 진짜 엔터 — 폭에 딱 맞는 인증서·base64
 
         var below = Join(row + 1, 0).Text.Trim(' ');
         var (head, tail) = (Join(row, 0).Text.Split(' ')[^1], below.Split(' ')[0]);

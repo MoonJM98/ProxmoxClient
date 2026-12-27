@@ -146,8 +146,34 @@ public static partial class TerminalChecks
         Until(() => Dialogs.Sheet is null);
         _c.Pump(300);
         _c.Check("모아 본 링크 복사", _download, Copied(), Copied() == _download);
+
+        if (!PlatformInfo.IsTouch) WalkLinks();
         Run("clear; printf '\\e[3J'");
         ClickMenu(_c, "Common_More", "Term_Links");
         _c.Check("링크가 없을 때", L.T("Term_NoLinks"), $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("Term_NoLinks") && Dialogs.Sheet is null);
+    }
+
+    /// <summary>한 화면에 다 들어가지 않는 목록도 키보드로 끝까지 간다.</summary>
+    private static void WalkLinks()
+    {
+        const int count = 60;
+        Run($"clear; printf '\\e[3J'; for i in $(seq {count}); do echo https://a.b/link-$i; done");
+        ClickMenu(_c, "Common_More", "Term_Links");
+        Until(() => Dialogs.Sheet is not null);
+        _c.Pump(400);
+        var seen = new List<string>();
+        for (var i = 0; i < count * 2 + 4; i++)
+        {
+            _c.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            _c.Pump(20);
+            if (_c.Window.FocusManager!.GetFocusedElement() is Button row && ToolTip.GetTip(row) as string == L.T("Term_CopyLink")) seen.Add(LabelOf(row)!);
+        }
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _c.Window.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
+        _c.Pump(50);
+        _c.Check("링크 목록에서 Tab 과 End", $"{count}개를 모두 지나고, End 에 멈추지 않음", $"{seen.Distinct().Count()}개 · {clock.ElapsedMilliseconds}ms", seen.Distinct().Count() == count && clock.ElapsedMilliseconds < 500);
+        Dialogs.HandleBack();
+        _c.Pump(300);
     }
 }

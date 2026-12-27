@@ -383,6 +383,7 @@ public sealed partial class TerminalBuffer
             case 0x0A:
             case 0x0B:
             case 0x0C:
+                Screen[_y].Ended = true;
                 LineFeed();
                 if (_newLineMode) _x = 0;
                 break;
@@ -1887,6 +1888,9 @@ public sealed partial class TerminalBuffer
         /// <summary>자동 줄바꿈으로 이어진 한 줄인가 — 사이에 다른 줄이 끼거나 한쪽이 지워지면 아니다.</summary>
         public bool ContinuesTo(Line next) => Wrapped && next.Continued;
 
+        /// <summary>줄바꿈을 받은 줄 — 없으면 커서를 옮겨 그린 것이라(git log 에서 위로 갈 때) 다음 줄로 이어질 수도 있다.</summary>
+        public bool Ended { get; set; }
+
         /// <summary>이 줄에서 명령을 실행했다 — 그 아래가 결과다(<see cref="LastOutput" />).</summary>
         public bool IsCommand { get; set; }
 
@@ -1965,7 +1969,7 @@ public sealed partial class TerminalBuffer
         public Line Reset(uint background)
         {
             Array.Fill(Cells, TerminalCell.Blank(background));
-            Wrapped = Continued = IsCommand = false;
+            Wrapped = Continued = Ended = IsCommand = false;
             Extra = null;
             return this;
         }

@@ -76,7 +76,8 @@ public sealed partial class TerminalPage
         await AppServices.Dialogs.ShowSheetAsync(new PhoneSheet(L.T("Term_Links"), new ItemsControl
         {
             ItemsSource = links, ItemTemplate = new FuncDataTemplate<TerminalBuffer.Link>((link, _) => link is null ? null : LinkRow(link)),
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()) // 로그의 링크는 수천 개일 수 있다 — 보이는 줄만 만든다
+            // 로그의 링크는 수천 개일 수 있다 — 보이는 줄과 그 앞뒤(Tab 이 갈 곳)만 만든다
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel { CacheLength = 1 })
         }));
     }
 
@@ -112,7 +113,10 @@ public sealed partial class TerminalPage
             await _terminal.OpenLinkAsync(link with { IsHidden = false }); // 주소를 보고 눌렀다
         };
         Grid.SetColumn(open, 1);
-        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { copy, open } };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { copy, open } };
+        // 목록이 받으면 갈 줄을 찾느라 줄을 모두 만들어 앱이 멈춘다 — 줄 사이는 Tab 으로 다닌다
+        row.KeyDown += (_, e) => e.Handled |= e.Key is Avalonia.Input.Key.Up or Avalonia.Input.Key.Down or Avalonia.Input.Key.Home or Avalonia.Input.Key.End;
+        return row;
     }
 
     /// <summary>게스트의 파일 화면을 위에 연다 — 셸은 그대로 이어져 있다.</summary>

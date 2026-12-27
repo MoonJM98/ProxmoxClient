@@ -109,6 +109,9 @@ public static class LinkTests
         var key = Enumerable.Range(0, 3).Select(i => new string((char)('A' + i), 64)).ToArray();
         t = Screen(64, key);
         c.Equal(string.Join('\n', key), t.GetText([t.Everything()]), "화면 폭과 같은 base64");
+        t = Screen(128, key.Select(line => line + line).ToArray());
+        t.Resize(64, 12);
+        c.Equal(string.Join('\n', key.Select(line => line + line)), t.GetText([t.Everything()]), "창을 줄여 폭과 같아진 base64");
 
         // 빈칸처럼 보이는 글자만 있는 다음 줄
         foreach (var blank in new[] { "\u00a0", "\u3000", "\u00a0 \u00a0" })
@@ -119,6 +122,19 @@ public static class LinkTests
 
         t = Screen(20, "가 https://a.b/0123456789", "뒷줄");
         c.Equal("https://a.b/0123456789", Address(t, 1, 0), "저절로 접힌 주소는 그대로");
+    }
+
+    /// <summary>git log 에서 위로 되돌아간 화면(less) — 줄마다 커서를 옮겨 그려서 접힌 표시도 줄바꿈도 없다.</summary>
+    public static void PagedBack(Checker c)
+    {
+        const string address = "https://github.com/example/project/issues/12/comments/987654321/attachments/file-12.txt";
+        var t = Checker.Term(40, 8);
+        foreach (var line in new[] { address[80..] + "\x1b[m\r\n", address[40..80] + "\x1b[m", address[..40] + "\x1b[m", "see\x1b[m\r\n" })
+            Checker.Feed(t, "\r\x1b[K\x1b[H\x1bM" + line + "\x1b[8;1H\r\x1b[K:\x1b[K");
+        c.Equal(address, Address(t, 1, 5), "첫 줄");
+        c.Equal(address, Address(t, 2, 5), "가운데 줄");
+        c.Equal(address, Address(t, 3, 5), "끝 줄");
+        c.Equal(1, t.Links().Count, "모아 볼 때도 하나");
     }
 
     /// <summary>같은 링크가 앞줄 끝과 다음 줄 가운데에 있다 — 그 사이의 글과 링크는 그대로다.</summary>

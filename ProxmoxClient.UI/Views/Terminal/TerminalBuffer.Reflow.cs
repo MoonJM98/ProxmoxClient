@@ -243,6 +243,7 @@ public sealed partial class TerminalBuffer
         } while (pos < length);
 
         for (var i = a; i <= b; i++) output[^1].IsCommand |= old(i).IsCommand;
+        output[^1].Ended = old(b).Ended;
     }
 
     /// <summary>줄 끝에서 다음 글자를 기다리던 위치는 한 칸 뒤 — 줄 끝이면 그대로 기다린다(NewCol == columns).</summary>
