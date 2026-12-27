@@ -1,9 +1,11 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -35,6 +37,16 @@ public static partial class TerminalChecks
             _c.Window.TouchEnd(finger, at);
             _c.Pump(600);
             _c.Check("다시 그리는 프로그램에 손가락만 대기", "고른 것이 없으니 새 출력을 알리지 않는다", $"{told}", !told);
+
+            // 앱이 바빠 시계가 늦은 것처럼 — 뗄 때에야 오래 누른 것을 안다
+            finger = _c.Window.TouchBegin(at);
+            var touched = Lines()[0];
+            ((DispatcherTimer)typeof(TerminalView).GetField("_longPress", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Terminal)!).Stop();
+            _c.Pump(600);
+            _c.Window.TouchEnd(finger, at);
+            _c.Check("바쁠 때 길게 누르기", $"손가락을 댄 때의 {touched}", Terminal.GetSelectedText(), touched == $"{Terminal.GetSelectedText()} 끝");
+            Terminal.ClearSelection();
+            _c.Pump(300);
         }
 
         if (PlatformInfo.IsTouch) Hold(At("답변1"));

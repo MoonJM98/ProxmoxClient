@@ -173,18 +173,16 @@ public sealed partial class TerminalView
     /// <summary>길게 누른 곳의 단어를 고른다. 빈 곳이면 붙여넣기 막대를 띄운다.</summary>
     private void PickTouched()
     {
-        ClearSelection();
         CellRange? word;
-        lock (Buffer.Gate) word = Buffer.WordAt(_touchCell);
+        lock (Buffer.Gate) word = Buffer.WordAt(_touchCell); // 고른 것을 먼저 풀면 멈춰 둔 출력이 그려져 글이 달아난다
         if (word is { } picked)
         {
             PickTouched(picked);
-        }
-        else
-        {
-            _menuAt = _touchStart;
+            return;
         }
 
+        ClearSelection();
+        _menuAt = _touchStart;
         Refresh();
     }
 
