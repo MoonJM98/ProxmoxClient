@@ -9,7 +9,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>주소·명령을 쉽게 복사하기 — 링크 누르기(가리키기), 프로그램이 끊어 쓴 긴 주소, 여러 줄 명령, 링크 모아 보기.</summary>
+/// <summary>주소·명령을 쉽게 복사하기 — 링크 누르기(가리키기), 프로그램이 끊어 쓴 긴 주소, 링크 모아 보기.</summary>
 public static partial class TerminalChecks
 {
     private const string Notes = "https://example.com/notes";
@@ -100,11 +100,10 @@ public static partial class TerminalChecks
         Picked("들여 쓴 여러 줄", $"curl -fsSL {_download}\n-o SHA256SUMS.txt");
         bar = Bar();
         _c.Shot("terminal-touch-lines");
-        _c.Check("여러 줄의 막대", "복사·한 줄로 복사·모두 선택", string.Join(" / ", bar.Select(b => b.Content)),
-            bar.Select(b => b.Content).SequenceEqual(new object[] { L.T("TerminalWindow_02"), L.T("Term_CopyOneLine"), L.T("Term_SelectAll") }));
-        Tap(bar[1]);
+        _c.Check("여러 줄의 막대", "복사·모두 선택", string.Join(" / ", bar.Select(b => b.Content)),
+            bar.Select(b => b.Content).SequenceEqual(new object[] { L.T("TerminalWindow_02"), L.T("Term_SelectAll") }));
+        Tap(bar[0]);
         _c.Pump(200);
-        _c.Check("한 줄로 복사", "빈칸으로 이은 명령", Copied(), Copied() == $"curl -fsSL {_download} -o SHA256SUMS.txt");
 
         // 마우스를 받는 프로그램(Claude Code)에서도 — 누른 것은 프로그램에도 알린다
         Terminal.Send("printf '\\e[?1000h\\e[?1006h'; cat > /dev/null\r", false);
@@ -113,6 +112,7 @@ public static partial class TerminalChecks
         Tap(At("github"));
         _c.Check("마우스를 받는 프로그램의 링크", "막대와 클릭 보고", $"막대 {Bar().Count} · 보고 {Log()[before..].Contains("[<0;")}", Bar().Count == 2 && Log()[before..].Contains("[<0;"));
         Terminal.Send("\x03", false);
+        Until(() => Prompt().EndsWith('#')); // ^C 에 이어 친 글은 버려질 수 있다
         Run("printf '\\e[?1000l\\e[?1006l'");
         ClearLine();
     }

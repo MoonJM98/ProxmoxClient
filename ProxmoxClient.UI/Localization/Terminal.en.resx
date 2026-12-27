@@ -13,8 +13,8 @@
   <data name="Term_CopyLink" xml:space="preserve">
     <value>Copy link</value>
   </data>
-  <data name="Term_CopyOneLine" xml:space="preserve">
-    <value>Copy as one line</value>
+  <data name="Term_CopyJoined" xml:space="preserve">
+    <value>Copy unwrapped</value>
   </data>
   <data name="Term_Links" xml:space="preserve">
     <value>Links in the output</value>
@@ -99,6 +99,9 @@
   </data>
   <data name="Term_GuideDragDo" xml:space="preserve">
     <value>Select text. Double-click and drag selects words, triple-click and drag selects lines</value>
+  </data>
+  <data name="Term_GuideEnter" xml:space="preserve">
+    <value>Marks a real line break in the selection. Lines without it only wrap to fit the screen</value>
   </data>
   <data name="Term_GuideBlock" xml:space="preserve">
     <value>Alt+drag</value>

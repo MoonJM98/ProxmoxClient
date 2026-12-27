@@ -48,6 +48,7 @@ public sealed partial class TerminalView : Grid
     public TerminalView()
     {
         Buffer = new TerminalBuffer(80, 24);
+        Buffer.ClipboardWrite += OnRemoteCopy;
         _renderer = new TerminalRenderer(DefaultFontSize);
         Background = _background;
         ClipToBounds = true;

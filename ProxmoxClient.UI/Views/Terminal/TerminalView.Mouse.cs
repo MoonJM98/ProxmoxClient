@@ -163,7 +163,8 @@ public sealed partial class TerminalView
             return;
         }
 
-        if (!_dragTold && (_mouseButtons & 1) != 0 && Distance(pos, _pressPos) > _renderer.CellWidth * 2)
+        // Claude Code 는 끈 글을 스스로 복사한다
+        if (!_dragTold && !Buffer.IsClaudeCode && (_mouseButtons & 1) != 0 && Distance(pos, _pressPos) > _renderer.CellWidth * 2)
         {
             _dragTold = true;
             DragTaken?.Invoke();

@@ -84,8 +84,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _terminal.Zoomed += SaveFontSizeSoon;
         _terminal.Menu = BuildMenu;
         _terminal.DragTaken += TellShiftDrag;
-        // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
-        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(() =>
+        _terminal.RemoteCopied += text => Dispatcher.UIThread.Post(() =>
             _ = ClipboardHelper.SetTextAsync(text, L.T("Terminal_RemoteCopied", text.Length)));
         _terminal.StickyModifiers = PeekSticky;
         _terminal.ClearStickyModifiers = ClearSticky;

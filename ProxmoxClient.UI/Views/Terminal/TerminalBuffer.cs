@@ -87,6 +87,10 @@ public sealed partial class TerminalBuffer
     public int CursorStyle { get; private set; }
 
     public bool IsAlternateScreen { get; private set; }
+
+    /// <summary>Claude Code 가 떠 있다 — 창 제목이 '✳ …' 이다.</summary>
+    public bool IsClaudeCode { get; private set; }
+
     public bool ApplicationCursorKeys { get; private set; }
     public bool ApplicationKeypad { get; private set; }
     public bool BracketedPaste { get; private set; }
@@ -575,8 +579,10 @@ public sealed partial class TerminalBuffer
         if (ColorOsc(code, sep < 0 ? "" : text[(sep + 1)..], bel)) return;
         if (sep <= 0) return;
 
-        if (code == "52") ClipboardOsc(text[(sep + 1)..]);
-        if (code == "8") SetLink(text[(sep + 1)..]);
+        var value = text[(sep + 1)..];
+        if (code == "52") ClipboardOsc(value);
+        if (code == "8") SetLink(value);
+        if (code is "0" or "2") IsClaudeCode = value.StartsWith("✳ ") || IsClaudeCode && value is [> '\u2000', ' ', ..]; // 일하는 동안은 '◐ …'
     }
 
     /// <summary>
@@ -1516,6 +1522,7 @@ public sealed partial class TerminalBuffer
         if (alternate == IsAlternateScreen) return;
 
         IsAlternateScreen = alternate;
+        IsClaudeCode &= alternate;
         if (alternate && clear)
             foreach (var line in _alt)
                 line.Reset(TerminalColor.Default);

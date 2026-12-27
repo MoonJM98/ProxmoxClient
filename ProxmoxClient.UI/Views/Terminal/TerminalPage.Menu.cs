@@ -33,7 +33,7 @@ public sealed partial class TerminalPage
                 Item("Term_CopyLast", null, CopyLastAsync)
             }
         };
-        if (_terminal.HasSeveralLines) menu.Items.Insert(1, Item("Term_CopyOneLine", null, () => _terminal.CopyAsync(true)));
+        if (_terminal.HasBrokenLines) menu.Items.Insert(1, Item("Term_CopyJoined", null, () => _terminal.CopyAsync(true)));
         if (link is not null)
         {
             menu.Items.Add(new Separator());
@@ -138,6 +138,7 @@ public sealed partial class TerminalPage
             ?
             [
                 (L.T("Con_GuideHold"), L.T("Term_GuideHoldDo")),
+                ("↵", L.T("Term_GuideEnter")),
                 (L.T("Con_GuideTap"), L.T("Term_GuideTapDo")),
                 (L.T("Term_GuideLinkTap"), L.T("Term_GuideLinkDo")),
                 (L.T("Con_GuideDrag"), L.T("Term_GuideScrollDo")),
@@ -146,6 +147,7 @@ public sealed partial class TerminalPage
             :
             [
                 (L.T("Term_GuideDrag"), L.T("Term_GuideDragDo")),
+                ("↵", L.T("Term_GuideEnter")),
                 (L.T("Term_GuideBlock"), L.T("Term_GuideBlockDo")),
                 (L.T("Term_GuideExtend"), L.T("Term_GuideExtendDo")),
                 (L.T("Term_GuideShift"), L.T("Term_GuideShiftDo")),

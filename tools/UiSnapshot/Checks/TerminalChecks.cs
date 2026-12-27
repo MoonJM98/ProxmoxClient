@@ -81,6 +81,7 @@ public static partial class TerminalChecks
         }
 
         CopyWhileRedrawing();
+        CopyWrapped();
         CopyLastResult();
         ListLinks();
         TypeEmoji();
@@ -507,9 +508,6 @@ public static partial class TerminalChecks
         _c.Shot("terminal-menu-link");
         Choose(onLink, "Term_CopyLink");
         _c.Check("메뉴의 링크 주소 복사", Address, Copied(), Copied() == Address);
-        Drag(At("alpha"), At("two"));
-        Choose(OpenMenu(At("one")), "Term_CopyOneLine");
-        _c.Check("메뉴의 한 줄로 복사", "두 줄이 한 줄로", Copied(), Copied() == "alpha beta gamma delta one t");
         Choose(OpenMenu(At("example")), "Mb_OpenLinkTitle");
         await CloseOpenedAsync("메뉴의 링크 열기", Address);
         Choose(OpenMenu(At("one")), "Term_SelectAll");
@@ -599,7 +597,7 @@ public static partial class TerminalChecks
         Tap(Bar()[1]);
         var all = Terminal.GetSelectedText();
         _c.Shot("terminal-touch-all");
-        _c.Check("막대의 [모두 선택]", "지난 출력부터", $"{all.Split('\n').Length}줄 · 막대 {Bar().Count}", all.Contains("지난 출력 1\n") && all.TrimEnd().EndsWith('#') && Bar().Count == 3);
+        _c.Check("막대의 [모두 선택]", "지난 출력부터", $"{all.Split('\n').Length}줄 · 막대 {Bar().Count}", all.Contains("지난 출력 1\n") && all.TrimEnd().EndsWith('#') && Bar().Count == 2);
         Tap(At("alpha"));
 
         // 기기가 손가락을 가져가면(뒤로 가기 제스처) 뗐다는 신호가 없다 — 그 뒤에도 그대로 쓸 수 있어야 한다

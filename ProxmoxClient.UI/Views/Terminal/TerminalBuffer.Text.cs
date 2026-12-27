@@ -128,10 +128,63 @@ public sealed partial class TerminalBuffer
         return Continues(row) && IsPad(cells[^1]) && GetAbsoluteLine(row + 1)!.Cells[0].Width == 2 ? cells.Length - 1 : cells.Length;
     }
 
+    /// <summary>문단을 화면 폭에 맞춰 나누며 낱말 사이의 빈칸이 줄바꿈이 된 곳(으로 보이는 곳).</summary>
+    public const char SpaceBreak = '\v';
+
+    /// <summary>프로그램이 화면 끝에서 글자를 끊은 곳(으로 보이는 곳).</summary>
+    public const char EdgeBreak = '\f';
+
+    /// <summary>
+    ///     그 줄 끝에 있던 것 — 진짜 엔터면 '\n', 이어진 줄이면 '\0'. 보통 셸의 줄 끝은 정확히 알지만, 화면을 스스로 그리는
+    ///     프로그램(Claude Code·man·vim)은 폭에 맞춰 나눈 줄도 엔터와 똑같이 보낸다 — 그런 줄은 짐작해 <see cref="SpaceBreak" /> 나
+    ///     <see cref="EdgeBreak" />.
+    /// </summary>
+    internal char BreakAt(long row)
+    {
+        if (Continues(row, Joining.Words)) return '\0';
+        if (!IsAlternateScreen && !FocusReporting || !NextWordOverflows(row)) return '\n';
+
+        return IsAlternateScreen && Continues(row, Joining.Edges) ? EdgeBreak : SpaceBreak;
+    }
+
+    /// <summary>다음 줄의 첫 낱말이 이 줄에 들어가지 않는가. 목록·표·프롬프트와 더 들여 쓴 줄은 새로 시작한 줄이다.</summary>
+    private bool NextWordOverflows(long row)
+    {
+        const int slack = 2; // 끝 한두 칸을 비워 두는 프로그램도 있다(man)
+        if (FirstWord(row) is not { } first || FirstWord(row + 1) is not { } next) return false;
+
+        var cells = GetAbsoluteLine(row)!.Cells;
+        var last = Array.FindLastIndex(cells, cell => !cell.IsEmpty);
+        if (IsFrame(cells[last].Rune) || IsFrame(next.Text[0]) || NewItem().IsMatch(next.Text) || next.Text == first.Text) return false;
+
+        var start = NewItem().IsMatch(first.Text) ? FirstWord(row, first.End)?.Start : first.Start; // 목록 표시 뒤의 글
+        return next.Start <= start && last + 2 + next.End - next.Start > Columns - slack;
+
+        static bool IsFrame(int rune) => rune is >= '─' and <= '▟';
+    }
+
+    /// <summary>그 줄의 <paramref name="from" /> 칸부터 첫 낱말과 자리(<c>End</c> 는 바로 뒤 칸). 인용문의 세로줄은 건너뛴다. 없으면 null.</summary>
+    private (string Text, int Start, int End)? FirstWord(long row, int from = 0)
+    {
+        if (GetAbsoluteLine(row) is not { Cells: var cells } || from >= cells.Length) return null;
+
+        var start = Array.FindIndex(cells, from, cell => !cell.IsEmpty && cell.Rune != '▎');
+        if (start < 0) return null;
+
+        var end = Array.FindIndex(cells, start, cell => cell.IsEmpty);
+        if (end < 0) end = cells.Length;
+        return (GetText(row, start, row, end - 1), start, end);
+    }
+
+    /// <summary>목록의 새 항목, 프롬프트, 셸의 주석.</summary>
+    [GeneratedRegex(@"^([-*+•●⏺○◦·]|\d{1,3}[.)]|[$#%>❯]|[\w.-]+@[\w.-]+:.*)$")]
+    private static partial Regex NewItem();
+
     /// <summary>
     ///     두 위치 사이 글자(끝 포함). 저절로 접힌 줄과 프로그램이 끊은 긴 낱말은 붙이고, 줄 끝 공백은 지운다.
+    ///     <paramref name="guessed" /> 면 프로그램이 나눈 것으로 보이는 줄 끝은 '\n' 대신 <see cref="BreakAt" /> 의 글자로 둔다.
     /// </summary>
-    public string GetText(long startRow, int startCol, long endRow, int endCol)
+    public string GetText(long startRow, int startCol, long endRow, int endCol, bool guessed = false)
     {
         if (startRow > endRow || startRow == endRow && startCol > endCol)
             (startRow, startCol, endRow, endCol) = (endRow, endCol, startRow, startCol);
@@ -163,7 +216,7 @@ public sealed partial class TerminalBuffer
                 var s = text.ToString();
                 var more = r != endRow && Continues(r, Joining.Words);
                 sb.Append(more ? s : s.TrimEnd(' '));
-                if (r != endRow && !more) sb.Append('\n');
+                if (r != endRow && !more) sb.Append(guessed ? BreakAt(r) : '\n');
                 from = more ? StartAfter(r) : 0;
             }
         }
@@ -172,10 +225,10 @@ public sealed partial class TerminalBuffer
     }
 
     /// <summary>고른 부분들의 글 — 네모로 골랐으면 줄마다 한 부분이다.</summary>
-    public string GetText(IEnumerable<CellRange> parts)
+    public string GetText(IEnumerable<CellRange> parts, bool guessed = false)
     {
         lock (Gate)
-            return string.Join('\n', parts.Select(p => GetText(p.Start.Row, p.Start.Col, p.End.Row, p.End.Col)));
+            return string.Join('\n', parts.Select(p => GetText(p.Start.Row, p.Start.Col, p.End.Row, p.End.Col, guessed)));
     }
 
     /// <summary>지난 출력부터 모두 — 대체 화면(vim·tmux)을 보는 중이면 그 뒤에 가려진 화면도 넣는다.</summary>

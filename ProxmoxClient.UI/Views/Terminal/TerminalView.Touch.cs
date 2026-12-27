@@ -38,7 +38,7 @@ public sealed partial class TerminalView
     private readonly Canvas _overlay = new();
 
     private Border? _bar;
-    private Button _barCopy = null!, _barOneLine = null!, _barAddress = null!, _barOpen = null!, _barPaste = null!, _barAll = null!;
+    private Button _barCopy = null!, _barJoined = null!, _barAddress = null!, _barOpen = null!, _barPaste = null!, _barAll = null!;
     private Point? _menuAt; // 길게 누른 빈 곳
 
     private void PressTouch(IPointer pointer, Point pos)
@@ -300,11 +300,11 @@ public sealed partial class TerminalView
 
     // ------------------------------------------------------------ 막대
 
-    /// <summary>고른 곳 가까이에 뜨는 막대 — 링크면 [복사][주소 복사][열기], 여러 줄이면 [복사][한 줄로 복사], 아니면 [복사][붙여넣기].</summary>
+    /// <summary>고른 곳 가까이에 뜨는 막대 — 링크면 [복사][주소 복사][열기], 폭에 맞춰 나뉜 줄이면 [복사][줄 이어서 복사], 아니면 [복사][붙여넣기].</summary>
     private Border BuildBar()
     {
         _barCopy = BarButton(L.T("TerminalWindow_02"), () => CopyPickedAsync(false));
-        _barOneLine = BarButton(L.T("Term_CopyOneLine"), () => CopyPickedAsync(true));
+        _barJoined = BarButton(L.T("Term_CopyJoined"), () => CopyPickedAsync(true));
         _barAddress = BarButton(L.T("Term_CopyLink"), () => SelectedLink is { } link ? CopyAddressAsync(link) : Task.CompletedTask);
         _barOpen = BarButton(L.T("GuestFiles_Open"), () => SelectedLink is { } link ? OpenLinkAsync(link) : Task.CompletedTask);
         _barPaste = BarButton(L.T("TerminalWindow_04"), () =>
@@ -320,13 +320,13 @@ public sealed partial class TerminalView
         });
         return Floating(new StackPanel
         {
-            Orientation = Orientation.Horizontal, Children = { _barCopy, _barOneLine, _barAddress, _barOpen, _barPaste, _barAll }
+            Orientation = Orientation.Horizontal, Children = { _barCopy, _barJoined, _barAddress, _barOpen, _barPaste, _barAll }
         });
     }
 
-    private async Task CopyPickedAsync(bool oneLine)
+    private async Task CopyPickedAsync(bool joined)
     {
-        if (await CopyAsync(oneLine)) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+        if (await CopyAsync(joined)) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
     }
 
     /// <summary>터미널 위에 뜨는 막대의 테두리.</summary>
@@ -363,7 +363,7 @@ public sealed partial class TerminalView
         if (_bar is null) _overlay.Children.Add(_bar = BuildBar());
         var (link, several) = (SelectedLink, HasSeveralLines);
         _barCopy.IsVisible = HasSelection;
-        _barOneLine.IsVisible = several && link is null;
+        _barJoined.IsVisible = HasBrokenLines && link is null;
         _barAddress.IsVisible = link?.IsHidden == true;
         _barOpen.IsVisible = link is not null;
         _barPaste.IsVisible = link is null && !several && DropPlace?.Invoke() is not null; // 연결돼 있을 때만

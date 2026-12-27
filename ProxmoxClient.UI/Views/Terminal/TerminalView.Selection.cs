@@ -1,6 +1,8 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using ProxmoxClient.UI.Platform;
@@ -43,7 +45,10 @@ public sealed partial class TerminalView
     private Point _dragPos;
     private bool _edgeScrolling;
 
-    /// <summary>고른 순간의 글 — 같은 자리에 다시 그리는 프로그램(top)이 그 위에 덮어써도 고른 그대로 복사한다.</summary>
+    /// <summary>
+    ///     고른 순간의 글 — 같은 자리에 다시 그리는 프로그램(top)이 그 위에 덮어써도 고른 그대로 복사한다. 줄 끝은
+    ///     <see cref="TerminalBuffer.BreakAt" /> 의 글자다.
+    /// </summary>
     private string _picked = string.Empty;
 
     /// <summary>고르는 동안 미뤄 둔 출력 — 미루지 않을 때는 null. <see cref="TerminalBuffer.Gate" /> 안에서 쓴다.</summary>
@@ -80,7 +85,25 @@ public sealed partial class TerminalView
     private IEnumerable<CellRange> SelectedParts => _unit == SelectUnit.Block ? Buffer.Block(_from!.Value.Start, _to.Start) : [Selected];
 
     /// <summary>고른 글. 고른 줄이 지난 출력에서도 버려졌으면 없는 것이다 — 보이지 않는 글이 Ctrl+C 를 막지 않게.</summary>
-    public string GetSelectedText() => HasSelection && Selected.End.Row >= Buffer.DroppedLines ? _picked : string.Empty;
+    public string GetSelectedText()
+    {
+        if (!HasSelection || Selected.End.Row < Buffer.DroppedLines) return string.Empty;
+
+        var text = _picked.Replace(TerminalBuffer.SpaceBreak, '\n').Replace(TerminalBuffer.EdgeBreak, '\n');
+        return _unit == SelectUnit.Block ? text : Unindent(text, Selected.Start.Col);
+    }
+
+    /// <summary>고른 글 — 프로그램이 화면 폭에 맞춰 나눈 것으로 보이는 줄은 잇는다.</summary>
+    private string GetJoinedText()
+    {
+        return Unindent(EdgeBreaks().Replace(SpaceBreaks().Replace(_picked, " "), ""), Selected.Start.Col);
+    }
+
+    [GeneratedRegex(@"\v[ ▎]*")]
+    private static partial Regex SpaceBreaks();
+
+    [GeneratedRegex(@"\f[ ▎]*")]
+    private static partial Regex EdgeBreaks();
 
     private void Select(CellRange from, CellRange to)
     {
@@ -94,8 +117,7 @@ public sealed partial class TerminalView
     {
         if (SelectedLink is { IsHidden: false } link && link.Range == Selected) return link.Address.OriginalString; // tmux 가 끊은 자리에도 줄바꿈 없이
 
-        var text = Buffer.GetText(SelectedParts);
-        return _unit == SelectUnit.Block ? text : Unindent(text, Selected.Start.Col);
+        return Buffer.GetText(SelectedParts, true);
     }
 
     /// <summary>들여 쓴 글을 첫 글자부터 골랐으면 나머지 줄도 그만큼 당긴다 — 답변 속 코드를 그대로 붙여 넣을 수 있게.</summary>
@@ -108,22 +130,14 @@ public sealed partial class TerminalView
         return string.Join('\n', lines.Select((line, i) => i == 0 || line.Length == 0 ? line : line[indent..]));
     }
 
-    /// <summary>여러 줄을 한 줄로 잇는다 — 화면 폭에 맞춰 나뉜 명령을 붙여 넣을 수 있게. 줄 끝의 \ 는 뺀다.</summary>
-    public static string OneLine(string text)
-    {
-        return string.Join(' ', text.Split('\n').Select(line => line.Trim().TrimEnd('\\').TrimEnd()).Where(line => line.Length > 0));
-    }
+    /// <summary>줄바꿈이 든 글을 골랐다.</summary>
+    private bool HasSeveralLines => HasSelection && _picked.AsSpan().ContainsAny('\n', TerminalBuffer.SpaceBreak, TerminalBuffer.EdgeBreak);
 
-    /// <summary>한 줄(접힌 줄은 이어서 한 줄)보다 많이 골랐다.</summary>
-    public bool HasSeveralLines
-    {
-        get
-        {
-            if (!HasSelection) return false;
+    /// <summary>[줄 이어서 복사]가 뜻이 있다 — 프로그램이 화면 폭에 맞춰 나눈 것으로 보이는 줄이 있다.</summary>
+    public bool HasBrokenLines => HasSelection && !AsksOriginal && _picked.AsSpan().ContainsAny(TerminalBuffer.SpaceBreak, TerminalBuffer.EdgeBreak);
 
-            lock (Buffer.Gate) return Buffer.LineAt(Selected.Start.Row).End.Row < Selected.End.Row;
-        }
-    }
+    /// <summary>Claude Code 의 화면에서 여러 줄을 골랐다 — 원문을 받아 올 수 있다.</summary>
+    private bool AsksOriginal => Buffer.IsClaudeCode && Tracking != MouseTracking.None && _unit != SelectUnit.Block && HasSeveralLines;
 
     /// <summary>고른 것이 링크 하나이거나 그 일부면 그 링크.</summary>
     private TerminalBuffer.Link? SelectedLink
@@ -140,17 +154,59 @@ public sealed partial class TerminalView
     /// <summary>지난 출력까지 모두.</summary>
     public string GetAllText() => Buffer.GetAllText();
 
-    /// <summary>고른 글을 복사한다. 고른 것이 없거나 클립보드를 쓸 수 없으면(이미 알렸다) false.</summary>
-    public async Task<bool> CopyAsync(bool oneLine = false)
+    /// <summary>
+    ///     고른 글을 복사한다. <paramref name="joined" /> 면 화면 폭에 맞춰 나뉜 것으로 보이는 줄을 잇는다. 고른 것이 없거나 클립보드를 쓸 수
+    ///     없으면(이미 알렸다) false.
+    /// </summary>
+    public async Task<bool> CopyAsync(bool joined = false)
     {
         var text = GetSelectedText();
-        if (oneLine) text = OneLine(text);
         if (text.Length == 0) ClearSelection(); // 빈칸뿐이다
         if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return false;
+
+        if (AsksOriginal)
+        {
+            (text, var range) = (GetJoinedText(), Selected);
+            ClearSelection(); // 미뤄 둔 출력을 먼저 그려야 답이 온다
+            text = await AskOriginalAsync(range, text) ?? text;
+            return await ClipboardHelper.UseAsync(() => clipboard.SetTextAsync(text));
+        }
+
+        if (joined) text = GetJoinedText();
         if (!await ClipboardHelper.UseAsync(() => clipboard.SetTextAsync(text))) return false;
 
         ClearSelection();
         return true;
+    }
+
+    /// <summary>
+    ///     Claude Code 는 제 화면에서 끈 글을 원문대로(진짜 엔터만 넣어) 복사해 준다(OSC 52) — 고른 곳을 대신 끌어 그 글을 받는다. 답이 없거나
+    ///     고른 글과 다르면 null.
+    /// </summary>
+    private async Task<string?> AskOriginalAsync(CellRange range, string text)
+    {
+        const int patience = 1000; // ms — 보통은 한 번 오가는 시간이면 온다
+        var asked = _asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var top = Buffer.AbsoluteRow(0, 0);
+        ReportMouse(0, (range.Start.Col, (int)(range.Start.Row - top)), false, KeyModifiers.None);
+        ReportMouse(32, (range.End.Col, (int)(range.End.Row - top)), false, KeyModifiers.None);
+        ReportMouse(0, (range.End.Col, (int)(range.End.Row - top)), true, KeyModifiers.None);
+        await Task.WhenAny(asked.Task, Task.Delay(patience));
+        _asked = null;
+        return asked.Task.IsCompletedSuccessfully && Letters(await asked.Task) == Letters(text) ? await asked.Task : null;
+
+        static string Letters(string s) => string.Concat(s.Where(char.IsLetterOrDigit)); // 들여쓰기·목록 표시·표의 선은 다를 수 있다
+    }
+
+    /// <summary>원문을 물어 두었다.</summary>
+    private volatile TaskCompletionSource<string>? _asked;
+
+    /// <summary>원격 프로그램이 이 기기의 클립보드에 넣으라고 보낸 글(tmux·vim 의 복사). 수신 스레드에서 불린다.</summary>
+    public event Action<string>? RemoteCopied;
+
+    private void OnRemoteCopy(string text)
+    {
+        if (_asked?.TrySetResult(text) != true) RemoteCopied?.Invoke(text);
     }
 
     public void SelectAll()
@@ -320,6 +376,30 @@ public sealed partial class TerminalView
         if (!HasSelection) return;
 
         foreach (var part in SelectedParts) FillCells(context, part, offset, _renderer.Brush(0x3B78FF, 0x70));
+        DrawEnters(context, offset);
+    }
+
+    /// <summary>고른 줄 가운데 엔터로 끝난 곳에 ↵ — 표시가 없으면 화면 폭 때문에 나뉜 줄이다.</summary>
+    private void DrawEnters(DrawingContext context, int offset)
+    {
+        if (_unit == SelectUnit.Block) return;
+
+        var ((first, _), (last, _)) = Selected;
+        var (w, h) = (_renderer.CellWidth, _renderer.CellHeight);
+        var pen = new Pen(_renderer.Brush(0xFFFFFF, 0xD0), Math.Max(1, TerminalFontSize / 12));
+        var top = Buffer.AbsoluteRow(0, offset);
+        for (var row = Math.Max(first, top); row < Math.Min(last, top + Buffer.Rows); row++)
+        {
+            if (Buffer.BreakAt(row) != '\n') continue;
+
+            var used = Array.FindLastIndex(Buffer.GetAbsoluteLine(row)!.Cells, cell => !cell.IsEmpty) + 1;
+            var x = Math.Min(Pad.Left + (used + 0.3) * w, _surface.Bounds.Width - w);
+            var y = Pad.Top + (row - top + 0.62) * h;
+            context.DrawLine(pen, new Point(x + 0.9 * w, y - 0.32 * h), new Point(x + 0.9 * w, y));
+            context.DrawLine(pen, new Point(x + 0.9 * w, y), new Point(x, y));
+            context.DrawLine(pen, new Point(x, y), new Point(x + 0.35 * w, y - 0.16 * h));
+            context.DrawLine(pen, new Point(x, y), new Point(x + 0.35 * w, y + 0.16 * h));
+        }
     }
 
     /// <summary>범위의 칸을 칠한다 — 보이는 줄만.</summary>

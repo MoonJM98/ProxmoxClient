@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -8,6 +9,7 @@ using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Terminal;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -40,6 +42,62 @@ public static partial class TerminalChecks
         _c.Check("전체 화면 프로그램에서 [전체 복사]", L.T("Term_CopiedScreen"), $"{Dialogs.ToastText}", Dialogs.ToastText == L.T("Term_CopiedScreen") && Copied().Contains("답변1"));
         Terminal.Send("\x03", false);
         Until(() => !Terminal.Buffer.IsAlternateScreen && Prompt().EndsWith('#'));
+    }
+
+    /// <summary>프로그램이 화면 폭에 맞춰 나눈 줄 — [줄 이어서 복사]는 진짜 엔터(↵)에서만 줄을 바꾸고, Claude Code 에서는 [복사]가 원문을 받아 온다.</summary>
+    private static void CopyWrapped()
+    {
+        const string first = "The container is slow because its root disk lives on the same spinning pool that the nightly backup is writing to, and it has been so since the storage was moved last week.";
+        const string text = first + "\nStop the backup.";
+        var width = Terminal.Buffer.Columns - 2;
+        var shown = new List<string> { "" };
+        foreach (var word in first.Split(' '))
+            if (shown[^1].Length + 1 + word.Length > width) shown.Add(word);
+            else shown[^1] = $"{shown[^1]} {word}".TrimStart();
+        shown.Add("Stop the backup.");
+        // 마우스로 끌면 원문을 복사해 주는 프로그램 — 인자는 제목과 복사해 줄 글
+        File.WriteAllText($"/tmp/fakepve-shell/home/term-{_c.Port}/wrapped",
+            $"stty -echo -icanon; printf '\\e]0;%s\\a\\e[?1049h\\e[?1003h\\e[?1006h\\e[H' \"$1\"\nprintf '  %s\\n' {string.Join(' ', shown.Select(line => $"'{line}'"))}\n" +
+            "while IFS= read -rsn1 c; do case $c in m) [ \"$2\" ] && printf '\\e]52;c;%s\\a' \"$(printf %b \"$2\" | base64 -w0)\";; q) break;; esac; done\n" +
+            "printf '\\e[?1003l\\e[?1006l\\e[?1049l'; stty sane\n");
+
+        CopyAll("다른 프로그램", "", "", 0, string.Join('\n', shown));
+        CopyAll("다른 프로그램에서 줄 이어서", "", "", 1, text);
+        CopyAll("Claude Code", "✳ Claude Code", text.Replace("\n", "\\n\\n"), 0, text.Replace("\n", "\n\n")); // 화면으로는 알 수 없는 빈 줄까지
+        CopyAll("Claude Code 가 다른 글을 줄 때", "✳ Claude Code", "other", 0, text);
+        CopyAll("Claude Code 가 답하지 않을 때", "✳ Claude Code", "", 0, text);
+
+        void CopyAll(string name, string title, string answer, int button, string expected)
+        {
+            Terminal.Send($"clear; bash ~/term-{_c.Port}/wrapped '{title}' '{answer}'\r", false);
+            Until(() => Text().Contains("Stop the backup.") && Terminal.Buffer.MouseTracking != MouseTracking.None && Terminal.Buffer.IsClaudeCode == title.Length > 0);
+            var from = At("The container");
+            if (PlatformInfo.IsTouch)
+            {
+                Hold(from);
+                var cell = Terminal.CellSize;
+                Swipe(At("The", 2) + new Vector(cell.Width / 2 + 9, cell.Height / 2 + 9), At("backup.", 6), 8);
+                _c.Pump(200);
+            }
+            else Drag(from, At("backup.", 6), held: RawInputModifiers.Shift);
+
+            var choices = PlatformInfo.IsTouch ? Bar().Select(b => b.Content as string).ToList() : [];
+            if (button == 0) _c.Shot(title.Length > 0 ? "terminal-wrapped-claude" : "terminal-wrapped");
+            if (PlatformInfo.IsTouch) Tap(Bar()[button]);
+            else if (button == 0) Key(Avalonia.Input.Key.C, RawInputModifiers.Control);
+            else
+            {
+                Key(Avalonia.Input.Key.Apps, RawInputModifiers.None);
+                Until(() => MenuItems().Count > 0);
+                Choose(MenuItems(), "Term_CopyJoined");
+            }
+
+            _c.Pump(answer.Length > 0 ? 400 : 1300);
+            _c.Check(name, expected.ReplaceLineEndings("↵"), $"{Copied().ReplaceLineEndings("↵")} · {string.Join(" / ", choices)} · {Dialogs.ToastText}",
+                Copied() == expected && (!PlatformInfo.IsTouch || choices.Contains(L.T("Term_CopyJoined")) == (title.Length == 0)));
+            Terminal.Send("q", false);
+            Until(() => !Terminal.Buffer.IsAlternateScreen && Prompt().EndsWith('#'));
+        }
     }
 
     /// <summary>[더 보기] → 마지막 결과 복사.</summary>

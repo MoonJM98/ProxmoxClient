@@ -41,8 +41,49 @@ public static class SelectionTests
         c.Equal("def f():\n    return 1\n\nf()", TerminalView.Unindent("def f():\n      return 1\n\n  f()", 2), "첫 줄만큼 당긴다");
         c.Equal("a\n  b\nc", TerminalView.Unindent("a\n  b\nc", 2), "덜 들여 쓴 줄이 있으면 그대로");
         c.Equal("a\n  b", TerminalView.Unindent("a\n  b", 0), "줄 처음부터 골랐으면 그대로");
-        c.Equal("docker run -p 80:80 nginx", TerminalView.OneLine("docker run \\\n    -p 80:80 \\\n\n    nginx  "), "줄 끝의 \\ 와 들여쓰기를 뺀다");
-        c.Equal("ls", TerminalView.OneLine("ls\n"), "한 줄이면 줄바꿈만");
+    }
+
+    /// <summary>
+    ///     엔터와 화면 폭 때문에 나뉜 줄 가리기 — 보통 셸은 정확히 알고, 스스로 줄을 나누는 프로그램은 짐작한다(↵ 빈칸 · ␣ 낱말 사이 · ~ 글자 사이).
+    /// </summary>
+    public static void Breaks(Checker c)
+    {
+        string Copy(int columns, params string[] lines)
+        {
+            var t = Checker.Term(columns, 12);
+            Checker.Feed(t, string.Join("\r\n", lines));
+            return t.GetText([t.Everything()], true).Replace('\n', '↵').Replace(TerminalBuffer.SpaceBreak, '␣').Replace(TerminalBuffer.EdgeBreak, '~');
+        }
+
+        const string full = "\x1b[?1049h\x1b[H";
+        c.Equal("rm -rf /srv/old-files /srv/a↵ls /srv", Copy(20, "rm -rf /srv/old-files /srv/a", "ls /srv"), "보통 셸: 저절로 접힌 줄은 잇고 엔터는 그대로");
+        c.Equal("rm -rf /srv/old↵ls-everything", Copy(20, "rm -rf /srv/old", "ls-everything"), "보통 셸: 다음 낱말이 넘쳤을 자리여도 받은 것은 엔터다");
+        c.Equal("● VM 101이 느려진␣  까닭은 디스크입니다.↵  확인하세요.", Copy(20, full + "● VM 101이 느려진", "  까닭은 디스크입니다.", "  확인하세요."), "문단을 낱말 사이에서 나눴다");
+        c.Equal("  - 처음 한 번은␣    전체 백업이라␣    오래 걸립니다.↵  - 용량은 충분하다", Copy(20, full + "  - 처음 한 번은", "    전체 백업이라", "    오래 걸립니다.", "  - 용량은 충분하다"), "목록: 새 항목은 엔터");
+        c.Equal("  pvesm add nfs nas␣  --port 2049↵  ls", Copy(20, full + "  pvesm add nfs nas", "  --port 2049", "  ls"), "명령: 옵션부터 다음 줄로 넘긴 것은 잇는다");
+        c.Equal("  while started <␣  limit:↵      sleep(5)", Copy(20, full + "  while started <", "  limit:", "      sleep(5)"), "더 들여 쓴 줄은 새 줄");
+        c.Equal("▎ 백업 중에 노드를␣▎ 다시 켜지 마세요", Copy(20, full + "▎ 백업 중에 노드를", "▎ 다시 켜지 마세요"), "인용문");
+        c.Equal("│ pve1 │ 1.2 TB   │↵│ pve2 │ 820 GB   │", Copy(20, full + "│ pve1 │ 1.2 TB   │", "│ pve2 │ 820 GB   │"), "표");
+        c.Equal("Dec 27 02:00 started↵Dec 27 02:01 stopped", Copy(20, full + "Dec 27 02:00 started", "Dec 27 02:01 stopped"), "같은 말로 시작하는 줄(로그)");
+        c.Equal("x = compute(alpha, b~eta)", Copy(20, full + "x = compute(alpha, b", "eta)"), "vim 은 화면 끝에서 글자를 끊는다");
+        c.Equal("codex 가 스스로 나눈␣줄", Copy(20, "\x1b[?1004h" + "codex 가 스스로 나눈", "줄"), "보통 화면에서 도는 프로그램(포커스를 묻는다)");
+    }
+
+    /// <summary>Claude Code 가 떠 있는지는 창 제목으로 안다.</summary>
+    public static void ClaudeCode(Checker c)
+    {
+        var t = Checker.Term();
+        void After(string output, bool expected, string why)
+        {
+            Checker.Feed(t, output);
+            c.Equal(expected, t.IsClaudeCode, why);
+        }
+
+        After("\x1b]0;Claude Code\x07\x1b[?1049h", false, "아직 뜨는 중");
+        After("\x1b]0;✳ Claude Code\x07", true, "✳ 로 시작한다");
+        After("\x1b]0;◐ 백업 점검\x07", true, "일하는 동안");
+        After("\x1b[?1049l", false, "나왔다");
+        After("\x1b[?1049h\x1b]2;✳ 백업\x07\x1b]2;root@pve1: ~\x07", false, "다른 프로그램이 제목을 바꿨다");
     }
 
     /// <summary>마지막으로 실행한 명령의 결과만 — 명령 줄과 지금 프롬프트는 뺀다.</summary>

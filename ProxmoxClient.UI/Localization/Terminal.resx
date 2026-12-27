@@ -13,8 +13,8 @@
   <data name="Term_CopyLink" xml:space="preserve">
     <value>주소 복사</value>
   </data>
-  <data name="Term_CopyOneLine" xml:space="preserve">
-    <value>한 줄로 복사</value>
+  <data name="Term_CopyJoined" xml:space="preserve">
+    <value>줄 이어서 복사</value>
   </data>
   <data name="Term_Links" xml:space="preserve">
     <value>링크 모아 보기</value>
@@ -99,6 +99,9 @@
   </data>
   <data name="Term_GuideDragDo" xml:space="preserve">
     <value>글 고르기. 두 번 눌러 끌면 단어, 세 번 눌러 끌면 줄 단위로 넓어집니다</value>
+  </data>
+  <data name="Term_GuideEnter" xml:space="preserve">
+    <value>고른 글에서 엔터로 끝난 줄. 없으면 화면 폭 때문에 나뉜 줄입니다</value>
   </data>
   <data name="Term_GuideBlock" xml:space="preserve">
     <value>Alt+끌기</value>
