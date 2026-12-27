@@ -189,7 +189,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
                 {
                     if (_shift.IsChecked == true) _terminal.SendKey(Avalonia.Input.Key.Tab);
                     else _ = CompleteAsync();
-                }, L.T("Terminal_Completions", "…")),
+                }),
                 _ctrl, // 여기부터 방향키까지는 밀지 않아도 보이게 — 화면 키보드에 없고 메뉴를 고를 때(Claude Code) 쓴다
                 Key("↑", Avalonia.Input.Key.Up), Key("↓", Avalonia.Input.Key.Down),
                 Key("←", Avalonia.Input.Key.Left), Key("→", Avalonia.Input.Key.Right),

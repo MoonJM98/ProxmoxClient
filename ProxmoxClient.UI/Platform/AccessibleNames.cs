@@ -26,14 +26,9 @@ public static class AccessibleNames
         if (_installed) return;
 
         _installed = true;
-        // 툴팁(길게 누르면 뜨는 이름)이 있으면 그것이 이름
-        ToolTip.TipProperty.Changed.AddClassHandler<Control>((control, e) =>
-        {
-            if (e.NewValue is not string tip || tip.Length == 0) return;
-            var current = AutomationProperties.GetName(control);
-            // 이전 툴팁에서 따라 정한 이름이면 새 툴팁으로 바꾼다(직접 정한 이름은 그대로)
-            if (string.IsNullOrEmpty(current) || current == e.OldValue as string) AutomationProperties.SetName(control, tip);
-        });
+        ToolTip.TipProperty.Changed.AddClassHandler<Control>((control, e) => NameByTip(control, e.OldValue as string));
+        OnLoaded<Button>(button => NameByTip(button)); // 툴팁보다 나중에 글자를 넣은 단추
+        OnLoaded<MenuItem>(item => NameByTip(item));
         OnLoaded<TextBox>(NameInput);
         OnLoaded<ComboBox>(NameInput);
         OnLoaded<AutoCompleteBox>(NameInput);
@@ -57,6 +52,20 @@ public static class AccessibleNames
     private static void OnLoaded<T>(Action<T> name) where T : Control
     {
         Control.LoadedEvent.AddClassHandler<T>((control, _) => name(control), RoutingStrategies.Direct);
+    }
+
+    /// <summary>
+    ///     그림만 있는 단추는 툴팁(길게 누르면 뜨는 이름)이 이름이다. 글자가 보이면 그 글자를 읽고 툴팁은 설명으로 넘긴다 —
+    ///     '한 번 누르면 …' 이 Ctrl·Alt·Shift 의 이름이 되지 않게. 화면이 직접 정한 이름은 그대로.
+    /// </summary>
+    private static void NameByTip(Control control, string? oldTip = null)
+    {
+        if (ToolTip.GetTip(control) is not string { Length: > 0 } tip) return;
+
+        var hasWords = ((control as MenuItem)?.Header ?? (control as ContentControl)?.Content) is string text && text.Any(char.IsLetter);
+        if (hasWords) AutomationProperties.SetHelpText(control, tip);
+        var name = AutomationProperties.GetName(control);
+        if (string.IsNullOrEmpty(name) || name == tip || name == oldTip) AutomationProperties.SetName(control, hasWords ? null : tip);
     }
 
     private static bool IsNamed(Control control)

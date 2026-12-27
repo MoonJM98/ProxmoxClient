@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -85,7 +86,8 @@ public static class AccessChecks
 
     private static bool NotSpoken(string? name)
     {
-        return string.IsNullOrWhiteSpace(name) || name.Contains("ProxmoxClient.") || name.Contains("Avalonia.") || name.Contains(" { ");
+        return string.IsNullOrWhiteSpace(name) || name.Contains("ProxmoxClient.") || name.Contains("Avalonia.") || name.Contains(" { ") ||
+               Regex.IsMatch(name, @"^[A-Z]\w+_\w+$"); // 언어 파일에 없는 글귀
     }
 
     private static IEnumerable<AutomationPeer> Peers(AutomationPeer peer)
