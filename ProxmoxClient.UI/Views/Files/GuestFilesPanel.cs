@@ -248,15 +248,15 @@ public partial class GuestFilesPanel : UserControl
     }
 
     /// <summary>
-    ///     작업 하나를 실행 — 그동안 버튼을 막고, 실패는 상태 줄에 알린다. transfer 면 진행률·취소를 보인다.
+    ///     작업 하나를 실행 — 그동안 버튼을 막고, 실패는 상태 줄에 알린다. 옮기는 파일(transfer)이 있으면 진행률을 보인다.
     ///     취소하면 원격 작업은 멈출 수 없어 연결을 새로 연다(다음 작업 때 자동). flow 는 쓰기 확인 흐름의 이름이다.
     /// </summary>
-    private async Task RunAsync(string status, Func<CancellationToken, Task> work, bool transfer = false,
+    private async Task RunAsync(string status, Func<CancellationToken, Task> work, IReadOnlyList<string>? transfer = null,
         bool confirmed = false)
     {
         if (_busy is not null) return;
 
-        using var busy = new CancellationTokenSource();
+        using var busy = transfer is null ? new CancellationTokenSource() : new FileTransfer(transfer, Navigator.For(this).Window);
         _busy = busy;
         // 이 작업의 서버 요청(에이전트 명령 등)은 한 번의 확인으로 묶는다 — 화면이 이미 물었으면(confirmed) 다시 묻지 않는다
         using var flow = WriteConfirmation.Begin(FlowName, confirmed);
@@ -264,7 +264,7 @@ public partial class GuestFilesPanel : UserControl
         _status.Show(status);
         _progress.Value = 0;
         // 전송은 진행률, 그 밖(연결·목록·작업)은 움직이는 막대 — 무언가 하고 있음을 늘 보인다
-        _progress.IsIndeterminate = !transfer;
+        _progress.IsIndeterminate = transfer is null;
         _progress.IsVisible = true;
         // 취소는 늘 — 목록·지우기도 게스트가 멈추면(멈춘 네트워크 파일 시스템 등) 끝나지 않을 수 있다
         _cancelButton.IsVisible = true;

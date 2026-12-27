@@ -72,7 +72,7 @@ public sealed class UploadSheet : FormSheet
 
     protected override async Task SendAsync()
     {
-        using var cancel = new CancellationTokenSource();
+        using var cancel = new FileTransfer([_file.Name], Navigator.For(this).Window);
         CancelSending = cancel.Cancel;
         var meter = new TransferMeter(_file.Length);
         (string, string)? checksum = _checksum.Value is { Length: > 0 } text ? (text, TransferFields.Algorithm(text)!) : null;

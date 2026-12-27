@@ -224,10 +224,12 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
     }
 
     /// <summary>연결된 셸을 끊어도 되는지 묻는다(뒤로 가기·창 닫기·연결 끊기). 연결돼 있지 않으면 묻지 않는다.</summary>
-    public async Task<bool> ConfirmLeaveAsync()
+    /// <param name="alsoLost">함께 잃는 것 — 묻는 글 앞에 적는다.</param>
+    public async Task<bool> ConfirmLeaveAsync(string? alsoLost = null)
     {
+        var text = L.T(Guest is null ? "Con_LeaveShell" : "Con_LeaveGuest", Title);
         return !IsConnected || await AppServices.Dialogs.ConfirmAsync(L.T("Con_LeaveTitle"),
-            L.T(Guest is null ? "Con_LeaveShell" : "Con_LeaveGuest", Title), L.T("MainWindow_02"), true);
+            alsoLost is null ? text : $"{alsoLost}\n\n{text}", L.T("MainWindow_02"), true);
     }
 
     public Task DisconnectAsync()

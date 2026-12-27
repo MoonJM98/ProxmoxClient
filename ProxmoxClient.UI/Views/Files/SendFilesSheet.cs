@@ -60,7 +60,7 @@ internal sealed class SendFilesSheet : FormSheet
 
     protected override async Task SendAsync()
     {
-        using var cancel = new CancellationTokenSource();
+        using var cancel = new FileTransfer([.. _files.Select(f => f.Name)], Navigator.For(this).Window);
         CancelSending = cancel.Cancel;
         var progress = new Progress<long>(sent => ShowProgress((double)sent / Math.Max(1, _total), Format.UsedOf(sent, _total)));
         try

@@ -73,7 +73,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     /// <summary>보내는 중 — 닫히지 않는다.</summary>
     public bool IsBusy { get; private set; }
 
-    protected string Title { get; }
+    public string Title { get; }
 
     /// <summary>지금 보낼 수 있는가 — 아니면 [확인]을 끈다.</summary>
     protected bool CanSend
@@ -130,7 +130,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     }
 
     /// <summary>닫기 전에 버릴지 물을 글이 있는가.</summary>
-    protected virtual bool HasDraft => false;
+    public virtual bool HasDraft => false;
 
     /// <summary>뒤로 가기·Esc — [취소]와 달리 실수로 누르기 쉽다.</summary>
     public async void Dismiss()

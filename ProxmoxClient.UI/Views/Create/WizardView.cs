@@ -133,6 +133,9 @@ internal sealed class WizardView : UserControl
         _ = LoadAsync(load);
     }
 
+    /// <summary>고친 값이 있어 나갈 때 버릴지 묻는다.</summary>
+    public bool HasDraft => _changed;
+
     /// <summary>값을 고쳤다 — 이제부터 나갈 때 버릴지 묻는다. 상태 줄에 남은 문제는 지운다(칸 아래의 문제는 칸이 고친다).</summary>
     public void OnEdited()
     {

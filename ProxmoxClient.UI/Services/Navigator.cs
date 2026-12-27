@@ -4,6 +4,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Create;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Services;
@@ -106,6 +107,11 @@ public sealed class Navigator
 
     /// <summary>로그인한 서버의 첫 화면. 로그인 전이면 null.</summary>
     internal IServerHome? Home => _navigation?.NavigationStack.Select(page => page.DataContext).OfType<IServerHome>().FirstOrDefault();
+
+    /// <summary>저장하지 않은 글이 있는 화면들의 제목.</summary>
+    internal IEnumerable<string> UnsavedTitles => (_navigation?.NavigationStack ?? []).OfType<ContentPage>()
+        .Where(page => page.Content is IUnsavedChanges { HasUnsavedChanges: true } or WizardView { HasDraft: true })
+        .Select(page => $"{page.Header}");
 
     /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
     public bool IsClosing { get; private set; }
