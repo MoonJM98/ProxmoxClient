@@ -66,7 +66,7 @@
                                 </TextBox.InnerLeftContent>
                                 <TextBox.InnerRightContent>
                                     <!-- 적던 중에 포커스를 가져가면 키보드가 내려가고, 적지 않을 때 칸이 받으면 키보드가 뜬다 -->
-                                    <Button Classes="icon" Focusable="{Binding !$parent[TextBox].IsKeyboardFocusWithin}"
+                                    <Button Classes="icon" Focusable="{Binding !$parent[TextBox].IsKeyboardFocusWithin}" InputMethod.IsInputMethodEnabled="False"
                                             Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
                                             IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                         <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
