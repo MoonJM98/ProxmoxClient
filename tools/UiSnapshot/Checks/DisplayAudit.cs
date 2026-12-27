@@ -107,7 +107,7 @@ public static class DisplayAudit
     }
 
     /// <summary>찍은 화면에서 그 자리에 가장 많은 색.</summary>
-    private static Color Background(Avalonia.Media.Imaging.WriteableBitmap frame, Rect rect)
+    internal static Color Background(Avalonia.Media.Imaging.WriteableBitmap frame, Rect rect)
     {
         using var pixels = frame.Lock();
         var counts = new Dictionary<uint, int>();

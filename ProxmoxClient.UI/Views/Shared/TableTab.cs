@@ -382,7 +382,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var clear = new Button
         {
             Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 44 : 0, IsVisible = false,
+            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 44 : 0, IsVisible = false, Focusable = false, // 지운 뒤 이어서 적게
             Margin = new Thickness(0, PlatformInfo.IsTouch ? -1 : 0) // 테두리까지 덮는다 — 나올 때 칸이 커지지 않게
         };
         IconAssist.SetIcon(clear, Icon("IconX"));

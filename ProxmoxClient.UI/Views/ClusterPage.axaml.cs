@@ -27,6 +27,12 @@ public partial class ClusterPage : TabbedPage
         SearchRow.SizeChanged += (_, _) => PlaceStateChips();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == SafeAreaPaddingProperty) Classes.Set("inset", SafeAreaPadding.Left + SafeAreaPadding.Right > 0);
+    }
+
     /// <summary>찾는 말·거르기·정렬·묶기를 바꾸면 목록을 맨 위부터 보인다 — 보던 자리에 머물면 맨 앞에 온 줄을 못 보고 지나친다.</summary>
     private void StartAtTop(string? changed)
     {

@@ -22,6 +22,10 @@
     </NavigationPage.TopCommandBar>
 
     <TabbedPage.Styles>
+        <!-- 눕히면 카메라 구멍을 피해 옆을 비운다 — 그 자리가 검은 띠로 남지 않게 -->
+        <Style Selector="TabbedPage.inset">
+            <Setter Property="Background" Value="{DynamicResource PageBackgroundBrush}" />
+        </Style>
         <!-- 눕힌 화면에 알릴 문제가 있으면 이 줄을 빼서 게스트 한 대는 다 보이게 -->
         <Style Selector="StackPanel.low Grid.problem">
             <Setter Property="IsVisible" Value="False" />
@@ -61,7 +65,8 @@
                                           Data="{StaticResource IconSearch}" />
                                 </TextBox.InnerLeftContent>
                                 <TextBox.InnerRightContent>
-                                    <Button Classes="icon" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
+                                    <!-- 포커스를 가져가면 키보드가 내려간다 -->
+                                    <Button Classes="icon" Focusable="False" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
                                             IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                         <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
                                     </Button>

@@ -189,6 +189,8 @@ public sealed class TaskHistoryTab : UserControl
         };
         box.Bind(BackgroundProperty, box.GetResourceObservable("BrushControl"));
         box.Bind(BorderBrushProperty, box.GetResourceObservable("BrushBorder"));
+        if (PlatformInfo.IsTouch) // 어디를 눌러도 화면 키보드가 아니라 달력이 열리게
+            box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Template().OfType<TextBox>(), new Setter(IsHitTestVisibleProperty, false)));
         box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Template().OfType<Button>(),
             new Setter(BackgroundProperty, Brushes.Transparent), new Setter(BorderThicknessProperty, new Thickness(0)),
             new Setter(MinHeightProperty, 0d), new Setter(PaddingProperty, new Thickness(0)),
