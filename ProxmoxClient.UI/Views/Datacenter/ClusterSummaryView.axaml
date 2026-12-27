@@ -113,11 +113,11 @@
                                                 CommandParameter="{Binding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
                                                 <Ellipse Classes="dot" Fill="{Binding Node.Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                                                <DockPanel Grid.Column="1" Margin="10,0">
-                                                    <TextBlock Text="{Binding Node.Node}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    <TextBlock Classes="subtle" Margin="10,0,0,0" Text="{Binding Detail}"
-                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                </DockPanel>
+                                                <!-- 이름이 길면 주소는 아랫줄로 -->
+                                                <WrapPanel Grid.Column="1" Margin="10,0" ItemSpacing="10">
+                                                    <TextBlock Text="{Binding Node.Node}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock Classes="subtle" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </WrapPanel>
                                                 <TextBlock Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
                                                            Text="{Binding Node.UptimeSeconds, Converter={x:Static c:Conv.Uptime}}"
                                                            IsVisible="{Binding Node.IsOnline}" />

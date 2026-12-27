@@ -7,11 +7,12 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Datacenter;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트, 지워진 게스트, 빈 서버.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트, 지워진 게스트, 빈 서버, 긴 노드 이름.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -39,6 +40,7 @@ public static class HomeChecks
         await RefreshAsync();
         await TellsSlowServerAsync();
         await KeepsOfflineGuestsAsync();
+        await FitsLongNodeNameAsync();
         if (c.Desktop) return;
 
         await TellsDeletedGuestAsync();
@@ -246,6 +248,31 @@ public static class HomeChecks
         await HomeAsync(_c, home);
         _c.Fake("online=pve2", "phone");
         await RefreshAsync();
+    }
+
+    // ---- 데이터센터 요약의 긴 노드 이름
+
+    private static async Task FitsLongNodeNameAsync()
+    {
+        var home = _c.Nav.CurrentPage;
+        await OpenDatacenterAsync(_c, "GuestTab_Summary");
+        var model = (ClusterSummaryViewModel)Visible<ClusterSummaryView>(_c).First().DataContext!;
+        _c.WaitFor(() => model.Nodes.Count == 2);
+        model.Nodes[0].Node.Node = "pve-seoul-datacenter-rack12-node03";
+        model.Nodes[1].Node.Node = "pve-busan-datacenter-rack07-node12.internal.example.com";
+        _c.Pump(400);
+        _c.Shot("home-long-node");
+        foreach (var node in model.Nodes)
+        {
+            var texts = TextBlocks(_c).Where(t => t.DataContext == node).ToList();
+            var (name, detail) = (texts.First(t => t.Text == node.Node.Node), texts.First(t => t.Text == node.Detail));
+            _c.Check($"긴 노드 이름({name.Text!.Length}자)", "다 보이거나 '…'로 줄고, 주소는 다 보인다", $"이름 {Fit(name)} · 주소 {Fit(detail)}",
+                Fit(name) != "잘림" && Fit(detail) == "다 보임");
+        }
+
+        await HomeAsync(_c, home);
+
+        string Fit(TextBlock text) => text.TextLayout.TextLines[0].HasCollapsed ? "…" : IsWhole(text) && text.TextLayout.WidthIncludingTrailingWhitespace <= text.Bounds.Width + 1 ? "다 보임" : "잘림";
     }
 
     // ---- 보고 있는 사이 다른 곳에서 지운 게스트
