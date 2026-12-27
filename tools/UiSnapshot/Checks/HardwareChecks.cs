@@ -1494,7 +1494,7 @@ public static class HardwareChecks
     /// <summary>순서를 정하는 목록에서 그 줄을 한 칸 올린다.</summary>
     private static void MoveUp(CheckContext c, string value)
     {
-        var row = (DockPanel)Visible<CheckBox>(c).First(b => b.Tag as string == value).Parent!;
+        var row = (Panel)Visible<CheckBox>(c).First(b => b.Tag as string == value).Parent!;
         ClickAt(c, row.Children.OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("BootOrder_Up")));
     }
 

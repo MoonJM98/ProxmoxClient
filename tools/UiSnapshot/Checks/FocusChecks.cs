@@ -55,6 +55,19 @@ public static class FocusChecks
         c.Pump(500);
         TabOrder(c, "간편 설정");
         await HomeAsync(c, home);
+        await OpenAsync(c, 100, "options");
+        HardwareChecks.OpenRow(c, L.T("GuestSettingsWindow_09"));
+        c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        c.Pump(300);
+        TabOrder(c, "부팅 순서", c.Window);
+        Click(c, "Common_Cancel");
+        await HomeAsync(c, home);
+        await OpenAsync(c, 100, "summary");
+        OpenTab(c, "GuestFiles_Toggle");
+        Confirm(c);
+        c.WaitFor(() => Shows(c, "etc"));
+        TabOrder(c, "파일");
+        await HomeAsync(c, home);
         await OpenNodeAsync(c, "pve1", "NodeTab_Syslog");
         c.Pump(500);
         TabOrder(c, "시스템 로그");
@@ -100,16 +113,18 @@ public static class FocusChecks
     }
 
     /// <summary>Tab 을 눌러 한 바퀴 돈다 — 같은 줄에서 왼쪽으로, 또는 같은 단에서 위로 되돌아가지 않는다.</summary>
-    private static void TabOrder(CheckContext c, string name)
+    private static void TabOrder(CheckContext c, string name, Visual? within = null)
     {
-        var page = c.Nav.CurrentPage!;
+        var page = within ?? c.Nav.CurrentPage!;
         List<(Control Control, Rect Area)> stops = [];
-        c.Window.FocusManager!.Focus(null);
-        for (var i = 0; i < 100; i++)
+        if (within is null) // 시트는 열릴 때 준 초점에서 시작한다
         {
-            c.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            c.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            c.Pump(30);
+            c.Window.FocusManager!.Focus(null);
+            Tab();
+        }
+
+        for (var i = 0; i < 100; i++, Tab())
+        {
             // 제목 줄은 화면보다 뒤다
             if (c.Window.FocusManager!.GetFocusedElement() is not Control stop || !page.IsVisualAncestorOf(stop) || stops.Any(s => s.Control == stop)) break;
 
@@ -119,6 +134,13 @@ public static class FocusChecks
         var back = stops.Zip(stops.Skip(1)).Where(pair => IsBack(pair.First.Area, pair.Second.Area))
             .Select(pair => $"{NameOf(pair.First.Control)} → {NameOf(pair.Second.Control)}").ToList();
         c.Check($"Tab 차례 — {name}", "눈에 보이는 차례", back.Count > 0 ? string.Join(", ", back) : $"{stops.Count}곳", back.Count == 0 && stops.Count > 3);
+
+        void Tab()
+        {
+            c.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            c.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            c.Pump(30);
+        }
     }
 
     private static bool IsBack(Rect from, Rect to) =>

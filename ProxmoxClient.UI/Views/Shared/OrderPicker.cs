@@ -22,10 +22,10 @@ internal sealed class OrderPicker : StackPanel
             };
             check.IsCheckedChanged += (_, _) => Changed?.Invoke();
 
-            var row = new DockPanel();
-            row.Children.Add(MoveButton("BootOrder_Down", "IconArrowDown", row, 1));
-            row.Children.Add(MoveButton("BootOrder_Up", "IconArrowUp", row, -1));
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
             row.Children.Add(check);
+            row.Children.Add(MoveButton("BootOrder_Up", "IconArrowUp", row, -1));
+            row.Children.Add(MoveButton("BootOrder_Down", "IconArrowDown", row, 1));
             Children.Add(row);
         }
 
@@ -34,15 +34,15 @@ internal sealed class OrderPicker : StackPanel
 
     /// <summary>켠 것들의 값 — 위에서부터.</summary>
     public IEnumerable<string> Picked =>
-        Children.Select(row => (CheckBox)((DockPanel)row).Children[2]).Where(check => check.IsChecked == true).Select(check => (string)check.Tag!);
+        Children.Select(row => (CheckBox)((Grid)row).Children[0]).Where(check => check.IsChecked == true).Select(check => (string)check.Tag!);
 
     public event Action? Changed;
 
-    private Button MoveButton(string labelKey, string iconKey, DockPanel row, int offset)
+    private Button MoveButton(string labelKey, string iconKey, Grid row, int offset)
     {
         var button = ActionBar.IconButton(L.T(labelKey), iconKey, this, iconOnly: true);
         button.Margin = new Avalonia.Thickness(2, 0, 0, 0);
-        DockPanel.SetDock(button, Dock.Right);
+        Grid.SetColumn(button, offset < 0 ? 1 : 2);
         button.Click += (_, _) =>
         {
             var index = Children.IndexOf(row);
@@ -58,9 +58,9 @@ internal sealed class OrderPicker : StackPanel
     {
         for (var index = 0; index < Children.Count; index++)
         {
-            var row = (DockPanel)Children[index];
-            row.Children[0].IsEnabled = index < Children.Count - 1;
+            var row = (Grid)Children[index];
             row.Children[1].IsEnabled = index > 0;
+            row.Children[2].IsEnabled = index < Children.Count - 1;
         }
     }
 }

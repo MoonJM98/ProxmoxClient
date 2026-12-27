@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
@@ -21,6 +22,8 @@ public static class ActionBar
     {
         var rest = bar.Children[^1];
         var sides = bar.Children.SkipLast(1).Select(side => (Side: side, Dock: DockPanel.GetDock(side))).ToList();
+        foreach (var part in bar.Children.Append(bar)) KeyboardNavigation.SetTabNavigation(part, KeyboardNavigationMode.Local);
+        rest.TabIndex = 1;
         bar.SizeChanged += (_, _) => Fit();
         foreach (var (side, _) in sides) side.SizeChanged += (_, _) => Fit();
 
@@ -28,7 +31,11 @@ public static class ActionBar
         {
             var room = bar.Bounds.Width - sides.Sum(x => x.Side.DesiredSize.Width);
             var stacked = room < (rest.IsVisible ? TextScale.Of(MinRestWidth) : 1);
-            foreach (var (side, dock) in sides) DockPanel.SetDock(side, stacked ? Dock.Top : dock);
+            foreach (var (side, dock) in sides)
+            {
+                DockPanel.SetDock(side, stacked ? Dock.Top : dock);
+                side.TabIndex = !stacked && dock == Dock.Right ? 2 : 0; // 오른쪽 것은 먼저 놓이지만 Tab 은 나머지 다음에 간다
+            }
         }
     }
 
