@@ -36,6 +36,11 @@ public static class AccessibleNames
         OnLoaded<Slider>(NameInput);
         OnLoaded<ToggleButton>(NameToggle);
         OnLoaded<Button>(NameSplitArrow);
+        // 위 막대의 뒤로 가기는 NavigationPage 가 바뀔 때마다 영어로 적는다
+        AutomationProperties.NameProperty.Changed.AddClassHandler<Button>((button, e) =>
+        {
+            if (e.NewValue is "Go back") AutomationProperties.SetName(button, Localization.L.T("Console_Back"));
+        });
         // 스크롤 막대·슬라이더의 부품은 읽지 않는다
         OnLoaded<RepeatButton>(part =>
         {

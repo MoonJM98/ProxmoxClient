@@ -87,7 +87,7 @@ public static class AccessChecks
     private static bool NotSpoken(string? name)
     {
         return string.IsNullOrWhiteSpace(name) || name.Contains("ProxmoxClient.") || name.Contains("Avalonia.") || name.Contains(" { ") ||
-               Regex.IsMatch(name, @"^[A-Z]\w+_\w+$"); // 언어 파일에 없는 글귀
+               Regex.IsMatch(name, @"^[A-Z]\w+_\w+$") || name == "Go back"; // 언어 파일에 없는 글귀, Avalonia 가 적은 영어
     }
 
     private static IEnumerable<AutomationPeer> Peers(AutomationPeer peer)
