@@ -204,20 +204,20 @@ public sealed class LogView : UserControl
         left.Children.AddRange(buttons);
         _find[!WidthProperty] = TextScale.Size(200);
         _find.Margin = new Thickness(0, 0, 0, 4);
-        var right = new FitWrapPanel
-        {
-            VerticalAlignment = VerticalAlignment.Top,
-            Children = { _find, new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _previous, _next } } }
-        };
+        var found = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _previous, _next } };
+        var right = new FitWrapPanel { VerticalAlignment = VerticalAlignment.Top, Children = { _find, found } };
         _next.Margin = new Thickness(0, 0, 0, 4);
         hint.Margin = new Thickness(4, 0, 12, 4);
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { right, new HintBar(left, hint) } };
         KeyboardNavigation.SetTabNavigation(bar, KeyboardNavigationMode.Local); // 찾기 칸을 먼저 놓지만 Tab 은 왼쪽 단추부터
         foreach (var button in buttons) button.TabIndex = 0;
-        // 단추들과 나란히 놓을 자리가 없으면 찾기 칸을 그 아래로 내린다
-        bar.SizeChanged += (_, _) =>
-            DockPanel.SetDock(right, buttons.Sum(b => b.DesiredSize.Width) + right.DesiredSize.Width <= bar.Bounds.Width ? Dock.Right : Dock.Bottom);
+        bar.SizeChanged += (_, _) => Place();
+        found.SizeChanged += (_, _) => Place();
         return bar;
+
+        // 단추들과 나란히 놓을 자리가 없으면 찾기 칸을 그 아래로 내린다
+        void Place() =>
+            DockPanel.SetDock(right, buttons.Sum(b => b.DesiredSize.Width) + right.DesiredSize.Width <= bar.Bounds.Width ? Dock.Right : Dock.Bottom);
     }
 
     /// <summary>찾기 칸이 폭을 채우고, 찾는 동안에는 다른 단추 자리에 ↑ ↓ 가 온다.</summary>

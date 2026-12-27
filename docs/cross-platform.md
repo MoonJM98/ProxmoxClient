@@ -149,7 +149,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 손가락 선택 | 길게 눌러 단어 선택 → 양 끝 손잡이(맨 아랫줄이면 위로)를 끌어 넓히기·줄이기, 끄는 동안 손가락 위 확대경. 프로그램이 마우스를 받으면(Claude Code 전체 화면·htop) 손가락 끌기는 휠로 보낸다 | `Views/Terminal/TerminalView.cs` |
 | 목록 새로고침 | 로그인 직후 첫 화면 데이터 미리 요청, gzip 응답, 같은 요청은 동시에 | `ViewModels/ProfilesViewModel.cs`, `Core/Api` |
 
-렌더링 방식은 첫 화면(로그인·서버 목록) 아래에 작게 보인다(예: `OpenGL ES (EGL) · Android · Mobile · 1.0.7`). 데스크톱은
+렌더링 방식은 PC·태블릿의 로그인 화면 아래에 작게 보인다(예: `OpenGL ES (EGL) · Android · Tablet · 1.0.7`, 휴대폰은 디버그 빌드에서만). 데스크톱은
 `PROXMOXCLIENT_LOG=1` 로 실행하면 각 GPU 경로를 시도한 결과가 표준 오류에 남는다.
 GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_RENDER=software` 로 CPU 렌더링을 강제한다(모든 데스크톱 OS).
 
