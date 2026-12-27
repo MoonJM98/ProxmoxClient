@@ -4,6 +4,7 @@
              xmlns:vm="using:ProxmoxClient.UI.Views.Main"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:conv="using:ProxmoxClient.UI.Converters"
              xmlns:m="using:ProxmoxClient.Core.Models"
              xmlns:n="using:ProxmoxClient.UI.Views.Node"
              x:Class="ProxmoxClient.UI.Views.Main.NodePanel"
@@ -95,7 +96,13 @@
                              DisplayMemberBinding="{Binding Label}" SelectedItem="{Binding NodeTimeframeOption, Mode=TwoWay}" />
                     <TextBlock Text="{l:Tr Main2_NodeGraph}" Classes="SectionHeader" VerticalAlignment="Center" Margin="0" />
                 </DockPanel>
-                <c:UsageGraphs History="{Binding NodeUsage}" />
+                <Panel IsVisible="{Binding SelectedNode.IsOnline, FallbackValue=False}">
+                    <c:UsageGraphs History="{Binding NodeUsage}" />
+                    <SelectableTextBlock Text="{Binding NodeGraphError}" Foreground="{x:Static conv:Conv.ErrorBrush}" Margin="2,0"
+                                         TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" VerticalAlignment="Top"
+                                         IsVisible="{Binding NodeGraphError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsNodeGraphLoading}" />
+                </Panel>
 
                 <!-- 이 노드의 게스트 — 누르면 게스트 탭의 그 게스트로 -->
                 <Border Classes="card" Padding="0" Margin="0,14,0,0" IsVisible="{Binding !!NodeGuests.Count}">

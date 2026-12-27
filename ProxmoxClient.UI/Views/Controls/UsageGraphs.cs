@@ -36,8 +36,11 @@ public sealed class UsageGraphs : Panel
 
     public double MinGraphHeight { get; set; } = 160;
 
+    private double _kept; // 비우기 전의 높이 — 새 값을 읽는 동안 아래 내용이 오르내리지 않게 자리를 지킨다
+
     private void Show()
     {
+        if (History is null) _kept = DesiredSize.Height;
         var graphs = History?.Graphs ?? [];
         while (Children.Count > graphs.Count) Children.RemoveAt(Children.Count - 1);
         while (Children.Count < graphs.Count) Children.Add(NewGraph());
@@ -77,10 +80,12 @@ public sealed class UsageGraphs : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (Children.Count == 0) return new Size(0, History is null ? _kept : 0);
+
         var columns = ColumnsIn(availableSize.Width);
         var height = Least(MinGraphHeight);
         foreach (var child in Children) child.Measure(new Size((availableSize.Width - Gap * (columns - 1)) / columns, height));
-        return new Size(0, Children.Count == 0 ? 0 : RowsOf(columns) * (height + Gap) - Gap);
+        return new Size(0, RowsOf(columns) * (height + Gap) - Gap);
     }
 
     protected override Size ArrangeOverride(Size finalSize)

@@ -21,6 +21,7 @@ internal sealed class LoadState
         Foreground = StatusChip.BrushOf(StatusLevel.Error), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 8, 0), [KeyboardNavigation.IsTabStopProperty] = false
     };
+    private int _reads; // 겹쳐 읽으면 마지막에 시작한 것만 보인다
 
     /// <param name="load">읽어서 화면에 넣는다. 읽지 못하면 예외를 그대로 낸다.</param>
     public LoadState(Func<Task> load, string failedKey = "Guest_LoadFailed")
@@ -53,10 +54,11 @@ internal sealed class LoadState
     public async Task RefreshAsync()
     {
         HasFailed = false;
+        var read = ++_reads;
+        Exception? failure = null;
         try
         {
             await _load();
-            Failure.IsVisible = false;
         }
         catch (OperationCanceledException)
         {
@@ -64,11 +66,14 @@ internal sealed class LoadState
         }
         catch (Exception ex)
         {
-            HasFailed = true;
-            _error.Text = L.T(_failedKey, ErrorText.Describe(ex));
-            Failure.IsVisible = true;
+            failure = ex;
         }
 
+        if (read != _reads) return;
+
+        HasFailed = failure is not null;
+        if (failure is not null) _error.Text = L.T(_failedKey, ErrorText.Describe(failure));
+        Failure.IsVisible = HasFailed;
         Bar.IsVisible = false;
     }
 }

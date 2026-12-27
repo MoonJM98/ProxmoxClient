@@ -355,7 +355,7 @@ public static class HardwareChecks
         c.Pump(300);
         c.Shot("graphs");
         Click(c, "MainWindow_25");
-        c.WaitFor(() => Graphs(c)[0].Timestamps![0] != hour);
+        c.WaitFor(() => Graphs(c) is [var first, ..] && first.Timestamps![0] != hour);
         c.Shot("graphs-day");
         c.Check(c.Desktop ? "관리 창 요약" : "휴대폰", "기간 하나로 네 장이 함께 바뀜", string.Join(" ", Drawn(c)),
             Drawn(c).SequenceEqual(four) && Graphs(c).All(g => g.Timestamps![0] < hour) && Tops(c) == (c.Desktop ? 2 : 4));

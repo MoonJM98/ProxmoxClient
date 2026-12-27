@@ -4,7 +4,9 @@ using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
@@ -17,6 +19,7 @@ public static class StatesChecks
     private const string Storages = @"GET /cluster/resources\?type=storage";
     private const string Config = "GET /nodes/pve1/qemu/100/(config|pending)";
     private const string Snapshots = "GET /nodes/pve1/qemu/100/snapshot";
+    private const string Usage = @"GET /nodes/.*/rrddata\?.*";
 
     public static async Task RunAsync(CheckContext c)
     {
@@ -26,6 +29,7 @@ public static class StatesChecks
         await NodeTimeAsync(c);
         await LostAsync(c);
         await SlowAsync(c);
+        await GraphsAsync(c);
         await SavingAsync(c);
     }
 
@@ -204,6 +208,87 @@ public static class StatesChecks
         }
     }
 
+    /// <summary>그래프 — 기간이나 대상을 바꾸면 읽는 동안에도, 읽지 못해도 앞의 그래프가 남지 않는다. 같은 것을 다시 읽다 실패한 때만 남는다.</summary>
+    private static async Task GraphsAsync(CheckContext c)
+    {
+        if (c.Main is { } main)
+        {
+            main.SelectedGuest = main.Guests.First(g => g.VmId == 100);
+            Try("메인의 게스트", () =>
+            {
+                main.GuestTimeframe = "week";
+                main.GuestTimeframe = "month";
+            }, () => main.SelectedGuest = main.Guests.First(g => g.VmId == 101), () => _ = main.RefreshDataAsync(), () =>
+            {
+                main.NavIndex = 1;
+                main.NavIndex = 0;
+            });
+            main.SelectedGuest = null;
+            main.NavIndex = 1;
+            Try("메인의 노드", () =>
+            {
+                main.NodeTimeframe = "week";
+                main.NodeTimeframe = "month";
+            }, () => main.NodeTimeframe = "year", () => _ = main.RefreshDataAsync(), () =>
+            {
+                main.NavIndex = 0;
+                main.NavIndex = 1;
+            });
+            main.NavIndex = 0;
+            await OpenAsync(c, 100, "summary");
+        }
+        else
+        {
+            await c.Wait(AppServices.Navigator.PushViewAsync("그래프", FeatureRegistry.GuestFeatures.First(f => f.Id == "summary").Create(c.Session, Guest(c, 100))));
+        }
+
+        Try("사용량 그래프", () =>
+        {
+            Click(c, "MainWindow_26");
+            Click(c, "MainWindow_27");
+        }, () => Click(c, "MainWindow_28"), () =>
+        {
+            if (Retry(c) is { } retry) ClickAt(c, retry);
+        }, () => TablesChecks.RunTimers(c, 31000));
+        await BackAsync(c);
+
+        void Try(string name, Action change, Action other, Action retry, Action again)
+        {
+            c.WaitFor(() => Drawn() > 0);
+            Stall(c, Usage);
+            change();
+            c.Pump(300);
+            var (left, reading) = (Drawn(), Reads(c));
+            c.Shot("graph-reading-" + name);
+            Stall(c);
+            c.WaitFor(() => Drawn() > 0 && !Reads(c), 3000);
+            c.Check($"{name} — 기간을 바꿈", "읽는 동안 앞의 그래프 대신 진행 막대, 읽으면 새 그래프", $"읽는 중 {left}장, 막대 {reading} → {Drawn()}장, 막대 {Reads(c)}",
+                left == 0 && reading && Drawn() > 0 && !Reads(c));
+
+            Fail(c, Usage);
+            other();
+            c.WaitFor(() => Shows(c, Refusal), 3000);
+            c.Pump(100);
+            c.Shot("graph-failed-" + name);
+            c.Check($"{name} — 읽지 못함", "앞의 그래프 대신 까닭", $"{Drawn()}장 · {Errors(c)}", Drawn() == 0 && Shows(c, Refusal) && !Reads(c));
+
+            Fail(c);
+            retry();
+            c.WaitFor(() => Drawn() > 0, 3000);
+            c.Pump(100);
+            var back = $"{Drawn()}장 · {Errors(c)}";
+            var recovered = Drawn() > 0 && !Shows(c, Refusal);
+            Fail(c, Usage);
+            again();
+            c.Pump(500);
+            c.Shot("graph-kept-" + name);
+            c.Check($"{name} — 서버가 돌아왔다가 다시 끊김", "그래프가 나오고, 같은 것을 다시 읽다 실패하면 그대로 둠", $"{back} → {Drawn()}장", recovered && Drawn() > 0 && !Reads(c));
+            Fail(c);
+        }
+
+        int Drawn() => Visible<GraphLine>(c).Count();
+    }
+
     /// <summary>느린 서버에 저장하거나 지운다 — 물음에 답한 뒤부터 끝날 때까지 하는 중임이 보인다.</summary>
     private static async Task SavingAsync(CheckContext c)
     {
@@ -273,7 +358,6 @@ public static class StatesChecks
     private static Rect? Bar(CheckContext c) => Visible<ProgressBar>(c).Where(bar => bar.IsIndeterminate).Select(bar => (Rect?)BoxOf(c, bar)).FirstOrDefault();
 
     private static Rect BoxOf(CheckContext c, Control control) => new(control.TranslatePoint(default, c.Window)!.Value, control.Bounds.Size);
-
 
     private static Button? Retry(CheckContext c) => Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T("Tables_Retry"));
 

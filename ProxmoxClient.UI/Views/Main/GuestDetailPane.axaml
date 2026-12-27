@@ -4,6 +4,7 @@
              xmlns:vm="using:ProxmoxClient.UI.Views.Main"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:conv="using:ProxmoxClient.UI.Converters"
              xmlns:g="using:ProxmoxClient.Presentation.Guest"
              xmlns:v="using:ProxmoxClient.UI.Views.Shared"
              x:Class="ProxmoxClient.UI.Views.Main.GuestDetailPane"
@@ -264,6 +265,10 @@
                         <!-- 꺼져 있던 게스트는 그릴 값이 없다 -->
                         <TextBlock x:Name="NoGraphText" Grid.Row="1" Classes="subtle" Text="{l:Tr StorageGraph_NoData}" TextWrapping="Wrap"
                                    IsVisible="{Binding !GuestUsage.Graphs.Count, FallbackValue=False}" />
+                        <SelectableTextBlock Grid.Row="1" Text="{Binding GuestGraphError}" Foreground="{x:Static conv:Conv.ErrorBrush}"
+                                             TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" VerticalAlignment="Top"
+                                             IsVisible="{Binding GuestGraphError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <ProgressBar Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsGuestGraphLoading}" />
                     </Grid>
                 </Grid>
             </Border>

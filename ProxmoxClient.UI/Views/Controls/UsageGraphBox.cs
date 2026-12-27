@@ -12,9 +12,10 @@ public sealed class UsageGraphBox : UserControl
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30); // 서버는 1분에 한 점씩 남긴다
 
     private readonly Func<string, string, Task<UsageHistory>> _load;
-    private readonly PeriodicRefresher _refresher;
+    private readonly LoadState _state;
     private readonly UsageGraphs _graphs = new();
-    private readonly TextBlock _message = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None };
+    private readonly TextBlock _empty = new()
+        { Text = L.T("StorageGraph_NoData"), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.None, IsVisible = false };
     private string _timeframe = "hour";
     private string _cf = "AVERAGE";
 
@@ -22,7 +23,8 @@ public sealed class UsageGraphBox : UserControl
     public UsageGraphBox(Func<string, string, Task<UsageHistory>> load)
     {
         _load = load;
-        _refresher = new PeriodicRefresher(RefreshInterval, LoadAsync);
+        _state = new LoadState(LoadAsync);
+        var refresher = new PeriodicRefresher(RefreshInterval, _state.RefreshAsync);
         var chips = new WrapPanel
         {
             ItemSpacing = 16,
@@ -34,13 +36,13 @@ public sealed class UsageGraphBox : UserControl
             }
         };
 
-        Content = new StackPanel { Spacing = 8, Children = { chips, _message, _graphs } };
+        Content = new StackPanel { Spacing = 8, Children = { chips, _state.Failure, _empty, new Panel { Children = { _graphs, _state.Bar } } } };
         AttachedToVisualTree += (_, _) =>
         {
-            _refresher.Start();
-            _ = _refresher.RefreshNowAsync();
+            refresher.Start();
+            _ = refresher.RefreshNowAsync();
         };
-        DetachedFromVisualTree += (_, _) => _refresher.Stop();
+        DetachedFromVisualTree += (_, _) => refresher.Stop();
     }
 
     public double GraphHeight
@@ -59,7 +61,9 @@ public sealed class UsageGraphBox : UserControl
                 if (chip.IsChecked != true) return;
 
                 pick(id);
-                _ = _refresher.RefreshNowAsync();
+                _graphs.History = null; // 앞의 그래프를 고른 기간의 것으로 읽지 않게
+                _empty.IsVisible = false;
+                _ = _state.ReadAsync();
             };
             chips.Children.Add(chip);
         }
@@ -69,20 +73,11 @@ public sealed class UsageGraphBox : UserControl
 
     private async Task LoadAsync()
     {
-        try
-        {
-            var (timeframe, cf) = (_timeframe, _cf);
-            var history = await _load(timeframe, cf);
-            if ((timeframe, cf) != (_timeframe, _cf)) return; // 그사이 다른 것을 골랐다 — 곧 새 값이 온다
+        var (timeframe, cf) = (_timeframe, _cf);
+        var history = await _load(timeframe, cf);
+        if ((timeframe, cf) != (_timeframe, _cf)) return; // 그사이 다른 것을 골랐다 — 곧 새 값이 온다
 
-            _graphs.History = history;
-            _message.Show(history.Graphs.Count > 0 ? string.Empty : L.T("StorageGraph_NoData"));
-        }
-        catch (Exception ex)
-        {
-            _message.Show(ErrorText.Describe(ex), StatusLevel.Error); // 마지막 그래프는 두고 다음 주기에 다시 읽는다
-        }
-
-        _message.IsVisible = _message.Text?.Length > 0;
+        _graphs.History = history;
+        _empty.IsVisible = history.Graphs.Count == 0;
     }
 }
