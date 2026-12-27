@@ -84,7 +84,7 @@ public static partial class LookChecks
         c.WaitFor(() => Danger() is not null);
         var gap = Box(c, Danger()!).Left - Row().Where(b => b != Danger()).Select(b => Box(c, b)).Where(box => box.Right <= Box(c, Danger()!).Left).Max(box => box.Right);
         var indents = new List<double>();
-        for (var narrow = 1000; narrow >= 640; narrow -= 20)
+        for (var narrow = 1000; narrow >= 400; narrow -= 20)
         {
             c.Window.Width = narrow;
             c.Pump(100);
