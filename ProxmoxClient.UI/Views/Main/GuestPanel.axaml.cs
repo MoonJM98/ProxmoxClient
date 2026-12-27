@@ -18,6 +18,9 @@ public partial class GuestPanel : UserControl
     private const double MinDetailHeight = 110;
     private const double MinListHeight = 200;
 
+    /// <summary>그래프 네 장(폭이 좁으면 두 장)이 다 보이는 높이 — 세로로 긴 화면에서 목록 아래가 비면 여기까지 높인다.</summary>
+    private const double TallDetailHeight = 445;
+
     /// <summary>화면 키보드가 떠 이보다 낮아지면 찾는 동안 요약·상세를 접는다 — 찾기 칸 아래에 결과가 보이게.</summary>
     private const double MinTypingHeight = 450;
 
@@ -111,8 +114,13 @@ public partial class GuestPanel : UserControl
         var rows = Layout.RowDefinitions;
         rows[2].MinHeight = _typing ? 0 : MinListHeight;
         var most = Math.Max(MinDetailHeight, Bounds.Height - rows[1].MinHeight - MinListHeight);
+        var spare = Bounds.Height - rows[1].MinHeight - _listHeight; // 목록을 다 보이고 남는 높이
         // 글자가 커진 만큼 높이되, 그 때문에 목록이 절반보다 낮아지지는 않게
-        var height = Math.Min(most, Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2)));
+        var height = Math.Max(_detailHeight, Math.Min(TextScale.Of(_detailHeight), Bounds.Height / 2));
+        // 경계를 끌어 정한 높이는 그대로 둔다
+        if (_detailHeight == AppSettings.DefaultGuestDetailHeight && Bounds.Height > Bounds.Width)
+            height = Math.Max(height, Math.Min(TextScale.Of(TallDetailHeight), spare));
+        height = Math.Min(most, height);
 
         var open = vm.IsDetailOpen && !_typing;
         Splitter.IsVisible = open;
@@ -120,7 +128,7 @@ public partial class GuestPanel : UserControl
         rows[0].MinHeight = open ? MinDetailHeight : 0;
         rows[0].MaxHeight = open ? most : double.PositiveInfinity;
 
-        var holds = vm is { IsDetailCollapsed: false, HasNoGuests: false } && Bounds.Height - rows[1].MinHeight - height >= _listHeight;
+        var holds = vm is { IsDetailCollapsed: false, HasNoGuests: false } && height <= spare;
         Overview.MinHeight = holds ? height : 0;
         PickNote.IsVisible = holds && vm.Guests.Count > 0;
     }

@@ -8,6 +8,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Main;
 using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
@@ -33,6 +34,7 @@ public static class RoomChecks
         {
             await SearchingAsync(c, home);
             await RowsAsync(c, home);
+            Tall(c);
         }
     }
 
@@ -220,6 +222,34 @@ public static class RoomChecks
             bool IsOver(Control control) => control.GetTransformedBounds() is { } shown && shown.Clip.Y <= TopOf(c, control) + 1
                 && TopOf(c, control) + control.Bounds.Height <= Math.Min(shown.Clip.Bottom, c.Window.Height - keyboard) + 1;
         }
+    }
+
+    /// <summary>세로로 편 태블릿 — 목록 아래에 남는 자리를 그래프에 쓰고, 끌어서 정한 높이는 돌렸다 와도 그대로다.</summary>
+    private static void Tall(CheckContext c)
+    {
+        Turn(c, 800, 1280);
+        var top = TopOf(c, Visible<DataGrid>(c).First());
+        c.Main!.SelectedGuest = c.Main.Guests.First(g => g.VmId == 100);
+        c.WaitFor(() => Visible<GraphLine>(c).Count() == 4);
+        c.Pump(500);
+        c.Shot("room-tall");
+        var graphs = Visible<GraphLine>(c).Count(IsWhole);
+        var rows = Visible<DataGridRow>(c).Count(IsWhole);
+        var moved = TopOf(c, Visible<DataGrid>(c).First()) - top;
+
+        var pane = Visible<GuestDetailPane>(c).Single();
+        var handle = CenterOf(c, Visible<GridSplitter>(c).Single());
+        c.Window.MouseDown(handle, MouseButton.Left);
+        c.Window.MouseMove(handle - new Vector(0, 200));
+        c.Window.MouseUp(handle - new Vector(0, 200), MouseButton.Left);
+        c.Pump(300);
+        var dragged = pane.Bounds.Height;
+        Turn(c, 1280, 800);
+        Turn(c, 800, 1280);
+        c.Shot("room-tall-dragged");
+        c.Check("세로로 편 태블릿의 상세", "그래프 네 장과 게스트가 모두 보이고 목록은 제자리, 끌어서 정한 높이는 그대로",
+            $"그래프 {graphs} · 줄 {rows} · 밀림 {moved:0} · 끌어서 {dragged:0} → {pane.Bounds.Height:0}",
+            graphs == 4 && rows == c.Main.Guests.Count && moved == 0 && Math.Abs(pane.Bounds.Height - dragged) < 2);
     }
 
     private static double TopOf(CheckContext c, Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;

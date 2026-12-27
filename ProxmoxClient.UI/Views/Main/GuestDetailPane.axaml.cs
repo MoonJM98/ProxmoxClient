@@ -37,10 +37,10 @@ public partial class GuestDetailPane : UserControl
         Actions.Margin = new Thickness(0, below ? 10 : 0, 0, 0);
     }
 
-    /// <summary>그래프가 빠지면 정보가 폭을 다 쓴다.</summary>
+    /// <summary>폭 800 에서도 그래프가 두 장씩 놓이게 정보보다 조금 넓게 준다. 그래프가 빠지면 정보가 폭을 다 쓴다.</summary>
     private void FitGraph(Size size)
     {
         GraphArea.IsVisible = size.Height >= TextScale.Of(MinGraphHeight) && size.Width >= TextScale.Of(MinGraphBodyWidth);
-        Body.ColumnDefinitions[1].Width = GraphArea.IsVisible ? GridLength.Star : GridLength.Auto;
+        Body.ColumnDefinitions[1].Width = GraphArea.IsVisible ? new GridLength(1.2, GridUnitType.Star) : GridLength.Auto;
     }
 }

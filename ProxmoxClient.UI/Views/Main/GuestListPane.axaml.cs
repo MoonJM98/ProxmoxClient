@@ -61,8 +61,10 @@ public partial class GuestListPane : UserControl
             if (_vm is not { } vm) return 0;
 
             var groups = vm.Groups.By == GuestGrouping.None ? 0 : vm.Guests.Select(vm.Groups.Of).Distinct().Count();
-            // 찾기 줄(한 줄 반)과 표의 제목 줄도 센다
-            return (vm.Guests.Count + groups + 2.5) * (double)Application.Current!.FindResource("RowHeight")!;
+            var row = (double)Application.Current!.FindResource("RowHeight")!;
+            // 찾기 줄(한 줄 반, 단추가 아랫줄로 내려가면 한 줄 남짓 더)과 표의 제목 줄도 센다
+            var head = Grid.GetRow(Tools) == 0 ? 2.5 : 3.8;
+            return (vm.Guests.Count + groups) * (row + 1) + head * row; // 1 은 줄 사이의 선
         }
     }
 
