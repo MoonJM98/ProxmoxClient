@@ -38,6 +38,7 @@ public static class AccessChecks
         await LeakAsync(c);
         await WindowsAsync(c);
         if (!c.Desktop) await LandscapeAsync(c);
+        await IconOnlyAsync(c);
         await SettingsAsync(c);
         LanguageCheck(c);
         await WithKeptSecretsAsync(c, c.Desktop ? SignInAsync : SavedPasswordAsync);
@@ -172,6 +173,17 @@ public static class AccessChecks
     private static T Named<T>(TopLevel window, string name) where T : Control
     {
         return window.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
+    }
+
+    /// <summary>휴대폰에서 글자를 감추고 그림만 남은 단추 — 화면이 뜬 뒤에 줄어도 이름이 남는다.</summary>
+    private static async Task IconOnlyAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        await Screen.OpenNodeAsync(c, "pve1", "NodeTab_Time");
+        c.WaitFor(() => Screen.Shows(c, "Asia/Seoul"));
+        c.Pump(300);
+        Shot(c, "node-time");
+        await Screen.HomeAsync(c, home);
     }
 
     // ---- F72 대화상자 키보드 ----
