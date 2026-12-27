@@ -224,6 +224,7 @@ public partial class OptionsTab : UserControl
             if (warning is not null && !await AppUi.ConfirmAsync(this, warning, title, destructive: true))
                 throw new WriteCancelledException("PUT", option.Key);
 
+            (AppServices.Dialogs.Sheet as FormSheet)?.ShowProgress(null, Loc.T("Common_Saving"));
             using var flow = warning is null ? null : AppUi.BeginWrite(title, confirmed: true);
             await _save(config.AddDigest(changed));
             done = Loc.T("GuestSettingsWindow_M06");

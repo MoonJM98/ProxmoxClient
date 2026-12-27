@@ -81,6 +81,9 @@ public sealed partial class NodeDetailViewModel : ViewModelBase
 
     [ObservableProperty] public partial PveNodeStatus? Status { get; private set; }
 
+    /// <summary>처음 읽는 중.</summary>
+    [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
+
     [ObservableProperty] public partial string? ErrorMessage { get; private set; }
 
     public bool HasError => ErrorMessage is not null;
@@ -131,6 +134,8 @@ public sealed partial class NodeDetailViewModel : ViewModelBase
         {
             ErrorMessage = $"{ErrorText.Describe(ex)}\n{L.T("Phone_LoadedAt", Format.LocalTime(_loadedAt))}";
         }
+
+        IsLoading = false;
     }
 
     /// <summary>첫 화면 목록의 그 게스트에 새 값을 넣는다 — 새로 온 게스트도 도는 작업과 즐겨찾기가 이어지게.</summary>

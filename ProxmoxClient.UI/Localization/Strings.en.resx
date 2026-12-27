@@ -153,6 +153,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Common_Save" xml:space="preserve">
     <value>Save</value>
   </data>
+  <data name="Common_Saving" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
   <data name="Connect_Busy" xml:space="preserve">
     <value>Connecting to {0}…</value>
   </data>

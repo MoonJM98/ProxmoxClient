@@ -20,8 +20,6 @@ public sealed class NodeSummaryTab : UserControl
     private readonly PeriodicRefresher _refresher;
     private readonly NodeStatusView _view = new();
     private readonly NoticeBar _repositories;
-    private readonly TextBlock _status = StatusLine();
-    /// <summary>작업 결과 — 주기 조회의 <see cref="_status" /> 가 지우지 않게 따로 둔다.</summary>
     private readonly TextBlock _actionStatus = StatusLine();
     private readonly Border _graphs; // 꺼진 노드의 그래프는 읽을 수 없다 — 상태를 읽은 뒤에 보인다
 
@@ -51,7 +49,8 @@ public sealed class NodeSummaryTab : UserControl
             }
         };
 
-        _refresher = new PeriodicRefresher(RefreshInterval, RefreshAsync);
+        var state = new LoadState(LoadAsync, "MainViewModel_M07") { Failure = { Margin = new Thickness(0, 0, 0, 12) } };
+        _refresher = new PeriodicRefresher(RefreshInterval, state.RefreshAsync);
         AttachedToVisualTree += async (_, _) =>
         {
             _refresher.Start();
@@ -59,14 +58,12 @@ public sealed class NodeSummaryTab : UserControl
         };
         DetachedFromVisualTree += (_, _) => _refresher.Stop();
 
-        Content = new ScrollViewer
+        var body = new StackPanel
         {
-            Content = new StackPanel
-            {
-                Classes = { "body" }, Margin = PageMargin.All,
-                Children = { actionPanel, _repositories, _view, _actionStatus, _status, _graphs }
-            }
+            Classes = { "body" }, Margin = PageMargin.All,
+            Children = { state.Failure, actionPanel, _repositories, _view, _actionStatus, _graphs }
         };
+        Content = new Panel { Children = { new ScrollViewer { Content = body }, state.Bar } };
     }
 
     private static TextBlock StatusLine() => new()
@@ -90,17 +87,9 @@ public sealed class NodeSummaryTab : UserControl
         }
     }
 
-    private async Task RefreshAsync()
+    private async Task LoadAsync()
     {
-        try
-        {
-            _view.Status = await _api.GetNodeStatusAsync(_node);
-            _graphs.IsVisible = true;
-            _status.Text = string.Empty;
-        }
-        catch (Exception ex)
-        {
-            _status.Show(Loc.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
-        }
+        _view.Status = await _api.GetNodeStatusAsync(_node);
+        _graphs.IsVisible = true;
     }
 }

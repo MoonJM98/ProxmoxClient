@@ -20,7 +20,7 @@ public sealed class CephStatusTab : UserControl
 {
     private readonly CephStatusSpec _spec;
     private readonly PeriodicRefresher _refresher;
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Conv.ErrorBrush, IsVisible = false };
+    private readonly LoadState _state;
     private readonly TextBlock _notice = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TilePanel _cards = new() { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340 };
     private readonly Border _health = new() { Classes = { "card" } };
@@ -36,6 +36,7 @@ public sealed class CephStatusTab : UserControl
     public CephStatusTab(CephStatusSpec spec)
     {
         _spec = spec;
+        _state = new LoadState(LoadAsync);
         _refresher = new PeriodicRefresher(TimeSpan.FromSeconds(10), ReloadAsync);
         AttachedToVisualTree += (_, _) =>
         {
@@ -50,18 +51,16 @@ public sealed class CephStatusTab : UserControl
         _raw.Click += (_, _) => TextViewWindow.ShowModal(this, "Ceph", _json);
         _cards.IsVisible = false;
         _cards.Children.AddRange([_health, _services, _data, _speed]);
-        Content = new ScrollViewer
+        var body = new StackPanel
         {
-            Content = new StackPanel
+            Classes = { "body" }, Margin = PageMargin.All, Spacing = 12,
+            Children =
             {
-                Classes = { "body" }, Margin = PageMargin.All, Spacing = 12,
-                Children =
-                {
-                    new TextBlock { Text = L.T(spec.HintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },
-                    _error, _notice, _cards, _raw
-                }
+                new TextBlock { Text = L.T(spec.HintKey), Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap },
+                _state.Failure, _notice, _cards, _raw
             }
         };
+        Content = new Panel { Children = { new ScrollViewer { Content = body }, _state.Bar } };
     }
 
     /// <summary>"OSD 3/4 작동 · 1.2 TB / 6 TB 사용".</summary>
@@ -70,24 +69,17 @@ public sealed class CephStatusTab : UserControl
         return L.T("Tables_CephDetail", ceph.OsdsUp, ceph.Osds, Format.UsedOf(ceph.UsedBytes, ceph.TotalBytes));
     }
 
-    public async Task ReloadAsync()
+    public Task ReloadAsync() => _state.RefreshAsync();
+
+    private async Task LoadAsync()
     {
-        try
-        {
-            _json = await _spec.LoadJson();
-            var hasCeph = _json.StartsWith('{');
-            _cards.IsVisible = _raw.IsVisible = hasCeph;
-            _notice.IsVisible = !hasCeph;
-            _error.IsVisible = false;
-            if (hasCeph) Show(CephStatus.Parse(_json));
-            else _notice.Text = _json; // Ceph 가 없다는 안내
-            if (hasCeph && _outdatedOsds is null) _ = CountOutdatedAsync();
-        }
-        catch (Exception ex)
-        {
-            _error.Text = ErrorText.Describe(ex); // 앞에서 읽은 값은 남겨 둔다
-            _error.IsVisible = true;
-        }
+        _json = await _spec.LoadJson();
+        var hasCeph = _json.StartsWith('{');
+        _cards.IsVisible = _raw.IsVisible = hasCeph;
+        _notice.IsVisible = !hasCeph;
+        if (hasCeph) Show(CephStatus.Parse(_json));
+        else _notice.Text = _json; // Ceph 가 없다는 안내
+        if (hasCeph && _outdatedOsds is null) _ = CountOutdatedAsync();
     }
 
     /// <summary>업데이트 뒤 아직 재시작하지 않은 OSD — 응답이 커서 화면을 열 때 한 번만 읽고, 못 읽으면 보이지 않는다.</summary>

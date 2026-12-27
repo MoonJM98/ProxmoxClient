@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
@@ -32,6 +33,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>행이 이보다 많으면 필터 칸이 저절로 나온다.</summary>
     private const int FilterOverRows = 10;
 
+    private const double RowBarHeight = 4;
+
     /// <summary>다시 보일 때 이보다 오래된 목록은 새로 읽는다.</summary>
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
@@ -47,6 +50,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly FitWrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
+    private readonly ProgressBar _rowBar = new() // 작업하는 줄의 아래 끝에 겹쳐 둔다
+        { IsIndeterminate = true, Height = RowBarHeight, VerticalAlignment = VerticalAlignment.Top, IsVisible = false, IsHitTestVisible = false };
     private readonly SelectableTextBlock _empty = new()
     {
         TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
@@ -85,6 +90,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly Dictionary<TableRow, TableRow> _owners = []; // 딸린 행 → 제 행
     private readonly DispatcherTimer _clock; // 도는 작업의 걸린 시간
     private bool _running; // 작업 실행 중
+    private TableRow? _worked; // 실행 중인 작업의 줄 — 고르지 않고 하는 작업이면 null
     private bool _reading;
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
     private bool _arranging; // 다시 그리는 동안 고른 행이 잠깐 풀린다 — 그때 단추를 끄면 누르던 것이 끊긴다
@@ -148,7 +154,11 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock.Stop();
 
         _top = new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } };
-        _body = new Panel { Children = { list, _dropLine, _loading, _notice } };
+        _body = new Panel { Children = { list, _dropLine, _loading, _rowBar, _notice } };
+        _body.LayoutUpdated += (_, _) =>
+        {
+            if (_running) ShowProgress(); // 줄이 밀리거나 다시 그려져도 따라간다
+        };
         var bottom = new StackPanel
         {
             Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0),
@@ -777,7 +787,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var doing = _running && _task is { IsRunning: true } task
             ? L.T("Tables_Doing", TaskTypes.Describe(task), Format.Duration(DateTime.UtcNow - task.StartTimeUtc))
             : null;
-        _loading.IsVisible = _reading || doing is not null;
+        ShowProgress();
 
         var shown = _view?.Count ?? _cards.Count;
         _notice.IsVisible = shown == 0 && !_reading;
@@ -795,6 +805,21 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _status.Show(text, level);
         _retry.IsVisible = problem is not null && doing is null;
         _log.IsVisible = _task is not null && (doing is not null || _result is not null);
+    }
+
+    /// <summary>작업이 도는 동안 그 줄에 진행 막대를 — 줄이 없거나 보이지 않으면 목록 위에.</summary>
+    private void ShowProgress()
+    {
+        // 묻는 창이나 입력 창이 떠 있는 동안은 아직 하지 않은 것이다
+        var working = _running && !AppServices.Dialogs.IsDialogOpen && !AppServices.Dialogs.IsSheetOpen;
+        var line = working && _worked is not null
+            ? _body.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(line => line is DataGridRow or ListBoxItem && line.DataContext == _worked && line.IsEffectivelyVisible)
+            : null;
+        var end = line?.TranslatePoint(new Point(0, line.Bounds.Height), _body) ?? default;
+        _rowBar.IsVisible = end.Y >= RowBarHeight && end.Y <= _body.Bounds.Height;
+        if (_rowBar.IsVisible) _rowBar.Margin = new Thickness(end.X, end.Y - RowBarHeight, end.X, 0);
+        _loading.IsVisible = _reading || working && !_rowBar.IsVisible;
     }
 
     // ------------------------------------------------------------ 열기 · 작업
@@ -834,6 +859,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         (string Text, StatusLevel Level)? result = null;
         _readAt = null;
         _task = null;
+        _worked = action.NeedsSelection ? row : null;
         SetRunning(true);
         TaskTracker.Following = OnTaskStarted;
         try
@@ -885,8 +911,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private void SetRunning(bool running)
     {
         _running = running;
+        if (running) AppServices.Dialogs.PropertyChanged += OnDialogChanged;
+        else AppServices.Dialogs.PropertyChanged -= OnDialogChanged;
         if (!running) _clock.Stop();
         UpdateActionState();
         ShowStatus();
     }
+
+    private void OnDialogChanged(object? sender, PropertyChangedEventArgs e) => ShowProgress();
 }

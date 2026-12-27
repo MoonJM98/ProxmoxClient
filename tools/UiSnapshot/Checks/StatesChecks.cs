@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Controls;
+using ProxmoxClient.UI.Views.Shared;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
@@ -23,10 +25,15 @@ public static class StatesChecks
         await GuestAsync(c);
         await NodeTimeAsync(c);
         await LostAsync(c);
+        await SlowAsync(c);
+        await SavingAsync(c);
     }
 
     /// <summary>서버가 그 요청을 거절한다 — 비우면 다시 답한다.</summary>
     private static void Fail(CheckContext c, params string[] asked) => c.Fake("down=" + Uri.EscapeDataString(string.Join('|', asked)));
+
+    /// <summary>서버가 그 요청에 답하지 않고 붙들고 있다 — 비우면 답한다.</summary>
+    private static void Stall(CheckContext c, params string[] asked) => c.Fake("hold=" + Uri.EscapeDataString(string.Join('|', asked)));
 
     // ------------------------------------------------------------ 읽지 못함
 
@@ -153,7 +160,120 @@ public static class StatesChecks
         double Top(Func<TextBlock, bool> match) => TextBlocks(c).Where(match).Select(t => t.TranslatePoint(default, TopLevel.GetTopLevel(t)!)!.Value.Y).FirstOrDefault(double.PositiveInfinity);
     }
 
+    // ------------------------------------------------------------ 읽는 중 · 저장 중
+
+    /// <summary>느린 서버 — 읽는 동안 진행 막대가 보이고, 읽고 나면 없고, 저절로 다시 읽을 때는 나오지 않는다.</summary>
+    private static async Task SlowAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        (string Name, string Asked, Func<Task> Open)[] screens =
+        [
+            ("데이터센터 메모", "GET /cluster/options", () => OpenDatacenterAsync(c, "NodeTab_Notes")),
+            ("데이터센터 Ceph", "GET /cluster/ceph/status", () => OpenDatacenterAsync(c, "DcTab_Ceph")),
+            ("노드 요약", "GET /nodes/pve1/status", () => OpenNodeAsync(c, "pve1", "GuestTab_Summary")),
+            ("노드 메모", "GET /nodes/pve1/config.*", () => OpenNodeAsync(c, "pve1", "NodeTab_Notes")),
+            ("노드 시간", "GET /nodes/pve1/time", () => OpenNodeAsync(c, "pve1", "NodeTab_Time")),
+            ("hosts", "GET /nodes/pve1/hosts", () => OpenNodeAsync(c, "pve1", "NodeTab_Hosts")),
+            ("노드 Ceph", "GET /nodes/pve1/ceph/status", () => OpenNodeAsync(c, "pve1", "DcTab_Ceph")),
+            ("저장소 요약", "GET /nodes/pve1/storage/local/status", () => OpenStorageAsync(c, "local", "GuestTab_Summary")),
+            ("게스트 요약", Config, () => c.Desktop ? OpenAsync(c, 100, "summary") : c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 100))))),
+            ("노드 상세", "GET /nodes/pve1/status", () => c.Wait(AppServices.Navigator.PushAsync(new NodeDetailViewModel(c.Session, c.Cluster.Nodes.First(n => n.Node == "pve1"), []))))
+        ];
+        foreach (var (name, asked, open) in screens.Take(c.Desktop ? 9 : 10)) // 노드 상세는 휴대폰에만 있다
+        {
+            Stall(c, asked);
+            await open();
+            c.Pump(300);
+            var reading = Reads(c);
+            c.Shot("slow-" + name);
+            Stall(c);
+            c.WaitFor(() => !Reads(c), 3000);
+            var read = Reads(c);
+            c.Pump(300);
+            Stall(c, asked);
+            var again = false;
+            for (var i = 0; i < 12; i++)
+            {
+                TablesChecks.RunTimers(c, 1000);
+                again |= Reads(c);
+            }
+
+            Stall(c);
+            c.Check($"느린 {name}", "읽는 동안만 진행 막대 — 저절로 다시 읽을 때는 없음", $"읽는 중 {reading} · 읽은 뒤 {read} · 다시 읽는 중 {again}", reading && !read && !again);
+            await HomeAsync(c, home);
+        }
+    }
+
+    /// <summary>느린 서버에 저장하거나 지운다 — 물음에 답한 뒤부터 끝날 때까지 하는 중임이 보인다.</summary>
+    private static async Task SavingAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        await OpenNodeAsync(c, "pve1", "NodeTab_Hosts");
+        c.WaitFor(() => Hosts().Text?.Length > 0);
+        Hosts().Text += "\n10.0.0.9 nas";
+        c.Pump(100);
+        Stall(c, "POST /nodes/pve1/hosts");
+        Click(c, "Common_Save");
+        c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
+        c.Pump(300);
+        var early = Reads(c) || HasText(c, "Common_Saving");
+        Confirm(c);
+        c.Shot("hosts-saving");
+        var saving = Reads(c) && HasText(c, "Common_Saving");
+        Stall(c);
+        c.WaitFor(() => HasText(c, "TextEditTab_Saved"), 3000);
+        c.Check("hosts 를 저장하는 동안", "저장하는 중이라는 말과 진행 막대 — 묻는 동안에는 없고, 끝나면 저장했다는 말", $"묻는 중 {early} · 저장 중 {saving} · 끝 {HasText(c, "TextEditTab_Saved")} · 막대 {Reads(c)}",
+            !early && saving && HasText(c, "TextEditTab_Saved") && !Reads(c));
+        await HomeAsync(c, home);
+
+        await OpenNodeAsync(c, "pve1", "NodeTab_Notes");
+        c.WaitFor(() => !Reads(c), 3000);
+        Click(c, "Action_Edit");
+        c.WaitFor(() => FieldOrNull(c, "NodeTab_Notes") is not null);
+        Type(c, Field(c, "NodeTab_Notes"), "느린 서버의 메모");
+        Stall(c, "PUT /nodes/pve1/config");
+        Submit(c);
+        Confirm(c);
+        c.Shot("memo-saving");
+        saving = Reads(c) && HasText(c, "Common_Saving");
+        Stall(c);
+        c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen, 3000);
+        c.Check("메모를 저장하는 동안", "저장하는 중이라는 말과 진행 막대", $"{saving}", saving);
+        await HomeAsync(c, home);
+
+        await OpenAsync(c, 100, "snapshots");
+        c.WaitFor(() => Shows(c, "before-upgrade"));
+        Stall(c, "DELETE /nodes/pve1/qemu/100/snapshot/before-upgrade");
+        SelectRow(c, "before-upgrade");
+        Click(c, "Action_Delete");
+        c.WaitFor(() => AppServices.Dialogs.IsDialogOpen);
+        c.Pump(300);
+        early = Reads(c);
+        Confirm(c);
+        c.Shot("row-deleting");
+        var (deleting, where) = (Bar(c), $"{Bar(c)} · 줄 {Row()}");
+        saving = deleting is { } bar && Row() is { } row && bar.Bottom <= row.Bottom + 1 && bar.Top > row.Center.Y;
+        Stall(c);
+        c.WaitFor(() => !Shows(c, "before-upgrade"), 15000);
+        c.Pump(500);
+        c.Check("줄을 지우는 동안", "그 줄에 진행 막대 — 묻는 동안에는 없고, 끝나면 사라짐", $"묻는 중 {early} · 지우는 중 {where} · 끝 {Reads(c)}", !early && saving && !Reads(c));
+        await HomeAsync(c, home);
+
+        TextBox Hosts() => Visible<TextEditTab>(c).Single().GetVisualDescendants().OfType<TextBox>().Single();
+
+        Rect? Row() => TextBlocks(c).Where(t => t.Text?.Contains("before-upgrade") == true)
+            .Select(t => (Control?)t.FindAncestorOfType<DataGridRow>() ?? t.FindAncestorOfType<ListBoxItem>()).OfType<Control>().Select(line => (Rect?)BoxOf(c, line)).FirstOrDefault();
+    }
+
     // ------------------------------------------------------------ 도우미
+
+    /// <summary>끝을 모르는 진행 막대가 보이는지.</summary>
+    private static bool Reads(CheckContext c) => Bar(c) is not null;
+
+    private static Rect? Bar(CheckContext c) => Visible<ProgressBar>(c).Where(bar => bar.IsIndeterminate).Select(bar => (Rect?)BoxOf(c, bar)).FirstOrDefault();
+
+    private static Rect BoxOf(CheckContext c, Control control) => new(control.TranslatePoint(default, c.Window)!.Value, control.Bounds.Size);
+
 
     private static Button? Retry(CheckContext c) => Visible<Button>(c).FirstOrDefault(b => LabelOf(b) == L.T("Tables_Retry"));
 

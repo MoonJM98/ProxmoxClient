@@ -45,14 +45,19 @@ public sealed class MarkdownView : StackPanel
         set => SetValue(IsPreviewProperty, value);
     }
 
-    /// <summary>읽지 못했다 — 옛 글을 지금 것처럼 두지 않고 까닭을 보인다.</summary>
-    public void ShowError(string text)
+    /// <summary>메모를 읽어 보인다 — 읽지 못하면 옛 글을 지금 것처럼 두지 않고 비운다.</summary>
+    public async Task LoadAsync(Func<Task<string?>> read)
     {
-        Text = Hint = null;
-        Children.Clear();
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        error.Show(text, StatusLevel.Error);
-        Children.Add(error);
+        try
+        {
+            Text = await read();
+            Hint = L.T("Guest2_NoNotes");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Text = Hint = null;
+            throw;
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

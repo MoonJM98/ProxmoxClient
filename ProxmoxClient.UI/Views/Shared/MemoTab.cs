@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
-using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest.Tabs;
 
@@ -17,6 +16,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
 
     private readonly Func<Task<IReadOnlyDictionary<string, string>>> _load;
     private readonly MarkdownView _memo = new();
+    private readonly LoadState _state;
 
     /// <param name="load">메모가 든 설정을 읽는다.</param>
     /// <param name="save">바뀐 메모를 저장한다(빈 값은 지우기).</param>
@@ -24,6 +24,7 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
     public MemoTab(Func<Task<IReadOnlyDictionary<string, string>>> load, Func<IReadOnlyDictionary<string, string>, Task> save, string? lacking)
     {
         _load = load;
+        _state = new LoadState(LoadAsync, "MainViewModel_M07");
         var bar = new WrapPanel { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 8) };
         var status = new TextBlock { Classes = { "DialogStatus", "body" }, Margin = new Thickness(0, 10, 0, 0) };
         var editor = new OptionsTab([new GuestOption { Key = Key, LabelKey = "NodeTab_Notes", Editor = OptionEditors.Notes(Key, "NodeTab_Notes", 64) }], load, save);
@@ -33,43 +34,35 @@ internal sealed class MemoTab : UserControl, IShortcutTarget
             Run = async (_, _) =>
             {
                 var result = await editor.EditAsync(Key);
-                await ReloadAsync();
+                await _state.ReadAsync();
                 return result;
             }
         }], this, status);
         var refresh = ActionBar.IconButton(L.T("MainWindow_03"), "IconRefresh", this, iconOnly: true);
-        refresh.Click += async (_, _) => await ReloadAsync();
+        refresh.Click += async (_, _) => await _state.ReadAsync();
         bar.Children.Add(refresh);
         if (lacking is not null && PlatformInfo.IsTouch) bar.Children.Add(PrivilegeTip.Line(lacking));
 
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(status, Dock.Bottom);
+        var card = new Border
+        {
+            Classes = { "card", "body" }, VerticalAlignment = VerticalAlignment.Top, Child = new StackPanel { Children = { _state.Failure, _memo } }
+        };
         Content = new DockPanel
         {
-            Margin = PageMargin.All,
-            Children = { bar, status, new ScrollViewer { Content = new Border { Classes = { "card", "body" }, Child = _memo, VerticalAlignment = VerticalAlignment.Top } } }
+            Margin = PageMargin.All, Children = { bar, status, new Panel { Children = { new ScrollViewer { Content = card }, _state.Bar } } }
         };
-        AttachedToVisualTree += async (_, _) => await ReloadAsync();
+        AttachedToVisualTree += async (_, _) => await _state.RefreshAsync();
     }
 
     bool IShortcutTarget.OnShortcut(KeyEventArgs e)
     {
         if (e.Key != Avalonia.Input.Key.F5) return false;
 
-        _ = ReloadAsync();
+        _ = _state.ReadAsync();
         return true;
     }
 
-    private async Task ReloadAsync()
-    {
-        try
-        {
-            _memo.Text = (await _load()).GetValueOrDefault(Key);
-            _memo.Hint = L.T("Guest2_NoNotes");
-        }
-        catch (Exception ex)
-        {
-            _memo.ShowError(L.T("MainViewModel_M07", ErrorText.Describe(ex)));
-        }
-    }
+    private Task LoadAsync() => _memo.LoadAsync(async () => (await _load()).GetValueOrDefault(Key));
 }

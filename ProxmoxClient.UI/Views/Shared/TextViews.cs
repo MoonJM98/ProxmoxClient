@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -25,6 +26,8 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
     private readonly TextBlock _status = new()
         { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
+    private readonly ProgressBar _progress = new()
+        { IsIndeterminate = true, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsVisible = false };
     private string? _saved; // 서버에 있는 글 — 아직 못 읽었으면 null
     private string _digest = string.Empty;
     private string _loaded = string.Empty;
@@ -73,7 +76,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         };
         _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, _editor } };
+        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, new Panel { Children = { _editor, _progress } } } };
         Update();
         AttachedToVisualTree += async (_, _) =>
         {
@@ -98,6 +101,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        if (!busy) _progress.IsVisible = false;
         Update();
     }
 
@@ -114,6 +118,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         if (_busy || !await UnsavedChanges.MayLeaveAsync(this, _title)) return;
 
         SetBusy(true);
+        _progress.IsVisible = true;
         try
         {
             var (text, digest) = await _load();
@@ -137,6 +142,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         if (_busy || _save is null) return;
 
         SetBusy(true);
+        AppServices.Dialogs.PropertyChanged += ShowSaving;
         try
         {
             using (WriteConfirmation.Begin(L.T("Nh_SaveNamed", _title))) await _save(Text, _digest);
@@ -144,6 +150,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         }
         catch (WriteCancelledException)
         {
+            ShowStatus(string.Empty, "SubtleTextBrush");
             return;
         }
         catch (Exception ex)
@@ -155,11 +162,21 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         }
         finally
         {
+            AppServices.Dialogs.PropertyChanged -= ShowSaving;
             SetBusy(false);
         }
 
         await ReloadAsync();
         if (!_retry.IsVisible) ShowStatus(L.T("TextEditTab_Saved"), "BrushOk");
+    }
+
+    /// <summary>저장할지 묻는 창이 닫히면 보내기 시작한다.</summary>
+    private void ShowSaving(object? sender, PropertyChangedEventArgs e)
+    {
+        if (AppServices.Dialogs.IsDialogOpen) return;
+
+        ShowStatus(L.T("Common_Saving"), "SubtleTextBrush");
+        _progress.IsVisible = true;
     }
 
     private void ShowStatus(string text, string brush)

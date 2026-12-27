@@ -20,5 +20,8 @@
         </StackPanel>
     </NavigationPage.TopCommandBar>
 
-    <views:GuestDetailView />
+    <Panel>
+        <views:GuestDetailView />
+        <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" />
+    </Panel>
 </ContentPage>

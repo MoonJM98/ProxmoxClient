@@ -146,7 +146,7 @@ public sealed class SummaryTab : UserControl
         var tags = Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } });
         if (PlatformInfo.IsDesktop) tags.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 연필이 태그 옆에
         AddInfoRow(info, 5, "MainWindow_23", tags);
-        AddInfoRow(info, 6, "Guest2_LastBackupLabel", new Panel { Children = { _backup, _lastBackup.Failure } });
+        AddInfoRow(info, 6, "Guest2_LastBackupLabel", new Panel { Children = { _backup, _lastBackup.Failure, _lastBackup.Bar } });
         AddInfoRow(info, 7, "Gs_Created", _created);
         AddInfoRow(info, 8, "Gs_Uid", _uid);
         _created.IsVisible = _uid.IsVisible = false;
@@ -305,17 +305,16 @@ public sealed class SummaryTab : UserControl
         Apply(); // 게스트에 묻지 못해도 목록의 새 값은 들어와 있다
     }
 
-    private async Task LoadConfigAsync()
+    private Task LoadConfigAsync() => _notes.LoadAsync(async () =>
     {
-        var config = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token);
-        _notes.Text = config.Effective.GetValueOrDefault("description");
-        _notes.Hint = Loc.T("Guest2_NoNotes");
-        var meta = GuestMeta.Of(config.Effective);
+        var config = (await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token)).Effective;
+        var meta = GuestMeta.Of(config);
         _created.Text = meta.Created;
         _created.IsVisible = meta.Created.Length > 0;
         _uid.Content = CopyBox.Inline(meta.Uid, this);
         _uid.IsVisible = meta.Uid.Length > 0;
-    }
+        return config.GetValueOrDefault("description");
+    });
 
     /// <summary>마지막 백업 — 저장소를 모두 훑으므로 화면을 열 때 한 번만 읽는다. 없거나 오래됐으면 눈에 띄게.</summary>
     private async Task LoadBackupAsync()

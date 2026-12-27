@@ -14,5 +14,8 @@
         </Button>
     </NavigationPage.TopCommandBar>
 
-    <views:NodeDetailView />
+    <Panel>
+        <views:NodeDetailView />
+        <ProgressBar IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsLoading}" />
+    </Panel>
 </ContentPage>

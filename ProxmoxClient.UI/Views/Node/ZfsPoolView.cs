@@ -19,9 +19,6 @@ public sealed class ZfsPoolView : UserControl
 
     private readonly ZfsPoolSpec _spec;
     private readonly PeriodicRefresher _refresher;
-    private readonly ProgressBar _loading = new() { IsIndeterminate = true };
-    private readonly TextBlock _error = new()
-        { TextWrapping = TextWrapping.Wrap, Foreground = StatusChip.BrushOf(StatusLevel.Error), IsVisible = false };
     private readonly Border _state = new() { Classes = { "card" }, IsVisible = false };
     private readonly Border _devices = new() { Classes = { "card" }, IsVisible = false };
     private string? _shown;
@@ -29,15 +26,10 @@ public sealed class ZfsPoolView : UserControl
     public ZfsPoolView(ZfsPoolSpec spec)
     {
         _spec = spec;
-        _refresher = new PeriodicRefresher(TimeSpan.FromSeconds(10), LoadAsync);
-        Content = new ScrollViewer
-        {
-            Content = new StackPanel
-            {
-                Margin = PageMargin.All, Spacing = 12,
-                Children = { _loading, _error, _state, _devices }
-            }
-        };
+        var state = new LoadState(LoadAsync);
+        _refresher = new PeriodicRefresher(TimeSpan.FromSeconds(10), state.RefreshAsync);
+        var body = new StackPanel { Margin = PageMargin.All, Spacing = 12, Children = { state.Failure, _state, _devices } };
+        Content = new Panel { Children = { new ScrollViewer { Content = body }, state.Bar } };
         AttachedToVisualTree += (_, _) =>
         {
             _refresher.Start();
@@ -48,21 +40,10 @@ public sealed class ZfsPoolView : UserControl
 
     private async Task LoadAsync()
     {
-        try
-        {
-            var pool = await _spec.LoadPool();
-            _error.IsVisible = false;
-            var text = ZfsPoolSpec.Text(pool);
-            if (text != _shown) Show(pool); // 그대로면 고르던 글자와 보던 자리를 둔다
-            _shown = text;
-        }
-        catch (Exception ex)
-        {
-            _error.Text = ErrorText.Describe(ex); // 앞에서 읽은 것은 남겨 둔다
-            _error.IsVisible = true;
-        }
-
-        _loading.IsVisible = false;
+        var pool = await _spec.LoadPool();
+        var text = ZfsPoolSpec.Text(pool);
+        if (text != _shown) Show(pool); // 그대로면 고르던 글자와 보던 자리를 둔다
+        _shown = text;
     }
 
     private void Show(ZfsPool pool)

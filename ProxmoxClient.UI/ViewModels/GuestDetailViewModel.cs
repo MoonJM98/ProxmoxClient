@@ -243,6 +243,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public bool HasConfigError => ConfigError is not null;
 
+    /// <summary>메모·스냅숏·설정을 처음 읽는 중.</summary>
+    [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
+
     /// <summary>상태 새로 고침 오류(노드 상세와 같은 배너). 성공하면 비워진다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -407,6 +410,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         LoadAddresses();
         _ = LoadBackupAsync(); // 저장소를 모두 훑는다 — 나머지를 기다리게 하지 않는다
         await Task.WhenAll(LoadSnapshotsAsync(), LoadConfigAsync());
+        IsLoading = false;
     }
 
     private async Task LoadBackupAsync()
@@ -593,6 +597,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            ShowNote(string.Empty); // 옛 글을 지금 것처럼 두지 않는다
             ConfigError = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
             _unread.Add(LoadConfigAsync);
         }

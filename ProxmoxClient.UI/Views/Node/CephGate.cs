@@ -23,7 +23,8 @@ internal static class CephGate
     /// <param name="probe">설치 여부를 확인할 가벼운 조회(설치 안 됐으면 500 "not installed").</param>
     public static Control Wrap(ProxmoxApiClient api, string node, bool canEdit, Func<Task> probe, Func<Control> content)
     {
-        var host = new Grid();
+        // 확인하는 동안 빈 화면으로 두지 않는다 — 결과가 오면 Show 가 갈아 끼운다
+        var host = new Grid { Children = { new ProgressBar { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top } } };
         Control? built = null;
         var probing = false;
         host.Loaded += async (_, _) => await CheckAsync();

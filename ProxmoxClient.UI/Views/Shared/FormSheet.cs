@@ -157,7 +157,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     }
 
     /// <summary>보내는 동안 얼마나 보냈는지(0~1) 보인다 — 알리지 않거나 null 이면 끝을 모르는 막대다.</summary>
-    protected void ShowProgress(double? fraction, string text)
+    protected internal void ShowProgress(double? fraction, string text)
     {
         _bar.IsIndeterminate = fraction is null;
         _bar.Value = fraction ?? 0;
