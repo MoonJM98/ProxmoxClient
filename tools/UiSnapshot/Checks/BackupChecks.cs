@@ -44,6 +44,7 @@ public static class BackupChecks
                 c.Shot("stuck-" + name);
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                AppServices.Dialogs.CloseSheets(); // 적던 창은 뒤로 가기에 물어 끝나지 않는다
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
             }
 
@@ -496,8 +497,7 @@ public static class BackupChecks
         c.Shot("restore-id-in-use");
         c.Check("보이지 않는 게스트의 번호", "보내지 않고 창에 알리며 고른 값이 남음", $"{SheetError(c)} · 요청 {Requests(c).Count}건",
             SheetError(c).Contains("150") && Requests(c).Count == 0 && CheckBoxOf(c, "BackupList_StartAfter").IsChecked == true);
-        AppServices.Dialogs.HandleBack();
-        c.Pump(400);
+        HardwareChecks.CloseSheet(c);
         await BackAsync(c);
 
         // 복원하면서 바꾸기

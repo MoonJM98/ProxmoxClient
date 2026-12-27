@@ -42,6 +42,7 @@ public static class Guest2Checks
                 c.Shot("stuck-" + name);
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                AppServices.Dialogs.CloseSheets(); // 적던 창은 뒤로 가기에 물어 끝나지 않는다
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
                 while (c.Nav.CurrentPage != home)
                 {

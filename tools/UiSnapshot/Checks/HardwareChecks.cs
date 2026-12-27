@@ -47,6 +47,7 @@ public static class HardwareChecks
                 c.Shot("stuck-" + name);
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                AppServices.Dialogs.CloseSheets(); // 적던 창은 뒤로 가기에 물어 끝나지 않는다
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
             }
 
@@ -1681,6 +1682,8 @@ public static class HardwareChecks
     internal static void CloseSheet(CheckContext c)
     {
         AppServices.Dialogs.HandleBack();
+        c.Pump(100);
+        if (AppServices.Dialogs.IsDialogOpen) Confirm(c); // 두 칸 이상 적은 창은 버릴지 묻는다
         c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
         c.Pump(300);
     }

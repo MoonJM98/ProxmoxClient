@@ -293,8 +293,7 @@ public static class SecurityChecks
         Dialogs.HandleBack();
         c.Pump(300);
         var late = AddToken(c, "late", $"{latest.AddDays(1):yyyy-MM-dd}");
-        Dialogs.HandleBack();
-        c.Pump(300);
+        HardwareChecks.CloseSheet(c);
         var bounded = AddToken(c, "bounded", null);
         CloseSecret(c);
         c.Check("토큰 정책 — 만들기", "가장 늦은 날짜로 시작하고, 넘기면 보내지 않음", $"{suggested} | {late} | {bounded}",
