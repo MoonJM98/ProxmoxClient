@@ -256,6 +256,11 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     /// <summary>메모·스냅숏·설정을 처음 읽는 중.</summary>
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
 
+    /// <summary>메모부터 아래를 보인다 — 읽기 전에 보이면 누르려는 사이 자리가 밀려 다른 줄이 눌린다.</summary>
+    [ObservableProperty] public partial bool ShowsRest { get; private set; }
+
+    private const int RestWaitMs = 2000;
+
     /// <summary>상태 새로 고침 오류(노드 상세와 같은 배너). 성공하면 비워진다.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -347,7 +352,20 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         Session.LastViewed = Guest.Id;
         if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
         // 돌아왔을 때는 상태를 먼저 읽는다 — 그사이 지워진 게스트면 마지막으로 읽은 것을 남긴다
-        _ = IsLoading ? Task.WhenAll(_refresher.RefreshNowAsync(), LoadDetailsAsync()) : Reload();
+        if (!IsLoading)
+        {
+            _ = Reload();
+            return;
+        }
+
+        _ = _refresher.RefreshNowAsync();
+        _ = ShowRestAsync(LoadDetailsAsync());
+    }
+
+    private async Task ShowRestAsync(Task details)
+    {
+        await Task.WhenAny(details, Task.Delay(RestWaitMs)); // 답이 늦으면 더 기다리지 않는다
+        ShowsRest = true;
     }
 
     public override void OnDisappearing(bool removed)
