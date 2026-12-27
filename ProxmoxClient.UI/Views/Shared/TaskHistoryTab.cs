@@ -178,7 +178,7 @@ public sealed class TaskHistoryTab : UserControl
         }.WidthOnPc(width);
     }
 
-    /// <summary>날짜 칸을 놓는다 — 손가락 화면은 글을 지울 수 없으니 ×를 얹는다.</summary>
+    /// <summary>날짜 칸을 놓는다 — 손가락 화면은 글을 지울 수 없으니, 고른 뒤에는 화살표 자리에 ×를 둔다.</summary>
     internal static Control Erasable(CalendarDatePicker box)
     {
         if (!PlatformInfo.IsTouch) return box.WidthOnPc(140);
@@ -186,13 +186,17 @@ public sealed class TaskHistoryTab : UserControl
         var erase = new Button
         {
             Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(10, 4),
-            Margin = new Thickness(0, 0, 36, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch,
             IsVisible = false, [AutomationProperties.NameProperty] = L.T("Tables_ClearDate")
         };
         IconAssist.SetIcon(erase, RowDetailSheet.Icon("IconX"));
         erase.Click += (_, _) => box.SelectedDate = null;
-        box.SelectedDateChanged += (_, _) => erase.IsVisible = box.SelectedDate is not null;
-        return new Panel { Children = { box, erase } }.WidthOnPc(180);
+        box.SelectedDateChanged += (_, _) =>
+        {
+            erase.IsVisible = box.SelectedDate is not null;
+            box.Classes.Set("erasable", erase.IsVisible);
+        };
+        return new Panel { Children = { box, erase } }.WidthOnPc(140);
     }
 
     /// <summary>날짜 칸 — 옆의 고르는 칸(ComboBox)과 같은 모양으로.</summary>
@@ -217,6 +221,7 @@ public sealed class TaskHistoryTab : UserControl
             new Setter(BackgroundProperty, Brushes.Transparent), new Setter(BorderThicknessProperty, new Thickness(0)),
             new Setter(MinHeightProperty, 0d), new Setter(PaddingProperty, new Thickness(0)),
             new Setter(IconAssist.DropdownProperty, true), new Setter(AutomationProperties.NameProperty, L.T(labelKey))));
+        box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Class("erasable").Template().OfType<Button>(), new Setter(IsVisibleProperty, false)));
 
         // 달력 — 칸의 왼쪽 끝에 맞춰 열고, 앱의 다른 목록과 같은 색·글자 크기로
         box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Template().OfType<Popup>(),

@@ -184,6 +184,16 @@ public static class TouchChecks
         c.Shot("touch-date-picked");
         typing = c.Window.FocusManager!.GetFocusedElement() is TextBox;
         c.Check("달력에서 날짜 고르기", "고른 날짜가 들어가고 키보드는 뜨지 않음", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 글 적기 {typing}", date.SelectedDate == DateTime.Today && !typing);
+        c.Window.TouchEnd(c.Window.TouchBegin(at), at);
+        c.Pump(500);
+        var calendar = c.Window.GetVisualDescendants().OfType<Calendar>().FirstOrDefault();
+        var below = calendar?.TranslatePoint(default, date) ?? default;
+        var arrow = date.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible);
+        c.Shot("touch-date-again");
+        c.Check("고른 날짜 바꾸기", "화살표 자리에 ×가 있어도 칸을 누르면 바로 아래에 달력이 열림", $"달력 {date.IsDropDownOpen} · 칸에서 {below.X:0},{below.Y:0}(칸 높이 {date.Bounds.Height:0}) · 화살표 {arrow}",
+            date.IsDropDownOpen && Math.Abs(below.X) <= 8 && below.Y >= date.Bounds.Height - 1 && below.Y < date.Bounds.Height + 16 && arrow == 0);
+        date.IsDropDownOpen = false;
+        c.Pump(300);
         BusyPick(c, date);
         Tap(c, ((Panel)date.Parent!).Children.OfType<Button>().Single());
         c.Check("고른 날짜를 ×로 지우기", "그 날짜만 비고 달력은 닫힌 채", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 달력 {date.IsDropDownOpen}", date.SelectedDate is null && !date.IsDropDownOpen);
