@@ -283,6 +283,6 @@
         가상화된다(보이는 영역을 따라감). VirtualizingStackPanel 에는 Spacing 이 없어 카드 간격은 각 줄 템플릿의 아래 여백.
     -->
     <ItemsPanelTemplate x:Key="CardListPanel">
-        <VirtualizingStackPanel />
+        <v:CardListPanel />
     </ItemsPanelTemplate>
 </ResourceDictionary>
