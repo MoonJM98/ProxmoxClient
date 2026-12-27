@@ -480,7 +480,7 @@ public static class TablesChecks
         c.WaitFor(() => ButtonOf(c, "Tables_Retry") is not null);
         c.Pump(300);
         c.Shot("table-unreadable");
-        var why = Find<TextBlock>(c, t => t.Text == L.T("MainViewModel_M07", "command timed out"));
+        var why = Find<TextBlock>(c, t => t.Text == L.T("MainViewModel_M07", ErrorText.Explain("command timed out")));
         fails = false;
         Click(c, ButtonOf(c, "Tables_Retry")!);
         c.WaitFor(() => Rows(c).Count == 1);
@@ -530,7 +530,7 @@ public static class TablesChecks
         if (ButtonOf(c, "Tables_Retry") is { } retry) Click(c, retry); // 이제 앞 작업의 결과는 지운다
         var retried = State();
 
-        var why = L.T("MainViewModel_M07", "command timed out");
+        var why = L.T("MainViewModel_M07", ErrorText.Explain("command timed out"));
         var both = $"추가했습니다.\n{why} / {StatusLevel.Error} / 다시 시도 True";
         c.Check("작업 뒤 목록을 못 읽음", "결과와 까닭을 함께 붉게, [다시 시도] · 저절로 읽히면 결과만 · 또 못 읽으면 다시 함께 · [다시 시도]를 눌러도 못 읽으면 까닭만",
             $"{atOnce} → {read} → {later} → {retried}".Replace('\n', '|'),

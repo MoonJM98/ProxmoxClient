@@ -144,7 +144,7 @@ public static class CopyChecks
         CopyWhole("작업 실패 알림", notice.Message, "error-notice");
         await _c.Wait(notice.RunActionCommand.ExecuteAsync(null));
         _c.WaitFor(() => _c.Nav.CurrentPage?.DataContext is TaskLogViewModel { IsLoaded: true });
-        CopyWhole("작업 로그의 실패한 까닭", ((TaskLogViewModel)_c.Nav.CurrentPage!.DataContext!).TaskItem.Status!, "error-tasklog");
+        CopyWhole("작업 로그의 실패한 까닭", ErrorText.Explain(((TaskLogViewModel)_c.Nav.CurrentPage!.DataContext!).TaskItem.Status!), "error-tasklog");
         _c.Fake("power_fail=&power_ms=1500");
         await HomeAsync(_c, home);
     }

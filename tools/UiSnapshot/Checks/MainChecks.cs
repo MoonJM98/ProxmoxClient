@@ -858,9 +858,10 @@ public static class MainChecks
     {
         var reason = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text?.Contains("timeout") == true);
         var task = (PveTask)reason.DataContext!;
+        var why = ErrorText.Explain(task.Status);
         var (value, line, byKey) = Copies(reason, shot);
         _c.Check($"{name}의 복사", "값은 까닭 그대로, 줄은 상태·걸린 시간·까닭까지 · Ctrl+C 도 같고 알림", $"{value} | {line.Replace('\t', '|')} | 같음 {byKey == line} · {Dialogs.ToastText}",
-            value == task.Status && line.StartsWith($"{L.T("TaskStatus_Failed")}\t") && line.Contains($"\t{value}") && line.Split('\t').All(text => text.Length > 0)
+            value == why && line.StartsWith($"{L.T("TaskStatus_Failed")}\t") && line.Contains($"\t{why.Replace('\n', ' ')}") && line.Split('\t').All(text => text.Length > 0)
             && byKey == line && Dialogs.ToastText == L.T("Common_Copied"));
         var number = Copy(reason, "Mb_CopyTaskNumber");
         _c.Check($"{name}의 작업 번호", "UPID", number, number == task.Upid);
@@ -875,7 +876,7 @@ public static class MainChecks
         _c.Shot($"{shot}-details");
         var texts = Dialogs.Sheet!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
         _c.Check($"{name}의 [자세히]", "모든 열과 까닭 전체", string.Join(" | ", texts),
-            grid.Columns.All(column => texts.Contains((string)column.Header)) && texts.Contains(task.Status));
+            grid.Columns.All(column => texts.Contains((string)column.Header)) && texts.Contains(why));
         Dialogs.HandleBack();
         _c.Pump(400);
     }
