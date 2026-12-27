@@ -1,16 +1,20 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>휴대폰 목록의 맨 위 — 당겨서 새로 고침, 길게 누르기, 누르기, 밀기가 서로 섞이지 않는다.</summary>
+/// <summary>손가락 화면의 목록 — 당겨서 새로 고침, 길게 누르기, 누르기, 밀기, 멈추기가 서로 섞이지 않는다.</summary>
 public static class PullChecks
 {
     private static CheckContext _c = null!;
@@ -18,14 +22,23 @@ public static class PullChecks
 
     public static async Task RunAsync(CheckContext c)
     {
-        if (c.Desktop) return;
+        if (!PlatformInfo.IsTouch) return;
 
         _c = c;
+        c.Fake("extra_guests=100"); // 휙 밀어도 끝에 닿지 않게 길게
+        if (c.Main is { } main)
+        {
+            await c.Wait(main.RefreshCommand.ExecuteAsync(null));
+            c.Pump(500);
+            Stop("게스트 표", Visible<DataGrid>(c).First(), () => main.SelectedGuest?.VmId);
+            return;
+        }
+
         c.Window.AddHandler(RefreshContainer.RefreshRequestedEvent, (_, _) => _refreshed++);
-        c.Fake("extra_guests=30"); // 밀 수 있게 화면보다 길게
         await c.Wait(c.Cluster.RefreshAsync(false));
         c.Pump(500);
 
+        Stop("게스트", Guest().FindAncestorOfType<ScrollViewer>()!, () => (c.Nav.CurrentPage, AppServices.Dialogs.Sheet));
         Pull("게스트", Guest);
         c.Cluster.SectionIndex = 3;
         c.Pump(600);
@@ -55,7 +68,8 @@ public static class PullChecks
 
     private static Button Guest() => Row<PveResource>();
 
-    private static Button Row<T>() => Visible<Button>(_c).First(b => b.Classes.Contains("row") && b.DataContext is T);
+    /// <summary>맨 위의 줄 — 밀었던 목록은 줄을 돌려써 놓인 차례가 다르다.</summary>
+    private static Button Row<T>() => Visible<Button>(_c).Where(b => b.Classes.Contains("row") && b.DataContext is T).MinBy(b => CenterOf(_c, b).Y)!;
 
     private static ListBoxItem Card() => Visible<ListBoxItem>(_c).First(item => item.FindAncestorOfType<RefreshContainer>() is not null);
 
@@ -128,6 +142,83 @@ public static class PullChecks
         list.Offset = default;
         _c.Pump(500);
         _c.Check("살짝 내려갔다 위로 밀기", "메뉴가 뜨지 않고 목록이 움직임", $"메뉴 {menu}, {offset:0}px", !menu && offset > 100);
+    }
+
+    /// <summary>휙 민 목록이 굴러가는 동안 댄 손가락은 멈추기만 한다 — 짧게 대도, 대고 있어도. 그대로 움직이면 이어서 민다.</summary>
+    /// <param name="opened">열리거나 고른 것 — 바뀌면 안 된다.</param>
+    private static void Stop(string list, Control area, Func<object?> opened)
+    {
+        var bar = area.GetVisualDescendants().OfType<ScrollBar>().First(b => b.Orientation == Orientation.Vertical);
+        var at = CenterOf(_c, area);
+        var seen = new List<string>();
+        var good = true;
+        foreach (var (name, hold, drag) in new[] { ("짧게", 4, 0), ("대고 있기", 70, 0), ("이어서 밀기", 4, 12) })
+        {
+            var before = opened();
+            Slide(at + new Vector(0, 120), 9, -28, 1); // 놓은 뒤에도 굴러간다
+            Frames(12);
+            var rolling = bar.Value;
+            Frames(1);
+            rolling = bar.Value - rolling;
+            var finger = _c.Window.TouchBegin(at, RawInputModifiers.None);
+            Frames(2);
+            var stopped = bar.Value;
+            Frames(hold);
+            var rest = bar.Value - stopped;
+            for (var i = 1; i <= drag; i++)
+            {
+                _c.Window.TouchMove(finger, at - new Vector(0, 10 * i), RawInputModifiers.None);
+                Frames(1);
+            }
+
+            var dragged = bar.Value - stopped - rest;
+            Frames(20); // 멈춘 뒤에 놓으면 다시 굴러가지 않는다
+            _c.Window.TouchEnd(finger, at - new Vector(0, 10 * drag), RawInputModifiers.None);
+            TablesChecks.RunTimers(_c, 700);
+            var same = Equals(opened(), before);
+            seen.Add($"{name}: 한 장면에 {rolling:0}px 굴러가다 멈춤({rest:0}) · 이어 민 {dragged:0}px · 그대로 {same}");
+            good &= rolling > 1 && rest == 0 && same && (drag == 0 ? dragged == 0 : dragged > 60);
+            if (AppServices.Dialogs.Sheet is not null) AppServices.Dialogs.HandleBack();
+            _c.Pump(300);
+        }
+
+        for (var i = 0; i < 10 && bar.Value > 0; i++) // 다음 검사는 맨 위에서
+        {
+            Slide(at - new Vector(0, 150), 10, 30, 1);
+            TablesChecks.RunTimers(_c, 700);
+        }
+
+        _c.Check($"굴러가는 목록 멈추기 — {list}", "멈추기만 하고 아무것도 열리거나 골라지지 않으며, 그대로 움직이면 이어서 밀림", string.Join(" / ", seen), good);
+    }
+
+    /// <summary>장면마다 한 걸음씩 — 휙 밀면 놓은 뒤에도 굴러간다.</summary>
+    /// <param name="axis">0 = 옆으로, 1 = 위아래로.</param>
+    private static void Slide(Point at, int steps, double step, int axis, Action? moved = null)
+    {
+        var finger = _c.Window.TouchBegin(at, RawInputModifiers.None);
+        Frames(1);
+        for (var i = 0; i < steps; i++)
+        {
+            at += axis == 0 ? new Vector(step, 0) : new Vector(0, step);
+            _c.Window.TouchMove(finger, at, RawInputModifiers.None);
+            Frames(1);
+            moved?.Invoke();
+        }
+
+        _c.Window.TouchEnd(finger, at, RawInputModifiers.None);
+    }
+
+    /// <summary>기기처럼 16ms 마다 한 장면 — 굴러가기는 장면마다 움직인다.</summary>
+    private static void Frames(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var frame = new DispatcherFrame();
+            using var end = new Timer(_ => frame.Continue = false, null, 12, Timeout.Infinite);
+            Dispatcher.UIThread.PushFrame(frame);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     private static void SwipeBack()
