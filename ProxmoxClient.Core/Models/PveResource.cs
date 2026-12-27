@@ -76,12 +76,18 @@ public sealed class PveResource : ObservableModel
         set => SetField(ref field, value);
     }
 
-    /// <summary>Number of assigned CPU cores.</summary>
-    public int CpuCount
+    /// <summary>쓸 수 있는 CPU(코어 수) — 코어 없이 CPU 제한만 둔 CT 는 1.5 처럼 정수가 아니다.</summary>
+    public double MaxCpu
     {
         get;
-        set => SetField(ref field, value);
+        set
+        {
+            if (SetField(ref field, value)) Raise(nameof(CpuCount));
+        }
     }
+
+    /// <summary>보일 코어 수.</summary>
+    public int CpuCount => (int)Math.Ceiling(MaxCpu);
 
     /// <summary>Used memory in bytes.</summary>
     public long MemBytes
@@ -108,7 +114,7 @@ public sealed class PveResource : ObservableModel
     ///     노드 전체 CPU 에서 쓰는 몫(%) — 게스트에 준 코어 기준인 <see cref="CpuUsagePercent" /> 로는 작은 게스트가 커 보인다.
     ///     꺼져 있거나 노드를 모르면 null.
     /// </summary>
-    public double? NodeCpuPercent => IsRunning && _nodeCpuCount > 0 ? CpuUsagePercent * CpuCount / _nodeCpuCount : null;
+    public double? NodeCpuPercent => IsRunning && _nodeCpuCount > 0 ? CpuUsagePercent * MaxCpu / _nodeCpuCount : null;
 
     /// <summary>노드 전체 메모리에서 쓰는 몫(%). 꺼져 있거나 노드를 모르면 null.</summary>
     public double? NodeMemPercent => IsRunning && _nodeMaxMemBytes > 0 ? 100.0 * HostMemBytes / _nodeMaxMemBytes : null;
@@ -284,7 +290,7 @@ public sealed class PveResource : ObservableModel
         }
 
         CpuUsagePercent = other.CpuUsagePercent;
-        CpuCount = other.CpuCount;
+        MaxCpu = other.MaxCpu;
         MemBytes = other.MemBytes;
         MaxMemBytes = other.MaxMemBytes;
         HostMemBytes = other.HostMemBytes;

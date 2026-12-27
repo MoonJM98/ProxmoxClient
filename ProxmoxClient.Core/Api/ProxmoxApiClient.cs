@@ -333,9 +333,6 @@ public sealed partial class ProxmoxApiClient : IDisposable
         };
     }
 
-    /// <summary>코어 수 — 코어 없이 CPU 제한만 둔 CT 는 1.5 처럼 준다.</summary>
-    private static int Cores(double? count) => (int)Math.Ceiling(count ?? 0);
-
     private static PveNode MapNode(ResourceDto dto)
     {
         return new PveNode
@@ -343,7 +340,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Node = dto.Node ?? string.Empty,
             Status = dto.Status ?? "unknown",
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = Cores(dto.MaxCpu),
+            CpuCount = (int)(dto.MaxCpu ?? 0),
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             DiskBytes = dto.Disk ?? 0,
@@ -786,7 +783,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Node = node,
             Status = dto.Status ?? string.Empty,
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = Cores(dto.MaxCpu ?? dto.Cpus),
+            MaxCpu = dto.MaxCpu ?? dto.Cpus ?? 0,
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             HostMemBytes = dto.MemHost ?? dto.Mem ?? 0,
