@@ -106,8 +106,7 @@ public sealed class BackupTab : UserControl
 
         var form = new StackPanel
         {
-            Classes = { "body" },
-            Margin = PageMargin.All, Spacing = 12,
+            Spacing = 12,
             IsEnabled = _start.IsEnabled = false, // 기본값을 읽은 뒤에 켠다 — 늦게 온 기본값이 적어 둔 것을 덮지 않게
             Children =
             {
@@ -124,27 +123,31 @@ public sealed class BackupTab : UserControl
             }
         };
         var footer = new DialogFooter { Primary = _start, Cancel = cancel, Status = _status, FormWidth = LeftColumn.Narrow };
-        var loading = new ProgressBar { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top };
+        var state = new LoadState(LoadAsync, "Bk_StoragesUnread");
+        var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = 12, Children = { state.Failure, form } };
         Grid.SetRow(footer, 1);
         // 화면 순서 = Tab 순서
         Content = new Grid
         {
             RowDefinitions = new RowDefinitions("*,Auto"),
-            Children = { new ScrollViewer { Content = new LeftColumn(form, LeftColumn.Narrow) }, loading, footer }
+            Children = { new ScrollViewer { Content = new LeftColumn(body, LeftColumn.Narrow) }, state.Bar, footer }
         };
 
-        AttachedToVisualTree += async (_, _) =>
+        var reading = Task.CompletedTask;
+        AttachedToVisualTree += (_, _) =>
         {
-            if (_loaded) return; // 탭을 다시 보일 때마다 저장소·선택을 되돌리지 않는다
+            // 탭을 다시 보일 때마다 저장소·선택을 되돌리지 않는다
+            if (!_loaded && reading.IsCompleted) reading = state.ReadAsync();
+        };
 
-            _loaded = true;
+        async Task LoadAsync()
+        {
             await ShowSupportedOptionsAsync();
             await LoadStoragesAsync();
-            loading.IsVisible = false;
-            form.IsEnabled = true;
+            _loaded = form.IsEnabled = true;
             _start.IsEnabled = _storages.Count > 0;
             if (_close is not null && !PlatformInfo.IsTouch) _storage.Focus(); // 맨 위 칸부터
-        };
+        }
     }
 
     /// <summary>서버가 모르는 칸은 숨긴다 — 버전을 못 읽으면 모두 보인다(서버가 거절하면 오류로 알린다).</summary>
@@ -183,22 +186,15 @@ public sealed class BackupTab : UserControl
     /// <summary>이 게스트의 노드에서 쓸 수 있는 백업 저장소만 고른다.</summary>
     private async Task LoadStoragesAsync()
     {
-        try
+        _storages = (await _api.GetClusterStoragesAsync())
+            .Where(s => s.Node == _guest.Node && s.IsActive && s.Content.Split(',').Contains("backup")).ToList();
+        _storage.ItemsSource = _storages.Select(StorageText.WithFree).ToList();
+        if (_storages.Count > 0)
         {
-            _storages = (await _api.GetClusterStoragesAsync())
-                .Where(s => s.Node == _guest.Node && s.IsActive && s.Content.Split(',').Contains("backup")).ToList();
-            _storage.ItemsSource = _storages.Select(StorageText.WithFree).ToList();
-            if (_storages.Count > 0)
-            {
-                _storage.SelectedIndex = 0;
-                await ApplyDefaultsAsync();
-            }
-            else _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
+            _storage.SelectedIndex = 0;
+            await ApplyDefaultsAsync();
         }
-        catch (Exception ex)
-        {
-            _status.Show(Loc.T("BackupWindow_M04", ex.Message), StatusLevel.Error);
-        }
+        else _status.Show(Loc.T("BackupWindow_M01"), StatusLevel.Warning);
     }
 
     /// <summary>노드 백업 기본값(/etc/vzdump.conf)의 저장소·모드·압축을 미리 골라 둔다 — 못 읽으면 지금 선택 그대로.</summary>

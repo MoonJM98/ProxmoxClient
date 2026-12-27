@@ -26,6 +26,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
+    private readonly HashSet<Func<Task>> _unread = []; // 읽지 못한 것 — 서버가 다시 답하면 다시 읽는다
     private Task? _addressLoad;
     private long _addressesAt;
     private PveTask? _lastTask;
@@ -197,7 +198,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasNote))]
     public partial string Note { get; private set; } = string.Empty;
 
-    public bool HasNote => Note.Length > 0;
+    /// <summary>메모가 있거나, 있는지 읽지 못했다.</summary>
+    public bool HasNote => Note.Length > 0 || HasConfigError;
 
     [ObservableProperty] public partial bool HasMoreNote { get; private set; }
 
@@ -232,9 +234,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public bool HasSnapshotsError => SnapshotsError is not null;
 
-    /// <summary>설정을 못 읽음 — 빈 목록 대신 보인다.</summary>
+    /// <summary>설정(메모도 여기에 있다)을 못 읽음 — 빈 목록 대신 보인다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConfigError))]
+    [NotifyPropertyChangedFor(nameof(HasConfigError), nameof(HasNote))]
     public partial string? ConfigError { get; private set; }
 
     public bool HasConfigError => ConfigError is not null;
@@ -366,6 +368,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 Guest.RunningTask = null;
 
             ErrorMessage = null;
+            foreach (var load in _unread.ToList())
+            {
+                _unread.Remove(load);
+                _ = load();
+            }
+
             // 켜진 뒤에도 게스트 에이전트가 뜨기까지 시간이 걸린다 — 부팅 중에는 주소를 계속 다시 묻는다
             if (!Guest.IsRunning || (_allAddresses.Count == 0 && Guest.UptimeDisplaySeconds < BootSeconds)
                 || Environment.TickCount64 - _addressesAt >= AddressRefreshMs) LoadAddresses();
@@ -406,6 +414,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         {
             PresentationLog.Warn($"[상세] {Guest.VmId} 백업 조회 실패: {ex.Message}");
             LastBackup = L.T("Common_Unknown");
+            _unread.Add(LoadBackupAsync);
         }
     }
 
@@ -551,6 +560,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         {
             // 권한이 없어 못 읽은 것을 "스냅숏 없음" 으로 보이면 안 된다
             SnapshotsError = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
+            _unread.Add(LoadSnapshotsAsync);
             HasNoSnapshots = false;
         }
     }
@@ -578,6 +588,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         catch (Exception ex)
         {
             ConfigError = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
+            _unread.Add(LoadConfigAsync);
         }
     }
 
