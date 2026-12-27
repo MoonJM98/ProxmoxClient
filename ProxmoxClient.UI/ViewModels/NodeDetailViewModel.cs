@@ -15,11 +15,13 @@ public sealed partial class NodeDetailViewModel : ViewModelBase
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
     private bool _isOnly;
+    private DateTime _loadedAt; // 보이는 값을 읽은 때 — 처음에는 목록에서 넘어온 값이다
 
     public NodeDetailViewModel(ServerSession session, PveNode node, IReadOnlyList<PveResource> guests)
     {
         Session = session;
         Node = node;
+        _loadedAt = session.OverviewAtUtc;
         foreach (var guest in guests.OrderBy(g => g.VmId)) Guests.Add(guest);
         _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, RefreshAsync);
     }
@@ -116,6 +118,7 @@ public sealed partial class NodeDetailViewModel : ViewModelBase
             var resourcesTask = Session.Api.GetClusterResourcesAsync(_lifetime.Token);
             await RefreshNodeAsync();
             Status = Node.IsOnline ? await Session.Api.GetNodeStatusAsync(Node.Node, _lifetime.Token) : null; // 꺼진 노드에는 물을 수 없다
+            _loadedAt = DateTime.UtcNow;
             ErrorMessage = null;
 
             var guests = (await resourcesTask).Where(g => g.Node == Node.Node).OrderBy(g => g.VmId).Select(Listed).ToList();
@@ -126,7 +129,7 @@ public sealed partial class NodeDetailViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorMessage = ErrorText.Describe(ex);
+            ErrorMessage = $"{ErrorText.Describe(ex)}\n{L.T("Phone_LoadedAt", Format.LocalTime(_loadedAt))}";
         }
     }
 

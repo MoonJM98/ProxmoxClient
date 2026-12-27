@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
@@ -21,6 +22,7 @@ public static class StatesChecks
         await BackupNowAsync(c);
         await GuestAsync(c);
         await NodeTimeAsync(c);
+        await LostAsync(c);
     }
 
     /// <summary>서버가 그 요청을 거절한다 — 비우면 다시 답한다.</summary>
@@ -105,6 +107,50 @@ public static class StatesChecks
         c.Check("[다시 시도]", "시간이 나오고 오류 글은 사라짐", $"{HasText(c, "Nd_ServerTime")} · {Errors(c)}", HasText(c, "Nd_ServerTime") && !Shows(c, Refusal));
         await BackAsync(c);
         if (!c.Desktop) await BackAsync(c);
+    }
+
+    /// <summary>보던 중에 서버가 끊김 — 첫 화면에서 바로 알 수 있고, 휴대폰 상세는 언제 읽은 값인지도 적는다.</summary>
+    private static async Task LostAsync(CheckContext c)
+    {
+        if (c.Desktop)
+        {
+            await OpenAsync(c, 100, "summary");
+            c.WaitFor(() => HasText(c, "Guest2_LastBackupLabel"));
+            c.Pump(500);
+            Fail(c, ".*");
+            TablesChecks.RunTimers(c, 7000);
+            c.WaitFor(() => Shows(c, Refusal));
+            c.Shot("guest-lost");
+            var (error, state) = (Top(t => t.Text?.Contains(Refusal) == true), Top(t => t.Text == L.T("MainWindow_42")));
+            c.Check("게스트 요약을 보던 중 끊김", "내용보다 위에 까닭", $"까닭 {error:0} · 상태 카드 {state:0}", error < state);
+        }
+        else
+        {
+            var guest = new GuestDetailViewModel(c.Session, Guest(c, 100));
+            await c.Wait(AppServices.Navigator.PushAsync(guest));
+            await LostDetailAsync("guest-lost", guest.ReloadCommand.ExecuteAsync);
+            await BackAsync(c);
+            var node = new NodeDetailViewModel(c.Session, c.Cluster.Nodes.First(n => n.Node == "pve1"), []);
+            await c.Wait(AppServices.Navigator.PushAsync(node));
+            await LostDetailAsync("node-lost", node.ReloadCommand.ExecuteAsync);
+        }
+
+        Fail(c);
+        await BackAsync(c);
+
+        async Task LostDetailAsync(string shot, Func<object?, Task> reload)
+        {
+            c.Pump(500);
+            Fail(c, ".*");
+            await c.Wait(reload(null));
+            c.Pump(300);
+            c.Shot(shot);
+            var banner = TextBlocks(c).FirstOrDefault(t => t.Text?.Contains(Refusal) == true)?.Text;
+            c.Check($"상세를 보던 중 끊김({shot})", "까닭과 몇 시에 읽은 내용인지", $"{banner}", banner?.Contains(L.T("Phone_LoadedAt", string.Empty)) == true);
+            Fail(c);
+        }
+
+        double Top(Func<TextBlock, bool> match) => TextBlocks(c).Where(match).Select(t => t.TranslatePoint(default, TopLevel.GetTopLevel(t)!)!.Value.Y).FirstOrDefault(double.PositiveInfinity);
     }
 
     // ------------------------------------------------------------ 도우미

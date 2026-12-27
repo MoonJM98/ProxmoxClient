@@ -22,10 +22,14 @@ public sealed class ServerSession(ProxmoxApiClient api, ConnectionProfile profil
     /// <summary>마지막으로 읽은 클러스터 현황 — 찾기와 대상 고르기가 기다리지 않고 쓴다.</summary>
     public ClusterOverview? Overview { get; private set; }
 
+    /// <summary><see cref="Overview" /> 를 읽은 때.</summary>
+    public DateTime OverviewAtUtc { get; private set; }
+
     public async Task<ClusterOverview> ReadOverviewAsync()
     {
         Overview = await (Interlocked.Exchange(ref _prefetchedOverview, null) ?? Api.GetClusterOverviewAsync());
         _overviewAt = Environment.TickCount64;
+        OverviewAtUtc = DateTime.UtcNow;
         return Overview;
     }
 

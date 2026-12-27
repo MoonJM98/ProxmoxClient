@@ -29,6 +29,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     private readonly HashSet<Func<Task>> _unread = []; // 읽지 못한 것 — 서버가 다시 답하면 다시 읽는다
     private Task? _addressLoad;
     private long _addressesAt;
+    private DateTime _loadedAt; // 보이는 값을 읽은 때 — 처음에는 목록에서 넘어온 값이다
     private PveTask? _lastTask;
     private string _note = string.Empty;
 
@@ -37,6 +38,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         Session = session;
         Guest = guest;
         _lastTask = guest.RunningTask;
+        _loadedAt = session.OverviewAtUtc;
         _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, RefreshStatusAsync);
         guest.PropertyChanged += OnGuestChanged;
     }
@@ -359,7 +361,11 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
             }
             finally
             {
-                if (latest is not null) Guest.CopyFrom(latest); // 노드가 꺼져 상태를 못 읽어도 목록의 값은 보인다
+                if (latest is not null) // 노드가 꺼져 상태를 못 읽어도 목록의 값은 보인다
+                {
+                    Guest.CopyFrom(latest);
+                    _loadedAt = DateTime.UtcNow;
+                }
             }
 
             // 이 앱이 시작하지 않은 작업(예약 백업 등)은 끝나도 알려 주는 곳이 없다
@@ -384,7 +390,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         catch (Exception ex)
         {
             // 상세 화면은 마지막 값을 유지하고 배너로 알린다 — 다음 주기에 다시 시도
-            ErrorMessage = ErrorText.Describe(ex);
+            ErrorMessage = $"{ErrorText.Describe(ex)}\n{L.T("Phone_LoadedAt", Format.LocalTime(_loadedAt))}";
         }
     }
 

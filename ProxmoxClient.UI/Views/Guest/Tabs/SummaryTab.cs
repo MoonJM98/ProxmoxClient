@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -44,7 +45,9 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _cpuText = SubtleText();
     private readonly TextBlock _memText = SubtleText();
     private readonly TextBlock _diskText = SubtleText();
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    /// <summary>상태를 새로 읽지 못한 까닭 — 아래의 값이 옛것임을 알게 맨 위에 둔다.</summary>
+    private readonly TextBlock _status = new SelectableTextBlock
+        { TextWrapping = TextWrapping.Wrap, IsVisible = false, [KeyboardNavigation.IsTabStopProperty] = false };
     /// <summary>작업 결과 — 주기 조회의 상태(<see cref="_status" />)가 지우지 않게 따로 둔다.</summary>
     private readonly TextBlock _actionStatus = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly OptionsTab? _options;
@@ -63,7 +66,7 @@ public sealed class SummaryTab : UserControl
         _config = new LoadState(LoadConfigAsync);
         _lastBackup = new LoadState(LoadBackupAsync, "Common_Unknown") { Failure = { Margin = new Thickness(0, PlatformInfo.IsTouch ? -12 : 0) } }; // 줄 높이만 글자에 맞춘다
 
-        var stack = new StackPanel { Margin = PageMargin.All, Spacing = 12 };
+        var stack = new StackPanel { Margin = PageMargin.All, Spacing = 12, Children = { _status } };
         if (actions.Count > 0)
         {
             var actionPanel = new WrapPanel();
@@ -82,7 +85,6 @@ public sealed class SummaryTab : UserControl
         stack.Children.Add(SideBySide(IdentityCard(), NotesCard()));
         stack.Children.Add(UsageCard());
         stack.Children.Add(GraphCard());
-        stack.Children.Add(_status);
         Content = new ScrollViewer { Content = stack };
 
         AttachedToVisualTree += (_, _) => Start();
@@ -285,14 +287,15 @@ public sealed class SummaryTab : UserControl
         try
         {
             await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
-            _status.Text = string.Empty;
+            _status.IsVisible = false;
             // 열 때 읽지 못한 것이 그대로 남지 않게
             if (_config.HasFailed) _ = _config.RefreshAsync();
             if (_lastBackup.HasFailed) _ = _lastBackup.RefreshAsync();
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {
-            _status.Show(Loc.T("MainViewModel_M07", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
+            _status.IsVisible = true;
         }
         catch (OperationCanceledException)
         {

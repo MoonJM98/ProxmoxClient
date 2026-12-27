@@ -22,7 +22,7 @@
 
             <!-- 상태를 새로 고치지 못함(권한·연결) — 화면은 마지막 값을 유지 -->
             <Border Classes="banner" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
 
             <Grid x:Name="Head" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
