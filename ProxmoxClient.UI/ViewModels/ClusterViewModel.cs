@@ -63,6 +63,10 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         return entries;
     }
 
+    /// <summary>만들기 — 게스트가 하나도 없으면 목록 자리에도 둔다. 권한이 없으면 비어 있다.</summary>
+    public IEnumerable<MenuEntry> CreateEntries => ManagementEntries.Where(entry =>
+        entry.Parameter is ClusterFeature feature && Views.Create.CreateModule.Entries.Contains(feature));
+
     [RelayCommand]
     private Task OpenDatacenter()
     {

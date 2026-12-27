@@ -11,7 +11,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트, 지워진 게스트.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트, 지워진 게스트, 빈 서버.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -39,7 +39,10 @@ public static class HomeChecks
         await RefreshAsync();
         await TellsSlowServerAsync();
         await KeepsOfflineGuestsAsync();
-        if (!c.Desktop) await TellsDeletedGuestAsync();
+        if (c.Desktop) return;
+
+        await TellsDeletedGuestAsync();
+        await OffersCreateOnEmptyServerAsync();
     }
 
     private static async Task RefreshAsync()
@@ -277,6 +280,42 @@ public static class HomeChecks
             var buttons = Visible<Button>(_c).Where(b => b.IsEffectivelyEnabled).Select(b => ToolTip.GetTip(b) as string ?? LabelOf(b));
             return $"{chip}: {string.Join(", ", buttons.Intersect(actions))}{detail.ErrorMessage}";
         }
+    }
+
+    // ---- 게스트가 하나도 없는 서버
+
+    private static async Task OffersCreateOnEmptyServerAsync()
+    {
+        _c.Fake("resources_empty=1");
+        await RefreshAsync();
+        _c.Shot("home-empty");
+        var home = _c.Nav.CurrentPage;
+        var opened = new List<string>();
+        foreach (var key in new[] { "Wz_CreateVm", "Wz_CreateCt" })
+        {
+            if (Visible<Button>(_c).FirstOrDefault(b => LabelOf(b) == L.T(key)) is not { } button) continue;
+
+            Tap(_c, button);
+            _c.Pump(700);
+            opened.Add($"{(_c.Nav.CurrentPage as Page)?.Header}");
+            await HomeAsync(_c, home);
+        }
+
+        _c.Check("빈 서버의 첫 화면", "만들기 둘이 있고 누르면 그 마법사가 열린다", string.Join(", ", opened),
+            HasText(_c, "Cluster_NoGuests") && opened.SequenceEqual([L.T("Wz_CreateVm"), L.T("Wz_CreateCt")]));
+
+        _c.Fake("privs=VM.Audit");
+        await SecurityChecks.UsePermissionsAsync(_c);
+        await _c.Wait(AppServices.Navigator.PushAsync(new ClusterViewModel(_c.Session)));
+        _c.Pump(700);
+        _c.Shot("home-empty-readonly");
+        var offered = Visible<Button>(_c).Select(LabelOf).Where(label => label == L.T("Wz_CreateVm") || label == L.T("Wz_CreateCt")).ToList();
+        _c.Check("만들 권한이 없는 빈 서버", "글만 있고 만들기는 없다", $"{HasText(_c, "Cluster_NoGuests")} · {string.Join(", ", offered)}",
+            HasText(_c, "Cluster_NoGuests") && offered.Count == 0);
+        await BackAsync(_c);
+        _c.Fake("privs=0&resources_empty=0");
+        await SecurityChecks.UsePermissionsAsync(_c);
+        await RefreshAsync();
     }
 
     private static string Halted => L.T("Main2_AndHalted", string.Empty).Trim();

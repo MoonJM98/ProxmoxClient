@@ -117,8 +117,21 @@
                                 </DataTemplate>
                             </ItemsControl.DataTemplates>
                         </ItemsControl>
-                        <TextBlock Classes="subtle" Margin="0,40,0,0" HorizontalAlignment="Center"
-                                   Text="{l:Tr Cluster_NoGuests}" IsVisible="{Binding IsGuestListEmpty}" />
+                        <StackPanel Margin="0,40,0,0" Spacing="12" IsVisible="{Binding IsGuestListEmpty}">
+                            <TextBlock Classes="subtle" HorizontalAlignment="Center" Text="{l:Tr Cluster_NoGuests}" />
+                            <ItemsControl HorizontalAlignment="Center" ItemsSource="{Binding CreateEntries}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MenuEntry">
+                                        <Button Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <StackPanel Margin="0,40,0,0" Spacing="12" IsVisible="{Binding IsFilteredEmpty}">
                             <TextBlock Classes="subtle" HorizontalAlignment="Center" Text="{l:Tr Phone_NoMatch}" />
                             <Button HorizontalAlignment="Center" Content="{l:Tr Phone_ClearFilters}"
