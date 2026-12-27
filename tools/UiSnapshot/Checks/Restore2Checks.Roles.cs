@@ -417,10 +417,10 @@ public static partial class Restore2Checks
     private static string RowName(Control row) =>
         row.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t)) ?? "?";
 
-    /// <summary>지금 누르거나 적을 수 있는 것 — 창 머리글과 메뉴, 새로 고침·찾기·로그·닫기처럼 보기만 하는 것은 빼고.</summary>
+    /// <summary>지금 누르거나 적을 수 있는 것 — 창 머리글과 메뉴, 새로 고침·찾기·로그·복사·닫기처럼 보기만 하는 것은 빼고.</summary>
     private static List<string> Live(CheckContext c)
     {
-        string[] harmless = [L.T("MainWindow_03"), L.T("Common_Close"), L.T("Tables_ClearText"), L.T("TableTab_Open"), L.T("NodeReplication_Log"), L.T("Gs_SnapshotConfig")];
+        string[] harmless = [L.T("MainWindow_03"), L.T("Common_Close"), L.T("Tables_ClearText"), L.T("TableTab_Open"), L.T("NodeReplication_Log"), L.T("Gs_SnapshotConfig"), L.T("Hw_CopyMac")];
         var inWindow = Visible<ListBox>(c).Any(list => list.Classes.Contains("nav"));
         var live = new List<string>();
         foreach (var control in Visible<Control>(c).Where(x => x is Button or TextBox or ComboBox or CheckBox && x.IsEffectivelyEnabled).ToList())
