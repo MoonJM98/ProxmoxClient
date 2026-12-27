@@ -469,6 +469,9 @@
   <data name="Tables_ClearText" xml:space="preserve">
     <value>검색어 지우기</value>
   </data>
+  <data name="Tables_ClearDate" xml:space="preserve">
+    <value>날짜 지우기</value>
+  </data>
   <data name="Tables_PreviousMonth" xml:space="preserve">
     <value>이전 달</value>
   </data>

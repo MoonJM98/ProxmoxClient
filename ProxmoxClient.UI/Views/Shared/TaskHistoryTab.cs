@@ -187,7 +187,7 @@ public sealed class TaskHistoryTab : UserControl
         {
             Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(10, 4),
             Margin = new Thickness(0, 0, 36, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch,
-            IsVisible = false, [AutomationProperties.NameProperty] = L.T("Tables_ClearText")
+            IsVisible = false, [AutomationProperties.NameProperty] = L.T("Tables_ClearDate")
         };
         IconAssist.SetIcon(erase, RowDetailSheet.Icon("IconX"));
         erase.Click += (_, _) => box.SelectedDate = null;
@@ -206,6 +206,11 @@ public sealed class TaskHistoryTab : UserControl
         };
         box.Bind(BackgroundProperty, box.GetResourceObservable("BrushControl"));
         box.Bind(BorderBrushProperty, box.GetResourceObservable("BrushBorder"));
+        // 달력이 초점을 잃은 것을 칸에 알리지 않는다 — 칸은 제가 잃은 줄 알고, 앱이 바쁘면 아직 옛 글을 되읽어 고른 날짜를 되돌린다
+        box.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Calendar>("PART_Calendar") is { } calendar) calendar.LostFocus += (_, lost) => lost.Handled = true;
+        };
         if (PlatformInfo.IsTouch) // 어디를 눌러도 화면 키보드가 아니라 달력이 열리게
             box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Template().OfType<TextBox>(), new Setter(IsHitTestVisibleProperty, false)));
         box.Styles.Add(Style(x => x.OfType<CalendarDatePicker>().Template().OfType<Button>(),

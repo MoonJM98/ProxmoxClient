@@ -184,9 +184,23 @@ public static class TouchChecks
         c.Shot("touch-date-picked");
         typing = c.Window.FocusManager!.GetFocusedElement() is TextBox;
         c.Check("달력에서 날짜 고르기", "고른 날짜가 들어가고 키보드는 뜨지 않음", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 글 적기 {typing}", date.SelectedDate == DateTime.Today && !typing);
+        BusyPick(c, date);
         Tap(c, ((Panel)date.Parent!).Children.OfType<Button>().Single());
         c.Check("고른 날짜를 ×로 지우기", "그 날짜만 비고 달력은 닫힌 채", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 달력 {date.IsDropDownOpen}", date.SelectedDate is null && !date.IsDropDownOpen);
         await BackAsync(c);
+    }
+
+    /// <summary>앱이 바쁘면 달력을 누르고 떼는 것이 한꺼번에 온다 — 그래도 고른 날짜가 남는다.</summary>
+    private static void BusyPick(CheckContext c, CalendarDatePicker date)
+    {
+        var day = DateTime.Today.AddDays(-1);
+        date.IsDropDownOpen = true;
+        c.Pump(300);
+        c.Window.GetVisualDescendants().OfType<Calendar>().First().SelectedDate = day;
+        date.Focus();
+        date.IsDropDownOpen = false;
+        c.Pump(400);
+        c.Check("바쁠 때 날짜 고르기", "고른 날짜가 남음", $"'{date.Text}' · {date.SelectedDate?.ToString("d") ?? "빈칸"}", date.SelectedDate == day);
     }
 
     /// <summary>눕힌 채 연 시트는 세우면 그만큼 높아진다.</summary>

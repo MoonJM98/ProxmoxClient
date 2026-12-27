@@ -469,6 +469,9 @@
   <data name="Tables_ClearText" xml:space="preserve">
     <value>Clear search</value>
   </data>
+  <data name="Tables_ClearDate" xml:space="preserve">
+    <value>Clear date</value>
+  </data>
   <data name="Tables_PreviousMonth" xml:space="preserve">
     <value>Previous month</value>
   </data>
