@@ -11,7 +11,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트, 지워진 게스트.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -39,6 +39,7 @@ public static class HomeChecks
         await RefreshAsync();
         await TellsSlowServerAsync();
         await KeepsOfflineGuestsAsync();
+        if (!c.Desktop) await TellsDeletedGuestAsync();
     }
 
     private static async Task RefreshAsync()
@@ -242,6 +243,40 @@ public static class HomeChecks
         await HomeAsync(_c, home);
         _c.Fake("online=pve2", "phone");
         await RefreshAsync();
+    }
+
+    // ---- 보고 있는 사이 다른 곳에서 지운 게스트
+
+    private static async Task TellsDeletedGuestAsync()
+    {
+        await _c.Wait(_c.Cluster.OpenGuestCommand.ExecuteAsync(Guest(_c, 102)));
+        _c.Pump(700);
+        var detail = (GuestDetailViewModel)_c.Nav.CurrentPage!.DataContext!;
+        var before = Shown();
+        await ReloadAsync("gone=102");
+        _c.Shot("home-deleted");
+        var gone = Shown();
+        await ReloadAsync("back=1");
+        _c.Check("다른 곳에서 지운 게스트", "'삭제된 게스트'이고 누를 단추와 오류가 없다, 다시 생기면 처음대로", $"{before} → {gone} → {Shown()}",
+            before.StartsWith($"{L.T("Status_Stopped")}: ", StringComparison.Ordinal) && before.Split(',').Length == 5 && gone == $"{L.T("Guest2_Gone")}: " && Shown() == before);
+        await BackAsync(_c);
+        await RefreshAsync();
+
+        async Task ReloadAsync(string change)
+        {
+            _c.Fake(change, "phone");
+            await _c.Wait(detail.ReloadCommand.ExecuteAsync(null));
+            _c.Pump(400);
+        }
+
+        // 상태 칩: 이 게스트에 일을 시키는 단추, 오류
+        string Shown()
+        {
+            var chip = Visible<ContentControl>(_c).First(t => t.Classes.Contains("status")).Content;
+            string[] actions = [L.T("GuestPower_Start"), L.T("Console_Open"), L.T("Snapshot_Create"), L.T("Snapshot_Rollback"), L.T("Shell_BackupNow")];
+            var buttons = Visible<Button>(_c).Where(b => b.IsEffectivelyEnabled).Select(b => ToolTip.GetTip(b) as string ?? LabelOf(b));
+            return $"{chip}: {string.Join(", ", buttons.Intersect(actions))}{detail.ErrorMessage}";
+        }
     }
 
     private static string Halted => L.T("Main2_AndHalted", string.Empty).Trim();

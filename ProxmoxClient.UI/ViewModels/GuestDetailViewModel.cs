@@ -70,7 +70,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         }
     }
 
-    public bool HasPowerEntries => !IsTaskRunning && PowerEntries.Count > 0;
+    public bool HasPowerEntries => CanChange && PowerEntries.Count > 0;
 
     /// <summary>이 게스트에 진행 중인 작업이 있다 — 전원 단추 자리에 진행 상황을 보인다.</summary>
     public bool IsTaskRunning => Guest.RunningTask is not null;
@@ -79,7 +79,16 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public bool CanOpenTaskLog => Guest.RunningTask is { Upid.Length: > 0 };
 
-    public bool CanOpenConsole => GuestTasks.CanOpenConsole(Session, Guest);
+    public bool CanOpenConsole => !IsGone && GuestTasks.CanOpenConsole(Session, Guest);
+
+    /// <summary>다른 곳에서 지웠다 — 마지막 값은 두고, 이 게스트에 하는 일은 감춘다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChange), nameof(HasPowerEntries), nameof(CanOpenConsole), nameof(CanCloneTemplate), nameof(CanTakeSnapshot),
+        nameof(ActionEntries))]
+    public partial bool IsGone { get; private set; }
+
+    /// <summary>지워지지 않았고 진행 중인 작업도 없다.</summary>
+    public bool CanChange => !IsGone && !IsTaskRunning;
 
     /// <summary>목록에서 시작했거나 이 화면을 나갔다 와도, 진행 중인 작업과 상태가 같은 객체에 붙어 있어 이어서 보인다.</summary>
     private void OnGuestChanged(object? sender, PropertyChangedEventArgs e)
@@ -97,6 +106,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 break;
             case nameof(PveResource.RunningTask):
                 OnPropertyChanged(nameof(IsTaskRunning));
+                OnPropertyChanged(nameof(CanChange));
                 OnPropertyChanged(nameof(CanForceStop));
                 OnPropertyChanged(nameof(CanOpenTaskLog));
                 OnPropertyChanged(nameof(CanTakeSnapshot));
@@ -223,7 +233,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CanTakeSnapshot))]
     public partial string? NoSnapshotReason { get; private set; }
 
-    public bool CanTakeSnapshot => NoSnapshotReason is null && !IsTaskRunning;
+    public bool CanTakeSnapshot => NoSnapshotReason is null && CanChange;
 
     private bool CanRollbackSnapshot => Session.Permissions.HasAny("VM.Snapshot", "VM.Snapshot.Rollback");
 
@@ -266,10 +276,10 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public GuestFeature CloneFeature { get; } = FeatureRegistry.GuestFeatures.First(f => f.Id == "clone");
 
-    public bool CanCloneTemplate => Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest);
+    public bool CanCloneTemplate => !IsGone && Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest);
 
     /// <summary>게스트에 하는 일 — 지금 백업·복제·이전·에이전트·디스크 정리·템플릿 변환·삭제(권한에 맞는 것만).</summary>
-    public IReadOnlyList<MenuEntry> ActionEntries => BuildActionEntries();
+    public IReadOnlyList<MenuEntry> ActionEntries => IsGone ? [] : BuildActionEntries();
 
     private List<MenuEntry> BuildActionEntries()
     {
@@ -355,11 +365,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         try
         {
-            var latest = (await Session.Api.GetClusterResourcesAsync(Lifetime)).FirstOrDefault(r => r.VmId == Guest.VmId);
+            var latest = (await Session.Api.GetClusterResourcesAsync(Lifetime)).FirstOrDefault(r => r.Id == Guest.Id);
+            IsGone = latest is null;
             try
             {
                 // 실시간 상태는 지금 있는 노드에 묻는다 — 다른 노드로 옮겨졌으면 옛 노드는 오류로 답한다
-                if (await Session.Api.GetGuestCurrentStatusAsync(latest?.Node ?? Guest.Node, Guest.Kind, Guest.VmId, Lifetime)
+                if (latest is not null && await Session.Api.GetGuestCurrentStatusAsync(latest.Node, Guest.Kind, Guest.VmId, Lifetime)
                     is { Length: > 0 } current) Guest.HoldStatus(current);
             }
             finally
@@ -407,6 +418,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     private async Task LoadDetailsAsync()
     {
+        if (IsGone) return;
+
         LoadAddresses();
         _ = LoadBackupAsync(); // 저장소를 모두 훑는다 — 나머지를 기다리게 하지 않는다
         await Task.WhenAll(LoadSnapshotsAsync(), LoadConfigAsync());

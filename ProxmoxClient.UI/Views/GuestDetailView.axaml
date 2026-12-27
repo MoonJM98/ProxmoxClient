@@ -33,7 +33,9 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Classes="headline" Text="{Binding Guest.Name}" />
                                 <ContentControl Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Content="{Binding Guest}"
-                                                ContentTemplate="{StaticResource GuestChipTemplate}" />
+                                                ContentTemplate="{StaticResource GuestChipTemplate}" IsVisible="{Binding !IsGone}" />
+                                <ContentControl Grid.Column="1" Classes="status" Margin="10,0,0,0" VerticalAlignment="Center" Content="{l:Tr Guest2_Gone}"
+                                                Foreground="{StaticResource BrushWarn}" IsVisible="{Binding IsGone}" />
                             </Grid>
                             <WrapPanel ItemSpacing="12">
                                 <TextBlock Classes="subtle">
@@ -248,7 +250,7 @@
                 </Grid>
                 <Border Classes="card" Padding="0">
                     <StackPanel>
-                        <ItemsControl ItemsSource="{Binding Snapshots}" IsEnabled="{Binding !IsTaskRunning}">
+                        <ItemsControl ItemsSource="{Binding Snapshots}" IsEnabled="{Binding CanChange}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="m:PveSnapshot">
                                     <!-- 되돌리기·삭제는 둘 다 되돌릴 수 없는 작업 — 잘못 누르지 않게 크게, 사이를 띄운다 -->

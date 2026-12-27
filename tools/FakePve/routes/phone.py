@@ -2,6 +2,7 @@
 #   /__fake/phone?offline=pve2     그 노드를 꺼진 것으로(online=pve2 면 다시 켜진 것으로)
 #   /__fake/phone?full=local-lvm   그 스토리지를 97% 로
 #   /__fake/phone?backup=200       이 앱이 시작하지 않은 긴 백업이 그 게스트에서 도는 것으로
+#   /__fake/phone?gone=102         다른 곳에서 그 게스트를 지운 것으로(back=1 이면 되돌린다)
 import time
 
 
@@ -60,4 +61,9 @@ def phone(m, query, body):
     if 'backup' in query:
         guest = _guest(query['backup'])
         _start(guest['node'], 'vzdump', guest['vmid'], lambda: None, 3_600_000)
+    if 'gone' in query:
+        STATE.GONE = _guest(query['gone'])
+        STATE.GUESTS.remove(STATE.GONE)
+    if 'back' in query:
+        STATE.GUESTS.append(STATE.GONE)
     return True
