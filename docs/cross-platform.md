@@ -39,7 +39,11 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   `SmallestScreenWidthDp`(키보드가 창을 줄여도, 화면을 돌려도 같은 값), 그 밖에는 앱 창으로 안다. 화면은 만들 때 `PlatformInfo` 를
   읽으므로 그 값을 `static` 에 담아 두지 않는다. 검사는 `--target check:layout --mode mobile`.
 - 태블릿 배치는 폭 600(반으로 나눈 창)에서도 다 쓸 수 있어야 한다: 단추 옆의 설명은 `ActionBar.StackWhenNarrow` 가 아래로 내리고,
-  표는 `Tables.KeepFitted` 가 덜 급한 열을 뺀다. 같은 검사가 폭 600~884 에서 겹치거나 잘린 것을 찾는다.
+  메인의 표는 `Tables.KeepFitted` 가 덜 급한 열을 뺀다. 창이 900 보다 좁으면(세워 든 태블릿·펼친 폴더블) 관리 창은 메뉴를 접어 두고
+  보던 메뉴의 이름이 적힌 단추로 내용 위에 연다. 그 안의 표(`TableTab`)는 열 폭을 내용만큼만 주고 덜 급한 열을 오른쪽부터 뺀다 —
+  휴대폰에서 상세에만 두는 열, 그다음 요약(`TableColumn.Mobile`). 뺀 열은 표 아래에 적는다. 같은 검사가 폭 600~884 에서 겹치거나
+  잘린 것을 찾는다. PC 의 표는 창을 좁혀도 열을 빼지 않고 옆으로 민다.
+- 손가락으로는 잘린 글을 올려서 볼 수 없다. 태블릿은 표의 줄을 길게 눌러 여는 메뉴의 [자세히]가 휴대폰의 상세 시트로 모든 값을 보인다.
 - 기기의 글자 크기 설정(Android 글꼴 크기, iPhone·iPad 텍스트 크기)은 1.3배까지 따른다 — 헤드가 `TextScale.Device` 에 넣는다.
 - 콘솔·터미널: PC 는 새 창(`Views/Console/ConsoleWindows.cs`), 휴대폰·태블릿은 앱 화면 안의 페이지 — 페이지는 하나다.
   대화상자는 마지막으로 쓴 창에 뜨고(`DialogLayer.Windows.cs`), 창 안의 이동은 `Navigator.For(this)` 로 한다.

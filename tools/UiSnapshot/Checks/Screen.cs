@@ -62,9 +62,10 @@ public static class Screen
         OpenTab(c, tabKey);
     }
 
-    /// <summary>탐색 창의 메뉴를 이름으로 누른다 — PC 는 오른쪽에, 휴대폰은 새 화면으로 열린다.</summary>
+    /// <summary>탐색 창의 메뉴를 이름으로 누른다 — PC 는 오른쪽에, 휴대폰은 새 화면으로 열린다. 좁은 태블릿은 접어 둔 메뉴부터 연다.</summary>
     public static void OpenTab(CheckContext c, string tabKey)
     {
+        if (FoldedMenu(c) is { } folded) ClickAt(c, folded);
         var menu = Visible<ListBox>(c).First(list => list.Classes.Contains("nav"));
         var item = menu.Items.OfType<ListBoxItem>().First(i => i.Tag is NavTab tab && tab.LabelKey == tabKey);
         menu.ScrollIntoView(item); // 화면 밖 항목은 아직 만들어지지 않았다
@@ -72,6 +73,9 @@ public static class Screen
         ClickAt(c, item);
         c.Pump(500);
     }
+
+    /// <summary>좁은 태블릿에서 접어 둔 메뉴를 여는 단추.</summary>
+    public static Button? FoldedMenu(CheckContext c) => Visible<Button>(c).FirstOrDefault(b => b.Name == "MenuButton");
 
     /// <summary>보이는 밑줄 하위 탭들 — 왼쪽부터.</summary>
     public static IEnumerable<ListBoxItem> SubTabs(CheckContext c) => Visible<ListBoxItem>(c).Where(tab => tab.Parent is ListBox bar && bar.Classes.Contains("SubTabs"));

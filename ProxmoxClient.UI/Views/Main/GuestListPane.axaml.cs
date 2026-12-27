@@ -42,7 +42,7 @@ public partial class GuestListPane : UserControl
         GuestGrid.SelectionChanged += (_, _) => PushSelection();
         GuestGrid.Sorting += (_, _) => Dispatcher.UIThread.Post(SaveSort); // 알림이 정렬보다 먼저 온다
         GuestGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
-        Tables.CopyOnKey(GuestGrid, row => Tables.RowText(GuestGrid, row));
+        Tables.CopyOnKey(GuestGrid, row => Tables.RowText(GuestGrid.Columns.Where(c => c.IsVisible), row));
         GuestGrid.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(PointerReleasedEvent, (_, _) => EndTouch(), RoutingStrategies.Bubble, handledEventsToo: true);

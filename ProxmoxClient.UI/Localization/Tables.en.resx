@@ -211,6 +211,9 @@
   <data name="Tables_CountOfTotal" xml:space="preserve">
     <value>Latest {0} of {1}</value>
   </data>
+  <data name="Tables_DroppedColumns" xml:space="preserve">
+    <value>Hidden to fit: {0} — touch and hold a row, then tap [Details].</value>
+  </data>
   <data name="Tables_CopyValue" xml:space="preserve">
     <value>Copy value</value>
   </data>

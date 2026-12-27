@@ -25,9 +25,10 @@ internal static partial class FirewallRules
             MobileText = CardText.FirewallTitle },
         new() { Key = "macro", HeaderKey = "FirewallWindow_09", Width = 60, HideWhenEmpty = true },
         new() { Key = "proto", HeaderKey = "FirewallWindow_10", Width = 60, Blank = ByMacroOrAny },
-        new() { Key = "dport", HeaderKey = "Sec_DestPort", Width = 60, MaxWidth = 130, Blank = ByMacroOrAny },
-        new() { Key = "source", HeaderKey = "FirewallWindow_12", Width = 60, MaxWidth = 160, Blank = Any, Mobile = MobileColumn.Summary,
+        // 카드의 요약(규칙 전체)을 맡은 열은 좁은 표에서 늦게 빠진다
+        new() { Key = "dport", HeaderKey = "Sec_DestPort", Width = 60, MaxWidth = 130, Blank = ByMacroOrAny, Mobile = MobileColumn.Summary,
             MobileText = CardText.FirewallRule },
+        new() { Key = "source", HeaderKey = "FirewallWindow_12", Width = 60, MaxWidth = 160, Blank = Any },
         new() { Key = "dest", HeaderKey = "FwRule_Dest", Width = 60, MaxWidth = 160, Blank = Any },
         new() { Key = "comment", HeaderKey = "FirewallWindow_13", Width = 0 },
         new() { Key = "sport", HeaderKey = "FwRule_SourcePort", Width = 60, MaxWidth = 150, HideWhenEmpty = true },

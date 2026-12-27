@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
@@ -1039,9 +1040,9 @@ public static class TablesChecks
         var closed = !AppServices.Dialogs.IsSheetOpen;
         OpenRow(c, IsName);
         c.Pump(400);
-        string[] expected = c.Desktop
-            ? [L.T("ServerManagerWindow_03"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")]
-            : [L.T("ServerManagerWindow_03"), L.T("Common_Close")];
+        string[] expected = !c.Desktop ? [L.T("ServerManagerWindow_03"), L.T("Common_Close")]
+            : PlatformInfo.IsTouch ? [L.T("ServerManagerWindow_03"), L.T("Dialog_Details"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")]
+            : [L.T("ServerManagerWindow_03"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")];
         c.Check("옵션 줄의 메뉴", $"{string.Join(" · ", expected)} · 닫으면 끝 · 누르면 편집 창",
             $"{string.Join(" · ", items)} · 닫힘 {closed} · {AppServices.Dialogs.Sheet?.GetType().Name}",
             items.SequenceEqual(expected) && closed && AppServices.Dialogs.Sheet is FormSheet);

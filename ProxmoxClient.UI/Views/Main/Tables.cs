@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -45,7 +46,7 @@ internal static class Tables
     /// <param name="more">그 줄에서 더 복사할 것.</param>
     public static void OfferMenu(DataGrid grid, Func<object, MenuItem> open, Func<object, MenuItem>? more = null)
     {
-        CopyOnKey(grid, row => RowText(grid, row));
+        CopyOnKey(grid, row => RowText(grid.Columns, row));
         grid.ContextRequested += (_, e) =>
         {
             if ((e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext is not { } row) return;
@@ -53,19 +54,29 @@ internal static class Tables
             e.Handled = true;
             grid.SelectedItem = row;
             var column = DataGridColumn.GetColumnContainingElement((Control)e.Source);
-            ShowMenu(grid, open(row), column is null ? string.Empty : TextOf(column, row), RowText(grid, row), more?.Invoke(row));
+            ShowMenu(grid, open(row), column is null ? string.Empty : TextOf(column, row), RowText(grid.Columns, row), more?.Invoke(row),
+                PlatformInfo.IsTouch ? () => ShowDetails(grid, row) : null);
         };
     }
 
     /// <summary>누른 자리에 줄의 메뉴를 — 여는 것과 [값 복사][줄 복사].</summary>
-    public static void ShowMenu(Control list, MenuItem open, string value, string line, MenuItem? more)
+    /// <param name="details">줄의 모든 값을 보는 [자세히] — 손가락으로는 잘린 글을 올려서 볼 수 없다.</param>
+    public static void ShowMenu(Control list, MenuItem open, string value, string line, MenuItem? more, Action? details = null)
     {
-        var menu = new MenuFlyout
-        {
-            Items = { open, new Separator(), TableTab.CopyItem("Tables_CopyValue", value), TableTab.CopyItem("Tables_CopyRow", line) }
-        };
+        var menu = new MenuFlyout { Items = { open, new Separator() } };
+        if (details is not null) menu.Items.Add(TableTab.Item("Dialog_Details", "IconInfo", details));
+        menu.Items.Add(TableTab.CopyItem("Tables_CopyValue", value));
+        menu.Items.Add(TableTab.CopyItem("Tables_CopyRow", line));
         if (more is not null) menu.Items.Add(more);
         menu.ShowAt(list, showAtPointer: true);
+    }
+
+    /// <summary>줄의 모든 값 — 좁아서 뺀 열과 잘린 글까지.</summary>
+    private static void ShowDetails(DataGrid grid, object row)
+    {
+        var name = grid.Columns.First(c => c.Width.IsStar);
+        var values = grid.Columns.Select(c => ((string)c.Header, TextOf(c, row))).ToList();
+        _ = AppServices.Dialogs.ShowSheetAsync(new RowDetailSheet(TextOf(name, row), null, StatusLevel.Neutral, values, [], []));
     }
 
     /// <summary>Ctrl+C — 고른 줄을 [줄 복사]와 같은 글로 넣고 알린다. 표에 맡기면 따옴표가 붙고 복사됐는지 알 수 없다.</summary>
@@ -80,9 +91,8 @@ internal static class Tables
         }, RoutingStrategies.Tunnel);
     }
 
-    /// <summary>보이는 칸의 글을 탭으로 이은 것.</summary>
-    public static string RowText(DataGrid grid, object row) =>
-        string.Join('\t', grid.Columns.Where(c => c.IsVisible).Select(c => TextOf(c, row)));
+    /// <summary>줄의 칸들을 탭으로 이은 글.</summary>
+    public static string RowText(IEnumerable<DataGridColumn> columns, object row) => string.Join('\t', columns.Select(c => TextOf(c, row)));
 
     /// <summary>칸의 글 — 화면 밖의 줄은 그려져 있지 않으므로 열에 정해 둔 값(ClipboardContentBinding)을 읽는다.</summary>
     private static string TextOf(DataGridColumn column, object row)

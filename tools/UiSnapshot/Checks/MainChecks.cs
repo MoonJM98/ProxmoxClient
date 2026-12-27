@@ -864,6 +864,20 @@ public static class MainChecks
             && byKey == line && Dialogs.ToastText == L.T("Common_Copied"));
         var number = Copy(reason, "Mb_CopyTaskNumber");
         _c.Check($"{name}의 작업 번호", "UPID", number, number == task.Upid);
+        if (list is not DataGrid grid || !PlatformInfo.IsTouch) return;
+
+        // 손가락으로는 잘린 글을 올려서 볼 수 없다
+        Tap(() => reason, WaitForMenu);
+        _c.Pump(300);
+        ClickMenu(L.T("Dialog_Details"));
+        _c.WaitFor(() => Dialogs.IsSheetOpen);
+        _c.Pump(400);
+        _c.Shot($"{shot}-details");
+        var texts = Dialogs.Sheet!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        _c.Check($"{name}의 [자세히]", "모든 열과 까닭 전체", string.Join(" | ", texts),
+            grid.Columns.All(column => texts.Contains((string)column.Header)) && texts.Contains(task.Status));
+        Dialogs.HandleBack();
+        _c.Pump(400);
     }
 
     /// <summary>오른쪽 클릭(태블릿은 길게 누르기) 메뉴의 [값 복사][줄 복사]와 Ctrl+C 로 얻은 글.</summary>

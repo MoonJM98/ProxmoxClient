@@ -400,6 +400,10 @@ public static class NavigationChecks
         CheckTabsStay(c, "관리 창");
         var first = c.Nav.CurrentPage!;
         c.Shot("nav-target");
+        Visible<ListBoxItem>(c).First(i => i is { IsSelected: true, Tag: NavTab }).Focus();
+        Press(c, Key.Tab);
+        var next = c.Window.FocusManager!.GetFocusedElement() as Control;
+        c.Check("메뉴에서 Tab", "제목 줄이 아니라 오른쪽 내용으로", next is null ? "없음" : LabelOf(next), next?.FindAncestorOfType<NavWindow>() is not null);
         Press(c, Key.Down, KeyModifiers.Alt);
         c.Check("Alt+↓", "101 db-01 의 하드웨어 · 앞 창은 사라짐", $"{Place(c)} · 붙어 있음 {first.IsAttachedToVisualTree()}",
             Place(c) == "101 · db-01 hardware" && !first.IsAttachedToVisualTree());

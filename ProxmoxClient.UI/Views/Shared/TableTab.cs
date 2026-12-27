@@ -70,6 +70,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _blocked = new()
         { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _dropped = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
     private int _picks;
     private readonly StackPanel _top;
     private readonly Panel _body;
@@ -148,9 +149,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
         _top = new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } };
         _body = new Panel { Children = { list, _dropLine, _loading, _notice } };
-        var bottom = new WrapPanel
+        var bottom = new StackPanel
         {
-            Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _status, _retry, _log, _showHidden, _footer, _blocked }
+            Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0),
+            Children = { new WrapPanel { Children = { _status, _retry, _log, _showHidden, _footer, _blocked } }, _dropped }
         };
         if (PlatformInfo.IsDesktop) bottom.Classes.Add("chrome");
         Grid.SetRow(_body, 1);
