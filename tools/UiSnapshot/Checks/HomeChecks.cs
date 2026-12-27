@@ -11,7 +11,7 @@ using static UiSnapshot.Checks.Screen;
 
 namespace UiSnapshot.Checks;
 
-/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버.</summary>
+/// <summary>메인 목록과 클러스터 상태 — 긴 목록에서 보던 자리와 새로 찾은 목록의 처음, 답이 늦는 서버, 꺼진 노드의 게스트.</summary>
 public static class HomeChecks
 {
     private const int TasksSection = 3;
@@ -38,6 +38,7 @@ public static class HomeChecks
         c.Fake("bulk=0", "main2");
         await RefreshAsync();
         await TellsSlowServerAsync();
+        await KeepsOfflineGuestsAsync();
     }
 
     private static async Task RefreshAsync()
@@ -214,6 +215,36 @@ public static class HomeChecks
         bool Spins() => _c.Window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
             .Any(p => p.Classes.Contains("spin") && p.RenderTransform is { Value.IsIdentity: false });
     }
+
+    // ---- 꺼진 노드의 게스트
+
+    /// <summary>서버는 번호와 상태만 준다 — 이름은 알던 것을 지키고, 모르는 상태를 멈춘 것으로 세지 않는다.</summary>
+    private static async Task KeepsOfflineGuestsAsync()
+    {
+        _c.Fake("offline=pve2", "phone");
+        await RefreshAsync();
+        _c.Shot("home-offline");
+        var names = string.Join(" ", (_c.Main?.Guests ?? _c.Cluster.Guests).Where(g => g.Node == "pve2").Select(g => g.Name));
+        _c.Check("꺼진 노드의 게스트 이름", "알던 이름 그대로", names, names == "win11-test dns" && Shows(_c, "win11-test"));
+
+        var unknown = L.T("Main2_AndUnknown", 2);
+        var summary = _c.Main?.GuestSummary ?? _c.Cluster.GuestSummary;
+        _c.Check("첫 화면의 게스트 수", $"멈춤이 아니라 '{unknown}'", summary, summary.Contains(unknown) && !summary.Contains(Halted) && Shows(_c, summary));
+
+        var home = _c.Nav.CurrentPage;
+        await OpenDatacenterAsync(_c, "GuestTab_Summary");
+        _c.WaitFor(() => HasText(_c, "Tab_Guests"));
+        _c.Pump(500);
+        _c.Shot("home-offline-datacenter");
+        var tile = TextBlocks(_c).Select(t => t.Text ?? string.Empty).First(t => t.StartsWith("VM ", StringComparison.Ordinal) && t.Contains('\n'));
+        _c.Check("데이터센터 요약의 게스트 수", "VM 과 CT 에 하나씩 '알 수 없음'", tile.ReplaceLineEndings(" / "),
+            tile.Split('\n').All(line => line.Contains(L.T("Main2_AndUnknown", 1)) && !line.Contains(Halted)));
+        await HomeAsync(_c, home);
+        _c.Fake("online=pve2", "phone");
+        await RefreshAsync();
+    }
+
+    private static string Halted => L.T("Main2_AndHalted", string.Empty).Trim();
 
     /// <summary>보이는 탭의 목록.</summary>
     private static ScrollViewer List => Visible<ScrollViewer>(_c).First(s => s.FindAncestorOfType<RefreshContainer>() is not null);

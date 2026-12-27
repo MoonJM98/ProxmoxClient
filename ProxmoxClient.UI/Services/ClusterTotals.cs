@@ -7,9 +7,10 @@ namespace ProxmoxClient.UI.Services;
 public sealed record ClusterProblem(StatusLevel Level, string Text, object? Target);
 
 /// <summary>클러스터 전체 합계와 지금 볼 문제 — PC 첫 화면·휴대폰·데이터센터 요약이 함께 쓴다.</summary>
-/// <param name="Halted">일시정지·오류로 멈췄거나 노드가 끊겨 모르는 게스트.</param>
+/// <param name="Halted">일시정지·오류로 멈춘 게스트.</param>
+/// <param name="Unknown">노드가 끊겨 상태를 모르는 게스트 — 멈춘 것이 아니다.</param>
 public sealed record ClusterTotals(
-    int Nodes, int NodesOnline, int Running, int Stopped, int Halted, int Templates,
+    int Nodes, int NodesOnline, int Running, int Stopped, int Halted, int Unknown, int Templates,
     int Cores, double CpuPercent, long MemUsed, long MemTotal, long StorageUsed, long StorageTotal,
     IReadOnlyList<ClusterProblem> Problems)
 {
@@ -18,6 +19,17 @@ public sealed record ClusterTotals(
     public double MemPercent => Format.Ratio(MemUsed, MemTotal);
 
     public double StoragePercent => Format.Ratio(StorageUsed, StorageTotal);
+
+    /// <summary>" · 멈춤 1 · 알 수 없음 2 · 템플릿 1" — 실행·중지 뒤에 잇는다. 없는 것은 적지 않는다.</summary>
+    public string OtherGuests => (Halted > 0 ? L.T("Main2_AndHalted", Halted) : "") + AndUnknown(Unknown)
+        + (Templates > 0 ? L.T("Main2_AndTemplates", Templates) : "");
+
+    /// <summary>" · 알 수 없음 2" — 실행 수만 적는 자리에서도 꺼진 노드의 게스트가 멈춘 것으로 읽히지 않게 잇는다.</summary>
+    public static string AndUnknown(IEnumerable<PveResource> guests) => AndUnknown(guests.Count(IsUnknown));
+
+    private static string AndUnknown(int count) => count > 0 ? L.T("Main2_AndUnknown", count) : "";
+
+    private static bool IsUnknown(PveResource guest) => !guest.IsTemplate && guest.IsUnknown;
 
     /// <summary>공유 스토리지는 노드마다 한 줄씩 와도 하나다.</summary>
     public static string StorageKey(PveStorage storage) => storage.IsShared ? storage.Storage : storage.Id;
@@ -34,7 +46,8 @@ public sealed record ClusterTotals(
         var counted = distinct.Where(s => uncounted?.Contains(StorageKey(s)) != true).ToList();
         return new ClusterTotals(nodes.Count, online.Count,
             guests.Count(g => g.IsRunning), guests.Count(g => !g.IsTemplate && g.Status == "stopped"),
-            guests.Count(g => !g.IsTemplate && !g.IsRunning && g.Status != "stopped"), guests.Count(g => g.IsTemplate),
+            guests.Count(g => !g.IsTemplate && !g.IsRunning && !g.IsUnknown && g.Status != "stopped"),
+            guests.Count(IsUnknown), guests.Count(g => g.IsTemplate),
             cores, cores == 0 ? 0 : online.Sum(n => n.CpuUsagePercent * n.CpuCount) / cores,
             online.Sum(n => n.MemBytes), online.Sum(n => n.MaxMemBytes),
             counted.Sum(s => s.DiskBytes), counted.Sum(s => s.MaxDiskBytes),

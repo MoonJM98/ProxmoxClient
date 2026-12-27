@@ -25,10 +25,7 @@ public sealed partial class MainViewModel
 
     public string NodeSummary => Totals is { } t ? L.T("Main2_NodesOnline", t.NodesOnline, t.Nodes) : "-";
 
-    public string GuestSummary => Totals is { } t
-        ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "")
-          + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "")
-        : "-";
+    public string GuestSummary => Totals is { } t ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + t.OtherGuests : "-";
 
     public UsageBar TotalCpuBar => Totals is { } t
         ? new UsageBar(t.CpuPercent, L.T("Main2_CpuOf", t.CpuPercent, t.Cores))

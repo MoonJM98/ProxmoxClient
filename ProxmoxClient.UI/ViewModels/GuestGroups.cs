@@ -99,11 +99,13 @@ public sealed class GuestGroups
         return group;
     }
 
-    /// <summary>"실행 3 / 8" — 켤 수 없는 템플릿은 따로 센다.</summary>
+    /// <summary>"실행 3 / 8" — 켤 수 없는 템플릿과 상태를 모르는 게스트는 따로 센다.</summary>
     private static string Summarize(List<PveResource> guests)
     {
         var templates = guests.Count(g => g.IsTemplate);
-        var running = templates < guests.Count ? L.T("Shell_GroupRunning", guests.Count(g => g.IsRunning), guests.Count - templates) : null;
+        var running = templates < guests.Count
+            ? L.T("Shell_GroupRunning", guests.Count(g => g.IsRunning), guests.Count - templates) + ClusterTotals.AndUnknown(guests)
+            : null;
         var template = templates > 0 ? $"{L.T("MainWindow_43")} {templates}" : null;
         return string.Join(" · ", new[] { running, template }.Where(text => text is not null));
     }

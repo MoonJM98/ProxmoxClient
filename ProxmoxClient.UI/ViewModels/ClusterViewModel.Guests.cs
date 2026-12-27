@@ -125,7 +125,8 @@ public sealed partial class ClusterViewModel
         GuestNames.Update(_allGuests);
         ApplyFilter();
         // 템플릿은 켤 수 없어 세지 않는다
-        GuestSummary = L.T("Cluster_GuestSummary", _allGuests.Count(g => g.IsRunning), _allGuests.Count(g => !g.IsTemplate));
+        GuestSummary = L.T("Cluster_GuestSummary", _allGuests.Count(g => g.IsRunning), _allGuests.Count(g => !g.IsTemplate))
+            + ClusterTotals.AndUnknown(_allGuests);
     }
 
     /// <summary>목록에 있는 같은 게스트. 막 만들어 아직 없으면 넣는다 — 다음 새로 고침이 그 객체를 이어 쓴다.</summary>

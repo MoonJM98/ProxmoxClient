@@ -218,8 +218,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         if (guests.Count == 0) return "";
 
         var t = ClusterTotals.From(guests, [], [], 0);
-        return L.T("Dc2_KindRunning", kind, t.Running) + (t.Stopped > 0 ? L.T("Dc2_AndStopped", t.Stopped) : "")
-            + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "") + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "");
+        return L.T("Dc2_KindRunning", kind, t.Running) + (t.Stopped > 0 ? L.T("Dc2_AndStopped", t.Stopped) : "") + t.OtherGuests;
     }
 
     private void DescribeCluster(List<ClusterProblem> problems)

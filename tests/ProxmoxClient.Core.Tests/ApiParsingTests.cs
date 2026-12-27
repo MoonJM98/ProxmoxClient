@@ -36,6 +36,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/cluster/resources?type=vm"] = """
             {"data":[{"id":"qemu/101","type":"qemu","vmid":"101","name":"db-01","node":"pve1","status":"running","cpu":"0.47","maxcpu":8,"mem":12000000000,"maxmem":17179869184,"uptime":7200}]}
             """,
+        ["/api2/json/nodes/off/qemu"] = """{"data":[{"vmid":101,"status":"unknown"}]}""",
         ["/api2/json/cluster/tasks"] = $$"""
             {"data":[
              {"upid":"{{Upid}}","node":"pve1","type":"qmstart","id":"100","user":"root@pam","starttime":{{Now}},"endtime":{{Now + 20}},"status":"OK"},
@@ -253,6 +254,15 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var guest = Assert.Single(await _client.GetClusterResourcesAsync());
         Assert.Equal(101, guest.VmId);
         Assert.Equal(47.0, guest.CpuUsagePercent, 3);
+    }
+
+    [Fact]
+    public async Task GuestKeepsItsNameWhenTheNodeIsOff()
+    {
+        // 꺼진 노드의 게스트는 번호와 상태만 온다
+        Assert.Equal("VM-101", Assert.Single(await _client.GetGuestsAsync("off", ResourceKind.Qemu)).Name);
+        await _client.GetClusterResourcesAsync();
+        Assert.Equal("db-01", Assert.Single(await _client.GetGuestsAsync("off", ResourceKind.Qemu)).Name);
     }
 
     [Fact]

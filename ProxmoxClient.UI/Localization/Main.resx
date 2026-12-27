@@ -169,4 +169,7 @@
   <data name="Main2_AndHalted" xml:space="preserve">
     <value> · 멈춤 {0}</value>
   </data>
+  <data name="Main2_AndUnknown" xml:space="preserve">
+    <value> · 알 수 없음 {0}</value>
+  </data>
 </root>

@@ -227,6 +227,9 @@ public sealed class PveResource : ObservableModel
     /// <summary>Convenience flag: raw status equals "running".</summary>
     public bool IsRunning => string.Equals(Status, "running", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>노드가 끊겨 켜져 있는지 모른다.</summary>
+    public bool IsUnknown => Status is "" or "unknown";
+
     /// <summary>켜져 있다 — 일시정지·디스크 오류로 멈춘 VM 도 전원은 켜져 있다. 노드가 끊겨 모르는 게스트는 아니다.</summary>
     public bool IsPoweredOn => IsOn(Status);
 

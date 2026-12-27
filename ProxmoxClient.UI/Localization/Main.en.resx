@@ -169,4 +169,7 @@
   <data name="Main2_AndHalted" xml:space="preserve">
     <value> · {0} halted</value>
   </data>
+  <data name="Main2_AndUnknown" xml:space="preserve">
+    <value> · {0} unknown</value>
+  </data>
 </root>

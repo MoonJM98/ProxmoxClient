@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -31,6 +32,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
     private static readonly TimeSpan TicketRenewAge = TimeSpan.FromMinutes(60);
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _renewGate = new(1, 1);
+    /// <summary>게스트마다 마지막으로 안 이름과 템플릿인지 — 노드가 꺼지면 서버는 번호와 상태만 준다.</summary>
+    private readonly ConcurrentDictionary<string, (string Name, bool IsTemplate)> _knownGuests = [];
     private volatile AuthSession? _auth;
 
     /// <summary>
@@ -757,19 +760,23 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 return [];
         }
     }
-    private static PveResource MapResource(ResourceDto dto, string node)
+    private PveResource MapResource(ResourceDto dto, string node)
     {
         var kind = string.Equals(dto.Type, "lxc", StringComparison.OrdinalIgnoreCase)
             ? ResourceKind.Lxc
             : ResourceKind.Qemu;
         var vmid = dto.VmId ?? 0;
+        var id = dto.Id ?? $"{kind.ApiSegment()}/{vmid}";
+        var known = (Name: $"{kind.Label()}-{vmid}", IsTemplate: (dto.Template ?? 0) != 0);
+        if (!string.IsNullOrWhiteSpace(dto.Name)) _knownGuests[id] = known = known with { Name = dto.Name };
+        else if (_knownGuests.TryGetValue(id, out var last)) known = last;
 
         return new PveResource
         {
-            Id = dto.Id ?? $"{kind.ApiSegment()}/{vmid}",
+            Id = id,
             Kind = kind,
             VmId = vmid,
-            Name = !string.IsNullOrWhiteSpace(dto.Name) ? dto.Name : $"{kind.Label()}-{vmid}",
+            Name = known.Name,
             Node = node,
             Status = dto.Status ?? string.Empty,
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
@@ -782,7 +789,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             NetInBytes = dto.NetIn ?? 0,
             NetOutBytes = dto.NetOut ?? 0,
             UptimeSeconds = dto.Uptime ?? 0,
-            IsTemplate = (dto.Template ?? 0) != 0,
+            IsTemplate = known.IsTemplate,
             // PVE 는 태그를 ';' 로 잇는다(설정 파일에는 ',' · 공백도 쓰인다) — 모두 나눈다
             Tags = (dto.Tags ?? string.Empty)
                 .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),

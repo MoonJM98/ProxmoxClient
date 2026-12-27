@@ -126,6 +126,10 @@ public static class MainScreensTests
         var problems = ClusterTotals.From([], nodes, storages, 0).Problems;
         c.Is(problems.Count == 2 && problems.Any(p => p.Target == storages[0]) && problems.All(p => p.Target != storages[1]),
             "꺼진 노드 하나와 켜진 노드의 저장소 하나", string.Join(" / ", problems.Select(p => p.Text)));
+
+        string[] states = ["running", "stopped", "paused", "unknown", "unknown"];
+        var totals = ClusterTotals.From([.. states.Select(status => new PveResource { Status = status }), new() { Status = "unknown", IsTemplate = true }], [], [], 0);
+        c.Equal((1, 1, 1, 2, 1), (totals.Running, totals.Stopped, totals.Halted, totals.Unknown, totals.Templates), "꺼진 노드의 게스트는 멈춘 것이 아니다");
     }
 
     /// <summary>노드가 많아 그 뒤에 끝난 작업이 100개를 넘어도, 몇 시간째 도는 백업과 실패가 목록과 배지에 남는다.</summary>

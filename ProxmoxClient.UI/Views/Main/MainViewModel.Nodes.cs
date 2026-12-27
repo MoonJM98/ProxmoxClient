@@ -47,7 +47,8 @@ public sealed partial class MainViewModel
     /// <summary>고른 노드의 게스트.</summary>
     public ObservableCollection<PveResource> NodeGuests { get; } = [];
 
-    public string NodeGuestCount => L.T("Nh_GuestCount", NodeGuests.Count, NodeGuests.Count(guest => guest.IsRunning));
+    public string NodeGuestCount => L.T("Nh_GuestCount", NodeGuests.Count, NodeGuests.Count(guest => guest.IsRunning))
+        + ClusterTotals.AndUnknown(NodeGuests);
 
     private void ArrangeNodeGuests()
     {
