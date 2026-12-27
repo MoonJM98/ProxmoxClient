@@ -382,7 +382,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var clear = new Button
         {
             Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 44 : 0, IsVisible = false, Focusable = false, // 지운 뒤 이어서 적게
+            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 44 : 0, IsVisible = false,
             Margin = new Thickness(0, PlatformInfo.IsTouch ? -1 : 0) // 테두리까지 덮는다 — 나올 때 칸이 커지지 않게
         };
         IconAssist.SetIcon(clear, Icon("IconX"));
@@ -401,6 +401,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
                 Data = Icon("IconSearch")
             }
         }.WidthOnPc(220);
+        clear.Bind(FocusableProperty, box.GetObservable(IsKeyboardFocusWithinProperty, typing => !typing)); // 적던 중이면 지운 뒤 이어서 적게
         clear.Click += (_, _) => box.Text = string.Empty;
         box.TextChanged += (_, _) =>
         {

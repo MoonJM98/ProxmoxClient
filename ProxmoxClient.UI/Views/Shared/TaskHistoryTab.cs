@@ -79,9 +79,9 @@ public sealed class TaskHistoryTab : UserControl
         }.WidthOnPc(140);
         _dates = PlatformInfo.IsDesktop ? new FitWrapPanel { LineSpacing = 8 } : new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,*") };
         _dates.IsVisible = false;
-        _dates.Children.AddRange([_from.WidthOnPc(140), new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, _to.WidthOnPc(140)]);
+        _dates.Children.AddRange([Erasable(_from), new TextBlock { Text = "~", Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center }, Erasable(_to)]);
         Grid.SetColumn(_dates.Children[1], 1);
-        Grid.SetColumn(_to, 2);
+        Grid.SetColumn(_dates.Children[2], 2);
 
         TableColumn[] columns =
         [
@@ -176,6 +176,23 @@ public sealed class TaskHistoryTab : UserControl
             ItemsSource = names.ToList(), SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center
         }.WidthOnPc(width);
+    }
+
+    /// <summary>날짜 칸을 놓는다 — 손가락 화면은 글을 지울 수 없으니 ×를 얹는다.</summary>
+    internal static Control Erasable(CalendarDatePicker box)
+    {
+        if (!PlatformInfo.IsTouch) return box.WidthOnPc(140);
+
+        var erase = new Button
+        {
+            Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(10, 4),
+            Margin = new Thickness(0, 0, 36, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Stretch,
+            IsVisible = false, [AutomationProperties.NameProperty] = L.T("Tables_ClearText")
+        };
+        IconAssist.SetIcon(erase, RowDetailSheet.Icon("IconX"));
+        erase.Click += (_, _) => box.SelectedDate = null;
+        box.SelectedDateChanged += (_, _) => erase.IsVisible = box.SelectedDate is not null;
+        return new Panel { Children = { box, erase } }.WidthOnPc(180);
     }
 
     /// <summary>날짜 칸 — 옆의 고르는 칸(ComboBox)과 같은 모양으로.</summary>

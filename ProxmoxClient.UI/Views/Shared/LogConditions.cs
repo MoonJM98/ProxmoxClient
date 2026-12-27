@@ -199,15 +199,14 @@ public sealed class LogConditions
     /// <summary>[시작일][시각] ~ [종료일][시각] — 좁으면 줄을 바꾼다.</summary>
     private Panel Dates()
     {
-        _from.WidthOnPc(140);
-        _to.WidthOnPc(140);
+        var (from, to) = (TaskHistoryTab.Erasable(_from), TaskHistoryTab.Erasable(_to));
         _fromHour[!Layoutable.WidthProperty] = _toHour[!Layoutable.WidthProperty] = TextScale.Size(PlatformInfo.IsDesktop ? 92 : 80);
-        if (!PlatformInfo.IsDesktop) return new FieldFlow { Children = { Pair(_from, _fromHour), Pair(_to, _toHour) } };
+        if (!PlatformInfo.IsDesktop) return new FieldFlow { Children = { Pair(from, _fromHour), Pair(to, _toHour) } };
 
         return new FitWrapPanel
         {
             ItemSpacing = 6, LineSpacing = 8,
-            Children = { _from, _fromHour, new TextBlock { Text = "~", VerticalAlignment = VerticalAlignment.Center }, _to, _toHour }
+            Children = { from, _fromHour, new TextBlock { Text = "~", VerticalAlignment = VerticalAlignment.Center }, to, _toHour }
         };
     }
 

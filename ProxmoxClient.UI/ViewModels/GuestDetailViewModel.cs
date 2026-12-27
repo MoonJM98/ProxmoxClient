@@ -260,6 +260,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [ObservableProperty] public partial bool ShowsRest { get; private set; }
 
     private const int RestWaitMs = 2000;
+    private const int AddressWaitMs = 400; // 에이전트가 없는 게스트는 몇 초 뒤에야 답한다
 
     /// <summary>상태 새로 고침 오류(노드 상세와 같은 배너). 성공하면 비워진다.</summary>
     [ObservableProperty]
@@ -365,6 +366,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     private async Task ShowRestAsync(Task details)
     {
         await Task.WhenAny(details, Task.Delay(RestWaitMs)); // 답이 늦으면 더 기다리지 않는다
+        if (_addressLoad is { } addresses) await Task.WhenAny(addresses, Task.Delay(AddressWaitMs)); // 주소가 많으면 한 줄이 는다
         ShowsRest = true;
     }
 

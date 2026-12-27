@@ -14,20 +14,30 @@ public partial class DialogLayer
     private const double DragStart = 8;
     private const double DragToClose = 48;
 
-    private Point? _grabbed;
+    private IPointer? _finger; // 제목을 잡은 손가락 — 함께 닿은 다른 손가락은 보지 않는다
+    private Point _grabbedAt;
+    private bool _dragging;
 
     private void WatchSheetDrag()
     {
         // 제목 글이 누름을 가져가므로(길게 눌러 복사) 먼저 본다
-        SheetCard.AddHandler(PointerPressedEvent, (_, e) => _grabbed = IsOnGrip(e) ? e.GetPosition(this) : null, RoutingStrategies.Tunnel);
+        SheetCard.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!_dragging) (_finger, _grabbedAt) = (IsOnGrip(e) ? e.Pointer : null, e.GetPosition(this));
+        }, RoutingStrategies.Tunnel);
         SheetCard.AddHandler(PointerMovedEvent, OnSheetDragged, RoutingStrategies.Tunnel);
         SheetCard.AddHandler(PointerReleasedEvent, (_, e) =>
         {
-            var close = e.Pointer.Captured == SheetCard && e.GetPosition(this).Y - _grabbed?.Y > DragToClose;
+            if (e.Pointer != _finger) return;
+
+            var close = _dragging && e.GetPosition(this).Y - _grabbedAt.Y > DragToClose;
             LetSheetGo();
             if (close) (_sheet as IDismissible)?.Dismiss();
         }, RoutingStrategies.Tunnel);
-        SheetCard.PointerCaptureLost += (_, _) => LetSheetGo();
+        SheetCard.PointerCaptureLost += (_, e) =>
+        {
+            if (e.Pointer == _finger) LetSheetGo();
+        };
     }
 
     private bool IsOnGrip(PointerEventArgs e)
@@ -39,13 +49,14 @@ public partial class DialogLayer
 
     private void OnSheetDragged(object? sender, PointerEventArgs e)
     {
-        if (_grabbed is not { } from) return;
+        if (e.Pointer != _finger) return;
 
-        var moved = e.GetPosition(this) - from;
-        if (e.Pointer.Captured != SheetCard)
+        var moved = e.GetPosition(this) - _grabbedAt;
+        if (!_dragging)
         {
             if (moved.Y < DragStart || Math.Abs(moved.X) > moved.Y) return;
 
+            _dragging = true;
             e.Pointer.Capture(SheetCard);
         }
 
@@ -55,7 +66,8 @@ public partial class DialogLayer
 
     private void LetSheetGo()
     {
-        _grabbed = null;
+        _finger = null;
+        _dragging = false;
         SheetCard.RenderTransform = null;
     }
 }

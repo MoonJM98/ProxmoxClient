@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -42,17 +43,27 @@ public static class TouchChecks
         Band(c);
     }
 
-    /// <summary>찾는 말을 ×로 지우면 이어서 적을 수 있다 — 초점이 단추로 가면 키보드가 내려간다.</summary>
+    /// <summary>찾는 말을 ×로 지우면 이어서 적을 수 있다. 적던 중이 아니면 칸을 잡지 않는다 — 잡으면 키보드가 뜬다.</summary>
     private static void ClearSearch(CheckContext c, string name, string hint)
     {
         var box = Visible<TextBox>(c).First(b => b.PlaceholderText == L.T(hint));
         Tap(c, box);
         c.Window.KeyTextInput("web");
-        c.Pump(400);
-        Tap(c, box.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible));
+        Erase();
         c.Check($"찾는 말 지우기 — {name}", "글이 지워지고 적던 칸 그대로", $"'{box.Text}' · 초점 {box.IsFocused}", string.IsNullOrEmpty(box.Text) && box.IsFocused);
+        c.Window.KeyTextInput("web");
         c.Window.FocusManager!.Focus(null);
+        Erase();
+        var typing = c.Window.FocusManager.GetFocusedElement() is TextBox;
+        c.Check($"적지 않을 때 찾는 말 지우기 — {name}", "글만 지워짐", $"'{box.Text}' · 글 적기 {typing}", string.IsNullOrEmpty(box.Text) && !typing);
+        c.Window.FocusManager.Focus(null);
         c.Pump(300);
+
+        void Erase()
+        {
+            c.Pump(400);
+            Tap(c, box.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible));
+        }
     }
 
     /// <summary>손잡이가 있는 시트는 끌어내려 닫는다 — 조금이면 제자리로, 내용을 끌면 그대로.</summary>
@@ -72,6 +83,9 @@ public static class TouchChecks
             Drag(c, CenterOf(c, inside()), 120);
             var content = AppServices.Dialogs.IsSheetOpen;
             if (!content) open();
+            var aside = Aside(card, top) && Two(card, top, CenterOf(c, inside()));
+            c.Check($"시트가 끌리지 않는 것 — {name}", "제목을 옆으로 쓸거나 함께 닿은 다른 손가락이 움직임", aside ? "그대로" : "끌리거나 닫힘", aside);
+            if (!AppServices.Dialogs.IsSheetOpen) open();
             var finger = Down(c, top, 90);
             c.Shot($"touch-sheet-{name}");
             c.Window.TouchEnd(finger, top + new Vector(0, 90));
@@ -81,14 +95,41 @@ public static class TouchChecks
             if (!closed) AppServices.Dialogs.HandleBack();
             c.Pump(300);
         }
+
+        bool Aside(Border card, Point top)
+        {
+            var finger = c.Window.TouchBegin(top);
+            for (var i = 1; i <= 20; i++) c.Window.TouchMove(finger, top + new Vector(-9 * i, 3 * i));
+            return Stays(card, () => c.Window.TouchEnd(finger, top + new Vector(-180, 60)));
+        }
+
+        bool Two(Border card, Point top, Point inside)
+        {
+            var (other, finger) = (c.Window.TouchBegin(inside), c.Window.TouchBegin(top));
+            for (var i = 1; i <= 20; i++) c.Window.TouchMove(other, inside + new Vector(4 * i, 0));
+            return Stays(card, () =>
+            {
+                c.Window.TouchEnd(other, inside + new Vector(80, 0));
+                c.Window.TouchEnd(finger, top);
+            });
+        }
+
+        bool Stays(Border card, Action let)
+        {
+            var still = card.RenderTransform is null;
+            let();
+            c.Pump(400);
+            return still && AppServices.Dialogs.IsSheetOpen;
+        }
     }
 
     /// <summary>게스트 상세의 메모·스냅숏은 늦게 온다 — 그 아래 줄은 처음 나온 자리에서 움직이지 않는다.</summary>
     private static async Task SettleAsync(CheckContext c)
     {
         var bad = new List<string>();
-        foreach (var vmid in new[] { 100, 101, 200 })
+        foreach (var vmid in new[] { 100, 101, 200, 100 })
         {
+            if (vmid == 200) c.Fake("guest_agent=many&guest_agent_ms=800"); // 마지막은 주소가 셋이고 조금 늦게 온다
             Hold(c, "GET /nodes/.*/(config|pending|snapshot)");
             Tap(c, Row(c, vmid));
             var places = new List<double>();
@@ -103,6 +144,7 @@ public static class TouchChecks
             await BackAsync(c);
         }
 
+        c.Fake("guest_agent=on&guest_agent_ms=0");
         c.Check("게스트 상세의 [사용량 그래프] 줄", "처음 나온 자리에 그대로", bad.Count == 0 ? "그대로" : string.Join(", ", bad), bad.Count == 0);
     }
 
@@ -138,8 +180,12 @@ public static class TouchChecks
         c.Shot("touch-dates");
         var typing = c.Window.FocusManager!.GetFocusedElement() is TextBox;
         c.Check("날짜 칸 누르기", "키보드 대신 달력이 열림", $"달력 {date.IsDropDownOpen} · 글 적기 {typing}", date.IsDropDownOpen && !typing);
-        date.IsDropDownOpen = false;
-        c.Pump(300);
+        Tap(c, c.Window.GetVisualDescendants().OfType<CalendarDayButton>().First(b => b.DataContext is DateTime day && day == DateTime.Today));
+        c.Shot("touch-date-picked");
+        typing = c.Window.FocusManager!.GetFocusedElement() is TextBox;
+        c.Check("달력에서 날짜 고르기", "고른 날짜가 들어가고 키보드는 뜨지 않음", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 글 적기 {typing}", date.SelectedDate == DateTime.Today && !typing);
+        Tap(c, ((Panel)date.Parent!).Children.OfType<Button>().Single());
+        c.Check("고른 날짜를 ×로 지우기", "그 날짜만 비고 달력은 닫힌 채", $"{date.SelectedDate?.ToString("d") ?? "빈칸"} · 달력 {date.IsDropDownOpen}", date.SelectedDate is null && !date.IsDropDownOpen);
         await BackAsync(c);
     }
 

@@ -147,6 +147,7 @@ public partial class DialogLayer : UserControl
     private void Show(DialogRequest? dialog, Control? sheet, bool busy)
     {
         if (dialog != _dialog) DetailsButton.IsChecked = false;
+        if (sheet != _sheet) LetSheetGo(); // 끌던 중에 닫혔으면 다음 시트가 내려간 채 뜬다
         _dialog = dialog;
         _sheet = sheet;
         _busy = busy;
