@@ -268,6 +268,24 @@ public static class MainChecks
         _c.Check("게스트가 많을 때 맨 위의 줄", "상세에 가리지 않고 보임", $"맨 윗줄 {FirstRow()}", FirstRow() == "web-01" && Screen.IsWhole(Row(100)));
         Press(Key.Escape);
 
+        _c.Window.MouseWheel(Screen.CenterOf(_c, Grid), new Vector(0, -12));
+        _c.Pump(300);
+        vmid = ((PveResource)Grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsEffectivelyVisible && Screen.IsWhole(r)).MaxBy(r => r.Index)!.DataContext!).VmId;
+        ClickRow(vmid);
+        _c.Pump(300);
+        List<double> tops = [Top(vmid)];
+        for (var i = 0; i < 2; i++)
+        {
+            _main.ToggleDetailCommand.Execute(null);
+            _c.Pump(300);
+            tops.Add(Top(vmid));
+        }
+
+        _c.Check("내려 보던 목록에서 상세를 접었다 펴기", "고른 줄은 그 자리에", $"{vmid} 줄 {string.Join(" → ", tops.Select(top => $"{top:F0}"))}", tops.All(top => Math.Abs(top - tops[0]) < 1));
+        Press(Key.Escape);
+        _c.Window.MouseWheel(Screen.CenterOf(_c, Grid), new Vector(0, 100));
+        _c.Pump(300);
+
         _main.NavIndex = 1;
         _c.Pump(300);
         _main.ShowGuestCommand.Execute(_main.Guests.First(g => g.VmId == 5000));

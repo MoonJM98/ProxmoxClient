@@ -34,6 +34,8 @@ public partial class GuestListPane : UserControl
     private bool _touching;
     /// <summary>표에서 고르는 중 — 다른 화면에서 온 게스트는 지킬 자리가 없다.</summary>
     private bool _picking;
+    /// <summary>상세를 접어 두었다 — 접고 펼 때도 줄은 제자리에 남는다.</summary>
+    private bool _collapsed;
     private bool _rowsChanged;
 
     public GuestListPane()
@@ -135,7 +137,8 @@ public partial class GuestListPane : UserControl
                 FitHeader();
                 break;
             case nameof(MainViewModel.IsDetailOpen):
-                if (_picking || !_vm!.IsDetailOpen) KeepRowsInPlace();
+                if (_picking || _collapsed != _vm!.IsDetailCollapsed || !_vm.IsDetailOpen) KeepRowsInPlace();
+                _collapsed = _vm!.IsDetailCollapsed;
                 // 상세가 열려 목록이 줄면 방금 고른 줄이 가려질 수 있다
                 if (_vm!.SelectedGuest is { } guest)
                     Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
