@@ -117,12 +117,14 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 
 | 항목 | Windows | macOS | Linux | Android |
 |---|---|---|---|---|
-| 화면 렌더링(우선순위) | Direct3D(ANGLE) + 저지연 DXGI 스왑 체인 → Vulkan → 소프트웨어 | Metal → OpenGL → 소프트웨어 | Vulkan → EGL → GLX → 소프트웨어 | **Vulkan** → OpenGL ES(EGL) → 소프트웨어 |
+| 화면 렌더링(우선순위) | Direct3D(ANGLE) + 저지연 DXGI 스왑 체인 → Vulkan → 소프트웨어 | Metal → OpenGL → 소프트웨어 | Vulkan → EGL → GLX → 소프트웨어 | OpenGL ES(EGL) → 소프트웨어 |
 | 코드 실행 | JIT(.NET) | 같음 | 같음 | 전체 AOT(실행 중 JIT 없음) |
 | HTTP | .NET SocketsHttpHandler | 같음 | 같음 | 같음(Android 기본 Java 처리기 대신 — 연결 재사용·인증서 고정·SOCKS5 가 데스크톱과 동일) |
 
 - 렌더링 설정: 데스크톱 `ProxmoxClient.Desktop/Program.cs`, Android `ProxmoxClient.Android/MainApplication.cs`
   (플랫폼 옵션 형식이 헤드 프로젝트에만 있어 각 헤드에 둔다). 앞의 방식을 못 쓰는 기기는 자동으로 다음 방식으로 넘어간다.
+- Android 에서 Vulkan 을 쓰지 않는 까닭: Avalonia 12.1.5 는 Vulkan 에 이름을 넘길 때 끝에 0 을 붙이지 않는다. Android(Mono)에서는 그 뒤에
+  다른 값이 이어져 장치 만들기가 됐다 안 됐다 하고, 켤 때는 되고 그릴 때 안 되면 화면이 까맣게 멈춘다. 12.1.6 에서 고쳐졌다.
 - 네트워크: 로그인 직후 첫 화면 데이터를 버전 확인과 동시에 미리 요청하고, 상세 화면의 사용량·실시간 상태도 동시에 요청한다.
   작업 완료 확인은 0.5초 간격.
 
@@ -147,7 +149,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 손가락 선택 | 길게 눌러 단어 선택 → 양 끝 손잡이(맨 아랫줄이면 위로)를 끌어 넓히기·줄이기, 끄는 동안 손가락 위 확대경. 프로그램이 마우스를 받으면(Claude Code 전체 화면·htop) 손가락 끌기는 휠로 보낸다 | `Views/Terminal/TerminalView.cs` |
 | 목록 새로고침 | 로그인 직후 첫 화면 데이터 미리 요청, gzip 응답, 같은 요청은 동시에 | `ViewModels/ProfilesViewModel.cs`, `Core/Api` |
 
-렌더링 방식은 첫 화면(로그인·서버 목록) 아래에 작게 보인다(예: `Vulkan · Android · Mobile · 1.0.3`). 데스크톱은
+렌더링 방식은 첫 화면(로그인·서버 목록) 아래에 작게 보인다(예: `OpenGL ES (EGL) · Android · Mobile · 1.0.7`). 데스크톱은
 `PROXMOXCLIENT_LOG=1` 로 실행하면 각 GPU 경로를 시도한 결과가 표준 오류에 남는다.
 GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_RENDER=software` 로 CPU 렌더링을 강제한다(모든 데스크톱 OS).
 

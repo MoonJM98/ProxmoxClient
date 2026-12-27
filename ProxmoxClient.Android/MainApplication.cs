@@ -61,9 +61,8 @@ public class MainApplication : AvaloniaAndroidApplication<App>
             .UseAppFonts()
             .With(new AndroidPlatformOptions
             {
-                // GPU 렌더링: Vulkan 우선(드라이버 부담·프레임 지연이 가장 적다).
-                // Vulkan 을 못 쓰는 기기(구형·에뮬레이터 일부)는 OpenGL ES(EGL), 그래도 안 되면 소프트웨어로 넘어간다.
-                RenderingMode = [AndroidRenderingMode.Vulkan, AndroidRenderingMode.Egl, AndroidRenderingMode.Software]
+                // Vulkan 은 넣지 않는다 — Avalonia 12.1.5 가 이름 끝에 0 을 붙이지 않고 넘겨, 켤 때 가끔 화면이 까맣게 멈춘다(12.1.6 에서 고쳐짐)
+                RenderingMode = [AndroidRenderingMode.Egl, AndroidRenderingMode.Software]
             });
     }
 }
