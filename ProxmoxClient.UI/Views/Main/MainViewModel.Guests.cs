@@ -25,6 +25,8 @@ public sealed partial class MainViewModel
         nameof(ShowVmPower), nameof(CanMigrate), nameof(CanConvertToTemplate), nameof(StartLabel)
     ];
 
+    private const int MaxShownAddresses = 2;
+
     private long _addressesLoadedAt;
 
     /// <summary>상세를 접어 목록을 넓게 쓴다 — 머리글(이름·전원·콘솔)만 남는다(설정에 저장).</summary>
@@ -37,7 +39,8 @@ public sealed partial class MainViewModel
 
     /// <summary>실행 중인 게스트의 IP 주소와, 없으면 그 까닭. 아직 읽지 못했으면 null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GuestAddressText), nameof(GuestAddressHint), nameof(HasGuestAddress))]
+    [NotifyPropertyChangedFor(nameof(GuestAddressText), nameof(GuestAddressHint), nameof(HasGuestAddress), nameof(ShownAddresses),
+        nameof(MoreAddressesText), nameof(AddressChoices))]
     public partial GuestNetwork? GuestNetwork { get; private set; }
 
     /// <summary>게스트 설정의 메모(없으면 빈 글자).</summary>
@@ -72,18 +75,26 @@ public sealed partial class MainViewModel
 
     public string GuestDiskLabel => UsageBar.DiskLabel(SelectedGuest?.Kind ?? ResourceKind.Qemu);
 
+    /// <summary>주소가 없을 때 그 자리에 적는 글.</summary>
     public string GuestAddressText => SelectedGuest is not { IsRunning: true } ? "-"
         : GuestNetwork is not { } network ? L.T("StorageGraph_Loading")
-        : HasGuestAddress ? string.Join(", ", network.Addresses)
         : GuestNetworkView.Short(network);
 
-    /// <summary>주소를 모르는 까닭과 할 일, 알면 주소 전체(길면 화면에서는 잘린다).</summary>
+    /// <summary>주소를 모르는 까닭과 할 일.</summary>
     public string? GuestAddressHint => SelectedGuest is not { IsRunning: true } ? L.T("Guest_AddressesStopped")
         : GuestNetwork is not { } network ? null
-        : HasGuestAddress ? string.Join("\n", network.Addresses)
         : GuestNetworkView.Hint(network);
 
     public bool HasGuestAddress => GuestNetwork is { Addresses.Count: > 0 };
+
+    /// <summary>상세에 보일 주소 — 나머지는 네트워크 카드 표에서 본다.</summary>
+    public IReadOnlyList<string> ShownAddresses => GuestNetwork is { } network ? [.. network.Addresses.Take(MaxShownAddresses)] : [];
+
+    public string? MoreAddressesText => GuestNetwork is { Addresses.Count: > MaxShownAddresses and var count }
+        ? L.T("Phone_MoreCount", count - MaxShownAddresses) : null;
+
+    /// <summary>[IP 복사]의 하위 메뉴 — 하나뿐이면 없다.</summary>
+    public IReadOnlyList<string> AddressChoices => GuestNetwork is { Addresses: { Count: > 1 } addresses } ? addresses : [];
 
     public string GuestNoteLine => GuestNote.Split('\n', 2)[0].TrimEnd('\r');
 
@@ -165,7 +176,11 @@ public sealed partial class MainViewModel
         try
         {
             var network = await Session.Api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId);
-            if (ReferenceEquals(SelectedGuest, guest) && guest.IsRunning) GuestNetwork = network;
+            if (!ReferenceEquals(SelectedGuest, guest) || !guest.IsRunning) return;
+
+            // 같은 주소를 다시 알리면 주소마다 있는 단추와 메뉴가 새로 만들어져, 누르던 것이 끊긴다
+            if (GuestNetwork is not { } shown || (shown.Reason, shown.Error) != (network.Reason, network.Error) || !shown.Addresses.SequenceEqual(network.Addresses))
+                GuestNetwork = network;
         }
         catch (Exception ex) when (IsTransientError(ex))
         {
@@ -192,6 +207,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>VMID·이름·IP 복사 — 상세의 단추와 오른쪽 클릭 메뉴.</summary>
+    /// <param name="what">id · name · ip(첫 주소) 또는 복사할 주소.</param>
     [RelayCommand]
     private Task CopyGuestAsync(string what)
     {
@@ -199,9 +215,16 @@ public sealed partial class MainViewModel
         {
             "id" => SelectedGuest?.VmId.ToString(),
             "name" => SelectedGuest?.Name,
-            _ => GuestNetwork?.Addresses.FirstOrDefault()
+            "ip" => GuestNetwork?.Addresses.FirstOrDefault(),
+            _ => what
         };
         return text is { Length: > 0 } ? ClipboardHelper.SetTextAsync(text) : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private void ShowGuestNetwork()
+    {
+        if (SelectedGuest is { } guest) GuestNetworkView.Show(Session.Api, guest, null);
     }
 
     /// <summary>게스트 콘솔 — CT 는 터미널, VM 은 디스플레이 설정에 따라 RDP·VNC. 정지된 게스트도 연다(창에서 시작하면 붙는다).</summary>

@@ -73,7 +73,7 @@ internal sealed class RestoreDownloadSheet : FormSheet
         var target = _target ?? await PickAsync() ?? throw new WriteCancelledException("GET", _entry.Name);
         _target = null; // 실패한 뒤 다시 받을 때는 받을 곳도 다시 고른다
 
-        using var cancel = new CancellationTokenSource();
+        using var cancel = new FileTransfer([_entry.Name], Navigator.For(this).Window);
         CancelSending = cancel.Cancel;
         long? size = _entry.Size > 0 ? _entry.Size : null;
         var meter = new TransferMeter(size);

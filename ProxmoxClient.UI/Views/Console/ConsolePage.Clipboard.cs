@@ -45,6 +45,43 @@ public sealed partial class ConsolePage
         };
     }
 
+    /// <summary>디스플레이의 클립보드가 꺼져 있고, 여기서 켤 권한이 있다.</summary>
+    private async Task<bool> CanShareClipboardAsync()
+    {
+        return _vm is { } vm && await vm.Clipboard == ClipboardLink.Off && vm.Session!.Permissions.Has("VM.Config.HWType");
+    }
+
+    /// <summary>이어져 있지 않은 까닭을 알린다 — 켤 수 있으면 여기서 켠다.</summary>
+    private async Task ExplainClipboardAsync(string problem)
+    {
+        if (await CanShareClipboardAsync()) await ShareClipboardAsync();
+        else await AppServices.Dialogs.AlertAsync(L.T("Con_Clipboard"), problem);
+    }
+
+    /// <summary>디스플레이의 클립보드를 VNC 로 — 무엇이 달라지는지 알리고 묻는다.</summary>
+    private async Task ShareClipboardAsync()
+    {
+        var title = L.T("Rem_ClipShare");
+        if (_vm is not { } vm || !await AppServices.Dialogs.ConfirmAsync(title, L.T("Rem_ClipShareText"), title)) return;
+
+        try
+        {
+            using var flow = WriteConfirmation.Begin(title, confirmed: true);
+            await vm.ShareClipboardAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await AppServices.Dialogs.AlertAsync(title, ErrorText.Describe(ex));
+            return;
+        }
+
+        const GuestPowerAction reboot = GuestPowerAction.Reboot;
+        (string, Func<Task>)[] next = GuestPower.IsAllowed(vm.Session!, vm.Guest, reboot)
+            ? [(GuestPowerRules.Label(reboot), () => vm.RunPowerAsync(reboot))]
+            : [];
+        _note.Show(L.T("Rem_ClipShareSet"), NoteSeconds, next);
+    }
+
     /// <summary>[붙여넣기(게스트로)] — 글은 게스트 클립보드로, 그림·파일은 올린다.</summary>
     private async Task PasteToGuestAsync()
     {
@@ -122,7 +159,7 @@ public sealed partial class ConsolePage
 
         if (await ClipboardProblemAsync() is { } problem)
         {
-            await AppServices.Dialogs.AlertAsync(L.T("Con_Clipboard"), problem);
+            await ExplainClipboardAsync(problem);
             return;
         }
 
@@ -209,13 +246,13 @@ public sealed partial class ConsolePage
             await SendToGuestAsync(text);
     }
 
-    /// <summary>지난번에 본 뒤로 PC 에서 새로 복사한 글 — 없으면 null.</summary>
+    /// <summary>지난번에 본 뒤로 PC 에서 새로 복사한 글 — 없거나, 비밀번호 관리 프로그램이 복사한 것이면 null.</summary>
     private async Task<string?> NewTextAsync()
     {
         try
         {
             if (DeviceClipboard is not { } clipboard || await clipboard.TryGetTextAsync() is not { Length: > 0 } text ||
-                Lines(text) == _seen)
+                Lines(text) == _seen || await ClipboardHelper.HoldsSecretAsync(clipboard))
                 return null;
 
             _seen = Lines(text);

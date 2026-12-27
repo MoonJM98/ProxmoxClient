@@ -10,6 +10,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views;
 using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Guest;
 using ProxmoxClient.UI.Views.Guest.Tabs;
@@ -130,6 +131,38 @@ public static partial class LookChecks
             c.Window.GetVisualDescendants().OfType<Border>().Where(b => b.IsEffectivelyVisible && (b.Classes.Contains("notice") || b.Name == "ToastBubble"));
     }
 
+    /// <summary>화면 키보드의 [완료]는 Enter 로 들어온다 — 다 적기 전에 보내지 않는다. 이어 둔 키보드의 Enter 는 [추가]다.</summary>
+    private static async Task DoneKeyAsync(CheckContext c, Page? home)
+    {
+        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
+        await OpenDatacenterAsync(c, "DcTab_Users");
+        Click(c, "Action_Add");
+        c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
+        ClearRequests(c);
+        var name = Field(c, "DcUsers_UserName");
+        Type(c, name, "kim");
+        shell.ApplyKeyboardInset(300);
+        c.Pump(300);
+        c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        c.Pump(500);
+        var early = Requests(c).Count + SheetErrors(c).Count;
+        var typing = name.IsFocused;
+        shell.ApplyKeyboardInset(0);
+        c.Pump(300);
+        c.Shot("done-key");
+        ClickAt(c, name);
+        c.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        c.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        c.Pump(500);
+        var sent = Requests(c).Count + SheetErrors(c).Count;
+        c.Check("화면 키보드의 [완료]", "추가하지 않고 적던 칸에서 나옴, 이어 둔 키보드의 Enter 는 추가를 누름", $"[완료] {early} · 칸에 남음 {typing} · Enter {sent}", early == 0 && !typing && sent > 0);
+        if (AppServices.Dialogs.Sheet is not null) Click(c, "Common_Cancel");
+        c.Pump(300);
+        if (AppServices.Dialogs.IsDialogOpen) Confirm(c);
+        await HomeAsync(c, home);
+    }
+
     /// <summary>Enter 는 주 단추, Esc 는 취소 — 감춘 줄이나 덮인 화면의 단추는 누르지 않는다. 휴대폰의 설정은 check:access 가 본다.</summary>
     private static async Task FooterKeysAsync(CheckContext c, Page? home)
     {
@@ -145,8 +178,11 @@ public static partial class LookChecks
             Press(PhysicalKey.Escape);
             c.Check("휴대폰에 이어 둔 키보드의 Esc", "[취소]가 없어도 화면을 나감", c.Nav.CurrentPage == home ? "나감" : "남음", c.Nav.CurrentPage == home);
             await HomeAsync(c, home);
+            await DoneKeyAsync(c, home);
             return;
         }
+
+        if (PlatformInfo.IsTouch) await DoneKeyAsync(c, home);
 
         // 설정 — 취소하면 그대로, 저장하면 새 값
         var seen = new List<string>();

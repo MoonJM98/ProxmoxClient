@@ -27,7 +27,7 @@ public static class HardwareChecks
         var home = c.Nav.CurrentPage;
         foreach (var (name, check) in new (string, Func<CheckContext, Task>)[]
                  {
-                     ("tabs", TabsAsync), ("rows", RowsAsync), ("refresh", RefreshAsync), ("agent", AgentAsync),
+                     ("tabs", TabsAsync), ("rows", RowsAsync), ("brief", BriefAsync), ("refresh", RefreshAsync), ("agent", AgentAsync),
                      ("boot", BootOrderAsync), ("reassign", ReassignAsync), ("modes", ModesAsync), ("narrow", NarrowAsync),
                      ("formats", FormatsAsync), ("state", StateStorageAsync), ("ct-cores", CtCoresAsync), ("graphs", GraphsAsync),
                      ("addresses", AddressesAsync), ("tags", TagsAsync), ("cloudinit", CloudInitAsync), ("bridge", BridgeAsync),
@@ -47,6 +47,7 @@ public static class HardwareChecks
                 c.Shot("stuck-" + name);
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                AppServices.Dialogs.CloseSheets(); // 적던 창은 뒤로 가기에 물어 끝나지 않는다
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
             }
 
@@ -78,6 +79,22 @@ public static class HardwareChecks
 
     // ---------------------------------------------------------------- 줄의 모양과 작업
 
+    /// <summary>줄의 [MAC 주소 복사] — PC 는 오른쪽 메뉴, 휴대폰은 상세 시트에 있다.</summary>
+    private static async Task CopyMacAsync(CheckContext c, string row, string mac)
+    {
+        var copied = string.Empty;
+        if (c.Desktop) copied = await CopyFromMenuAsync(c, ShowRow(c, row), "Hw_CopyMac", "copy-mac");
+        else
+        {
+            PickRow(c, row);
+            c.Shot("copy-mac");
+            Click(c, "Hw_CopyMac");
+            copied = await ClipboardAsync(c);
+        }
+
+        c.Check("네트워크 장치", "줄에서 MAC 주소만 복사", $"{row}: {copied}", copied == mac);
+    }
+
     private static async Task RowsAsync(CheckContext c)
     {
         await OpenHardwareAsync(c, 100);
@@ -85,8 +102,10 @@ public static class HardwareChecks
         var memory = Notes(c).FirstOrDefault();
         ShowRow(c, L.T("Hw_Serial", "serial0"));
         c.Check("대기 중인 값", "값 아래에 재시작 후의 값, 지워질 값은 취소선", $"{memory} / {string.Join(" / ", Struck(c))}",
-            memory == L.T("Gs_AfterRestart", "2.00 GiB/8.00 GiB [shares=1000]") && Struck(c).SequenceEqual(["socket"]) &&
+            memory == L.T("Gs_AfterRestart", c.Desktop ? "2.00 GiB/8.00 GiB [shares=1000]" : "8 GiB · " + L.T("Hw_BriefMinimum", "2 GiB")) &&
+            Struck(c).SequenceEqual(["socket"]) &&
             Notes(c).Contains(L.T("Gs_AfterRestart", L.T("Gs_Gone"))));
+        await CopyMacAsync(c, L.T("Hw_Net", "net0"), "BC:24:11:AA:BB:CC");
 
         if (c.Desktop)
         {
@@ -120,7 +139,7 @@ public static class HardwareChecks
         RunRow(c, "Hw_Remove");
         WaitForm(c);
         c.Shot("destroy-unused");
-        Type(c, Visible<TextBox>(c).Last(), "unused0");
+        Type(c, Field(c, AskName("unused0")), "unused0");
         Submit(c);
         c.WaitFor(() => HasText(c, "Hw_Removed"));
         c.Check("미사용 디스크 지우기", "이름을 적어야 지움", Text(Requests(c).Single()),
@@ -131,12 +150,61 @@ public static class HardwareChecks
         c.WaitFor(() => FindRow(c, L.T("Hw_Unused", "0")) is not null);
 
         PickRow(c, L.T("Hw_Memory"));
+        c.Check("고른 줄의 대기 값", "서버의 글 그대로", "", Shows(c, L.T("Gs_AfterRestart", "2.00 GiB/8.00 GiB [shares=1000]")));
         ClearRequests(c);
         RunRow(c, "OptionsTab_Revert");
         Confirm(c);
         c.WaitFor(() => HasText(c, "OptionsTab_Reverted", L.T("Hw_Memory")));
         c.Check("되돌리기", "그 줄의 대기 값만", Text(Requests(c).Single()), Requests(c).Single()["revert"] == "memory");
         await BackAsync(c);
+    }
+
+    // ---------------------------------------------------------------- 휴대폰 목록의 줄인 글
+
+    private static async Task BriefAsync(CheckContext c)
+    {
+        const string disk = "local-lvm:vm-100-disk-0,discard=on,iothread=1,size=32G,ssd=1";
+        await OpenHardwareAsync(c, 100);
+        c.Shot("brief-vm");
+        var rows = Rows(c);
+        if (c.Desktop)
+        {
+            c.Check("PC 의 표", "웹 UI 와 같은 차례와 글", $"{rows[0]["header"]} … {TextBlocks(c).Count(t => t.Text == disk)}",
+                rows[0]["header"] == L.T("Hw_Arch") && TextBlocks(c).Any(t => t.Text == disk));
+            await BackAsync(c);
+            return;
+        }
+
+        c.Check("휴대폰 목록의 차례", "메모리부터, 아키텍처는 맨 뒤", $"{rows[0]["header"]} … {rows[^1]["header"]}",
+            rows[0]["header"] == L.T("Hw_Memory") && rows[^1]["header"] == L.T("Hw_Arch"));
+        c.Check("그림", "메모리·프로세서·BIOS 가 서로 다름", $"{rows[0].Source["_icon"]} {rows[1].Source["_icon"]} {rows[2].Source["_icon"]}",
+            rows.Take(3).Select(row => row.Source["_icon"]).Distinct().Count() == 3);
+
+        foreach (var (header, brief) in new[]
+                 {
+                     (L.T("Hw_Processors"), L.T("Hw_BriefProcessors", 4, 1)), (L.T("Hw_Disk", "scsi0"), "32 GiB · local-lvm"),
+                     (L.T("Hw_Cdrom", "ide2"), "debian-12.12.0-amd64-netinst.iso"), (L.T("Hw_Net", "net0"), "vmbr0 · VLAN 10 · BC:24:11:AA:BB:CC"),
+                     (L.T("Hw_Unused", "0"), "local-lvm:vm-100-disk-3")
+                 })
+            c.Check(header, brief, BriefOf(c, header), BriefOf(c, header) == brief);
+
+        PickRow(c, L.T("Hw_Disk", "scsi0"));
+        c.Shot("brief-sheet");
+        c.Check("상세 시트", "서버의 글 그대로", string.Join(" / ", TextBlocks(c).Select(t => t.Text)), Shows(c, disk));
+        CloseSheet(c);
+        await BackAsync(c);
+
+        await OpenHardwareAsync(c, 200);
+        c.Shot("brief-ct");
+        c.Check("CT 의 마운트", "크기 · 저장소 · 경로", BriefOf(c, "(mp0)"), BriefOf(c, "(mp0)") == "8 GiB · nas · /mnt/data");
+        await BackAsync(c);
+    }
+
+    /// <summary>카드의 제목 아래 요약.</summary>
+    private static string BriefOf(CheckContext c, string header)
+    {
+        var title = ShowRow(c, header);
+        return TextBlocks(c).First(t => t.DataContext == title.DataContext && t != title).Text!;
     }
 
     // ---------------------------------------------------------------- 다른 곳에서 바뀐 것
@@ -288,7 +356,7 @@ public static class HardwareChecks
         c.Pump(300);
         c.Shot("graphs");
         Click(c, "MainWindow_25");
-        c.WaitFor(() => Graphs(c)[0].Timestamps![0] != hour);
+        c.WaitFor(() => Graphs(c) is [var first, ..] && first.Timestamps![0] != hour);
         c.Shot("graphs-day");
         c.Check(c.Desktop ? "관리 창 요약" : "휴대폰", "기간 하나로 네 장이 함께 바뀜", string.Join(" ", Drawn(c)),
             Drawn(c).SequenceEqual(four) && Graphs(c).All(g => g.Timestamps![0] < hour) && Tops(c) == (c.Desktop ? 2 : 4));
@@ -329,6 +397,24 @@ public static class HardwareChecks
             }
 
             c.Shot("address-main");
+            c.Fake("guest_agent=many");
+            main.SelectedGuest = null;
+            main.SelectedGuest = main.Guests.First(g => g.VmId == 100);
+            c.WaitFor(() => HasText(c, "Phone_MoreCount", 1));
+            c.Pump(300);
+            c.Shot("address-main-many");
+            var copied = new List<string?>();
+            foreach (var copy in Visible<Button>(c).Where(b => b.DataContext is string && b.Classes.Contains("copy")).ToList())
+            {
+                ClickAt(c, copy);
+                copied.Add(await ClipboardAsync(c));
+            }
+
+            ClickAt(c, Visible<Button>(c).First(b => b.Content as string == L.T("Phone_MoreCount", 1)));
+            c.WaitFor(() => Rows(c).Count == 3);
+            c.Check("PC 상세 — 주소가 여럿", "두 개까지 하나씩 복사하고 나머지는 네트워크 카드 표에서", $"{string.Join(" · ", copied)} · 카드 {Rows(c).Count}개",
+                copied.SequenceEqual(["192.168.10.21", "172.17.0.1"]));
+            CloseSheet(c);
             main.SelectedGuest = null;
         }
 
@@ -343,6 +429,11 @@ public static class HardwareChecks
         c.Shot("address-cards");
         c.Check("네트워크 카드", "카드마다 MAC 과 주소", FindRow(c, "eth0")?.ToString() ?? "",
             FindRow(c, "eth0")?.ToString() is { } card && card.Contains("BC:24:11:AA:BB:CC") && card.Contains("192.168.10.21/24") && card.Contains("fe80::1/64, 2001:db8::21/64"));
+        var addresses = TextBlocks(c).First(t => t.Text == "fe80::1/64, 2001:db8::21/64");
+        var value = await CopyFromMenuAsync(c, addresses, "Tables_CopyValue");
+        var line = await CopyFromMenuAsync(c, addresses, "Tables_CopyRow");
+        c.Check("여러 주소의 [값 복사]", "주소마다 한 줄, [줄 복사]는 한 줄 그대로", $"{value?.Replace("\n", "⏎")} · {line?.Replace('\t', '|').Replace("\n", "⏎")}",
+            value == "fe80::1/64\n2001:db8::21/64" && line?.EndsWith("\tfe80::1/64, 2001:db8::21/64") == true);
         CloseSheet(c);
         await BackAsync(c);
 
@@ -537,6 +628,7 @@ public static class HardwareChecks
         c.Shot("network");
         c.Check("켜진 CT", "받은 주소와 받은 방법, 링크 로컬은 뺌", FindRow(c, "net0")!["address"],
             FindRow(c, "net0")!["address"] == "192.168.10.53/24 (DHCP), 2001:db8::53/64 (SLAAC)");
+        await CopyMacAsync(c, "net0", "BC:24:11:12:34:56");
 
         OpenRow(c, "net0");
         WaitForm(c);
@@ -771,7 +863,7 @@ public static class HardwareChecks
     /// <summary>적거나 고르는 칸의 목록을 펼친다 — 돌려주는 것은 보이는 글들.</summary>
     private static List<string> Unfold(CheckContext c, string labelKey)
     {
-        ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        ClickAt(c, ListButton(c, labelKey));
         c.WaitFor(() => Offered(c).Count > 0);
         return [.. Offered(c).Select(item => item.GetVisualDescendants().OfType<TextBlock>().First().Inlines!.Text!)];
     }
@@ -1494,7 +1586,7 @@ public static class HardwareChecks
     /// <summary>순서를 정하는 목록에서 그 줄을 한 칸 올린다.</summary>
     private static void MoveUp(CheckContext c, string value)
     {
-        var row = (DockPanel)Visible<CheckBox>(c).First(b => b.Tag as string == value).Parent!;
+        var row = (Panel)Visible<CheckBox>(c).First(b => b.Tag as string == value).Parent!;
         ClickAt(c, row.Children.OfType<Button>().First(b => ToolTip.GetTip(b) as string == L.T("BootOrder_Up")));
     }
 
@@ -1590,6 +1682,8 @@ public static class HardwareChecks
     internal static void CloseSheet(CheckContext c)
     {
         AppServices.Dialogs.HandleBack();
+        c.Pump(100);
+        if (AppServices.Dialogs.IsDialogOpen) Confirm(c); // 두 칸 이상 적은 창은 버릴지 묻는다
         c.WaitFor(() => !AppServices.Dialogs.IsSheetOpen);
         c.Pump(300);
     }

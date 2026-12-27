@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ProxmoxClient.UI.Localization;
@@ -19,9 +20,10 @@ public sealed class SpiceSetupPage : UserControl
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 14, IsVisible = false };
-    private readonly TextBlock _progressText = new()
+    private readonly TextBlock _progressText = new SelectableTextBlock
     {
-        Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(11), IsVisible = false, TextWrapping = TextWrapping.Wrap
+        Classes = { "subtle" }, [!TextBlock.FontSizeProperty] = TextScale.Font(11), IsVisible = false, TextWrapping = TextWrapping.Wrap,
+        [KeyboardNavigation.IsTabStopProperty] = false
     };
     private readonly Button? _install;
     private readonly Button _rescan = new() { Content = Loc.T("VirtViewerSetupWindow_07") };

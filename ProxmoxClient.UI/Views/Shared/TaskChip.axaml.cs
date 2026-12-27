@@ -29,7 +29,11 @@ public partial class TaskChip : Button
             _ = refresher.RefreshNowAsync();
         };
         chip.DetachedFromVisualTree += (_, _) => refresher.Stop();
-        chip.Click += async (_, _) => await AppServices.Dialogs.ShowSheetAsync(new RecentTasksSheet(session));
+        chip.Click += async (_, _) =>
+        {
+            await AppServices.Dialogs.ShowSheetAsync(new RecentTasksSheet(session));
+            session.RecentTasks.MarkSeen(session.RecentTasks.Items);
+        };
         return chip;
     }
 }

@@ -32,9 +32,14 @@ public static class FormHelpers
     ///     되돌릴 수 없는 작업용 확인 칸 — 대상 이름을 그대로 입력해야 확인이 눌린다.
     /// </summary>
     /// <param name="submitKey">단추에 적을 하는 일.</param>
-    public static FormField TypeToConfirmField(string submitKey = "Action_Delete")
+    /// <param name="expected">적어야 하는 이름 — 칸 위에 보인다.</param>
+    public static FormField TypeToConfirmField(string submitKey = "Action_Delete", string? expected = null)
     {
-        return new FormField { Key = ConfirmKey, LabelKey = "Action_TypeToConfirm", Required = true, IsConfirmation = true, SubmitKey = submitKey };
+        return new FormField
+        {
+            Key = ConfirmKey, LabelKey = expected is null ? "Action_TypeToConfirm" : UiText.T("St_TypeToConfirm", expected),
+            Required = true, IsConfirmation = true, SubmitKey = submitKey
+        };
     }
 
     public static Func<IReadOnlyDictionary<string, string>, string?> TypedMatches(string expected)

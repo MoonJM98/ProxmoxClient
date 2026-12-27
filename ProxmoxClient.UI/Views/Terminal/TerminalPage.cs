@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ProxmoxClient.Core.Vnc;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
@@ -38,8 +39,12 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
     private readonly ToggleButton _shift;
     private readonly Border _more;
     private readonly Button? _fullScreen;
+    private readonly MenuItem? _another;
     private TerminalViewModel? _vm;
     private (int Columns, int Rows) _pendingSize;
+
+    /// <summary>키보드가 떠서 이보다 낮아지면(눕힌 휴대폰·작은 태블릿) 위아래 막대를 감춘다.</summary>
+    private const double LowHeight = 300;
 
     /// <summary>PTY 크기를 보내기 전 기다리는 시간 — 크기 변경이 이만큼 멈추면 보낸다.</summary>
     private const int PtyResizeDelayMs = 120;
@@ -79,8 +84,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         _terminal.Zoomed += SaveFontSizeSoon;
         _terminal.Menu = BuildMenu;
         _terminal.DragTaken += TellShiftDrag;
-        // 원격 복사(OSC 52 — tmux·vim·neovim 에서 복사) → 이 기기 클립보드
-        _terminal.Buffer.ClipboardWrite += text => Dispatcher.UIThread.Post(() =>
+        _terminal.RemoteCopied += text => Dispatcher.UIThread.Post(() =>
             _ = ClipboardHelper.SetTextAsync(text, L.T("Terminal_RemoteCopied", text.Length)));
         _terminal.StickyModifiers = PeekSticky;
         _terminal.ClearStickyModifiers = ClearSticky;
@@ -103,7 +107,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         });
         _copy = ConsoleToolbar.Button(L.T("TerminalWindow_02"), "IconCopy", async () =>
         {
-            if (await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+            if (await _terminal.CopyAsync()) ClipboardHelper.TellCopied(L.T("TerminalWindow_M03"));
             _terminal.FocusInput();
         }, Tip(L.T("TerminalWindow_02"), "Ctrl+Shift+C"));
         _copy.IsEnabled = false;
@@ -118,7 +122,9 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
                 _send, _files,
                 new Separator(),
                 ConsoleToolbar.Item(L.T("Term_SelectAll"), () => Run(_terminal.SelectAll)),
-                ConsoleToolbar.Item(L.T("Con_CopyAll"), () => ClipboardHelper.SetTextAsync(_terminal.GetAllText()), "IconCopy"),
+                ConsoleToolbar.Item(L.T("Term_CopyLast"), CopyLastAsync, "IconCopy"),
+                ConsoleToolbar.Item(L.T("Con_CopyAll"), CopyAllAsync),
+                ConsoleToolbar.Item(L.T("Term_Links"), ShowLinksAsync, "IconLink"),
                 ConsoleToolbar.Item(L.T("Con_SaveOutput"), SaveOutputAsync, "IconDownload")
             }
         };
@@ -146,19 +152,22 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         more.Items.Add(ConsoleToolbar.Item(GuideTitle, ShowGuideAsync, "IconCircleHelp"));
         buttons.Add(moreButton);
         if (inWindow)
+        {
+            _another = ConsoleToolbar.Item(L.T("Term_OpenAnother"), OpenAnotherAsync, "IconTerminal");
+            more.Items.Insert(0, _another);
             _fullScreen = ConsoleToolbar.Button(L.T("Con_FullScreen"), "IconMaximize",
                 () => Run(() => (TopLevel.GetTopLevel(this) as ConsoleWindow)?.ToggleFullScreen()),
                 L.T("Con_FullScreenTip", ConsoleWindow.TerminalShortcut));
+        }
 
         var toolbar = ConsoleToolbar.Bar(buttons, _fullScreen);
         DockPanel.SetDock(toolbar, Dock.Top);
 
-        var stateText = new TextBlock { Classes = { "subtle" }, TextTrimming = TextTrimming.CharacterEllipsis };
+        var stateText = new TextBlock { Classes = { "subtle" }, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis }; // 두 줄이 되면 셸이 줄어든다
         stateText.Bind(TextBlock.TextProperty, new Binding(nameof(TerminalViewModel.StateText)));
         var statusBar = new Border
         {
-            BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(10, 6), Child = stateText,
-            IsVisible = PlatformInfo.IsDesktop
+            BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(10, 6), Child = stateText
         };
         statusBar.Bind(Border.BackgroundProperty, statusBar.GetResourceObservable("BrushPanel"));
         statusBar.Bind(Border.BorderBrushProperty, statusBar.GetResourceObservable("BrushBorder"));
@@ -180,16 +189,19 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
                 {
                     if (_shift.IsChecked == true) _terminal.SendKey(Avalonia.Input.Key.Tab);
                     else _ = CompleteAsync();
-                }, L.T("Terminal_Completions", "…")),
+                }),
+                _ctrl, // 여기부터 방향키까지는 밀지 않아도 보이게 — 화면 키보드에 없고 메뉴를 고를 때(Claude Code) 쓴다
+                Key("↑", Avalonia.Input.Key.Up), Key("↓", Avalonia.Input.Key.Down),
+                Key("←", Avalonia.Input.Key.Left), Key("→", Avalonia.Input.Key.Right),
                 KeyButton(L.T("Terminal_HistoryButton"), ShowHistory, L.T("Terminal_History")),
-                _ctrl, _alt, _shift,
-                Key("←", Avalonia.Input.Key.Left), Key("↑", Avalonia.Input.Key.Up),
-                Key("↓", Avalonia.Input.Key.Down), Key("→", Avalonia.Input.Key.Right),
+                _shift, _alt,
                 Text("|"), Text("-"), Text("/"), Text("~"),
                 KeyButton("⋯", () => _more!.IsVisible = !_more.IsVisible, L.T("Console_MoreKeys"))
             }
         };
         var extra = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (label, letter) in new[] { ("^C", 'c'), ("^D", 'd'), ("^Z", 'z'), ("^L", 'l'), ("^R", 'r') })
+            extra.Children.Add(KeyButton(label, () => _terminal.Send(((char)(letter - 'a' + 1)).ToString(), false)));
         foreach (var (label, key) in new[]
                  {
                      ("Home", Avalonia.Input.Key.Home), ("End", Avalonia.Input.Key.End),
@@ -200,17 +212,27 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         foreach (var symbol in new[] { "`", "\\", "*", "&", "$", ">", "<", "\"", "'", ";", ":" })
             extra.Children.Add(Text(symbol));
         for (var i = 0; i < 12; i++) extra.Children.Add(Key($"F{i + 1}", Avalonia.Input.Key.F1 + i));
-        foreach (var (label, letter) in new[] { ("^C", 'c'), ("^D", 'd'), ("^Z", 'z'), ("^L", 'l'), ("^R", 'r') })
-            extra.Children.Add(KeyButton(label, () => _terminal.Send(((char)(letter - 'a' + 1)).ToString(), false)));
         _more = new Border { IsVisible = false, Child = Row(extra) };
 
         var keysBar = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#E0181818")), Padding = new Thickness(4, 4, 4, 6),
+            Background = new SolidColorBrush(Color.Parse("#E0181818")),
             // 한 줄 — 넘치면 옆으로 밀어 본다(콘솔과 같은 규칙, 두 줄로 꺾이지 않게)
             Child = new StackPanel { Spacing = 2, Children = { _more, Row(main) } }, IsVisible = PlatformInfo.IsTouch
         };
         DockPanel.SetDock(keysBar, Dock.Bottom);
+        void Lay(bool low)
+        {
+            // 여섯 줄은 남아야 Claude Code 에 치는 글이 보인다
+            toolbar.IsVisible = !low;
+            statusBar.IsVisible = PlatformInfo.IsDesktop && !low;
+            keysBar.Padding = low ? new Thickness(4, 0) : new Thickness(4, 4, 4, 6);
+            foreach (var key in main.Children) key.MinHeight = TextScale.Of(low ? 36 : 40);
+        }
+
+        Lay(false);
+        if (PlatformInfo.IsTouch)
+            SizeChanged += (_, e) => Lay(e.NewSize.Height < LowHeight && this.FindAncestorOfType<AppShell>()?.KeyboardInset > 0);
 
         _terminalHost = new Grid { Children = { _terminal, new StatusCard() } };
         Content = new DockPanel
@@ -228,16 +250,19 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
             // 위 막대 뒤로·기기의 뒤로 가기 — 앱이 스스로 닫는 것은 묻지 않는다
             if (e.NavigationType != NavigationType.Pop || Navigator.For(this).IsClosing || _vm is not { } vm) return;
 
-            if (IsFinding)
-            {
-                e.Cancel = true;
-                CloseFind();
-            }
-            else
-            {
-                e.Cancel = !await vm.ConfirmLeaveAsync();
-            }
+            e.Cancel = CloseOnTop() || !await vm.ConfirmLeaveAsync();
         };
+    }
+
+    /// <summary>뒤로 가기에 먼저 닫을 것 — 찾기 막대, 기록·후보 목록, 손가락으로 고른 글. 닫을 것이 없으면 false.</summary>
+    private bool CloseOnTop()
+    {
+        if (IsFinding) CloseFind();
+        else if (_assist?.IsVisible == true) HideAssist();
+        else if (PlatformInfo.IsTouch && _terminal.HasBar) _terminal.ClearSelection();
+        else return false;
+
+        return true;
     }
 
     /// <summary>PC 는 툴팁에 단축키도 적는다.</summary>
@@ -275,6 +300,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
 
         Header = vm.Title;
         _files.IsVisible = vm.Guest is not null;
+        _another?.IsVisible = vm.Target is { Kind: null, Command: null }; // 게스트의 콘솔은 하나라 같은 화면이 나온다
         vm.Output = _terminal.Write;
         vm.ShellReplaced = _terminal.StartOver;
         // 최근 명령 기록 — 서버·대상마다 따로(이 기기에만). [기록] 단추가 없는 PC 에는 남기지 않는다
@@ -332,10 +358,35 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         await ConsoleMemory.SaveAsync(s => WithFontSize(s, size));
     }
 
+    private Task OpenAnotherAsync()
+    {
+        ConsoleWindows.TryShow(new TerminalViewModel(_vm!.Api, _vm.Target, _vm.Title), another: true);
+        return Task.CompletedTask;
+    }
+
     private async Task OpenSettingsAsync()
     {
         await Navigator.For(this).PushViewAsync(L.T("ConsoleSettingsWindow_01"), new Settings.ConsoleSettingsPage(
             await new ConsoleSettingsStore().LoadAsync(), Settings.ConsoleSettingsTab.Terminal, saved => _ = ApplySettingsAsync()));
+    }
+
+    /// <summary>지난 출력까지 모두 복사한다. 전체 화면 프로그램은 지난 글을 스스로 갖고 있어 보이는 데까지만이다.</summary>
+    private Task CopyAllAsync()
+    {
+        return ClipboardHelper.SetTextAsync(_terminal.GetAllText(), _terminal.Buffer.IsAlternateScreen ? L.T("Term_CopiedScreen") : null);
+    }
+
+    /// <summary>마지막으로 실행한 명령의 결과만 복사한다.</summary>
+    private async Task CopyLastAsync()
+    {
+        if (_terminal.Buffer.LastOutput() is not var (command, output))
+        {
+            AppServices.Dialogs.Toast(L.T("Term_NoLast"));
+            return;
+        }
+
+        if (command.Length > 30) command = command[..30] + "…";
+        await ClipboardHelper.SetTextAsync(output, L.T("Term_CopiedLast", command, output.Count(c => c == '\n') + 1));
     }
 
     /// <summary>지난 출력까지 모두 글로 저장한다.</summary>

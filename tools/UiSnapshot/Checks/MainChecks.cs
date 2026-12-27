@@ -17,6 +17,7 @@ using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Main;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace UiSnapshot.Checks;
 
@@ -55,7 +56,9 @@ public static class MainChecks
             RefreshAgain();
             CertificateChanged();
             Tabs();
+            Steady();
             Search();
+            NameTip();
             Detail(store);
             await LimitedAsync();
             Menus();
@@ -66,6 +69,7 @@ public static class MainChecks
             Sort(store);
             if (PlatformInfo.IsTouch) Touch();
             TaskList();
+            Copying();
             NodesAndStorages();
             DatacenterSearch();
             Sizes();
@@ -95,6 +99,34 @@ public static class MainChecks
         _c.Check("문제 누르기", "작업 탭의 실패한 작업만", $"탭 {_main.NavIndex} · {_main.TaskFilter} · {_main.VisibleTasks.Count}줄",
             _main is { NavIndex: 3, TaskFilter: TaskFilter.Failed, VisibleTasks.Count: 1 });
         Press(Key.Escape);
+    }
+
+    /// <summary>이름의 풍선은 잘렸을 때만 — 다 보이는 이름에 띄우면 아랫줄을 가린다.</summary>
+    private static void NameTip()
+    {
+        var column = Grid.Columns[2];
+        var (width, min) = (column.Width, column.MinWidth);
+        var whole = TipOf("win11-test");
+        column.MinWidth = 60;
+        column.Width = new DataGridLength(60);
+        _c.Pump(200);
+        var cut = TipOf("win11-test");
+        _c.Shot("main-name-tip");
+        _c.Window.MouseMove(default);
+        column.MinWidth = min;
+        column.Width = width;
+        _c.Pump(200);
+        _c.Check("이름의 풍선", "다 보이면 없고, 잘리면 전체 이름", $"{whole ?? "없음"} → {cut ?? "없음"}", whole is null && cut == "win11-test");
+
+        static string? TipOf(string guest)
+        {
+            var name = Grid.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == guest);
+            _c.Window.MouseMove(default);
+            _c.Window.MouseMove(Center(name));
+            _c.Window.MouseMove(Center(name) + new Vector(2, 0));
+            TablesChecks.RunTimers(_c, 900);
+            return ToolTip.GetIsOpen(name) ? ToolTip.GetTip(name) as string : null;
+        }
     }
 
     /// <summary>읽는 사이에 서버가 바뀌고 또 새로 고친다 — 읽던 것은 바뀌기 전 값이다.</summary>
@@ -203,6 +235,69 @@ public static class MainChecks
 
     // ---- 상세
 
+    /// <summary>게스트를 골라 상세가 열려도 누른 줄은 그 자리에 있다.</summary>
+    private static void Steady()
+    {
+        double Top(int vmid) => Row(vmid).TranslatePoint(default, _c.Window)!.Value.Y;
+
+        _c.Shot("main-before-pick");
+        var before = Top(200);
+        ClickRow(200);
+        _c.Pump(300);
+        _c.Shot("main-after-pick");
+        _c.Check("처음 고르기", "목록이 밀리지 않음", $"dns 줄 {before:F0} → {Top(200):F0}", _main.IsDetailOpen && Top(200) == before);
+        Press(Key.Escape);
+
+        _c.Fake("extra_guests=60");
+        Reload();
+        _c.Pump(300);
+        _c.Shot("main-many-before-pick");
+        var low = Grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsEffectivelyVisible && Screen.IsWhole(r)).MaxBy(r => r.Index)!;
+        var vmid = ((PveResource)low.DataContext!).VmId;
+        before = Top(vmid);
+        ClickRow(vmid);
+        _c.Pump(300);
+        _c.Shot("main-many-after-pick");
+        var picked = Top(vmid);
+        Press(Key.Escape);
+        _c.Pump(300);
+        _c.Check("게스트가 많을 때", "아래쪽 줄은 누른 자리에 남고, 상세를 닫으면 처음 모양으로", $"{vmid} 줄 {before:F0} → {picked:F0} → {Top(vmid):F0} · 맨 윗줄 {FirstRow()}",
+            Math.Abs(picked - before) < 1 && Math.Abs(Top(vmid) - before) < 1 && FirstRow() == "web-01");
+        ClickRow(100);
+        _c.Pump(300);
+        _c.Check("게스트가 많을 때 맨 위의 줄", "상세에 가리지 않고 보임", $"맨 윗줄 {FirstRow()}", FirstRow() == "web-01" && Screen.IsWhole(Row(100)));
+        Press(Key.Escape);
+
+        _c.Window.MouseWheel(Screen.CenterOf(_c, Grid), new Vector(0, -12));
+        _c.Pump(300);
+        vmid = ((PveResource)Grid.GetVisualDescendants().OfType<DataGridRow>().Where(r => r.IsEffectivelyVisible && Screen.IsWhole(r)).MaxBy(r => r.Index)!.DataContext!).VmId;
+        ClickRow(vmid);
+        _c.Pump(300);
+        List<double> tops = [Top(vmid)];
+        for (var i = 0; i < 2; i++)
+        {
+            _main.ToggleDetailCommand.Execute(null);
+            _c.Pump(300);
+            tops.Add(Top(vmid));
+        }
+
+        _c.Check("내려 보던 목록에서 상세를 접었다 펴기", "고른 줄은 그 자리에", $"{vmid} 줄 {string.Join(" → ", tops.Select(top => $"{top:F0}"))}", tops.All(top => Math.Abs(top - tops[0]) < 1));
+        Press(Key.Escape);
+        _c.Window.MouseWheel(Screen.CenterOf(_c, Grid), new Vector(0, 100));
+        _c.Pump(300);
+
+        _main.NavIndex = 1;
+        _c.Pump(300);
+        _main.ShowGuestCommand.Execute(_main.Guests.First(g => g.VmId == 5000));
+        _c.Pump(500);
+        _c.Shot("main-many-from-node");
+        _c.Check("게스트가 많을 때 노드 탭에서 연 게스트", "목록은 맨 위부터", $"맨 윗줄 {FirstRow()} · 5000 보임 {Screen.IsWhole(Row(5000))}", FirstRow() == "web-01" && Screen.IsWhole(Row(5000)));
+        Press(Key.Escape);
+        _c.Fake("bulk=0", "main2");
+        Reload();
+        _c.Pump(300);
+    }
+
     private static void Detail(AppSettingsStore store)
     {
         ClickRow(101);
@@ -211,20 +306,30 @@ public static class MainChecks
         _c.Shot("main-detail");
         var disk = Find<UsageMeter>("DiskMeter").Bar;
         _c.Check("상세", "상태 이름 · IP · 메모 첫 줄 · VM 디스크는 크기만",
-            $"{Find<TextBlock>("StateText").Text} · {Find<TextBlock>("AddressText").Text} · {Find<TextBlock>("NoteText").Text} · {disk.Text} ({disk.Percent?.ToString() ?? "막대 없음"})",
-            Find<TextBlock>("StateText").Text == L.T("Status_Running") && _main.GuestAddressText.StartsWith("192.168.10.21")
+            $"{Find<TextBlock>("StateText").Text} · {string.Join(", ", _main.ShownAddresses)} · {Find<TextBlock>("NoteText").Text} · {disk.Text} ({disk.Percent?.ToString() ?? "막대 없음"})",
+            Find<TextBlock>("StateText").Text == L.T("Status_Running") && _main.ShownAddresses is ["192.168.10.21", "2001:db8::21"]
             && Find<TextBlock>("NoteText").Text == "운영 DB — 밤 2시에 백업" && disk is { Text: "100 GiB", Percent: null });
 
         _main.SelectedGuest = _main.Guests.First(g => g.VmId == 100);
         _c.Check("다른 게스트로 바꾸면", "읽을 때까지 앞 게스트의 IP·메모·그래프가 남지 않음",
             $"{_main.GuestAddressText} · 메모 '{_main.GuestNoteLine}' · 그래프 {_main.GuestUsage is not null}",
             _main is { HasGuestAddress: false, HasGuestNote: false, GuestUsage: null });
+        ClickRow(102);
+        _c.WaitFor(() => _main.GuestUsage is not null);
+        _c.Pump(300);
+        _c.Shot("main-detail-no-graph");
+        var empty = Visible("NoGraphText");
         ClickRow(101);
-        _c.WaitFor(() => _main is { HasGuestAddress: true, HasGuestNote: true });
+        _c.WaitFor(() => _main is { HasGuestAddress: true, HasGuestNote: true, GuestUsage: not null });
+        _c.Pump(300);
+        _c.Check("꺼진 게스트의 그래프 자리", "빈칸 대신 기록된 값이 없다고 적음(켜진 게스트에는 없음)", $"{empty} → {Visible("NoGraphText")}", empty && !Visible("NoGraphText"));
 
-        Click(Find<Button>("CopyAddressButton"));
-        var copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
-        _c.Check("IP 복사", "192.168.10.21", copied ?? "없음", copied == "192.168.10.21");
+        var copied = Find<ItemsControl>("AddressList").GetVisualDescendants().OfType<Button>().Select(copy =>
+        {
+            Click(copy);
+            return Result(_c.Window.Clipboard!.TryGetTextAsync());
+        }).ToList();
+        _c.Check("IP 복사", "주소마다 하나씩", string.Join(" · ", copied), copied is ["192.168.10.21", "2001:db8::21"]);
 
         var before = Grid.Bounds.Height;
         Click(Find<Button>("CollapseButton"));
@@ -318,6 +423,7 @@ public static class MainChecks
         _c.Pump(400);
         _c.Shot("main-context-menu");
         var items = MenuTexts();
+        var warned = RedMenus();
         _c.Check("오른쪽 클릭", "그 줄(102)을 고르고 파일·이전·템플릿 변환·삭제가 있음",
             $"{_main.SelectedGuest?.VmId} · {string.Join("/", items)}",
             _main.SelectedGuest?.VmId == 102 && new[] { "GuestFiles_Toggle", "GuestLife_Migrate", "GuestLife_Template", "GuestLife_Delete" }
@@ -328,15 +434,17 @@ public static class MainChecks
         var copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
         _c.Check("이름 복사", "win11-test", copied ?? "없음", copied == "win11-test");
 
+        copied = CopyAddress("2001:db8::21");
+        _c.Check("주소가 여럿인 게스트의 [IP 복사]", "하위 메뉴에서 고른 주소", copied, copied == "2001:db8::21");
+
         ClickRow(100, button: MouseButton.Right);
         var open = MenuTexts().Count;
         Press(Key.Escape);
         _c.Check("메뉴에서 Esc", "메뉴만 닫히고 상세는 그대로", $"{open} → {MenuTexts().Count} · {_main.SelectedGuest?.VmId}",
             open > 0 && MenuTexts().Count == 0 && _main.SelectedGuest?.VmId == 100);
-        Press(Key.C, RawInputModifiers.Control);
-        copied = Result(_c.Window.Clipboard!.TryGetTextAsync());
-        _c.Check("줄에서 Ctrl+C", "보이는 글자 그대로(종류·이름·상태)", copied?.Trim().Replace('\t', '|') ?? "없음",
-            copied?.StartsWith("\"VM\"\t\"100\"\t\"web-01\"") == true && copied.Contains(L.T("Status_Running")));
+        copied = CopyByKey();
+        _c.Check("줄에서 Ctrl+C", "보이는 글자 그대로(종류·이름·상태) · 복사했다고 알림", $"{copied.Replace('\t', '|')} · {Dialogs.ToastText}",
+            copied.StartsWith("VM\t100\tweb-01\t") && copied.Contains(L.T("Status_Running")) && Dialogs.ToastText == L.T("Common_Copied"));
 
         // 디스플레이가 RDP 인 VM — 기본 콘솔은 RDP 지만 메뉴의 VNC 는 VNC 로 열려야 한다
         Post("rdp", "vmid=102");
@@ -353,6 +461,9 @@ public static class MainChecks
         ClickRow(100);
         ClickSplit("SettingsSplit");
         _c.Shot("main-settings-menu");
+        string[] final = [L.T("GuestLife_Template"), L.T("GuestLife_Delete")];
+        _c.Check("되돌릴 수 없는 메뉴", "오른쪽 클릭과 설정에서 템플릿 변환·삭제의 그림이 빨강", $"{string.Join("/", warned)} · {string.Join("/", RedMenus())}",
+            warned.SequenceEqual(final) && RedMenus().SequenceEqual(final));
         ClickMenu(L.T("GuestFiles_Toggle"));
         Confirm(); // 에이전트로 읽어도 되는지 묻는다
         _c.Pump(1500);
@@ -667,16 +778,21 @@ public static class MainChecks
         var items = new List<string>();
         Tap(() => Row(vmid), () =>
         {
-            _c.WaitFor(() =>
-            {
-                Dispatcher.UIThread.Post(() => { }); // 헤드리스는 할 일이 있을 때만 타이머(길게 누르기)를 돌린다
-                return MenuTexts().Count > 0;
-            }, 3000);
+            WaitForMenu();
             items = MenuTexts();
             _c.Shot("main-long-press");
         });
         Tap(() => Find<TextBlock>("StatusText")); // 바깥을 눌러 닫는다
         return items;
+    }
+
+    private static void WaitForMenu()
+    {
+        _c.WaitFor(() =>
+        {
+            Dispatcher.UIThread.Post(() => { }); // 헤드리스는 할 일이 있을 때만 타이머(길게 누르기)를 돌린다
+            return MenuTexts().Count > 0;
+        }, 3000);
     }
 
     // ---- 작업 탭
@@ -745,6 +861,80 @@ public static class MainChecks
             _main.VisibleTasks.Count == 1 && _main.VisibleTasks[0].Type == "qmreboot" && Find<TextBlock>("TaskBadge").Text == "1");
         _c.Fake("running=", "main2");
         Press(Key.Escape);
+    }
+
+    // ---- 복사
+
+    /// <summary>작업·스토리지 표와 최근 작업 — 관리 창의 표처럼 오른쪽 메뉴와 Ctrl+C 로 복사하고, 그려서 보이는 칸도 빠지지 않는다.</summary>
+    private static void Copying()
+    {
+        Press(Key.D4, RawInputModifiers.Control);
+        CheckTask("작업 표", Find<DataGrid>("TaskGrid"), "main-task-menu");
+
+        Press(Key.D3, RawInputModifiers.Control);
+        var meter = Find<DataGrid>("StorageGrid").GetVisualDescendants().OfType<UsageMeter>().First(m => m is { IsEffectivelyVisible: true, Bar.Percent: > 0 });
+        var (value, line, byKey) = Copies(meter, "main-storage-menu");
+        _c.Check("스토리지 표의 복사", "값은 사용량 그대로, 줄은 상태와 사용량까지 · Ctrl+C 도 같음", $"{value} | {line.Replace('\t', '|')} | 같음 {byKey == line}",
+            value == meter.Bar.Text && line.Contains($"\t{L.T("Status_Available")}\t") && line.Contains($"\t{value}\t") && byKey == line);
+
+        Press(Key.D1, RawInputModifiers.Control);
+        Click(Find<TaskChip>("TaskChip"));
+        _c.Pump(400);
+        CheckTask("최근 작업", Find<RecentTaskList>("TaskDock"), "main-recent-menu");
+        Click(Find<TaskChip>("TaskChip"));
+    }
+
+    private static void CheckTask(string name, Control list, string shot)
+    {
+        var reason = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text?.Contains("timeout") == true);
+        var task = (PveTask)reason.DataContext!;
+        var why = ErrorText.Explain(task.Status);
+        var (value, line, byKey) = Copies(reason, shot);
+        _c.Check($"{name}의 복사", "값은 까닭 그대로, 줄은 상태·걸린 시간·까닭까지 · Ctrl+C 도 같고 알림", $"{value} | {line.Replace('\t', '|')} | 같음 {byKey == line} · {Dialogs.ToastText}",
+            value == why && line.StartsWith($"{L.T("TaskStatus_Failed")}\t") && line.Contains($"\t{why.Replace('\n', ' ')}") && line.Split('\t').All(text => text.Length > 0)
+            && byKey == line && Dialogs.ToastText == L.T("Common_Copied"));
+        var number = Copy(reason, "Mb_CopyTaskNumber");
+        _c.Check($"{name}의 작업 번호", "UPID", number, number == task.Upid);
+        if (list is not DataGrid grid || !PlatformInfo.IsTouch) return;
+
+        // 손가락으로는 잘린 글을 올려서 볼 수 없다
+        Tap(() => reason, WaitForMenu);
+        _c.Pump(300);
+        ClickMenu(L.T("Dialog_Details"));
+        _c.WaitFor(() => Dialogs.IsSheetOpen);
+        _c.Pump(400);
+        _c.Shot($"{shot}-details");
+        var texts = Dialogs.Sheet!.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        _c.Check($"{name}의 [자세히]", "모든 열과 까닭 전체", string.Join(" | ", texts),
+            grid.Columns.All(column => texts.Contains((string)column.Header)) && texts.Contains(why));
+        Dialogs.HandleBack();
+        _c.Pump(400);
+    }
+
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) 메뉴의 [값 복사][줄 복사]와 Ctrl+C 로 얻은 글.</summary>
+    private static (string Value, string Line, string ByKey) Copies(Control cell, string shot)
+    {
+        var value = Copy(cell, "Tables_CopyValue", shot);
+        var line = Copy(cell, "Tables_CopyRow"); // 이때 그 줄이 골라져 있다
+        ((InputElement?)cell.FindAncestorOfType<ListBoxItem>() ?? cell.FindAncestorOfType<DataGrid>()!).Focus();
+        return (value, line, CopyByKey());
+    }
+
+    private static string Copy(Control cell, string key, string? shot = null)
+    {
+        if (PlatformInfo.IsTouch) Tap(() => cell, WaitForMenu);
+        else Click(Center(cell), button: MouseButton.Right);
+        _c.Pump(300);
+        if (shot is not null) _c.Shot(shot);
+        ClickMenu(L.T(key));
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
+    }
+
+    private static string CopyByKey()
+    {
+        Dialogs.Toast("-");
+        Press(Key.C, RawInputModifiers.Control);
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
     }
 
     // ---- 노드 · 스토리지
@@ -860,6 +1050,7 @@ public static class MainChecks
             var bad = new List<string>();
             _c.Shot($"main-{name}-overview");
             bad.AddRange(Misplaced());
+            bad.AddRange(new[] { "GroupPicker", "TemplateCheck" }.Where(x => !Visible(x)).Select(x => $"{x} 없음"));
             ClickRow(101);
             _c.Pump(600);
             _c.Shot($"main-{name}-detail");
@@ -879,7 +1070,7 @@ public static class MainChecks
             }
 
             Press(Key.D1, RawInputModifiers.Control);
-            _c.Check($"창 {size.Width:F0}x{size.Height:F0}", "겹치거나 밖으로 나간 단추 · 가로 스크롤 막대 없음",
+            _c.Check($"창 {size.Width:F0}x{size.Height:F0}", "겹치거나 밖으로 나가거나 빠진 단추 · 가로 스크롤 막대 없음",
                 bad.Count == 0 ? "없음" : string.Join(" / ", bad.Distinct()), bad.Count == 0);
         }
     }
@@ -1132,6 +1323,8 @@ public static class MainChecks
     private static void ClickRow(int vmid, RawInputModifiers mods = RawInputModifiers.None, MouseButton button = MouseButton.Left)
     {
         _c.Pump(600); // 앞 클릭과 더블클릭으로 묶이지 않게
+        Grid.ScrollIntoView(_main.Guests.First(g => g.VmId == vmid), null); // 상세가 열려 있으면 화면 밖일 수 있다
+        _c.Pump(100);
         var row = Row(vmid);
         Click(row.TranslatePoint(new Point(300, row.Bounds.Height / 2), _c.Window)!.Value, mods, button);
         _c.Pump(200);
@@ -1147,6 +1340,32 @@ public static class MainChecks
     {
         return _c.Window.GetVisualDescendants().OfType<MenuItem>().Where(m => m.IsEffectivelyVisible)
             .Select(m => m.Header as string ?? "").ToList();
+    }
+
+    private static List<string> RedMenus()
+    {
+        return _c.Window.GetVisualDescendants().OfType<MenuItem>()
+            .Where(m => m.IsEffectivelyVisible && m.Icon is Avalonia.Controls.Shapes.Path icon && ReferenceEquals(icon.Stroke, Application.Current!.FindResource("BrushErr")))
+            .Select(m => m.Header as string ?? "").ToList();
+    }
+
+    /// <summary>101 의 메뉴 [복사 ▸ IP 복사 ▸ 주소] — 태블릿은 손가락으로.</summary>
+    private static string CopyAddress(string address)
+    {
+        if (PlatformInfo.IsTouch) Tap(() => Row(101), WaitForMenu);
+        else ClickRow(101, button: MouseButton.Right);
+        _c.WaitFor(() => _main.HasGuestAddress);
+        foreach (var text in new[] { L.T("Common_Copy"), L.T("Main2_CopyIp"), address })
+        {
+            _c.Pump(200);
+            var item = _c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == text);
+            if (text == address) _c.Shot("main-copy-ip-menu");
+            if (PlatformInfo.IsTouch) Tap(() => item);
+            else Click(item);
+            TablesChecks.RunTimers(_c, 600); // 하위 메뉴는 늦게 열리고, 벗어나면 늦게 닫힌다
+        }
+
+        return Result(_c.Window.Clipboard!.TryGetTextAsync()) ?? "없음";
     }
 
     private static void ClickMenu(string text)

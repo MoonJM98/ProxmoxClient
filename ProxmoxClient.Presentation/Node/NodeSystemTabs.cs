@@ -5,6 +5,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.Presentation.Datacenter;
 using ProxmoxClient.Presentation.Guest.Tabs;
 using ProxmoxClient.Presentation.Shared;
+using ProxmoxClient.Presentation.Storage;
 using static ProxmoxClient.Presentation.Shared.ActionHelpers;
 using static ProxmoxClient.Presentation.Shared.FormHelpers;
 
@@ -37,15 +38,11 @@ internal static class NodeSystemTabs
 
     private static readonly IReadOnlyList<TableColumn> ReplicationColumns =
     [
-        new() { Key = "id", HeaderKey = "Table_Id", Width = 70 },
+        new() { Key = "id", HeaderKey = "Table_Id", Width = 70, MobileText = job => $"{job["_names"]} → {Value(job, "target")}" },
         new() { Key = "guest", HeaderKey = "Table_Guest", Width = 60 },
         new() { Key = "_state", HeaderKey = "Table_State", Width = 80, Mobile = MobileColumn.Status },
-        new()
-        {
-            Key = "target", HeaderKey = "Table_Target", Width = 70, Mobile = MobileColumn.Summary,
-            MobileText = job => "→ " + Value(job, "target")
-        },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 70, Mobile = MobileColumn.Summary },
+        new() { Key = "target", HeaderKey = "Table_Target", Width = 70, Mobile = MobileColumn.Detail },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 70, Mobile = MobileColumn.Summary, MobileText = CardText.Schedule },
         new()
         {
             Key = "last_sync", HeaderKey = "NodeReplication_LastSync", Width = 140, Format = TableFormats.EpochDate,
@@ -219,16 +216,21 @@ internal static class NodeSystemTabs
             }
         ];
 
-        return new TableSpec(
-            async () => (await api.Nodes.ReplicationAsync(node(), guest)).Select(WithReplicationState).ToList(),
-            guest is null ? ReplicationColumns : ReplicationColumns.Where(column => column.Key != "guest").ToList(),
+        return new TableSpec(async () =>
+            {
+                var reading = StorageTabs.GuestsAsync(api);
+                var jobs = await api.Nodes.ReplicationAsync(node(), guest);
+                var guests = await reading;
+                return jobs.Select(job => WithReplicationState(job, guests)).ToList();
+            }, guest is null ? ReplicationColumns : ReplicationColumns.Where(column => column.Key != "guest").ToList(),
             "NodeReplication_Hint", actions) { IsLive = true };
     }
 
     /// <summary>
     ///     복제 작업의 상태와 일정. 서버는 꺼 둔 작업에도 다음 실행 시각과 옛 오류를 주므로 그것부터 가린다.
     /// </summary>
-    internal static IReadOnlyDictionary<string, string> WithReplicationState(IReadOnlyDictionary<string, string> job)
+    internal static IReadOnlyDictionary<string, string> WithReplicationState(IReadOnlyDictionary<string, string> job,
+        IReadOnlyDictionary<string, PveResource>? guests = null)
     {
         var off = Value(job, "disable") == "1";
         return new Dictionary<string, string>(job)
@@ -237,7 +239,7 @@ internal static class NodeSystemTabs
                 : Value(job, "remove_job").Length > 0 ? "deleting"
                 : off ? "disabled"
                 : Value(job, "error").Length > 0 ? "failed" : "ok",
-            ["schedule"] = ScheduleField.OfReplication(job),
+            ["schedule"] = ScheduleField.OfReplication(job), ["_names"] = CardText.Guests(Value(job, "guest"), guests),
             ["fail_count"] = Value(job, "fail_count") is "0" ? "" : Value(job, "fail_count"),
             ["next_sync"] = off ? UiText.T("Mb_NextRunOff") : Value(job, "next_sync")
         };

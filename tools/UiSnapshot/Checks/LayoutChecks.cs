@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -55,6 +56,7 @@ public static class LayoutChecks
         Filters(c);
         Narrow(c);
         await NarrowWindows(c);
+        await NarrowMenu(c);
         await Detail(c);
         Sheets(c);
         await Console(c);
@@ -350,6 +352,124 @@ public static class LayoutChecks
 
         Fold(c);
         c.Check("좁은 관리 창", "스냅숏·파일·HA 화면의 단추가 겹치지 않고 표가 화면 안에 보임", bad.Count == 0 ? "없음" : string.Join(", ", bad), bad.Count == 0);
+    }
+
+    /// <summary>
+    ///     좁은 태블릿의 관리 창 — 메뉴는 접어 두고 보던 메뉴의 이름이 적힌 단추로 연다. 표는 덜 급한 열을 빼서 볼 열이 화면 안에 들어오고,
+    ///     뺀 값은 길게 눌러 여는 메뉴의 [자세히]에 있다.
+    /// </summary>
+    private static async Task NarrowMenu(CheckContext c)
+    {
+        Unfold(c);
+        Touch(c, Visible<Button>(c).First(b => LabelOf(b) == L.T("MainWindow_Datacenter")));
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is not MainViewModel);
+        c.Pump(800);
+        var page = c.Nav.CurrentPage;
+        OpenTab(c, "GuestTab_Tasks");
+        var states = new List<string>();
+        Press(() => c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent)));
+        Press(() =>
+        {
+            var beside = new Point(700, 900);
+            c.Window.TouchEnd(c.Window.TouchBegin(beside, RawInputModifiers.None), beside, RawInputModifiers.None);
+        });
+        Press(() => Touch(c, MenuItemOf("GuestTab_Tasks")));
+        Press(() => Touch(c, MenuItemOf("DcTab_Permissions")));
+        c.Check("접은 메뉴", "단추로 열고, 뒤로 가기·바깥·보던 메뉴·다른 메뉴를 누르면 닫힘 · 관리 창은 그대로",
+            $"{string.Join(", ", states)} · 같은 화면 {c.Nav.CurrentPage == page}",
+            states.SequenceEqual(["작업 기록 열림", "작업 기록 닫힘", "작업 기록 열림", "작업 기록 닫힘", "작업 기록 열림", "작업 기록 닫힘", "작업 기록 열림", "권한 닫힘"])
+            && c.Nav.CurrentPage == page);
+
+        var bad = new List<string>();
+        foreach (var (tab, column) in new[]
+                 {
+                     ("DcTab_Permissions", "Table_Role"), ("GuestTab_Tasks", "MainWindow_TaskStart"), ("DcTab_Search", "Table_Name"), ("DcTab_Users", "Table_Email")
+                 })
+        {
+            Resize(c, 800, 1280);
+            c.Pump(500);
+            OpenTab(c, tab);
+            c.WaitFor(() => Visible<DataGridRow>(c).Any());
+            foreach (var (width, height) in new[] { (800, 1280), (690, 829) })
+            {
+                Resize(c, width, height);
+                c.Pump(700);
+                c.Shot($"narrow-{width}-{tab}");
+                if (Seen(column) is { } why) bad.Add($"{tab} {width}: {why}");
+            }
+        }
+
+        c.Check("좁은 관리 창의 표", "볼 열이 화면 안에 다 들어오고 옆으로 밀지 않음", bad.Count == 0 ? "없음" : string.Join(", ", bad), bad.Count == 0);
+
+        // 뺀 값
+        OpenTab(c, "GuestTab_Tasks");
+        c.WaitFor(() => Visible<DataGridRow>(c).Any());
+        var note = TextBlocks(c).FirstOrDefault(t => t.Text?.StartsWith(L.T("Tables_DroppedColumns", "|").Split('|')[0], StringComparison.Ordinal) == true)?.Text;
+        Hold(c, Visible<DataGridRow>(c).First());
+        c.Shot("narrow-row-menu");
+        Tap(c, c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == L.T("Dialog_Details")));
+        c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
+        c.Pump(400);
+        c.Shot("narrow-row-details");
+        var values = TextBlocks(c).Select(t => t.Text).ToList();
+        c.Check("뺀 열의 값", "표 아래에 뺀 열의 이름, [자세히]에 그 값", $"{note} · {string.Join(" | ", values)}",
+            note?.Contains(L.T("MainWindow_60")) == true && values.Contains(L.T("MainWindow_60")) && values.Contains("root@pam"));
+        AppServices.Dialogs.HandleBack();
+        c.Pump(400);
+
+        // 눕히면 메뉴가 늘 보인다
+        Resize(c, 1280, 800);
+        c.Pump(700);
+        var wide = $"단추 {FoldedMenu(c) is not null}, 메뉴 {Visible<ListBox>(c).Any(l => l.Classes.Contains("nav"))}";
+        c.Check("눕힌 태블릿의 메뉴", "늘 보이고 여는 단추는 없음", wide, wide == "단추 False, 메뉴 True");
+        await BackAsync(c);
+
+        // 메뉴 위의 단추로 떠났다 온다
+        Unfold(c);
+        Pick(c, "dns");
+        Touch(c, Visible<Button>(c).First(b => LabelOf(b) == L.T("Guest_Snapshots")));
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is not MainViewModel);
+        c.Pump(800);
+        page = c.Nav.CurrentPage;
+        Touch(c, FoldedMenu(c)!);
+        c.Shot("narrow-guest-menu");
+        Touch(c, Visible<Button>(c).First(b => LabelOf(b) == L.T("GuestTab_Console")));
+        c.WaitFor(() => c.Nav.CurrentPage?.DataContext is ConsoleViewModelBase { IsConnected: true });
+        if (AppServices.Dialogs.IsSheetOpen) Touch(c, Visible<Button>(c).First(b => LabelOf(b) == L.T("Common_Close"))); // 처음 연 화면의 조작 안내
+        await BackAsync(c);
+        c.WaitFor(() => c.Nav.CurrentPage == page);
+        c.Check("메뉴에서 콘솔에 다녀오기", "돌아오면 메뉴는 닫혀 있음", State(), State() == "스냅숏 닫힘");
+        await BackAsync(c);
+        Fold(c);
+
+        void Press(Action close)
+        {
+            Touch(c, FoldedMenu(c)!);
+            c.Shot("narrow-menu");
+            states.Add(State());
+            close();
+            c.Pump(500);
+            states.Add(State());
+        }
+
+        string State() => $"{LabelOf(FoldedMenu(c)!)} {(Visible<ListBox>(c).Any(l => l.Classes.Contains("nav")) ? "열림" : "닫힘")}";
+
+        ListBoxItem MenuItemOf(string key)
+        {
+            var menu = Visible<ListBox>(c).First(l => l.Classes.Contains("nav"));
+            var item = menu.Items.OfType<ListBoxItem>().First(i => i.Tag is NavTab tab && tab.LabelKey == key);
+            menu.ScrollIntoView(item); // 화면 밖 항목은 아직 만들어지지 않았다
+            c.Pump(100);
+            return item;
+        }
+
+        string? Seen(string header)
+        {
+            var grid = Visible<DataGrid>(c).First();
+            if (grid.GetVisualDescendants().OfType<ScrollBar>().Any(b => b is { Orientation: Orientation.Horizontal, IsVisible: true })) return "옆으로 밀어야 함";
+            var title = Visible<DataGridColumnHeader>(c).FirstOrDefault(h => h.Content as string == L.T(header));
+            return title is null ? $"{L.T(header)} 열 없음" : Box(c, title).Right > Box(c, grid).Right ? $"{L.T(header)} 열이 밖" : null;
+        }
     }
 
     private static IEnumerable<string> Overlaps(CheckContext c)

@@ -63,6 +63,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Cluster_LogoutTitle" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="Cluster_OpenWeb" xml:space="preserve">
+    <value>Open web interface</value>
+  </data>
   <data name="Cluster_NoGuests" xml:space="preserve">
     <value>No guests to show</value>
   </data>
@@ -105,8 +108,14 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Common_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Common_Cut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
   <data name="Common_Copy" xml:space="preserve">
     <value>Copy</value>
+  </data>
+  <data name="Common_Paste" xml:space="preserve">
+    <value>Paste</value>
   </data>
   <data name="Console_PausedBackground" xml:space="preserve">
     <value>Disconnected while the app was in the background. It reconnects when you come back.</value>
@@ -143,6 +152,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Common_Save" xml:space="preserve">
     <value>Save</value>
+  </data>
+  <data name="Common_Saving" xml:space="preserve">
+    <value>Saving…</value>
   </data>
   <data name="Connect_Busy" xml:space="preserve">
     <value>Connecting to {0}…</value>
@@ -195,10 +207,37 @@ Trust this certificate and continue? You will be warned again if the fingerprint
     <value>Console</value>
   </data>
   <data name="Console_SerialTitle" xml:space="preserve">
-    <value>{0} · serial</value>
+    <value>Serial · {0}</value>
   </data>
   <data name="Console_NodeShellTitle" xml:space="preserve">
-    <value>{0} · Shell</value>
+    <value>Shell · {0}</value>
+  </data>
+  <data name="Error_GuestGone" xml:space="preserve">
+    <value>This guest was deleted or moved to another node.</value>
+  </data>
+  <data name="Error_GuestLocked" xml:space="preserve">
+    <value>The guest is busy ({0}). Try again when that has finished.</value>
+  </data>
+  <data name="Error_Hibernated" xml:space="preserve">
+    <value>The guest is hibernated. Wake it up first.</value>
+  </data>
+  <data name="Error_NoAnswer" xml:space="preserve">
+    <value>There was no answer in time. Try again in a moment.</value>
+  </data>
+  <data name="Error_NoPermission" xml:space="preserve">
+    <value>You do not have permission.</value>
+  </data>
+  <data name="Error_NodeUnreachable" xml:space="preserve">
+    <value>The node cannot be reached. Check that it is on and connected to the network.</value>
+  </data>
+  <data name="Error_NotReady" xml:space="preserve">
+    <value>The server is not ready yet. Try again in a moment.</value>
+  </data>
+  <data name="Error_NotShutDown" xml:space="preserve">
+    <value>The guest did not shut down in time. Shut it down from its console, or force stop it.</value>
+  </data>
+  <data name="Error_OtherTask" xml:space="preserve">
+    <value>Another task had not finished yet. Try again when it has.</value>
   </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>The server did not respond in time.</value>
@@ -236,6 +275,9 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   </data>
   <data name="Guest_Manage" xml:space="preserve">
     <value>Manage</value>
+  </data>
+  <data name="Guest_Actions" xml:space="preserve">
+    <value>Actions</value>
   </data>
   <data name="Guest_Power" xml:space="preserve">
     <value>Power</value>

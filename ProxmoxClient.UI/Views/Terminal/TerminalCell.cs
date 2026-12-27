@@ -61,6 +61,9 @@ public struct TerminalCell
 
     public static TerminalCell Blank(uint background) => new() { Width = 1, Background = background };
 
+    /// <summary>글자가 없는 칸.</summary>
+    public readonly bool IsEmpty => Rune is 0 or ' ' && Width != 0;
+
     /// <summary>밑줄 모양 — 밑줄이 없으면 None.</summary>
     public readonly UnderlineStyle Underline => (Flags & CellFlags.Underline) == 0
         ? UnderlineStyle.None
@@ -101,6 +104,41 @@ public static class TerminalColor
     {
         rgb = color & 0x00FF_FFFF;
         return (color & 0xFF00_0000) == RgbTag;
+    }
+
+    /// <summary>글자를 읽을 만한 대비(WCAG AA).</summary>
+    private const double Contrast = 4.5;
+
+    /// <summary>어두운 바탕에서 읽기 어려운 글자색을 읽을 만큼만 밝힌다 — 기본 16색의 파랑·자주·빨강. 바탕과 같은 색은 숨긴 글이라 그대로.</summary>
+    public static uint Readable(uint text, uint background)
+    {
+        var dark = Luminance(background);
+        if (text == background || dark > 0.18) return text;
+
+        for (var white = 0; white < 100; white += 5)
+        {
+            var color = Mix(16) << 16 | Mix(8) << 8 | Mix(0);
+            if ((Luminance(color) + 0.05) / (dark + 0.05) >= Contrast) return color;
+
+            uint Mix(int shift)
+            {
+                var part = text >> shift & 0xFF;
+                return part + (255 - part) * (uint)white / 100;
+            }
+        }
+
+        return 0xFFFFFF;
+    }
+
+    private static double Luminance(uint rgb)
+    {
+        return 0.2126 * Linear(rgb >> 16) + 0.7152 * Linear(rgb >> 8) + 0.0722 * Linear(rgb);
+
+        static double Linear(uint part)
+        {
+            var value = (part & 0xFF) / 255.0;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
     }
 
     private static uint[] BuildPalette()

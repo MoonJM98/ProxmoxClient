@@ -132,7 +132,7 @@ public sealed partial class MainViewModel
         if (problems.Count == 0) return;
 
         AppServices.Dialogs.Notify(new Notice(L.T("Main2_BulkProblems", label, targets.Count, problems.Count),
-            string.Join("\n", problems.Select(r => $"{r.Guest.VmId} {r.Guest.Name} — {r.Reason}")))
+            string.Join("\n", problems.Select(r => $"{r.Guest.VmId} {r.Guest.Name} — {r.Reason.Split('\n')[0]}")))
         {
             IsWarning = problems.All(r => r.Level != StatusLevel.Error)
         });
@@ -159,7 +159,7 @@ public sealed partial class MainViewModel
         Session.Tasks.Silence(upid); // 결과는 모아서 한 번만 알린다
         var task = await Session.Tasks.WaitAsync(upid);
         var level = StatusNames.TaskLevel(task.Status);
-        return (guest, level, level == StatusLevel.Neutral ? StatusNames.Task(task.Status) : task.Status);
+        return (guest, level, level == StatusLevel.Neutral ? StatusNames.Task(task.Status) : ErrorText.Explain(task.Status));
     }
 
     // ---- 진행 상태

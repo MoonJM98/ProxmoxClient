@@ -31,6 +31,8 @@ public sealed record GuestListMemory
     /// <summary>관리 창의 종류(qemu·lxc·node·storage·datacenter)마다 보던 메뉴.</summary>
     public IReadOnlyDictionary<string, string> Tabs { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>이미 본 실패한 작업(UPID) — 첫 화면은 그 뒤에 생긴 것만 알린다.</summary>
+    public IReadOnlyList<string> SeenFailures { get; set; } = [];
 
     /// <summary>용량 합계에 넣지 않을 스토리지(<see cref="ClusterTotals.StorageKey" />) — 새로 생긴 것은 저절로 들어간다.</summary>
     public IReadOnlyList<string> UncountedStorages { get; set; } = [];

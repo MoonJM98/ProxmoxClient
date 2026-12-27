@@ -165,20 +165,21 @@ internal static class UpdateTabs
     private static IReadOnlyList<TableAction> UpdateActions(ProxmoxApiClient api, string node, PermissionsInfo permissions, Func<IReadOnlyList<Row>> updates)
     {
         var canEdit = permissions.CanSysModify;
+        var refresh = new TableAction
+        {
+            LabelKey = "NodeUpdates_RefreshRepo", IconKey = "IconDownload",
+            Run = async (_, _) =>
+            {
+                using var flow = AppUi.BeginWrite(UiText.T("NodeUpdates_RefreshRepo"), confirmed: true); // 목록만 새로 받는다 — 묻지 않는다
+                return await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node), "NodeUpdates_Refreshed");
+            }
+        }.NeedingModify(canEdit);
+        // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다).
+        // 다른 계정에는 서버가 명령 대신 로그인 화면만 연다
+        var upgrade = AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => api.MissingRoot };
         return
         [
-            new TableAction
-            {
-                LabelKey = "NodeUpdates_RefreshRepo", IconKey = "IconDownload",
-                Run = async (_, _) =>
-                {
-                    using var flow = AppUi.BeginWrite(UiText.T("NodeUpdates_RefreshRepo"), confirmed: true); // 목록만 새로 받는다 — 묻지 않는다
-                    return await RunTaskAsync(api, api.Nodes.RefreshUpdatesAsync(node), "NodeUpdates_Refreshed");
-                }
-            }.NeedingModify(canEdit),
-            // 웹 UI 의 '업그레이드'와 같다 — 노드 셸에서 apt dist-upgrade 를 실행해 진행을 직접 본다(앱마다 확인 흐름이 다르다).
-            // 다른 계정에는 서버가 명령 대신 로그인 화면만 연다
-            AppParts.Current.AptUpgrade(api, node) with { Lacks = _ => api.MissingRoot },
+            .. canEdit && api.IsRoot ? new[] { upgrade, refresh } : [refresh, upgrade], // 휴대폰은 첫 단추만 밖에 보인다 — 할 수 있는 것이 앞이다
             new TableAction
             {
                 LabelKey = "NodeApt_Changelog", IconKey = "IconList", NeedsSelection = true, IsDefault = true,

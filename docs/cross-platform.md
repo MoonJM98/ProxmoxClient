@@ -39,23 +39,52 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   `SmallestScreenWidthDp`(키보드가 창을 줄여도, 화면을 돌려도 같은 값), 그 밖에는 앱 창으로 안다. 화면은 만들 때 `PlatformInfo` 를
   읽으므로 그 값을 `static` 에 담아 두지 않는다. 검사는 `--target check:layout --mode mobile`.
 - 태블릿 배치는 폭 600(반으로 나눈 창)에서도 다 쓸 수 있어야 한다: 단추 옆의 설명은 `ActionBar.StackWhenNarrow` 가 아래로 내리고,
-  표는 `Tables.KeepFitted` 가 덜 급한 열을 뺀다. 같은 검사가 폭 600~884 에서 겹치거나 잘린 것을 찾는다.
+  메인의 표는 `Tables.KeepFitted` 가 덜 급한 열을 뺀다. 창이 900 보다 좁으면(세워 든 태블릿·펼친 폴더블) 관리 창은 메뉴를 접어 두고
+  보던 메뉴의 이름이 적힌 단추로 내용 위에 연다. 그 안의 표(`TableTab`)는 열 폭을 내용만큼만 주고 덜 급한 열을 오른쪽부터 뺀다 —
+  휴대폰에서 상세에만 두는 열, 그다음 요약(`TableColumn.Mobile`). 뺀 열은 표 아래에 적는다. 같은 검사가 폭 600~884 에서 겹치거나
+  잘린 것을 찾는다. PC 의 표는 창을 좁혀도 열을 빼지 않고 옆으로 민다.
+- 손가락으로는 잘린 글을 올려서 볼 수 없다. 태블릿은 표의 줄을 길게 눌러 여는 메뉴의 [자세히]가 휴대폰의 상세 시트로 모든 값을 보인다.
 - 기기의 글자 크기 설정(Android 글꼴 크기, iPhone·iPad 텍스트 크기)은 1.3배까지 따른다 — 헤드가 `TextScale.Device` 에 넣는다.
 - 콘솔·터미널: PC 는 새 창(`Views/Console/ConsoleWindows.cs`), 휴대폰·태블릿은 앱 화면 안의 페이지 — 페이지는 하나다.
   대화상자는 마지막으로 쓴 창에 뜨고(`DialogLayer.Windows.cs`), 창 안의 이동은 `Navigator.For(this)` 로 한다.
+- PC 의 창은 닫은 크기·자리·최대화로 다시 열린다(`Platform/WindowPlaces.cs`). 콘솔 창은 셸과 게스트 화면마다 크기와 최대화를
+  기억하고, 자리는 메인 창에 맞춰 정한다. 기억한 자리가 화면 밖이면(모니터를 뗌, 해상도가 줄음) 보이는 곳으로 옮긴다.
+- PC 의 창을 닫을 때 잃는 것이 있으면 한 번에 묻는다(`ConsoleWindows.FollowMain`, `ConsoleWindow.OnClosing`): 올리거나 받는 중인 파일,
+  저장하지 않은 글, 연결된 터미널. 파일을 옮기는 화면은 취소를 `FileTransfer` 로 두어야 함께 묻고, 받다 만 파일을 지운 뒤에 닫힌다.
+- Tab 은 놓은 차례로 간다. 칸 옆의 단추와 창 아래의 단추 줄은 `DockPanel` 에 먼저 넣지 말고 `Grid` 에 입력 칸 다음으로 놓는다 —
+  먼저 넣으면 단추부터 돌고 되돌아온다. 검사는 `--target check:focus`.
 - 휴대폰 목록(`TableTab`): 카드에는 한눈에 볼 것만(제목 · 상태 칩 · 요약 한 줄 · ›). 카드를 누르면 아래에서 상세 시트
   (`RowDetailSheet`)가 올라와 표의 모든 열(빈 값은 —)과 표에 없는 서버 필드까지 보이고, 항목 작업(편집·지우기 등)은
   시트의 큰 단추로 한다(지우기는 빨간 글자로 맨 아래). 위 단추 줄에는 항목을 고르지 않는 작업(추가 등)만, 둘을 넘으면
   "더 보기" 메뉴. 열마다 `TableColumn.Mobile`(Title·Status·Chip·Summary·Detail)로 카드 자리를 정하고, 정하지 않으면
   첫 열 = 제목, status·state 열 = 상태 칩, 다음 두 열 = 요약. 카드에는 열 이름이 없으므로 숫자나 서버 값만으로 뜻을
-  모르는 열은 `TableColumn.MobileText` 로 풀어 쓴다(`CardText`). 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
+  모르는 열은 `TableColumn.MobileText` 로 풀어 쓴다(`CardText`). 하드웨어는 크기·저장소·브리지만(`HardwareBrief`), 일정은
+  고르는 칸의 이름으로(`ScheduleField.NameOf`) 적고, 서버의 글은 상세 시트에 그대로 둔다. 설정 목록·파일 목록처럼 여는 것이 곧 할 일이면
   `TapOpens`(누르면 바로 열고, 길게 누르면 시트).
 - 휴대폰 메인 화면(`ClusterPage`)·게스트 상세: 서버 작업은 모두 `GuestTasks` 를 거친다(확인 → 그 게스트에만 진행 표시 →
   결과는 `TaskTracker` 가 알림). 줄을 길게 누르거나 ⋯ 을 누르면 작업 시트(`RowMenu.Command` + `PhoneSheet`). 정렬과 즐겨찾기는
-  서버마다 이 기기에만 저장한다(`guest-list.json`). 검사는 `--target check:phone --mode mobile`.
-- 하위 화면 제목은 '기능 · 대상'(`스냅숏 · 100 web-01`, `요약 · pve1`, `권한 · root@pam`) — 좁은 화면에서 잘려도 어느 화면인지는 남는다.
+  서버마다 이 기기에만 저장한다(`guest-list.json`). 뒤로 가기는 다른 탭이면 게스트 탭으로 돌아가고, 게스트 탭에서만 로그아웃을 묻는다.
+  상세의 목록은 여는 화면('관리')과 게스트에 하는 일('작업')로 나눈다. 템플릿은 콘솔 단추 자리에 [게스트 복제]를 둔다.
+  보고 있는 게스트가 다른 곳에서 지워지면 PC 의 머리글처럼 '삭제된 게스트'로 알리고, 게스트에 하는 일은 감춘다(`IsGone`).
+  검사는 `--target check:phone --mode mobile`.
+- 메인 목록의 자리(휴대폰 탭, PC·태블릿의 게스트·작업 표): 찾는 말·거르기·정렬·묶기를 바꾸면 맨 위부터 보이고, 새로 고칠 때와 열어 보고
+  돌아올 때는 보던 자리를 지킨다. 휴대폰의 긴 목록은 `CardListPanel` 로 — 줄마다 높이가 달라 자리를 어림하면 밀린다.
+  검사는 `--target check:home`.
+- 답이 늦는 서버: 첫 화면의 읽기가 1초를 넘긴 동안만 휴대폰은 제목 줄의 새로고침 그림이 돌고 계정 줄에, PC·태블릿은 '연결됨' 자리에
+  '응답을 기다리는 중…'이 보인다(`Services/SlowRead.cs`). 빨리 끝나면 아무것도 깜빡이지 않는다.
+- 꺼진 노드의 게스트: 서버는 번호와 상태만 준다. 이름과 템플릿인지는 접속해 있는 동안 알던 것을 지키고(`ProxmoxApiClient`), 처음부터 모르면
+  'VM-번호'다. 상태를 모르는 게스트는 멈춘 것과 섞지 않고 '알 수 없음 N'으로 센다(`ClusterTotals` — 첫 화면과 데이터센터 요약이 함께 쓴다).
+- 실패한 작업(휴대폰 배너, PC 작업 칩과 요약의 문제)은 아직 보지 않은 것만 알린다. 작업 탭·목록에 들어가고 나올 때 거기 보인 실패와
+  로그를 연 작업은 본 것으로 치고 서버마다 이 기기에 기억한다(`RecentTasks.MarkSeen`, `guest-list.json`). 켜 둔 화면에 저절로 뜬 것은
+  본 것으로 치지 않는다 — 자리를 비운 사이의 실패를 놓친다.
+- 하위 화면과 입력 창의 제목은 '기능 · 대상'(`스냅숏 · 100 web-01`, `요약 · pve1`, `저장소 편집 · local`) — 좁은 화면에서 잘려도 어느 화면인지는
+  남는다. 제목 글(`…Title`)이 이 꼴인지는 `WordingTests` 가 본다.
+- 두 칸 이상 적은 입력 창을 뒤로 가기·Esc 로 닫으면 버릴지 묻는다(긴 글은 한 칸이어도). [취소]는 묻지 않는다. 창이 스스로 채운 값은 세지
+  않는다(`FormInput.IsEdited`). 화면은 그 화면이나 뷰모델이 `IUnsavedChanges` 면 `Navigator` 가 묻는다.
 - PC 관리 창(`NavWindow`)은 대상의 이름을 위 제목에만 둔다. 메뉴 위에는 다른 대상을 고르는 단추(`NavTargets`)가 있다.
 - 결과를 알리는 글은 `StatusText.Show(글, 뜻)` 으로 — 잘됨·주의·실패는 색으로 나누고, 하는 중과 안내는 흐린 글자.
+- 실패의 까닭은 `ErrorText` 를 거쳐 보인다(예외는 `Describe`, 작업의 상태 글은 `Explain`) — 흔한 것은 앞줄에 쉬운 말로 적고 서버의 글은
+  그 아래에 남긴다. 한 줄 자리(작업 표, PC 의 아래 상태 줄)는 앞줄만 보이고 나머지는 툴팁에 있다.
 - 같은 것은 어느 화면에서나 같은 말과 같은 그림으로 — 쓰지 않는 말은 `WordingTests`, 없는 그림 이름은 `IconTests` 가 잡는다.
 - 권한이 모자란 작업: 볼 수 있는 화면은 보이고, 바꾸는 단추만 끈다. 표의 작업은 `TableAction.Lacks`(모자란 권한의 이름),
   그 밖의 단추·칸은 `DisableWithout` — 이름은 툴팁에, 손가락 화면에서는 글로 보인다. 게스트의 무엇에 어떤 권한이 드는지는
@@ -66,14 +95,20 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
   × 설정의 [글자 크기] × 기기의 글자 크기(Android·iOS), 1.8 까지. 키보드가 있으면 Ctrl+= · Ctrl+- · Ctrl+0(맥 ⌘)으로도
   바꾼다(`Views/AppShell.Size.cs`). 터미널의 글자 크기는 따로다. 쓰는 법은 [porting-guide](porting-guide.md)의 '글자 크기와 폭'.
 - 휴대폰 배치를 넓게 쓸 때(펼친 폴더블·가로): 본문은 가운데 720px, 하단 탭은 560px, 주 단추는 400px, 전원 타일은 140px 까지(`Themes/Phone.axaml`).
+  게스트 상세는 전원·콘솔 단추를 요약 카드 옆에 둔다 — 눕히면 낮아서 아래에 두면 밀어야 보인다.
 - 눕힌 휴대폰(높이 480 미만): 목록 위의 단추·안내를 목록 안으로 옮겨 함께 민다(`Views/Controls/LowScreen.cs`) — 그대로 두면
-  목록이 한 줄도 보이지 않는다. 키보드가 떠 남는 높이가 240 이 안 되면 적는 동안 제목 줄과 하단 탭도 감춘다(`AppShell.HideBars`).
+  목록이 한 줄도 보이지 않는다. 첫 화면은 폭이 되면 거르기 칩을 찾기 칸 옆에 두고, 알릴 문제가 있으면 사용자·버전 줄을 뺀다 —
+  게스트 한 대는 밀지 않고 다 보인다. 키보드가 떠 남는 높이가 240 이 안 되면 적는 동안 제목 줄과 하단 탭도 감춘다(`AppShell.HideBars`).
   로그는 조건과 찾기 칸을 한 줄에 놓는다(`Views/Shared/LogBar.cs`). 로그와 바깥을 함께 미는 두 겹은 쓰지 않는다 — 최신 줄이 화면 밖에
-  남고, 돌리면 읽던 자리를 잃는다.
+  남고, 돌리면 읽던 자리를 잃는다. 작업 로그는 상태 카드를 로그 옆에 두고 그 카드만 따로 민다(키보드가 뜬 작은 태블릿도 같다).
 - 기기마다 다른 안내: 키 뒤에 `_Mobile`(휴대폰)·`_Mac` 을 붙인 문구가 있으면 `L.T` 가 그것을 먼저 쓴다. 단축키 글은
   XAML 에서 `{l:Keys Ctrl+1}` 로 적는다(맥은 ⌘).
+- 키보드가 뜬 태블릿: 남는 높이가 380 이 안 되면 적는 동안 제목 줄과 도구 모음·상태 줄(`.chrome`)을 감춘다(`AppShell.HideBars`).
+  게스트를 찾는 동안에는 요약·상세도 접는다(`Views/Main/GuestPanel`) — 그대로 두면 찾기 칸이나 결과가 키보드에 가린다.
+- 메인 화면의 상세 높이(`Views/Main/GuestPanel`): 목록이 다 보이면 고르기 전에도 그 높이를 비워 두어, 게스트를 골라도 목록이 밀리지
+  않는다. 세로로 긴 화면에서는 목록 아래에 남는 자리만큼 그래프를 키운다. 사용자가 끌어서 정한 높이는 바꾸지 않는다.
 - 메모(게스트·노드·데이터센터): 보는 것은 `MarkdownView` 하나(`Presentation/Shared/Markdown.cs` 가 읽는다). 꾸미는 것은 제목·목록·
-  굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다.
+  굵게·기울임·코드·링크뿐이고 HTML 은 걷어 낸다. 링크는 http·https 만, 주소를 보이고 물은 뒤 브라우저로 연다(주소만 복사해도 된다).
 - 브라우저 로그인(OpenID): 앱이 `http://localhost:8766/` 에서 기다리고 브라우저가 그 주소로 돌아온다(`Presentation/OpenIdFlow.cs`).
   주소를 여는 방법만 기기마다 다르다(`Platform/BrowserSignIn.cs`). iPhone·iPad 는 브라우저로 넘어가면 앱이 멈춰 쓸 수 없다.
 - 새 OS 전용 기능은 `Platform/` 에 인터페이스 + OS 별 구현으로 넣고, 화면 코드에서 `OperatingSystem.IsXxx()` 를 직접 쓰지 않는다.
@@ -82,12 +117,14 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 
 | 항목 | Windows | macOS | Linux | Android |
 |---|---|---|---|---|
-| 화면 렌더링(우선순위) | Direct3D(ANGLE) + 저지연 DXGI 스왑 체인 → Vulkan → 소프트웨어 | Metal → OpenGL → 소프트웨어 | Vulkan → EGL → GLX → 소프트웨어 | **Vulkan** → OpenGL ES(EGL) → 소프트웨어 |
+| 화면 렌더링(우선순위) | Direct3D(ANGLE) + 저지연 DXGI 스왑 체인 → Vulkan → 소프트웨어 | Metal → OpenGL → 소프트웨어 | Vulkan → EGL → GLX → 소프트웨어 | OpenGL ES(EGL) → 소프트웨어 |
 | 코드 실행 | JIT(.NET) | 같음 | 같음 | 전체 AOT(실행 중 JIT 없음) |
 | HTTP | .NET SocketsHttpHandler | 같음 | 같음 | 같음(Android 기본 Java 처리기 대신 — 연결 재사용·인증서 고정·SOCKS5 가 데스크톱과 동일) |
 
 - 렌더링 설정: 데스크톱 `ProxmoxClient.Desktop/Program.cs`, Android `ProxmoxClient.Android/MainApplication.cs`
   (플랫폼 옵션 형식이 헤드 프로젝트에만 있어 각 헤드에 둔다). 앞의 방식을 못 쓰는 기기는 자동으로 다음 방식으로 넘어간다.
+- Android 에서 Vulkan 을 쓰지 않는 까닭: Avalonia 12.1.5 는 Vulkan 에 이름을 넘길 때 끝에 0 을 붙이지 않는다. Android(Mono)에서는 그 뒤에
+  다른 값이 이어져 장치 만들기가 됐다 안 됐다 하고, 켤 때는 되고 그릴 때 안 되면 화면이 까맣게 멈춘다. 12.1.6 에서 고쳐졌다.
 - 네트워크: 로그인 직후 첫 화면 데이터를 버전 확인과 동시에 미리 요청하고, 상세 화면의 사용량·실시간 상태도 동시에 요청한다.
   작업 완료 확인은 0.5초 간격.
 
@@ -112,7 +149,7 @@ WPF 앱은 기능이 모두 옮겨질 때까지 그대로 유지한다.
 | 터미널 손가락 선택 | 길게 눌러 단어 선택 → 양 끝 손잡이(맨 아랫줄이면 위로)를 끌어 넓히기·줄이기, 끄는 동안 손가락 위 확대경. 프로그램이 마우스를 받으면(Claude Code 전체 화면·htop) 손가락 끌기는 휠로 보낸다 | `Views/Terminal/TerminalView.cs` |
 | 목록 새로고침 | 로그인 직후 첫 화면 데이터 미리 요청, gzip 응답, 같은 요청은 동시에 | `ViewModels/ProfilesViewModel.cs`, `Core/Api` |
 
-렌더링 방식은 첫 화면(로그인·서버 목록) 아래에 작게 보인다(예: `Vulkan · Android · Mobile · 1.0.3`). 데스크톱은
+렌더링 방식은 PC·태블릿의 로그인 화면 아래에 작게 보인다(예: `OpenGL ES (EGL) · Android · Tablet · 1.0.7`, 휴대폰은 디버그 빌드에서만). 데스크톱은
 `PROXMOXCLIENT_LOG=1` 로 실행하면 각 GPU 경로를 시도한 결과가 표준 오류에 남는다.
 GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_RENDER=software` 로 CPU 렌더링을 강제한다(모든 데스크톱 OS).
 
@@ -159,6 +196,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
 | 셸·원격 화면 조작(고르기·복사·붙여넣기·끌기·그림 올리기·화면 키보드의 한글) | `--target check:terminal`·`check:remote`·`check:uploads` | 데스크톱·태블릿·모바일 통과 |
 | 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look`·`check:room` | 데스크톱·태블릿·모바일 통과 |
+| 창 자리와 초점(닫은 크기로 다시 열기, Tab 차례, 고르기 칸 위의 휠) | `--target check:windowplace`·`check:focus` | 데스크톱·태블릿·모바일 통과. 창 자리는 Linux(X11) 실제 앱에서도 확인, Windows·macOS 는 실물 확인 필요 |
 | 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 모두 통과 |
 | Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 모두 통과 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |

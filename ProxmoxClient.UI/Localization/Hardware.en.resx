@@ -94,11 +94,14 @@
   <data name="Gs_NetworkRefused" xml:space="preserve">
     <value>Couldn't read</value>
   </data>
-  <data name="Gs_VmNetworkTitle" xml:space="preserve">
-    <value>VM {0} network</value>
+  <data name="Gs_NetworkTitle" xml:space="preserve">
+    <value>Network info · {0}</value>
   </data>
   <data name="Gs_NetworkDetails" xml:space="preserve">
     <value>Details</value>
+  </data>
+  <data name="Hw_CopyMac" xml:space="preserve">
+    <value>Copy MAC address</value>
   </data>
   <data name="Gs_TurnAgentOn" xml:space="preserve">
     <value>Turn on agent</value>
@@ -119,7 +122,7 @@
     <value>Settings then</value>
   </data>
   <data name="Gs_SnapshotConfigTitle" xml:space="preserve">
-    <value>Settings in snapshot {0}</value>
+    <value>Snapshot settings · {0}</value>
   </data>
   <data name="Gs_SnapshotThen" xml:space="preserve">
     <value>Value then</value>

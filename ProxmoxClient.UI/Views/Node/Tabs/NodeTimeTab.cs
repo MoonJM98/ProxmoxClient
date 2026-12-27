@@ -23,15 +23,15 @@ public sealed class NodeTimeTab : UserControl
     private readonly PeriodicRefresher _refresher;
     private readonly DispatcherTimer _clock;
     private readonly NoticeBar _notice = new();
-    private readonly ProgressBar _loading = new() { IsIndeterminate = true };
-    private readonly TextBlock _error = new()
-        { TextWrapping = TextWrapping.Wrap, Foreground = StatusChip.BrushOf(StatusLevel.Error), IsVisible = false };
     private readonly TextBlock _server = new() { FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _device = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _difference = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _zone = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly Border _card = new()
-        { Classes = { "card" }, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
+    {
+        Classes = { "card" }, IsVisible = false, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap,
+        HorizontalAlignment = PlatformInfo.IsDesktop ? HorizontalAlignment.Left : HorizontalAlignment.Stretch
+    };
     private TimeSpan _skew; // 서버 시계 - 이 기기 시계
     private TimeSpan _offset; // 서버 시간대의 UTC 와의 차
 
@@ -40,7 +40,8 @@ public sealed class NodeTimeTab : UserControl
     {
         _api = api;
         _node = node;
-        _refresher = new PeriodicRefresher(TimeSpan.FromMinutes(1), LoadAsync);
+        var state = new LoadState(LoadAsync);
+        _refresher = new PeriodicRefresher(TimeSpan.FromMinutes(1), state.RefreshAsync);
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(0.5), DispatcherPriority.Background, (_, _) => ShowClocks());
         _clock.Stop();
 
@@ -54,14 +55,8 @@ public sealed class NodeTimeTab : UserControl
         if (lacking is not null && PlatformInfo.IsTouch) zone.Children.Add(PrivilegeTip.Line(lacking));
 
         _card.Child = NodeUi.Facts([("Nd_ServerTime", _server), ("Nd_DeviceTime", _device), ("Nd_TimeDifference", _difference), ("NodeTime_Timezone", zone)]);
-        Content = new ScrollViewer
-        {
-            Content = new StackPanel
-            {
-                Margin = PageMargin.All, Spacing = 12,
-                Children = { _loading, _notice, _error, _card }
-            }
-        };
+        var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = 12, Children = { state.Failure, _notice, _card } };
+        Content = new Panel { Children = { new ScrollViewer { Content = body }, state.Bar } };
         AttachedToVisualTree += (_, _) =>
         {
             _refresher.Start();
@@ -77,28 +72,17 @@ public sealed class NodeTimeTab : UserControl
 
     private async Task LoadAsync()
     {
-        try
-        {
-            var asked = DateTimeOffset.UtcNow;
-            var time = await _api.GetNodeSectionAsync(_node, "time");
-            var answered = DateTimeOffset.UtcNow;
-            var seconds = long.Parse(time["time"], CultureInfo.InvariantCulture);
-            // 서버는 초까지만 알리고, 그 시각은 묻고 답하는 사이의 어디쯤이다 — 둘 다 가운데로 본다
-            _skew = DateTimeOffset.FromUnixTimeSeconds(seconds).AddSeconds(0.5) - (asked + (answered - asked) / 2);
-            _offset = TimeSpan.FromSeconds(long.Parse(time["localtime"], CultureInfo.InvariantCulture) - seconds); // 시간대가 이미 더해져 온다
-            _zone.Text = time["timezone"];
-            ShowDifference((int)Math.Round(_skew.TotalSeconds));
-            ShowClocks();
-            _card.IsVisible = true;
-            _error.IsVisible = false;
-        }
-        catch (Exception ex)
-        {
-            _error.Text = ErrorText.Describe(ex);
-            _error.IsVisible = true;
-        }
-
-        _loading.IsVisible = false;
+        var asked = DateTimeOffset.UtcNow;
+        var time = await _api.GetNodeSectionAsync(_node, "time");
+        var answered = DateTimeOffset.UtcNow;
+        var seconds = long.Parse(time["time"], CultureInfo.InvariantCulture);
+        // 서버는 초까지만 알리고, 그 시각은 묻고 답하는 사이의 어디쯤이다 — 둘 다 가운데로 본다
+        _skew = DateTimeOffset.FromUnixTimeSeconds(seconds).AddSeconds(0.5) - (asked + (answered - asked) / 2);
+        _offset = TimeSpan.FromSeconds(long.Parse(time["localtime"], CultureInfo.InvariantCulture) - seconds); // 시간대가 이미 더해져 온다
+        _zone.Text = time["timezone"];
+        ShowDifference((int)Math.Round(_skew.TotalSeconds));
+        ShowClocks();
+        _card.IsVisible = true;
     }
 
     private void ShowDifference(int seconds)

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -51,6 +52,12 @@ public static partial class RemoteChecks
         var smallest = buttons.Min(b => b.Bounds.Height);
         _c.Check("아래 막대", "명령 단추가 모두 화면 안에, 폭 600 이상이면 한 줄(좁으면 두 줄), 손가락 크기", $"{lines}줄 · 오른쪽 끝 {right:F0}/{_window.Width:F0} · 높이 {smallest:F0}",
             lines == (_window.Width >= 600 ? 1 : 2) && right <= _window.Width && smallest >= 40);
+        // 설명이 이름을 대신하면 Ctrl·Alt·Shift 가 모두 '한 번 누르면 …'으로 읽힌다
+        var spoken = _page.GetVisualDescendants().OfType<ToggleButton>().Where(b => b.IsEffectivelyVisible)
+            .Select(b => ControlAutomationPeer.CreatePeerForElement(b).GetName()).ToList();
+        _c.Check("아래 막대 낭독", "누르는 단추마다 보이는 글자를 읽는다", string.Join(" · ", spoken),
+            new[] { L.T("Rem_Hold"), L.T("Rem_MiddleClick"), L.T("Rem_RightClick"), "Ctrl", "Alt", "Shift" }.All(spoken.Contains) &&
+            !AccessChecks.Unnamed(_page).Any());
     }
 
     private static Point At(double dx, double dy)

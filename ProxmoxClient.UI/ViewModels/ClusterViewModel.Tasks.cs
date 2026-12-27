@@ -84,6 +84,15 @@ public sealed partial class ClusterViewModel
         ApplyTasks();
     }
 
+    /// <summary>작업 탭에 들어가고 나올 때 거기 보인 실패는 본 것이다.</summary>
+    partial void OnSectionIndexChanged(int oldValue, int newValue)
+    {
+        if (oldValue != TasksSection && newValue != TasksSection) return;
+
+        Session.RecentTasks.MarkSeen(Tasks);
+        FindProblems();
+    }
+
     private void ApplyTasks()
     {
         var all = Session.Tasks.Merge(_serverTasks);
@@ -113,13 +122,14 @@ public sealed partial class ClusterViewModel
         return AppServices.Navigator.PushAsync(new TaskLogViewModel(Session.Api, task));
     }
 
-    /// <summary>작업 줄의 ⋯·길게 누르기 — 로그, 그 작업의 게스트, 중지.</summary>
+    /// <summary>작업 줄의 ⋯·길게 누르기 — 로그, 그 작업의 게스트, 작업 번호, 중지.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task ShowTaskMenu(PveTask task)
     {
         var actions = new List<SheetAction> { PhoneSheet.Action(L.T("TaskNotice_OpenLog"), "IconList", () => OpenTask(task)) };
         if (_allGuests.FirstOrDefault(g => g.VmId.ToString() == task.Id) is { } guest)
             actions.Add(PhoneSheet.Action(L.T("Phone_OpenGuest"), "IconMonitor", () => OpenGuest(guest)));
+        actions.Add(PhoneSheet.Action(L.T("Mb_CopyTaskNumber"), "IconCopy", () => ClipboardHelper.SetTextAsync(task.Upid)));
         if (task.IsRunning)
             actions.Add(PhoneSheet.Action(L.T("Phone_StopTask"), "IconSquare", () => StopTaskAsync(task), danger: true));
         return PhoneSheet.ChooseAsync(TaskTypes.Describe(task), actions, StatusNames.Task(task.Status), StatusNames.TaskLevel(task.Status));

@@ -92,8 +92,8 @@ public static class StorageTabs
         }
     }
 
-    /// <summary>번호 → 게스트. 읽지 못해도 백업 목록은 보여야 하므로 null 로 둔다.</summary>
-    private static async Task<IReadOnlyDictionary<string, PveResource>?> GuestsAsync(ProxmoxApiClient api)
+    /// <summary>번호 → 게스트. 읽지 못해도 목록은 보여야 하므로 null 로 둔다.</summary>
+    internal static async Task<IReadOnlyDictionary<string, PveResource>?> GuestsAsync(ProxmoxApiClient api)
     {
         try
         {
@@ -101,7 +101,7 @@ public static class StorageTabs
         }
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
         {
-            PresentationLog.Warn($"[백업] 게스트 이름을 읽지 못함: {ex.Message}");
+            PresentationLog.Warn($"[목록] 게스트 이름을 읽지 못함: {ex.Message}");
             return null;
         }
     }
@@ -154,8 +154,8 @@ public static class StorageTabs
     };
 
     /// <summary>
-    ///     올리기, URL 에서 받기, (템플릿은) 공식 템플릿·OCI 이미지 받기 — 만들기 마법사도 쓴다. 서버가 주소에 접속하는 작업은
-    ///     내부망을 들여다볼 수 있어 네트워크 권한도 있어야 한다.
+    ///     올리기, URL 에서 받기, (템플릿은) 공식 템플릿·OCI 이미지 받기 — 만들기 마법사도 쓴다. 휴대폰은 첫 단추만 밖에 보이므로
+    ///     가장 자주 쓰는 것이 앞이다. 서버가 주소에 접속하는 작업은 내부망을 들여다볼 수 있어 네트워크 권한도 있어야 한다.
     /// </summary>
     internal static IReadOnlyList<TableAction> DownloadActions(ProxmoxApiClient api, string node, string storage, string content,
         PermissionsInfo permissions)
@@ -171,11 +171,12 @@ public static class StorageTabs
             },
             DownloadUrlAction.Create(api, node, storage, content) with { Lacks = _ => permissions is { CanSysAudit: true, CanSysModify: true } ? toStore : toConnect }
         };
-        if (content == "vztmpl")
-            actions.AddRange([
-                CtTemplates.Action(api, node, storage) with { Lacks = _ => toStore },
-                OciPullAction.Create(api, node, storage) with { Lacks = _ => toConnect }
-            ]);
-        return actions;
+        if (content != "vztmpl") return actions;
+
+        return
+        [
+            CtTemplates.Action(api, node, storage) with { Lacks = _ => toStore }, .. actions,
+            OciPullAction.Create(api, node, storage) with { Lacks = _ => toConnect }
+        ];
     }
 }

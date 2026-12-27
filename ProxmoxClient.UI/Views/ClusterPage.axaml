@@ -16,10 +16,21 @@
                 <Path Classes="icon" Data="{StaticResource IconSearch}" />
             </Button>
             <Button Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{l:Tr Common_Refresh}">
-                <Path Classes="icon" Data="{StaticResource IconRefresh}" />
+                <Path Classes="icon" Classes.spin="{Binding IsSlow}" Data="{StaticResource IconRefresh}" />
             </Button>
         </StackPanel>
     </NavigationPage.TopCommandBar>
+
+    <TabbedPage.Styles>
+        <!-- 눕히면 카메라 구멍을 피해 옆을 비운다 — 그 자리가 검은 띠로 남지 않게 -->
+        <Style Selector="TabbedPage.inset">
+            <Setter Property="Background" Value="{DynamicResource PageBackgroundBrush}" />
+        </Style>
+        <!-- 눕힌 화면에 알릴 문제가 있으면 이 줄을 빼서 게스트 한 대는 다 보이게 -->
+        <Style Selector="StackPanel.low Grid.problem">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </TabbedPage.Styles>
 
     <!-- 게스트 -->
     <ContentPage Header="{l:Tr Cluster_TabGuests}" Icon="IconMonitor" IconTemplate="{StaticResource TabIconTemplate}">
@@ -28,7 +39,7 @@
             <Decorator x:Name="GuestTopPlace" DockPanel.Dock="Top">
                 <StackPanel x:Name="GuestTop">
                     <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                        <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
                     </Border>
                     <!-- 지금 볼 문제 — 있을 때만. 하나면 바로 그 화면을, 여럿이면 목록을 연다 -->
                     <Button Classes="problem body" Margin="16,10,16,0" Command="{Binding ShowProblemsCommand}"
@@ -41,12 +52,12 @@
                         </Grid>
                     </Button>
                     <StackPanel Classes="body" Margin="16,12,16,0" Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto" Classes.problem="{Binding HasProblems}">
                             <TextBlock Classes="subtle" Text="{Binding Subtitle}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Classes="subtle" Text="{Binding GuestSummary}"
                                        VerticalAlignment="Center" />
                         </Grid>
-                        <Grid ColumnDefinitions="*,8,Auto">
+                        <Grid x:Name="SearchRow" ColumnDefinitions="*,8,Auto,Auto" RowDefinitions="Auto,Auto">
                             <TextBox Text="{Binding SearchText}" PlaceholderText="{l:Tr Cluster_SearchHint}"
                                      TextInputOptions.ContentType="Search">
                                 <TextBox.InnerLeftContent>
@@ -54,7 +65,9 @@
                                           Data="{StaticResource IconSearch}" />
                                 </TextBox.InnerLeftContent>
                                 <TextBox.InnerRightContent>
-                                    <Button Classes="icon" Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
+                                    <!-- 적던 중에 포커스를 가져가면 키보드가 내려가고, 적지 않을 때 칸이 받으면 키보드가 뜬다 -->
+                                    <Button Classes="icon" Focusable="{Binding !$parent[TextBox].IsKeyboardFocusWithin}" InputMethod.IsInputMethodEnabled="False"
+                                            Command="{Binding ClearSearchCommand}" ToolTip.Tip="{l:Tr Phone_ClearSearch}"
                                             IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                         <Path Classes="icon" Width="{DynamicResource Size14}" Height="{DynamicResource Size14}" Data="{StaticResource IconX}" />
                                     </Button>
@@ -64,36 +77,35 @@
                                     ToolTip.Tip="{l:Tr Phone_Filter}">
                                 <Path Classes="icon" Data="{StaticResource IconFilter}" />
                             </Button>
+                            <!-- 자리는 폭에 맞춰 PlaceStateChips 가 정한다 -->
+                            <StackPanel x:Name="StateChips" Orientation="Horizontal">
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
+                                             Content="{l:Tr Cluster_FilterAll}" />
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
+                                             Content="{l:Tr Cluster_FilterRunning}" />
+                                <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
+                                             Content="{l:Tr Cluster_FilterStopped}" />
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
-                    <StackPanel Classes="body" Margin="16,4,16,0">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterAll}"
-                                         Content="{l:Tr Cluster_FilterAll}" />
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterRunning}"
-                                         Content="{l:Tr Cluster_FilterRunning}" />
-                            <RadioButton Classes="chip" GroupName="filter" IsChecked="{Binding FilterStopped}"
-                                         Content="{l:Tr Cluster_FilterStopped}" />
-                        </StackPanel>
-                        <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
-                        <ItemsControl ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:FilterChip">
-                                    <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
-                                            Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                    <!-- 시트에서 고른 정렬·필터 — 누르면 지워진다 -->
+                    <ItemsControl Classes="body" Margin="16,0" ItemsSource="{Binding FilterChips}" IsVisible="{Binding HasFilterChips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilterChip">
+                                <Button Classes="chip" Content="{Binding Text}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[ItemsControl].((vm:ClusterViewModel)DataContext).RemoveFilterCommand}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Decorator>
             <RefreshContainer RefreshRequested="OnRefreshRequested">
-                <ScrollViewer>
+                <ScrollViewer x:Name="GuestScroll">
                     <StackPanel Classes="body" Margin="16,8,16,24">
                         <Decorator x:Name="GuestTopInList" Margin="-16,-8,-16,8" />
                         <ItemsControl ItemsSource="{Binding GuestRows}" Tag="{Binding OpenGuestCommand}" Classes.byNode="{Binding Options.SortsByNode}"
@@ -111,8 +123,21 @@
                                 </DataTemplate>
                             </ItemsControl.DataTemplates>
                         </ItemsControl>
-                        <TextBlock Classes="subtle" Margin="0,40,0,0" HorizontalAlignment="Center"
-                                   Text="{l:Tr Cluster_NoGuests}" IsVisible="{Binding IsGuestListEmpty}" />
+                        <StackPanel Margin="0,40,0,0" Spacing="12" IsVisible="{Binding IsGuestListEmpty}">
+                            <TextBlock Classes="subtle" HorizontalAlignment="Center" Text="{l:Tr Cluster_NoGuests}" />
+                            <ItemsControl HorizontalAlignment="Center" ItemsSource="{Binding CreateEntries}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MenuEntry">
+                                        <Button Content="{Binding Label}" Command="{Binding Command}" CommandParameter="{Binding Parameter}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <StackPanel Margin="0,40,0,0" Spacing="12" IsVisible="{Binding IsFilteredEmpty}">
                             <TextBlock Classes="subtle" HorizontalAlignment="Center" Text="{l:Tr Phone_NoMatch}" />
                             <Button HorizontalAlignment="Center" Content="{l:Tr Phone_ClearFilters}"
@@ -130,7 +155,7 @@
     <ContentPage Header="{l:Tr Cluster_TabNodes}" Icon="IconServer" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
@@ -151,7 +176,7 @@
     <ContentPage Header="{l:Tr Cluster_TabStorage}" Icon="IconDatabase" IconTemplate="{StaticResource TabIconTemplate}">
         <Grid RowDefinitions="Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <RefreshContainer Grid.Row="1" RefreshRequested="OnRefreshRequested">
                 <ScrollViewer>
@@ -181,11 +206,11 @@
         </ContentPage.IconTemplate>
         <Grid RowDefinitions="Auto,Auto,Auto,*">
             <Border Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasError}">
-                <TextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding ErrorBanner}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <!-- 작업 목록만 못 읽음(권한 없음 등) — 나머지 탭은 정상 -->
             <Border Grid.Row="1" Classes="banner body" Margin="16,10,16,0" IsVisible="{Binding HasTasksError}">
-                <TextBlock Text="{Binding TasksErrorMessage}" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding TasksErrorMessage}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
             </Border>
             <StackPanel Grid.Row="2" Classes="body" Orientation="Horizontal" Margin="16,8,16,0">
                 <RadioButton Classes="chip" GroupName="tasks" IsChecked="{Binding TaskFilterAll}"
@@ -196,7 +221,7 @@
                              Content="{l:Tr TaskStatus_Failed}" />
             </StackPanel>
             <RefreshContainer Grid.Row="3" RefreshRequested="OnRefreshRequested">
-                <ScrollViewer>
+                <ScrollViewer x:Name="TaskScroll">
                     <StackPanel Classes="body" Margin="16,8,16,24">
                         <ItemsControl ItemsSource="{Binding Tasks}" ItemTemplate="{StaticResource TaskRowTemplate}"
                                       Tag="{Binding OpenTaskCommand}" v:RowMenu.Command="{Binding ShowTaskMenuCommand}"
@@ -232,6 +257,25 @@
                 <Border Classes="card" Padding="0">
                     <ItemsControl ItemsSource="{Binding ManagementEntries}"
                                   ItemTemplate="{StaticResource MenuEntryTemplate}" />
+                </Border>
+                <Border Classes="card" Padding="0">
+                    <StackPanel>
+                        <Button Classes="row" Padding="14,12" Command="{Binding OpenWebCommand}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Path Classes="icon" Data="{StaticResource IconExternal}" />
+                                <StackPanel Grid.Column="1" Margin="12,0" Spacing="2">
+                                    <TextBlock Text="{l:Tr Cluster_OpenWeb}" />
+                                    <TextBlock Classes="subtle" Text="{Binding Session.Api.ServerOrigin.OriginalString}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Classes="row" Padding="14,12" Command="{Binding CopyAddressCommand}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Path Classes="icon" Data="{StaticResource IconCopy}" />
+                                <TextBlock Grid.Column="1" Margin="12,0" Text="{l:Tr Term_CopyLink}" VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
                 </Border>
                 <Border Classes="card" Padding="0">
                     <Button Classes="row" Command="{Binding LogoutCommand}">

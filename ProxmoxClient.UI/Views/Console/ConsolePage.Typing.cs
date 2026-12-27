@@ -67,8 +67,11 @@ public sealed partial class ConsolePage
         }
 
         var title = L.T(why is null ? "Console_TypeClipboard" : "Console_PasteToGuest");
-        if (notes.Count > 0 &&
-            !await AppServices.Dialogs.ConfirmAsync(title, message, L.T("Console_TypeClipboard"), details: enters > 0 ? text : null))
+        if (notes.Count > 0 && !await AppServices.Dialogs.ShowAsync(new DialogRequest(title, message)
+            {
+                ConfirmText = L.T("Console_TypeClipboard"), Details = enters > 0 ? text : null,
+                ActionText = L.T("Rem_ClipShare"), Action = why is not null && await CanShareClipboardAsync() ? ShareClipboardAsync : null
+            }))
             return false;
 
         _knowsHangul |= hangul;

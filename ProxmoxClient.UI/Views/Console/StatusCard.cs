@@ -22,9 +22,9 @@ public sealed class StatusCard : Border
         VerticalAlignment = VerticalAlignment.Center;
         Bind(IsVisibleProperty, new Binding(nameof(ConsoleViewModelBase.HasStatus)));
 
-        var text = new TextBlock
+        var text = new SelectableTextBlock
         {
-            Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center
+            Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Focusable = false
         };
         text.Scaled(t => t.MaxWidth = TextScale.Of(360));
         text.Bind(TextBlock.TextProperty, new Binding(nameof(ConsoleViewModelBase.Status)));

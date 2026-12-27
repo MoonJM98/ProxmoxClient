@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -24,8 +25,9 @@ public sealed class FirewallTab : UserControl
     private readonly NoticeBar _notice = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 12) };
     private readonly CheckBox _toggle = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _apply;
-    private readonly TextBlock _status = new() { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap };
-    private readonly DockPanel _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10) };
+    private readonly TextBlock _status = new SelectableTextBlock
+        { Classes = { "subtle", "body" }, TextWrapping = TextWrapping.Wrap, [KeyboardNavigation.IsTabStopProperty] = false };
+    private readonly Grid _optionsRow = new() { Classes = { "body" }, Margin = new Thickness(0, 0, 0, 10), ColumnDefinitions = new ColumnDefinitions("*,Auto") };
     private IReadOnlyDictionary<string, string>? _options; // 서버의 지금 값 — 읽지 못했으면 null
     private bool _busy;
 
@@ -43,9 +45,9 @@ public sealed class FirewallTab : UserControl
         _apply.Margin = new Thickness(8, 0, 0, 0);
         _apply.Click += async (_, _) => await ApplyAsync();
         _toggle.IsCheckedChanged += (_, _) => UpdateState();
-        DockPanel.SetDock(_apply, Dock.Right);
-        _optionsRow.Children.Add(_apply);
+        Grid.SetColumn(_apply, 1);
         _optionsRow.Children.Add(_toggle);
+        _optionsRow.Children.Add(_apply);
         _optionsRow.IsVisible = scope.HasOptions;
         _toggle.DisableWithout(lacking);
         _apply.DisableWithout(lacking);
@@ -84,7 +86,7 @@ public sealed class FirewallTab : UserControl
             retry.Click += async (_, _) => await LoadOptionsAsync();
             _notice.IsError = true;
             _notice.Buttons = [retry];
-            _notice.Text = L.T("FirewallWindow_M02", ex.Message);
+            _notice.Text = L.T("FirewallWindow_M02", ErrorText.Describe(ex));
         }
 
         UpdateState();
@@ -156,7 +158,7 @@ public sealed class FirewallTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(L.T("FirewallWindow_M04", ex.Message), StatusLevel.Error);
+            _status.Show(L.T("FirewallWindow_M04", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

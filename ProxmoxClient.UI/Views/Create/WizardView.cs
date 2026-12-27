@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -58,7 +59,7 @@ internal sealed class WizardView : UserControl
     private readonly StackPanel _page = new() { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 16) };
     private readonly ProgressBar _progress = new() { Classes = { "body" }, IsIndeterminate = true, Height = 3, MinWidth = 0, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 6) };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private readonly AdvancedToggle _advanced = new();
     private readonly Button _back = new() { Content = Loc.T("Wizard_Back") };
     private readonly Button _next = new() { Content = Loc.T("Wizard_Next") };
@@ -132,6 +133,9 @@ internal sealed class WizardView : UserControl
         _ = LoadAsync(load);
     }
 
+    /// <summary>고친 값이 있어 나갈 때 버릴지 묻는다.</summary>
+    public bool HasDraft => _changed;
+
     /// <summary>값을 고쳤다 — 이제부터 나갈 때 버릴지 묻는다. 상태 줄에 남은 문제는 지운다(칸 아래의 문제는 칸이 고친다).</summary>
     public void OnEdited()
     {
@@ -167,8 +171,16 @@ internal sealed class WizardView : UserControl
         }
 
         SetBusy(false);
-        if (_current < 0) ShowStep(0);
-        else Rebuild();
+        if (_current < 0)
+        {
+            ShowStep(0);
+            if (!PlatformInfo.IsTouch) Dispatcher.UIThread.Post(() => FocusManager.FindFirstFocusableElement(_page)?.Focus()); // 바로 칠 수 있게
+        }
+        else
+        {
+            Rebuild();
+        }
+
         SetStatus(problem ?? string.Empty, isProblem: problem is not null);
     }
 

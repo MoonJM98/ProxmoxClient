@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Models;
@@ -73,7 +74,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     /// <summary>보내는 중 — 닫히지 않는다.</summary>
     public bool IsBusy { get; private set; }
 
-    protected string Title { get; }
+    public string Title { get; }
 
     /// <summary>지금 보낼 수 있는가 — 아니면 [확인]을 끈다.</summary>
     protected bool CanSend
@@ -103,7 +104,10 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     protected Avalonia.Controls.Controls Options => _options.Children;
 
     /// <summary>창 아래의 붉은 글.</summary>
-    protected TextBlock Error { get; } = new() { Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap };
+    protected TextBlock Error { get; } = new SelectableTextBlock
+    {
+        Foreground = RowDetailSheet.Brush("BrushErr"), TextWrapping = TextWrapping.Wrap, [KeyboardNavigation.IsTabStopProperty] = false
+    };
 
     /// <summary>기본 단추(처음에는 [확인]).</summary>
     protected Button Submit => (Button)_submits.Children[^1];
@@ -126,8 +130,15 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
         Submit.Classes.Add("accent");
     }
 
-    /// <summary>닫기 전에 버릴지 물을 글이 있는가.</summary>
-    protected virtual bool HasDraft => false;
+    /// <summary>닫기 전에 버릴지 물을 만큼 적었는가 — 두 칸부터. 긴 글은 다시 적기 어려워 한 칸이어도 묻는다.</summary>
+    public virtual bool HasDraft
+    {
+        get
+        {
+            var edited = _body.GetLogicalDescendants().OfType<FormInput>().Where(input => input.IsEdited).ToList();
+            return edited.Count > 1 || edited.Exists(input => input.Field.Kind == FormFieldKind.Multiline);
+        }
+    }
 
     /// <summary>뒤로 가기·Esc — [취소]와 달리 실수로 누르기 쉽다.</summary>
     public async void Dismiss()
@@ -154,7 +165,7 @@ public abstract class FormSheet : UserControl, IDismissible, IBusySheet
     }
 
     /// <summary>보내는 동안 얼마나 보냈는지(0~1) 보인다 — 알리지 않거나 null 이면 끝을 모르는 막대다.</summary>
-    protected void ShowProgress(double? fraction, string text)
+    protected internal void ShowProgress(double? fraction, string text)
     {
         _bar.IsIndeterminate = fraction is null;
         _bar.Value = fraction ?? 0;

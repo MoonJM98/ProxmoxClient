@@ -301,4 +301,36 @@ public sealed class HardwareTests
         Assert.Equal(("eth0", "BC:24:11:00:00:01", onCard),
             (network.Interfaces[1].Name, network.Interfaces[1].Mac, string.Join(' ', network.Interfaces[1].Addresses)));
     }
+
+    [Theory]
+    [InlineData("scsi0", "local-lvm:vm-100-disk-0,discard=on,size=32G,ssd=1", "32 GiB · local-lvm")]
+    [InlineData("scsi0", "file=nas:100/vm-100-disk-0.qcow2,size=512M", "512 MiB · nas")]
+    [InlineData("scsi0", "/dev/disk/by-id/scsi-0QEMU:1,size=32G", null)] // 호스트의 디스크를 그대로 붙인 것
+    [InlineData("scsi0", "local-lvm:vm-100-disk-0", null)] // 크기를 모른다
+    [InlineData("efidisk0", "local-lvm:vm-100-disk-1,efitype=4m,size=528K", "528 KiB · local-lvm")]
+    [InlineData("ide2", "local-lvm:vm-100-cloudinit,media=cdrom,size=4M", "4 MiB · local-lvm")]
+    [InlineData("ide2", "local:iso/debian.iso,media=cdrom,size=659M", "debian.iso")]
+    [InlineData("ide2", "none,media=cdrom", "HwEd_CdNone")]
+    [InlineData("net0", "virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,firewall=1,tag=10", "vmbr0 · VLAN 10 · BC:24:11:AA:BB:CC")]
+    [InlineData("net0", "e1000=BC:24:11:AA:BB:CC,bridge=vmbr1,link_down=1", "vmbr1 · BC:24:11:AA:BB:CC · Main2_Lost")]
+    [InlineData("net0", "virtio=BC:24:11:AA:BB:CC", null)] // 브리지 없는 NAT
+    [InlineData("usb0", "host=1234:5678,usb3=1", null)]
+    [InlineData("memory", "2048", "2 GiB")]
+    public void PhoneListShowsWhatMatters(string key, string value, string? expected)
+    {
+        var config = GuestPendingConfig.FromRows([new Dictionary<string, string> { ["key"] = key, ["value"] = value }]);
+        Assert.Equal(expected, HardwareBrief.Of(HardwareRows.Build(config).Single(row => row.Key == key), config.Current));
+    }
+
+    [Theory]
+    [InlineData("rootfs", "local-lvm:vm-200-disk-0,size=8G", "8 GiB · local-lvm")]
+    [InlineData("mp0", "volume=nas:200/vm-200-disk-1.raw,mp=/mnt/data,backup=1,size=1T", "1 TiB · nas · /mnt/data")]
+    [InlineData("mp0", "/mnt/host,mp=/srv/logs", null)]
+    [InlineData("cores", "2", "2")]
+    [InlineData("cpulimit", "1.5", "Ct_Unlimited · HwEd_CpuLimit 1.5")]
+    public void PhoneListShowsWhatMattersOfContainers(string key, string value, string? expected)
+    {
+        var config = GuestPendingConfig.FromRows([new Dictionary<string, string> { ["key"] = key, ["value"] = value }]);
+        Assert.Equal(expected, HardwareBrief.Of(HardwareRows.BuildCt(config).Single(row => row.Keys.Contains(key)), config.Current));
+    }
 }

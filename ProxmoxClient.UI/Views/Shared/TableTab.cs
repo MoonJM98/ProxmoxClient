@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
@@ -32,6 +33,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>행이 이보다 많으면 필터 칸이 저절로 나온다.</summary>
     private const int FilterOverRows = 10;
 
+    private const double RowBarHeight = 4;
+
     /// <summary>다시 보일 때 이보다 오래된 목록은 새로 읽는다.</summary>
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(30);
 
@@ -47,16 +50,19 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly FitWrapPanel _actionPanel = new();
     private readonly ProgressBar _loading = new()
         { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
-    private readonly TextBlock _empty = new()
+    private readonly ProgressBar _rowBar = new() // 작업하는 줄의 아래 끝에 겹쳐 둔다
+        { IsIndeterminate = true, Height = RowBarHeight, VerticalAlignment = VerticalAlignment.Top, IsVisible = false, IsHitTestVisible = false };
+    private readonly SelectableTextBlock _empty = new()
     {
-        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
     };
     private readonly Button _retryEmpty = new()
         { Content = L.T("Tables_Retry"), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly StackPanel _notice;
     private readonly NoticeBar _banner = new() { Margin = new Thickness(0, 2, 0, 10) };
     private readonly WrapPanel _rowFilters = new() { IsVisible = false, Margin = new Thickness(0, 2, 0, 8) };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly SelectableTextBlock _status = new() { Classes = { "DialogStatus" } };
     private readonly Button _retry = Link("Tables_Retry");
     private readonly Button _log = Link("TaskNotice_OpenLog");
     private readonly ContentControl _footer = new() { Margin = new Thickness(12, 0, 0, 0) };
@@ -69,6 +75,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly TextBlock _lacking = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _blocked = new()
         { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _dropped = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
     private int _picks;
     private readonly StackPanel _top;
     private readonly Panel _body;
@@ -83,8 +90,10 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private readonly Dictionary<TableRow, TableRow> _owners = []; // 딸린 행 → 제 행
     private readonly DispatcherTimer _clock; // 도는 작업의 걸린 시간
     private bool _running; // 작업 실행 중
+    private TableRow? _worked; // 실행 중인 작업의 줄 — 고르지 않고 하는 작업이면 null
     private bool _reading;
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
+    private bool _isLow; // 눕힌 휴대폰
     private bool _arranging; // 다시 그리는 동안 고른 행이 잠깐 풀린다 — 그때 단추를 끄면 누르던 것이 끊긴다
     private long? _readAt; // 없으면 다시 보일 때 새로 읽는다
     private string? _error;
@@ -146,11 +155,17 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         _clock.Stop();
 
         _top = new StackPanel { Classes = { "body" }, Children = { TopBar(), _lacking, _rowFilters, _banner } };
-        _body = new Panel { Children = { list, _dropLine, _loading, _notice } };
-        var bottom = new WrapPanel
+        _body = new Panel { Children = { list, _dropLine, _loading, _rowBar } };
+        _body.LayoutUpdated += (_, _) =>
         {
-            Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0), Children = { _status, _retry, _log, _showHidden, _footer, _blocked }
+            if (_running) ShowProgress(); // 줄이 밀리거나 다시 그려져도 따라간다
         };
+        var bottom = new StackPanel
+        {
+            Classes = { "body" }, Margin = new Thickness(0, 10, 0, 0),
+            Children = { new WrapPanel { Children = { _status, _retry, _log, _showHidden, _footer, _blocked } }, _dropped }
+        };
+        if (PlatformInfo.IsDesktop) bottom.Classes.Add("chrome");
         Grid.SetRow(_body, 1);
         Grid.SetRow(bottom, 2);
         Content = _root = new Grid
@@ -159,7 +174,16 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             Margin = PageMargin.All,
             Children = { _top, _body, bottom }
         };
-        if (list is RefreshContainer { Content: ListBox cards }) LowScreen.Watch(this, low => Lay(cards, low));
+        if (list is RefreshContainer { Content: ListBox cards })
+        {
+            cards.Tag = _notice; // 목록 안에 있어야 그 위에서도 당겨진다
+            LowScreen.Watch(this, low => Lay(cards, low));
+        }
+        else
+        {
+            _body.Children.Add(_notice);
+        }
+
         UpdateActionState();
 
         AttachedToVisualTree += (_, _) =>
@@ -213,6 +237,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
 
     /// <summary>평소에는 감추는 행과, 그것도 보이는 확인란의 이름 — 감춘 행이 있을 때만 확인란이 나온다.</summary>
     public (string LabelKey, Func<IReadOnlyDictionary<string, string>, bool> Hides)? Hidden { get; init; }
+
+    /// <summary>줄에서 이것만 따로 복사할 값(MAC 주소·작업 번호) — 메뉴와 상세 시트에 나온다.</summary>
+    public (string LabelKey, Func<IReadOnlyDictionary<string, string>, string> Of)? CopyPart { get; init; }
 
     /// <summary>서버에 있는 전체 개수 — 일부만 읽은 목록이면 상태 줄에 함께 보인다.</summary>
     public int? Total { get; set; }
@@ -315,6 +342,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         if (!PlatformInfo.IsDesktop) // 새로고침은 목록을 당겨서
         {
             _actionPanel.IsVisible = _actionPanel.Children.Count > 0;
+            _actionPanel.Margin = new Thickness(0, 0, 0, 4); // 단추의 여백까지 8 — 설명이 단추에 붙어 보이지 않게
             return new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { _actionPanel, _filter, _hint } };
         }
 
@@ -329,13 +357,14 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>눕힌 휴대폰에서는 단추와 안내를 목록 안으로 옮겨 함께 민다.</summary>
     private void Lay(ListBox list, bool low)
     {
+        _isLow = low;
+        ShowStatus();
         // 목록은 Tab 이 한 번만 멈춘다 — 단추가 그 안에 있는 동안은 하나씩 지난다
         KeyboardNavigation.SetTabNavigation(list, low ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.Once);
         if (low)
         {
             _root.Children.Remove(_top);
-            _body.Children.Remove(_notice);
-            var header = new StackPanel { Children = { _top, _notice } };
+            var header = new StackPanel { Children = { _top } };
             // 목록이 화살표를 받으면 첫 줄이 골라져 열린다
             header.KeyDown += (_, e) => e.Handled |= e.Key.ToNavigationDirection()?.IsDirectional() == true;
             LowScreen.SetHeader(list, header);
@@ -345,7 +374,6 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             ((Panel)_top.Parent!).Children.Clear();
             LowScreen.SetHeader(list, null);
             _root.Children.Insert(0, _top);
-            _body.Children.Add(_notice);
         }
     }
 
@@ -354,7 +382,9 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var clear = new Button
         {
             Classes = { "icon" }, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 40 : 0, IsVisible = false
+            Padding = new Thickness(10, 4), MinHeight = PlatformInfo.IsTouch ? 44 : 0, IsVisible = false,
+            Margin = new Thickness(0, PlatformInfo.IsTouch ? -1 : 0), // 테두리까지 덮는다 — 나올 때 칸이 커지지 않게
+            Focusable = false, [InputMethod.IsInputMethodEnabledProperty] = false
         };
         IconAssist.SetIcon(clear, Icon("IconX"));
         ToolTip.SetTip(clear, L.T("Tables_ClearText"));
@@ -372,6 +402,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
                 Data = Icon("IconSearch")
             }
         }.WidthOnPc(220);
+        // 적던 중이면 이어서 적게, 적지 않을 때는 칸이 포커스를 받아 화면 키보드가 뜨지 않게
+        if (PlatformInfo.IsTouch) clear.Bind(FocusableProperty, box.GetObservable(IsKeyboardFocusWithinProperty, typing => !typing));
         clear.Click += (_, _) => box.Text = string.Empty;
         box.TextChanged += (_, _) =>
         {
@@ -448,7 +480,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             ToolTip.SetTip(button, label);
             ToolTip.SetShowOnDisabled(button, true); // 꺼진 까닭
             if (action.IconOnly) button.Padding = new Thickness(8, 6);
-            if (action.IsDanger) ActionBar.MarkDanger(button, apart: _actionPanel.Children.Count > 0);
+            if (action.IsDanger) ActionBar.MarkDanger(button, _actionPanel.Children.LastOrDefault());
             button.Click += async (_, _) => await RunActionAsync(action, Selected);
             _actionPanel.Children.Add(button);
             _actions.Add((button, [action], label));
@@ -769,7 +801,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         var doing = _running && _task is { IsRunning: true } task
             ? L.T("Tables_Doing", TaskTypes.Describe(task), Format.Duration(DateTime.UtcNow - task.StartTimeUtc))
             : null;
-        _loading.IsVisible = _reading || doing is not null;
+        ShowProgress();
 
         var shown = _view?.Count ?? _cards.Count;
         _notice.IsVisible = shown == 0 && !_reading;
@@ -785,8 +817,24 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             : problem is not null ? (_result is { } done ? $"{done.Text}\n{problem}" : problem, StatusLevel.Error)
             : _result ?? (shown == 0 ? string.Empty : count, StatusLevel.Neutral);
         _status.Show(text, level);
+        _status.IsVisible = !_isLow || text != count; // 눕힌 휴대폰은 낮다 — 개수는 감춰 목록과 찾기 칸에 자리를 준다
         _retry.IsVisible = problem is not null && doing is null;
         _log.IsVisible = _task is not null && (doing is not null || _result is not null);
+    }
+
+    /// <summary>작업이 도는 동안 그 줄에 진행 막대를 — 줄이 없거나 보이지 않으면 목록 위에.</summary>
+    private void ShowProgress()
+    {
+        // 묻는 창이나 입력 창이 떠 있는 동안은 아직 하지 않은 것이다
+        var working = _running && !AppServices.Dialogs.IsDialogOpen && !AppServices.Dialogs.IsSheetOpen;
+        var line = working && _worked is not null
+            ? _body.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(line => line is DataGridRow or ListBoxItem && line.DataContext == _worked && line.IsEffectivelyVisible)
+            : null;
+        var end = line?.TranslatePoint(new Point(0, line.Bounds.Height), _body) ?? default;
+        _rowBar.IsVisible = end.Y >= RowBarHeight && end.Y <= _body.Bounds.Height;
+        if (_rowBar.IsVisible) _rowBar.Margin = new Thickness(end.X, end.Y - RowBarHeight, end.X, 0);
+        _loading.IsVisible = _reading || working && !_rowBar.IsVisible;
     }
 
     // ------------------------------------------------------------ 열기 · 작업
@@ -826,6 +874,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
         (string Text, StatusLevel Level)? result = null;
         _readAt = null;
         _task = null;
+        _worked = action.NeedsSelection ? row : null;
         SetRunning(true);
         TaskTracker.Following = OnTaskStarted;
         try
@@ -877,8 +926,12 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private void SetRunning(bool running)
     {
         _running = running;
+        if (running) AppServices.Dialogs.PropertyChanged += OnDialogChanged;
+        else AppServices.Dialogs.PropertyChanged -= OnDialogChanged;
         if (!running) _clock.Stop();
         UpdateActionState();
         ShowStatus();
     }
+
+    private void OnDialogChanged(object? sender, PropertyChangedEventArgs e) => ShowProgress();
 }

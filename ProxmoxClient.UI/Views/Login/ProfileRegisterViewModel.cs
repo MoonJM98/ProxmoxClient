@@ -5,6 +5,7 @@ using ProxmoxClient.Core.Profiles;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Login;
 
@@ -12,8 +13,10 @@ namespace ProxmoxClient.UI.Views.Login;
 ///     "새 서버 등록"(WPF ProfileRegisterWindow) — 주소를 확인한 뒤에만 등록할 수 있다.
 ///     아이디·비밀번호는 받지 않는다(로그인 화면에서 입력).
 /// </summary>
-public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : StatusViewModelBase
+public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? registered) : StatusViewModelBase, IUnsavedChanges
 {
+    private const string DefaultPort = "8006";
+
     /// <summary>확인이 끝난 서버 — 주소를 고치면 지운다(확인하지 않은 주소나 고치기 전 주소가 등록되지 않게).</summary>
     private ConnectionProfile? _verified;
 
@@ -24,9 +27,17 @@ public sealed partial class ProfileRegisterViewModel(Action<ConnectionProfile>? 
 
     [ObservableProperty] public partial string Host { get; set; } = string.Empty;
 
-    [ObservableProperty] public partial string Port { get; set; } = "8006";
+    [ObservableProperty] public partial string Port { get; set; } = DefaultPort;
 
     [ObservableProperty] public partial bool SelfSigned { get; set; } = true;
+
+    /// <summary>두 칸부터 묻는다 — 입력 창(<see cref="FormSheet.HasDraft" />)과 같다.</summary>
+    public bool HasUnsavedChanges => new[] { Name.Length > 0, Host.Length > 0, Port != DefaultPort, !SelfSigned }.Count(edited => edited) > 1;
+
+    /// <summary>화면째 버린다.</summary>
+    public void DiscardChanges()
+    {
+    }
 
     [ObservableProperty] public partial bool IsVerifying { get; set; }
 

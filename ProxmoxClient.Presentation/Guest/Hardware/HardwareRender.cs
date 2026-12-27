@@ -36,7 +36,7 @@ internal static class HardwareRender
         return c.TryGetValue(key, out var v) ? v : string.Empty;
     }
 
-    private static long Long(IReadOnlyDictionary<string, string> c, string key, long fallback)
+    internal static long Long(IReadOnlyDictionary<string, string> c, string key, long fallback)
     {
         return long.TryParse(Get(c, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : fallback;
     }

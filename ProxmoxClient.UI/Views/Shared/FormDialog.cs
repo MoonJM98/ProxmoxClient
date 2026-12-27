@@ -101,8 +101,6 @@ public sealed class FormDialog : FormSheet
         return await dialog.RunAsync() ? dialog.Values() : null;
     }
 
-    protected override bool HasDraft => _inputs.Exists(input => input.HasDraft);
-
     protected override bool Check()
     {
         var wrong = _inputs.Where(input => !input.Check()).ToList();
@@ -178,7 +176,7 @@ public sealed class FormDialog : FormSheet
 
         var named = _inputs.Find(i => i.IsNeeded && i.Field.SubmitKey is not null)?.Field;
         Submit.Content = L.T(named?.SubmitKey ?? "Common_Ok");
-        Submit.Classes.Set("destructive", named is { IsConfirmation: true }); // 이름을 적어 확인하는 일은 되돌릴 수 없다
+        Submit.Classes.Set("destructive", named is { IsConfirmation: true }); // 확인 칸을 두는 일은 되돌릴 수 없다
     }
 
     private void Reveal(FormInput input)

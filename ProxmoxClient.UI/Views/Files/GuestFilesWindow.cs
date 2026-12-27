@@ -121,7 +121,7 @@ public sealed class GuestFilesWindow : UserControl
         }
         catch (Exception ex) when (GuestFilesPanel.IsExpected(ex))
         {
-            await Ask.ErrorAsync(ex.Message);
+            await Ask.ErrorAsync(ErrorText.Describe(ex));
         }
     }
 

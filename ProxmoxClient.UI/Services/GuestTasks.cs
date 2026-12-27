@@ -175,7 +175,7 @@ public static class GuestTasks
             actions.Add(PhoneSheet.Action(L.T("Shell_TakeSnapshot"), "IconCamera",
                 () => SnapshotForm.ShowAsync(session.Api, guest)) with { WhyNot = SnapshotForm.WhyNotAsync(session, guest) });
         if (task is null && session.Permissions.CanBackup)
-            actions.Add(PhoneSheet.Action(L.T("Shell_BackupNow"), "IconArchive", () => BackupNow.ShowAsync(session.Api, guest)));
+            actions.Add(PhoneSheet.Action(L.T("Shell_BackupNow"), "IconSave", () => BackupNow.ShowAsync(session.Api, guest)));
         if (task is { Upid.Length: > 0 })
             actions.Add(PhoneSheet.Action(L.T("TaskNotice_OpenLog"), "IconList",
                 () => AppServices.Navigator.PushAsync(new TaskLogViewModel(session.Api, task))));
@@ -186,6 +186,7 @@ public static class GuestTasks
             ToggleFavorite(session, guest);
             return Task.CompletedTask;
         }));
+        actions.Add(PhoneSheet.Action(L.T("Main2_CopyName"), "IconCopy", () => ClipboardHelper.SetTextAsync(guest.Name)));
 
         await PhoneSheet.ChooseAsync(Title(guest), actions, task is null ? StatusNames.Guest(guest.Status, guest.Lock) : Doing(task),
             task is null ? StatusNames.ResourceLevel(guest.Status) : StatusLevel.Busy);

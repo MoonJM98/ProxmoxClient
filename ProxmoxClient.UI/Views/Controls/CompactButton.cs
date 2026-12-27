@@ -187,11 +187,12 @@ public static class CompactButton
 
         button.SetValue(NarrowProperty, narrow);
         button.Content = narrow ? null : button.GetValue(LabelProperty);
+        AutomationLabel(button, narrow ? button.GetValue(LabelProperty) : null); // 글자가 보이면 그 글자를 읽는다
         button.MinWidth = narrow ? 44 : 0;
         button.Padding = narrow ? new Thickness(10, 6) : new Thickness(12, 6);
     }
 
-    private static void AutomationLabel(Control control, string label)
+    private static void AutomationLabel(Control control, string? label)
     {
         Avalonia.Automation.AutomationProperties.SetName(control, label);
     }

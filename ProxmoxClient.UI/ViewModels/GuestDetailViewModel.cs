@@ -26,8 +26,10 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly PeriodicRefresher _refresher;
+    private readonly HashSet<Func<Task>> _unread = []; // 읽지 못한 것 — 서버가 다시 답하면 다시 읽는다
     private Task? _addressLoad;
     private long _addressesAt;
+    private DateTime _loadedAt; // 보이는 값을 읽은 때 — 처음에는 목록에서 넘어온 값이다
     private PveTask? _lastTask;
     private string _note = string.Empty;
 
@@ -36,6 +38,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         Session = session;
         Guest = guest;
         _lastTask = guest.RunningTask;
+        _loadedAt = session.OverviewAtUtc;
         _refresher = new PeriodicRefresher(session.Settings.RefreshInterval, RefreshStatusAsync);
         guest.PropertyChanged += OnGuestChanged;
     }
@@ -67,7 +70,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         }
     }
 
-    public bool HasPowerEntries => !IsTaskRunning && PowerEntries.Count > 0;
+    public bool HasPowerEntries => CanChange && PowerEntries.Count > 0;
 
     /// <summary>이 게스트에 진행 중인 작업이 있다 — 전원 단추 자리에 진행 상황을 보인다.</summary>
     public bool IsTaskRunning => Guest.RunningTask is not null;
@@ -76,7 +79,16 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public bool CanOpenTaskLog => Guest.RunningTask is { Upid.Length: > 0 };
 
-    public bool CanOpenConsole => GuestTasks.CanOpenConsole(Session, Guest);
+    public bool CanOpenConsole => !IsGone && GuestTasks.CanOpenConsole(Session, Guest);
+
+    /// <summary>다른 곳에서 지웠다 — 마지막 값은 두고, 이 게스트에 하는 일은 감춘다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChange), nameof(HasPowerEntries), nameof(CanOpenConsole), nameof(CanCloneTemplate), nameof(CanTakeSnapshot),
+        nameof(ActionEntries))]
+    public partial bool IsGone { get; private set; }
+
+    /// <summary>지워지지 않았고 진행 중인 작업도 없다.</summary>
+    public bool CanChange => !IsGone && !IsTaskRunning;
 
     /// <summary>목록에서 시작했거나 이 화면을 나갔다 와도, 진행 중인 작업과 상태가 같은 객체에 붙어 있어 이어서 보인다.</summary>
     private void OnGuestChanged(object? sender, PropertyChangedEventArgs e)
@@ -90,9 +102,11 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 _managementEntries = null; // 템플릿에는 스냅숏·모니터·파일이 없다
                 OnPropertyChanged(nameof(ManagementEntries));
                 OnPropertyChanged(nameof(ActionEntries));
+                OnPropertyChanged(nameof(CanCloneTemplate));
                 break;
             case nameof(PveResource.RunningTask):
                 OnPropertyChanged(nameof(IsTaskRunning));
+                OnPropertyChanged(nameof(CanChange));
                 OnPropertyChanged(nameof(CanForceStop));
                 OnPropertyChanged(nameof(CanOpenTaskLog));
                 OnPropertyChanged(nameof(CanTakeSnapshot));
@@ -196,7 +210,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasNote))]
     public partial string Note { get; private set; } = string.Empty;
 
-    public bool HasNote => Note.Length > 0;
+    /// <summary>메모가 있거나, 있는지 읽지 못했다.</summary>
+    public bool HasNote => Note.Length > 0 || HasConfigError;
 
     [ObservableProperty] public partial bool HasMoreNote { get; private set; }
 
@@ -218,7 +233,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CanTakeSnapshot))]
     public partial string? NoSnapshotReason { get; private set; }
 
-    public bool CanTakeSnapshot => NoSnapshotReason is null && !IsTaskRunning;
+    public bool CanTakeSnapshot => NoSnapshotReason is null && CanChange;
 
     private bool CanRollbackSnapshot => Session.Permissions.HasAny("VM.Snapshot", "VM.Snapshot.Rollback");
 
@@ -231,12 +246,21 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public bool HasSnapshotsError => SnapshotsError is not null;
 
-    /// <summary>설정을 못 읽음 — 빈 목록 대신 보인다.</summary>
+    /// <summary>설정(메모도 여기에 있다)을 못 읽음 — 빈 목록 대신 보인다.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasConfigError))]
+    [NotifyPropertyChangedFor(nameof(HasConfigError), nameof(HasNote))]
     public partial string? ConfigError { get; private set; }
 
     public bool HasConfigError => ConfigError is not null;
+
+    /// <summary>메모·스냅숏·설정을 처음 읽는 중.</summary>
+    [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
+
+    /// <summary>메모부터 아래를 보인다 — 읽기 전에 보이면 누르려는 사이 자리가 밀려 다른 줄이 눌린다.</summary>
+    [ObservableProperty] public partial bool ShowsRest { get; private set; }
+
+    private const int RestWaitMs = 2000;
+    private const int AddressWaitMs = 400; // 에이전트가 없는 게스트는 몇 초 뒤에야 답한다
 
     /// <summary>상태 새로 고침 오류(노드 상세와 같은 배너). 성공하면 비워진다.</summary>
     [ObservableProperty]
@@ -247,17 +271,21 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     public ObservableCollection<ConfigEntry> Config { get; } = [];
 
-    /// <summary>등록된 게스트 기능(하드웨어·옵션·백업·방화벽 등) — "관리" 목록.</summary>
+    /// <summary>등록된 게스트 기능 가운데 여는 화면(하드웨어·옵션·백업·방화벽 등) — "관리" 목록.</summary>
     public IReadOnlyList<MenuEntry> ManagementEntries => _managementEntries ??= FeatureRegistry.GuestFeatures
-        .Where(f => f.IsAvailable(Session, Guest))
+        .Where(f => f != CloneFeature && f.IsAvailable(Session, Guest))
         .OrderBy(f => f.Order)
         .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, OpenFeatureCommand, f))
         .ToList();
 
     private IReadOnlyList<MenuEntry>? _managementEntries;
 
-    /// <summary>"관리" 목록 끝에 이어지는 작업 — 이전·에이전트·디스크 정리·템플릿 변환·삭제(권한에 맞는 것만).</summary>
-    public IReadOnlyList<MenuEntry> ActionEntries => BuildActionEntries();
+    public GuestFeature CloneFeature { get; } = FeatureRegistry.GuestFeatures.First(f => f.Id == "clone");
+
+    public bool CanCloneTemplate => !IsGone && Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest);
+
+    /// <summary>게스트에 하는 일 — 지금 백업·복제·이전·에이전트·디스크 정리·템플릿 변환·삭제(권한에 맞는 것만).</summary>
+    public IReadOnlyList<MenuEntry> ActionEntries => IsGone ? [] : BuildActionEntries();
 
     private List<MenuEntry> BuildActionEntries()
     {
@@ -265,11 +293,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
             .Where(action => action.Requires is not { IsAvailable: false }).ToList();
         var agent = actions.Where(action => action.MenuKey == AgentMenu).ToList();
         var entries = new List<MenuEntry>();
-        if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconArchive", BackUpNowCommand));
+        if (Session.Permissions.CanBackup) entries.Add(new MenuEntry(L.T("Shell_BackupNow"), "IconSave", BackUpNowCommand));
+        if (!Guest.IsTemplate && CloneFeature.IsAvailable(Session, Guest)) // 템플릿은 위에 단추가 있다
+            entries.Add(new MenuEntry(L.T(CloneFeature.LabelKey), CloneFeature.IconKey, OpenFeatureCommand, CloneFeature));
         foreach (var action in actions)
             if (agent.Count < 2 || !agent.Contains(action))
-                entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action,
-                    action.IconKey == "IconTrash"));
+                entries.Add(new MenuEntry(L.T(action.LabelKey), action.IconKey, RunActionCommand, action, action.IsDanger));
             else if (action == agent[0]) // 에이전트 작업은 여럿이라 한 줄로 두고 시트에서 고른다
                 entries.Add(new MenuEntry(L.T(AgentMenu), action.MenuIconKey!, ShowAgentMenuCommand, agent));
         return entries;
@@ -323,7 +352,22 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         Session.LastViewed = Guest.Id;
         if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
-        _ = Task.WhenAll(_refresher.RefreshNowAsync(), LoadDetailsAsync());
+        // 돌아왔을 때는 상태를 먼저 읽는다 — 그사이 지워진 게스트면 마지막으로 읽은 것을 남긴다
+        if (!IsLoading)
+        {
+            _ = Reload();
+            return;
+        }
+
+        _ = _refresher.RefreshNowAsync();
+        _ = ShowRestAsync(LoadDetailsAsync());
+    }
+
+    private async Task ShowRestAsync(Task details)
+    {
+        await Task.WhenAny(details, Task.Delay(RestWaitMs)); // 답이 늦으면 더 기다리지 않는다
+        if (_addressLoad is { } addresses) await Task.WhenAny(addresses, Task.Delay(AddressWaitMs)); // 주소가 많으면 한 줄이 는다
+        ShowsRest = true;
     }
 
     public override void OnDisappearing(bool removed)
@@ -342,16 +386,21 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         try
         {
-            var latest = (await Session.Api.GetClusterResourcesAsync(Lifetime)).FirstOrDefault(r => r.VmId == Guest.VmId);
+            var latest = (await Session.Api.GetClusterResourcesAsync(Lifetime)).FirstOrDefault(r => r.Id == Guest.Id);
+            IsGone = latest is null;
             try
             {
                 // 실시간 상태는 지금 있는 노드에 묻는다 — 다른 노드로 옮겨졌으면 옛 노드는 오류로 답한다
-                if (await Session.Api.GetGuestCurrentStatusAsync(latest?.Node ?? Guest.Node, Guest.Kind, Guest.VmId, Lifetime)
+                if (latest is not null && await Session.Api.GetGuestCurrentStatusAsync(latest.Node, Guest.Kind, Guest.VmId, Lifetime)
                     is { Length: > 0 } current) Guest.HoldStatus(current);
             }
             finally
             {
-                if (latest is not null) Guest.CopyFrom(latest); // 노드가 꺼져 상태를 못 읽어도 목록의 값은 보인다
+                if (latest is not null) // 노드가 꺼져 상태를 못 읽어도 목록의 값은 보인다
+                {
+                    Guest.CopyFrom(latest);
+                    _loadedAt = DateTime.UtcNow;
+                }
             }
 
             // 이 앱이 시작하지 않은 작업(예약 백업 등)은 끝나도 알려 주는 곳이 없다
@@ -360,6 +409,14 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 Guest.RunningTask = null;
 
             ErrorMessage = null;
+            if (IsGone) return; // 없는 게스트에는 더 묻지 않는다
+
+            foreach (var load in _unread.ToList())
+            {
+                _unread.Remove(load);
+                _ = load();
+            }
+
             // 켜진 뒤에도 게스트 에이전트가 뜨기까지 시간이 걸린다 — 부팅 중에는 주소를 계속 다시 묻는다
             if (!Guest.IsRunning || (_allAddresses.Count == 0 && Guest.UptimeDisplaySeconds < BootSeconds)
                 || Environment.TickCount64 - _addressesAt >= AddressRefreshMs) LoadAddresses();
@@ -370,7 +427,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         catch (Exception ex)
         {
             // 상세 화면은 마지막 값을 유지하고 배너로 알린다 — 다음 주기에 다시 시도
-            ErrorMessage = ErrorText.Describe(ex);
+            ErrorMessage = $"{ErrorText.Describe(ex)}\n{L.T("Phone_LoadedAt", Format.LocalTime(_loadedAt))}";
         }
     }
 
@@ -384,9 +441,12 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
 
     private async Task LoadDetailsAsync()
     {
+        if (IsGone) return;
+
         LoadAddresses();
         _ = LoadBackupAsync(); // 저장소를 모두 훑는다 — 나머지를 기다리게 하지 않는다
         await Task.WhenAll(LoadSnapshotsAsync(), LoadConfigAsync());
+        IsLoading = false;
     }
 
     private async Task LoadBackupAsync()
@@ -400,6 +460,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         {
             PresentationLog.Warn($"[상세] {Guest.VmId} 백업 조회 실패: {ex.Message}");
             LastBackup = L.T("Common_Unknown");
+            _unread.Add(LoadBackupAsync);
         }
     }
 
@@ -545,6 +606,7 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         {
             // 권한이 없어 못 읽은 것을 "스냅숏 없음" 으로 보이면 안 된다
             SnapshotsError = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
+            _unread.Add(LoadSnapshotsAsync);
             HasNoSnapshots = false;
         }
     }
@@ -571,7 +633,9 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            ShowNote(string.Empty); // 옛 글을 지금 것처럼 두지 않는다
             ConfigError = L.T("Guest_LoadFailed", ErrorText.Describe(ex));
+            _unread.Add(LoadConfigAsync);
         }
     }
 

@@ -68,16 +68,18 @@ public sealed partial class TerminalView
         button.Click += (_, _) =>
         {
             _fling = null;
+            if (_held is not null) ClearSelection();
             ScrollTo(0);
         };
         return button;
     }
 
-    /// <summary>위로 올려 보는 동안 [맨 아래로] — 그사이 새 출력이 왔으면 눈에 띄게.</summary>
+    /// <summary>위로 올려 보거나 고르느라 멈춘 동안 [맨 아래로] — 그사이 새 출력이 왔으면 눈에 띄게.</summary>
     private void UpdateToBottom()
     {
-        _toBottom.IsVisible = ScrollOffset > 0;
-        _newOutput &= ScrollOffset > 0;
+        var held = HasSelection && _held is { Length: > 0 }; // 손가락을 대고 있을 뿐이면 떼는 대로 그린다
+        _toBottom.IsVisible = ScrollOffset > 0 || held;
+        _newOutput = held || _newOutput && ScrollOffset > 0;
         _toBottom.Content = L.T(_newOutput ? "Term_NewOutput" : "Tables_LogToEnd");
         _toBottom.Classes.Set("accent", _newOutput);
     }
@@ -132,6 +134,7 @@ public sealed partial class TerminalView
             return;
         }
 
+        if (ProgramScrolls) ClearSelection(); // 고른 글은 프로그램이 굴리면 달아난다
         if (ProgramHasMouse(e.KeyModifiers))
         {
             // 한 칸(노치)에 보고 하나. 터치패드의 잘게 나뉜 값은 모아서 한 칸이 되면 보낸다
@@ -183,6 +186,7 @@ public sealed partial class TerminalView
         var lines = LinesIn(dy);
         if (lines == 0) return;
 
+        if (ProgramScrolls) ClearSelection(); // 고른 글은 프로그램이 굴리면 달아난다
         // 프로그램이 마우스를 받는다(Claude Code 전체 화면·htop·mc) — 휠로 보내 그 프로그램이 스크롤하게
         if (ProgramHasMouse(KeyModifiers.None))
             for (var i = 0; i < Math.Abs(lines); i++) ReportMouse(lines > 0 ? 64 : 65, ScreenCellAt(pos), false, KeyModifiers.None);

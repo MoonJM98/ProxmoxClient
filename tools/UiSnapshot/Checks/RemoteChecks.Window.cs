@@ -105,8 +105,8 @@ public static partial class RemoteChecks
         Until(() => DialogLayer.IsOpenIn(_window));
         Shot("remote-off");
         var dialog = DialogText();
-        _c.Check("이어지지 않은 게스트에 붙여넣기", "까닭과 켜는 법, [키 입력으로 넣기]", dialog,
-            dialog.Contains(L.T("Console_ClipNeedsVnc")) && dialog.Contains(L.T("Console_TypeClipboard")));
+        _c.Check("이어지지 않은 게스트에 붙여넣기", "까닭과 [클립보드 켜기] · [키 입력으로 넣기]", dialog,
+            dialog.Contains(L.T("Console_ClipNeedsVnc")) && dialog.Contains(L.T("Rem_ClipShare")) && dialog.Contains(L.T("Console_TypeClipboard")));
         Answer("Console_TypeClipboard");
         var guest = Typed();
         _c.Check("키 입력으로 넣기", "echo Hi!", guest.Typed, guest is { Typed: "echo Hi!", Got: "", Dropped: 0, Held: "" });
@@ -116,15 +116,23 @@ public static partial class RemoteChecks
 
         Pick("Console_CopyFromGuest");
         dialog = DialogText();
-        _c.Check("이어지지 않은 게스트에서 복사", "까닭과 켜는 법", dialog, dialog.Contains(L.T("Console_ClipNeedsVnc")));
-        Answer("Common_Ok");
+        _c.Check("이어지지 않은 게스트에서 복사", "켤지 묻는다", dialog, dialog.Contains(L.T("Rem_ClipShareText")));
+        Answer("Common_Cancel");
+        ClearRequests(_c);
         Pick("Rem_ClipNotLinked");
+        Shot("remote-share");
+        Answer("Rem_ClipShare");
+        Until(() => Note is not null);
+        Shot("remote-share-set");
+        var sent = string.Join(" / ", Requests(_c).Where(r => r["method"] == "PUT").Select(Text));
+        _c.Check("메뉴의 [이어져 있지 않음] → [클립보드 켜기]", "디스플레이의 나머지는 그대로 두고 클립보드만 바꾼 뒤, 재부팅을 권한다", $"{sent} · {NoteText}",
+            sent.Contains("/qemu/100/config") && sent.Contains("vga=qxl,clipboard=vnc") && sent.Contains("digest=") && !sent.Contains(" / ") &&
+            NoteText.Contains(L.T("Rem_ClipShareSet")) && NoteText.Contains(L.T("GuestPower_Reboot")));
+        ClickNote("GuestPower_Reboot");
         dialog = DialogText();
-        _c.Check("메뉴의 [이어져 있지 않음]", "까닭과 켜는 법", dialog, dialog.Contains(L.T("Console_ClipNeedsVnc")));
-        Answer("Common_Ok");
+        _c.Check("[재부팅]", "무엇이 적용되는지 보이고 묻는다", dialog, dialog.Contains(L.T("Hw_Display")));
+        Answer("Common_Cancel");
 
-        _c.Fake("vmid=100&vga=qxl%2Cclipboard%3Dvnc", "pending");
-        await ReconnectAsync();
         Pick("Rem_ClipNotLinked");
         dialog = DialogText();
         _c.Check("바꿨지만 아직 적용되지 않음", "껐다 켜야 한다고 알린다", dialog, dialog.Contains(L.T("Rem_ClipNeedsRestart")));
@@ -484,6 +492,17 @@ public static partial class RemoteChecks
         CopyInGuest("끌어온 글"); // 게스트의 클립보드 관리 프로그램이 되돌려 보낸다
         _c.Check("글을 끌어다 놓고 창을 누름", "PC 에 있던 글이 놓은 글을 덮지 않고, 되돌아온 글도 PC 를 바꾸지 않는다", $"게스트 {guest.Got} · PC {DeviceText()}",
             guest.Got == "끌어온 글" && DeviceText() == "방금 복사한 비밀번호");
+
+        // 비밀번호 관리 프로그램은 복사한 것에 표시를 붙인다 — 앱이 비밀 값을 복사할 때 붙이는 것과 같다
+        Switch(_window, _c.Window);
+        Clear();
+        await ClipboardHelper.SetSecretAsync("비밀번호");
+        Switch(_c.Window, _window);
+        var kept = Ask();
+        Pick("Console_PasteToGuest");
+        guest = Ask();
+        _c.Check("비밀번호 관리 프로그램에서 복사", "저절로는 보내지 않고, 직접 붙여넣으면 보낸다", $"저절로 '{kept.Got}' · 붙여넣기 '{guest.Got}'",
+            kept.Got == "" && guest.Got == "비밀번호");
 
         await GuestCopyAsync();
 

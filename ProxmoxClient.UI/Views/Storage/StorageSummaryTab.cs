@@ -2,9 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using ProxmoxClient.Core.Api;
-using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -21,7 +19,6 @@ public sealed class StorageSummaryTab : UserControl
     private readonly string _node;
     private readonly string _storage;
     private readonly PeriodicRefresher _status;
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Conv.ErrorBrush, IsVisible = false };
     private readonly Border _overview = new() { Classes = { "card" }, IsVisible = false };
     private readonly Border _graphCard = new() { Classes = { "card" }, IsVisible = false };
 
@@ -30,7 +27,8 @@ public sealed class StorageSummaryTab : UserControl
         _api = api;
         _node = node;
         _storage = storage;
-        _status = new PeriodicRefresher(TimeSpan.FromSeconds(10), LoadStatusAsync);
+        var state = new LoadState(LoadStatusAsync);
+        _status = new PeriodicRefresher(TimeSpan.FromSeconds(10), state.RefreshAsync);
         AttachedToVisualTree += (_, _) =>
         {
             _status.Start();
@@ -44,31 +42,17 @@ public sealed class StorageSummaryTab : UserControl
             GraphHeight = 260
         });
         _graphCard.Child = card;
-        Content = new ScrollViewer
+        var body = new StackPanel
         {
-            Content = new StackPanel
-            {
-                Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
-                Children = { _error, new TilePanel { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340, Children = { _overview, _graphCard } } }
-            }
+            Classes = { "body" }, Margin = PlatformInfo.IsDesktop ? new Thickness(20, 16) : new Thickness(12), Spacing = 12,
+            Children = { state.Failure, new TilePanel { MinTileWidth = PlatformInfo.IsDesktop ? 380 : 340, Children = { _overview, _graphCard } } }
         };
+        Content = new Panel { Children = { new ScrollViewer { Content = body }, state.Bar } };
     }
 
     public Task ReloadAsync() => _status.RefreshNowAsync();
 
-    private async Task LoadStatusAsync()
-    {
-        try
-        {
-            Show(await _api.Storage.StatusAsync(_node, _storage));
-            _error.IsVisible = false;
-        }
-        catch (Exception ex)
-        {
-            _error.Text = ErrorText.Describe(ex); // 앞에서 읽은 값은 남겨 둔다
-            _error.IsVisible = true;
-        }
-    }
+    private async Task LoadStatusAsync() => Show(await _api.Storage.StatusAsync(_node, _storage));
 
     private void Show(Row status)
     {

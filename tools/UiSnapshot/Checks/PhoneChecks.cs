@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
@@ -31,6 +32,8 @@ public static class PhoneChecks
             SortAndFilter(c);
             Tasks(c);
             LostResult(c);
+            SeenFailure(c);
+            await ManageCardsAsync(c);
             Facts(c);
             GuestDetail(c);
             ForceStop(c);
@@ -225,7 +228,41 @@ public static class PhoneChecks
         c.Cluster.TaskFilter = TaskFilter.All;
         c.Check("결과를 읽지 못한 작업", "도는 동안은 그 줄과 배지에, 실패로 끝나면 실패한 작업에", $"{running} → {failed} · {db.RunningTask?.Type} · {c.Cluster.ProblemText}",
             running == "qmreboot · 배지 1" && failed?.Contains("timeout") == true && db.RunningTask is null
-            && c.Cluster.Problems.Any(p => p.Text == L.T("Problem_TasksFailed", 2)));
+            && c.Cluster.Problems.Any(p => p.Text == L.T("Problem_TasksFailed", 1))); // 앞의 실패는 작업 탭에서 보았다
+    }
+
+    /// <summary>실패를 보고 돌아오면 배너가 사라지고 다시 켜도 그대로다 — 그 뒤에 새로 난 실패만 알린다.</summary>
+    private static void SeenFailure(CheckContext c)
+    {
+        string Refreshed(string shot)
+        {
+            Tap(c, Find(c, L.T("Common_Refresh"))!);
+            c.Pump(500);
+            c.Shot(shot);
+            return c.Cluster.ProblemText;
+        }
+
+        // 앱을 다시 켜면 이 기기에 적힌 것만 안다
+        int Reopened(Guid server) => new RecentTasks(c.Session.Api, c.Session.Tasks, server).NewFailures(c.Cluster.Tasks).Count();
+
+        var first = c.Cluster.ProblemText;
+        Tap(c, Find(c, first)!);
+        c.Shot("failure-list");
+        c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+        c.Pump(400);
+        var seen = c.Cluster.ProblemText + Refreshed("failure-seen");
+        var (here, elsewhere) = (Reopened(c.Session.Profile.Id), Reopened(Guid.NewGuid()));
+
+        c.Fake("running=200", "main2");
+        c.Fake("running=&result=job%20errors", "main2"); // 밤사이 예약 백업이 실패했다
+        var next = Refreshed("failure-new");
+        c.Cluster.TaskFilter = TaskFilter.Running; // 실패가 보이지 않는 목록
+        Tap(c, Tab(c, L.T("Cluster_TabTasks")));
+        Tap(c, Tab(c, L.T("Cluster_TabGuests")));
+        c.Check("본 실패", "배너를 눌러 보고 돌아오면 사라지고 다시 켜도 그대로(다른 서버는 따로), 새 실패만 다시, 진행 중만 보고 오면 그대로",
+            $"'{first}' → '{seen}' · 다시 켜면 {here}, 다른 서버 {elsewhere} → '{next}' → '{c.Cluster.ProblemText}'",
+            first == L.T("Problem_TasksFailed", 1) && seen.Length == 0 && here == 0 && elsewhere > 0 && next == first && c.Cluster.ProblemText.Length > 0);
+        c.Cluster.TaskFilter = TaskFilter.All;
     }
 
     /// <summary>보기 권한만 있는 사용자 — 만들 수 없는 VM·CT 는 관리 탭에도 바로 찾기에도 없다.</summary>
@@ -309,9 +346,24 @@ public static class PhoneChecks
         Tap(c, Tab(c, L.T("Cluster_TabGuests")));
     }
 
-    /// <summary>뒤로 가기는 로그아웃을 묻는다 — 취소하면 그대로, 확인하면 서버 목록.</summary>
+    /// <summary>기기의 뒤로 가기 — 다른 탭에서는 게스트 탭으로, 게스트 탭에서는 로그아웃을 묻는다(취소하면 그대로, 확인하면 서버 목록).</summary>
     private static async Task Logout(CheckContext c)
     {
+        var tabs = new List<string>();
+        foreach (var name in new[] { "Cluster_TabNodes", "Cluster_TabStorage", "Cluster_TabTasks", "Cluster_TabManage" }.Select(key => L.T(key)))
+        {
+            Tap(c, Tab(c, name));
+            c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            c.Pump(400);
+            tabs.Add($"{name} → {(AppServices.Dialogs.Current?.Title ?? c.Cluster.SectionIndex.ToString())}");
+            AppServices.Dialogs.HandleBack();
+            c.Pump(300);
+        }
+
+        c.Shot("back-to-guests");
+        c.Check("다른 탭에서 뒤로 가기", "로그아웃을 묻지 않고 게스트 탭(0)으로", string.Join(", ", tabs), tabs.All(tab => tab.EndsWith("→ 0")));
+        c.Cluster.SectionIndex = 0;
+
         c.Fake("power_ms=60000");
         Tap(c, Find(c, L.T("Phone_Menu"), Guest(c, 100))!);
         Tap(c, Find(c, L.T("GuestPower_Start"))!);
@@ -382,6 +434,37 @@ public static class PhoneChecks
         c.Shot("facts-agent-on");
         c.Check("에이전트 켜기", "그 자리에서 켜고 주소를 다시 물음", "", Find(c, "192.168.10.21") is not null && Find(c, L.T("Gs_TurnAgentOn")) is null);
         c.WaitFor(() => AppServices.Navigator.PopAsync().IsCompleted);
+        c.Pump(300);
+    }
+
+    /// <summary>상세의 목록 — 여는 화면과 게스트에 하는 일이 제목 달린 두 카드로 나뉜다. 템플릿은 [게스트 복제]가 맨 위에 있다.</summary>
+    private static async Task ManageCardsAsync(CheckContext c)
+    {
+        Tap(c, Row(c, Guest(c, 100))!);
+        c.Pump(300);
+        Center(c, Find(c, L.T("GuestLife_Delete"))!); // 거기까지 민다
+        c.Shot("manage-cards");
+        var texts = Text((Visual)c.Nav.CurrentPage!);
+        var places = new[] { "Guest_Manage", "GuestTab_Hardware", "GuestTab_Backup", "Guest_Actions", "Shell_BackupNow", "CloneWindow_01", "GuestLife_Delete" }
+            .Select(key => texts.IndexOf(L.T(key))).ToList();
+        var same = c.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("row")).Select(b => b.DataContext).OfType<MenuEntry>()
+            .GroupBy(entry => entry.IconKey).Where(icon => icon.Count() > 1).Select(icon => string.Join("=", icon.Select(entry => entry.Label))).ToList();
+        c.Check("상세의 두 카드", "관리(여는 화면) 아래에 작업(하는 일), 같은 그림 없음", $"차례 {string.Join("<", places)}, 같은 그림 [{string.Join(", ", same)}]",
+            places[0] >= 0 && places.SequenceEqual(places.Order()) && same.Count == 0);
+        await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(300);
+
+        Tap(c, Row(c, Guest(c, 9000))!);
+        c.Pump(300);
+        c.Shot("detail-template");
+        var clone = Find(c, L.T("CloneWindow_01"))!;
+        var top = clone.TranslatePoint(default, c.Window)!.Value.Y;
+        Tap(c, clone);
+        c.Check("템플릿의 첫 단추", "요약 바로 아래의 [게스트 복제]가 복제 화면을 엶", $"위 끝 {top:F0}, {c.Nav.CurrentPage?.Header}",
+            top < 260 && c.Nav.CurrentPage?.Header is string title && title.StartsWith(L.T("CloneWindow_01")));
+        c.Shot("detail-template-clone");
+        await c.Wait(AppServices.Navigator.PopAsync());
+        await c.Wait(AppServices.Navigator.PopAsync());
         c.Pump(300);
     }
 

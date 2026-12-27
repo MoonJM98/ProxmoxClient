@@ -1,10 +1,13 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
@@ -137,6 +140,22 @@ public sealed partial class TableTab
     private string CardTextOf(TableRow row, TableColumn column) =>
         column.MobileText is { } text ? text(row.Source) : CellText(row, column);
 
+    /// <summary>PC 표의 사용률 막대가 주황·빨강이 될 만큼 찼는지.</summary>
+    private static StatusLevel UsageOf(TableRow row, TableColumn column) =>
+        IsUsage(column) && double.TryParse(RawOf(row, column), NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio)
+            ? StatusNames.UsageLevel(ratio * 100)
+            : StatusLevel.Neutral;
+
+    private static Run UsageRun(string text, StatusLevel level)
+    {
+        var run = new Run(text);
+        if (level != StatusLevel.Neutral) run.Foreground = Conv.LevelBrush(level);
+        return run;
+    }
+
+    private static string CardNoteOf(TableRow row, TableColumn column) =>
+        column.MobileNoteKey is { } key && row.Source.TryGetValue(key, out var brief) ? brief : NoteOf(row, column);
+
     /// <summary>줄여 적은 값(볼륨 이름 등)은 전체로, 비었으면 그 뜻으로.</summary>
     private string FullText(TableRow row, TableColumn column) =>
         column.Full?.Invoke(row.Source) ?? (column.Format == TableFormats.VolumeName ? RawOf(row, column)
@@ -178,15 +197,17 @@ public sealed partial class TableTab
 
             // 정한 요약 열은 모두, 자동이면 비어 있지 않은 앞의 둘만
             var explicitSummary = _columns.Any(c => c.Mobile == MobileColumn.Summary);
-            var summary = string.Join(" · ", _summaryColumns.Select(i => CardTextOf(row, _columns[i]))
-                .Where(text => text.Length > 0).Take(explicitSummary ? int.MaxValue : 2));
-            if (summary.Length > 0)
+            var summary = _summaryColumns.Select(i => (Text: CardTextOf(row, _columns[i]), Level: UsageOf(row, _columns[i])))
+                .Where(part => part.Text.Length > 0).Take(explicitSummary ? int.MaxValue : 2).ToList();
+            if (summary.Count > 0)
             {
                 var line = new TextBlock
                 {
-                    Text = summary, Foreground = Brush("BrushDim"), [!TextBlock.FontSizeProperty] = TextScale.Font(13), TextWrapping = TextWrapping.Wrap,
-                    MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0)
+                    Text = string.Join(" · ", summary.Select(part => part.Text)), Foreground = Brush("BrushDim"), [!TextBlock.FontSizeProperty] = TextScale.Font(13),
+                    TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0)
                 };
+                if (summary.Exists(part => part.Level != StatusLevel.Neutral))
+                    line.Inlines!.AddRange(summary.SelectMany((part, i) => new[] { new Run(i > 0 ? " · " : ""), UsageRun(part.Text, part.Level) }));
                 if (_summaryColumns.Exists(i => _columns[i].IsStruck?.Invoke(row.Source) == true))
                     line.TextDecorations = TextDecorations.Strikethrough;
                 Grid.SetRow(line, 1);
@@ -199,7 +220,7 @@ public sealed partial class TableTab
                 grid.RowDefinitions = RowDefinitions.Parse("*"); // 제목뿐이면 가운데에
             }
 
-            if (_summaryColumns.Select(i => NoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
+            if (_summaryColumns.Select(i => CardNoteOf(row, _columns[i])).FirstOrDefault(note => note.Length > 0) is { } added)
             {
                 var note = NoteLine(added);
                 note.TextWrapping = TextWrapping.Wrap;
@@ -240,6 +261,8 @@ public sealed partial class TableTab
         if (CanOpen(row)) actions.Add(new SheetAction(L.T("TableTab_Open"), "IconChevronRight", true, false, null));
         foreach (var action in _rowActions.Where(a => Applies(a, row)))
             actions.Add(new SheetAction(LabelOf(action, row), action.IconKey, false, action.IsDanger, action, Task.FromResult(LackOf([action], row))));
+        if (CopyPart is { } part && part.Of(row.Source) is { Length: > 0 } text)
+            actions.Add(new SheetAction(L.T(part.LabelKey), "IconCopy", false, false, text));
 
         var title = _columns[_titleColumn].MobileText?.Invoke(row.Source) ?? FullText(row, _columns[_titleColumn]);
         var status = StatusOf(row);
@@ -251,6 +274,9 @@ public sealed partial class TableTab
         {
             case { Tag: TableAction action }:
                 await RunActionAsync(action, row);
+                break;
+            case { Tag: string copied }:
+                await ClipboardHelper.SetTextAsync(copied);
                 break;
             case { Tag: null }:
                 Open(row);

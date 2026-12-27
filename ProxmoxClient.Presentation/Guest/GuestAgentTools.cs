@@ -79,7 +79,7 @@ internal static class GuestAgentTools
         };
         var pid = 0;
         IReadOnlyList<string> command = [];
-        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ExecTitle", guest.VmId), fields, async values =>
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ExecTitle", $"{guest.VmId} {guest.Name}"), fields, async values =>
         {
             command = GuestAgentApi.SplitCommandLine(values["command"])!;
             var shown = string.Join(" ", command.Select(Quote));
@@ -146,7 +146,7 @@ internal static class GuestAgentTools
                 Hint = UiText.T("AgentTool_PathHint") }
         };
         IReadOnlyDictionary<string, string> result = new Dictionary<string, string>();
-        if (await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ReadTitle", guest.VmId), fields,
+        if (await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_ReadTitle", $"{guest.VmId} {guest.Name}"), fields,
                 async input => result = await api.Agent.FileReadAsync(guest.Node, guest.VmId, input["path"]))
             is not { } values)
             return null;
@@ -166,7 +166,7 @@ internal static class GuestAgentTools
             new() { Key = "content", LabelKey = "AgentTool_Content", Kind = FormFieldKind.Multiline,
                 Trim = false, Hint = UiText.T("AgentTool_WriteHint") }
         };
-        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_WriteTitle", guest.VmId), fields, async values =>
+        var sent = await AppUi.SubmitFormAsync(owner, UiText.T("AgentTool_WriteTitle", $"{guest.VmId} {guest.Name}"), fields, async values =>
         {
             if (!await AppUi.ConfirmAsync(owner, UiText.T("AgentTool_WriteConfirm", guest.VmId, values["path"]),
                     UiText.T("TableTab_ConfirmTitle")))

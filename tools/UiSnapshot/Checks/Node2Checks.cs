@@ -168,10 +168,10 @@ public static class Node2Checks
         ScrollTo(c, "/dev/sdc1");
         SelectRow(c, "└ sdc1");
         TableAction(c, "NodeDisks_Wipe");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("/dev/sdc1")) is not null);
         c.Shot("partition-wipe");
         c.Check("파티션 지우기 창", "종류와 용도", "", Shows(c, $"{L.T("Table_Type")}: {L.T("Nd_Partition")}") && Shows(c, $"ext4 · {L.T("Nh_DiskMounted")}"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "/dev/sdc1");
+        Type(c, Field(c, AskName("/dev/sdc1")), "/dev/sdc1");
         var sent = Text(Send(c, typed: true));
         c.Check("파티션 지우기", "그 파티션만", sent, sent == "PUT /nodes/pve1/disks/wipedisk disk=/dev/sdc1");
         c.WaitFor(() => HasText(c, "NodeDisks_WipeDone")); // 끝날 때까지 다른 작업은 받지 않는다
@@ -180,7 +180,7 @@ public static class Node2Checks
         ScrollTo(c, "/dev/sda");
         SelectRow(c, "/dev/sda");
         TableAction(c, "NodeDisks_Wipe");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("/dev/sda")) is not null);
         c.Shot("disk-wipe-partitions");
         c.Check("디스크 지우기 창", "함께 사라질 파티션의 용도", "", Shows(c, $"{L.T("Nh_DiskPartitions")} (BIOS boot, EFI · {L.T("Nh_DiskMounted")}, LVM)"));
         AppServices.Dialogs.HandleBack();
@@ -455,7 +455,7 @@ public static class Node2Checks
 
         Act("mds-b", "Action_Delete");
         c.WaitFor(() => AppServices.Dialogs.Sheet is not null);
-        Type(c, Visible<TextBox>(c).Last(), "mds-b");
+        Type(c, Field(c, AskName("mds-b")), "mds-b");
         sent = Text(Send(c, typed: true));
         c.WaitFor(() => MdsRows().All(row => !row.Contains("mds-b")));
         c.Check("MDS 삭제", "이름을 적어야 그 노드에 요청한다", $"{sent} · {string.Join(" / ", MdsRows())}", sent == "DELETE /nodes/pve2/ceph/mds/mds-b" && MdsRows().Count == 2);

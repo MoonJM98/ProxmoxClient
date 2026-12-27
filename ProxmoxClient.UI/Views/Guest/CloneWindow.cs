@@ -41,7 +41,7 @@ public sealed class CloneWindow : UserControl
     private readonly Button _clone = new() { Content = Loc.T("CloneWindow_11") };
     private readonly Button _cancel = new() { Content = Loc.T("AppSettingsWindow_13") };
     private readonly GuestTaskRow _task;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private bool _done;
     private IReadOnlyList<(string Value, string Label)> _online = [];
     private IReadOnlyList<StorageInfo> _storages = [];
@@ -97,9 +97,9 @@ public sealed class CloneWindow : UserControl
         };
 
         var footer = new DialogFooter { Primary = _clone, Cancel = _cancel, Status = _status };
-        DockPanel.SetDock(footer, Dock.Bottom);
+        Grid.SetRow(footer, 1);
         var body = new StackPanel { Classes = { "body" }, Margin = PageMargin.All, Spacing = 16, Children = { _form, _task } };
-        Content = new DockPanel { Children = { footer, new ScrollViewer { Content = new LeftColumn(body) } } };
+        Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = new LeftColumn(body) }, footer } }; // 놓은 순서 = Tab 순서
 
         _full.IsCheckedChanged += (_, _) =>
         {
@@ -132,7 +132,7 @@ public sealed class CloneWindow : UserControl
             }
             catch (Exception ex)
             {
-                _status.Show(ex.Message, StatusLevel.Error);
+                _status.Show(ErrorText.Describe(ex), StatusLevel.Error);
             }
         }));
     }
@@ -204,7 +204,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(ex.Message, StatusLevel.Error);
+            _status.Show(ErrorText.Describe(ex), StatusLevel.Error);
         }
 
         if (target != Value(_targetNode)) return;
@@ -273,7 +273,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("CloneWindow_M07", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("CloneWindow_M07", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

@@ -87,6 +87,10 @@ public sealed partial class TerminalBuffer
     public int CursorStyle { get; private set; }
 
     public bool IsAlternateScreen { get; private set; }
+
+    /// <summary>Claude Code 가 떠 있다 — 창 제목이 '✳ …' 이다.</summary>
+    public bool IsClaudeCode { get; private set; }
+
     public bool ApplicationCursorKeys { get; private set; }
     public bool ApplicationKeypad { get; private set; }
     public bool BracketedPaste { get; private set; }
@@ -379,6 +383,7 @@ public sealed partial class TerminalBuffer
             case 0x0A:
             case 0x0B:
             case 0x0C:
+                Screen[_y].Ended = true;
                 LineFeed();
                 if (_newLineMode) _x = 0;
                 break;
@@ -575,8 +580,10 @@ public sealed partial class TerminalBuffer
         if (ColorOsc(code, sep < 0 ? "" : text[(sep + 1)..], bel)) return;
         if (sep <= 0) return;
 
-        if (code == "52") ClipboardOsc(text[(sep + 1)..]);
-        if (code == "8") SetLink(text[(sep + 1)..]);
+        var value = text[(sep + 1)..];
+        if (code == "52") ClipboardOsc(value);
+        if (code == "8") SetLink(value);
+        if (code is "0" or "2") IsClaudeCode = value.StartsWith("✳ ") || IsClaudeCode && value is [> '\u2000', ' ', ..]; // 일하는 동안은 '◐ …'
     }
 
     /// <summary>
@@ -1516,6 +1523,7 @@ public sealed partial class TerminalBuffer
         if (alternate == IsAlternateScreen) return;
 
         IsAlternateScreen = alternate;
+        IsClaudeCode &= alternate;
         if (alternate && clear)
             foreach (var line in _alt)
                 line.Reset(TerminalColor.Default);
@@ -1790,14 +1798,24 @@ public sealed partial class TerminalBuffer
         lock (Gate)
         {
             _state = State.Ground; // 제어열이 중간에 끊겼을 수 있다
+            var shown = IsAlternateScreen ? _alt[..(LastUsed(_alt) + 1)] : []; // Claude Code 의 답처럼 보고 있던 화면 — 지난 출력으로 남긴다
             ResetModes();
-            var last = Array.FindLastIndex(_main, line => !line.IsBlank);
+            var last = LastUsed(_main);
             _x = 0;
             _y = Math.Max(0, last);
             if (last >= 0) LineFeed();
+            foreach (var line in shown)
+            {
+                _main[_y] = line;
+                LineFeed();
+            }
+
+            if (shown.Length > 0) _alt = NewScreen(Columns, Rows);
             Version++;
         }
     }
+
+    private static int LastUsed(Line[] screen) => Array.FindLastIndex(screen, line => !line.IsBlank);
 
     /// <summary>프로그램이 바꾼 것을 모두 처음으로(대체 화면·마우스·색 등) — 글은 지우지 않는다.</summary>
     private void ResetModes()
@@ -1816,6 +1834,7 @@ public sealed partial class TerminalBuffer
         MouseTracking = MouseTracking.None;
         SgrMouse = false;
         FocusReporting = false;
+        IsClaudeCode = false;
         AlternateScroll = true;
         CursorStyle = 0;
         _newLineMode = false;
@@ -1868,6 +1887,12 @@ public sealed partial class TerminalBuffer
 
         /// <summary>자동 줄바꿈으로 이어진 한 줄인가 — 사이에 다른 줄이 끼거나 한쪽이 지워지면 아니다.</summary>
         public bool ContinuesTo(Line next) => Wrapped && next.Continued;
+
+        /// <summary>줄바꿈을 받은 줄 — 없으면 커서를 옮겨 그린 것이라(git log 에서 위로 갈 때) 다음 줄로 이어질 수도 있다.</summary>
+        public bool Ended { get; set; }
+
+        /// <summary>이 줄에서 명령을 실행했다 — 그 아래가 결과다(<see cref="LastOutput" />).</summary>
+        public bool IsCommand { get; set; }
 
         public bool IsBlank
         {
@@ -1944,7 +1969,7 @@ public sealed partial class TerminalBuffer
         public Line Reset(uint background)
         {
             Array.Fill(Cells, TerminalCell.Blank(background));
-            Wrapped = Continued = false;
+            Wrapped = Continued = Ended = IsCommand = false;
             Extra = null;
             return this;
         }

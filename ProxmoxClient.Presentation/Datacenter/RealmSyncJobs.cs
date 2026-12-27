@@ -19,7 +19,7 @@ internal static partial class RealmSyncJobs
         new() { Key = "id", HeaderKey = "Table_Id", Width = 130 },
         new() { Key = "realm", HeaderKey = "DcRealmJob_Realm", Width = 110, Mobile = MobileColumn.Title },
         new() { Key = "enabled", HeaderKey = "Table_Enabled", Width = 60, Format = TableFormats.EnabledFlag, Mobile = MobileColumn.Status },
-        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary },
+        new() { Key = "schedule", HeaderKey = "Table_Schedule", Width = 120, Mobile = MobileColumn.Summary, MobileText = CardText.Schedule },
         new() { Key = "next-run", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.NextRun, Mobile = MobileColumn.Summary,
             MobileText = CardText.NextRun },
         new() { Key = "scope", HeaderKey = "DcRealms_SyncScope", Width = 110, Format = ScopeName },

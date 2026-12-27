@@ -9,11 +9,21 @@
   </data>
   <data name="Con_CloseAllText" xml:space="preserve">
     <value>{0} connected terminal window(s) will close too. Commands still running may stop.
-
 {1}</value>
   </data>
   <data name="Con_CloseAllConfirm" xml:space="preserve">
     <value>Disconnect and close</value>
+  </data>
+  <data name="Con_CloseTitle" xml:space="preserve">
+    <value>Close window</value>
+  </data>
+  <data name="Con_CloseFiles" xml:space="preserve">
+    <value>Files are still being uploaded or downloaded. Closing stops them.
+{0}</value>
+  </data>
+  <data name="Con_CloseUnsaved" xml:space="preserve">
+    <value>You have unsaved changes. Closing discards them.
+{0}</value>
   </data>
   <data name="Con_LeaveTitle" xml:space="preserve">
     <value>Disconnect terminal</value>

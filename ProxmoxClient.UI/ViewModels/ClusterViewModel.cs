@@ -57,11 +57,15 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
     {
         var entries = new List<MenuEntry>();
         if (FeatureRegistry.Datacenter is not null)
-            entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconServer", OpenDatacenterCommand));
+            entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconBuilding", OpenDatacenterCommand));
         entries.AddRange(FeatureRegistry.ClusterFeatures.Where(f => Views.Create.CreateModule.CanRun(Session, f)).OrderBy(f => f.Order)
             .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, RunClusterFeatureCommand, f)));
         return entries;
     }
+
+    /// <summary>만들기 — 게스트가 하나도 없으면 목록 자리에도 둔다. 권한이 없으면 비어 있다.</summary>
+    public IEnumerable<MenuEntry> CreateEntries => ManagementEntries.Where(entry =>
+        entry.Parameter is ClusterFeature feature && Views.Create.CreateModule.Entries.Contains(feature));
 
     [RelayCommand]
     private Task OpenDatacenter()
@@ -115,9 +119,14 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
 
     public override string Title => Session.DisplayName;
 
+    /// <summary>서버의 답이 늦다 — 제목 줄의 새로고침 그림이 돈다.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
+    public partial bool IsSlow { get; private set; }
+
     /// <summary>접속한 계정과 서버 버전 — 자동 새로 고침을 껐으면 대신 언제 읽은 값인지.</summary>
-    public string Subtitle => IsLoaded && !Session.Settings.AutoRefreshOnStart
-        ? L.T("Phone_ManualRefresh", Format.LocalTime(_loadedAt))
+    public string Subtitle => IsSlow ? L.T("Main2_Waiting")
+        : IsLoaded && !Session.Settings.AutoRefreshOnStart ? L.T("Phone_ManualRefresh", Format.LocalTime(_loadedAt))
         : L.T("Cluster_Subtitle", Session.UserDisplay, Session.Version);
 
     public ObservableCollection<PveNode> Nodes { get; } = [];
@@ -255,6 +264,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         {
             var overviewTask = Session.ReadOverviewAsync();
             var tasksTask = Session.Api.GetClusterTasksAsync();
+            _ = SlowRead.WatchAsync(Task.WhenAll(overviewTask, tasksTask), slow => IsSlow = slow);
             var overview = await overviewTask;
             string? tasksError = null;
             try
@@ -290,7 +300,13 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
         ApplyOverview(overview);
         ApplyTasks();
         MarkRunning();
-        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, Session.Tasks.Merge(_serverTasks)).Problems;
+        FindProblems();
+    }
+
+    private void FindProblems()
+    {
+        var failed = Session.RecentTasks.NewFailures(Session.Tasks.Merge(_serverTasks)).Count();
+        var problems = ClusterTotals.From(_allGuests, Nodes, Storages, failed).Problems;
         if (!Problems.SequenceEqual(problems)) Problems = problems;
     }
 
@@ -351,6 +367,18 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
                 SectionIndex = TasksSection;
                 return Task.CompletedTask;
         }
+    }
+
+    [RelayCommand]
+    private Task OpenWeb()
+    {
+        return Views.Shared.WebLink.OpenAsync(Session.Api.ServerOrigin);
+    }
+
+    [RelayCommand]
+    private Task CopyAddress()
+    {
+        return ClipboardHelper.SetTextAsync(Session.Api.ServerOrigin.OriginalString);
     }
 
     [RelayCommand]

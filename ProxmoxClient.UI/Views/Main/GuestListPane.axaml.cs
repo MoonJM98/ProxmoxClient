@@ -4,6 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -31,6 +32,10 @@ public partial class GuestListPane : UserControl
     private bool _syncing;
     /// <summary>손가락이 닿아 있다(제목 줄은 마우스로 눌러도) — 표는 닿자마자 고르지만, 목록을 미는 것일 수 있어 뗄 때까지 기다린다.</summary>
     private bool _touching;
+    /// <summary>표에서 고르는 중 — 다른 화면에서 온 게스트는 지킬 자리가 없다.</summary>
+    private bool _picking;
+    /// <summary>상세를 접어 두었다 — 접고 펼 때도 줄은 제자리에 남는다.</summary>
+    private bool _collapsed;
     private bool _rowsChanged;
 
     public GuestListPane()
@@ -41,6 +46,7 @@ public partial class GuestListPane : UserControl
         GuestGrid.SelectionChanged += (_, _) => PushSelection();
         GuestGrid.Sorting += (_, _) => Dispatcher.UIThread.Post(SaveSort); // 알림이 정렬보다 먼저 온다
         GuestGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
+        Tables.CopyOnKey(GuestGrid, row => Tables.RowText(GuestGrid.Columns.Where(c => c.IsVisible), row));
         GuestGrid.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         GuestGrid.AddHandler(PointerReleasedEvent, (_, _) => EndTouch(), RoutingStrategies.Bubble, handledEventsToo: true);
@@ -48,9 +54,27 @@ public partial class GuestListPane : UserControl
         GuestGrid.Tapped += OnTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
         _fitColumns = Tables.KeepFitted(GuestGrid, ExtraColumns);
+        Tables.StartAtTop(GuestGrid, nameof(MainViewModel.GuestQuery), nameof(MainViewModel.GuestFilter), nameof(MainViewModel.GroupingIndex));
         SizeChanged += (_, _) => FitHeader();
         TextScale.Watch(this, _ => FitHeader());
     }
+
+    /// <summary>게스트를 모두 보이는 높이 — 찾거나 걸러 줄이 줄어도 그대로다.</summary>
+    public double FullHeight
+    {
+        get
+        {
+            if (_vm is not { } vm) return 0;
+
+            var groups = vm.Groups.By == GuestGrouping.None ? 0 : vm.Guests.Select(vm.Groups.Of).Distinct().Count();
+            var row = (double)Application.Current!.FindResource("RowHeight")!;
+            // 찾기 줄(한 줄 반, 단추가 아랫줄로 내려가면 한 줄 남짓 더)과 표의 제목 줄도 센다
+            var head = Grid.GetRow(Tools) == 0 ? 2.5 : 3.8;
+            return (vm.Guests.Count + groups) * (row + 1) + head * row; // 1 은 줄 사이의 선
+        }
+    }
+
+    public bool IsSearching => SearchBox.IsFocused;
 
     public void FocusSearch()
     {
@@ -68,6 +92,13 @@ public partial class GuestListPane : UserControl
     private static GuestGroup? GroupAt(object? source)
     {
         return ((source as Visual)?.FindAncestorOfType<DataGridRowGroupHeader>(includeSelf: true)?.DataContext as DataGridCollectionViewGroup)?.Key as GuestGroup;
+    }
+
+    /// <summary>이름이 잘렸을 때만 풍선으로 — 다 보이는 이름의 풍선은 아랫줄을 가리기만 한다.</summary>
+    private void OnNamePointerMoved(object? sender, PointerEventArgs e)
+    {
+        var name = (TextBlock)sender!;
+        ToolTip.SetTip(name, name.TextLayout.TextLines.Any(line => line.HasCollapsed) ? name.Text : null);
     }
 
     private async void OnDataContextChanged(object? sender, EventArgs e)
@@ -105,15 +136,29 @@ public partial class GuestListPane : UserControl
             case nameof(MainViewModel.GroupingIndex):
                 FitHeader();
                 break;
-            case nameof(MainViewModel.IsDetailOpen) when _vm!.SelectedGuest is { } guest:
+            case nameof(MainViewModel.IsDetailOpen):
+                if (_picking || _collapsed != _vm!.IsDetailCollapsed || !_vm.IsDetailOpen) KeepRowsInPlace();
+                _collapsed = _vm!.IsDetailCollapsed;
                 // 상세가 열려 목록이 줄면 방금 고른 줄이 가려질 수 있다
-                Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
+                if (_vm!.SelectedGuest is { } guest)
+                    Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
                 break;
         }
     }
 
+    /// <summary>상세가 목록의 위쪽을 밀거나 비켜 준 만큼 굴린다 — 누른 줄이 그 자리에 남는다.</summary>
+    private void KeepRowsInPlace()
+    {
+        var top = Bounds.Y;
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateLayout();
+            Tables.Scroll(GuestGrid, Bounds.Y - top);
+        });
+    }
+
     /// <summary>
-    ///     좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 덜 급한 것부터 뺀다. 그래도 넘치면(작은 태블릿, 큰 글자)
+    ///     좁은 화면에서는 한꺼번에 하는 단추가 필터 칩의 자리를 쓰고, 그 밖에는 개수를 뺀다. 그래도 넘치면(세운 태블릿, 큰 글자)
     ///     단추를 아랫줄로 내려 다시 다 보이고, 아랫줄에서도 넘치는 단추는 아이콘만 남긴다.
     /// </summary>
     private void FitHeader()
@@ -123,18 +168,13 @@ public partial class GuestListPane : UserControl
         Button[] buttons = [ClearButton, ..BulkPower.Children.OfType<Button>().Reverse()];
         foreach (var button in buttons) Shorten(button, false);
         PlaceBelow(false);
-        // 묶어 둔 채 좁아지면 풀 수 있게 묶기를 남기고 템플릿 표시를 뺀다
-        Control[] extras = [CountText, _vm?.GroupingIndex > 0 ? TemplateCheck : GroupPicker];
-        foreach (var extra in extras) extra.IsVisible = true;
+        CountText.IsVisible = true;
         if (Fits()) return;
 
-        foreach (var extra in extras)
-        {
-            extra.IsVisible = false;
-            if (Fits()) return;
-        }
+        CountText.IsVisible = false;
+        if (Fits()) return;
 
-        foreach (var extra in (Control[])[FilterChips, .. extras]) extra.IsVisible = true;
+        FilterChips.IsVisible = CountText.IsVisible = true;
         PlaceBelow(true);
         foreach (var button in buttons.TakeWhile(_ => WidthOf(bar) > Bounds.Width)) Shorten(button, true);
 
@@ -174,7 +214,14 @@ public partial class GuestListPane : UserControl
     {
         if (_syncing || _touching) return;
 
-        _vm?.SelectGuests(GuestGrid.SelectedItems.Cast<PveResource>().ToList(), GuestGrid.SelectedItem as PveResource);
+        Pick(GuestGrid.SelectedItems.Cast<PveResource>().ToList(), GuestGrid.SelectedItem as PveResource);
+    }
+
+    private void Pick(IReadOnlyList<PveResource> guests, PveResource? guest)
+    {
+        _picking = true;
+        _vm?.SelectGuests(guests, guest);
+        _picking = false;
     }
 
     private void SyncSelection()
@@ -223,7 +270,7 @@ public partial class GuestListPane : UserControl
             var picked = vm.SelectedGuests.Contains(guest)
                 ? vm.SelectedGuests.Where(g => g != guest).ToList()
                 : [..vm.SelectedGuests, guest];
-            vm.SelectGuests(picked, picked.LastOrDefault());
+            Pick(picked, picked.LastOrDefault());
             SyncSelection();
         }
     }
@@ -248,7 +295,7 @@ public partial class GuestListPane : UserControl
         if (_vm is not { } vm) return;
 
         _touching = false;
-        if (GuestAt(e.Source) is { } guest && !vm.SelectedGuests.Contains(guest)) vm.SelectGuests([guest], guest);
+        if (GuestAt(e.Source) is { } guest && !vm.SelectedGuests.Contains(guest)) Pick([guest], guest);
         SyncSelection();
         if (vm.SelectedGuest is null || GroupAt(e.Source) is not null) e.Handled = true; // 고른 게스트가 없으면 메뉴도 없다
         else _ = vm.CheckSnapshotAsync();

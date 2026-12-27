@@ -92,7 +92,7 @@ public static class ConsoleLauncher
     public static Task OpenSerialAsync(ServerSession session, PveResource guest)
     {
         return OpenWithTicketAsync(session.Api, () => new TerminalViewModel(session.Api,
-            ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), L.T("Console_SerialTitle", Title(guest)), guest,
+            ConsoleTarget.ForGuest(guest.Node, guest.Kind, guest.VmId), L.T("Console_SerialTitle", $"{guest.VmId} {guest.Name}"), guest,
             session));
     }
 
@@ -110,9 +110,9 @@ public static class ConsoleLauncher
         var title = command switch
         {
             null => L.T("Console_NodeShellTitle", node),
-            "upgrade" => $"{node} · {L.T("NodeApt_Upgrade")}",
-            "ceph_install" => $"{node} · {L.T("CephTab_Install")}",
-            _ => $"{node} · {command}"
+            "upgrade" => $"{L.T("NodeApt_Upgrade")} · {node}",
+            "ceph_install" => $"{L.T("CephTab_Install")} · {node}",
+            _ => $"{command} · {node}"
         };
         if (options is not null) // 고른 값이 다른 창을 구별한다 — 예: (squid, no-subscription)
             title += $" ({string.Join(", ", options.Split('\0').Where(part => !part.StartsWith("--", StringComparison.Ordinal)))})";

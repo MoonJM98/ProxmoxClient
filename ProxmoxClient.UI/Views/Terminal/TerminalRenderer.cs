@@ -29,6 +29,7 @@ internal sealed class TerminalRenderer
     private const double MaxWideScale = 1.2;
 
     private readonly Dictionary<uint, IImmutableSolidColorBrush> _brushes = [];
+    private readonly Dictionary<(uint Text, uint Background), uint> _readable = [];
     private readonly Dictionary<(int Rune, bool Bold), Fallback?> _fallbacks = [];
     private readonly List<GlyphInfo> _runGlyphs = [];
     private readonly List<char> _runChars = [];
@@ -171,6 +172,7 @@ internal sealed class TerminalRenderer
         var fg = Resolve(cell.Foreground, true, bold && (flags & CellFlags.BasicColor) != 0);
         var bg = Resolve(cell.Background, false, false);
         if ((flags & CellFlags.Inverse) != 0) (fg, bg) = (bg, fg);
+        else if (TerminalColor.IsIndexed(cell.Foreground, out var index) && index < 16) fg = Readable(fg, bg);
         if ((flags & CellFlags.Faint) != 0) fg = Mix(fg, bg);
         if ((flags & CellFlags.Blink) != 0)
         {
@@ -180,6 +182,14 @@ internal sealed class TerminalRenderer
 
         if ((flags & CellFlags.Hidden) != 0) fg = bg;
         return (fg, bg, 0xFF);
+    }
+
+    private uint Readable(uint text, uint background)
+    {
+        if (_readable.TryGetValue((text, background), out var color)) return color;
+
+        if (_readable.Count > 4096) _readable.Clear();
+        return _readable[(text, background)] = TerminalColor.Readable(text, background);
     }
 
     /// <summary>두 색의 가운데(흐린 글자 — 반투명보다 바탕 위에서 고르게 보인다).</summary>

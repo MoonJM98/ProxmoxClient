@@ -16,7 +16,7 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace ProxmoxClient.UI.Views.Guest;
 
-/// <summary>관리 창 머리글 — 게스트 상태, 상태에 맞는 전원 단추와 콘솔, 걸린 작업. 창이 보이는 동안 상태를 새로 읽는다.</summary>
+/// <summary>관리 창 머리글 — 게스트 상태, 상태에 맞는 전원 단추와 콘솔. 창이 보이는 동안 상태를 새로 읽는다.</summary>
 public sealed class GuestHeader : UserControl
 {
     /// <summary>단추로 바로 두는 동작 — 나머지는 [전원 ▾] 에.</summary>
@@ -34,7 +34,7 @@ public sealed class GuestHeader : UserControl
     private readonly TextBlock _where = new() { Classes = { "subtle" }, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _ha = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _line;
-    private readonly UniformGrid _buttons = new() { Columns = 2, ColumnSpacing = 8, RowSpacing = 8, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
+    private readonly UniformGrid _buttons = new() { ColumnSpacing = 8, RowSpacing = 8, [TextBlock.TextWrappingProperty] = TextWrapping.Wrap };
     private PeriodicRefresher? _refresher;
     private string? _shown;
 
@@ -51,8 +51,7 @@ public sealed class GuestHeader : UserControl
             Children =
             {
                 _line,
-                new FitPanel { Child = _buttons },
-                new GuestTaskRow(session, guest)
+                new FitPanel { Child = _buttons }
             }
         };
         Update();
@@ -123,6 +122,8 @@ public sealed class GuestHeader : UserControl
         var more = More.Where(a => GuestPower.CanRun(_session, _guest, a, running)).ToList();
         if (more.Count == 1) _buttons.Children.Add(PowerButton(more[0]));
         else if (more.Count > 1) _buttons.Children.Add(MoreButton(more));
+        // 켜고 끌 때 단추는 둘과 넷을 오간다 — 늘 두 줄이라 아래의 메뉴가 밀리지 않는다
+        _buttons.Columns = _buttons.Children.Count > 2 ? 2 : 1;
         _buttons.IsVisible = _buttons.Children.Count > 0;
     }
 

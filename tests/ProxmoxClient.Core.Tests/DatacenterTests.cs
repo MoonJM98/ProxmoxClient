@@ -334,6 +334,26 @@ public sealed class DatacenterTests
         Assert.Equal("0", form["disable"]);
     }
 
+    /// <summary>휴대폰 카드의 일정 — 고르는 칸의 이름이나 요일과 시각으로 풀고, 모르는 꼴은 서버의 글 그대로 둔다.</summary>
+    [Theory]
+    [InlineData("*/15", "Dc2_Every15")]
+    [InlineData("21:00", "Dc2_Daily")]
+    [InlineData("*/10", "Dc2_EveryMinutes")]
+    [InlineData("*/6:00", "Dc2_EveryHours")]
+    [InlineData("sat 02:00", "Dc2_ScheduleAt")]
+    [InlineData("mon..fri 23:30", "Dc2_ScheduleAt")]
+    [InlineData("mon,wed,fri 6,18:30", "Dc2_ScheduleAt")]
+    [InlineData("*/7", "*/7")]
+    [InlineData("*/0", "*/0")]
+    [InlineData("daily 02:00", "daily 02:00")]
+    [InlineData("mon..wed..fri 02:00", "mon..wed..fri 02:00")]
+    [InlineData("sat *-1..7 03:00", "sat *-1..7 03:00")]
+    [InlineData("", "")]
+    public void SchedulesAreReadableIfKnown(string schedule, string expected)
+    {
+        Assert.Equal(expected, ScheduleField.NameOf(schedule));
+    }
+
     /// <summary>고른 장치를 매핑의 줄로 적는다 — USB 는 노드마다 하나, PCI 는 여럿. 있던 줄의 값과 적어 둔 경로는 지우지 않는다.</summary>
     [Theory]
     [InlineData("pci", "", "0000:01:00.0", "node=pve1,path=0000:01:00.0")]

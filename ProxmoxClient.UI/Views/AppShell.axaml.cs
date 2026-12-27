@@ -5,7 +5,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Shared;
@@ -20,6 +22,7 @@ public partial class AppShell : UserControl
     private readonly NavigationPage _navigation = new();
     private TopLevel? _topLevel;
     private Page? _untitled; // 제목 줄을 잠깐 감춘 화면
+    private List<Visual> _hidden = []; // 잠깐 감춘 줄
 
     static AppShell()
     {
@@ -80,6 +83,7 @@ public partial class AppShell : UserControl
         _topLevel?.AddHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
+        AppLifecycle.ForegroundChanged += OnForegroundChanged;
         if (_topLevel?.InsetsManager is { } insets)
         {
             insets.SafeAreaChanged += OnSafeAreaChanged;
@@ -104,6 +108,7 @@ public partial class AppShell : UserControl
         _topLevel?.RemoveHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
+        AppLifecycle.ForegroundChanged -= OnForegroundChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
         if (ReferenceEquals(ClipboardHelper.TopLevel, _topLevel)) ClipboardHelper.TopLevel = null;
         _topLevel = null;
@@ -125,7 +130,7 @@ public partial class AppShell : UserControl
     }
 
     /// <summary>안전 영역(상태 표시줄·탐색 막대·노치) — 겹침 층과 키보드 여백이 함께 쓴다.</summary>
-    private void ApplySafeArea(Thickness safe)
+    public void ApplySafeArea(Thickness safe)
     {
         _safeArea = safe;
         Overlay.ApplySafeArea(safe);
@@ -145,8 +150,30 @@ public partial class AppShell : UserControl
 
     private void FollowKeyboard(InputPaneState state, Rect covered)
     {
+        if (IsHidden(covered)) return; // 지금 배치하면 돌아온 뒤에도 그 크기로 남는다 — 돌아올 때 다시 본다
+
         var inset = state == InputPaneState.Open ? Math.Max(0, Bounds.Height - covered.Top) : 0;
         if (Math.Abs(inset - KeyboardInset) > 0.5) ApplyKeyboardInset(inset);
+    }
+
+    /// <summary>다른 앱으로 가 있는 동안 Android 는 화면을 1×1 픽셀로 줄이고 가린 자리도 그 크기로 알린다.</summary>
+    private static bool IsHidden(Rect covered)
+    {
+        return covered.Width is > 0 and <= 1;
+    }
+
+    private void OnForegroundChanged(bool foreground)
+    {
+        if (foreground) RefollowKeyboard();
+    }
+
+    /// <summary>키보드를 띄운 채 나갔다 돌아왔다 — 화면이 제 크기를 찾으면 가린 자리를 다시 본다.</summary>
+    private void RefollowKeyboard()
+    {
+        if (_topLevel?.InputPane is not { } pane) return;
+
+        if (IsHidden(pane.OccludedRect)) _topLevel.RequestAnimationFrame(_ => RefollowKeyboard());
+        else FollowKeyboard(pane.State, pane.OccludedRect);
     }
 
     /// <summary>
@@ -158,20 +185,34 @@ public partial class AppShell : UserControl
         KeyboardInset = inset;
         Padding = new Thickness(0, 0, 0, inset > 0 ? Math.Max(0, inset - _safeArea.Bottom) : 0);
         Overlay.OnKeyboardChanged(inset > 0);
-        HideBars(inset > 0 && Bounds.Height - inset < 240);
+        HideBars(inset > 0 && Bounds.Height - inset < (PlatformInfo.IsDesktop ? 380 : 240)); // 태블릿은 위아래 줄이 더 높다
         if (inset > 0) RevealFocused();
     }
 
-    /// <summary>눕힌 휴대폰에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml)을 감춘다.</summary>
+    /// <summary>눕힌 휴대폰·작은 태블릿에 키보드가 뜨면 한두 줄만 남는다 — 적는 동안 제목 줄과 하단 탭(Phone.axaml), 태블릿의 도구 모음과 상태 줄(.chrome)을 감춘다.</summary>
     private void HideBars(bool hide)
     {
         Classes.Set("typing", hide);
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
         _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
+        // 제목 줄이 피하던 상태 막대를 대신 피한다 — NavigationPage 는 이미 연 화면의 안전 영역을 다시 재지 않는다
+        _navigation.Margin = _untitled is null ? default : new Thickness(0, _safeArea.Top, 0, 0);
+
+        // 스타일 선택자로 하면 모든 컨트롤이 셸의 클래스를 지켜보아 지나간 화면이 버려지지 않는다
+        foreach (var bar in _hidden) bar.IsVisible = true;
+        _hidden = hide ? this.GetVisualDescendants().Where(x => x.Classes.Contains("chrome")).ToList() : [];
+        foreach (var bar in _hidden) bar.IsVisible = false;
     }
 
     public double KeyboardInset { get; private set; }
+
+    /// <summary>키보드를 연 채 기기를 돌렸다 — 남은 높이로 다시 정한다.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (KeyboardInset > 0) ApplyKeyboardInset(KeyboardInset);
+    }
 
     /// <summary>키보드가 떠 있는 동안 다른 칸으로 옮겨도 그 칸을 보이게.</summary>
     private void OnFocusChanged(object? sender, FocusChangedEventArgs e)
@@ -209,7 +250,7 @@ public partial class AppShell : UserControl
     /// <summary>뒤로 가기 — 메뉴나 대화상자가 열려 있으면 닫기만 한다. 진행 중이면 취소할 수 있을 때 취소(화면은 그대로).</summary>
     private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (CloseMenu() || Overlay.GoBack()) e.Handled = true;
+        if (CloseMenu() || Overlay.GoBack() || _navigation.CurrentPage is ContentPage { Content: NavWindow window } && window.CloseMenu()) e.Handled = true;
     }
 
     private static bool CloseMenu()

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using ProxmoxClient.UI.ViewModels;
 
 namespace ProxmoxClient.UI.Views.Controls;
 
@@ -32,7 +33,7 @@ public static class RowMenu
         list.AddHandler(Control.ContextRequestedEvent, (_, e) =>
         {
             var row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("row"));
-            if (row is null) return;
+            if (row is null or { DataContext: GuestGroup }) return; // 묶음의 제목 줄에는 메뉴가 없다
 
             held = true;
             e.Handled = true;

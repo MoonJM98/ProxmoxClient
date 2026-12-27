@@ -161,7 +161,7 @@ public sealed class FormField
     /// <summary>지금 값들로 볼 때 우선순위가 쓰이는가 — 아니면 숨기고 이름만 넘긴다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? PrioritiesWhen { get; init; }
 
-    /// <summary>대상 이름을 그대로 적어 확인하는 칸 — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
+    /// <summary>대상 이름을 그대로 적어 확인하는 칸이나 읽고 확인하는 경고(Notice) — 이 칸이 있는 창은 보낼 때 다시 묻지 않는다.</summary>
     public bool IsConfirmation { get; init; }
 
     /// <summary>이 칸이 있을 때 [확인] 대신 보일 단추의 이름 — 확인 칸(<see cref="IsConfirmation" />)이면 붉은 단추다. WPF 는 [확인] 그대로다.</summary>

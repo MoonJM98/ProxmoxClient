@@ -189,7 +189,7 @@ def run(cmd, state, send):
 # ------------------------------------------------------------------ 실제 셸 모드
 # FAKEPVE_REAL_SHELL=1 이면 가짜 셸 대신 진짜 bash 를 PTY 로 붙인다(vim·top 같은 실제 프로그램, CT 파일 스크립트 검사).
 # pct·lxc-info 는 가짜 명령(심)으로 바꿔 CT 200 의 루트를 /var/lib/lxc/200/rootfs 에 둔다.
-import os, pty, fcntl, termios, struct, select, shutil
+import os, pty, fcntl, termios, struct, select, shutil, signal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SANDBOX = os.environ.get('FAKEPVE_SANDBOX', '/tmp/fakepve-shell')
@@ -226,6 +226,18 @@ def prepare_sandbox():
     return shims
 
 
+def hang_up(pid, fd):
+    """단말을 닫은 것처럼 끝낸다 — 셸이 뒷정리(EXIT)를 할 틈을 준다."""
+    for group in {pid, os.tcgetpgrp(fd)}:
+        os.killpg(group, signal.SIGHUP)
+    for _ in range(20):
+        if os.waitpid(pid, os.WNOHANG)[0]:
+            return
+        time.sleep(0.1)
+    os.kill(pid, signal.SIGKILL)
+    os.waitpid(pid, 0)
+
+
 def serve_real(ws, send, log):
     shims = prepare_sandbox()
     pid, fd = pty.fork()
@@ -234,7 +246,6 @@ def serve_real(ws, send, log):
                    PATH=shims + ':' + os.environ.get('PATH', '/usr/bin:/bin'), PS1='root@pve1:\\w# ')
         os.chdir(os.path.join(SANDBOX, 'home'))
         # 백그라운드로 띄운 서버는 SIGINT·SIGQUIT 무시를 물려받는다 — 실제 노드 셸처럼 기본 동작으로
-        import signal
         for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTSTP, signal.SIGTTIN, signal.SIGTTOU, signal.SIGPIPE):
             signal.signal(sig, signal.SIG_DFL)
         os.execvpe('bash', ['bash', '--norc', '--noprofile', '-i'], env)
@@ -295,8 +306,7 @@ def serve_real(ws, send, log):
     except (EOFError, ConnectionError, OSError):
         pass
     try:
-        os.kill(pid, 9)
-        os.waitpid(pid, 0)
+        hang_up(pid, fd)
     except OSError:
         pass
     log('closed')

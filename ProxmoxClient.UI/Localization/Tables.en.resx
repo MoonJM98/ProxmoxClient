@@ -199,6 +199,9 @@
   <data name="Tables_State_deleted" xml:space="preserve">
     <value>Deleted, pending</value>
   </data>
+  <data name="Tables_State_template" xml:space="preserve">
+    <value>Template</value>
+  </data>
   <data name="Tables_State_established" xml:space="preserve">
     <value>Established</value>
   </data>
@@ -208,11 +211,17 @@
   <data name="Tables_CountOfTotal" xml:space="preserve">
     <value>Latest {0} of {1}</value>
   </data>
+  <data name="Tables_DroppedColumns" xml:space="preserve">
+    <value>Hidden to fit: {0} — touch and hold a row, then tap [Details].</value>
+  </data>
   <data name="Tables_CopyValue" xml:space="preserve">
     <value>Copy value</value>
   </data>
   <data name="Tables_CopyRow" xml:space="preserve">
     <value>Copy row</value>
+  </data>
+  <data name="Tables_OpenAddress" xml:space="preserve">
+    <value>Open link</value>
   </data>
   <data name="Tables_TasksHint" xml:space="preserve">
     <value>Double-click a task to open its log.</value>
@@ -459,6 +468,9 @@
   </data>
   <data name="Tables_ClearText" xml:space="preserve">
     <value>Clear search</value>
+  </data>
+  <data name="Tables_ClearDate" xml:space="preserve">
+    <value>Clear date</value>
   </data>
   <data name="Tables_PreviousMonth" xml:space="preserve">
     <value>Previous month</value>

@@ -13,19 +13,35 @@ namespace ProxmoxClient.UI.Views.Shared;
 
 /// <summary>
 ///     탭 탐색 화면(데이터센터·노드·저장소·게스트). 대상의 이름은 화면 제목에만 있다.
-///     데스크톱: 왼쪽 탭 목록 + 내용. 모바일: 탭 목록이 보이고, 고르면 그 탭이 새 페이지로 열린다.
+///     데스크톱: 왼쪽 탭 목록 + 내용(좁은 태블릿은 목록을 접어 둔다). 모바일: 탭 목록이 보이고, 고르면 그 탭이 새 페이지로 열린다.
 ///     목록은 묶음(<see cref="NavTab.GroupKey" />)마다 제목을 둔다.
 ///     <see cref="Show" /> 로 앱 화면 스택에 띄운다(별도 창이 아니라 대화상자·확인 창이 같은 화면 위에 뜬다).
 ///     단축키: Alt+↑↓ 다른 대상(<see cref="Targets" />), F5·Ctrl+F 는 보이는 탭에 넘긴다.
 /// </summary>
 public sealed class NavWindow : UserControl, IUnsavedChanges
 {
+    /// <summary>이보다 좁은 손가락 화면(세워 든 태블릿·펼친 폴더블)은 메뉴를 접어 둔다 — 늘 두면 표에 절반밖에 남지 않는다.</summary>
+    public const double NarrowWidth = 900;
+
     private readonly Dictionary<string, Control> _content = new(StringComparer.Ordinal);
     private readonly ContentControl _body = new();
     private readonly ContentControl _targets = new();
     private readonly ContentControl _headerContent = new() { Classes = { "body" }, IsVisible = false };
-    private readonly ContentControl _footer = new();
+    private readonly StackPanel _footer = new();
     private readonly MenuList _list = new() { Classes = { "nav" }, Margin = new Thickness(8) };
+    private readonly Border _side = new()
+    {
+        MinWidth = 230, [!WidthProperty] = TextScale.Size(190), BorderThickness = new Thickness(0, 0, 1, 0), HorizontalAlignment = HorizontalAlignment.Left,
+        ZIndex = 1 // Tab 이 메뉴부터 돌게 먼저 놓지만, 접어 둔 것을 열면 내용 위에 온다
+    };
+
+    // 접어 둔 메뉴를 여는 단추와, 열려 있는 동안 내용을 가리는 막
+    private readonly Button _menu = new()
+    {
+        Name = "MenuButton", IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(PageMargin.Side, 12, PageMargin.Side, 0)
+    };
+
+    private readonly Border _scrim = new() { IsVisible = false };
     private readonly string? _kind;
     private readonly ServerSession? _session;
     private TopLevel? _top;
@@ -41,6 +57,8 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         _kind = kind;
 
         var list = _list;
+        Grid.SetRow(_footer, 1);
+        var menu = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = list }, _footer } }; // 놓은 순서 = Tab 순서
         string? group = null;
         foreach (var tab in tabs.Where(tab => tab.Requires is not { IsAvailable: false }))
         {
@@ -53,34 +71,43 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
             });
         }
 
-        list.Pressed += tab => _ = RunAsync(tab);
+        list.Pressed += tab =>
+        {
+            CloseMenu();
+            if (tab.Run is not null) _ = RunAsync(tab);
+        };
         if (PlatformInfo.IsDesktop)
         {
             list.SelectionChanged += (_, _) =>
             {
-                _body.Content = Selected is { } tab ? Get(tab) : null;
+                if (Selected is not { } tab) return;
+
+                _body.Content = Get(tab);
+                _menu.Content = L.T(tab.LabelKey);
+                IconAssist.SetIcon(_menu, RowDetailSheet.Icon(tab.IconKey));
                 if (_opened) RememberTab();
             };
             list.SelectedItem = Item(initialTabId);
-            DockPanel.SetDock(_footer, Dock.Bottom);
-            var side = new Border
+            _side.Child = new DockPanel
             {
-                MinWidth = 230, [!WidthProperty] = TextScale.Size(190), BorderThickness = new Thickness(0, 0, 1, 0),
-                Child = new DockPanel
+                Children =
                 {
-                    Children =
-                    {
-                        Docked(_targets),
-                        Docked(_headerContent),
-                        _footer,
-                        new ScrollViewer { Content = list }
-                    }
+                    Docked(_targets),
+                    Docked(_headerContent),
+                    menu
                 }
             };
-            side.Bind(Border.BackgroundProperty, side.GetResourceObservable("CardBackgroundBrush"));
-            side.Bind(Border.BorderBrushProperty, side.GetResourceObservable("CardBorderBrush"));
-            DockPanel.SetDock(side, Dock.Left);
-            Content = new DockPanel { Children = { side, _body } };
+            _side.Bind(Border.BackgroundProperty, _side.GetResourceObservable("CardBackgroundBrush"));
+            _side.Bind(Border.BorderBrushProperty, _side.GetResourceObservable("CardBorderBrush"));
+            _scrim.Bind(Border.BackgroundProperty, _scrim.GetResourceObservable("ScrimBrush"));
+            _scrim.PointerPressed += (_, _) => CloseMenu();
+            IconAssist.SetDropdown(_menu, true);
+            _menu.Click += (_, _) => _side.IsVisible = _scrim.IsVisible = true;
+            var main = new DockPanel { Children = { Docked(_menu), _body } };
+            Grid.SetColumn(main, 1);
+            Grid.SetColumn(_scrim, 1);
+            Content = new Grid { ColumnDefinitions = ColumnDefinitions.Parse("Auto,*"), Children = { _side, main, _scrim } };
+            if (PlatformInfo.IsTouch) SizeChanged += (_, e) => Fold(e.NewSize.Width < NarrowWidth);
         }
         else
         {
@@ -93,7 +120,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
                 var name = L.T(tab.LabelKey);
                 await AppServices.Navigator.PushViewAsync(Target is null ? name : $"{name} · {Target}", Get(tab));
             };
-            Content = new DockPanel { Children = { Docked(_headerContent), new ScrollViewer { Content = list } } };
+            Content = new DockPanel { Children = { Docked(_headerContent), menu } };
         }
     }
 
@@ -112,12 +139,18 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 
             var chip = TaskChip.ForWindow(value);
             chip.Margin = new Thickness(12, 6);
-            _footer.Content = chip;
+            _footer.Children.Add(chip);
         }
     }
 
     /// <summary>바꿔 볼 수 있는 대상 — PC 는 메뉴 위에 고르는 단추를 둔다. <see cref="Session" /> 과 함께 준다.</summary>
     public NavTargets? Targets { get; init; }
+
+    /// <summary>메뉴 아래에 둘 것 — 예: 걸린 작업. 여기서는 나타나도 메뉴가 밀리지 않는다.</summary>
+    public Control FooterContent
+    {
+        init => _footer.Children.Insert(0, value);
+    }
 
     /// <summary>메뉴 위에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
     public Control? HeaderContent
@@ -128,6 +161,26 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
             _headerContent.Content = value;
             _headerContent.IsVisible = value is not null;
         }
+    }
+
+    /// <summary>메뉴를 접어 두면 보던 메뉴의 이름이 적힌 단추로 내용 위에 연다.</summary>
+    private void Fold(bool narrow)
+    {
+        if (_menu.IsVisible == narrow) return;
+
+        _menu.IsVisible = narrow;
+        _side.IsVisible = !narrow;
+        _scrim.IsVisible = false;
+        Grid.SetColumn(_side, narrow ? 1 : 0);
+    }
+
+    /// <summary>접어 둔 메뉴가 열려 있으면 닫고 true.</summary>
+    internal bool CloseMenu()
+    {
+        if (!_scrim.IsVisible) return false;
+
+        _side.IsVisible = _scrim.IsVisible = false;
+        return true;
     }
 
     /// <summary>탭을 연다 — 목록에서 고른 것과 같다. 그 내용을 돌려준다(없는 탭이면 null).</summary>
@@ -193,6 +246,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     {
         _top?.RemoveHandler(KeyDownEvent, OnTargetKey);
         _top = null;
+        CloseMenu(); // 메뉴 위의 [콘솔] 로 떠났다가 돌아올 때
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -348,7 +402,7 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         return view;
     }
 
-    /// <summary>메뉴 목록 — 바로 하는 항목(<see cref="NavTab.Run" />)은 고르지 않고 알린다.</summary>
+    /// <summary>메뉴 목록 — 누른 항목을 알린다(보던 것을 또 누른 것도). 바로 하는 항목(<see cref="NavTab.Run" />)은 고르지 않는다.</summary>
     private sealed class MenuList : TabList
     {
         private object? _last;
@@ -367,11 +421,12 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
 
         public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs e)
         {
-            if (container is not ListBoxItem { Tag: NavTab { Run: not null } tab }) return base.UpdateSelectionFromEvent(container, e);
+            if (container is not ListBoxItem { Tag: NavTab tab }) return base.UpdateSelectionFromEvent(container, e);
 
             var pressed = IsPicking(container, e);
+            var handled = tab.Run is null ? base.UpdateSelectionFromEvent(container, e) : pressed;
             if (pressed) Pressed?.Invoke(tab);
-            return pressed;
+            return handled;
         }
     }
 }

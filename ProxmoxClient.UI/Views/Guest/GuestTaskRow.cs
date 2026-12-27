@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -18,9 +19,10 @@ internal sealed class GuestTaskRow : UserControl
 {
     private readonly ProgressBar _bar = new() { IsIndeterminate = true, Height = 3, MinWidth = 0 };
     private readonly Ellipse _dot = new() { Classes = { "dot" }, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBlock _text = new()
+    private readonly TextBlock _text = new SelectableTextBlock
     {
-        TextWrapping = TextWrapping.Wrap, MaxLines = 5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+        TextWrapping = TextWrapping.Wrap, MaxLines = 5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
     };
     private PveTask? _task;
 
@@ -55,7 +57,7 @@ internal sealed class GuestTaskRow : UserControl
         _text.Text = task.IsRunning
             ? L.T("Guest2_TaskRunning", name)
             : $"{name} · {StatusNames.Task(task.Status)} · {Format.LocalTime(task.EndTimeUtc ?? DateTime.UtcNow)}";
-        if (StatusNames.TaskLevel(task.Status) == StatusLevel.Error) _text.Text += "\n" + task.Status;
+        if (StatusNames.TaskLevel(task.Status) == StatusLevel.Error) _text.Text += "\n" + ErrorText.Explain(task.Status);
         _dot.Fill = MainConv.TaskBrush.Convert(task.Status, typeof(IBrush), null, CultureInfo.CurrentCulture) as IBrush;
         _bar.IsVisible = task.IsRunning;
         IsVisible = true;

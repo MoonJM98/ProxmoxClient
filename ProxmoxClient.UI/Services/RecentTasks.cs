@@ -13,14 +13,21 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public sealed partial class RecentTasks : ObservableObject
 {
+    private const int KeptFailures = 200; // 하루치로 넉넉하다
+    private static readonly TimeSpan FailureAge = TimeSpan.FromHours(24);
+
     private readonly ProxmoxApiClient _api;
     private readonly TaskTracker _own;
+    private readonly Guid _profile;
     private IReadOnlyList<PveTask> _server = [];
+    private IReadOnlyList<string> _seenFailures;
 
-    public RecentTasks(ProxmoxApiClient api, TaskTracker own)
+    public RecentTasks(ProxmoxApiClient api, TaskTracker own, Guid profile)
     {
         _api = api;
         _own = own;
+        _profile = profile;
+        _seenFailures = GuestListStore.Load(profile).SeenFailures;
         own.Changed += _ => Arrange();
     }
 
@@ -34,14 +41,14 @@ public sealed partial class RecentTasks : ObservableObject
 
     public bool HasRunning => RunningCount > 0;
 
-    /// <summary>지난 하루에 실패한 작업 수.</summary>
+    /// <summary>아직 보지 않은 실패(<see cref="NewFailures" />)의 수.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFailed))]
     public partial int FailedCount { get; private set; }
 
     public bool HasFailed => FailedCount > 0;
 
-    /// <summary>도는 것도 실패한 것도 없다.</summary>
+    /// <summary>도는 것도 알릴 실패도 없다.</summary>
     public bool IsQuiet => !HasRunning && !HasFailed;
 
     /// <summary>목록을 읽지 못한 까닭(권한 없음 등) — 읽었던 목록은 그대로 둔다.</summary>
@@ -85,6 +92,24 @@ public sealed partial class RecentTasks : ObservableObject
         Arrange();
     }
 
+    /// <summary>지난 하루에 실패했고 아직 보지 않은 작업 — 서버의 목록에는 노드마다 25개뿐이라 하루치가 다 있는 것은 아니다.</summary>
+    public IEnumerable<PveTask> NewFailures(IEnumerable<PveTask> tasks)
+    {
+        var since = DateTime.UtcNow - FailureAge;
+        return tasks.Where(t => StatusNames.TaskLevel(t.Status) == StatusLevel.Error && t.StartTimeUtc >= since && !_seenFailures.Contains(t.Upid));
+    }
+
+    /// <summary>목록이나 로그에서 본 실패는 더 알리지 않는다.</summary>
+    public void MarkSeen(IEnumerable<PveTask> shown)
+    {
+        var seen = NewFailures(shown).Select(t => t.Upid).ToList();
+        if (seen.Count == 0) return;
+
+        _seenFailures = [.. seen.Concat(_seenFailures).Take(KeptFailures)];
+        GuestListStore.Update(_profile, memory => memory with { SeenFailures = _seenFailures });
+        CountFailures();
+    }
+
     /// <summary>걸린 시간을 다시 그리게 한다 — 새로 고침을 멈춰 두어도 시간은 간다.</summary>
     public void Tick()
     {
@@ -95,10 +120,15 @@ public sealed partial class RecentTasks : ObservableObject
     {
         CollectionSync.Sync(Items, _own.Merge(_server), t => t.Upid, (current, next) => current.CopyFrom(next));
         RunningCount = Items.Count(TaskTypes.IsWork);
-        FailedCount = ClusterTotals.CountFailed(Items);
         IsEmpty = Items.Count == 0;
-        OnPropertyChanged(nameof(IsQuiet));
+        CountFailures();
         Tick();
         Changed?.Invoke();
+    }
+
+    private void CountFailures()
+    {
+        FailedCount = NewFailures(Items).Count();
+        OnPropertyChanged(nameof(IsQuiet));
     }
 }

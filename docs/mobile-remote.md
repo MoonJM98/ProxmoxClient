@@ -62,7 +62,7 @@ RealVNC 도움말 *Using RealVNC Viewer for Mobile*, Support.com TeamViewer 사�
 
 ## 4. 지연 최소화
 
-- Android 렌더링: Vulkan → OpenGL ES → 소프트웨어 순으로 시도.
+- Android 렌더링: OpenGL ES → 소프트웨어 순으로 시도(Vulkan 을 뺀 까닭은 [cross-platform.md](cross-platform.md)의 "지연 최소화").
 - 바뀐 영역만 모아 화면 갱신 주기마다 한 번 복사, 연속 포인터 이동은 Core 가 마지막 좌표로 병합.
 - 전체 AOT(실행 중 JIT 없음), .NET HTTP 처리기.
 

@@ -45,6 +45,9 @@ public sealed record TableColumn
     /// <summary>값 아래에 노란 글로 덧붙일 필드(재시작 후 적용될 값 등) — 비어 있으면 줄이 없다. WPF 는 보지 않는다.</summary>
     public string? NoteKey { get; init; }
 
+    /// <summary>휴대폰 카드에서 <see cref="NoteKey" /> 대신 적을 줄인 글의 필드 — 그 값이 없는 행은 NoteKey 의 글이 나온다.</summary>
+    public string? MobileNoteKey { get; init; }
+
     /// <summary>곧 사라질 값이라 취소선을 그을 행인지. WPF 는 보지 않는다.</summary>
     public Func<IReadOnlyDictionary<string, string>, bool>? IsStruck { get; init; }
 

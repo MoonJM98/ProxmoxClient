@@ -206,10 +206,12 @@ public static partial class Restore2Checks
     private static async Task ReplicationAsync(CheckContext c)
     {
         var home = c.Nav.CurrentPage;
+        // 휴대폰 카드의 제목은 작업 번호 대신 '게스트 → 대상'
+        var (first, second) = c.Desktop ? ("100-0", "100-1") : ("100 web-01 → pve2", "100 web-01 → pve3");
         await OpenAsync(c, 100, "replication");
-        c.WaitFor(() => Shows(c, "100-1"));
+        c.WaitFor(() => Shows(c, second));
         c.Shot("replication-guest");
-        Choose(c, "100-1", "Action_Edit");
+        Choose(c, second, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         c.Shot("replication-edit");
         Type(c, Field(c, "Table_Schedule"), "*/30");
@@ -219,10 +221,10 @@ public static partial class Restore2Checks
         var sent = Send(c);
         c.Check("게스트 탭에서 복제 작업 편집", "일정·속도·설명·사용을 함께 보냄", Text(sent),
             Text(sent).StartsWith("PUT /cluster/replication/100-1 ") && Has(sent, "schedule=*/30", "rate=25", "comment=밤에만", "disable=0") && sent["digest"].Length == 40);
-        c.WaitFor(() => Shows(c, "*/30"));
+        c.WaitFor(() => Shows(c, c.Desktop ? "*/30" : L.T("Dc2_Every30")));
 
-        if (c.Desktop) OpenRow(c, "100-0");
-        else Choose(c, "100-0", "Action_Edit");
+        if (c.Desktop) OpenRow(c, first);
+        else Choose(c, first, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         Type(c, Field(c, "Table_Comment"), "");
         c.Window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
@@ -264,8 +266,9 @@ public static partial class Restore2Checks
         await HomeAsync(c, home);
 
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");
-        c.WaitFor(() => Shows(c, "101-0"));
-        Choose(c, "101-0", "Action_Edit");
+        var other = c.Desktop ? "101-0" : "101 db-01";
+        c.WaitFor(() => Shows(c, other));
+        Choose(c, other, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
         Type(c, Field(c, "Table_Comment"), "노드에서");
         sent = Send(c);
@@ -280,8 +283,8 @@ public static partial class Restore2Checks
 
         await UsePrivilegesAsync(c, "VM.Audit,VM.Config.Options,Sys.Audit");
         await OpenAsync(c, 100, "replication");
-        c.WaitFor(() => Shows(c, "100-1"));
-        SelectRow(c, "100-1");
+        c.WaitFor(() => Shows(c, second));
+        SelectRow(c, second);
         c.Shot("replication-lacking");
         var why = L.T("Rs_NeedsPrivilege", "VM.Replicate");
         c.Check("복제 권한이 없으면", "편집·삭제가 꺼지고 필요한 권한 이름", $"{WhyOff(c, "Action_Edit")} | {WhyOff(c, "Action_Delete")} | 로그 {WhyOff(c, "NodeReplication_Log")}",
@@ -313,8 +316,7 @@ public static partial class Restore2Checks
     {
         await OpenStorageAsync(c, "local", "StorageContent_Templates");
         ClearRequests(c);
-        if (c.Desktop) Click(c, "StorageTemplates_Button");
-        else ClickMenu(c, "GuestLife_MoreMenu", "StorageTemplates_Button");
+        Click(c, "StorageTemplates_Button"); // 휴대폰에서도 '더 보기'에 숨지 않는다
         c.WaitFor(() => Shows(c, "debian-13-standard"));
         var filter = Visible<TextBox>(c).First(t => t.PlaceholderText == L.T("TableTab_Filter"));
         c.Check("찾기 칸", "PC 는 바로 적을 수 있고, 손가락 화면은 키보드가 올라오지 않음", $"{filter.IsFocused}", filter.IsFocused != PlatformInfo.IsTouch);
@@ -361,12 +363,11 @@ public static partial class Restore2Checks
             Dialogs.Current is null && Shows(c, "debian-12-turnkey-wordpress_18.2-1") && Shows(c, L.T("StorageTemplates_Done")));
 
         // 고르지 않고 돌아와도 다시 할 수 있다
-        if (c.Desktop) Click(c, "StorageTemplates_Button");
-        else ClickMenu(c, "GuestLife_MoreMenu", "StorageTemplates_Button");
+        Click(c, "StorageTemplates_Button"); // 휴대폰에서도 '더 보기'에 숨지 않는다
         c.WaitFor(() => Shows(c, "debian-13-standard"));
         await BackAsync(c);
         c.Pump(300);
-        c.Check("고르지 않고 뒤로", "단추가 다시 켜짐", WhyOff(c, "StorageUpload_Button"), WhyOff(c, "StorageUpload_Button") == "켜짐" && Requests(c).Count == 1);
+        c.Check("고르지 않고 뒤로", "단추가 다시 켜짐", WhyOff(c, "StorageTemplates_Button"), WhyOff(c, "StorageTemplates_Button") == "켜짐" && Requests(c).Count == 1);
     }
 
     private static int Rows(CheckContext c) =>
@@ -397,6 +398,11 @@ public static partial class Restore2Checks
             ColorOf(c, expired) == StatusChip.BrushOf(StatusLevel.Error) && ColorOf(c, soon) == StatusChip.BrushOf(StatusLevel.Warning));
         c.Check("토큰에 없는 값", "사용자의 만료·설명이 섞이지 않음", $"만료 없음 {TextBlocks(c).Count(t => t.Text?.Contains(L.T("Rs_NeverExpires")) == true)}줄",
             TextBlocks(c).Count(t => t.Text?.Contains(L.T("Rs_NeverExpires")) == true) == 2 && !Shows(c, "사용자 설명"));
+        if (c.Desktop)
+        {
+            var id = await CopyFromMenuAsync(c, TextBlocks(c).First(t => t.Text == "ci"), "Tables_CopyValue", "tokens-menu");
+            c.Check("토큰 칸의 [값 복사]", "사용자까지 붙은 전체 이름", id ?? "없음", id == "alice@pve!ci");
+        }
 
         Choose(c, Name("root@pam", "terraform"), "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Expires") is not null);
@@ -657,7 +663,7 @@ public static partial class Restore2Checks
 
         static string Fingerprint(string key) => System.Text.Json.Nodes.JsonNode.Parse(key)!["fingerprint"]!.GetValue<string>();
 
-        static TextBox? NameBox(CheckContext c) => FieldOrNull(c, L.T("St_TypeToConfirm", "pbs-safe"));
+        static TextBox? NameBox(CheckContext c) => FieldOrNull(c, AskName("pbs-safe"));
 
         static void ChooseKey(CheckContext c, int index)
         {
@@ -736,13 +742,6 @@ public static partial class Restore2Checks
 
     private static string Progress(CheckContext c) =>
         Dialogs.Sheet?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text?.Contains("/s") == true)?.Text ?? "-";
-
-    private static List<string> ServerLog(string prefix)
-    {
-        var args = Environment.GetCommandLineArgs();
-        using var file = new FileStream(args[Array.IndexOf(args, "--serverlog") + 1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        return [.. new StreamReader(file).ReadToEnd().Split('\n').Where(line => line.StartsWith(prefix, StringComparison.Ordinal))];
-    }
 }
 
 /// <summary>파일 저장 창 흉내 — 권하는 이름 그대로 검사 폴더에 저장한다(헤드리스에는 파일 고르기가 없다).</summary>

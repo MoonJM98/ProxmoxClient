@@ -15,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Main;
 
@@ -41,6 +42,9 @@ public sealed partial class TableTab
 
     /// <summary>내용에 맞춘 열 폭 — 이것과 다르면 사용자가 끌어 바꾼 열이다.</summary>
     private double[] _fitted = [];
+
+    /// <summary>상태(실패 까닭까지 적는다)를 다 보이는 데 드는 폭 — 좁은 표는 이보다 좁힌다.</summary>
+    private double _statusWidth;
 
     private DataGrid CreateGrid()
     {
@@ -69,7 +73,11 @@ public sealed partial class TableTab
             foreach (var row in grid.GetVisualDescendants().OfType<DataGridRow>()) FitHeight(row);
             FitColumns(ratio);
         });
-        grid.SizeChanged += (_, _) => FitFillColumns();
+        grid.SizeChanged += (_, e) =>
+        {
+            if (PlatformInfo.IsTouch && e.WidthChanged) FitNewWidth();
+            else FitFillColumns();
+        };
         grid.SelectionChanged += (_, _) =>
         {
             if (!_arranging) UpdateActionState();
@@ -94,6 +102,7 @@ public sealed partial class TableTab
         LetColumnsShrink(grid);
         grid.PointerMoved += ShowCutText;
         grid.ContextRequested += ShowCellMenu;
+        Tables.CopyOnKey(grid, row => RowText((TableRow)row));
         AddDragging(grid);
         return grid;
     }
@@ -265,7 +274,7 @@ public sealed partial class TableTab
     }
 
     /// <summary>
-    ///     열 폭을 내용에 맞춘다(지정 폭 이상 · MaxWidth 이하) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.
+    ///     열 폭을 내용에 맞춘다(지정 폭 이상 · MaxWidth 이하, 좁은 표는 내용만큼만) — 새로 읽을 때는 넓히기만 하고, 사용자가 바꾼 열은 두고, 채움 열은 뺀다.
     ///     글자 크기가 바뀌었으면(<paramref name="ratio" />) 처음부터 다시 맞추고, 사용자가 바꾼 열은 그 비율로 바꾼다.
     /// </summary>
     private void FitColumns(double ratio = 1)
@@ -280,7 +289,6 @@ public sealed partial class TableTab
         {
             var column = _columns[i];
             var shown = _grid.Columns[i];
-            shown.IsVisible = IsShown(column, _rows);
             if (column.Width <= 0) continue;
 
             if (IsResized(i))
@@ -294,7 +302,7 @@ public sealed partial class TableTab
             }
 
             // 체크 열은 머리글만큼이면 된다. 글자가 커져도 지정 폭은 그대로 — 모자란 열만 내용이 넓힌다
-            var least = TableFormats.IsCheck(column.Format) ? 0 : Math.Min(column.Width, TextScale.Of(column.Width));
+            var least = TableFormats.IsCheck(column.Format) || IsNarrow ? 0 : Math.Min(column.Width, TextScale.Of(column.Width));
             if (ratio == 1) least = Math.Max(least, _fitted[i]);
             // 머리글은 여백 + 정렬 화살표 자리 + 열 나눔 손잡이까지 — 칸보다 더 넉넉해야 한글 머리글이 잘리지 않는다
             var widest = TextWidth(L.T(column.HeaderKey), headerFace) + HeaderPadding;
@@ -303,10 +311,21 @@ public sealed partial class TableTab
             foreach (var row in _rows)
                 widest = Math.Max(widest, TextWidth(isStatus ? StatusOf(row)?.Text ?? "" : TextOf(row, column), face) + padding
                     + (IsTags(column) ? TagPadding * GuestTags.Split(RawOf(row, column)).Length : 0));
-            SetWidth(i, Math.Clamp(Math.Ceiling(widest), least, Math.Max(least, TextScale.Of(LimitOf(i)))));
+            var width = Math.Clamp(Math.Ceiling(widest), least, Math.Max(least, TextScale.Of(LimitOf(i))));
+            if (i == _statusColumn && IsNarrow) _statusWidth = width; // 다른 열을 정한 뒤 남는 자리에 맞춘다
+            else SetWidth(i, width);
         }
 
         FitFillColumns();
+        Dispatcher.UIThread.Post(_grid.InvalidateMeasure); // 다시 재지 않으면 바꾸기 전의 폭으로 옆으로 밀리는 막대가 남는다
+    }
+
+    /// <summary>태블릿을 돌리거나 폴더블을 폈다 — 좁은 표와 넓은 표는 열 폭이 달라 처음부터 다시 맞춘다.</summary>
+    private void FitNewWidth()
+    {
+        for (var i = 0; i < _fitted.Length; i++)
+            if (!IsResized(i)) _fitted[i] = 0;
+        FitColumns();
     }
 
     private void SetWidth(int column, double width)
@@ -327,10 +346,10 @@ public sealed partial class TableTab
     /// </summary>
     private void FitFillColumns()
     {
+        ShowColumns();
         var shown = _grid!.Columns.Where(c => c.IsVisible).ToList();
         var fills = shown.Where(c => c.Width.IsStar).ToList();
-        double Room(int columns) =>
-            (_grid.Bounds.Width - Tables.ChromeWidth - shown.Take(columns).Except(fills).Sum(c => c.Width.Value)) / fills.Count;
+        double Room(int columns) => (InnerWidth - shown.Take(columns).Except(fills).Sum(c => c.Width.Value)) / fills.Count;
 
         for (var i = 0; i < _fitted.Length && Room(shown.Count) < SqueezedColumnWidth; i++)
             if (_fitted[i] > LimitOf(i) && !IsResized(i)) SetWidth(i, LimitOf(i));
@@ -339,6 +358,50 @@ public sealed partial class TableTab
         if (room < SqueezedColumnWidth) room = Room(shown.FindLastIndex(c => c.Width.IsStar));
         foreach (var column in fills)
             column.MinWidth = room < SqueezedColumnWidth ? MinFillColumnWidth : Math.Min(room, MinFillColumnWidth);
+
+        // 옆으로 밀어도 누구의 값인지 보이게 이름까지는 붙들어 둔다 — 좁은 표에서는 다른 열을 볼 자리가 없어진다
+        var named = _grid.Columns.Take(_titleColumn + 1).Where(shown.Contains).Sum(c => c.Width.IsStar ? c.MinWidth : c.Width.Value);
+        _grid.FrozenColumnCount = named * 2 < _grid.Bounds.Width ? _titleColumn + 1 : 0;
+    }
+
+    /// <summary>열이 쓸 수 있는 폭 — 손가락 화면의 스크롤 막대는 표 위에 얹히므로 테두리만 뺀다.</summary>
+    private double InnerWidth => _grid!.Bounds.Width - (PlatformInfo.IsTouch ? 2 : Tables.ChromeWidth);
+
+    /// <summary>손가락으로 쓰는 좁은 표(세워 든 태블릿·펼친 폴더블).</summary>
+    private bool IsNarrow => PlatformInfo.IsTouch && _grid!.Bounds.Width < NavWindow.NarrowWidth - 2 * PageMargin.Side;
+
+    /// <summary>
+    ///     값이 있는 열을 보인다. 좁은 표는 옆으로 밀지 않아도 되게 덜 급한 열을 오른쪽부터 뺀다 — 휴대폰에서 상세에만 두는 열, 그다음 요약.
+    ///     뺀 값은 메뉴의 [자세히]에 있다.
+    /// </summary>
+    private void ShowColumns()
+    {
+        var shown = Enumerable.Range(0, _columns.Count).Where(i => IsShown(_columns[i], _rows)).ToList();
+        var dropped = new List<int>();
+        if (IsNarrow)
+        {
+            foreach (var i in shown.Where(i => i != _titleColumn && i != _statusColumn && !_columns[i].IsProblem && _columns[i].Mobile != MobileColumn.Chip)
+                         .OrderBy(_summaryColumns.Contains).ThenByDescending(i => i))
+            {
+                if (Room(_summaryColumns.Contains(i)) >= 0) break;
+
+                dropped.Add(i);
+            }
+
+            if (_statusColumn >= 0 && _columns[_statusColumn].Width > 0 && !IsResized(_statusColumn))
+                SetWidth(_statusColumn, Math.Min(_statusWidth, SpaceOf(_statusColumn, true) + Math.Max(0, Room(true))));
+        }
+
+        for (var i = 0; i < _columns.Count; i++) _grid!.Columns[i].IsVisible = shown.Contains(i) && !dropped.Contains(i);
+        _dropped.Text = L.T("Tables_DroppedColumns", string.Join(", ", dropped.Order().Select(i => L.T(_columns[i].HeaderKey))));
+        _dropped.IsVisible = dropped.Count > 0 && _rows.Count > 0;
+
+        // 까닭까지 적은 긴 상태는 요약 열을 빼기 전에 지정 폭까지 줄인다(shortStatus)
+        double Room(bool shortStatus) => InnerWidth - shown.Except(dropped).Sum(i => SpaceOf(i, shortStatus));
+
+        double SpaceOf(int i, bool shortStatus) => _columns[i].Width <= 0 ? SqueezedColumnWidth
+            : i != _statusColumn || IsResized(i) ? _grid!.Columns[i].Width.Value
+            : shortStatus ? Math.Min(_statusWidth, TextScale.Of(_columns[i].Width)) : _statusWidth;
     }
 
     private static double TextWidth(string text, Typeface face)
@@ -357,7 +420,7 @@ public sealed partial class TableTab
         var full = RowAt(cell) is { } row && ColumnAt(cell) is { } column && !TableFormats.IsCheck(column.Format)
             ? FullText(row, column)
             : cell.Text;
-        var isCut = full != cell.Text || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
+        var isCut = OneLine(full) != OneLine(cell.Text) || cell.TextLayout.TextLines.Any(line => line.HasCollapsed);
         ToolTip.SetTip(cell, isCut ? full : null);
     }
 
@@ -368,7 +431,7 @@ public sealed partial class TableTab
             : null;
     }
 
-    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사].</summary>
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기) — 이 행에 할 작업과 [값 복사][줄 복사], 값이 웹 주소면 [주소 열기].</summary>
     private void ShowCellMenu(object? sender, ContextRequestedEventArgs e)
     {
         if (RowAt(e.Source) is not { } row) return;
@@ -376,26 +439,38 @@ public sealed partial class TableTab
         e.Handled = true;
         _grid!.SelectedItem = row;
         var menu = new MenuFlyout();
-        if (CanOpen(row))
-        {
-            var open = new MenuItem { Header = L.T("TableTab_Open"), Icon = MenuIcon("IconExternal") };
-            open.Click += (_, _) => Open(row);
-            menu.Items.Add(open);
-        }
+        if (CanOpen(row)) menu.Items.Add(Item("TableTab_Open", "IconExternal", () => Open(row)));
 
         AddItems(menu, _rowActions.Where(a => Applies(a, row)));
         UpdateItems(menu);
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
+        if (PlatformInfo.IsTouch) menu.Items.Add(Item("Dialog_Details", "IconInfo", () => _ = ShowDetailAsync(row))); // 잘린 글을 올려 볼 마우스가 없다
         if (ColumnAt(e.Source) is { } column) menu.Items.Add(CopyItem("Tables_CopyValue", FullText(row, column)));
-        menu.Items.Add(CopyItem("Tables_CopyRow", string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => FullText(row, c)))));
+        menu.Items.Add(CopyItem("Tables_CopyRow", RowText(row)));
+        if (CopyPart is { } part && part.Of(row.Source) is { Length: > 0 } text) menu.Items.Add(CopyItem(part.LabelKey, text));
+        if (ColumnAt(e.Source) is { } at && WebLink.Parse(FullText(row, at)) is { } address)
+            menu.Items.Add(Item("Tables_OpenAddress", "IconExternal", () => _ = WebLink.OpenAsync(address)));
         menu.ShowAt(_grid, showAtPointer: true);
     }
 
-    private static MenuItem CopyItem(string labelKey, string text)
+    /// <summary>줄의 모든 칸을 탭으로 — 여러 줄인 값(주소 여럿)도 한 줄로 이어야 표에 붙여 넣을 때 줄이 갈리지 않는다.</summary>
+    private string RowText(TableRow row) =>
+        string.Join('\t', _columns.Where(c => IsShown(c, _rows)).Select(c => OneLine(FullText(row, c))));
+
+    private static string OneLine(string? text) => text?.Replace("\n", ", ") ?? string.Empty;
+
+    internal static MenuItem CopyItem(string labelKey, string text)
     {
-        var item = new MenuItem { Header = L.T(labelKey), Icon = MenuIcon("IconCopy"), IsEnabled = text.Length > 0 };
-        item.Click += async (_, _) => await ClipboardHelper.SetTextAsync(text);
+        var item = Item(labelKey, "IconCopy", () => _ = ClipboardHelper.SetTextAsync(text));
+        item.IsEnabled = text.Length > 0;
+        return item;
+    }
+
+    internal static MenuItem Item(string labelKey, string iconKey, Action run)
+    {
+        var item = new MenuItem { Header = L.T(labelKey), Icon = MenuIcon(iconKey) };
+        item.Click += (_, _) => run();
         return item;
     }
 

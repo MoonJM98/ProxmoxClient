@@ -14,6 +14,9 @@ public enum ByteDisplayUnit
     PB = 5
 }
 
+/// <summary>창의 크기(배율을 뺀 값)와 왼쪽 위(화면 픽셀) — 최대화한 창은 풀었을 때의 것이다.</summary>
+public sealed record WindowPlace(double Width, double Height, int X, int Y, bool IsMaximized);
+
 /// <summary>앱 전역 설정 — 불변 record, 외부 입력은 항상 <see cref="Normalize" /> 를 거친다.</summary>
 public sealed record AppSettings
 {
@@ -69,6 +72,14 @@ public sealed record AppSettings
 
     public double TaskPanelHeight { get; init; } = DefaultTaskPanelHeight;
 
+    /// <summary>마지막으로 닫은 메인 창(PC) — 없으면 처음 크기로 연다.</summary>
+    public WindowPlace? MainWindow { get; init; }
+
+    /// <summary>마지막으로 닫은 셸 창과 게스트 화면(VNC·RDP) 창 — 자리는 쓰지 않는다. 열 때마다 메인 창 옆으로 정한다.</summary>
+    public WindowPlace? ShellWindow { get; init; }
+
+    public WindowPlace? ScreenWindow { get; init; }
+
     /// <summary>입력 창의 '고급' 칸을 펼쳐 둘지.</summary>
     public bool ShowAdvancedFields { get; init; }
 
@@ -99,8 +110,13 @@ public sealed record AppSettings
             // 잘못 저장된 값(0·음수·지나치게 큼)은 기본값으로
             GuestDetailHeight = GuestDetailHeight is >= 110 and <= 2000 ? GuestDetailHeight : DefaultGuestDetailHeight,
             NodeListWidth = NodeListWidth is >= 180 and <= 2000 ? NodeListWidth : DefaultNodeListWidth,
-            TaskPanelHeight = TaskPanelHeight is >= MinTaskPanelHeight and <= 2000 ? TaskPanelHeight : DefaultTaskPanelHeight
+            TaskPanelHeight = TaskPanelHeight is >= MinTaskPanelHeight and <= 2000 ? TaskPanelHeight : DefaultTaskPanelHeight,
+            MainWindow = Usable(MainWindow),
+            ShellWindow = Usable(ShellWindow),
+            ScreenWindow = Usable(ScreenWindow)
         };
+
+        static WindowPlace? Usable(WindowPlace? place) => place is { Width: >= 200 and <= 20000, Height: >= 200 and <= 20000 } ? place : null;
     }
 }
 

@@ -28,15 +28,15 @@ public static partial class NodeChecks
 
         // 재부팅 — 노드 이름을 똑같이 적어야 보낸다
         ChooseIn(c, "Guest_Power", "NodePower_Reboot", "actions-power");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("pve1")) is not null);
         c.Shot("actions-reboot");
         c.Check("재부팅 창의 단추", "하는 일이 적힘", $"{SubmitButton().Content}", SubmitButton().Content as string == L.T("NodePower_Reboot"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "pve2");
+        Type(c, Field(c, AskName("pve1")), "pve2");
         ClearRequests(c);
         Submit(c);
         c.Check("다른 이름을 적으면", "알리고 보내지 않음", $"{SheetError(c)} · 요청 {Requests(c).Count}",
             SheetError(c) == L.T("Action_TypeToConfirmMismatch", "pve1") && Requests(c).Count == 0);
-        Type(c, Field(c, "Action_TypeToConfirm"), "pve1");
+        Type(c, Field(c, AskName("pve1")), "pve1");
         var sent = Send(c, typed: true);
         c.Shot("actions-sent");
         c.Check("재부팅", "그 노드에만", Text(sent), Text(sent) == "POST /nodes/pve1/status command=reboot");

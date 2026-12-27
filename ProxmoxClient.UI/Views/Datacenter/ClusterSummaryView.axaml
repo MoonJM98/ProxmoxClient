@@ -13,7 +13,7 @@
         <ScrollViewer>
             <StackPanel x:Name="Body" Classes="body" Spacing="12">
                 <Border Classes="banner" IsVisible="{Binding HasError}">
-                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" />
                 </Border>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsLoaded}">
@@ -70,7 +70,7 @@
                                 <Button Grid.Column="1" Classes="link" Margin="0,-12,-8,-12" Content="{l:Tr Common_More}"
                                         Command="{Binding OpenTabCommand}" CommandParameter="notes" IsVisible="{Binding HasMoreMemo}" />
                             </Grid>
-                            <v:MarkdownView Text="{Binding Memo}" />
+                            <v:MarkdownView Text="{Binding Memo}" IsPreview="{Binding HasMoreMemo}" />
                         </StackPanel>
                     </Border>
 
@@ -113,11 +113,11 @@
                                                 CommandParameter="{Binding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
                                                 <Ellipse Classes="dot" Fill="{Binding Node.Status, Converter={x:Static c:Conv.StatusBrush}}" />
-                                                <DockPanel Grid.Column="1" Margin="10,0">
-                                                    <TextBlock Text="{Binding Node.Node}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    <TextBlock Classes="subtle" Margin="10,0,0,0" Text="{Binding Detail}"
-                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                </DockPanel>
+                                                <!-- 이름이 길면 주소는 아랫줄로 -->
+                                                <WrapPanel Grid.Column="1" Margin="10,0" ItemSpacing="10">
+                                                    <TextBlock Text="{Binding Node.Node}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock Classes="subtle" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                </WrapPanel>
                                                 <TextBlock Grid.Column="2" Classes="subtle" VerticalAlignment="Center"
                                                            Text="{Binding Node.UptimeSeconds, Converter={x:Static c:Conv.Uptime}}"
                                                            IsVisible="{Binding Node.IsOnline}" />

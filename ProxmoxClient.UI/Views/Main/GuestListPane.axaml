@@ -38,7 +38,7 @@
             <MenuItem Header="{l:Tr Shell_TakeSnapshot}" Icon="{vm:MenuIcon IconCamera}" Command="{Binding TakeSnapshotCommand}"
                       IsVisible="{Binding CanOpenSnapshots}" IsEnabled="{Binding NoSnapshotReason, Converter={x:Static ObjectConverters.IsNull}}"
                       ToolTip.Tip="{Binding NoSnapshotReason}" ToolTip.ShowOnDisabled="True" />
-            <MenuItem Header="{l:Tr Shell_BackupNow}" Icon="{vm:MenuIcon IconArchive}" Command="{Binding BackupNowCommand}"
+            <MenuItem Header="{l:Tr Shell_BackupNow}" Icon="{vm:MenuIcon IconSave}" Command="{Binding BackupNowCommand}"
                       IsVisible="{Binding Session.Permissions.CanBackup}" />
             <Separator IsVisible="{Binding Session.Permissions.CanBackup}" />
             <MenuItem Header="{l:Tr Shell_SnapshotList}" Icon="{vm:MenuIcon IconCamera}"
@@ -57,11 +57,19 @@
             <MenuItem Header="{l:Tr Common_Copy}" Icon="{vm:MenuIcon IconClipboard}">
                 <MenuItem Header="{l:Tr Main2_CopyId}" Command="{Binding CopyGuestCommand}" CommandParameter="id" />
                 <MenuItem Header="{l:Tr Main2_CopyName}" Command="{Binding CopyGuestCommand}" CommandParameter="name" />
+                <!-- 주소가 여럿이면 하위 메뉴에서 고른다 -->
                 <MenuItem Header="{l:Tr Main2_CopyIp}" Command="{Binding CopyGuestCommand}" CommandParameter="ip"
-                          IsEnabled="{Binding HasGuestAddress}" />
+                          IsEnabled="{Binding HasGuestAddress}" ItemsSource="{Binding AddressChoices}">
+                    <MenuItem.ItemContainerTheme>
+                        <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="x:String">
+                            <Setter Property="Command" Value="{Binding $parent[ContextMenu].((vm:MainViewModel)DataContext).CopyGuestCommand}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </ControlTheme>
+                    </MenuItem.ItemContainerTheme>
+                </MenuItem>
             </MenuItem>
             <Separator IsVisible="{Binding Session.Permissions.CanAllocate}" />
-            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile, Brush=BrushErr}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template" IsVisible="{Binding CanConvertToTemplate}" />
             <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Delete" IsVisible="{Binding Session.Permissions.CanAllocate}" />
@@ -172,7 +180,7 @@
                             <!-- 태그는 이름 옆에 한 줄로 — 자리가 모자라면 태그부터 잘린다 -->
                             <vm:CellPanel Spacing="8">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding Name}" />
+                                           PointerMoved="OnNamePointerMoved" />
                                 <Border Classes="templateChip" IsVisible="{Binding IsTemplate}">
                                     <TextBlock Classes="dim" Text="{l:Tr MainWindow_43}" FontSize="{DynamicResource Font11}" />
                                 </Border>

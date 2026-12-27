@@ -1,5 +1,5 @@
 # PC 메인 화면 검사용 — /__fake/set?키=값 으로 서버 동작을 바꾼다(창구는 main_screens.py).
-#   resources_fail      1 이면 /cluster/resources 를 거절한다(연결 끊김 표시)
+#   resources_fail      1 이면 /cluster/resources 를 거절한다(연결 끊김 표시). 502 면 서버 앞의 프록시가 거절한 것
 #   resources_delay_ms  그 응답을 늦춘다(첫 목록을 읽기 전 모습)
 #   resources_empty     1 이면 게스트가 하나도 없는 서버
 #   guest_cpu           "200:0.99" 이면 그 게스트의 CPU 사용률을 바꾼다
@@ -28,6 +28,8 @@ def resources(m, query, body):
     time.sleep(int(STATE.STATE_FLAGS.get('resources_delay_ms', '0')) / 1000)
     if flag('resources_fail'):
         raise STATE.PveError(500, 'unable to read cluster state')
+    if STATE.STATE_FLAGS.get('resources_fail') == '502':
+        raise STATE.PveError(502, 'Bad Gateway')
     rows = answer('GET', m.string, query, body)
     if flag('resources_empty'):
         rows = [r for r in rows if r['type'] not in ('qemu', 'lxc')]

@@ -99,6 +99,10 @@ dotnet run --project tools/UiSnapshot -- --port <포트> --out <폴더> --mode m
   - 검사: `AUDIT=1 dotnet tools/UiSnapshot/... --mode mobile --target <화면>` → `AUDIT` 줄(두 줄 글자·잘림·화면 밖·
     두 줄 단추 줄·좁은 입력)이 없어야 한다.
 - 데스크톱 표는 WPF TableTab 과 같이 행 사이 가로선.
+- 서버에서 읽는 화면은 `LoadState`(`Views/Shared`) — 처음 읽거나 [다시 시도]를 누른 때만 진행 막대를 보이고(주기로 읽을 때마다 깜빡이지 않게),
+  못 읽으면 까닭과 [다시 시도]를 보인다. 못 읽은 것을 읽은 것으로 치지 않는다 — 탭을 다시 열면 또 읽는다.
+- 오류처럼 옮겨 적게 되는 글은 `SelectableTextBlock` — 길게 누르거나 오른쪽 단추로 누르면 [복사]가 뜬다(앱 전체에 `TextCopyMenu` 하나).
+  Tab 이 멈추지 않게 `KeyboardNavigation.IsTabStop="False"` 를 붙인다(`DialogStatus` 는 스타일이 한다). 웹 주소를 찾고 여는 것은 `WebLink` 를 쓴다.
 
 ## 글자 크기와 폭
 

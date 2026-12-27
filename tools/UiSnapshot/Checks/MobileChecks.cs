@@ -317,11 +317,20 @@ public static class MobileChecks
     private static async Task Chips(CheckContext c, object? home)
     {
         await OpenDatacenterAsync(c, "GuestTab_Backup");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("mon..fri 23:30") == true), 3000);
+        var weekdays = DatacenterChecks.Weekdays(c);
+        c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains(weekdays) == true), 3000);
         c.Shot("chips-backup-jobs");
-        var off = RowTexts(c).First(text => text.Contains("mon..fri 23:30"));
+        var off = RowTexts(c).First(text => text.Contains(weekdays));
         c.Check("꺼진 작업의 다음 실행", "PC 는 '— (꺼짐)', 휴대폰은 칩만", off,
-            c.Desktop ? off.Contains(L.T("Mb_NextRunOff")) : off.Contains($"{L.T("Common_Disabled")} mon..fri 23:30 · pbs-main"));
+            c.Desktop ? off.Contains(L.T("Mb_NextRunOff")) : off.Contains($"{L.T("Common_Disabled")} {weekdays} · pbs-main"));
+        if (!c.Desktop)
+        {
+            SelectRow(c, weekdays);
+            c.Check("상세 시트의 일정", "서버의 글 그대로", "", HasText(c, "mon..fri 23:30"));
+            AppServices.Dialogs.HandleBack();
+            c.Pump(300);
+        }
+
         await HomeAsync(c, home);
 
         await OpenStorageAsync(c, "local", "GuestTab_Backup");
@@ -578,9 +587,12 @@ public static class MobileChecks
             var close = Button("Common_Close");
             var end = Bottom(close);
             var stop = Button("GuestPower_Stop");
+            var widest = Visible<Button>(c).Max(b => b.Bounds.Width);
             stop.BringIntoView();
             c.Pump(300);
             var reached = Bottom(stop) <= close.TranslatePoint(default, c.Window)!.Value.Y;
+            c.Shot(turned ? "sheet-low-turned-end" : "sheet-low-end");
+            c.Check($"시트의 단추 폭({(turned ? "연 채 눕힘" : "눕힘")})", "400 까지", $"가장 넓은 단추 {widest:0}", widest <= 400);
             ClickAt(c, close);
             c.Check(turned ? "시트를 연 채 눕힌 화면" : "낮은 화면의 시트", "[닫기]가 화면 안에 있어 눌리고, 맨 아래 작업까지 밀어서 보인다",
                 $"[닫기] 끝 {end:0} / {c.Window.Height:0} · 닫힘 {sheet.IsCompleted} · 강제 정지 {reached}", end <= 360 && sheet.IsCompleted && reached);
@@ -648,12 +660,23 @@ public static class MobileChecks
         Open("GuestTab_Snapshots");
         await BackAsync(c);
         Open("Phone_UsageGraph");
+        await BackAsync(c);
+        Open("Shell_BackupNow");
+        await HomeAsync(c, home);
+        await c.Wait(AppServices.Navigator.PushAsync(new GuestDetailViewModel(c.Session, Guest(c, 200))));
+        c.Pump(500);
+        Open("GuestAgent_CtNetwork");
         await HomeAsync(c, home);
         await c.Wait(AppServices.Navigator.PushAsync(new NodeDetailViewModel(c.Session, c.Cluster.Nodes.First(n => n.Node == "pve1"), c.Cluster.Guests)));
         c.Pump(500);
         Open("Phone_UsageGraph");
+        await BackAsync(c);
+        Open("NodeTab_Shell");
         c.Check("하위 화면 제목", "기능 · 대상", string.Join(" | ", titles), titles.SequenceEqual(
-            [$"{L.T("GuestTab_Snapshots")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · pve1"]));
+        [
+            $"{L.T("GuestTab_Snapshots")} · 100 web-01", $"{L.T("Phone_UsageGraph")} · 100 web-01", $"{L.T("Shell_BackupNow").TrimEnd('…')} · 100 web-01",
+            $"{L.T("GuestAgent_CtNetwork")} · 200 dns", $"{L.T("Phone_UsageGraph")} · pve1", $"{L.T("NodeTab_Shell")} · pve1"
+        ]));
         await HomeAsync(c, home);
 
         void Open(string labelKey)
@@ -687,8 +710,9 @@ public static class MobileChecks
             ("DcTab_Ha", "DcTab_HaRules", [$"{L.T("Dc2_NodesPrefer")} · vm:100 · {L.T("Dc2_NodePriority", "pve1", 2)}, {L.T("Dc2_NodePriority", "pve2", 1)}", $"{L.T("DcHaRules_Apart")} · vm:100, vm:101"]),
             ("DcTab_Sdn", "DcSdn_Vnets", [$"{L.T("DcSdn_Zone")} prod · {L.T("DcSdn_Tag")} 100"]),
             ("DcTab_Storage", null, [$"{L.T("StorageType_Dir")} · {L.T("StorageContent_Iso")}"]),
-            ("GuestTab_Backup", null, [$"21:00 · {L.T("Table_NextRun")} 20"]),
-            ("DcTab_Replication", null, ["pve1 → pve2"]),
+            ("GuestTab_Backup", null, [$"{L.T("Mb_AndMore", "101 db-01", 1)} {L.T("Common_Enabled")} {L.T("Dc2_Daily")} · {L.T("Table_NextRun")} 20",
+                L.T("DcBackup_AllExcept", "9000 debian-12-template"), L.T("DcBackup_PoolSelection", "prod")]),
+            ("DcTab_Replication", null, [$"100 web-01 {L.T("Common_Enabled")} pve1 → pve2 · {L.T("Dc2_Every15")}"]),
             ("ClusterLog_Tab", null, [L.T("Mb_LogTaskEnd", $"{L.T("TaskType_vzdump")} · 100 OK"), L.T("Mb_LogTaskStart", L.T("TaskType_qmstart"))])
         ];
         var wrong = new List<string>();
@@ -705,7 +729,7 @@ public static class MobileChecks
         await OpenNodeAsync(c, "pve1", "NodeTab_Subscription");
         await Read("NodeTab_Subscription", $"{L.T("NodeSubscription_Level")} Community", $"{L.T("NodeSubscription_CheckTime")} 20");
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");
-        await Read("NodeReplication", $"→ pve2 · */15 · {L.T("NodeReplication_LastSync")} 20");
+        await Read("NodeReplication", $"100 web-01 → pve2 {L.T("Tables_State_ok")} {L.T("Dc2_Every15")} · {L.T("NodeReplication_LastSync")} 20");
         await OpenAsync(c, 100, "snapshots");
         await Read("Snapshots", "weekly-2026-10 20");
         c.Check("카드의 글", "값마다 이름이 있고 숫자째 남은 시각·바이트 수가 없음", wrong.Count == 0 ? "모두 보임" : string.Join(" / ", wrong), wrong.Count == 0);

@@ -77,7 +77,7 @@
     <value>최근 작업</value>
   </data>
   <data name="Shell_RecentTasksHint" xml:space="preserve">
-    <value>최근 작업을 봅니다. 실패는 지난 24시간에 난 것만 셉니다.</value>
+    <value>최근 작업을 봅니다. 실패는 지난 24시간에 난 것 가운데 아직 보지 않은 것만 셉니다.</value>
   </data>
   <data name="Shell_TargetHint" xml:space="preserve">
     <value>이름·번호·노드로 찾기</value>
@@ -107,13 +107,13 @@
     <value>스냅숏 만들기…</value>
   </data>
   <data name="Shell_TakeSnapshotTitle" xml:space="preserve">
-    <value>스냅숏 만들기 - {0}</value>
+    <value>스냅숏 만들기 · {0}</value>
   </data>
   <data name="Shell_BackupNow" xml:space="preserve">
     <value>지금 백업…</value>
   </data>
   <data name="Shell_BackupNowTitle" xml:space="preserve">
-    <value>지금 백업 - {0}</value>
+    <value>지금 백업 · {0}</value>
   </data>
   <data name="Shell_SnapshotList" xml:space="preserve">
     <value>스냅숏 목록</value>

@@ -350,6 +350,21 @@ Every registered security key and passkey will stop working, and users who sign 
   <data name="Dc2_Yearly" xml:space="preserve">
     <value>January 1 at 00:00</value>
   </data>
+  <data name="Dc2_EveryMinutes" xml:space="preserve">
+    <value>Every {0} minutes</value>
+  </data>
+  <data name="Dc2_EveryHours" xml:space="preserve">
+    <value>Every {0} hours</value>
+  </data>
+  <data name="Dc2_ScheduleAt" xml:space="preserve">
+    <value>{0} at {1}</value>
+  </data>
+  <data name="Dc2_EveryDay" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Dc2_DayRange" xml:space="preserve">
+    <value>{0} to {1}</value>
+  </data>
   <data name="Dc2_NextRuns" xml:space="preserve">
     <value>Next runs: {0}</value>
   </data>
@@ -405,7 +420,7 @@ Every registered security key and passkey will stop working, and users who sign 
     <value>Job details</value>
   </data>
   <data name="Dc2_JobDetailTitle" xml:space="preserve">
-    <value>Backup job {0}</value>
+    <value>Backup job · {0}</value>
   </data>
   <data name="Dc2_JobSettings" xml:space="preserve">
     <value>Settings</value>
@@ -456,7 +471,7 @@ Every registered security key and passkey will stop working, and users who sign 
     <value>{0} running container(s) ({1}) are restarted while they move, so their services are interrupted.</value>
   </data>
   <data name="Dc2_PoolAclTitle" xml:space="preserve">
-    <value>Permissions of pool {0}</value>
+    <value>Pool permissions · {0}</value>
   </data>
   <data name="Dc2_PoolAclHint" xml:space="preserve">
     <value>Permissions granted on this pool. They also apply to the guests and storages in it.</value>

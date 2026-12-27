@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Guest2_RestoreTitle" xml:space="preserve">
-    <value>{0} {1} 백업({2}) 복원</value>
+    <value>백업({2}) 복원 · {0} {1}</value>
   </data>
   <data name="Guest2_RestoreUnknown" xml:space="preserve">
     <value>어떤 게스트의 백업인지 알 수 없어 여기서 복원할 수 없습니다.</value>
@@ -50,7 +50,7 @@
     <value>{0} {1}을(를) 정지하지 못했습니다: {2}</value>
   </data>
   <data name="Guest2_OverwriteTitle" xml:space="preserve">
-    <value>{0} {1} 덮어쓰기</value>
+    <value>덮어쓰기 · {0} {1}</value>
   </data>
   <data name="Guest2_Template" xml:space="preserve">
     <value>템플릿</value>

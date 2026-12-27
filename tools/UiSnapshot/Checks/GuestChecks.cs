@@ -50,6 +50,7 @@ public static class GuestChecks
                 c.Shot("stuck-" + name);
                 Console.WriteLine(ex.StackTrace);
                 c.Check(name, "끝까지 진행", $"{ex.GetType().Name}: {ex.Message}", false);
+                AppServices.Dialogs.CloseSheets(); // 적던 창은 뒤로 가기에 물어 끝나지 않는다
                 while (AppServices.Dialogs.HandleBack()) c.Pump(200);
                 while (c.Nav.CurrentPage != home)
                 {
@@ -306,6 +307,8 @@ public static class GuestChecks
         c.Check("켜진 게스트", "종료·재부팅·콘솔·전원", string.Join(" · ", HeaderButtons(c)),
             HeaderButtons(c).SequenceEqual([L.T("GuestPower_Shutdown"), L.T("GuestPower_Reboot"), L.T("GuestTab_Console"), L.T("Guest_Power")]));
 
+        var menu = Visible<ListBox>(c).First(list => list.Classes.Contains("nav")).FindAncestorOfType<ScrollViewer>()!;
+        var top = menu.TranslatePoint(default, c.Window)!.Value.Y;
         ClearRequests(c);
         Click(c, "GuestPower_Shutdown");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
@@ -315,6 +318,9 @@ public static class GuestChecks
         c.Shot("header-stopped");
         c.Check("종료", "상태와 단추가 바뀜", string.Join(" · ", HeaderButtons(c)) + " / " + Text(Requests(c).Single()),
             HasText(c, "Status_Stopped") && HeaderButtons(c)[0] == L.T("GuestPower_Start") && Requests(c).Single()["path"].EndsWith("/100/status/shutdown"));
+        var (moved, task) = (menu.TranslatePoint(default, c.Window)!.Value.Y, CenterOf(c, Tip(c, "Guest2_TaskLog")).Y);
+        c.Check("작업을 걸면", "메뉴는 제자리, 작업은 메뉴 아래에", $"메뉴 {top:0} → {moved:0} · 작업 {task:0}",
+            Math.Abs(moved - top) < 3 && task > moved + menu.Bounds.Height);
 
         Click(c, "GuestPower_Start");
         Confirm(c);
@@ -501,6 +507,8 @@ public static class GuestChecks
         Click(c, "Snapshot_Rollback");
         c.WaitFor(() => AppServices.Dialogs.Current is not null);
         c.Shot("snapshots-rollback-ram");
+        var asked = AppServices.Dialogs.Current!;
+        c.Check("되돌리기 단추(RAM 포함)", "붉은 [되돌리기]", $"{asked.ConfirmText} · 붉음 {asked.IsDestructive}", asked.IsDestructive && asked.ConfirmText == L.T("Snapshot_Rollback"));
         Confirm(c);
         c.WaitFor(() => Tree(c).FirstOrDefault()?.Contains('←') == true, 15000);
         c.Check("되돌리기(RAM 포함)", "한 번만 묻고 지금 위치가 바뀜", Text(Requests(c).Single()),
@@ -522,7 +530,9 @@ public static class GuestChecks
         c.Shot("snapshots-rollback");
         c.Check("되돌리기 경고", "이후 변경이 사라진다고 알리고, 켜져 있던 게스트는 다시 켬", "",
             TextBlocks(c).Any(t => t.Text?.Contains(L.T("Snapshot_RollbackText", "before-upgrade", "100 web-01")) == true) && CheckBoxOf(c, "Snapshot_RollbackStart").IsChecked == true);
-        Click(c, "Common_Ok");
+        c.Check("되돌리기 단추", "RAM 이 없어도 붉은 [되돌리기]", $"{SubmitButton().Content} · 붉음 {SubmitButton().Classes.Contains("destructive")}",
+            SubmitButton().Content as string == L.T("Snapshot_Rollback") && SubmitButton().Classes.Contains("destructive"));
+        Submit(c);
         c.WaitFor(() => Tree(c).Count == 3 && Tree(c)[1].Contains('←'), 15000);
         c.Check("되돌리기", "start=1", Text(Requests(c).Single()), Requests(c).Single()["start"] == "1" && Tree(c)[1].Contains('←'));
 
@@ -553,7 +563,7 @@ public static class GuestChecks
             c.Shot("snapshots-card-rollback");
             c.Check("상세 카드의 되돌리기", "스냅숏 화면과 같은 창 — 켜져 있으면 다시 켬", "",
                 AppServices.Dialogs.IsSheetOpen && CheckBoxOf(c, "Snapshot_RollbackStart").IsChecked == true);
-            Click(c, "Common_Ok");
+            Submit(c);
             c.WaitFor(() => Requests(c).Count > 0 && Guest(c, 100).RunningTask is null, 15000);
             c.Check("카드에서 되돌림", "start=1", Text(Requests(c).Single()), Requests(c).Single()["start"] == "1");
             await BackAsync(c);
@@ -757,7 +767,7 @@ public static class GuestChecks
             Act(c, "GuestLife_UnlinkUnused");
             c.WaitFor(() => AppServices.Dialogs.IsSheetOpen);
             ClickAt(c, Visible<CheckBox>(c).First(b => (b.Content as string)?.StartsWith("unused0") == true));
-            Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+            Type(c, Field(c, AskName("web-01")), "web-01");
             ClearRequests(c);
         }
     }
@@ -773,6 +783,11 @@ public static class GuestChecks
 
         c.Fake("guest_task_ms=2000&guest_task_fail=qmtemplate");
         Act(c, "GuestLife_Template");
+        c.WaitFor(() => AppServices.Dialogs.Current is not null);
+        c.Shot("template-confirm");
+        var asked = AppServices.Dialogs.Current!;
+        c.Check("템플릿으로 바꾸기 전", "어느 게스트인지와 붉은 단추", $"{asked.Message} [{asked.ConfirmText}] · 붉음 {asked.IsDestructive}",
+            asked.IsDestructive && asked.ConfirmText == L.T("GuestLife_Template") && asked.Message.Contains("104 mail"));
         Confirm(c);
         c.Pump(1000);
         c.Shot("template-running");
@@ -880,8 +895,8 @@ public static class GuestChecks
         c.Check("켜진 게스트 삭제", "먼저 끄고 지울지 물음", AppServices.Dialogs.Current?.Message ?? string.Empty,
             AppServices.Dialogs.Current?.Message.Contains("db-01") == true && Requests(c).Count == 0);
         Confirm(c);
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
-        Type(c, Field(c, "Action_TypeToConfirm"), "db");
+        c.WaitFor(() => FieldOrNull(c, AskName("db-01")) is not null);
+        Type(c, Field(c, AskName("db-01")), "db");
         Submit(c);
         c.Shot("delete-name");
         c.Check("삭제 창의 단추", "[확인] 대신 붉은 [삭제]", $"{SubmitButton().Content} · 붉음 {SubmitButton().Classes.Contains("destructive")}",
@@ -890,7 +905,7 @@ public static class GuestChecks
 
         // 정지하지 못하면 지우지 않는다
         c.Fake("power_fail=101");
-        Type(c, Field(c, "Action_TypeToConfirm"), "db-01");
+        Type(c, Field(c, AskName("db-01")), "db-01");
         Submit(c);
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("timeout") == true), 15000);
         c.Shot("delete-stop-failed");
@@ -916,8 +931,8 @@ public static class GuestChecks
         await OpenActionsAsync(c, 160);
         c.Fake("guest_task_warn=qmdestroy");
         Act(c, "GuestLife_Delete");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
-        Type(c, Field(c, "Action_TypeToConfirm"), "old");
+        c.WaitFor(() => FieldOrNull(c, AskName("old")) is not null);
+        Type(c, Field(c, AskName("old")), "old");
         Submit(c);
         c.WaitFor(() => c.Nav.NavigationStack.Count == pages, 6000);
         c.Shot("delete-warned");
@@ -961,14 +976,14 @@ public static class GuestChecks
         Type(c, Field(c, "BackupList_TargetId"), "100");
         ClearRequests(c);
         Click(c, "Common_Ok");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
-        Type(c, Field(c, "Action_TypeToConfirm"), "100");
+        c.WaitFor(() => FieldOrNull(c, AskName("web-01")) is not null);
+        Type(c, Field(c, AskName("web-01")), "100");
         Submit(c);
         c.Shot("restore-overwrite");
         c.Check("덮어쓰기 창의 단추", "하는 일이 적힘", $"{SubmitButton().Content}", SubmitButton().Content as string == L.T("Guest2_Overwrite"));
         c.Check("덮어쓰기 확인", "이름이 다르면 진행하지 않음", $"요청 {Requests(c).Count}건 · {SheetError(c)}",
             Requests(c).Count == 0 && SheetError(c).Contains("web-01"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "web-01");
+        Type(c, Field(c, AskName("web-01")), "web-01");
         Submit(c);
         c.WaitFor(() => c.Nav.CurrentPage?.DataContext is TaskLogViewModel, 15000);
         var all = Requests(c);
@@ -1160,7 +1175,7 @@ public static class GuestChecks
         Click(c, "Wizard_Finish");
         c.WaitFor(() => TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true), 15000);
         c.Shot("wizard-failed");
-        c.Check("만들기 실패", "까닭을 보이고 입력은 남음", Step(c), Step(c) == L.T("Wz_Confirm") && TextBlocks(c).Any(t => t.Text?.Contains("unexpected status") == true));
+        c.Check("만들기 실패", "복사할 수 있는 까닭을 보이고 입력은 남음", Step(c), Step(c) == L.T("Wz_Confirm") && TextBlocks(c).First(t => t.Text?.Contains("unexpected status") == true) is SelectableTextBlock);
         c.Fake("guest_task_fail=none");
         ClearRequests(c);
         Click(c, "Wizard_Finish");

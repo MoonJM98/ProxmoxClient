@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using Avalonia;
@@ -8,7 +9,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -40,6 +43,66 @@ internal static class Tables
         }
     }
 
+    /// <summary>오른쪽 클릭(태블릿은 길게 누르기)과 Ctrl+C — 관리 창의 표처럼 줄을 열거나 칸의 값과 줄을 복사한다.</summary>
+    /// <param name="more">그 줄에서 더 복사할 것.</param>
+    public static void OfferMenu(DataGrid grid, Func<object, MenuItem> open, Func<object, MenuItem>? more = null)
+    {
+        CopyOnKey(grid, row => RowText(grid.Columns, row));
+        grid.ContextRequested += (_, e) =>
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext is not { } row) return;
+
+            e.Handled = true;
+            grid.SelectedItem = row;
+            var column = DataGridColumn.GetColumnContainingElement((Control)e.Source);
+            ShowMenu(grid, open(row), column is null ? string.Empty : TextOf(column, row), RowText(grid.Columns, row), more?.Invoke(row),
+                PlatformInfo.IsTouch ? () => ShowDetails(grid, row) : null);
+        };
+    }
+
+    /// <summary>누른 자리에 줄의 메뉴를 — 여는 것과 [값 복사][줄 복사].</summary>
+    /// <param name="details">줄의 모든 값을 보는 [자세히] — 손가락으로는 잘린 글을 올려서 볼 수 없다.</param>
+    public static void ShowMenu(Control list, MenuItem open, string value, string line, MenuItem? more, Action? details = null)
+    {
+        var menu = new MenuFlyout { Items = { open, new Separator() } };
+        if (details is not null) menu.Items.Add(TableTab.Item("Dialog_Details", "IconInfo", details));
+        menu.Items.Add(TableTab.CopyItem("Tables_CopyValue", value));
+        menu.Items.Add(TableTab.CopyItem("Tables_CopyRow", line));
+        if (more is not null) menu.Items.Add(more);
+        menu.ShowAt(list, showAtPointer: true);
+    }
+
+    /// <summary>줄의 모든 값 — 좁아서 뺀 열과 잘린 글까지.</summary>
+    private static void ShowDetails(DataGrid grid, object row)
+    {
+        var name = grid.Columns.First(c => c.Width.IsStar);
+        var values = grid.Columns.Select(c => ((string)c.Header, TextOf(c, row))).ToList();
+        _ = AppServices.Dialogs.ShowSheetAsync(new RowDetailSheet(TextOf(name, row), null, StatusLevel.Neutral, values, [], []));
+    }
+
+    /// <summary>Ctrl+C — 고른 줄을 [줄 복사]와 같은 글로 넣고 알린다. 표에 맡기면 따옴표가 붙고 복사됐는지 알 수 없다.</summary>
+    public static void CopyOnKey(DataGrid grid, Func<object, string> textOf)
+    {
+        grid.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.C || e.KeyModifiers != AppKeys.Command || grid.SelectedItems.Count == 0) return;
+
+            e.Handled = true;
+            _ = ClipboardHelper.SetTextAsync(string.Join('\n', grid.SelectedItems.Cast<object>().Select(textOf)));
+        }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>줄의 칸들을 탭으로 이은 글.</summary>
+    public static string RowText(IEnumerable<DataGridColumn> columns, object row) => string.Join('\t', columns.Select(c => TextOf(c, row).ReplaceLineEndings(" ")));
+
+    /// <summary>칸의 글 — 화면 밖의 줄은 그려져 있지 않으므로 열에 정해 둔 값(ClipboardContentBinding)을 읽는다.</summary>
+    private static string TextOf(DataGridColumn column, object row)
+    {
+        var cell = new ContentControl { DataContext = row };
+        using var _ = cell.Bind(ContentControl.ContentProperty, column.ClipboardContentBinding);
+        return cell.Content?.ToString() ?? string.Empty;
+    }
+
     /// <summary>뷰모델이 줄을 맞출 때마다 표의 순서도 맞춘다.</summary>
     public static void KeepSorted(DataGrid grid)
     {
@@ -52,6 +115,41 @@ internal static class Tables
         };
 
         void Resort() => Tables.Resort(grid);
+    }
+
+    /// <summary>
+    ///     찾는 말·거르기·정렬을 바꾸면 맨 위부터 보인다 — 보던 자리에 머물면 맨 앞에 온 줄을 못 보고 지나친다.
+    ///     새로 고침으로 줄이 바뀔 때는 자리를 지킨다.
+    /// </summary>
+    /// <param name="changes">바뀌면 맨 위로 갈 뷰모델의 값.</param>
+    public static void StartAtTop(DataGrid grid, params string[] changes)
+    {
+        MainViewModel? vm = null;
+        grid.DataContextChanged += (_, _) =>
+        {
+            if (vm is not null) vm.PropertyChanged -= OnChanged;
+            vm = grid.DataContext as MainViewModel;
+            if (vm is not null) vm.PropertyChanged += OnChanged;
+        };
+        grid.Sorting += (_, _) => Dispatcher.UIThread.Post(ShowTop); // 알림이 정렬보다 먼저 온다
+
+        void OnChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (changes.Contains(e.PropertyName)) ShowTop();
+        }
+
+        void ShowTop()
+        {
+            grid.UpdateLayout(); // 바뀐 줄이 놓인 뒤라야 굴러간다
+            Scroll(grid, -1e9);
+        }
+    }
+
+    /// <summary>표를 그만큼 굴린다 — 표에는 자리를 정하는 속성이 없다.</summary>
+    public static void Scroll(DataGrid grid, double by)
+    {
+        grid.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault()
+            ?.RaiseEvent(new ScrollGestureEventArgs(ScrollGestureEventArgs.GetNextFreeId(), new Vector(0, by)));
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.VisualTree;
 using ProxmoxClient.UI.Converters;
 using ProxmoxClient.UI.Localization;
@@ -84,6 +85,10 @@ public static partial class NodeChecks
             var cards = Visible<ListBoxItem>(c).Select(item => string.Join(" ", Texts(item))).ToList();
             c.Check("휴대폰 카드", "쓴 양과 메타데이터를 이름과 함께", string.Join(" / ", cards), cards.Exists(t =>
                 t.Contains(L.T("Nh_UsedOf", "310 GiB", "800 GiB", "38.8 %")) && t.Contains(L.T("Nh_MetadataOf", "4.2 %"))));
+            var colored = TextBlocks(c).SelectMany(t => t.Inlines ?? []).OfType<Run>().Where(run => run.IsSet(TextElement.ForegroundProperty))
+                .Select(run => $"{run.Text}:{run.Foreground}").ToList();
+            c.Check("휴대폰 카드의 찬 풀", "80% 부터 주황, 90% 부터 빨강 — 그 글만", string.Join(" / ", colored), colored.SequenceEqual(
+                [$"{L.T("Nh_MetadataOf", "91.0 %")}:{Conv.ErrorBrush}", $"{L.T("Nh_UsedOf", "85 GiB", "100 GiB", "85.0 %")}:{Conv.WarnBrush}"]));
         }
 
         Click(c, "NodeDisks_TabZfs");
@@ -117,12 +122,12 @@ public static partial class NodeChecks
         // 지우기 — 장치 이름을 똑같이 적어야 보낸다
         SelectRow(c, "/dev/sdc");
         TableAction(c, "NodeDisks_Wipe");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("/dev/sdc")) is not null);
         c.Shot("disk-wipe");
         var shown = string.Join(" / ", TextBlocks(c).Select(t => t.Text).Where(t => t?.Contains("1839E1D9E5F7") == true)).ReplaceLineEndings(" · ");
         c.Check("지우기 창", "종류·용도·크기·모델·일련번호", shown,
             shown.Contains("SSD") && shown.Contains(L.T("Nh_DiskPartitions")) && shown.Contains("465.66 GiB") && shown.Contains("CT500MX500SSD1"));
-        Type(c, Field(c, "Action_TypeToConfirm"), "/dev/sdc");
+        Type(c, Field(c, AskName("/dev/sdc")), "/dev/sdc");
         var sent = Send(c, typed: true);
         c.Check("지우기", "그 디스크만", Text(sent), Text(sent) == "PUT /nodes/pve1/disks/wipedisk disk=/dev/sdc");
         c.Pump(1500);

@@ -238,7 +238,7 @@ public sealed partial class DialogService : ObservableObject
         return true;
     }
 
-    private Task<bool> ShowAsync(DialogRequest request)
+    public Task<bool> ShowAsync(DialogRequest request)
     {
         request.Closed += OnClosed;
         if (Current is null)
@@ -370,6 +370,13 @@ public sealed partial class DialogRequest(string title, string message) : Observ
 
     public bool HasCancel { get; init; } = true;
 
+    /// <summary>[취소]·[확인] 말고 할 수 있는 일(주소 복사 등) — 하면 취소한 것으로 닫힌다.</summary>
+    public string? ActionText { get; init; }
+
+    public Func<Task>? Action { get; init; }
+
+    public bool HasAction => Action is not null;
+
     public bool IsDestructive { get; init; }
 
     public bool HasInput { get; init; }
@@ -402,6 +409,13 @@ public sealed partial class DialogRequest(string title, string message) : Observ
     private void Cancel()
     {
         Close(false);
+    }
+
+    [RelayCommand]
+    private async Task RunAction()
+    {
+        Close(false);
+        await Action!();
     }
 
     private void Close(bool ok)

@@ -13,8 +13,6 @@ namespace ProxmoxClient.UI.Views;
 /// <summary>아래에서 올라오는 시트의 틀 — 제목 · 내용(넘치면 스크롤) · 닫기.</summary>
 public class PhoneSheet : UserControl, IBottomSheet
 {
-    private const double MaxHeightFraction = 0.88; // 위에 원래 화면이 조금 보여 시트임을 알 수 있게
-
     public PhoneSheet(string title, Control body)
     {
         var handle = new Border
@@ -26,15 +24,13 @@ public class PhoneSheet : UserControl, IBottomSheet
         var close = new Button { Content = L.T("Common_Close"), Classes = { "wide" }, Margin = new Thickness(0, 12, 0, 0) };
         close.Click += (_, _) => Dismiss();
 
-        DockPanel.SetDock(handle, Dock.Top);
-        DockPanel.SetDock(header, Dock.Top);
+        var grip = new StackPanel { Classes = { "grip" }, Children = { handle, header } };
+        DockPanel.SetDock(grip, Dock.Top);
         DockPanel.SetDock(close, Dock.Bottom);
-        var layout = new DockPanel
+        Content = new DockPanel
         {
-            Margin = new Thickness(16, 10, 16, 12), Children = { handle, header, close, new ScrollViewer { Content = body } }
+            Margin = new Thickness(16, 10, 16, 12), Children = { grip, close, new ScrollViewer { Content = body } }
         };
-        Content = layout;
-        AttachedToVisualTree += (_, e) => layout.MaxHeight = e.RootVisual.Bounds.Height * MaxHeightFraction;
     }
 
     /// <summary>누르면 그 줄의 명령을 부르는 목록 — 명령이 시트를 닫는다.</summary>

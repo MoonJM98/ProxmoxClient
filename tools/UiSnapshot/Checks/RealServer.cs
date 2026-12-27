@@ -11,6 +11,8 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Terminal;
 using static UiSnapshot.Checks.Screen;
 
@@ -33,7 +35,8 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
         foreach (var (name, check) in new (string, Func<Task>)[]
                  {
                      ("dns", DnsAsync), ("bridge", BridgeAsync), ("acme", AcmeAsync), ("token", TokenAsync), ("realm", RealmAsync),
-                     ("disk", DiskInUseAsync), ("restore", RestoreAsync), ("upload", UploadsAsync)
+                     ("disk", DiskInUseAsync), ("restore", RestoreAsync), ("upload", UploadsAsync), ("cpulimit", CpuLimitAsync),
+                     ("clipboard", ClipboardAsync)
                  })
         {
             try
@@ -197,10 +200,10 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
         OpenRestore(note);
         Type(c, Field(c, "BackupList_TargetId"), vmid);
         Click(c, "Common_Ok");
-        c.WaitFor(() => FieldOrNull(c, "Action_TypeToConfirm") is not null);
+        c.WaitFor(() => FieldOrNull(c, AskName("e2e-old")) is not null);
         var allow = Visible<CheckBox>(c).FirstOrDefault(b => b.Content as string == L.T("Bk_AllowOtherGuest"));
         if (allow is not null) ClickAt(c, allow);
-        Type(c, Field(c, "Action_TypeToConfirm"), "e2e-old");
+        Type(c, Field(c, AskName("e2e-old")), "e2e-old");
         c.Shot("real-restore-overwrite");
         Submit(c);
         ended = Ended();
@@ -314,6 +317,79 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
 
     [GeneratedRegex(@"/tmp/paste-[\w.-]+?\.png")]
     private static partial Regex PastedImage();
+
+    // ---------------------------------------------------------------- CPU 제한·클립보드
+
+    /// <summary>코어 수 없이 CPU 제한만 둔 CT — 서버는 코어 수를 1.5 로 준다.</summary>
+    private async Task CpuLimitAsync()
+    {
+        if (!hasCt) return;
+
+        exec("pct set 200 --delete cores --cpulimit 1.5");
+        var given = "";
+        for (var i = 0; i < 40 && given != "1.5"; i++) // 서버가 목록에 옮길 때까지
+        {
+            c.Pump(1000);
+            given = Get("/cluster/resources --type vm").EnumerateArray().First(g => g.GetProperty("vmid").GetInt32() == 200).GetProperty("maxcpu").GetRawText();
+        }
+
+        await c.Wait(c.Cluster.RefreshAsync(false));
+        c.Check("ct-cpu-limit", "목록이 읽히고 2코어로 보인다", $"서버 {given} · 앱 {Guest(c, 200).CpuCount}", given == "1.5" && Guest(c, 200).CpuCount == 2);
+        exec("pct set 200 --cores 1 --delete cpulimit");
+    }
+
+    /// <summary>VNC 콘솔의 [클립보드 켜기] — 디스플레이의 종류는 그대로 두고 클립보드만 바꾼다. 껐다 켜면 이어진 것으로 안다.</summary>
+    private async Task ClipboardAsync()
+    {
+        exec("qm start 100");
+        try
+        {
+            await c.Wait(c.Cluster.RefreshAsync(false));
+            var console = await ConnectAsync();
+            await StateAsync(console); // 메뉴가 물어보는 것과 같다 — 다 물은 뒤라야 상태 줄이 바로 나온다
+            ClickAt(c, Visible<FloatingBubble>(c).Single());
+            c.Shot("real-clipboard-menu");
+            ClickMenu(c, "Con_Clipboard", "Rem_ClipNotLinked");
+            c.WaitFor(() => AppServices.Dialogs.Current is not null);
+            c.Shot("real-clipboard-ask");
+            Confirm(c);
+            c.WaitFor(() => Shows(c, L.T("Rem_ClipShareSet")), 20000);
+            c.Shot("real-clipboard");
+            var config = exec("qm config 100");
+            var pending = await StateAsync(console);
+            await BackAsync(c);
+
+            exec("qm stop 100");
+            exec("qm start 100");
+            await c.Wait(c.Cluster.RefreshAsync(false));
+            var linked = await StateAsync(await ConnectAsync());
+            await BackAsync(c);
+            c.Check("vnc-clipboard", "디스플레이는 std 그대로, 껐다 켠 뒤에 이어진다", $"{Regex.Match(config, "vga: .*")} · 켠 직후 {pending} · 껐다 켠 뒤 {linked}",
+                config.Contains("vga: std,clipboard=vnc") && pending == ClipboardLink.NeedsRestart && linked == ClipboardLink.Linked);
+        }
+        finally // 다음 검사는 꺼진 VM 에서 시작한다
+        {
+            exec("qm stop 100");
+            exec("qm set 100 --vga std");
+        }
+
+        async Task<ConsoleViewModel> ConnectAsync()
+        {
+            await c.Wait(ConsoleLauncher.OpenGuestAsync(c.Session, Guest(c, 100)));
+            var vm = (ConsoleViewModel)((ConsolePage)c.Nav.CurrentPage!).DataContext!;
+            c.WaitFor(() => vm.IsConnected, 30000);
+            c.Pump(1000);
+            if (AppServices.Dialogs.IsSheetOpen) AppServices.Dialogs.HandleBack(); // 처음 여는 손가락 화면의 안내
+            c.Pump(300);
+            return vm;
+        }
+
+        async Task<ClipboardLink> StateAsync(ConsoleViewModel vm)
+        {
+            await c.Wait(vm.Clipboard);
+            return vm.Clipboard.Result;
+        }
+    }
 
     // ---------------------------------------------------------------- 도우미
 

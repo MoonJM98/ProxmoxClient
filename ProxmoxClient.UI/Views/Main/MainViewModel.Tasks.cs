@@ -11,6 +11,8 @@ namespace ProxmoxClient.UI.Views.Main;
 /// <summary>작업 탭 — 서버의 최근 작업(<see cref="RecentTasks" />)의 검색·필터와, 다른 탭에서 펼쳐 두는 아래 작업 목록.</summary>
 public sealed partial class MainViewModel
 {
+    private const int TasksTab = 3;
+
     public ObservableCollection<PveTask> Tasks => Session.RecentTasks.Items;
 
     /// <summary>검색·필터에 맞는 작업(새 것이 위).</summary>
@@ -61,7 +63,25 @@ public sealed partial class MainViewModel
 
     partial void OnIsTaskDockOpenChanged(bool value)
     {
-        if (!_applyingSettings) _ = UpdateSettingsAsync(s => s with { TaskPanelOpen = value });
+        if (_applyingSettings) return;
+
+        _ = UpdateSettingsAsync(s => s with { TaskPanelOpen = value });
+        SeeFailures(Tasks);
+    }
+
+    partial void OnNavIndexChanged(int oldValue, int newValue)
+    {
+        if (oldValue == TasksTab || newValue == TasksTab) SeeFailures(VisibleTasks);
+    }
+
+    /// <summary>
+    ///     목록을 펼치고 접을 때, 작업 탭에 들어가고 나올 때 거기 보인 실패는 본 것이다. 보이는 내내 그러면
+    ///     펼쳐 둔 채 자리를 비운 사이의 실패를 알리지 못한다.
+    /// </summary>
+    private void SeeFailures(IEnumerable<PveTask> shown)
+    {
+        Session.RecentTasks.MarkSeen(shown);
+        if (IsLoaded) UpdateOverview();
     }
 
     [RelayCommand]
@@ -91,7 +111,7 @@ public sealed partial class MainViewModel
     {
         TaskQuery = string.Empty;
         TaskFilter = TaskFilter.Failed;
-        NavIndex = 3;
+        NavIndex = TasksTab;
     }
 
     private void ArrangeVisibleTasks()

@@ -127,7 +127,7 @@ public partial class GuestFilesPanel
             }
 
             _status.Show(Loc.T("GuestFiles_Downloaded", targets.Count), StatusLevel.Good);
-        }, transfer: true, confirmed: confirmed || _readsApproved);
+        }, transfer: [.. targets.Select(t => t.Entry.Name)], confirmed: confirmed || _readsApproved);
     }
 
     /// <summary>임시 파일로 받는다 — 실패·취소 때 반쪽 파일이 남지 않게(임시 폴더째로 지운다).</summary>
@@ -274,7 +274,7 @@ public partial class GuestFilesPanel
 
             await ListAsync(directory, ct);
             _status.Show(Loc.T("GuestFiles_Uploaded", sources.Count), StatusLevel.Good);
-        }, transfer: true, confirmed: true);
+        }, transfer: names, confirmed: true);
     }
 
     private async Task NewFolderAsync()

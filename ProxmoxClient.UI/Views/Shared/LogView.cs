@@ -76,9 +76,9 @@ public sealed class LogView : UserControl
         };
         _scroll = new ScrollViewer
         {
-            // 휴대폰은 폭이 좁아 줄을 바꾸고, PC 는 옆으로 민다
+            // 휴대폰·태블릿은 폭이 좁아 줄을 바꾸고, PC 는 옆으로 민다
             HorizontalScrollBarVisibility =
-                PlatformInfo.IsDesktop ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+                PlatformInfo.IsTouch ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
             Content = _list
         };
         _scroll.ScrollChanged += OnScrollChanged;
@@ -93,7 +93,7 @@ public sealed class LogView : UserControl
 
         var iconOnly = !PlatformInfo.IsDesktop;
         var copy = ActionBar.IconButton(L.T("Task_LogCopyAll"), "IconCopy", this, iconOnly);
-        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Text);
+        copy.Click += async (_, _) => await CopyAsync(Text);
         var save = ActionBar.IconButton(L.T("Tables_SaveFile"), "IconDownload", this, iconOnly);
         save.Click += async (_, _) => await TextFile.SaveAsync(this, Text, _fileName);
         _previous = ActionBar.IconButton(L.T("Tables_FindPrevious"), "IconArrowUp", this, true);
@@ -204,17 +204,20 @@ public sealed class LogView : UserControl
         left.Children.AddRange(buttons);
         _find[!WidthProperty] = TextScale.Size(200);
         _find.Margin = new Thickness(0, 0, 0, 4);
-        var right = new FitWrapPanel
-        {
-            VerticalAlignment = VerticalAlignment.Top,
-            Children = { _find, new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _previous, _next } } }
-        };
+        var found = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _previous, _next } };
+        var right = new FitWrapPanel { VerticalAlignment = VerticalAlignment.Top, Children = { _find, found } };
         _next.Margin = new Thickness(0, 0, 0, 4);
         hint.Margin = new Thickness(4, 0, 12, 4);
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { right, new HintBar(left, hint) } };
-        // 좁으면 찾기 칸을 단추 아래로 내린다
-        bar.SizeChanged += (_, _) => DockPanel.SetDock(right, bar.Bounds.Width >= TextScale.Of(480) ? Dock.Right : Dock.Bottom);
+        KeyboardNavigation.SetTabNavigation(bar, KeyboardNavigationMode.Local); // 찾기 칸을 먼저 놓지만 Tab 은 왼쪽 단추부터
+        foreach (var button in buttons) button.TabIndex = 0;
+        bar.SizeChanged += (_, _) => Place();
+        found.SizeChanged += (_, _) => Place();
         return bar;
+
+        // 단추들과 나란히 놓을 자리가 없으면 찾기 칸을 그 아래로 내린다
+        void Place() =>
+            DockPanel.SetDock(right, buttons.Sum(b => b.DesiredSize.Width) + right.DesiredSize.Width <= bar.Bounds.Width ? Dock.Right : Dock.Bottom);
     }
 
     /// <summary>찾기 칸이 폭을 채우고, 찾는 동안에는 다른 단추 자리에 ↑ ↓ 가 온다.</summary>
@@ -436,6 +439,11 @@ public sealed class LogView : UserControl
         ]);
     }
 
+    /// <summary>비밀 값(복구 코드) — 복사할 때 클립보드 기록에 남지 않게 한다.</summary>
+    public bool IsSecret { get; init; }
+
+    private Task CopyAsync(string text) => IsSecret ? ClipboardHelper.SetSecretAsync(text) : ClipboardHelper.SetTextAsync(text);
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -443,7 +451,7 @@ public sealed class LogView : UserControl
 
         if (IShortcutTarget.IsFind(e)) FocusFind();
         else if (keys.Copy.Any(key => key.Matches(e)) && SelectedText() is { Length: > 0 } text)
-            _ = ClipboardHelper.SetTextAsync(text);
+            _ = CopyAsync(text);
         else if (keys.SelectAll.Any(key => key.Matches(e)) && _lines.Count > 0)
             (_anchor, _caret) = (default, (_lines.Count - 1, Line(_lines.Count - 1).Length));
         else return;
@@ -458,11 +466,31 @@ public sealed class LogView : UserControl
 
         var selected = SelectedText();
         var copy = new MenuItem { Header = L.T(selected.Length > 0 ? "Common_Copy" : "Tables_CopyLine") };
-        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(selected.Length > 0 ? selected : line.Text ?? "");
+        copy.Click += async (_, _) => await CopyAsync(selected.Length > 0 ? selected : line.Text ?? "");
         var copyAll = new MenuItem { Header = L.T("Task_LogCopyAll") };
-        copyAll.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Text);
-        new MenuFlyout { Items = { copy, copyAll } }.ShowAt(line, true);
+        copyAll.Click += async (_, _) => await CopyAsync(Text);
+        var menu = new MenuFlyout { Items = { copy, copyAll } };
+        if (AddressAt(line, e) is { } address)
+        {
+            var copyAddress = new MenuItem { Header = L.T("Term_CopyLink") };
+            copyAddress.Click += async (_, _) => await ClipboardHelper.SetTextAsync(address);
+            var open = new MenuItem { Header = L.T("Tables_OpenAddress") };
+            open.Click += async (_, _) => await WebLink.OpenAsync(new Uri(address));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(copyAddress);
+            menu.Items.Add(open);
+        }
+
+        menu.ShowAt(line, true);
         e.Handled = true;
+    }
+
+    /// <summary>누른 자리의 주소, 거기에 없으면 그 줄의 첫 주소.</summary>
+    private static string? AddressAt(LogLine line, ContextRequestedEventArgs e)
+    {
+        var text = line.Text ?? string.Empty;
+        var at = e.TryGetPosition(line, out var point) ? line.TextLayout.HitTestPoint(point).TextPosition : 0;
+        return WebLink.Find(text).OrderBy(a => at < a.Start || at >= a.Start + a.Length).Select(a => text.Substring(a.Start, a.Length)).FirstOrDefault();
     }
 
     // ------------------------------------------------------------ 그리기
@@ -545,9 +573,10 @@ public sealed class LogLine : TextBlock
         _marks = marks;
         FontFamily = AppFonts.MonoText;
         this[!FontSizeProperty] = TextScale.Font(12);
-        TextWrapping = PlatformInfo.IsDesktop ? TextWrapping.NoWrap : TextWrapping.Wrap;
+        TextWrapping = PlatformInfo.IsTouch ? TextWrapping.Wrap : TextWrapping.NoWrap;
         // 줄을 바꾸는 화면에서는 어디서 다음 줄이 시작하는지 보이게 조금 띄운다
-        if (!PlatformInfo.IsDesktop) Padding = new Thickness(0, 0, 0, 5);
+        if (PlatformInfo.IsTouch) Padding = new Thickness(0, 0, 0, 5);
+        Background = Brushes.Transparent; // 줄 사이나 짧은 줄의 옆을 눌러도 메뉴가 뜨게
         Cursor = new Cursor(StandardCursorType.Ibeam);
     }
 

@@ -149,7 +149,7 @@ public partial class GuestFilesPanel
             if (!menu.IsOpen) return;
 
             menu.Items.Clear();
-            menu.Items.Add(FolderMenuItem(Loc.T("GuestFiles_Error", ex.Message), false));
+            menu.Items.Add(FolderMenuItem(Loc.T("GuestFiles_Error", ErrorText.Describe(ex)), false));
         }
         finally
         {

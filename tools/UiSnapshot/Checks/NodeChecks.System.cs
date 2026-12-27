@@ -110,7 +110,7 @@ public static partial class NodeChecks
     {
         var home = c.Nav.CurrentPage;
         await OpenNodeAsync(c, "pve1", "DcTab_Replication");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "101-0"));
+        c.WaitFor(() => Shows(c, c.Desktop ? "101-0" : "101 db-01"));
         c.Shot("replication");
         if (c.Desktop)
         {
@@ -125,11 +125,12 @@ public static partial class NodeChecks
         else
         {
             var cards = Visible<ListBoxItem>(c).Select(item => string.Join(" ", Texts(item))).ToList();
-            c.Check("휴대폰 카드", "상태와 '→ 대상 · 일정'", string.Join(" / ", cards), cards[0].StartsWith($"100-0 {L.T("Tables_State_ok")} → pve2 · */15")
-                && cards[1].StartsWith($"100-1 {L.T("Tables_State_disabled")} → pve3 · 22:00") && cards[2].StartsWith($"101-0 {L.T("Tables_State_failed")} → pve2 · */15"));
+            c.Check("휴대폰 카드", "'게스트 → 대상'과 상태, 말로 푼 일정", string.Join(" / ", cards), cards[0].StartsWith($"100 web-01 → pve2 {L.T("Tables_State_ok")} {L.T("Dc2_Every15")} · ")
+                && cards[1].StartsWith($"100 web-01 → pve3 {L.T("Tables_State_disabled")} {L.T("Dc2_ScheduleAt", L.T("Dc2_EveryDay"), "22:00")} · ")
+                && cards[2].StartsWith($"101 db-01 → pve2 {L.T("Tables_State_failed")} {L.T("Dc2_Every15")} · "));
         }
 
-        SelectRow(c, "100-1");
+        SelectRow(c, c.Desktop ? "100-1" : "→ pve3");
         var run = Visible<Button>(c).Where(b => LabelOf(b) == L.T("NodeReplication_RunNow")).ToList();
         c.Check("꺼 둔 작업의 [지금 실행]", "누를 수 없음", run.Count == 0 ? "없음" : $"{run[0].IsEffectivelyEnabled} {ToolTip.GetTip(run[0])}",
             run.All(b => !b.IsEffectivelyEnabled));
@@ -138,7 +139,7 @@ public static partial class NodeChecks
         await HomeAsync(c, home);
 
         await OpenDatacenterAsync(c, "DcTab_Replication");
-        c.WaitFor(() => TextBlocks(c).Any(t => t.Text == "100-0"));
+        c.WaitFor(() => Shows(c, c.Desktop ? "100-0" : "100 web-01"));
         EditReplication(c);
         Type(c, Field(c, "Table_Comment"), "야간 대기용");
         var sent = Send(c);
@@ -158,7 +159,7 @@ public static partial class NodeChecks
 
     private static void EditReplication(CheckContext c)
     {
-        SelectRow(c, "100-0");
+        SelectRow(c, c.Desktop ? "100-0" : "100 web-01");
         Click(c, "Action_Edit");
         c.WaitFor(() => FieldOrNull(c, "Table_Comment") is not null);
     }

@@ -293,8 +293,7 @@ public static class SecurityChecks
         Dialogs.HandleBack();
         c.Pump(300);
         var late = AddToken(c, "late", $"{latest.AddDays(1):yyyy-MM-dd}");
-        Dialogs.HandleBack();
-        c.Pump(300);
+        HardwareChecks.CloseSheet(c);
         var bounded = AddToken(c, "bounded", null);
         CloseSecret(c);
         c.Check("토큰 정책 — 만들기", "가장 늦은 날짜로 시작하고, 넘기면 보내지 않음", $"{suggested} | {late} | {bounded}",
@@ -433,7 +432,7 @@ public static class SecurityChecks
         var slash = SheetErrors(c).Contains(L.T("Sec_AclPathSlash"));
         var kept = Dialogs.Sheet is not null && Dialogs.Current is null && Requests(c).Count == 0;
         Field(c, "Table_Path").Clear();
-        ClickAt(c, Field(c, "Table_Path").FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        ClickAt(c, ListButton(c, "Table_Path"));
         c.WaitFor(() => Offered(c).Count > 0);
         c.Shot("acl-paths");
         var paths = AllOf(c, "Table_Path");

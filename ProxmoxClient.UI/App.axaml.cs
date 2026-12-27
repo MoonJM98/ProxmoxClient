@@ -14,21 +14,30 @@ namespace ProxmoxClient.UI;
 public partial class App : Application
 {
     private readonly IStyle _phone = Theme("Phone");
+    private Core.Settings.AppSettings _settings = new();
 
     public override void Initialize()
     {
         // 처리하지 못한 예외(앱이 죽는 원인)를 기록 파일에 남긴다 — 설정 > 일반 > 진단에서 보거나 저장한다
         AppLog.InstallGlobalHandlers();
         Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => AppLog.LogDispatcherException(e.Exception);
-        var settings = new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
-        L.InitializeCulture(settings.Language);
+        _settings = new Core.Settings.AppSettingsStore().LoadAsync().GetAwaiter().GetResult();
+        L.InitializeCulture(_settings.Language);
         AccessibleNames.Install();
+        PullSlop.Install();
+        RollStop.Install();
+        PickerWheel.Install();
         AvaloniaXamlLoader.Load(this);
-        TextScale.Install(this, settings.TextPercent);
+        TextScale.Install(this, _settings.TextPercent);
 
         // 휴대폰·태블릿은 같은 모양에 손가락 크기만 키운다(데스크톱은 WPF 와 같은 크기)
         if (PlatformInfo.IsTouch) Styles.Add(Theme("Mobile"));
         ApplyLayout();
+
+        // 입력 칸의 기본 메뉴 — 테마에는 영어만 있다
+        Resources["StringTextFlyoutCutText"] = L.T("Common_Cut");
+        Resources["StringTextFlyoutCopyText"] = L.T("Common_Copy");
+        Resources["StringTextFlyoutPasteText"] = L.T("Common_Paste");
     }
 
     private static IStyle Theme(string name)
@@ -66,7 +75,11 @@ public partial class App : Application
                 singleView.MainView = AppShell.Shared;
                 break;
             case IClassicDesktopStyleApplicationLifetime desktop:
-                desktop.Exit += (_, _) => VpnTunnel.Shutdown(); // 터널(openvpn 프로세스)을 남기지 않는다
+                desktop.Exit += (_, _) =>
+                {
+                    VpnTunnel.Shutdown(); // 터널(openvpn 프로세스)을 남기지 않는다
+                    ClipboardHelper.KeepAfterExit();
+                };
                 desktop.MainWindow = new Window
                 {
                     Title = "Proxmox Client",
@@ -78,6 +91,7 @@ public partial class App : Application
                     Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://ProxmoxClient.UI/Assets/app.ico"))),
                     Content = new AppShell()
                 };
+                WindowPlaces.Remember(desktop.MainWindow, _settings.MainWindow, (settings, place) => settings with { MainWindow = place });
                 Views.Console.ConsoleWindows.FollowMain(desktop.MainWindow);
                 break;
         }

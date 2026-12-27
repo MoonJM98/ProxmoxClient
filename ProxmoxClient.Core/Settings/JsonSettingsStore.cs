@@ -69,13 +69,16 @@ public abstract class JsonSettingsStore<T> where T : class, new()
     {
         try
         {
-            // 빌드 때 만든 직렬화는 파일에 없는 값(그 뒤에 생긴 설정)을 기본값이 아니라 0·false 로 읽는다 — 기본값 위에 얹어 읽는다
-            var type = CoreJson.Settings<T>(SerializerOptions);
-            var values = JsonSerializer.SerializeToNode(new T(), type)!.AsObject();
-            using var file = JsonDocument.Parse(raw);
-            foreach (var property in file.RootElement.EnumerateObject())
-                values[property.Name] = JsonNode.Parse(property.Value.GetRawText());
-            return values.Deserialize(type);
+            lock (CoreJson.Gate)
+            {
+                // 빌드 때 만든 직렬화는 파일에 없는 값(그 뒤에 생긴 설정)을 기본값이 아니라 0·false 로 읽는다 — 기본값 위에 얹어 읽는다
+                var type = CoreJson.Settings<T>(SerializerOptions);
+                var values = JsonSerializer.SerializeToNode(new T(), type)!.AsObject();
+                using var file = JsonDocument.Parse(raw);
+                foreach (var property in file.RootElement.EnumerateObject())
+                    values[property.Name] = JsonNode.Parse(property.Value.GetRawText());
+                return values.Deserialize(type);
+            }
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
         {
@@ -102,7 +105,9 @@ public abstract class JsonSettingsStore<T> where T : class, new()
     public Task SaveAsync(T settings, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var json = JsonSerializer.Serialize(_normalize(settings), CoreJson.Settings<T>(SerializerOptions));
+        settings = _normalize(settings);
+        string json;
+        lock (CoreJson.Gate) json = JsonSerializer.Serialize(settings, CoreJson.Settings<T>(SerializerOptions));
         return AtomicFile.WriteAllTextAsync(_path, json, ct: ct);
     }
 }

@@ -151,7 +151,7 @@ public sealed partial class ProfileEditViewModel
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException)
         {
-            ShowRealmStatus(L.T("Realm_Failed", ex.Message), StatusLevel.Error);
+            ShowRealmStatus(L.T("Realm_Failed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

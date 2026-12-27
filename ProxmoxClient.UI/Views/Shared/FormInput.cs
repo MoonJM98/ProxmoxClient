@@ -32,6 +32,7 @@ internal sealed class FormInput : StackPanel
     private NoticeBar? _notice;
     private List<(string Value, string Label)> _choices = [];
     private string? _choicesOf; // 선택지를 정한 다른 칸의 값
+    private string _given; // 창이 채운 값 — 처음 값이거나 다른 칸을 따라 바뀐 값
     private int _previewTurn;
 
     /// <param name="values">지금 창에 적힌 값들 — 서버에서 찾아보는 칸이 쓴다.</param>
@@ -75,6 +76,7 @@ internal sealed class FormInput : StackPanel
         Problem = field.Problem;
         Children.Add(_note);
         Children.Add(_problem);
+        _given = _read();
         if (field.Preview is not null) _ = PreviewAsync(TimeSpan.Zero);
     }
 
@@ -86,8 +88,8 @@ internal sealed class FormInput : StackPanel
     public string Value => !IsNeeded ? Field.Kind == FormFieldKind.Bool ? "0" : string.Empty
         : Field.Trim && Field.Kind != FormFieldKind.Password ? _read().Trim() : _read();
 
-    /// <summary>여러 줄 글을 고쳤는가 — 다시 적기 어려우니 실수로 닫기 전에 묻는다.</summary>
-    public bool HasDraft => Field.Kind == FormFieldKind.Multiline && _read() != Field.Initial;
+    /// <summary>사용자가 고친 칸인가 — 확인하려고 적는 이름은 내용이 아니다.</summary>
+    public bool IsEdited => IsNeeded && !Field.IsConfirmation && _read() != _given;
 
     /// <summary>이 칸의 문제. null 이면 줄을 감춘다.</summary>
     public string? Problem
@@ -106,7 +108,10 @@ internal sealed class FormInput : StackPanel
     /// <summary>글자·고르기·여러 개 고르기 칸에 값을 채운다.</summary>
     public void Fill(string value)
     {
+        if (value == _read()) return; // 사용자가 적은 그대로다
+
         _write?.Invoke(value);
+        _given = _read();
     }
 
     /// <summary>필수·숫자 범위·형식을 본다. 맞으면 true.</summary>
@@ -132,11 +137,13 @@ internal sealed class FormInput : StackPanel
     /// <summary>다른 칸의 값에 따라 달라지는 선택지·안내를 맞춘다.</summary>
     public void Follow(IReadOnlyDictionary<string, string> values)
     {
+        var byUser = _read() != _given;
         if (Field.ChoicesFrom is { } from) UpdateChoices(from, values.GetValueOrDefault(from.Key, string.Empty));
         if (Field.LiveHint is { } hint) ShowNote(hint(values));
         if (Field.ChoiceNote is { } about && Value.Length > 0) ShowNote(about(Value));
         if (_guests is not null && Field.NodeKey is { } key) _guests.Node = values[key];
         if (_priorities is not null && Field.PrioritiesWhen is { } when) _priorities.HasPriorities = when(values);
+        if (!byUser) _given = _read();
     }
 
     private string? FormatProblem()
@@ -278,6 +285,7 @@ internal sealed class FormInput : StackPanel
         var selected = choices.FindIndex(c => c.Value == chosen);
         if (selected < 0 && (choices.Count == 1 || (choices.Count > 0 && from.PickFirst))) selected = 0;
         ShowChoices(combo, selected);
+        if (_read() != chosen) _given = _read();
         combo.IsEnabled = choices.Count > 1;
         if (source.Length == 0) combo.PlaceholderText = L.T("Gs_PickAboveFirst");
         ShowNote(Field.Hint);
@@ -405,8 +413,8 @@ internal sealed class FormInput : StackPanel
             OnChanged();
         };
         _write = value => box.Text = value;
-        DockPanel.SetDock(ask, Dock.Right);
-        AddLabeled(new DockPanel { Children = { ask, box } });
+        Grid.SetColumn(ask, 1);
+        AddLabeled(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { box, ask } });
         _editor = box;
         return () => box.Text ?? string.Empty;
     }
@@ -473,7 +481,7 @@ internal sealed class FormInput : StackPanel
         catch (Exception ex)
         {
             ShowNote(Field.Hint);
-            Problem = L.T("FormDialog_ScanFailed", ex.Message);
+            Problem = L.T("FormDialog_ScanFailed", ErrorText.Describe(ex));
             return false;
         }
     }
@@ -521,9 +529,11 @@ internal sealed class FormInput : StackPanel
 
     private static TextBlock Small(IBrush? color)
     {
-        var text = new TextBlock { [!TextBlock.FontSizeProperty] = TextScale.Font(12), TextWrapping = TextWrapping.Wrap };
-        if (color is null) text.Classes.Add("subtle");
-        else text.Foreground = color;
+        var text = color is null
+            ? new TextBlock { Classes = { "subtle" } }
+            : new SelectableTextBlock { Foreground = color, [KeyboardNavigation.IsTabStopProperty] = false };
+        text[!TextBlock.FontSizeProperty] = TextScale.Font(12);
+        text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.None;
         return text;
     }

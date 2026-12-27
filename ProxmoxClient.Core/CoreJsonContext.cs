@@ -29,6 +29,9 @@ internal sealed partial class LastLoginJsonContext : JsonSerializerContext;
 
 internal static class CoreJson
 {
+    /// <summary>설정은 한 번에 하나씩 읽고 쓴다 — Android(arm64)의 Mono 는 두 스레드가 같은 변환 코드를 처음 함께 부르면 반만 바뀐 주소로 뛰어 앱이 꺼진다.</summary>
+    public static readonly object Gate = new();
+
     /// <summary>
     ///     설정 형식 T 의 생성된 직렬화 정보. 목록(<see cref="SettingsJsonContext" />)에 없는 새 설정 형식이면
     ///     기존처럼 리플렉션으로 처리한다 — 그 경우 SettingsJsonContext 에 형식을 더해야 트리밍에 안전하다.

@@ -92,12 +92,12 @@ internal static class HaRuleActions
         [
             new TableAction
             {
-                LabelKey = "DcHaRules_AddNode", IconKey = "IconServer",
+                LabelKey = "DcHaRules_AddNode", IconKey = "IconPlus",
                 Run = (_, owner) => EditAsync(api, NodeAffinity, null, owner)
             },
             new TableAction
             {
-                LabelKey = "DcHaRules_AddResource", IconKey = "IconCopy",
+                LabelKey = "DcHaRules_AddResource", IconKey = "IconPlus",
                 Run = (_, owner) => EditAsync(api, ResourceAffinity, null, owner)
             },
             new TableAction

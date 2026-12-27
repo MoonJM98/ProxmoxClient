@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -22,9 +23,14 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
     private readonly string _title;
     private readonly TextBox _editor;
     private readonly Button _saveButton;
-    private readonly TextBlock _status = new()
-        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly TextBlock _status = new SelectableTextBlock
+    {
+        Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        [KeyboardNavigation.IsTabStopProperty] = false
+    };
     private readonly Button _retry = new() { Content = L.T("Tables_Retry"), Classes = { "link" }, IsVisible = false };
+    private readonly ProgressBar _progress = new()
+        { IsIndeterminate = true, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsVisible = false };
     private string? _saved; // 서버에 있는 글 — 아직 못 읽었으면 null
     private string _digest = string.Empty;
     private string _loaded = string.Empty;
@@ -73,7 +79,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         };
         _retry.Click += async (_, _) => await ReloadAsync();
         DockPanel.SetDock(top, Dock.Top);
-        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, _editor } };
+        Content = new DockPanel { Classes = { "body" }, Margin = PageMargin.All, Children = { top, new Panel { Children = { _editor, _progress } } } };
         Update();
         AttachedToVisualTree += async (_, _) =>
         {
@@ -98,6 +104,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        if (!busy) _progress.IsVisible = false;
         Update();
     }
 
@@ -114,6 +121,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         if (_busy || !await UnsavedChanges.MayLeaveAsync(this, _title)) return;
 
         SetBusy(true);
+        _progress.IsVisible = true;
         try
         {
             var (text, digest) = await _load();
@@ -137,6 +145,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         if (_busy || _save is null) return;
 
         SetBusy(true);
+        AppServices.Dialogs.PropertyChanged += ShowSaving;
         try
         {
             using (WriteConfirmation.Begin(L.T("Nh_SaveNamed", _title))) await _save(Text, _digest);
@@ -144,6 +153,7 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         }
         catch (WriteCancelledException)
         {
+            ShowStatus(string.Empty, "SubtleTextBrush");
             return;
         }
         catch (Exception ex)
@@ -155,11 +165,21 @@ public sealed class TextEditTab : UserControl, IUnsavedChanges, IShortcutTarget
         }
         finally
         {
+            AppServices.Dialogs.PropertyChanged -= ShowSaving;
             SetBusy(false);
         }
 
         await ReloadAsync();
         if (!_retry.IsVisible) ShowStatus(L.T("TextEditTab_Saved"), "BrushOk");
+    }
+
+    /// <summary>저장할지 묻는 창이 닫히면 보내기 시작한다.</summary>
+    private void ShowSaving(object? sender, PropertyChangedEventArgs e)
+    {
+        if (AppServices.Dialogs.IsDialogOpen) return;
+
+        ShowStatus(L.T("Common_Saving"), "SubtleTextBrush");
+        _progress.IsVisible = true;
     }
 
     private void ShowStatus(string text, string brush)
@@ -183,9 +203,10 @@ public static class TableWindow
 /// <summary>긴 텍스트를 새 화면으로 — WPF TextViewWindow.ShowModal 대신.</summary>
 public static class TextViewWindow
 {
-    public static string? ShowModal(object? owner, string title, string text)
+    /// <param name="secret">비밀 값이다(<see cref="LogView.IsSecret" />).</param>
+    public static string? ShowModal(object? owner, string title, string text, bool secret = false)
     {
-        return Show(title, Lines(text).Select(line => new LogText(line)));
+        return Show(title, Lines(text).Select(line => new LogText(line)), secret);
     }
 
     /// <summary>바뀐 내용 — 더한 줄은 초록, 뺀 줄은 빨강.</summary>
@@ -200,10 +221,10 @@ public static class TextViewWindow
         })));
     }
 
-    private static string? Show(string title, IEnumerable<LogText> lines)
+    private static string? Show(string title, IEnumerable<LogText> lines, bool secret = false)
     {
         _ = AppServices.Navigator.PushViewAsync(title,
-            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All });
+            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All, IsSecret = secret });
         return null;
     }
 

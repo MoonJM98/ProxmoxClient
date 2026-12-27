@@ -55,6 +55,10 @@ public static partial class TerminalChecks
         if (PlatformInfo.IsTouch)
         {
             await PickWithFingerAsync();
+            CopyLinksWithFinger();
+            TapFlowingLink();
+            CloseTopFirst();
+            if (c.Window.Width < 600) TypeOnSide();
             await ScrollWithFingerAsync();
             PickFlowingWithFinger();
             TypeWithSoftKeyboard();
@@ -66,21 +70,29 @@ public static partial class TerminalChecks
             await PickBlankAsync();
             PickNothing();
             await PasteWithMouseAsync();
+            PasteInFullScreen();
             await TypeWhilePastingAsync();
             CopyFromProgram();
             UseKeys();
             await OpenLinksAsync();
+            CopyLinksWithMouse();
             ScrollWithMouse();
             await UseMouseProgramAsync();
             await ChangeSettingsAsync();
+            OpenAnotherShell();
         }
 
+        CopyWhileRedrawing();
+        CopyWrapped();
+        CopyLastResult();
+        ListLinks();
         TypeEmoji();
         CopyRemotely();
         await ReadLostShellAsync();
         await ConfirmLinesAsync();
         KeepHistory();
         await ReconnectAsync();
+        await ReadLostUpgradeAsync();
         await CloseBlinkingAsync();
         await OpenFilesAsync();
         await CheckFontSizeAsync();
@@ -321,7 +333,7 @@ public static partial class TerminalChecks
     {
         ShowSample();
         var surface = (Control)Terminal.Children[0];
-        string Pointer() => $"{surface.Cursor} · {ToolTip.GetTip(surface)}";
+        string Pointer() => $"{surface.Cursor}";
 
         _c.Window.MouseMove(At("alpha"));
         _c.Pump(50);
@@ -335,8 +347,8 @@ public static partial class TerminalChecks
         _c.Shot("terminal-link");
         _c.Window.KeyRelease(LinkKey, RawInputModifiers.None, PhysicalKey.None, null);
         _c.Pump(50);
-        _c.Check("링크 가리키기", "Ctrl 을 누르는 동안만 손 모양, 툴팁으로 여는 법", $"{plain} → {over} → {held} → {Pointer()}",
-            plain.StartsWith("Ibeam") && over == $"Ibeam · {L.T("Term_LinkTip")}" && held.StartsWith("Hand") && Pointer() == over);
+        _c.Check("링크 가리키기", "Ctrl 을 누르는 동안만 손 모양", $"{plain} → {over} → {held} → {Pointer()}",
+            (plain, over, held, Pointer()) == ("Ibeam", "Ibeam", "Hand", "Ibeam"));
 
         LeftClick(At("example"));
         _c.Pump(300);
@@ -369,9 +381,9 @@ public static partial class TerminalChecks
 
     private static async Task CloseOpenedAsync(string name, string address)
     {
-        Until(() => Dialogs.Current is { HasCancel: false });
+        Until(() => Dialogs.Current?.Message == L.T("Mb_OpenLinkFailed", address));
         _c.Check(name, address, Dialogs.Current?.Message ?? "없음", Dialogs.Current?.Message == L.T("Mb_OpenLinkFailed", address));
-        Dialogs.Current?.ConfirmCommand.Execute(null);
+        Dialogs.Current?.CancelCommand.Execute(null);
         _c.Pump(300);
         await Task.CompletedTask;
     }
@@ -418,6 +430,9 @@ public static partial class TerminalChecks
         Picked("Shift+끌기", "alpha beta");
         Drag(At("one"), At("two", 2), held: RawInputModifiers.Shift);
         Picked("다시 Shift+끌기", "one two");
+        Press(At("alpha"), MouseButton.Right);
+        _c.Pump(200);
+        _c.Check("마우스를 받는 프로그램에서 오른쪽 단추", "앱이 고른 글을 복사", Copied(), Copied() == "one two" && !Terminal.HasSelection);
         ClearLine(); // bash 는 마우스 보고를 글자로 받는다
 
         // 누른 채 다른 창이 마우스를 가져갔다 — 프로그램은 끌기가 끝난 것을 알아야 한다
@@ -485,8 +500,8 @@ public static partial class TerminalChecks
         Drag(At("beta"), At("beta"), clicks: 2);
         var plain = OpenMenu(At("one"));
         _c.Shot("terminal-menu");
-        _c.Check("오른쪽 단추 메뉴", "복사·붙여넣기·모두 선택·찾기·올리기", string.Join(" / ", plain.Select(i => i.Header)),
-            plain.Select(i => i.Header).SequenceEqual(new[] { "TerminalWindow_02", "TerminalWindow_04", "Term_SelectAll", "Con_Find", "Transfer_Pick" }.Select(k => L.T(k))) &&
+        _c.Check("오른쪽 단추 메뉴", "복사·붙여넣기·모두 선택·마지막 결과·찾기·올리기", string.Join(" / ", plain.Select(i => i.Header)),
+            plain.Select(i => i.Header).SequenceEqual(new[] { "TerminalWindow_02", "TerminalWindow_04", "Term_SelectAll", "Term_CopyLast", "Con_Find", "Transfer_Pick" }.Select(k => L.T(k))) &&
             plain.All(i => i.IsEnabled) && Terminal.GetSelectedText() == "beta");
         Choose(plain, "TerminalWindow_02");
         _c.Check("메뉴의 복사", "beta", Copied(), Copied() == "beta");
@@ -585,7 +600,7 @@ public static partial class TerminalChecks
         Tap(Bar()[1]);
         var all = Terminal.GetSelectedText();
         _c.Shot("terminal-touch-all");
-        _c.Check("막대의 [모두 선택]", "지난 출력부터", $"{all.Split('\n').Length}줄 · 막대 {Bar().Count}", all.Contains("지난 출력 1\n") && all.TrimEnd().EndsWith('#') && Bar().Count == 3);
+        _c.Check("막대의 [모두 선택]", "지난 출력부터", $"{all.Split('\n').Length}줄 · 막대 {Bar().Count}", all.Contains("지난 출력 1\n") && all.TrimEnd().EndsWith('#') && Bar().Count == 2);
         Tap(At("alpha"));
 
         // 기기가 손가락을 가져가면(뒤로 가기 제스처) 뗐다는 신호가 없다 — 그 뒤에도 그대로 쓸 수 있어야 한다
@@ -831,6 +846,15 @@ public static partial class TerminalChecks
             Dialogs.ToastText == L.T("Term_HistoryShellOnly") && _page.AssistItems.Count == 0);
         Terminal.Send("q", false);
         Until(() => Prompt().EndsWith('#'));
+
+        _page.ShowHistory();
+        _c.Pump(300);
+        _c.Shot("terminal-history");
+        Tap(Visible<Button>(_c).First(b => ToolTip.GetTip(b) as string == L.T("Term_Forget")));
+        _c.Pump(200);
+        _c.Check("기록에서 지우기", "맨 위 명령만 지우고 입력 줄은 그대로", $"{string.Join(" / ", _page.AssistItems.Take(2))} · {Prompt()}",
+            !_page.AssistItems.Contains("less /etc/passwd") && _page.AssistItems.Contains("echo 남길 것") && Prompt().EndsWith('#'));
+        Tap(_page.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "✕"));
     }
 
     /// <summary>다시 연결 — 새 셸에는 앞 프로그램이 켜 둔 것이 남지 않고, 게스트의 콘솔은 하던 프로그램으로 이어진다.</summary>
@@ -840,7 +864,12 @@ public static partial class TerminalChecks
         Run("clear; echo 지난출력");
         Terminal.Send("치던 줄", false);
         Until(() => Prompt().EndsWith("치던 줄"));
+        var rows = Terminal.Buffer.Rows;
         Drop();
+        _c.Pump(300);
+        _c.Shot("terminal-lost");
+        _c.Check("노드 셸이 끊긴 화면", $"{L.T("Term_NewShell")} — 셸의 줄 수는 그대로", $"{Vm.Status} · {rows} → {Terminal.Buffer.Rows}줄",
+            Vm.Status?.Contains(L.T("Term_NewShell")) == true && Terminal.Buffer.Rows == rows);
         Reconnect();
         Until(() => Prompt().EndsWith('#'));
         var lines = Lines().Where(l => l.Length > 0).ToList();
@@ -848,6 +877,7 @@ public static partial class TerminalChecks
 
         var left = ReconnectInProgram();
         _c.Check("프로그램을 쓰다 끊긴 노드 셸", clean, left, left == clean);
+        _c.Check("끊기기 전에 보던 글", "새 셸 위에 남는다", Text().ReplaceLineEndings(" "), Text().Contains("보던 대화"));
         Terminal.Send("seq 7\r", false);
         _c.Pump(500);
         _c.Check("새 셸의 출력", "지난 출력 아래로 차례로", string.Join(" / ", Lines().Where(l => l.Length > 0)), Text().Contains("지난출력") && Text().Contains("1\n2\n3\n4\n5\n6\n7\n"));
@@ -882,10 +912,19 @@ public static partial class TerminalChecks
         _c.Check("게스트를 찾는 사이 화면을 닫음", "셸을 열지 않는다", Log()[log..].Contains("TERM termproxy") ? "열었다" : "열지 않음", !Log()[log..].Contains("TERM termproxy"));
     }
 
+    /// <summary>업그레이드 창이 끊겼다 — 다시 연결하면 새 셸이 아니라 그 명령이 다시 돈다.</summary>
+    private static async Task ReadLostUpgradeAsync()
+    {
+        await OpenAsync(ConsoleTarget.ForNode("pve1", "upgrade"), "pve1 · 업그레이드");
+        Drop();
+        _c.Check("끊긴 업그레이드 창", "새 셸이 열린다고 하지 않는다", $"{Vm.Status}", Vm.Status?.Length > 0 && !Vm.Status.Contains(L.T("Term_NewShell")));
+        await LeaveAsync();
+    }
+
     /// <summary>화면 전체를 쓰는 프로그램을 켜 둔 채 끊겼다가 다시 연결한다.</summary>
     private static string ReconnectInProgram()
     {
-        Terminal.Send("printf '\\e[?1049h\\e[?1002;1004h\\e[?25l\\e[2;3r\\e[31m'; sleep 100\r", false);
+        Terminal.Send("printf '\\e[?1049h보던 대화\\e[?1002;1004h\\e[?25l\\e[2;3r\\e[31m'; sleep 100\r", false);
         Until(() => Terminal.Buffer is { IsAlternateScreen: true, CursorVisible: false });
         Drop();
         Reconnect();

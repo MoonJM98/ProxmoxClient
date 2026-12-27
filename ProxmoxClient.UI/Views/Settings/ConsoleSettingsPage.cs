@@ -46,7 +46,7 @@ public sealed class ConsoleSettingsPage : UserControl
     private readonly Action<ConsoleSettings>? _saved;
     private readonly SettingsTabs _tabs;
     private readonly Button _save = new() { Content = Loc.T("AppSettingsWindow_12"), IsDefault = true };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private Control? _quality;
     private Control? _compression;
 
@@ -89,7 +89,7 @@ public sealed class ConsoleSettingsPage : UserControl
         close.Click += (_, _) => _ = Navigator.For(this).PopAsync();
 
         Control footer = embedded
-            ? new Border { Padding = new Thickness(PageMargin.Side, 0, PageMargin.Side, 10), Child = _status }
+            ? new Border { Classes = { "body" }, Margin = new Thickness(PageMargin.Side, 0, PageMargin.Side, 10), Child = _status }
             : new DialogFooter { Primary = _save, Cancel = close, Status = _status };
         Content = _tabs = new SettingsTabs(tabs, vertical: false, footer);
         _tabs.Changed += OnTabChanged;

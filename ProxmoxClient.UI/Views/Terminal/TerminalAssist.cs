@@ -46,6 +46,9 @@ public static partial class TerminalAssist
         }
     }
 
+    /// <summary>커서 줄의 글, 커서 앞 빈칸까지 — 이어서 보낼 글을 붙일 수 있게.</summary>
+    public static string TypedLine(TerminalBuffer buffer) => CursorLine(buffer).Text + (CursorAfterSpace(buffer) ? " " : "");
+
     /// <summary>
     ///     프롬프트 뒤의 입력(예: "root@ct:~# ls -la" → "ls -la", 더 친 앞의 빈칸은 남긴다). 프롬프트를 못 찾으면 null —
     ///     편집기·대화형 프로그램 안이거나 프롬프트 모양이 달라 명령으로 보지 않는다.
@@ -136,14 +139,23 @@ public sealed class TerminalHistory(string key, string? path = null)
     {
         if (command.StartsWith(' ') || command.Length is 0 or > 2000) return;
 
-        lock (FileLock)
+        Change(list =>
         {
-            var all = Load();
-            var list = all.TryGetValue(key, out var existing) ? existing : [];
             list.Remove(command);
             list.Insert(0, command);
             if (list.Count > Limit) list.RemoveRange(Limit, list.Count - Limit);
-            all[key] = list;
+        });
+    }
+
+    public void Remove(string command) => Change(list => list.Remove(command));
+
+    private void Change(Action<List<string>> change)
+    {
+        lock (FileLock)
+        {
+            var all = Load();
+            if (!all.TryGetValue(key, out var list)) all[key] = list = [];
+            change(list);
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);

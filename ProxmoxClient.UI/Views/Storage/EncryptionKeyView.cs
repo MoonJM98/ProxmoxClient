@@ -34,7 +34,7 @@ internal sealed class EncryptionKeyView : UserControl, IDismissible
                 {
                     new TextBlock { Text = L.T("Rs_KeyTitle"), Classes = { "headline" }, TextWrapping = TextWrapping.Wrap },
                     new TextBlock { Text = L.T("Rs_KeyOnce"), TextWrapping = TextWrapping.Wrap, Foreground = RowDetailSheet.Brush("BrushWarn") },
-                    CopyBox.Create("Rs_EncryptionKey", key, () => _close.IsEnabled = true),
+                    CopyBox.Create("Rs_EncryptionKey", key, () => _close.IsEnabled = true, secret: true),
                     save,
                     new DockPanel { Children = { _close, first } }
                 }

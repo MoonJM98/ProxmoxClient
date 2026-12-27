@@ -441,7 +441,7 @@ public static class FormChecks
         c.WaitFor(() => Dialogs.Sheet is not null);
         Write("입력 창", Dialogs.Sheet!, () => Click(c, "Action_Add"));
         var refused = SheetErrors(c).Count;
-        Dialogs.HandleBack();
+        Click(c, "Common_Cancel");
         await HomeAsync(c, home);
         c.Check("눕힌 휴대폰에서 적기", "키보드가 떠도 적는 칸이 다 보이고, 입력 창의 [추가]도 누를 수 있음", $"잘린 칸 [{string.Join(", ", cut)}] · 붉은 글 {refused}개", cut.Count == 0 && refused > 0);
 

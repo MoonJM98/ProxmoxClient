@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ProxmoxClient.Presentation.Shared;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Datacenter;
@@ -191,6 +192,7 @@ public static class TablesChecks
                     {
                         ["name"] = $"disk-{n}", ["size"] = $"{n * 300L * 1024 * 1024}", ["used"] = $"{version}",
                         ["time"] = $"{1_800_000_000 - n * 86400L * 9}", ["status"] = n % 10 == 0 ? "failed" : "running",
+                        ["pool"] = version > 0 ? "production" : "", // 처음에는 모두 비어 열을 숨긴다
                         ["note"] = $"{n}번 디스크 — " + string.Concat(Enumerable.Repeat("아주 긴 설명 ", 12))
                     }).ToList());
             },
@@ -200,6 +202,7 @@ public static class TablesChecks
                 new TableColumn { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
                 new TableColumn { Key = "used", HeaderKey = "Table_Usage", Width = 60, Mobile = MobileColumn.Summary },
                 new TableColumn { Key = "time", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
+                new TableColumn { Key = "pool", HeaderKey = "Table_Pool", Width = 150, HideWhenEmpty = true },
                 new TableColumn { Key = "note", HeaderKey = "Table_Comment", Width = 0 }
             ], "",
             [
@@ -220,7 +223,16 @@ public static class TablesChecks
         else await CardsAsync(c, table, () => version++);
 
         // 걸러서 하나만 남긴 뒤 비우면 모두 돌아온다. 상태 이름으로도 찾는다
+        var box = Find<TextBox>(c)!;
+        var height = box.Bounds.Height;
         Type(c, table, "disk-33");
+        c.Shot("table-find");
+        var clear = (Button)box.InnerRightContent!;
+        var (left, top) = clear.TranslatePoint(new Point(clear.Bounds.Width / 2, 0), c.Window)!.Value;
+        var tall = Enumerable.Range((int)top - 10, 80).Count(y => c.Window.InputHitTest(new Point(left, y + 0.5)) is Visual hit && clear.IsVisualAncestorOf(hit));
+        c.Check("찾기 칸의 지우기 단추", "손가락 화면은 눌리는 곳이 44 이상 · 나와도 칸의 높이는 그대로",
+            $"{clear.Bounds.Width:0}x{tall} · 칸 {height:0} → {box.Bounds.Height:0}",
+            (!PlatformInfo.IsTouch || Math.Min(clear.Bounds.Width, tall) >= 44) && box.Bounds.Height == height);
         var found = string.Join(",", Rows(c).Select(r => r["name"]));
         Type(c, table, L.T("Tables_State_failed"));
         var failed = Rows(c).Count;
@@ -271,6 +283,10 @@ public static class TablesChecks
             $"{offset:0} → {scroll.Value:0} · 맨 위 {top} → {Rows(c)[0]["name"]} · 고른 줄 {Selected(grid)} · 사용량 {Rows(c)[0]["used"]}",
             offset > 0 && Math.Abs(offset - scroll.Value) < 1 && Rows(c)[0]["name"] == top && Selected(grid) == "disk-30" &&
             Rows(c)[0]["used"] == "1" && delete.IsEnabled);
+        var across = grid.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .First(b => b.Orientation == Avalonia.Layout.Orientation.Horizontal);
+        var pool = Find<TextBlock>(c, t => t.Text == "production") is not null;
+        c.Check("숨었던 열이 나온 뒤", "모든 열이 들어가면 옆으로 밀리지 않음", $"풀 열 {pool} · 가로 막대 {across.IsEffectivelyVisible}({across.Maximum:0})", pool && !across.IsEffectivelyVisible);
 
         // 고른 줄(30)에서 멀리 떨어진 맨 위를 보는 동안
         var moved = new List<string>();
@@ -318,7 +334,13 @@ public static class TablesChecks
         ClickMenu(c, "Tables_CopyRow");
         var line = await ClipboardAsync(c);
         c.Check("오른쪽 클릭 복사", "그 줄이 골라지고 값·줄(탭으로 나눔)이 복사됨", $"{chosen} · '{value}' · {line.Split('\t').Length}칸",
-            chosen == note["name"] && value == note["size"] && line.Split('\t').Length == 6 && line.StartsWith(note["name"] + "\t"));
+            chosen == note["name"] && value == note["size"] && line.Split('\t').Length == 7 && line.StartsWith(note["name"] + "\t"));
+
+        grid.Focus();
+        AppServices.Dialogs.Toast("-");
+        Key(c, Avalonia.Input.Key.C, RawInputModifiers.Control);
+        var byKey = await ClipboardAsync(c);
+        c.Check("Ctrl+C", "[줄 복사]와 같은 글 · 복사했다고 알림", $"{byKey.Replace('\t', '|')} · {AppServices.Dialogs.ToastText}", byKey == line && AppServices.Dialogs.ToastText == L.T("Common_Copied"));
 
         ClickHeader(c, "Table_Size");
         ClickHeader(c, "Table_Size");
@@ -473,7 +495,7 @@ public static class TablesChecks
         c.WaitFor(() => ButtonOf(c, "Tables_Retry") is not null);
         c.Pump(300);
         c.Shot("table-unreadable");
-        var why = Find<TextBlock>(c, t => t.Text == L.T("MainViewModel_M07", "command timed out"));
+        var why = Find<TextBlock>(c, t => t.Text == L.T("MainViewModel_M07", ErrorText.Explain("command timed out")));
         fails = false;
         Click(c, ButtonOf(c, "Tables_Retry")!);
         c.WaitFor(() => Rows(c).Count == 1);
@@ -523,7 +545,7 @@ public static class TablesChecks
         if (ButtonOf(c, "Tables_Retry") is { } retry) Click(c, retry); // 이제 앞 작업의 결과는 지운다
         var retried = State();
 
-        var why = L.T("MainViewModel_M07", "command timed out");
+        var why = L.T("MainViewModel_M07", ErrorText.Explain("command timed out"));
         var both = $"추가했습니다.\n{why} / {StatusLevel.Error} / 다시 시도 True";
         c.Check("작업 뒤 목록을 못 읽음", "결과와 까닭을 함께 붉게, [다시 시도] · 저절로 읽히면 결과만 · 또 못 읽으면 다시 함께 · [다시 시도]를 눌러도 못 읽으면 까닭만",
             $"{atOnce} → {read} → {later} → {retried}".Replace('\n', '|'),
@@ -755,6 +777,20 @@ public static class TablesChecks
         c.WaitFor(() => Find<TextBlock>(c, t => t.Text == "web-01") is not null);
         c.Pump(300);
         c.Shot("dc-search");
+        var template = RowOf(c, r => r["description"] == "debian-12-template")!.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0).Select(t => t.Text).ToList();
+        c.Check("검색의 템플릿", "꺼진 게스트가 아니라 템플릿", string.Join(" · ", template), template.Contains(L.T("MainWindow_43")));
+        if (Find<DataGrid>(c) is { } grid)
+        {
+            grid.ScrollIntoView(Rows(c)[0], grid.Columns[^1]);
+            c.Pump(300);
+            c.Shot("dc-search-scrolled");
+            double At(string text) => Find<TextBlock>(c, t => t.Text == text)!.TranslatePoint(default, grid)!.Value.X;
+            var pool = grid.Columns.Any(column => column.IsVisible && column.Header as string == L.T("Table_Pool"));
+            c.Check("옆으로 민 검색 표", "이름은 그대로 보이고, 모두 빈 풀 열은 없음", $"이름 {At("web-01"):0} · 업타임 {At(L.T("Table_Uptime")):0} · 풀 열 {pool}",
+                At("web-01") > 0 && At(L.T("Table_Uptime")) < grid.Bounds.Width && !pool);
+        }
+
         foreach (var (id, title) in new[] { ("qemu/100", "web-01"), ("node/pve2", "pve2"), ("storage/pve2/nas", "nas") })
         {
             Type(c, Find<TableTab>(c)!, title);
@@ -895,6 +931,9 @@ public static class TablesChecks
         c.Check("응답 없는 노드", "나머지는 보이고 못 읽은 노드 이름을 알림", $"{notice?.Text} · {Rows(c).Count}줄", notice is not null && Rows(c).Count > 0);
         c.Fake("tasks_down=-");
         await CloseTabAsync(c);
+        if (c.Desktop) OpenTab(c, "GuestTab_Summary");
+        c.WaitFor(() => Find<TextBlock>(c, IsFailedTasks) is null);
+        c.Check("요약에서 본 실패", "돌아오면 문제에서 빠짐", Find<TextBlock>(c, IsFailedTasks)?.Text ?? "없음", Find<TextBlock>(c, IsFailedTasks) is null);
         if (!c.Desktop) await c.Wait(AppServices.Navigator.PopAsync()); // 작업 기록 → 요약 → 메뉴
         c.Pump(300);
 
@@ -930,6 +969,22 @@ public static class TablesChecks
         c.Shot("guest-tasks-filtered");
         c.Check("게스트 작업 기록 조건", "유형·사용자로 이 게스트의 작업을 거름", $"{Status()}",
             Status() == L.T("TableTab_Count", 51) && Rows(c).TrueForAll(r => r.Source["user"] == "backup@pve"));
+
+        var upid = Rows(c)[0].Source["upid"];
+        if (c.Desktop)
+        {
+            Click(c, RowOf(c, r => r["upid"] == upid)!, MouseButton.Right);
+            ClickMenu(c, "Mb_CopyTaskNumber");
+        }
+        else
+        {
+            Hold(c, RowOf(c, r => r["upid"] == upid)!); // 누르면 로그가 열린다
+            c.Shot("guest-tasks-copy");
+            Click(c, WindowButton(c, "Mb_CopyTaskNumber")!);
+        }
+
+        var number = await ClipboardAsync(c);
+        c.Check("작업 번호 복사", "줄의 메뉴(휴대폰은 상세 시트)에서 그 작업의 번호", number, number == upid);
         Click(c, ButtonOf(c, "Tables_ClearConditions")!);
         RunTimers(c, 500); // 사용자 칸은 적기를 멈춘 뒤에 거른다
         if (!c.Desktop) Click(c, ButtonOf(c, "Tables_Conditions")!);
@@ -1000,9 +1055,9 @@ public static class TablesChecks
         var closed = !AppServices.Dialogs.IsSheetOpen;
         OpenRow(c, IsName);
         c.Pump(400);
-        string[] expected = c.Desktop
-            ? [L.T("ServerManagerWindow_03"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")]
-            : [L.T("ServerManagerWindow_03"), L.T("Common_Close")];
+        string[] expected = !c.Desktop ? [L.T("ServerManagerWindow_03"), L.T("Common_Close")]
+            : PlatformInfo.IsTouch ? [L.T("ServerManagerWindow_03"), L.T("Dialog_Details"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")]
+            : [L.T("ServerManagerWindow_03"), L.T("Tables_CopyValue"), L.T("Tables_CopyRow")];
         c.Check("옵션 줄의 메뉴", $"{string.Join(" · ", expected)} · 닫으면 끝 · 누르면 편집 창",
             $"{string.Join(" · ", items)} · 닫힘 {closed} · {AppServices.Dialogs.Sheet?.GetType().Name}",
             items.SequenceEqual(expected) && closed && AppServices.Dialogs.Sheet is FormSheet);

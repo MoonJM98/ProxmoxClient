@@ -10,14 +10,41 @@
   <data name="Term_NewOutput" xml:space="preserve">
     <value>New output</value>
   </data>
-  <data name="Term_LinkTip" xml:space="preserve">
-    <value>Ctrl+click to open</value>
-  </data>
-  <data name="Term_LinkTip_Mac" xml:space="preserve">
-    <value>⌘-click to open</value>
-  </data>
   <data name="Term_CopyLink" xml:space="preserve">
-    <value>Copy link address</value>
+    <value>Copy link</value>
+  </data>
+  <data name="Term_CopyJoined" xml:space="preserve">
+    <value>Copy unwrapped</value>
+  </data>
+  <data name="Term_Links" xml:space="preserve">
+    <value>Links in the output</value>
+  </data>
+  <data name="Term_NoLinks" xml:space="preserve">
+    <value>There are no links in the output.</value>
+  </data>
+  <data name="Term_CopiedScreen" xml:space="preserve">
+    <value>Copied only what is on screen. A full-screen program keeps its earlier text to itself.</value>
+  </data>
+  <data name="Term_CopyLast" xml:space="preserve">
+    <value>Copy last output</value>
+  </data>
+  <data name="Term_CopiedLast" xml:space="preserve">
+    <value>Copied {1} lines from '{0}'.</value>
+  </data>
+  <data name="Term_NoLast" xml:space="preserve">
+    <value>There is no command output to copy.</value>
+  </data>
+  <data name="Term_NewShell" xml:space="preserve">
+    <value>Reconnecting opens a new shell. The text on screen stays.</value>
+  </data>
+  <data name="Term_Forget" xml:space="preserve">
+    <value>Remove from history</value>
+  </data>
+  <data name="Term_OpenAnother" xml:space="preserve">
+    <value>Open another shell window</value>
+  </data>
+  <data name="Term_FindNoneShown" xml:space="preserve">
+    <value>Not on screen</value>
   </data>
   <data name="Term_DragTold" xml:space="preserve">
     <value>This program is using the mouse. Hold Shift and drag to select text.</value>
@@ -73,6 +100,9 @@
   <data name="Term_GuideDragDo" xml:space="preserve">
     <value>Select text. Double-click and drag selects words, triple-click and drag selects lines</value>
   </data>
+  <data name="Term_GuideEnter" xml:space="preserve">
+    <value>Marks a real line break in the selection. Lines without it only wrap to fit the screen</value>
+  </data>
   <data name="Term_GuideBlock" xml:space="preserve">
     <value>Alt+drag</value>
   </data>
@@ -83,10 +113,10 @@
     <value>Select a rectangle</value>
   </data>
   <data name="Term_GuideShift" xml:space="preserve">
-    <value>Shift+drag</value>
+    <value>Shift+drag, Shift+right-click</value>
   </data>
   <data name="Term_GuideShiftDo" xml:space="preserve">
-    <value>Select text in programs that use the mouse (tmux, htop)</value>
+    <value>Select text and paste in programs that use the mouse (tmux, htop)</value>
   </data>
   <data name="Term_GuideExtend" xml:space="preserve">
     <value>Shift+click</value>
@@ -111,6 +141,15 @@
   </data>
   <data name="Term_GuideLink_Mac" xml:space="preserve">
     <value>⌘-click</value>
+  </data>
+  <data name="Term_GuideLinkRest" xml:space="preserve">
+    <value>Rest on a link</value>
+  </data>
+  <data name="Term_GuideLinkTap" xml:space="preserve">
+    <value>Tap a link</value>
+  </data>
+  <data name="Term_GuideLinkDo" xml:space="preserve">
+    <value>Copy or open it</value>
   </data>
   <data name="Term_GuideDrop" xml:space="preserve">
     <value>Drop</value>

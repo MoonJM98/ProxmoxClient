@@ -240,7 +240,7 @@ internal static class DiskTabs
                     return SubmitTaskAsync(api, owner, UiText.T("NodeDisks_WipeTitle", device, node),
                         [
                             new FormField { Key = "_disk", LabelKey = device, Kind = FormFieldKind.Section, Hint = DiskChoices.Describe(row) },
-                            TypeToConfirmField("NodeDisks_Wipe")
+                            TypeToConfirmField("NodeDisks_Wipe", device)
                         ],
                         _ => api.Disks.WipeAsync(node, device),
                         "NodeDisks_WipeDone", TypedMatches(device));
@@ -295,7 +295,7 @@ internal static class DiskTabs
                         {
                             Key = "cleanup-disks", LabelKey = "NodeDisks_CleanupDisks", Kind = FormFieldKind.Bool
                         },
-                        TypeToConfirmField()
+                        TypeToConfirmField(expected: name)
                     ], values => api.Disks.DeleteStorageAsync(node, kind, name, values["cleanup-config"] == "1",
                         values["cleanup-disks"] == "1", kind == "lvmthin" ? Value(row!, "vg") : null),
                         "NodeDisks_Deleted", TypedMatches(name));

@@ -56,7 +56,7 @@ public static class ParserTests
         t.StartOver();
         t.StartOver(); // 연결을 여러 번 해 봐도 빈 줄이 늘지 않는다
         Checker.Feed(t, "$ ls");
-        c.Equal("$ vim\n$ ls\n\n", Checker.Screen(t), "남은 글 다음 줄에서");
+        c.Equal("$ vim\n편집\n$ ls\n", Checker.Screen(t), "보고 있던 화면까지 남기고 다음 줄에서");
         c.Is(t is
         {
             CursorVisible: true, ApplicationCursorKeys: false, FocusReporting: false, SgrMouse: false, BracketedPaste: false, SynchronizedOutput: false
@@ -67,6 +67,12 @@ public static class ParserTests
         t.StartOver();
         Checker.Feed(t, "$");
         c.Equal("$ ls\n1\n2\n$", Checker.Screen(t), "커서 아래 글도 덮어쓰지 않는다");
+
+        Checker.Feed(t, " claude\x1b[?1049h\x1b[H답 1\r\n답 2\r\n답 3\r\n> ");
+        t.StartOver();
+        c.Equal("$ vim\n편집\n$ ls\n1\n2\n$ claude\n답 1\n답 2\n답 3\n>", t.GetAllText(), "화면을 넘는 답도 지난 출력에 남는다");
+        Checker.Feed(t, "\x1b[?1049h");
+        c.Equal("\n\n\n", Checker.Screen(t), "새 셸의 프로그램은 빈 화면에서");
     }
 
     public static void C1Controls(Checker c)

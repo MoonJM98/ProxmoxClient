@@ -131,7 +131,7 @@ public sealed class DialogFooter : Border
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (Cancel is not { IsCancel: false }) return;
+        if (Cancel is null) return;
 
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(KeyDownEvent, OnTopKeyDown);
@@ -144,12 +144,18 @@ public sealed class DialogFooter : Border
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>휴대폰은 [취소]를 감췄어도, 이어 둔 키보드의 Esc 로 나간다.</summary>
+    /// <summary>
+    ///     Esc 는 [취소]와 달리 실수로 누르기 쉽다 — 고친 것이 있으면 뒤로 가기처럼 묻는다.
+    ///     휴대폰은 [취소]를 감췄어도, 이어 둔 키보드의 Esc 로 나간다.
+    /// </summary>
     private void OnTopKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape || !IsEffectivelyVisible) return;
 
+        var navigator = Navigator.For(this);
+        if (Cancel is { IsCancel: true } && !navigator.IsUnsaved) return; // [취소]가 눌린다
+
         e.Handled = true;
-        _ = Navigator.For(this).PopAsync();
+        _ = navigator.GoBackAsync();
     }
 }

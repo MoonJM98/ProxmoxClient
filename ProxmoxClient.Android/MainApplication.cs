@@ -1,4 +1,6 @@
 using Android.App;
+using Android.Content;
+using Android.OS;
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
@@ -42,6 +44,15 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         ProxmoxClient.UI.Platform.ScreenReader.Announce = text =>
             MainActivity.Current?.Window?.DecorView.AnnounceForAccessibility(text);
 #pragma warning restore CA1422
+        // 비밀 값을 복사할 때 시스템의 복사 알림이 내용을 보이지 않게(Android 13+)
+        ProxmoxClient.UI.Views.ClipboardHelper.SecretWriter = text =>
+        {
+            var hidden = new PersistableBundle();
+            hidden.PutBoolean("android.content.extra.IS_SENSITIVE", true);
+            var clip = ClipData.NewPlainText(null, text)!;
+            clip.Description!.Extras = hidden;
+            ((ClipboardManager)GetSystemService(ClipboardService)!).PrimaryClip = clip;
+        };
         AppServices.ProfilesDirectory = Path.Combine(FilesDir!.AbsolutePath, "profiles");
 #if DEBUG
         DebugTestHook.Register(this); // 디버그 빌드 전용 자동 검사 고리(에뮬레이터 검사)
@@ -50,9 +61,8 @@ public class MainApplication : AvaloniaAndroidApplication<App>
             .UseAppFonts()
             .With(new AndroidPlatformOptions
             {
-                // GPU 렌더링: Vulkan 우선(드라이버 부담·프레임 지연이 가장 적다).
-                // Vulkan 을 못 쓰는 기기(구형·에뮬레이터 일부)는 OpenGL ES(EGL), 그래도 안 되면 소프트웨어로 넘어간다.
-                RenderingMode = [AndroidRenderingMode.Vulkan, AndroidRenderingMode.Egl, AndroidRenderingMode.Software]
+                // Vulkan 은 넣지 않는다 — Avalonia 12.1.5 가 이름 끝에 0 을 붙이지 않고 넘겨, 켤 때 가끔 화면이 까맣게 멈춘다(12.1.6 에서 고쳐짐)
+                RenderingMode = [AndroidRenderingMode.Egl, AndroidRenderingMode.Software]
             });
     }
 }

@@ -101,7 +101,8 @@ public class SettingsStoreTests
         var settings = new AppSettings
         {
             RefreshIntervalSeconds = 7, AutoRefreshOnStart = false, ByteUnit = ByteDisplayUnit.GB,
-            ShowTemplates = false, GuestDetailCollapsed = true, GuestSortColumn = "Cpu", GuestSortDescending = true
+            ShowTemplates = false, GuestDetailCollapsed = true, GuestSortColumn = "Cpu", GuestSortDescending = true,
+            MainWindow = new WindowPlace(1500.8, 850, -1920, 60, true)
         };
 
         await store.SaveAsync(settings);
@@ -110,6 +111,16 @@ public class SettingsStoreTests
         Assert.Equal(settings.Normalize(), loaded);
         // 열거형은 이름(문자열)으로 저장한다 — 사람이 읽고 고칠 수 있게
         Assert.Contains("\"GB\"", await File.ReadAllTextAsync(dir.File("app-settings.json")));
+    }
+
+    [Theory]
+    [InlineData(-1, 700)]
+    [InlineData(1000, 0)]
+    [InlineData(99999, 700)]
+    public void WindowOfImpossibleSizeIsForgotten(double width, double height)
+    {
+        // 음수 크기로 창을 만들면 앱이 켜지지 않는다
+        Assert.Null(new AppSettings { MainWindow = new WindowPlace(width, height, 0, 0, false) }.Normalize().MainWindow);
     }
 
     [Fact]

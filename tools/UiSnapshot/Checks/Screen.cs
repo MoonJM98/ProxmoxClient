@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
@@ -61,9 +62,10 @@ public static class Screen
         OpenTab(c, tabKey);
     }
 
-    /// <summary>탐색 창의 메뉴를 이름으로 누른다 — PC 는 오른쪽에, 휴대폰은 새 화면으로 열린다.</summary>
+    /// <summary>탐색 창의 메뉴를 이름으로 누른다 — PC 는 오른쪽에, 휴대폰은 새 화면으로 열린다. 좁은 태블릿은 접어 둔 메뉴부터 연다.</summary>
     public static void OpenTab(CheckContext c, string tabKey)
     {
+        if (FoldedMenu(c) is { } folded) ClickAt(c, folded);
         var menu = Visible<ListBox>(c).First(list => list.Classes.Contains("nav"));
         var item = menu.Items.OfType<ListBoxItem>().First(i => i.Tag is NavTab tab && tab.LabelKey == tabKey);
         menu.ScrollIntoView(item); // 화면 밖 항목은 아직 만들어지지 않았다
@@ -71,6 +73,9 @@ public static class Screen
         ClickAt(c, item);
         c.Pump(500);
     }
+
+    /// <summary>좁은 태블릿에서 접어 둔 메뉴를 여는 단추.</summary>
+    public static Button? FoldedMenu(CheckContext c) => Visible<Button>(c).FirstOrDefault(b => b.Name == "MenuButton");
 
     /// <summary>보이는 밑줄 하위 탭들 — 왼쪽부터.</summary>
     public static IEnumerable<ListBoxItem> SubTabs(CheckContext c) => Visible<ListBoxItem>(c).Where(tab => tab.Parent is ListBox bar && bar.Classes.Contains("SubTabs"));
@@ -82,6 +87,14 @@ public static class Screen
     {
         c.Pump(500);
         await c.Wait(AppServices.Navigator.PopAsync());
+        c.Pump(500);
+    }
+
+    /// <summary>제목 줄의 뒤로 단추를 누른다 — 버릴지 물을 수 있다.</summary>
+    public static void PressBack(CheckContext c)
+    {
+        c.Pump(500);
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PART_BackButton" && b.IsEffectivelyVisible));
         c.Pump(500);
     }
 
@@ -221,6 +234,26 @@ public static class Screen
         c.Pump(300);
     }
 
+    /// <summary>표의 칸을 오른쪽 클릭해 복사 메뉴의 하나를 누른다 — 돌려주는 것은 클립보드의 글.</summary>
+    public static async Task<string?> CopyFromMenuAsync(CheckContext c, Control cell, string itemKey, string? shot = null)
+    {
+        cell.BringIntoView();
+        c.Pump(600); // 앞 클릭과 묶이지 않게
+        c.Window.MouseDown(CenterOf(c, cell), MouseButton.Right);
+        c.Window.MouseUp(CenterOf(c, cell), MouseButton.Right);
+        c.Pump(300);
+        if (shot is not null) c.Shot(shot);
+        ClickAt(c, c.Window.GetVisualDescendants().OfType<MenuItem>().First(m => m.IsEffectivelyVisible && m.Header as string == L.T(itemKey)));
+        return await ClipboardAsync(c);
+    }
+
+    public static async Task<string?> ClipboardAsync(CheckContext c)
+    {
+        var text = c.Window.Clipboard!.TryGetTextAsync();
+        await c.Wait(text);
+        return text.Result;
+    }
+
     /// <summary>
     ///     표의 줄을 고른다 — 휴대폰은 카드를 눌러 상세 시트를 연다(작업 단추가 거기 있다). 위 단추에도 같은 글이 있을 수 있어
     ///     줄부터 찾고, 그 글이 든 줄이 여럿이면 똑같은 것을 고른다.
@@ -257,6 +290,9 @@ public static class Screen
     public static TextBox Field(CheckContext c, string labelKey) =>
         FieldOrNull(c, labelKey) ?? throw new InvalidOperationException($"입력 칸 '{L.T(labelKey)}' 이(가) 없습니다");
 
+    /// <summary>이름을 적어 확인하는 칸 — 적을 이름이 칸의 이름에 보인다.</summary>
+    public static string AskName(string name) => L.T("St_TypeToConfirm", name);
+
     /// <summary>입력 창이 가진 칸 — '고급'에 접혀 있거나 지금은 맞지 않아 숨은 것까지.</summary>
     public static List<FormField> Fields() =>
         [.. AppServices.Dialogs.Sheet!.GetVisualDescendants().Where(v => v.GetType().Name == "FormInput").Select(v => (FormField)v.GetType().GetProperty("Field")!.GetValue(v)!)];
@@ -265,13 +301,17 @@ public static class Screen
     public static string PickFrom(CheckContext c, string labelKey, string value, string? shot = null, string? typed = null)
     {
         if (typed is not null) Type(c, Field(c, labelKey), typed);
-        else ClickAt(c, Field(c, labelKey).FindAncestorOfType<DockPanel>()!.Children.OfType<Button>().Single());
+        else ClickAt(c, ListButton(c, labelKey));
         c.WaitFor(() => Offered(c).Count > 0);
         var items = Offered(c);
         if (shot is not null) c.Shot(shot);
         ClickAt(c, items.First(i => $"{i.DataContext}" == value));
         return string.Join(" ", items.Select(i => $"{i.DataContext}"));
     }
+
+    /// <summary>적거나 고르는 칸의 목록을 펼치는 단추.</summary>
+    public static Button ListButton(CheckContext c, string labelKey) =>
+        ((Panel)Field(c, labelKey).FindAncestorOfType<AutoCompleteBox>()!.Parent!).Children.OfType<Button>().Single();
 
     /// <summary>적거나 고르는 칸의 목록 전체 — 펼친 목록에는 보이는 줄만 만들어진다.</summary>
     public static List<string> AllOf(CheckContext c, string labelKey) =>
@@ -357,6 +397,17 @@ public static class Screen
     }
 
     public static void ClearRequests(CheckContext c) => Requests(c, clear: true);
+
+    /// <summary>가짜 서버의 기록 가운데 그렇게 시작하는 줄.</summary>
+    public static List<string> ServerLog(string prefix)
+    {
+        var args = Environment.GetCommandLineArgs();
+        using var file = new FileStream(args[Array.IndexOf(args, "--serverlog") + 1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return [.. new StreamReader(file).ReadToEnd().Split('\n').Where(line => line.StartsWith(prefix, StringComparison.Ordinal))];
+    }
+
+    /// <summary>서버가 그 경로의 요청을 받은 횟수(읽기도).</summary>
+    public static int Asked(string path) => ServerLog("REQ ").Count(line => line.Contains(path));
 
     /// <summary>게스트 설정을 서버 쪽에서 바꾼다.</summary>
     public static void FakeConfig(CheckContext c, int vmid, string keyValue)

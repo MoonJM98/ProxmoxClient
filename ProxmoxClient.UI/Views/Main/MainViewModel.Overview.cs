@@ -25,10 +25,7 @@ public sealed partial class MainViewModel
 
     public string NodeSummary => Totals is { } t ? L.T("Main2_NodesOnline", t.NodesOnline, t.Nodes) : "-";
 
-    public string GuestSummary => Totals is { } t
-        ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "")
-          + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "")
-        : "-";
+    public string GuestSummary => Totals is { } t ? L.T("Main2_GuestSummary", t.Running, t.Stopped) + t.OtherGuests : "-";
 
     public UsageBar TotalCpuBar => Totals is { } t
         ? new UsageBar(t.CpuPercent, L.T("Main2_CpuOf", t.CpuPercent, t.Cores))
@@ -40,7 +37,7 @@ public sealed partial class MainViewModel
 
     private void UpdateOverview()
     {
-        Totals = ClusterTotals.From(Guests, Nodes, Storages, Tasks, Session.UncountedStorages);
+        Totals = ClusterTotals.From(Guests, Nodes, Storages, Session.RecentTasks.FailedCount, Session.UncountedStorages);
         if (!Problems.SequenceEqual(Totals.Problems)) Problems = Totals.Problems; // 같으면 줄을 다시 만들지 않는다
     }
 

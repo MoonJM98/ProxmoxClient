@@ -84,6 +84,8 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnDestroy()
     {
         if (ReferenceEquals(Current, this)) Current = null;
+        // 손가락을 댄 채 액티비티를 다시 만들면(시스템 색이 바뀜 등) Avalonia 의 뷰가 떼는 신호를 받고 포커스를 얻으려다 앱이 꺼진다
+        if (FindViewById<ViewGroup>(global::Android.Resource.Id.Content)?.GetChildAt(0) is { } view) view.Focusable = false;
 #if DEBUG
         DebugTestHook.Log("activity destroyed");
 #endif

@@ -8,7 +8,7 @@
     <value>Move to…</value>
   </data>
   <data name="Cm_RuleMoveTitle" xml:space="preserve">
-    <value>Move rule {0} - {1}</value>
+    <value>Move rule {0} · {1}</value>
   </data>
   <data name="Cm_RulePlace" xml:space="preserve">
     <value>New place</value>
@@ -29,13 +29,13 @@
     <value>Permissions granted directly on this storage. Inherited ones (from / or /storage) are under Datacenter › Permissions.</value>
   </data>
   <data name="Cm_AclZoneTitle" xml:space="preserve">
-    <value>Permissions of zone {0}</value>
+    <value>Zone permissions · {0}</value>
   </data>
   <data name="Cm_AclZoneHint" xml:space="preserve">
     <value>Permissions granted directly on this zone. With Propagate on they also apply to its VNets.</value>
   </data>
   <data name="Cm_AclVnetTitle" xml:space="preserve">
-    <value>Permissions of VNet {0}</value>
+    <value>VNet permissions · {0}</value>
   </data>
   <data name="Cm_AclVnetHint" xml:space="preserve">
     <value>Permissions granted directly on this VNet. Those inherited from the zone are under Permissions of the zone.</value>

@@ -37,7 +37,7 @@
         <Setter Property="FontSize" Value="{DynamicResource Font20}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
-    <Style Selector="TextBlock.subtle">
+    <Style Selector=":is(TextBlock).subtle">
         <Setter Property="FontSize" Value="{DynamicResource Font13}" />
         <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -70,6 +70,23 @@
     <Style Selector="Path.icon.favorite">
         <Setter Property="Stroke" Value="#F0B43E" />
         <Setter Property="Fill" Value="#F0B43E" />
+    </Style>
+
+    <!-- 서버의 답을 기다리는 동안 도는 그림 — 단추가 꺼져 있어도 흐리지 않게 -->
+    <Style Selector="Path.icon.spin">
+        <Setter Property="Stroke" Value="{x:Static c:Conv.RunningBrush}" />
+        <Style.Animations>
+            <Animation Duration="0:0:1.2" IterationCount="INFINITE">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="RotateTransform.Angle" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="RotateTransform.Angle" Value="360" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
     </Style>
 
     <!-- 사용률 막대 -->

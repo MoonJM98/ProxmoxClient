@@ -180,7 +180,8 @@
         <Setter Property="Margin" Value="0,0,8,6" />
     </Style>
     <!-- 색은 결과의 뜻을 따른다(StatusText) — 정하지 않은 글은 안내 -->
-    <Style Selector="TextBlock.DialogStatus">
+    <Style Selector=":is(TextBlock).DialogStatus">
+        <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -327,7 +328,11 @@
                     <!-- 줄은 남은 높이를 채운다 — 제 높이만큼만 놓이면 그만큼만 그려, 거른 것을 풀어도 나머지가 나오지 않는다 -->
                     <DockPanel>
                         <ContentPresenter DockPanel.Dock="Top" Content="{TemplateBinding (c:LowScreen.Header)}" />
-                        <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        <Panel>
+                            <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            <!-- 빈 목록에 보일 글 -->
+                            <ContentPresenter Content="{TemplateBinding Tag}" VerticalAlignment="Center" />
+                        </Panel>
                     </DockPanel>
                 </ScrollViewer>
             </ControlTemplate>
@@ -374,7 +379,7 @@
         <Setter Property="CanUserResizeColumns" Value="True" />
     </Style>
     <!-- 보조 글자, 꺼 둔 항목(사용하지 않는 작업·사용자 등) -->
-    <Style Selector="TextBlock.dim, DataGridRow.off TextBlock">
+    <Style Selector=":is(TextBlock).dim, DataGridRow.off TextBlock">
         <Setter Property="Foreground" Value="{StaticResource BrushDim}" />
     </Style>
     <!-- 고른 줄의 파란 바탕에서도 읽히게 -->

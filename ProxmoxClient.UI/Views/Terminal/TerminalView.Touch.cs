@@ -4,14 +4,16 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using Cell = (long Row, int Col);
+using CellRange = ((long Row, int Col) Start, (long Row, int Col) End);
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
 /// <summary>
-///     손가락 — 끌어 스크롤, 두 손가락 벌려 글자 크기, 탭하면 키보드. 길게 누르면 단어를 고르고 양 끝 손잡이·확대경·막대([복사] 등)가
-///     나온다. 빈 곳을 길게 누르면 붙여넣기 막대만.
+///     손가락 — 끌어 스크롤, 두 손가락 벌려 글자 크기, 탭하면 키보드(링크면 링크를 고른다). 길게 누르면 단어를 고르고 양 끝
+///     손잡이·확대경·막대([복사] 등)가 나온다. 빈 곳을 길게 누르면 붙여넣기 막대만.
 /// </summary>
 public sealed partial class TerminalView
 {
@@ -36,7 +38,7 @@ public sealed partial class TerminalView
     private readonly Canvas _overlay = new();
 
     private Border? _bar;
-    private Button _barCopy = null!, _barPaste = null!, _barOpen = null!;
+    private Button _barCopy = null!, _barJoined = null!, _barAddress = null!, _barOpen = null!, _barPaste = null!, _barAll = null!;
     private Point? _menuAt; // 길게 누른 빈 곳
 
     private void PressTouch(IPointer pointer, Point pos)
@@ -139,10 +141,14 @@ public sealed partial class TerminalView
         }
     }
 
-    /// <summary>탭 — 선택 해제, 키보드, (프로그램이 마우스를 받으면) 클릭.</summary>
+    /// <summary>탭 — 선택 해제, 키보드, (프로그램이 마우스를 받으면) 클릭. 링크면 키보드 대신 복사·열기 막대.</summary>
     private void Tap(Point pos)
     {
-        ClearSelection();
+        TerminalBuffer.Link? link;
+        lock (Buffer.Gate) link = Buffer.LinkAt(_touchCell); // 누르는 사이 글이 밀렸어도 처음 댄 링크
+        if (link is null) ClearSelection();
+        else PickTouched(link.Range); // 멈춰 둔 출력을 먼저 그리면 링크가 달아난다
+
         if (ProgramHasMouse(KeyModifiers.None))
         {
             var cell = ScreenCellAt(pos);
@@ -150,7 +156,7 @@ public sealed partial class TerminalView
             ReportMouse(0, cell, true, KeyModifiers.None);
         }
 
-        FocusInput();
+        if (link is null) FocusInput();
     }
 
     private void OnLongPress()
@@ -167,23 +173,25 @@ public sealed partial class TerminalView
     /// <summary>길게 누른 곳의 단어를 고른다. 빈 곳이면 붙여넣기 막대를 띄운다.</summary>
     private void PickTouched()
     {
-        ClearSelection();
-        lock (Buffer.Gate)
-            if (Buffer.WordAt(_touchCell) is { } word)
-                _from = _to = word;
-        if (_from is null)
+        CellRange? word;
+        lock (Buffer.Gate) word = Buffer.WordAt(_touchCell); // 고른 것을 먼저 풀면 멈춰 둔 출력이 그려져 글이 달아난다
+        if (word is { } picked)
         {
-            _menuAt = _touchStart;
-        }
-        else
-        {
-            _unit = SelectUnit.Cell;
-            _touchHandles = true;
-            HasSelection = true;
-            ScrollBy((int)(CellAt(_touchStart).Row - _touchCell.Row)); // 밀려 올라간 글을 다시 손가락 아래로 — 이어서 끌 수 있게
+            PickTouched(picked);
+            return;
         }
 
+        ClearSelection();
+        _menuAt = _touchStart;
         Refresh();
+    }
+
+    private void PickTouched(CellRange range)
+    {
+        _unit = SelectUnit.Cell;
+        _touchHandles = true;
+        Select(range, range);
+        ScrollBy((int)(CellAt(_touchStart).Row - _touchCell.Row)); // 밀려 올라간 글을 다시 손가락 아래로 — 이어서 끌 수 있게
     }
 
     // ------------------------------------------------------------ 손잡이·확대경
@@ -214,16 +222,19 @@ public sealed partial class TerminalView
         if (!_touchHandles || !HasSelection) return false;
 
         var (start, end) = Selected;
-        double To(Cell cell, bool isEnd) => EdgePoint(cell, isEnd) is { } p ? Distance(pos, KnobCenter(p, isEnd)) : double.MaxValue;
-        var (toStart, toEnd) = (To(start, false), To(end, true));
-        if (Math.Min(toStart, toEnd) > HandleGrab) return false;
+        lock (Buffer.Gate)
+        {
+            double To(Cell cell, bool isEnd) => EdgePoint(cell, isEnd) is { } p ? Distance(pos, KnobCenter(p, isEnd)) : double.MaxValue;
+            var (toStart, toEnd) = (To(start, false), To(end, true));
+            if (Math.Min(toStart, toEnd) > HandleGrab) return false;
 
-        var (fixedEnd, moving) = toEnd <= toStart ? (start, end) : (end, start);
-        _unit = SelectUnit.Cell;
-        _from = (fixedEnd, fixedEnd);
-        _to = (moving, moving);
-        _handleY = EdgePoint(moving, false)!.Value.Y - _renderer.CellHeight / 2;
-        return true;
+            var (fixedEnd, moving) = toEnd <= toStart ? (start, end) : (end, start);
+            _unit = SelectUnit.Cell;
+            _from = (fixedEnd, fixedEnd);
+            _to = (moving, moving);
+            _handleY = EdgePoint(moving, false)!.Value.Y - _renderer.CellHeight / 2;
+            return true;
+        }
     }
 
     /// <summary>선택 양 끝 손잡이 — 끝 칸 아래의 세로 막대와 동그라미(Android 텍스트 선택처럼).</summary>
@@ -293,58 +304,57 @@ public sealed partial class TerminalView
 
     // ------------------------------------------------------------ 막대
 
-    /// <summary>[복사][붙여넣기][모두 선택][열기] — 고른 곳 가까이에 뜬다.</summary>
+    /// <summary>고른 곳 가까이에 뜨는 막대 — 링크면 [복사][주소 복사][열기], 폭에 맞춰 나뉜 줄이면 [복사][줄 이어서 복사], 아니면 [복사][붙여넣기].</summary>
     private Border BuildBar()
     {
-        _barCopy = BarButton(L.T("TerminalWindow_02"), async () =>
-        {
-            if (await CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
-        });
+        _barCopy = BarButton(L.T("TerminalWindow_02"), () => CopyPickedAsync(false));
+        _barJoined = BarButton(L.T("Term_CopyJoined"), () => CopyPickedAsync(true));
+        _barAddress = BarButton(L.T("Term_CopyLink"), () => SelectedLink is { } link ? CopyAddressAsync(link) : Task.CompletedTask);
+        _barOpen = BarButton(L.T("GuestFiles_Open"), () => SelectedLink is { } link ? OpenLinkAsync(link) : Task.CompletedTask);
         _barPaste = BarButton(L.T("TerminalWindow_04"), () =>
         {
             ClearSelection();
             return PasteOrTellAsync();
         });
-        var all = BarButton(L.T("Term_SelectAll"), () =>
+        _barAll = BarButton(L.T("Term_SelectAll"), () =>
         {
             _touchHandles = true;
             SelectAll();
             return Task.CompletedTask;
         });
-        _barOpen = BarButton(L.T("GuestFiles_Open"), async () =>
+        return Floating(new StackPanel
         {
-            if (SelectedLink is { } link) await OpenLinkAsync(link);
+            Orientation = Orientation.Horizontal, Children = { _barCopy, _barJoined, _barAddress, _barOpen, _barPaste, _barAll }
         });
+    }
+
+    private async Task CopyPickedAsync(bool joined)
+    {
+        if (await CopyAsync(joined)) ClipboardHelper.TellCopied(L.T("TerminalWindow_M03"));
+    }
+
+    /// <summary>터미널 위에 뜨는 막대의 테두리.</summary>
+    private static Border Floating(Control content)
+    {
         var bar = new Border
         {
             CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), BoxShadow = BoxShadows.Parse("0 3 12 0 #A0000000"),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _barCopy, _barPaste, all, _barOpen } }
+            Child = content
         };
         bar.Bind(Border.BackgroundProperty, bar.GetResourceObservable("BrushControl"));
         bar.Bind(Border.BorderBrushProperty, bar.GetResourceObservable("BrushBorder"));
         return bar;
-
-        static Button BarButton(string text, Func<Task> run)
-        {
-            var button = new Button
-            {
-                Content = text, Classes = { "icon" }, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10), MinHeight = 44,
-                Focusable = false
-            };
-            button.Click += async (_, _) => await run();
-            return button;
-        }
     }
 
-    /// <summary>고른 글의 첫 칸에 있는 링크.</summary>
-    private TerminalBuffer.Link? SelectedLink
+    private static Button BarButton(string text, Func<Task> run)
     {
-        get
+        var button = new Button
         {
-            if (!HasSelection) return null;
-
-            lock (Buffer.Gate) return Buffer.LinkAt(Selected.Start);
-        }
+            Content = text, Classes = { "icon" }, Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10),
+            MinHeight = PlatformInfo.IsTouch ? 44 : 32, Focusable = false
+        };
+        button.Click += async (_, _) => await run();
+        return button;
     }
 
     /// <summary>막대를 고른 글(또는 길게 누른 곳) 위에, 자리가 없으면 아래에 놓는다. 손잡이를 가리지 않는다.</summary>
@@ -355,9 +365,13 @@ public sealed partial class TerminalView
         if (target is not { } near) return;
 
         if (_bar is null) _overlay.Children.Add(_bar = BuildBar());
+        var (link, several) = (SelectedLink, HasSeveralLines);
         _barCopy.IsVisible = HasSelection;
-        _barPaste.IsVisible = DropPlace?.Invoke() is not null; // 연결돼 있을 때만
-        _barOpen.IsVisible = SelectedLink is not null;
+        _barJoined.IsVisible = HasBrokenLines && link is null;
+        _barAddress.IsVisible = link?.IsHidden == true;
+        _barOpen.IsVisible = link is not null;
+        _barPaste.IsVisible = link is null && !several && DropPlace?.Invoke() is not null; // 연결돼 있을 때만
+        _barAll.IsVisible = link is null;
         _bar.Measure(Size.Infinity);
         var (size, view) = (_bar.DesiredSize, _surface.Bounds.Size);
         var y = near.Top - BarGap - size.Height;
@@ -366,6 +380,9 @@ public sealed partial class TerminalView
         Canvas.SetTop(_bar, y);
         Canvas.SetLeft(_bar, Math.Clamp(near.Center.X - size.Width / 2, 4, Math.Max(4, view.Width - size.Width - 4)));
     }
+
+    /// <summary>고른 글이나 길게 누른 곳에 막대가 떠 있다.</summary>
+    public bool HasBar => HasSelection || _menuAt is not null;
 
     /// <summary>막대가 피할 자리 — 고른 글과 손잡이, 또는 길게 누른 손가락. 띄우지 않을 때는 null.</summary>
     private Rect? BarTarget()

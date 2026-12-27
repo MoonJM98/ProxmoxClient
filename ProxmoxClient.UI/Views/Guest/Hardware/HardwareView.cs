@@ -3,6 +3,7 @@ using ProxmoxClient.Core.Api;
 using ProxmoxClient.Core.Api.Domains;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
+using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.Views.Shared;
 
@@ -33,10 +34,18 @@ public sealed partial class HardwareView : UserControl
         IReadOnlyList<TableColumn> columns =
         [
             new() { Key = "header", HeaderKey = "MainWindow_40", Width = 220, Icon = row => row["_icon"] },
-            new() { Key = "value", HeaderKey = "DeviceTable_Value", Width = 0, NoteKey = "after", IsStruck = row => row.ContainsKey("_gone") }
+            new()
+            {
+                Key = "value", HeaderKey = "DeviceTable_Value", Width = 0, NoteKey = "after", IsStruck = row => row.ContainsKey("_gone"),
+                MobileText = row => row["_brief"], MobileNoteKey = "_after"
+            }
         ];
         Content = _table = new TableTab(LoadAsync, columns, string.Empty, Actions(),
-            refreshEvery: GuestNavigator.RefreshEvery) { Banner = () => Task.FromResult(WaitingBanner()) };
+            refreshEvery: GuestNavigator.RefreshEvery)
+        {
+            Banner = () => Task.FromResult(WaitingBanner()),
+            CopyPart = ("Hw_CopyMac", row => row["_key"].StartsWith("net", StringComparison.Ordinal) ? HardwareRows.MacOf(_ctx!.Get(row["_key"])) : "")
+        };
         GuestTasks.Watch(this, session.Tasks, guest, task =>
         {
             if (!task.IsRunning) _ = _table.RefreshAsync();
@@ -60,15 +69,23 @@ public sealed partial class HardwareView : UserControl
         await GuestStatus.TryRefreshAsync(_api, _guest);
         _ctx = new HardwareContext(_api, _guest, config, _guest.IsPoweredOn);
         var rows = _isCt ? HardwareRows.BuildCt(config) : HardwareRows.Build(config);
+        // 휴대폰의 첫 카드가 거의 볼 일 없는 아키텍처가 되지 않게
+        if (!PlatformInfo.IsDesktop) rows = [.. rows.OrderBy(row => row.Item == HardwareItem.Arch)];
         _rows = rows.ToDictionary(row => row.Key, StringComparer.Ordinal);
         return rows.Select(row =>
         {
+            var brief = HardwareBrief.Of(row, config.Current) ?? row.Display;
             var shown = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["_key"] = row.Key, ["_icon"] = IconOf(row.Item), ["header"] = row.Header, ["value"] = row.Display
+                ["_key"] = row.Key, ["_icon"] = IconOf(row.Item), ["header"] = row.Header, ["value"] = row.Display, ["_brief"] = brief
             };
             if (row.IsDeleted) (shown["_gone"], shown["after"]) = ("1", L.T("Gs_AfterRestart", L.T("Gs_Gone")));
-            else if (row.PendingText.Length > 0) shown["after"] = L.T("Gs_AfterRestart", row.PendingText);
+            else if (row.PendingText.Length > 0)
+            {
+                shown["after"] = L.T("Gs_AfterRestart", row.PendingText);
+                // 줄이면 지금과 같아지는 변경(CPU 종류 등)은 원문으로 알린다
+                if (HardwareBrief.Of(row, config.Effective) is { } later && later != brief) shown["_after"] = L.T("Gs_AfterRestart", later);
+            }
             else if (IsLocked(row)) shown["after"] = L.T("Gs_RootOnly");
             return shown;
         }).ToList();
@@ -79,6 +96,8 @@ public sealed partial class HardwareView : UserControl
 
     private static string IconOf(HardwareItem item) => item switch
     {
+        HardwareItem.Memory or HardwareItem.Swap when !PlatformInfo.IsDesktop => "IconMemory",
+        HardwareItem.Processors or HardwareItem.Cores when !PlatformInfo.IsDesktop => "IconCpu",
         HardwareItem.Disk or HardwareItem.Unused or HardwareItem.Efi or HardwareItem.Tpm or HardwareItem.VmState
             or HardwareItem.RootFs or HardwareItem.MountPoint => "IconDatabase",
         HardwareItem.Cdrom or HardwareItem.CloudInit => "IconDisc",
@@ -180,7 +199,7 @@ public sealed partial class HardwareView : UserControl
     {
         var destroys = row.Item is HardwareItem.Unused or HardwareItem.VmState;
         var asked = destroys
-            ? await FormDialog.ShowAsync(L.T("Hw_DestroyConfirm", row.Key), [FormHelpers.TypeToConfirmField()],
+            ? await FormDialog.ShowAsync(L.T("Hw_DestroyConfirm", row.Key), [FormHelpers.TypeToConfirmField(expected: row.Key)],
                 FormHelpers.TypedMatches(row.Key)) is not null
             : await Ask.ConfirmAsync(L.T("Hw_RemoveConfirm", row.Header), L.T("Hw_Remove"), destructive: true);
         if (!asked) return null;

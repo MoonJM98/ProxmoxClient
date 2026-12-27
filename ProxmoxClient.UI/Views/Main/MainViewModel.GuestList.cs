@@ -55,8 +55,8 @@ public sealed partial class MainViewModel
             if (value < 0 || value == GroupingIndex) return;
 
             Groups.Select((GuestGrouping)value);
-            OnPropertyChanged();
             ArrangeVisibleGuests();
+            OnPropertyChanged(); // 찾기·거르기처럼 줄을 맞춘 뒤에 알린다
         }
     }
 

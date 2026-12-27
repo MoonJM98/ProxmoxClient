@@ -55,7 +55,8 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
             if (files.Count == 0 || !await PrepareAsync()) return [];
             if (_skipAsking && files.Sum(f => f.Length) <= AlwaysAskBytes)
             {
-                var sent = await RunAsync(L.T("Transfer_Sending", Place), ct => UploadAsync(files, Folder!, null, ct));
+                var sent = await RunAsync(L.T("Transfer_Sending", Place), new FileTransfer([.. files.Select(f => f.Name)], navigator.Window),
+                    ct => UploadAsync(files, Folder!, null, ct));
                 _skipAsking = sent is not null; // 안 됐으면 다음에는 묻는다 — 폴더를 고칠 수 있게
                 return sent ?? [];
             }
@@ -82,9 +83,9 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
     }
 
     /// <summary>진행을 보이며 한다. 취소했거나 실패했으면 null(실패는 알린 뒤다).</summary>
-    private async Task<T?> RunAsync<T>(string doing, Func<CancellationToken, Task<T>> work) where T : class
+    private async Task<T?> RunAsync<T>(string doing, CancellationTokenSource source, Func<CancellationToken, Task<T>> work) where T : class
     {
-        using var cancel = new CancellationTokenSource();
+        using var cancel = source;
         using var busy = AppServices.Dialogs.ShowBusy(doing, cancel.Cancel);
         try
         {
@@ -151,7 +152,7 @@ internal sealed class RemoteUploads(ProxmoxApiClient api, string node, PveResour
         var transport = (await _connections.LoadAsync()).EffectiveTransport;
         // 게스트에서 쓰는 경로와 다르다 — SMB 는 \\서버\공유, FTP 는 계정마다 다른 뿌리, Windows 의 SFTP 는 /C:/…
         if (transport is GuestFileTransport.Smb or GuestFileTransport.Ftp || transport == GuestFileTransport.Sftp && windows)
-            return await RunAsync(L.T("GuestFiles_Connecting"), async ct =>
+            return await RunAsync(L.T("GuestFiles_Connecting"), new CancellationTokenSource(), async ct =>
             {
                 var home = (await ConnectAsync(ct)).HomePath;
                 CloseWhenIdle();

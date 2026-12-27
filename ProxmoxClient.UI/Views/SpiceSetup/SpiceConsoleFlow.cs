@@ -42,7 +42,7 @@ public static class SpiceConsoleFlow
         }
         catch (ProxmoxApiException ex)
         {
-            report(Loc.T("ConsoleWindow_M17", ex.Message));
+            report(Loc.T("ConsoleWindow_M17", ErrorText.Describe(ex)));
         }
         catch (Exception ex) when (ex is CertificateTrustException or IOException or UnauthorizedAccessException
                                        or InvalidOperationException or Win32Exception)

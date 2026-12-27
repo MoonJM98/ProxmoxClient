@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -37,6 +38,7 @@ public static class AccessChecks
         await LeakAsync(c);
         await WindowsAsync(c);
         if (!c.Desktop) await LandscapeAsync(c);
+        await IconOnlyAsync(c);
         await SettingsAsync(c);
         LanguageCheck(c);
         await WithKeptSecretsAsync(c, c.Desktop ? SignInAsync : SavedPasswordAsync);
@@ -85,7 +87,8 @@ public static class AccessChecks
 
     private static bool NotSpoken(string? name)
     {
-        return string.IsNullOrWhiteSpace(name) || name.Contains("ProxmoxClient.") || name.Contains("Avalonia.") || name.Contains(" { ");
+        return string.IsNullOrWhiteSpace(name) || name.Contains("ProxmoxClient.") || name.Contains("Avalonia.") || name.Contains(" { ") ||
+               Regex.IsMatch(name, @"^[A-Z]\w+_\w+$") || name == "Go back"; // 언어 파일에 없는 글귀, Avalonia 가 적은 영어
     }
 
     private static IEnumerable<AutomationPeer> Peers(AutomationPeer peer)
@@ -170,6 +173,17 @@ public static class AccessChecks
     private static T Named<T>(TopLevel window, string name) where T : Control
     {
         return window.GetVisualDescendants().OfType<T>().First(x => x.Name == name);
+    }
+
+    /// <summary>휴대폰에서 글자를 감추고 그림만 남은 단추 — 화면이 뜬 뒤에 줄어도 이름이 남는다.</summary>
+    private static async Task IconOnlyAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        await Screen.OpenNodeAsync(c, "pve1", "NodeTab_Time");
+        c.WaitFor(() => Screen.Shows(c, "Asia/Seoul"));
+        c.Pump(300);
+        Shot(c, "node-time");
+        await Screen.HomeAsync(c, home);
     }
 
     // ---- F72 대화상자 키보드 ----
@@ -915,8 +929,8 @@ public static class AccessChecks
 
         Type($"https://127.0.0.1:{c.Port + 1}/");
         Shot(c, "register-dead");
-        c.Check("꺼진 서버 확인", "실패를 알리고 등록할 수 없음", $"{model.Status} · 등록 {model.CanRegister}",
-            !model.CanRegister && Refused(model.Status));
+        c.Check("꺼진 서버 확인", "실패를 복사할 수 있는 글로 알리고 등록할 수 없음", $"{model.Status} · 등록 {model.CanRegister}",
+            !model.CanRegister && Refused(model.Status) && Screen.TextBlocks(c).Single(t => t.Text == model.Status) is SelectableTextBlock);
 
         Type($"https://127.0.0.1:{c.Port}/#v1:0:18:4");
         Shot(c, "register-verified");

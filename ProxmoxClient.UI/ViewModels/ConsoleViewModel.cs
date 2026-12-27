@@ -215,6 +215,16 @@ public sealed class ConsoleViewModel : ConsoleViewModelBase
 
     private bool _isWindows;
 
+    /// <summary>디스플레이의 클립보드를 VNC 로 바꾼다 — VM 을 껐다 켜야 적용된다.</summary>
+    public async Task ShareClipboardAsync()
+    {
+        var config = await Session!.Api.GetGuestPendingAsync(Guest.Node, Guest.Kind, Guest.VmId);
+        var vga = PropertyString.Parse(config.Effective.GetValueOrDefault("vga"), "type").With("clipboard", "vnc");
+        await Session.Api.UpdateGuestConfigAsync(Guest.Node, Guest.Kind, Guest.VmId,
+            config.AddDigest(new Dictionary<string, string> { ["vga"] = vga.Format("type") }));
+        Clipboard = CheckClipboardAsync();
+    }
+
     private async Task<ClipboardLink> CheckClipboardAsync()
     {
         try

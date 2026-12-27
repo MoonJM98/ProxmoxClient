@@ -21,6 +21,7 @@ public sealed class ConsoleWindow : Window
     private readonly NavigationPage _navigation = new() { PageTransition = null };
     private Page? _page;
     private WindowState _beforeFullScreen;
+    private bool _asking;
 
     public ConsoleWindow(ViewModelBase console, ConsoleTargetKey target)
     {
@@ -115,25 +116,35 @@ public sealed class ConsoleWindow : Window
         base.OnClosing(e);
         if (e.IsProgrammatic || e.CloseReason == WindowCloseReason.OSShutdown) return;
 
+        var files = ConsoleWindows.FilesIn([this]);
         if (e.CloseReason == WindowCloseReason.ApplicationShutdown)
         {
-            e.Cancel = ConsoleWindows.HasConnectedTerminal; // 메인 창이 묻는다
+            e.Cancel = ConsoleWindows.AsksBeforeExit; // 메인 창이 묻는다
         }
-        else if (DialogLayer.IsOpenIn(this))
+        else if (_asking || files is null && DialogLayer.IsOpenIn(this))
         {
             e.Cancel = true; // 이 창에 떠 있는 대화상자에 먼저 답해야 한다
         }
-        else if (HasConnectedTerminal)
+        else if (HasConnectedTerminal || files is not null)
         {
             e.Cancel = true;
-            _ = CloseAfterConfirmAsync();
+            _ = CloseAfterConfirmAsync(files);
         }
     }
 
-    private async Task CloseAfterConfirmAsync()
+    /// <param name="files">함께 멈추는 파일을 알리는 글.</param>
+    private async Task CloseAfterConfirmAsync(string? files)
     {
+        _asking = true;
         DialogLayer.BringToFront(this);
-        if (await ((TerminalViewModel)Console).ConfirmLeaveAsync()) Close();
+        if (await (HasConnectedTerminal ? ((TerminalViewModel)Console).ConfirmLeaveAsync(files)
+                : AppServices.Dialogs.ConfirmAsync(L.T("Con_CloseTitle"), files!, L.T("Common_Close"), true)))
+        {
+            await FileTransfer.StopAsync([this]);
+            Close();
+        }
+
+        _asking = false;
     }
 
     protected override void OnClosed(EventArgs e)

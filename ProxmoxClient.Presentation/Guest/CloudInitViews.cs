@@ -27,7 +27,7 @@ internal static class CloudInitViews
                 LabelKey = "CloudInit_ShowPending", IconKey = "IconList",
                 Requires = api.Guests.Feature(nameof(GuestsApi.CloudInitPendingAsync)),
                 Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                    UiText.T("CloudInit_PendingTitle", guest.VmId),
+                    UiText.T("CloudInit_PendingTitle", $"{guest.VmId} {guest.Name}"),
                     new TableSpec(() => api.Guests.CloudInitPendingAsync(guest.Node, guest.VmId), PendingColumns,
                         "CloudInit_PendingHint")))
             },
@@ -43,7 +43,7 @@ internal static class CloudInitViews
                         ("CloudInit_DumpMeta", () => Dump(api, guest, "meta"))
                     ];
                     var tabs = new SubTabsSpec(dumps);
-                    return Task.FromResult(AppUi.ShowView(owner, UiText.T("CloudInit_DumpTitle", guest.VmId),
+                    return Task.FromResult(AppUi.ShowView(owner, UiText.T("CloudInit_DumpTitle", $"{guest.VmId} {guest.Name}"),
                         tabs));
                 }
             }

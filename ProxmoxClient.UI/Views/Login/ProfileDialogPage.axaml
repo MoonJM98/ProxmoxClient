@@ -26,8 +26,8 @@
                     <StackPanel>
                         <CheckBox Content="{l:Tr ProfileDialog_07}" IsChecked="{Binding AcceptSelfSigned}"
                                   Margin="0,6,0,0" />
-                        <TextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="{DynamicResource Font11}"
-                                   Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" />
+                        <SelectableTextBlock Text="{Binding CertificateStatus}" TextWrapping="Wrap" FontSize="{DynamicResource Font11}"
+                                             Foreground="{StaticResource BrushDim}" Margin="0,6,0,0" KeyboardNavigation.IsTabStop="False" />
                         <Button c:IconAssist.Icon="{StaticResource IconShield}" Content="{l:Tr ProfileDialog_08}"
                                 HorizontalAlignment="Left" Margin="0,8,0,0"
                                 IsEnabled="{Binding CanVerifyCertificate}"
@@ -77,20 +77,20 @@
 
                 <StackPanel IsVisible="{Binding UseVpn}" IsEnabled="{Binding VpnSupported}">
                     <c:FormRow Label="{l:Tr ProfileDialog_20}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconFolder}"
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding VpnConfigPath}" />
+                            <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconFolder}"
                                     Content="{l:Tr ProfileDialog_21}" Margin="6,0,0,0"
                                     Command="{Binding BrowseVpnConfigCommand}" />
-                            <TextBox Text="{Binding VpnConfigPath}" />
-                        </DockPanel>
+                        </Grid>
                     </c:FormRow>
                     <c:FormRow Label="{Binding VpnExeLabel}" Hint="{Binding DetectedVpnExe}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" c:IconAssist.Icon="{StaticResource IconFolder}"
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding VpnExePath}" />
+                            <Button Grid.Column="1" c:IconAssist.Icon="{StaticResource IconFolder}"
                                     Content="{l:Tr ProfileDialog_21}" Margin="6,0,0,0"
                                     Command="{Binding BrowseVpnExeCommand}" />
-                            <TextBox Text="{Binding VpnExePath}" />
-                        </DockPanel>
+                        </Grid>
                     </c:FormRow>
                 </StackPanel>
             </StackPanel>
@@ -101,8 +101,8 @@
                 <Button Content="{l:Tr OptionsTab_Revert}" Command="{Binding RevertCommand}" IsVisible="{Binding !IsNew}" />
             </s:DialogFooter.Left>
             <s:DialogFooter.Status>
-                <TextBlock Classes="DialogStatus" Text="{Binding Status}"
-                           Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
+                <SelectableTextBlock Classes="DialogStatus" Text="{Binding Status}"
+                                     Foreground="{Binding StatusLevel, Converter={x:Static s:StatusText.Brush}}" />
             </s:DialogFooter.Status>
             <s:DialogFooter.Cancel>
                 <Button Content="{l:Tr AppSettingsWindow_13}" Command="{Binding CancelSettingsCommand}" />

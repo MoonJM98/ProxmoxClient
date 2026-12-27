@@ -33,7 +33,7 @@ public static partial class Restore2Checks
         else await PhoneDetailAsync(c, home);
     }
 
-    /// <summary>역할마다 보이는 탭 — 휴대폰은 상세의 '관리' 목록.</summary>
+    /// <summary>역할마다 보이는 탭 — 휴대폰은 상세의 목록.</summary>
     private static async Task RoleTabsAsync(CheckContext c, Page? home, int vmid)
     {
         var all = await Tabs("0");
@@ -56,10 +56,13 @@ public static partial class Restore2Checks
             c.Pump(500);
             List<string> tabs = c.Desktop
                 ? [.. Visible<ListBox>(c).First(list => list.Classes.Contains("nav")).Items.OfType<ListBoxItem>().Select(i => i.Tag).OfType<NavTab>().Select(tab => tab.Id)]
-                : [.. ((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!).ManagementEntries.Select(entry => ((GuestFeature)entry.Parameter!).Id)];
+                : [.. Listed((GuestDetailViewModel)c.Nav.CurrentPage!.DataContext!)];
             await HomeAsync(c, home);
             return tabs;
         }
+
+        static IEnumerable<string> Listed(GuestDetailViewModel detail) =>
+            detail.ManagementEntries.Concat(detail.ActionEntries).Select(entry => entry.Parameter).OfType<GuestFeature>().Select(feature => feature.Id);
     }
 
     private static readonly (int VmId, string Tab, string[] Parts)[] ChangeableTabs =
@@ -414,10 +417,10 @@ public static partial class Restore2Checks
     private static string RowName(Control row) =>
         row.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => !string.IsNullOrEmpty(t)) ?? "?";
 
-    /// <summary>지금 누르거나 적을 수 있는 것 — 창 머리글과 메뉴, 새로 고침·찾기·로그·닫기처럼 보기만 하는 것은 빼고.</summary>
+    /// <summary>지금 누르거나 적을 수 있는 것 — 창 머리글과 메뉴, 새로 고침·찾기·로그·복사·닫기처럼 보기만 하는 것은 빼고.</summary>
     private static List<string> Live(CheckContext c)
     {
-        string[] harmless = [L.T("MainWindow_03"), L.T("Common_Close"), L.T("Tables_ClearText"), L.T("TableTab_Open"), L.T("NodeReplication_Log"), L.T("Gs_SnapshotConfig")];
+        string[] harmless = [L.T("MainWindow_03"), L.T("Common_Close"), L.T("Tables_ClearText"), L.T("TableTab_Open"), L.T("NodeReplication_Log"), L.T("Gs_SnapshotConfig"), L.T("Hw_CopyMac")];
         var inWindow = Visible<ListBox>(c).Any(list => list.Classes.Contains("nav"));
         var live = new List<string>();
         foreach (var control in Visible<Control>(c).Where(x => x is Button or TextBox or ComboBox or CheckBox && x.IsEffectivelyEnabled).ToList())

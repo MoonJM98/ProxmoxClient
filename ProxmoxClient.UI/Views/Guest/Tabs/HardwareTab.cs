@@ -44,7 +44,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
     private readonly TextBox _vlan = HardwareInput.Numeric(false, 140);
     private readonly TextBox _ip = new();
     private readonly CheckBox _nicFirewall = new() { Margin = new Thickness(0, 6, 0, 0) };
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" } };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" } };
     private readonly Control _rowSockets;
     private readonly Control _rowCores;
     private readonly Control _rowCpuLimit;
@@ -170,17 +170,18 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         });
 
         var footer = new DialogFooter { Primary = _save, Status = _status };
-        DockPanel.SetDock(footer, Dock.Bottom);
-        return new DockPanel
+        Grid.SetRow(footer, 1);
+        return new Grid
         {
+            RowDefinitions = new RowDefinitions("*,Auto"), // 놓은 순서 = Tab 순서
             Children =
             {
-                footer,
                 new ScrollViewer
                 {
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                     Content = new LeftColumn(body)
-                }
+                },
+                footer
             }
         };
     }
@@ -239,7 +240,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         {
             _loadedNet0 = null; // 칸의 값이 지금 설정이 아니다 — 다시 읽을 때까지 저장을 막는다
             _save.IsEnabled = false;
-            _status.Show(Loc.T("GuestSettingsWindow_M03", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("GuestSettingsWindow_M03", ErrorText.Describe(ex)), StatusLevel.Error);
             return false;
         }
     }
@@ -446,7 +447,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("TableTab_ActionFailed", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
     }
 
@@ -557,7 +558,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("AppSettingsWindow_M03", ErrorText.Describe(ex)), StatusLevel.Error);
             PresentationLog.Warn($"[설정] {_guest.Kind.Label()} {_guest.VmId} 저장 실패: {ex.Message}");
         }
         finally

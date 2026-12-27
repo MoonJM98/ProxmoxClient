@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Localization;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 
@@ -26,7 +27,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/cluster/resources"] = $$"""
             {"data":[
              {"id":"qemu/100","type":"qemu","vmid":100,"name":"web-01","node":"pve1","status":"running","cpu":0.123,"maxcpu":4,"mem":2400000000,"memhost":3435973837,"maxmem":4294967296,"disk":0,"maxdisk":34359738368,"netin":12345678900,"netout":2345678900,"uptime":277200,"template":0,"tags":"web;prod"},
-             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra","lock":"backup","hastate":"started"},
+             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1.5,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra","lock":"backup","hastate":"started"},
              {"id":"qemu/9000","type":"qemu","vmid":9000,"name":"","node":"pve1","status":"stopped","cpu":0,"maxcpu":2,"mem":0,"maxmem":2147483648,"template":1},
              {"id":"node/pve1","type":"node","node":"pve1","status":"online","cpu":0.18,"maxcpu":16,"mem":40000000000,"maxmem":68719476736,"disk":20000000000,"maxdisk":100000000000,"uptime":1036800,"level":""},
              {"id":"storage/pve1/local","type":"storage","storage":"local","node":"pve1","plugintype":"dir","content":"iso,vztmpl,backup","disk":40000000000,"maxdisk":100000000000,"status":"available"},
@@ -36,6 +37,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/cluster/resources?type=vm"] = """
             {"data":[{"id":"qemu/101","type":"qemu","vmid":"101","name":"db-01","node":"pve1","status":"running","cpu":"0.47","maxcpu":8,"mem":12000000000,"maxmem":17179869184,"uptime":7200}]}
             """,
+        ["/api2/json/nodes/off/qemu"] = """{"data":[{"vmid":101,"status":"unknown"}]}""",
         ["/api2/json/cluster/tasks"] = $$"""
             {"data":[
              {"upid":"{{Upid}}","node":"pve1","type":"qmstart","id":"100","user":"root@pam","starttime":{{Now}},"endtime":{{Now + 20}},"status":"OK"},
@@ -67,6 +69,8 @@ public sealed class ApiParsingTests : IAsyncLifetime
              "boot-info":{"mode":"efi","secureboot":1},"pveversion":"pve-manager/9.0.10/abcdef","ksm":{"shared":1073741824},"uptime":60}}
             """,
         ["/api2/json/nodes/old/status"] = """{"data":{"cpu":0.18,"kversion":"Linux 5.15.30-2-pve #1 SMP","uptime":60}}""",
+        ["/api2/json/nodes/closed/qemu/1/status/current"] = TinyHttpsServer.Close, // 답하지 않고 끊는다
+        ["/api2/json/nodes/reset/qemu/1/status/current"] = TinyHttpsServer.Reset,
         ["/api2/json/nodes/pve1/journal?lastentries=2"] = """
             {"data":["s=c1;i=10;b=0","Nov 05 01:00:00 pve1 a: one","Nov 05 01:00:01 pve1 a: two","s=c1;i=12;b=0"]}
             """,
@@ -128,6 +132,16 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetAuthDomainsAsync());
         Assert.Equal(0, error.StatusCode);
         Assert.DoesNotContain("refused (", error.Message); // .NET 의 영어 문구가 아니라 앱의 문구
+    }
+
+    [Theory]
+    [InlineData("closed")]
+    [InlineData("reset")]
+    public async Task LostConnectionIsToldInPlainWords(string how)
+    {
+        var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => _client.GetGuestCurrentStatusAsync(how, ResourceKind.Qemu, 1));
+        Assert.Equal(0, error.StatusCode);
+        Assert.Equal(Res.T("Connect_Lost"), error.Message);
     }
 
     [Fact]
@@ -221,6 +235,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         Assert.Equal("infra", ct.Pool);
         Assert.Equal("backup", ct.Lock);
         Assert.Equal("started", ct.HaState);
+        Assert.Equal(2, ct.CpuCount); // 코어 없이 CPU 제한 1.5 만 둔 CT
         Assert.Null(ct.NodeCpuPercent); // 목록에 없는 노드
         Assert.Null(ct.NodeMemPercent);
         Assert.Empty(ct.Tags);
@@ -253,6 +268,15 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var guest = Assert.Single(await _client.GetClusterResourcesAsync());
         Assert.Equal(101, guest.VmId);
         Assert.Equal(47.0, guest.CpuUsagePercent, 3);
+    }
+
+    [Fact]
+    public async Task GuestKeepsItsNameWhenTheNodeIsOff()
+    {
+        // 꺼진 노드의 게스트는 번호와 상태만 온다
+        Assert.Equal("VM-101", Assert.Single(await _client.GetGuestsAsync("off", ResourceKind.Qemu)).Name);
+        await _client.GetClusterResourcesAsync();
+        Assert.Equal("db-01", Assert.Single(await _client.GetGuestsAsync("off", ResourceKind.Qemu)).Name);
     }
 
     [Fact]
@@ -328,6 +352,9 @@ public sealed class ApiParsingTests : IAsyncLifetime
     /// </summary>
     internal sealed class TinyHttpsServer : IDisposable
     {
+        public const string Close = "close";
+        public const string Reset = "reset";
+
         private readonly X509Certificate2 _certificate;
         private readonly CancellationTokenSource _cts = new();
         private readonly TcpListener _listener;
@@ -399,6 +426,9 @@ public sealed class ApiParsingTests : IAsyncLifetime
                     if (!head.StartsWith("GET ", StringComparison.Ordinal))
                         Writes.Add($"{head.Split(' ')[0]} {target} {await ReadBodyAsync(ssl, head)}".TrimEnd());
                     var found = _routes.TryGetValue(target, out var body);
+                    if (body == Reset) tcp.LingerState = new LingerOption(true, 0);
+                    if (body is Close or Reset) return;
+
                     body ??= """{"data":null,"message":"no route"}""";
                     var bytes = Encoding.UTF8.GetBytes(body);
                     var status = found ? "200 OK" : "500 Internal Server Error";

@@ -11,9 +11,12 @@ internal static class GuestNetworkView
     [
         new() { Key = "name", HeaderKey = "Table_Name", Width = 90 },
         new() { Key = "mac", HeaderKey = "GuestAgent_Mac", Width = 150 },
-        new() { Key = "ipv4", HeaderKey = "GuestAgent_Ipv4", Width = 160 },
-        new() { Key = "ipv6", HeaderKey = "GuestAgent_Ipv6", Width = 0 }
+        new() { Key = "ipv4", HeaderKey = "GuestAgent_Ipv4", Width = 160, Full = card => Lines(card["ipv4"]) },
+        new() { Key = "ipv6", HeaderKey = "GuestAgent_Ipv6", Width = 0, Full = card => Lines(card["ipv6"]) }
     ];
+
+    /// <summary>복사해 하나씩 쓰기 좋게 주소마다 한 줄.</summary>
+    internal static string Lines(string addresses) => addresses.Replace(", ", "\n");
 
     /// <summary>주소를 모르는 까닭을 두어 낱말로.</summary>
     public static string Short(GuestNetwork network) => UiText.T(network.Reason switch
@@ -39,7 +42,7 @@ internal static class GuestNetworkView
     public static string? Show(ProxmoxApiClient api, PveResource guest, object? owner)
     {
         var isCt = guest.Kind == ResourceKind.Lxc;
-        return AppUi.ShowView(owner, UiText.T(isCt ? "GuestAgent_CtNetworkTitle" : "Gs_VmNetworkTitle", guest.VmId),
+        return AppUi.ShowView(owner, UiText.T("Gs_NetworkTitle", $"{guest.VmId} {guest.Name}"),
             new TableSpec(async () =>
             {
                 var network = await api.GetGuestNetworkAsync(guest.Node, guest.Kind, guest.VmId);

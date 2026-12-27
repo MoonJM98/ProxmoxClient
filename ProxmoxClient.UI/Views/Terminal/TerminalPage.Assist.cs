@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Terminal;
 
@@ -22,6 +25,7 @@ public sealed partial class TerminalPage
     private TextBlock? _assistTitle;
     private ListBox? _assistList;
     private Action<string>? _assistPick;
+    private Action<string>? _assistForget; // 목록에서 지울 수 있을 때(기록)
 
     /// <summary>목록 오버레이(처음 쓸 때 만든다) — 터미널 아래쪽, 키 막대 바로 위.</summary>
     private Border BuildAssist()
@@ -36,8 +40,9 @@ public sealed partial class TerminalPage
         _assistList = new ListBox
         {
             Background = Brushes.Transparent, Foreground = Brushes.White, MaxHeight = 280, Focusable = false,
-            FontFamily = AppFonts.MonoText
+            FontFamily = AppFonts.MonoText, ItemTemplate = new FuncDataTemplate<string>((text, _) => AssistRow(text))
         };
+        ScrollViewer.SetHorizontalScrollBarVisibility(_assistList, ScrollBarVisibility.Disabled); // 긴 줄은 접어서
         _assistList.SelectionChanged += (_, _) =>
         {
             if (_assistList.SelectedItem is not string picked) return;
@@ -70,12 +75,39 @@ public sealed partial class TerminalPage
         }
     }
 
-    private void ShowAssist(string title, IReadOnlyList<string> items, Action<string> pick)
+    /// <summary>목록 한 줄 — 길면 두 줄까지. 기록에는 지우는 단추가 있다(암호를 적은 명령).</summary>
+    private Grid AssistRow(string text)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = text, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            }
+        };
+        if (_assistForget is not { } forget) return row;
+
+        var remove = ActionBar.IconButton(L.T("Term_Forget"), "IconTrash", row, iconOnly: true);
+        remove.Classes.Add("icon");
+        remove.Focusable = false;
+        remove.Click += (_, _) => forget(text);
+        Grid.SetColumn(remove, 1);
+        row.Children.Add(remove);
+        return row;
+    }
+
+    private void ShowAssist(string title, IReadOnlyList<string> items, Action<string> pick, Action<string>? forget = null)
     {
         _assist ??= InsertAssist();
         _assistTitle!.Text = title;
-        _assistList!.ItemsSource = items;
         _assistPick = pick;
+        _assistForget = forget;
+        _assistList!.ItemsSource = items;
         _assist.IsVisible = true;
     }
 
@@ -118,12 +150,17 @@ public sealed partial class TerminalPage
         var items = _history.Items.Where(c => typed.Length == 0 || c.Contains(typed, StringComparison.Ordinal)).ToList();
         if (items.Count == 0)
         {
+            HideAssist();
             AppServices.Dialogs.Toast(L.T("Terminal_HistoryEmpty"));
             return;
         }
 
         // 줄 끝으로 가서(Ctrl+E) 줄을 지우고(Ctrl+U) 고른 명령을 넣는다 — 실행은 사용자가 Enter 로
-        ShowAssist(L.T("Terminal_History"), items, command => _terminal.Send("\x05\x15" + command, false));
+        ShowAssist(L.T("Terminal_History"), items, command => _terminal.Send("\x05\x15" + command, false), command =>
+        {
+            _history.Remove(command);
+            ShowHistory();
+        });
     }
 
     /// <summary>

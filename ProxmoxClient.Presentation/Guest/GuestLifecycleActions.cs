@@ -61,12 +61,11 @@ internal static class GuestLifecycleActions
 
     private static TableAction AgentInfo(ProxmoxApiClient api, PveResource guest)
     {
-        var vmid = guest.VmId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return new TableAction
         {
             LabelKey = "GuestLife_AgentInfo", IconKey = "IconMonitor", MenuKey = AgentMenu, MenuIconKey = AgentIcon,
             Run = (_, owner) => Task.FromResult(AppUi.ShowView(owner,
-                UiText.T("GuestLife_AgentInfoTitle", vmid), new TableSpec(async () =>
+                UiText.T("GuestLife_AgentInfoTitle", $"{guest.VmId} {guest.Name}"), new TableSpec(async () =>
                     (await api.GetAgentSummaryAsync(guest.Node, guest.VmId))
                     .Select(row => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
                     {
@@ -80,8 +79,8 @@ internal static class GuestLifecycleActions
     {
         return new TableAction
         {
-            LabelKey = "GuestLife_Template", IconKey = "IconCopy",
-            Confirm = _ => UiText.T("GuestLife_TemplateConfirm", guest.VmId),
+            LabelKey = "GuestLife_Template", IconKey = "IconFile", IsDanger = true,
+            Confirm = _ => UiText.T("GuestLife_TemplateConfirm", $"{guest.VmId} {guest.Name}"),
             Run = async (_, _) =>
             {
                 // 실행 중인 게스트는 템플릿으로 바꿀 수 없다 — 서버 오류 대신 먼저 알려 준다
@@ -162,7 +161,7 @@ internal static class GuestLifecycleActions
                 Key = "destroy-unreferenced-disks", LabelKey = "GuestLife_DestroyUnreferenced",
                 Kind = FormFieldKind.Bool, Hint = UiText.T("Bk_UnreferencedHint")
             },
-            TypeToConfirmField()
+            TypeToConfirmField(expected: guest.Name)
         ], async values =>
         {
             var leftovers = values["destroy-unreferenced-disks"] == "1";
@@ -195,11 +194,11 @@ internal static class GuestLifecycleActions
                 if (unused.Count == 0) return UiText.T("GuestLife_NoUnused");
 
                 // unlink 요청은 digest 를 받지 않는다 — 창을 연 뒤 같은 번호에 다른 디스크가 들어오면 그것을 지우게 된다
-                return await SubmitTaskAsync(api, owner, UiText.T("GuestLife_UnlinkTitle", guest.VmId),
+                return await SubmitTaskAsync(api, owner, UiText.T("GuestLife_UnlinkTitle", $"{guest.VmId} {guest.Name}"),
                 [
                     new FormField { Key = "disks", LabelKey = "GuestLife_UnlinkPick", Kind = FormFieldKind.MultiChoice,
                         Choices = unused, Required = true, Hint = UiText.T("GuestLife_UnlinkHint") },
-                    TypeToConfirmField()
+                    TypeToConfirmField(expected: guest.Name)
                 ], values => api.Guests.UpdateConfigAsync(guest, GuestPendingConfig.FromConfig(config).AddDigest(
                     new Dictionary<string, string> { ["delete"] = values["disks"], ["background_delay"] = "5" })),
                     "GuestLife_Unlinked", TypedMatches(guest.Name));

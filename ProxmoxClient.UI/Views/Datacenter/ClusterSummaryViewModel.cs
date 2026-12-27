@@ -20,6 +20,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     private readonly PeriodicRefresher _refresher;
     private ClusterOverview? _overview;
     private IReadOnlyList<IReadOnlyDictionary<string, string>>? _members;
+    private IReadOnlyList<PveTask> _tasks = [];
     private bool _noCeph;
 
     /// <param name="openTab">문제를 누르면 볼 데이터센터 탭(id)을 연다.</param>
@@ -132,6 +133,7 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     {
         if (problem.Target is PveResource or PveNode or PveStorage) ResourceOpener.Open(_session, _overview!, problem.Target, "summary");
         else _openTab(problem.Target as string ?? "tasks");
+        if (problem.Target is null) _session.RecentTasks.MarkSeen(_tasks); // 실패한 작업의 목록이 열렸다
     }
 
     [RelayCommand]
@@ -179,8 +181,9 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
         if (await notBackedUp is { Count: > 0 } missed)
             problems.Add(new ClusterProblem(StatusLevel.Warning, L.T("Tables_ProblemNotBackedUp", missed.Count), "backup"));
 
-        var totals = ClusterTotals.From(_overview.Guests, _overview.Nodes, _overview.Storages, await tasks ?? [],
-            _session.UncountedStorages, withHa: ha is null);
+        _tasks = await tasks ?? _tasks;
+        var totals = ClusterTotals.From(_overview.Guests, _overview.Nodes, _overview.Storages,
+            _session.RecentTasks.NewFailures(_tasks).Count(), _session.UncountedStorages, withHa: ha is null);
         var tiles = Describe(totals);
         var sorted = problems.Concat(totals.Problems).OrderByDescending(p => p.Level).ToList();
         // 바뀔 때만 다시 그린다 — 누르고 있던 줄이 새로 고침에 사라지지 않게
@@ -214,9 +217,8 @@ public sealed partial class ClusterSummaryViewModel : ObservableObject
     {
         if (guests.Count == 0) return "";
 
-        var t = ClusterTotals.From(guests, [], [], []);
-        return L.T("Dc2_KindRunning", kind, t.Running) + (t.Stopped > 0 ? L.T("Dc2_AndStopped", t.Stopped) : "")
-            + (t.Halted > 0 ? L.T("Main2_AndHalted", t.Halted) : "") + (t.Templates > 0 ? L.T("Main2_AndTemplates", t.Templates) : "");
+        var t = ClusterTotals.From(guests, [], [], 0);
+        return L.T("Dc2_KindRunning", kind, t.Running) + (t.Stopped > 0 ? L.T("Dc2_AndStopped", t.Stopped) : "") + t.OtherGuests;
     }
 
     private void DescribeCluster(List<ClusterProblem> problems)

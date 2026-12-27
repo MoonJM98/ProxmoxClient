@@ -51,17 +51,20 @@ public sealed class NavigationTests
     [Fact]
     public void ShareOfTheNodeSurvivesReadingOnlyTheGuest()
     {
-        var guest = new PveResource { Node = "pve1", Status = "running", CpuUsagePercent = 100, CpuCount = 1 };
+        var guest = new PveResource { Node = "pve1", Status = "running", CpuUsagePercent = 100, MaxCpu = 1 };
         guest.PlaceOn(new PveNode { CpuCount = 8 });
         Assert.Equal(12.5, guest.NodeCpuPercent);
+        guest.MaxCpu = 1.5; // CPU 제한 — 올림한 코어 수(2)로 세면 부풀려진다
+        Assert.Equal((2, 18.75), (guest.CpuCount, guest.NodeCpuPercent));
+        guest.MaxCpu = 1;
 
         var changed = new List<string?>();
         guest.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        guest.CopyFrom(new PveResource { Node = "pve1", Status = "running", CpuUsagePercent = 40, CpuCount = 1 }); // 상세는 게스트만 읽는다
+        guest.CopyFrom(new PveResource { Node = "pve1", Status = "running", CpuUsagePercent = 40, MaxCpu = 1 }); // 상세는 게스트만 읽는다
         Assert.Equal(5.0, guest.NodeCpuPercent);
         Assert.Contains(nameof(PveResource.NodeCpuPercent), changed);
 
-        guest.CopyFrom(new PveResource { Node = "pve2", Status = "running", CpuUsagePercent = 40, CpuCount = 1 });
+        guest.CopyFrom(new PveResource { Node = "pve2", Status = "running", CpuUsagePercent = 40, MaxCpu = 1 });
         Assert.Null(guest.NodeCpuPercent); // 옮겨 간 노드의 크기는 아직 모른다
     }
 

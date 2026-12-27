@@ -42,7 +42,7 @@ internal sealed class TotpSheet : FormSheet
         ShowQr();
 
         var hint = new TextBlock { Text = L.T("Gs_TotpHint"), TextWrapping = TextWrapping.Wrap };
-        var secret = CopyBox.Create("DcTfa_SecretManual", _secret);
+        var secret = CopyBox.Create("DcTfa_SecretManual", _secret, secret: true);
         if (PlatformInfo.IsDesktop)
         {
             _qr.VerticalAlignment = VerticalAlignment.Top;
@@ -82,7 +82,7 @@ internal sealed class TotpSheet : FormSheet
     }
 
     /// <summary>코드까지 적었으면 앱에 이미 넣은 것이다 — 닫으면 처음부터 다시 해야 한다.</summary>
-    protected override bool HasDraft => _inputs[2].Value.Length > 0;
+    public override bool HasDraft => base.HasDraft || _inputs[2].Value.Length > 0;
 
     private string Address => TfaRegistration.TotpUri(_issuer, _inputs[0].Value, _secret);
 

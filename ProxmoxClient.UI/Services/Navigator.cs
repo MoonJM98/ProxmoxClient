@@ -1,9 +1,13 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.GestureRecognizers;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Create;
 using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Services;
@@ -14,30 +18,27 @@ namespace ProxmoxClient.UI.Services;
 /// </summary>
 public sealed class Navigator
 {
+    /// <summary>NavigationPage 가 뒤로 가기로 보는 왼쪽 끝의 너비.</summary>
+    private const double BackEdge = 20;
+
     private NavigationPage? _navigation;
 
     internal void Attach(NavigationPage navigation)
     {
         _navigation = navigation;
-        navigation.Pushed += (_, _) => UpdateSwipeBack();
-        navigation.Popped += (_, _) => UpdateSwipeBack();
-        navigation.PoppedToRoot += (_, _) => UpdateSwipeBack();
+        navigation.AddHandler(InputElement.PointerPressedEvent, UpdateSwipeBack, RoutingStrategies.Tunnel, true);
     }
 
     /// <summary>
-    ///     밀어서 뒤로 가기 — 손가락 끌기를 직접 쓰는 화면(원격 콘솔·터미널, <see cref="IOwnsTouchDrag" />)에서는 끈다.
-    ///     켜 두면 가로로 끄는 순간 페이지의 밀기 인식기가 터치를 가로채(포인터 캡처) 콘솔 커서가 한 번 툭 움직이고
-    ///     멈췄다(실제 터치 입력 경로로 재현). 뒤로 가기는 위쪽 ← 단추와 기기의 뒤로 가기 키로 한다.
+    ///     밀어서 뒤로 가기 — 왼쪽 끝에 댄 손가락에만 켠다. 늘 켜 두면 옆으로 끄는 순간 페이지의 밀기 인식기가 손가락을
+    ///     가로채(포인터 캡처) 콘솔 커서가 한 번 툭 움직이고 멈추고, 그래프의 값이 손가락을 따라오지 않는다.
+    ///     끌기를 직접 쓰는 화면(원격 콘솔·터미널, <see cref="IOwnsTouchDrag" />)에서는 왼쪽 끝도 그 화면의 것이다.
+    ///     Android 는 기기의 뒤로 가기도 왼쪽 끝에서 밀어 하므로 켜면 화면이 둘 닫힌다.
     /// </summary>
-    private void UpdateSwipeBack()
+    private void UpdateSwipeBack(object? sender, PointerPressedEventArgs e)
     {
-        if (_navigation is not { } navigation) return;
-
-        var enabled = navigation.CurrentPage is not IOwnsTouchDrag;
-        navigation.IsGestureEnabled = enabled;
-        foreach (var recognizer in navigation.GestureRecognizers)
-            if (recognizer is Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer swipe)
-                swipe.IsEnabled = enabled;
+        var enabled = !OperatingSystem.IsAndroid() && Navigation.CurrentPage is not IOwnsTouchDrag && e.GetPosition(Navigation).X <= BackEdge;
+        foreach (var swipe in Navigation.GestureRecognizers.OfType<SwipeGestureRecognizer>()) swipe.IsEnabled = enabled;
     }
 
     /// <summary>이 화면이 놓인 창의 스택 — 콘솔 창은 자기 것을 쓴다(설정을 열고 닫아도 메인 창은 그대로).</summary>
@@ -69,7 +70,7 @@ public sealed class Navigator
         if (ConsoleWindows.TryShow(viewModel)) return Task.CompletedTask;
 
         ConsoleWindows.ShowMain(Window);
-        return Navigation.PushAsync(Views.PageFactory.Create(viewModel));
+        return Navigation.PushAsync(AskingBeforeLeave(Views.PageFactory.Create(viewModel)));
     }
 
     /// <summary>
@@ -92,20 +93,47 @@ public sealed class Navigator
         return Navigation.ReplaceAsync(Host(title, content), null);
     }
 
-    private ContentPage Host(string title, Control content)
+    private Page Host(string title, Control content)
     {
         var page = new ContentPage { Header = title, Content = content };
         if (content is NavWindow && PlatformInfo.IsDesktop) NavigationPage.SetTopCommandBar(page, QuickFind.CreateButton(content));
-        if (content is IUnsavedChanges view)
+        return AskingBeforeLeave(page);
+    }
+
+    /// <summary>고친 것이 있으면 뒤로 가기 전에 버릴지 묻는 화면으로 만든다.</summary>
+    private Page AskingBeforeLeave(Page page)
+    {
+        if (UnsavedIn(page) is { } view)
             page.Navigating += async e =>
             {
-                if (e.NavigationType == NavigationType.Pop && !IsClosing) e.Cancel = !await UnsavedChanges.MayLeaveAsync(view, title);
+                if (e.NavigationType == NavigationType.Pop && !IsClosing) e.Cancel = !await UnsavedChanges.MayLeaveAsync(view, $"{page.Header}");
             };
         return page;
     }
 
+    /// <summary>고친 것이 있는지 아는 쪽 — 화면이거나 그 뷰모델.</summary>
+    private static IUnsavedChanges? UnsavedIn(Page page)
+    {
+        var content = (page as ContentPage)?.Content as Control;
+        return content as IUnsavedChanges ?? content?.DataContext as IUnsavedChanges;
+    }
+
+    private static bool HasUnsaved(Page page)
+    {
+        return UnsavedIn(page) is { HasUnsavedChanges: true } || page is ContentPage { Content: WizardView { HasDraft: true } };
+    }
+
     /// <summary>로그인한 서버의 첫 화면. 로그인 전이면 null.</summary>
     internal IServerHome? Home => _navigation?.NavigationStack.Select(page => page.DataContext).OfType<IServerHome>().FirstOrDefault();
+
+    /// <summary>저장하지 않은 글이 있는 화면들의 제목.</summary>
+    internal IEnumerable<string> UnsavedTitles => (_navigation?.NavigationStack ?? []).Where(HasUnsaved).Select(page => $"{page.Header}");
+
+    /// <summary>지금 화면에 저장하지 않은 글이 있다.</summary>
+    internal bool IsUnsaved => CurrentPage is { } page && HasUnsaved(page);
+
+    /// <summary>사용자가 뒤로 간 것처럼 — 떠나도 되는지 묻는다.</summary>
+    internal Task GoBackAsync() => Navigation.PopAsync();
 
     /// <summary>앱이 화면을 닫는 중이다 — 사용자가 뒤로 간 것이 아니므로 떠나도 되는지 묻지 않는다.</summary>
     public bool IsClosing { get; private set; }

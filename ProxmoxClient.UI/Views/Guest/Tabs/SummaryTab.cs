@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ProxmoxClient.Core.Api;
@@ -33,7 +34,9 @@ public sealed class SummaryTab : UserControl
     private readonly TagList _tags = new() { Wraps = true };
     private readonly TextBlock _noTags = new() { Text = "-" };
     private readonly MarkdownView _notes = new();
+    private readonly LoadState _config; // 메모와 만든 때·고유 ID
     private readonly TextBlock _backup = ValueText();
+    private readonly LoadState _lastBackup;
     private readonly TextBlock _created = ValueText();
     private readonly ContentControl _uid = new();
     private readonly ProgressBar _cpuBar = Meter();
@@ -42,9 +45,12 @@ public sealed class SummaryTab : UserControl
     private readonly TextBlock _cpuText = SubtleText();
     private readonly TextBlock _memText = SubtleText();
     private readonly TextBlock _diskText = SubtleText();
-    private readonly TextBlock _status = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap };
+    /// <summary>상태를 새로 읽지 못한 까닭 — 아래의 값이 옛것임을 알게 맨 위에 둔다.</summary>
+    private readonly TextBlock _status = new SelectableTextBlock
+        { TextWrapping = TextWrapping.Wrap, IsVisible = false, [KeyboardNavigation.IsTabStopProperty] = false };
     /// <summary>작업 결과 — 주기 조회의 상태(<see cref="_status" />)가 지우지 않게 따로 둔다.</summary>
-    private readonly TextBlock _actionStatus = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _actionStatus = new SelectableTextBlock
+        { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, IsVisible = false, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly OptionsTab? _options;
     private CancellationTokenSource? _lifetime;
 
@@ -58,8 +64,10 @@ public sealed class SummaryTab : UserControl
         _permissions = permissions;
         _options = options;
         _refresher = new PeriodicRefresher(GuestNavigator.RefreshEvery, () => RefreshAsync());
+        _config = new LoadState(LoadConfigAsync);
+        _lastBackup = new LoadState(LoadBackupAsync, "Common_Unknown") { Failure = { Margin = new Thickness(0, PlatformInfo.IsTouch ? -12 : 0) } }; // 줄 높이만 글자에 맞춘다
 
-        var stack = new StackPanel { Margin = PageMargin.All, Spacing = 12 };
+        var stack = new StackPanel { Margin = PageMargin.All, Spacing = 12, Children = { _status } };
         if (actions.Count > 0)
         {
             var actionPanel = new WrapPanel();
@@ -78,7 +86,6 @@ public sealed class SummaryTab : UserControl
         stack.Children.Add(SideBySide(IdentityCard(), NotesCard()));
         stack.Children.Add(UsageCard());
         stack.Children.Add(GraphCard());
-        stack.Children.Add(_status);
         Content = new ScrollViewer { Content = stack };
 
         AttachedToVisualTree += (_, _) => Start();
@@ -140,7 +147,7 @@ public sealed class SummaryTab : UserControl
         var tags = Editable("tags", "Guest2_TagsEdit", new Panel { Children = { _noTags, _tags } });
         if (PlatformInfo.IsDesktop) tags.HorizontalAlignment = HorizontalAlignment.Left; // 넓은 창에서도 연필이 태그 옆에
         AddInfoRow(info, 5, "MainWindow_23", tags);
-        AddInfoRow(info, 6, "Guest2_LastBackupLabel", _backup);
+        AddInfoRow(info, 6, "Guest2_LastBackupLabel", new Panel { Children = { _backup, _lastBackup.Failure, _lastBackup.Bar } });
         AddInfoRow(info, 7, "Gs_Created", _created);
         AddInfoRow(info, 8, "Gs_Uid", _uid);
         _created.IsVisible = _uid.IsVisible = false;
@@ -168,7 +175,8 @@ public sealed class SummaryTab : UserControl
                 Children =
                 {
                     Editable("description", "Guest2_NotesEdit", Section("NodeTab_Notes")),
-                    new ScrollViewer { MaxHeight = 170, Content = _notes }
+                    _config.Failure,
+                    new Panel { Children = { new ScrollViewer { MaxHeight = 170, Content = _notes }, _config.Bar } }
                 }
             }
         };
@@ -187,7 +195,7 @@ public sealed class SummaryTab : UserControl
             {
                 if (key == "tags") await GuestTags.LoadAsync(_api);
                 if (await _options.EditAsync(key) is { } result) AppServices.Dialogs.Toast(result);
-                await Task.WhenAll(RefreshAsync(now: true), LoadConfigAsync());
+                await Task.WhenAll(RefreshAsync(now: true), _config.RefreshAsync());
                 return null;
             }
         }], this, _actionStatus);
@@ -261,8 +269,8 @@ public sealed class SummaryTab : UserControl
         Apply();
         _refresher.Start();
         _ = _refresher.RefreshNowAsync();
-        _ = LoadBackupAsync();
-        _ = LoadConfigAsync();
+        _ = _lastBackup.RefreshAsync();
+        _ = _config.RefreshAsync();
     }
 
     /// <summary>화면을 벗어나면 주기 조회를 멈추고 진행 중인 요청을 취소한다.</summary>
@@ -279,12 +287,16 @@ public sealed class SummaryTab : UserControl
     {
         try
         {
-            await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
-            _status.Text = string.Empty;
+            var exists = await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
+            _status.IsVisible = false;
+            // 열 때 읽지 못한 것이 그대로 남지 않게
+            if (exists && _config.HasFailed) _ = _config.RefreshAsync();
+            if (exists && _lastBackup.HasFailed) _ = _lastBackup.RefreshAsync();
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {
-            _status.Show(Loc.T("MainViewModel_M07", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("MainViewModel_M07", ErrorText.Describe(ex)), StatusLevel.Error);
+            _status.IsVisible = true;
         }
         catch (OperationCanceledException)
         {
@@ -294,27 +306,16 @@ public sealed class SummaryTab : UserControl
         Apply(); // 게스트에 묻지 못해도 목록의 새 값은 들어와 있다
     }
 
-    private async Task LoadConfigAsync()
+    private Task LoadConfigAsync() => _notes.LoadAsync(async () =>
     {
-        try
-        {
-            var config = await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token);
-            _notes.Text = config.Effective.GetValueOrDefault("description");
-            _notes.Hint = Loc.T("Guest2_NoNotes");
-            var meta = GuestMeta.Of(config.Effective);
-            _created.Text = meta.Created;
-            _created.IsVisible = meta.Created.Length > 0;
-            _uid.Content = CopyBox.Inline(meta.Uid, this);
-            _uid.IsVisible = meta.Uid.Length > 0;
-        }
-        catch (Exception ex) when (!Token.IsCancellationRequested)
-        {
-            _notes.ShowError(Loc.T("MainViewModel_M07", ex.Message));
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
+        var config = (await _api.GetGuestPendingAsync(_guest.Node, _guest.Kind, _guest.VmId, Token)).Effective;
+        var meta = GuestMeta.Of(config);
+        _created.Text = meta.Created;
+        _created.IsVisible = meta.Created.Length > 0;
+        _uid.Content = CopyBox.Inline(meta.Uid, this);
+        _uid.IsVisible = meta.Uid.Length > 0;
+        return config.GetValueOrDefault("description");
+    });
 
     /// <summary>마지막 백업 — 저장소를 모두 훑으므로 화면을 열 때 한 번만 읽는다. 없거나 오래됐으면 눈에 띄게.</summary>
     private async Task LoadBackupAsync()
@@ -329,7 +330,8 @@ public sealed class SummaryTab : UserControl
         catch (Exception ex) when (ex is ProxmoxApiException or HttpRequestException or TaskCanceledException)
         {
             PresentationLog.Warn($"[요약] {_guest.VmId} 백업 조회 실패: {ex.Message}");
-            _backup.Text = Loc.T("Common_Unknown");
+            _backup.Text = null; // 그 자리에 모른다는 말과 [다시 시도]가 나온다
+            throw;
         }
     }
 

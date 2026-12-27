@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using ProxmoxClient.Core.Models;
+using ProxmoxClient.UI.Views.Shared;
 
 namespace ProxmoxClient.UI.Views.Main;
 
@@ -9,7 +11,11 @@ public partial class TaskPanel : UserControl
     {
         InitializeComponent();
         Tables.OpenRows(TaskGrid, () => (DataContext as MainViewModel)?.OpenTaskCommand);
+        Tables.OfferMenu(TaskGrid,
+            row => TableTab.Item("TaskNotice_OpenLog", "IconList", () => (DataContext as MainViewModel)?.OpenTaskCommand.Execute(row)),
+            row => TableTab.CopyItem("Mb_CopyTaskNumber", ((PveTask)row).Upid));
         Tables.KeepSorted(TaskGrid);
+        Tables.StartAtTop(TaskGrid, nameof(MainViewModel.TaskQuery), nameof(MainViewModel.TaskFilter));
         Tables.KeepFitted(TaskGrid, () => [["Reason"], ["Elapsed"], ["Node"], ["User"], ["EndTimeUtc"]]);
     }
 

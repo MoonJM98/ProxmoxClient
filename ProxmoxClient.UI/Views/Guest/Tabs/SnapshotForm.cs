@@ -16,7 +16,7 @@ internal static class SnapshotForm
     public static async Task<(string Name, string Upid)?> ShowAsync(ProxmoxApiClient api, PveResource guest, string? name = null)
     {
         var options = await SnapshotOptions.LoadAsync(api, guest);
-        var title = L.T("Shell_TakeSnapshotTitle", GuestTasks.Title(guest));
+        var title = L.T("Shell_TakeSnapshotTitle", $"{guest.VmId} {guest.Name}");
         var upid = string.Empty;
         var values = await FormDialog.SubmitAsync(title, options.Fields(name ?? $"snap-{DateTime.Now:yyyyMMdd-HHmm}"), async form =>
         {
@@ -46,7 +46,7 @@ internal static class SnapshotForm
 
         if (hasRam || !api.Supports(PveApiVersion.Parse(ProxmoxApiClient.RollbackStartSince)))
         {
-            if (!await Ask.ConfirmAsync(warning, title, destructive: true)) return null;
+            if (!await AppServices.Dialogs.ConfirmAsync(title, warning, L.T("Snapshot_Rollback"), destructive: true)) return null;
 
             await SendAsync(false);
             return upid;
@@ -55,7 +55,11 @@ internal static class SnapshotForm
         await GuestStatus.TryRefreshAsync(api, guest); // 지금 켜져 있는지가 처음 값이다
         return await FormDialog.SubmitAsync(title,
         [
-            new FormField { Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Notice, Hint = warning },
+            new FormField
+            {
+                Key = "warning", LabelKey = "Guest2_RollbackWarning", Kind = FormFieldKind.Notice, Hint = warning,
+                IsConfirmation = true, SubmitKey = "Snapshot_Rollback"
+            },
             new FormField
             {
                 Key = "start", LabelKey = "Snapshot_RollbackStart", Kind = FormFieldKind.Bool, Initial = guest.IsRunning ? "1" : "0"

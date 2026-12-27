@@ -4,6 +4,7 @@
              xmlns:vm="using:ProxmoxClient.UI.Views.Main"
              xmlns:l="using:ProxmoxClient.UI.Localization"
              xmlns:c="using:ProxmoxClient.UI.Views.Controls"
+             xmlns:conv="using:ProxmoxClient.UI.Converters"
              xmlns:g="using:ProxmoxClient.Presentation.Guest"
              xmlns:v="using:ProxmoxClient.UI.Views.Shared"
              x:Class="ProxmoxClient.UI.Views.Main.GuestDetailPane"
@@ -91,7 +92,7 @@
                                 <MenuItem Header="{l:Tr GuestLife_Migrate}" Icon="{vm:MenuIcon IconSwitch}"
                                           Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Migrate"
                                           IsVisible="{Binding CanMigrate}" />
-                                <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconCopy}"
+                                <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile, Brush=BrushErr}"
                                           Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template"
                                           IsVisible="{Binding CanConvertToTemplate}" />
                                 <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
@@ -197,15 +198,34 @@
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding SelectedGuest.UptimeDisplaySeconds, Converter={x:Static vm:MainConv.Uptime}}" />
                             </Grid>
-                            <Grid ColumnDefinitions="Auto,*,Auto" HorizontalAlignment="Left">
+                            <Grid ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="dim" Text="IP" />
+                                <!-- 주소를 모르는 까닭 -->
                                 <TextBlock x:Name="AddressText" Grid.Column="1" Text="{Binding GuestAddressText}"
-                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" />
-                                <Button x:Name="CopyAddressButton" Grid.Column="2" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}"
-                                        Command="{Binding CopyGuestCommand}" CommandParameter="ip"
-                                        IsVisible="{Binding HasGuestAddress}">
-                                    <Path Classes="icon" Width="{DynamicResource Size13}" Height="{DynamicResource Size13}" Data="{StaticResource IconCopy}" />
-                                </Button>
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GuestAddressHint}" IsVisible="{Binding !HasGuestAddress}" />
+                                <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding HasGuestAddress}">
+                                    <ItemsControl x:Name="AddressList" ItemsSource="{Binding ShownAddresses}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel ItemSpacing="4" LineSpacing="{DynamicResource AddressGap}" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                                    <Button Grid.Column="1" Classes="copy" ToolTip.Tip="{l:Tr Main2_CopyIp}" AutomationProperties.Name="{l:Tr Main2_CopyIp}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyGuestCommand}" CommandParameter="{Binding}">
+                                                        <Path Classes="icon" Width="{c:Size 13}" Height="{c:Size 13}" Data="{StaticResource IconCopy}" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button x:Name="MoreAddressesButton" Classes="link" Padding="0,2" HorizontalAlignment="Left" Content="{Binding MoreAddressesText}"
+                                            Command="{Binding ShowGuestNetworkCommand}"
+                                            IsVisible="{Binding MoreAddressesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasGuestNote}">
                                 <TextBlock Classes="dim" Text="{l:Tr NodeTab_Notes}" />
@@ -242,6 +262,13 @@
                             <c:UsageGraphs History="{Binding GuestUsage}" MinGraphWidth="190"
                                            MinHeight="{Binding #GraphScroll.Viewport.Height}" />
                         </ScrollViewer>
+                        <!-- 꺼져 있던 게스트는 그릴 값이 없다 -->
+                        <TextBlock x:Name="NoGraphText" Grid.Row="1" Classes="subtle" Text="{l:Tr StorageGraph_NoData}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !GuestUsage.Graphs.Count, FallbackValue=False}" />
+                        <SelectableTextBlock Grid.Row="1" Text="{Binding GuestGraphError}" Foreground="{x:Static conv:Conv.ErrorBrush}"
+                                             TextWrapping="Wrap" KeyboardNavigation.IsTabStop="False" VerticalAlignment="Top"
+                                             IsVisible="{Binding GuestGraphError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <ProgressBar Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" IsVisible="{Binding IsGuestGraphLoading}" />
                     </Grid>
                 </Grid>
             </Border>

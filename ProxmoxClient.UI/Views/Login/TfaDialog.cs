@@ -28,7 +28,7 @@ public sealed class TfaDialog : UserControl, IDismissible
     private TaskCompletionSource<string?>? _pinWait;
     private readonly TextBox _code = new();
     private readonly TextBox _pin = new() { PasswordChar = '•', IsVisible = false, MaxLength = 63 };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _status = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, [KeyboardNavigation.IsTabStopProperty] = false };
     private readonly TextBlock _hint = new() { Classes = { "subtle" }, TextWrapping = TextWrapping.Wrap, [!TextBlock.FontSizeProperty] = TextScale.Font(12) };
     private readonly Button _ok = DialogFooter.Fit(new Button { Content = L.T("Common_Ok") });
     private readonly Button _cancel = DialogFooter.Fit(new Button { Content = L.T("Common_Cancel") });

@@ -320,6 +320,8 @@ public static class NavigationChecks
         ClickAt(c, Find<TaskChip>(c, "TaskChip"));
         c.Pump(400);
         c.Shot("nav-task-dock");
+        c.Check("본 실패", "목록을 펼쳐 보았으면 칩과 요약의 문제에서 빠진다", $"{ChipText(c)} · 문제 '{string.Join(" / ", main.Problems.Select(p => p.Text))}'",
+            ChipText(c) == "진행 중 2" && main.Problems.All(p => p.Target is not null));
         var dock = Find<RecentTaskList>(c, "TaskDock");
         double Height() => c.Nav.CurrentPage!.GetVisualDescendants().OfType<Grid>().First(g => g.Name == "Layout").RowDefinitions[3].ActualHeight;
         c.Check("펼친 작업 목록", "200px", $"{Height():0}px", Height() == 200);
@@ -364,12 +366,12 @@ public static class NavigationChecks
         ClickAt(c, Find<TaskChip>(c, "TaskChip"));
         c.Check("다시 누르면", "접힌다", $"{dock.IsEffectivelyVisible}", !dock.IsEffectivelyVisible);
 
-        // 관리 창 — 메뉴 아래의 칩, 목록, 로그
-        c.Fake("running=100", "main2");
+        // 관리 창 — 메뉴 아래의 칩, 목록, 로그. 돌던 백업 둘이 실패로 끝났다
+        c.Fake("running=100&result=job%20errors", "main2");
         await OpenAsync(c, 101, "summary");
-        c.WaitFor(() => ChipText(c) == "진행 중 1 · 실패 1");
+        c.WaitFor(() => ChipText(c) == "진행 중 1 · 실패 2");
         c.Shot("nav-window-tasks");
-        c.Check("관리 창의 작업", "진행 중 1 · 실패 1", ChipText(c), ChipText(c) == "진행 중 1 · 실패 1");
+        c.Check("관리 창의 작업", "본 것은 빼고 진행 중 1 · 실패 2", ChipText(c), ChipText(c) == "진행 중 1 · 실패 2");
         var window = c.Nav.CurrentPage;
         ClickAt(c, Visible<TaskChip>(c).First());
         c.Shot("nav-window-task-sheet");
@@ -381,7 +383,8 @@ public static class NavigationChecks
         c.Check("시트에서 작업을 열면", "그 작업의 로그", $"{opened ?? "안 열림"} · 시트 {AppServices.Dialogs.IsSheetOpen}",
             opened == "qmshutdown" && !AppServices.Dialogs.IsSheetOpen);
         await BackAsync(c);
-        c.Check("로그에서 뒤로", "보던 관리 창", $"{c.Nav.CurrentPage == window}", c.Nav.CurrentPage == window);
+        c.Check("로그에서 뒤로", "보던 관리 창, 목록에서 본 실패는 칩에서 빠짐", $"{c.Nav.CurrentPage == window} · {ChipText(c)}",
+            c.Nav.CurrentPage == window && ChipText(c) == "진행 중 1");
         await BackAsync(c);
         c.Fake("running=", "main2");
         Reload(c);
@@ -397,6 +400,10 @@ public static class NavigationChecks
         CheckTabsStay(c, "관리 창");
         var first = c.Nav.CurrentPage!;
         c.Shot("nav-target");
+        Visible<ListBoxItem>(c).First(i => i is { IsSelected: true, Tag: NavTab }).Focus();
+        Press(c, Key.Tab);
+        var next = c.Window.FocusManager!.GetFocusedElement() as Control;
+        c.Check("메뉴에서 Tab", "제목 줄이 아니라 오른쪽 내용으로", next is null ? "없음" : LabelOf(next), next?.FindAncestorOfType<NavWindow>() is not null);
         Press(c, Key.Down, KeyModifiers.Alt);
         c.Check("Alt+↓", "101 db-01 의 하드웨어 · 앞 창은 사라짐", $"{Place(c)} · 붙어 있음 {first.IsAttachedToVisualTree()}",
             Place(c) == "101 · db-01 hardware" && !first.IsAttachedToVisualTree());
@@ -1181,7 +1188,11 @@ public static class NavigationChecks
         c.Check("노드로 묶기", "제목 둘과 그 아래 게스트", Rows(),
             Rows() == $"[pve1 {Running(2, 2)} · {template}],100,101,9000,[pve2 {Running(1, 2)}],102,200");
 
-        ClickAt(c, Visible<Button>(c).First(b => b.DataContext is GuestGroup { Title: "pve1" }));
+        Button Title() => Visible<Button>(c).First(b => b.DataContext is GuestGroup { Title: "pve1" });
+        Hold(c, Title());
+        c.Check("묶음 제목을 길게 누르기", "메뉴 없이 접힌다", $"시트 {AppServices.Dialogs.IsSheetOpen} · {Rows()}", !AppServices.Dialogs.IsSheetOpen && !Rows().Contains("100"));
+        ClickAt(c, Title());
+        ClickAt(c, Title());
         Reload(c);
         c.Shot("nav-group-collapsed");
         c.Check("묶음 접기", "새로 읽어도 접힌 채로", Rows(), Rows() == $"[pve1 {Running(2, 2)} · {template}],[pve2 {Running(1, 2)}],102,200");

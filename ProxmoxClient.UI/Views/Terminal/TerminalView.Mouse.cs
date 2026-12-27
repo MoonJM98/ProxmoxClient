@@ -57,6 +57,7 @@ public sealed partial class TerminalView
             return;
         }
 
+        HideLinkBar();
         FocusInput();
         e.Handled = PressMouse(e.Pointer, point.Position, point.Properties.PointerUpdateKind, e.ClickCount, e.KeyModifiers);
     }
@@ -74,7 +75,8 @@ public sealed partial class TerminalView
             if (_pressedLink is not null) return true;
         }
 
-        if (ProgramHasMouse(modifiers))
+        var copies = kind == PointerUpdateKind.RightButtonPressed && HasSelection && !RightClickOpensMenu;
+        if (ProgramHasMouse(modifiers) && !copies)
         {
             var button = kind switch
             {
@@ -129,6 +131,7 @@ public sealed partial class TerminalView
         _pointer = pos;
         _modifiers = modifiers;
         UpdatePointer();
+        OfferLink();
 
         // ?1003 — 단추 없이 움직여도 알린다(35), 칸이 바뀔 때만
         var cell = ScreenCellAt(pos);
@@ -160,7 +163,8 @@ public sealed partial class TerminalView
             return;
         }
 
-        if (!_dragTold && (_mouseButtons & 1) != 0 && Distance(pos, _pressPos) > _renderer.CellWidth * 2)
+        // Claude Code 는 끈 글을 스스로 복사한다
+        if (!_dragTold && !Buffer.IsClaudeCode && (_mouseButtons & 1) != 0 && Distance(pos, _pressPos) > _renderer.CellWidth * 2)
         {
             _dragTold = true;
             DragTaken?.Invoke();

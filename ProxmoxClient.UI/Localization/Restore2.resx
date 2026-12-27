@@ -5,7 +5,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Rs_DownloadTitle" xml:space="preserve">
-    <value>{0} 받기</value>
+    <value>받기 · {0}</value>
   </data>
   <data name="Rs_ArchiveFormat" xml:space="preserve">
     <value>묶는 형식</value>
@@ -35,7 +35,7 @@
     <value>켜져 있는 다른 노드가 없습니다. 복제할 노드를 켠 뒤 다시 하세요.</value>
   </data>
   <data name="Rs_TemplatesTitle" xml:space="preserve">
-    <value>CT 템플릿 받기: {0}</value>
+    <value>CT 템플릿 받기 · {0}</value>
   </data>
   <data name="Rs_TemplatesHint" xml:space="preserve">
     <value>Proxmox 가 제공하는 템플릿입니다. 고른 것을 이 저장소로 받습니다.</value>

@@ -19,6 +19,9 @@
   <data name="Main2_LostSince" xml:space="preserve">
     <value>Disconnected · last updated {0}</value>
   </data>
+  <data name="Main2_Waiting" xml:space="preserve">
+    <value>Waiting for a response…</value>
+  </data>
   <data name="Main2_SearchHint" xml:space="preserve">
     <value>Search (Ctrl+F) · Clear (Esc)&#10;node:pve1 · tag:prod · pool:dev · kind:ct finds only that node, tag, pool or type</value>
   </data>
@@ -63,6 +66,9 @@
   </data>
   <data name="Main2_ConsoleHint" xml:space="preserve">
     <value>Open console (Enter · double-click)</value>
+  </data>
+  <data name="Main2_PickGuest" xml:space="preserve">
+    <value>Select a guest to see its details and usage graphs here.</value>
   </data>
   <data name="Main2_ToggleDetail" xml:space="preserve">
     <value>Collapse or expand details</value>
@@ -162,5 +168,8 @@
   </data>
   <data name="Main2_AndHalted" xml:space="preserve">
     <value> · {0} halted</value>
+  </data>
+  <data name="Main2_AndUnknown" xml:space="preserve">
+    <value> · {0} unknown</value>
   </data>
 </root>

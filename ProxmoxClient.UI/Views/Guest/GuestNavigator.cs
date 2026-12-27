@@ -29,6 +29,7 @@ public static class GuestNavigator
         var window = new NavWindow(Loc.T("GuestWindow_Title", guest.VmId, guest.Name), Tabs(session, guest), initialTabId, guest.Kind.ApiSegment())
         {
             HeaderContent = new GuestHeader(session, guest), Session = session,
+            FooterContent = new GuestTaskRow(session, guest) { Margin = new Avalonia.Thickness(12, 8, 12, 0) },
             Targets = new NavTargets("Lk_OtherGuest", guest.Id, FindItems.Guests, (target, tab) => Create(session, (PveResource)target, tab))
         };
         LeaveWhenDeleted(window, session, guest);

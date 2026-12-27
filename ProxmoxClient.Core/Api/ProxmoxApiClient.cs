@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -31,6 +32,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
     private static readonly TimeSpan TicketRenewAge = TimeSpan.FromMinutes(60);
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _renewGate = new(1, 1);
+    /// <summary>게스트마다 마지막으로 안 이름과 템플릿인지 — 노드가 꺼지면 서버는 번호와 상태만 준다.</summary>
+    private readonly ConcurrentDictionary<string, (string Name, bool IsTemplate)> _knownGuests = [];
     private volatile AuthSession? _auth;
 
     /// <summary>
@@ -329,6 +332,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             IsShared = (dto.Shared ?? 0) != 0
         };
     }
+
     private static PveNode MapNode(ResourceDto dto)
     {
         return new PveNode
@@ -336,7 +340,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Node = dto.Node ?? string.Empty,
             Status = dto.Status ?? "unknown",
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = dto.MaxCpu ?? 0,
+            CpuCount = (int)(dto.MaxCpu ?? 0),
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             DiskBytes = dto.Disk ?? 0,
@@ -665,6 +669,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 Res.T("Connect_Refused"),
             { HttpRequestError: HttpRequestError.ConnectionError } => Res.T("Connect_Unreachable"),
             { HttpRequestError: HttpRequestError.SecureConnectionError } => Res.T("Connect_TlsFailed"),
+            // 올릴 파일을 읽지 못한 것도 IOException 이라 소켓 탓인지 본다
+            { InnerException: HttpIOException or IOException { InnerException: SocketException } } => Res.T("Connect_Lost"),
             _ => Res.T("ProxmoxApiClient_09", ex.Message)
         };
     }
@@ -757,23 +763,27 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 return [];
         }
     }
-    private static PveResource MapResource(ResourceDto dto, string node)
+    private PveResource MapResource(ResourceDto dto, string node)
     {
         var kind = string.Equals(dto.Type, "lxc", StringComparison.OrdinalIgnoreCase)
             ? ResourceKind.Lxc
             : ResourceKind.Qemu;
         var vmid = dto.VmId ?? 0;
+        var id = dto.Id ?? $"{kind.ApiSegment()}/{vmid}";
+        var known = (Name: $"{kind.Label()}-{vmid}", IsTemplate: (dto.Template ?? 0) != 0);
+        if (!string.IsNullOrWhiteSpace(dto.Name)) _knownGuests[id] = known = known with { Name = dto.Name };
+        else if (_knownGuests.TryGetValue(id, out var last)) known = last;
 
         return new PveResource
         {
-            Id = dto.Id ?? $"{kind.ApiSegment()}/{vmid}",
+            Id = id,
             Kind = kind,
             VmId = vmid,
-            Name = !string.IsNullOrWhiteSpace(dto.Name) ? dto.Name : $"{kind.Label()}-{vmid}",
+            Name = known.Name,
             Node = node,
             Status = dto.Status ?? string.Empty,
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = dto.MaxCpu ?? dto.Cpus ?? 0,
+            MaxCpu = dto.MaxCpu ?? dto.Cpus ?? 0,
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             HostMemBytes = dto.MemHost ?? dto.Mem ?? 0,
@@ -782,7 +792,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             NetInBytes = dto.NetIn ?? 0,
             NetOutBytes = dto.NetOut ?? 0,
             UptimeSeconds = dto.Uptime ?? 0,
-            IsTemplate = (dto.Template ?? 0) != 0,
+            IsTemplate = known.IsTemplate,
             // PVE 는 태그를 ';' 로 잇는다(설정 파일에는 ',' · 공백도 쓰인다) — 모두 나눈다
             Tags = (dto.Tags ?? string.Empty)
                 .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
@@ -901,8 +911,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("node")] public string? Node { get; set; }
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("cpu")] public double? Cpu { get; set; }
-        [JsonPropertyName("maxcpu")] public int? MaxCpu { get; set; }
-        [JsonPropertyName("cpus")] public int? Cpus { get; set; }
+        [JsonPropertyName("maxcpu")] public double? MaxCpu { get; set; }
+        [JsonPropertyName("cpus")] public double? Cpus { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
         [JsonPropertyName("memhost")] public long? MemHost { get; set; }
@@ -927,7 +937,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("node")] public string? Node { get; set; }
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("cpu")] public double? Cpu { get; set; }
-        [JsonPropertyName("maxcpu")] public int? MaxCpu { get; set; }
+        [JsonPropertyName("maxcpu")] public double? MaxCpu { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
         [JsonPropertyName("disk")] public long? Disk { get; set; }

@@ -64,7 +64,7 @@ internal sealed class SftpProfilesEditor : UserControl
     private readonly Button _forgetSecret;
     private readonly Button _save;
     private readonly Button _useConnection;
-    private readonly TextBlock _status = new() { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new SelectableTextBlock { Classes = { "DialogStatus" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<Guid, SessionSecret> _sessionSecrets = [];
     private readonly AuthenticationOption[] _authOptions;
     private readonly bool _allowConnect;
@@ -113,8 +113,8 @@ internal sealed class SftpProfilesEditor : UserControl
         var close = ActionBar.IconButton(Loc.T("Sftp_Close"), "IconX", this, keepLabel: true);
         close.Click += (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty);
         var footer = new FormFooter(_status, ListWidth + FormWidth, close, _save, _useConnection);
-        DockPanel.SetDock(footer, Dock.Bottom);
-        Content = new DockPanel { Children = { footer, _tabs } };
+        Grid.SetRow(footer, 1);
+        Content = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { _tabs, footer } }; // 놓은 순서 = Tab 순서
         UpdateButtons();
 
         Loaded += OnFirstLoaded;
@@ -236,15 +236,15 @@ internal sealed class SftpProfilesEditor : UserControl
 
     private static TextBlock Label(string key) => new() { Text = Loc.T(key), Classes = { "label" }, Margin = new Thickness(2, 6, 0, 4) };
 
-    private static DockPanel WithButton(Control input, Button button)
+    private static Grid WithButton(Control input, Button button)
     {
         button.Margin = new Thickness(8, 0, 0, 0);
         input.VerticalAlignment = VerticalAlignment.Stretch; // 휴대폰은 단추가 칸보다 높다
-        DockPanel.SetDock(button, Dock.Right);
-        return new DockPanel { Children = { button, input } };
+        Grid.SetColumn(button, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { input, button } };
     }
 
-    private DockPanel PathRow(TextBox box, bool certificate)
+    private Grid PathRow(TextBox box, bool certificate)
     {
         var browse = ActionBar.IconButton(Loc.T("Sftp_Browse"), "IconFolder", this, keepLabel: true);
         browse.Click += async (_, _) => await BrowsePathAsync(box, certificate);
@@ -583,7 +583,7 @@ internal sealed class SftpProfilesEditor : UserControl
             var addButton = ActionBar.IconButton(Loc.T("Sftp_Add"), "IconPlus", this);
             addButton.Click += (_, _) => add();
             _delete = ActionBar.IconButton(Loc.T("Sftp_Delete"), "IconTrash", this, keepLabel: true);
-            ActionBar.MarkDanger(_delete, apart: true);
+            ActionBar.MarkDanger(_delete, addButton);
             _delete.Click += (_, _) => delete();
             var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 4), Children = { addButton, _delete } };
 
