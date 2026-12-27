@@ -326,7 +326,7 @@ public sealed partial class TerminalView
 
     private async Task CopyPickedAsync(bool joined)
     {
-        if (await CopyAsync(joined)) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+        if (await CopyAsync(joined)) ClipboardHelper.TellCopied(L.T("TerminalWindow_M03"));
     }
 
     /// <summary>터미널 위에 뜨는 막대의 테두리.</summary>

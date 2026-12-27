@@ -291,7 +291,7 @@ def delete_snapshot(m, query, body):
 # ---- 설정: 켜진 게스트의 CPU·메모리·네트워크 변경은 재부팅할 때까지 대기한다 ----
 CONFIGS = {vmid: tuple(shared('GET', '/nodes/pve1/qemu/100/pending', f'{kind}_{name}') for name in ('CONFIG', 'PENDING')) for vmid, kind in ((100, 'VM'), (200, 'CT'))}
 CONFIGS[100][0]['tags'] = 'web;prod'
-WAITS_FOR_REBOOT = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'net0')
+WAITS_FOR_REBOOT = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'net0', 'vga')
 NOT_BLANK = ('cores', 'sockets', 'cpulimit', 'memory', 'balloon', 'swap', 'onboot')  # 비우려면 delete 로 보내야 한다
 
 

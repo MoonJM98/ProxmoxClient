@@ -237,7 +237,7 @@ public sealed partial class ConsolePage
     {
         var state = ConsoleToolbar.Item(string.Empty, async () =>
         {
-            if (await ClipboardProblemAsync() is { } problem) await AppServices.Dialogs.AlertAsync(L.T("Con_Clipboard"), problem);
+            if (await ClipboardProblemAsync() is { } problem) await ExplainClipboardAsync(problem);
         }, "IconInfo");
         var paste = ConsoleToolbar.Item(L.T("Console_PasteToGuest"), PasteToGuestAsync, "IconClipboard", L.T("Console_PasteToGuestTip"));
         var type = ConsoleToolbar.Item(L.T("Console_TypeClipboard"), TypeClipboardAsync, "IconKeyboard", L.T("Console_TypeClipboardTip"));

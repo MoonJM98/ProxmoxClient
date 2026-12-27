@@ -16,6 +16,20 @@
   <data name="Rem_ClipRdpWindows" xml:space="preserve">
     <value>The RDP clipboard is linked only on Windows. Send text with [Type as keystrokes], and pictures or files by uploading them.</value>
   </data>
+  <data name="Rem_ClipShare" xml:space="preserve">
+    <value>Turn on clipboard</value>
+  </data>
+  <data name="Rem_ClipShareText" xml:space="preserve">
+    <value>Sets the display clipboard to VNC in the VM settings, so this console and the guest share copied text.
+
+• It applies after the VM is shut down and started again.
+• The guest needs spice-vdagent (SPICE guest tools on Windows).
+• With a machine version below 10.1, the running VM cannot be moved to another node while this is on.
+• The SPICE console can no longer share the clipboard.</value>
+  </data>
+  <data name="Rem_ClipShareSet" xml:space="preserve">
+    <value>Clipboard turned on. Reboot the VM from the app to apply it — rebooting inside the guest does not.</value>
+  </data>
   <data name="Rem_SentUnknown" xml:space="preserve">
     <value>Sent to the guest clipboard, but it could not be checked whether the guest is linked. If it does not paste, type it instead.</value>
   </data>

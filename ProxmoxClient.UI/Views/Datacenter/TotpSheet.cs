@@ -42,7 +42,7 @@ internal sealed class TotpSheet : FormSheet
         ShowQr();
 
         var hint = new TextBlock { Text = L.T("Gs_TotpHint"), TextWrapping = TextWrapping.Wrap };
-        var secret = CopyBox.Create("DcTfa_SecretManual", _secret);
+        var secret = CopyBox.Create("DcTfa_SecretManual", _secret, secret: true);
         if (PlatformInfo.IsDesktop)
         {
             _qr.VerticalAlignment = VerticalAlignment.Top;

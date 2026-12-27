@@ -107,7 +107,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         });
         _copy = ConsoleToolbar.Button(L.T("TerminalWindow_02"), "IconCopy", async () =>
         {
-            if (await _terminal.CopyAsync()) AppServices.Dialogs.Toast(L.T("TerminalWindow_M03"));
+            if (await _terminal.CopyAsync()) ClipboardHelper.TellCopied(L.T("TerminalWindow_M03"));
             _terminal.FocusInput();
         }, Tip(L.T("TerminalWindow_02"), "Ctrl+Shift+C"));
         _copy.IsEnabled = false;

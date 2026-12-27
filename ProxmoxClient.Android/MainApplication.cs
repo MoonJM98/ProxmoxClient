@@ -1,4 +1,6 @@
 using Android.App;
+using Android.Content;
+using Android.OS;
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
@@ -42,6 +44,15 @@ public class MainApplication : AvaloniaAndroidApplication<App>
         ProxmoxClient.UI.Platform.ScreenReader.Announce = text =>
             MainActivity.Current?.Window?.DecorView.AnnounceForAccessibility(text);
 #pragma warning restore CA1422
+        // 비밀 값을 복사할 때 시스템의 복사 알림이 내용을 보이지 않게(Android 13+)
+        ProxmoxClient.UI.Views.ClipboardHelper.SecretWriter = text =>
+        {
+            var hidden = new PersistableBundle();
+            hidden.PutBoolean("android.content.extra.IS_SENSITIVE", true);
+            var clip = ClipData.NewPlainText(null, text)!;
+            clip.Description!.Extras = hidden;
+            ((ClipboardManager)GetSystemService(ClipboardService)!).PrimaryClip = clip;
+        };
         AppServices.ProfilesDirectory = Path.Combine(FilesDir!.AbsolutePath, "profiles");
 #if DEBUG
         DebugTestHook.Register(this); // 디버그 빌드 전용 자동 검사 고리(에뮬레이터 검사)

@@ -74,7 +74,11 @@ public partial class App : Application
                 singleView.MainView = AppShell.Shared;
                 break;
             case IClassicDesktopStyleApplicationLifetime desktop:
-                desktop.Exit += (_, _) => VpnTunnel.Shutdown(); // 터널(openvpn 프로세스)을 남기지 않는다
+                desktop.Exit += (_, _) =>
+                {
+                    VpnTunnel.Shutdown(); // 터널(openvpn 프로세스)을 남기지 않는다
+                    ClipboardHelper.KeepAfterExit();
+                };
                 desktop.MainWindow = new Window
                 {
                     Title = "Proxmox Client",

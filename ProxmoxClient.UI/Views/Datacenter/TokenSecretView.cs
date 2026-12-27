@@ -28,8 +28,8 @@ internal sealed class TokenSecretView : UserControl, IDismissible
                     new TextBlock { Text = L.T("DcTokens_SecretTitle"), Classes = { "headline" } },
                     new TextBlock { Text = L.T("Sec_SecretOnce"), TextWrapping = TextWrapping.Wrap, Foreground = RowDetailSheet.Brush("BrushWarn") },
                     CopyBox.Create("Sec_TokenId", tokenId),
-                    CopyBox.Create("DcTokens_SecretTitle", secret, () => _copied = true),
-                    CopyBox.Create("Sec_TokenHeader", $"PVEAPIToken={tokenId}={secret}", () => _copied = true),
+                    CopyBox.Create("DcTokens_SecretTitle", secret, () => _copied = true, secret: true),
+                    CopyBox.Create("Sec_TokenHeader", $"PVEAPIToken={tokenId}={secret}", () => _copied = true, secret: true),
                     close
                 }
             }

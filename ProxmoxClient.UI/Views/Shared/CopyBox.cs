@@ -31,18 +31,23 @@ internal static class CopyBox
     }
 
     /// <param name="copied">복사한 뒤 할 일.</param>
-    public static Control Create(string labelKey, string value, Action? copied = null)
+    /// <param name="secret">토큰·키처럼 클립보드 기록에 남으면 안 되는 값.</param>
+    public static Control Create(string labelKey, string value, Action? copied = null, bool secret = false)
     {
         var copy = new Button { Content = L.T("Common_Copy") };
         copy.Click += async (_, _) =>
         {
-            await ClipboardHelper.SetTextAsync(value);
+            await (secret ? ClipboardHelper.SetSecretAsync(value) : ClipboardHelper.SetTextAsync(value));
             copied?.Invoke();
         };
         var box = new TextBox { Text = value, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = AppFonts.MonoText };
-        box.CopyingToClipboard += (_, _) =>
+        box.CopyingToClipboard += (_, e) =>
         {
             if (box.SelectedText == value) copied?.Invoke(); // Ctrl+C 로 전부 복사한 것도 같다
+            if (!secret || box.SelectedText.Length == 0) return;
+
+            e.Handled = true;
+            _ = ClipboardHelper.SetSecretAsync(box.SelectedText);
         };
         var buttons = new StackPanel
         {
