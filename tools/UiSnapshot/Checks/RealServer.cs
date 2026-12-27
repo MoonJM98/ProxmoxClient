@@ -12,6 +12,7 @@ using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Terminal;
 using static UiSnapshot.Checks.Screen;
 
@@ -341,27 +342,36 @@ public sealed partial class RealServer(CheckContext c, string node, bool hasCt, 
     private async Task ClipboardAsync()
     {
         exec("qm start 100");
-        await c.Wait(c.Cluster.RefreshAsync(false));
-        var console = await ConnectAsync();
-        ClickMenu(c, "Con_Clipboard", "Rem_ClipNotLinked");
-        c.WaitFor(() => AppServices.Dialogs.Current is not null);
-        c.Shot("real-clipboard-ask");
-        Confirm(c);
-        c.WaitFor(() => Shows(c, L.T("Rem_ClipShareSet")), 20000);
-        c.Shot("real-clipboard");
-        var config = exec("qm config 100");
-        var pending = await StateAsync(console);
-        await BackAsync(c);
+        try
+        {
+            await c.Wait(c.Cluster.RefreshAsync(false));
+            var console = await ConnectAsync();
+            await StateAsync(console); // 메뉴가 물어보는 것과 같다 — 다 물은 뒤라야 상태 줄이 바로 나온다
+            ClickAt(c, Visible<FloatingBubble>(c).Single());
+            c.Shot("real-clipboard-menu");
+            ClickMenu(c, "Con_Clipboard", "Rem_ClipNotLinked");
+            c.WaitFor(() => AppServices.Dialogs.Current is not null);
+            c.Shot("real-clipboard-ask");
+            Confirm(c);
+            c.WaitFor(() => Shows(c, L.T("Rem_ClipShareSet")), 20000);
+            c.Shot("real-clipboard");
+            var config = exec("qm config 100");
+            var pending = await StateAsync(console);
+            await BackAsync(c);
 
-        exec("qm stop 100");
-        exec("qm start 100");
-        await c.Wait(c.Cluster.RefreshAsync(false));
-        var linked = await StateAsync(await ConnectAsync());
-        await BackAsync(c);
-        c.Check("vnc-clipboard", "디스플레이는 std 그대로, 껐다 켠 뒤에 이어진다", $"{Regex.Match(config, "vga: .*")} · 켠 직후 {pending} · 껐다 켠 뒤 {linked}",
-            config.Contains("vga: std,clipboard=vnc") && pending == ClipboardLink.NeedsRestart && linked == ClipboardLink.Linked);
-        exec("qm stop 100");
-        exec("qm set 100 --vga std");
+            exec("qm stop 100");
+            exec("qm start 100");
+            await c.Wait(c.Cluster.RefreshAsync(false));
+            var linked = await StateAsync(await ConnectAsync());
+            await BackAsync(c);
+            c.Check("vnc-clipboard", "디스플레이는 std 그대로, 껐다 켠 뒤에 이어진다", $"{Regex.Match(config, "vga: .*")} · 켠 직후 {pending} · 껐다 켠 뒤 {linked}",
+                config.Contains("vga: std,clipboard=vnc") && pending == ClipboardLink.NeedsRestart && linked == ClipboardLink.Linked);
+        }
+        finally // 다음 검사는 꺼진 VM 에서 시작한다
+        {
+            exec("qm stop 100");
+            exec("qm set 100 --vga std");
+        }
 
         async Task<ConsoleViewModel> ConnectAsync()
         {
