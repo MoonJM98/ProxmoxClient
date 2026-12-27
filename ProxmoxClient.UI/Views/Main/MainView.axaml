@@ -208,8 +208,8 @@
                             Classes.up="{Binding #Root.((vm:MainViewModel)DataContext).ShowTaskDock, Converter={x:Static BoolConverters.Not}}"
                             IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).IsTaskChipVisible}"
                             Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleTaskDockCommand}" />
-                <SelectableTextBlock x:Name="StatusText" Classes="dim" Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis"
-                                     VerticalAlignment="Center" KeyboardNavigation.IsTabStop="False" />
+                <SelectableTextBlock x:Name="StatusText" Classes="dim" Text="{Binding StatusMessage}" ToolTip.Tip="{Binding StatusMessage}"
+                                     MaxLines="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" KeyboardNavigation.IsTabStop="False" />
             </DockPanel>
         </Border>
     </Grid>

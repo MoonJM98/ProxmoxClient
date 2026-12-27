@@ -46,7 +46,7 @@
                             <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskStatusName}}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding Converter={x:Static c:Conv.TaskTitle}}" />
-                        <TextBlock Grid.Column="2" Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
+                        <TextBlock Grid.Column="2" Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}" MaxLines="1"
                                    ToolTip.Tip="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
                                    Foreground="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}" />
                         <TextBlock Grid.Column="3" Width="{DynamicResource Size68}" Text="{Binding Node}" />

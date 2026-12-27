@@ -302,7 +302,7 @@ public sealed class BackupTab : UserControl
 
             _status.Show($"{Loc.T("Guest2_BackupRunning")} {Loc.T("BackupWindow_11")}");
             var task = await AppUi.Current.WaitTaskAsync(_api, upid);
-            _status.Show(task.Succeeded ? DoneText(task, Loc.T("Guest2_BackupDone")) : Loc.T("Guest2_BackupFailed", task.Status), StatusNames.TaskLevel(task.Status));
+            _status.Show(task.Succeeded ? DoneText(task, Loc.T("Guest2_BackupDone")) : Loc.T("Guest2_BackupFailed", ErrorText.Explain(task.Status)), StatusNames.TaskLevel(task.Status));
             await ReadRetentionAsync(); // 백업이 늘어 한도에 찼을 수 있다
         }
         catch (WriteCancelledException)
@@ -311,7 +311,7 @@ public sealed class BackupTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("BackupWindow_M04", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("BackupWindow_M04", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

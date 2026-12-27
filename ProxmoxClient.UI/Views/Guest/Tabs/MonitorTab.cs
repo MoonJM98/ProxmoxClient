@@ -115,7 +115,7 @@ public sealed class MonitorTab : UserControl
         }
         catch (Exception ex)
         {
-            Append($"# {command}\n{Loc.T("TableTab_ActionFailed", ex.Message)}");
+            Append($"# {command}\n{Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex))}");
         }
         finally
         {

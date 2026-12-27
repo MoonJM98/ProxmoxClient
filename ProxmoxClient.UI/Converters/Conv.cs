@@ -53,6 +53,9 @@ public static class Conv
     /// <summary>작업 상태 → 화면 이름(진행 중·완료·경고·실패).</summary>
     public static readonly IValueConverter TaskStatusName = new FuncValueConverter<string?, string>(StatusNames.Task);
 
+    /// <summary>서버가 적은 까닭 → 흔한 것은 쉬운 말을 앞줄에 붙인 글.</summary>
+    public static readonly IValueConverter Explained = new FuncValueConverter<string?, string>(text => ErrorText.Explain(text ?? string.Empty));
+
     /// <summary>사용률(0~100) → 막대 색(80% 부터 노랑, 90% 부터 빨강).</summary>
     public static readonly IValueConverter UsageBrush = new FuncValueConverter<double, IBrush>(percent =>
         StatusNames.UsageLevel(percent) is var level and not StatusLevel.Neutral ? LevelBrush(level) : RunningBrush);

@@ -182,7 +182,7 @@ public sealed partial class TaskTracker : ObservableObject, IDisposable
                 StatusLevel.Warning => "TaskNotice_Warning",
                 StatusLevel.Neutral => "TaskNotice_Aborted",
                 _ => "TaskNotice_Failed"
-            }, name), task.Status);
+            }, name), ErrorText.Explain(task.Status));
     }
 
     private void Announce(PveTask task, string title, string message)

@@ -57,7 +57,7 @@ internal sealed class GuestTaskRow : UserControl
         _text.Text = task.IsRunning
             ? L.T("Guest2_TaskRunning", name)
             : $"{name} · {StatusNames.Task(task.Status)} · {Format.LocalTime(task.EndTimeUtc ?? DateTime.UtcNow)}";
-        if (StatusNames.TaskLevel(task.Status) == StatusLevel.Error) _text.Text += "\n" + task.Status;
+        if (StatusNames.TaskLevel(task.Status) == StatusLevel.Error) _text.Text += "\n" + ErrorText.Explain(task.Status);
         _dot.Fill = MainConv.TaskBrush.Convert(task.Status, typeof(IBrush), null, CultureInfo.CurrentCulture) as IBrush;
         _bar.IsVisible = task.IsRunning;
         IsVisible = true;

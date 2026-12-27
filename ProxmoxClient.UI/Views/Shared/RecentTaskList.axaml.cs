@@ -57,7 +57,7 @@ public partial class RecentTaskList : UserControl
 
     private static List<TextBlock> Cells(Visual row) => [.. row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible)];
 
-    private static string RowText(Visual row) => string.Join('\t', Cells(row).Select(cell => cell.Text));
+    private static string RowText(Visual row) => string.Join('\t', Cells(row).Select(cell => cell.Text?.ReplaceLineEndings(" ")));
 
     /// <summary>자리가 넉넉할 때만 사용자를 보인다.</summary>
     public bool ShowsUser

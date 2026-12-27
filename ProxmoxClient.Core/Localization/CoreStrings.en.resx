@@ -451,6 +451,9 @@
   <data name="Smb_GuestBlocked" xml:space="preserve">
     <value>Windows on this PC blocked an unauthenticated guest (anonymous) SMB logon. Create a sharing account on the guest and enter its user name and password.</value>
   </data>
+  <data name="Connect_Lost" xml:space="preserve">
+    <value>The connection to the server was lost. Check your network (VPN) connection.</value>
+  </data>
   <data name="Connect_NameNotFound" xml:space="preserve">
     <value>The server address could not be found. Check the address.</value>
   </data>

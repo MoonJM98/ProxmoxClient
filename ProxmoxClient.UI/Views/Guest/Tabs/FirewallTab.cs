@@ -86,7 +86,7 @@ public sealed class FirewallTab : UserControl
             retry.Click += async (_, _) => await LoadOptionsAsync();
             _notice.IsError = true;
             _notice.Buttons = [retry];
-            _notice.Text = L.T("FirewallWindow_M02", ex.Message);
+            _notice.Text = L.T("FirewallWindow_M02", ErrorText.Describe(ex));
         }
 
         UpdateState();
@@ -158,7 +158,7 @@ public sealed class FirewallTab : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(L.T("FirewallWindow_M04", ex.Message), StatusLevel.Error);
+            _status.Show(L.T("FirewallWindow_M04", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

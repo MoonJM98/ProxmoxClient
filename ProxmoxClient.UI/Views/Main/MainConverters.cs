@@ -147,9 +147,9 @@ public static class MainConv
 
     public static readonly IValueConverter TaskStatusName = new FuncValueConverter<string?, string>(StatusNames.Task);
 
-    /// <summary>실패·경고의 까닭(서버 문구) — 잘 끝났거나 도는 작업이면 빈칸.</summary>
+    /// <summary>실패·경고의 까닭 — 잘 끝났거나 도는 작업이면 빈칸.</summary>
     public static readonly IValueConverter TaskReason = new FuncValueConverter<string?, string>(status =>
-        StatusNames.TaskLevel(status) is StatusLevel.Error or StatusLevel.Warning ? status! : string.Empty);
+        StatusNames.TaskLevel(status) is StatusLevel.Error or StatusLevel.Warning ? ErrorText.Explain(status!) : string.Empty);
 
     /// <summary>작업 종류(qmstart) → 이름.</summary>
     public static readonly IValueConverter TaskName =

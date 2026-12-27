@@ -21,8 +21,8 @@
                                            Text="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskStatusName}}" />
                                 <TextBlock Classes="subtle" VerticalAlignment="Center" Text="{Binding Elapsed}" />
                             </StackPanel>
-                            <!-- 실패 까닭 — 서버 문구 그대로 -->
-                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding TaskItem.Status}" IsVisible="{Binding TaskItem.IsFailed}"
+                            <!-- 실패 까닭 -->
+                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding TaskItem.Status, Converter={x:Static c:Conv.Explained}}" IsVisible="{Binding TaskItem.IsFailed}"
                                                  Foreground="{Binding TaskItem.Status, Converter={x:Static c:Conv.TaskBrush}}"
                                                  KeyboardNavigation.IsTabStop="False" />
                             <TextBlock Classes="subtle" TextWrapping="Wrap" Text="{Binding Summary}" />

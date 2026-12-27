@@ -481,7 +481,7 @@ internal sealed class FormInput : StackPanel
         catch (Exception ex)
         {
             ShowNote(Field.Hint);
-            Problem = L.T("FormDialog_ScanFailed", ex.Message);
+            Problem = L.T("FormDialog_ScanFailed", ErrorText.Describe(ex));
             return false;
         }
     }

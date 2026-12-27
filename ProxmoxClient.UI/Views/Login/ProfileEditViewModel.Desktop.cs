@@ -278,7 +278,7 @@ public sealed partial class ProfileEditViewModel
         }
         catch (Exception ex) when (ex is ProxmoxApiException or IOException or OperationCanceledException)
         {
-            ShowStatus(L.T("ProfileDialog_M13", ex.Message), StatusLevel.Error);
+            ShowStatus(L.T("ProfileDialog_M13", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

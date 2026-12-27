@@ -283,7 +283,7 @@ public partial class GuestFilesPanel : UserControl
             ShowFailure(ex);
             if (_files is null && ex is AgentExecBlockedException blocked)
                 ShowUnblockGuide(blocked.Family, blocked.ScriptCommand);
-            else if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesConnectFailed", ex.Message));
+            else if (_files is null) ShowPlaceholder(Loc.T("Guest2_FilesConnectFailed", ErrorText.Describe(ex)));
         }
         finally
         {
@@ -308,7 +308,7 @@ public partial class GuestFilesPanel : UserControl
     private void ShowFailure(Exception ex)
     {
         if (ex is OperationCanceledException or WriteCancelledException) _status.Show(Loc.T("GuestFiles_Cancelled"));
-        else _status.Show(Loc.T("GuestFiles_Error", ex.Message), StatusLevel.Error);
+        else _status.Show(Loc.T("GuestFiles_Error", ErrorText.Describe(ex)), StatusLevel.Error);
     }
 
     private void OnCancel()

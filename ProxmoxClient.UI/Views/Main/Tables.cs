@@ -93,7 +93,7 @@ internal static class Tables
     }
 
     /// <summary>줄의 칸들을 탭으로 이은 글.</summary>
-    public static string RowText(IEnumerable<DataGridColumn> columns, object row) => string.Join('\t', columns.Select(c => TextOf(c, row)));
+    public static string RowText(IEnumerable<DataGridColumn> columns, object row) => string.Join('\t', columns.Select(c => TextOf(c, row).ReplaceLineEndings(" ")));
 
     /// <summary>칸의 글 — 화면 밖의 줄은 그려져 있지 않으므로 열에 정해 둔 값(ClipboardContentBinding)을 읽는다.</summary>
     private static string TextOf(DataGridColumn column, object row)

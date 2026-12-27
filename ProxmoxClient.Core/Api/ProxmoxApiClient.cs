@@ -668,6 +668,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
                 Res.T("Connect_Refused"),
             { HttpRequestError: HttpRequestError.ConnectionError } => Res.T("Connect_Unreachable"),
             { HttpRequestError: HttpRequestError.SecureConnectionError } => Res.T("Connect_TlsFailed"),
+            // 올릴 파일을 읽지 못한 것도 IOException 이라 소켓 탓인지 본다
+            { InnerException: HttpIOException or IOException { InnerException: SocketException } } => Res.T("Connect_Lost"),
             _ => Res.T("ProxmoxApiClient_09", ex.Message)
         };
     }

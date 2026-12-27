@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ProxmoxClient.Core.Api;
+using ProxmoxClient.Core.Localization;
 using ProxmoxClient.Core.Models;
 using ProxmoxClient.Core.Profiles;
 
@@ -68,6 +69,8 @@ public sealed class ApiParsingTests : IAsyncLifetime
              "boot-info":{"mode":"efi","secureboot":1},"pveversion":"pve-manager/9.0.10/abcdef","ksm":{"shared":1073741824},"uptime":60}}
             """,
         ["/api2/json/nodes/old/status"] = """{"data":{"cpu":0.18,"kversion":"Linux 5.15.30-2-pve #1 SMP","uptime":60}}""",
+        ["/api2/json/nodes/closed/qemu/1/status/current"] = TinyHttpsServer.Close, // 답하지 않고 끊는다
+        ["/api2/json/nodes/reset/qemu/1/status/current"] = TinyHttpsServer.Reset,
         ["/api2/json/nodes/pve1/journal?lastentries=2"] = """
             {"data":["s=c1;i=10;b=0","Nov 05 01:00:00 pve1 a: one","Nov 05 01:00:01 pve1 a: two","s=c1;i=12;b=0"]}
             """,
@@ -129,6 +132,16 @@ public sealed class ApiParsingTests : IAsyncLifetime
         var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => off.GetAuthDomainsAsync());
         Assert.Equal(0, error.StatusCode);
         Assert.DoesNotContain("refused (", error.Message); // .NET 의 영어 문구가 아니라 앱의 문구
+    }
+
+    [Theory]
+    [InlineData("closed")]
+    [InlineData("reset")]
+    public async Task LostConnectionIsToldInPlainWords(string how)
+    {
+        var error = await Assert.ThrowsAsync<ProxmoxApiException>(() => _client.GetGuestCurrentStatusAsync(how, ResourceKind.Qemu, 1));
+        Assert.Equal(0, error.StatusCode);
+        Assert.Equal(Res.T("Connect_Lost"), error.Message);
     }
 
     [Fact]
@@ -338,6 +351,9 @@ public sealed class ApiParsingTests : IAsyncLifetime
     /// </summary>
     internal sealed class TinyHttpsServer : IDisposable
     {
+        public const string Close = "close";
+        public const string Reset = "reset";
+
         private readonly X509Certificate2 _certificate;
         private readonly CancellationTokenSource _cts = new();
         private readonly TcpListener _listener;
@@ -409,6 +425,9 @@ public sealed class ApiParsingTests : IAsyncLifetime
                     if (!head.StartsWith("GET ", StringComparison.Ordinal))
                         Writes.Add($"{head.Split(' ')[0]} {target} {await ReadBodyAsync(ssl, head)}".TrimEnd());
                     var found = _routes.TryGetValue(target, out var body);
+                    if (body == Reset) tcp.LingerState = new LingerOption(true, 0);
+                    if (body is Close or Reset) return;
+
                     body ??= """{"data":null,"message":"no route"}""";
                     var bytes = Encoding.UTF8.GetBytes(body);
                     var status = found ? "200 OK" : "500 Internal Server Error";

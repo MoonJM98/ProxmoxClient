@@ -402,7 +402,7 @@ public sealed partial class ProfilesViewModel
         catch (Exception ex) when (ex is ProxmoxApiException or IOException)
         {
             // VPN 을 쓰는 서버는 로그인할 때 터널을 연다 — 그 전에는 닿지 않는 것이 당연하다
-            problem = profile.UseVpn && !asked ? string.Empty : ex.Message;
+            problem = profile.UseVpn && !asked ? string.Empty : ErrorText.Describe(ex);
         }
 
         // 저장된 아이디의 영역은 기본값에 없어도 고를 수 있어야 한다

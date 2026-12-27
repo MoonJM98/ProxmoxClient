@@ -240,7 +240,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         {
             _loadedNet0 = null; // 칸의 값이 지금 설정이 아니다 — 다시 읽을 때까지 저장을 막는다
             _save.IsEnabled = false;
-            _status.Show(Loc.T("GuestSettingsWindow_M03", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("GuestSettingsWindow_M03", ErrorText.Describe(ex)), StatusLevel.Error);
             return false;
         }
     }
@@ -447,7 +447,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("TableTab_ActionFailed", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("TableTab_ActionFailed", ErrorText.Describe(ex)), StatusLevel.Error);
         }
     }
 
@@ -558,7 +558,7 @@ public sealed class HardwareTab : UserControl, IUnsavedChanges
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("AppSettingsWindow_M03", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("AppSettingsWindow_M03", ErrorText.Describe(ex)), StatusLevel.Error);
             PresentationLog.Warn($"[설정] {_guest.Kind.Label()} {_guest.VmId} 저장 실패: {ex.Message}");
         }
         finally

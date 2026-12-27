@@ -132,7 +132,7 @@ public sealed class CloneWindow : UserControl
             }
             catch (Exception ex)
             {
-                _status.Show(ex.Message, StatusLevel.Error);
+                _status.Show(ErrorText.Describe(ex), StatusLevel.Error);
             }
         }));
     }
@@ -204,7 +204,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(ex.Message, StatusLevel.Error);
+            _status.Show(ErrorText.Describe(ex), StatusLevel.Error);
         }
 
         if (target != Value(_targetNode)) return;
@@ -273,7 +273,7 @@ public sealed class CloneWindow : UserControl
         }
         catch (Exception ex)
         {
-            _status.Show(Loc.T("CloneWindow_M07", ex.Message), StatusLevel.Error);
+            _status.Show(Loc.T("CloneWindow_M07", ErrorText.Describe(ex)), StatusLevel.Error);
         }
         finally
         {

@@ -212,6 +212,33 @@ Trust this certificate and continue? You will be warned again if the fingerprint
   <data name="Console_NodeShellTitle" xml:space="preserve">
     <value>Shell · {0}</value>
   </data>
+  <data name="Error_GuestGone" xml:space="preserve">
+    <value>This guest was deleted or moved to another node.</value>
+  </data>
+  <data name="Error_GuestLocked" xml:space="preserve">
+    <value>The guest is busy ({0}). Try again when that has finished.</value>
+  </data>
+  <data name="Error_Hibernated" xml:space="preserve">
+    <value>The guest is hibernated. Wake it up first.</value>
+  </data>
+  <data name="Error_NoAnswer" xml:space="preserve">
+    <value>There was no answer in time. Try again in a moment.</value>
+  </data>
+  <data name="Error_NoPermission" xml:space="preserve">
+    <value>You do not have permission.</value>
+  </data>
+  <data name="Error_NodeUnreachable" xml:space="preserve">
+    <value>The node cannot be reached. Check that it is on and connected to the network.</value>
+  </data>
+  <data name="Error_NotReady" xml:space="preserve">
+    <value>The server is not ready yet. Try again in a moment.</value>
+  </data>
+  <data name="Error_NotShutDown" xml:space="preserve">
+    <value>The guest did not shut down in time. Shut it down from its console, or force stop it.</value>
+  </data>
+  <data name="Error_OtherTask" xml:space="preserve">
+    <value>Another task had not finished yet. Try again when it has.</value>
+  </data>
   <data name="Error_Timeout" xml:space="preserve">
     <value>The server did not respond in time.</value>
   </data>

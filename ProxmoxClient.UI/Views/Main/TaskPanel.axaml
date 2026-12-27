@@ -85,7 +85,7 @@
                             <TextBlock Text="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
                                        ToolTip.Tip="{Binding Status, Converter={x:Static vm:MainConv.TaskReason}}"
                                        Foreground="{Binding Status, Converter={x:Static vm:MainConv.TaskBrush}}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                       MaxLines="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
