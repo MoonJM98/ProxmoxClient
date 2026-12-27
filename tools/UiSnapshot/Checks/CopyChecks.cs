@@ -203,6 +203,7 @@ public static class CopyChecks
         var opened = Run("Cluster_OpenWeb") ? Opened() : "항목 없음";
         Close();
         _c.Check("접속한 서버의 주소", $"복사 {address} · 열기 {address}/", $"복사 {copied} · 열기 {opened}", copied == address + Told && opened == address + "/");
+        if (!_c.Desktop) Tap(_c, Visible<TabItem>(_c).First()); // 뒤로 가기로 로그아웃하는 다음 검사가 첫 탭에서 시작하게
 
         bool Run(string key)
         {
