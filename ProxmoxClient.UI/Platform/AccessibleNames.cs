@@ -60,15 +60,14 @@ public static class AccessibleNames
     }
 
     /// <summary>
-    ///     그림만 있는 단추는 툴팁(길게 누르면 뜨는 이름)이 이름이다. 글자가 보이면 그 글자를 읽고 툴팁은 설명으로 넘긴다 —
-    ///     '한 번 누르면 …' 이 Ctrl·Alt·Shift 의 이름이 되지 않게. 화면이 직접 정한 이름은 그대로.
+    ///     그림만 있는 단추는 툴팁(길게 누르면 뜨는 이름)이 이름이다. 글자가 보이면 그 글자를 읽는다 — '한 번 누르면 …' 이
+    ///     Ctrl·Alt·Shift 의 이름이 되지 않게(툴팁은 Avalonia 가 설명으로 읽는다). 화면이 직접 정한 이름은 그대로.
     /// </summary>
     private static void NameByTip(Control control, string? oldTip = null)
     {
         if (ToolTip.GetTip(control) is not string { Length: > 0 } tip) return;
 
         var hasWords = ((control as MenuItem)?.Header ?? (control as ContentControl)?.Content) is string text && text.Any(char.IsLetter);
-        if (hasWords) AutomationProperties.SetHelpText(control, tip);
         var name = AutomationProperties.GetName(control);
         if (string.IsNullOrEmpty(name) || name == tip || name == oldTip) AutomationProperties.SetName(control, hasWords ? null : tip);
     }

@@ -398,6 +398,17 @@ public static class Screen
 
     public static void ClearRequests(CheckContext c) => Requests(c, clear: true);
 
+    /// <summary>가짜 서버의 기록 가운데 그렇게 시작하는 줄.</summary>
+    public static List<string> ServerLog(string prefix)
+    {
+        var args = Environment.GetCommandLineArgs();
+        using var file = new FileStream(args[Array.IndexOf(args, "--serverlog") + 1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return [.. new StreamReader(file).ReadToEnd().Split('\n').Where(line => line.StartsWith(prefix, StringComparison.Ordinal))];
+    }
+
+    /// <summary>서버가 그 경로의 요청을 받은 횟수(읽기도).</summary>
+    public static int Asked(string path) => ServerLog("REQ ").Count(line => line.Contains(path));
+
     /// <summary>게스트 설정을 서버 쪽에서 바꾼다.</summary>
     public static void FakeConfig(CheckContext c, int vmid, string keyValue)
     {

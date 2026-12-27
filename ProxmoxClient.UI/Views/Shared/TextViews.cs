@@ -203,9 +203,10 @@ public static class TableWindow
 /// <summary>긴 텍스트를 새 화면으로 — WPF TextViewWindow.ShowModal 대신.</summary>
 public static class TextViewWindow
 {
-    public static string? ShowModal(object? owner, string title, string text)
+    /// <param name="secret">비밀 값이다(<see cref="LogView.IsSecret" />).</param>
+    public static string? ShowModal(object? owner, string title, string text, bool secret = false)
     {
-        return Show(title, Lines(text).Select(line => new LogText(line)));
+        return Show(title, Lines(text).Select(line => new LogText(line)), secret);
     }
 
     /// <summary>바뀐 내용 — 더한 줄은 초록, 뺀 줄은 빨강.</summary>
@@ -220,10 +221,10 @@ public static class TextViewWindow
         })));
     }
 
-    private static string? Show(string title, IEnumerable<LogText> lines)
+    private static string? Show(string title, IEnumerable<LogText> lines, bool secret = false)
     {
         _ = AppServices.Navigator.PushViewAsync(title,
-            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All });
+            new LogView(new ObservableCollection<LogText>(lines), title, startAtEnd: false) { Margin = PageMargin.All, IsSecret = secret });
         return null;
     }
 

@@ -32,6 +32,8 @@ public partial class GuestListPane : UserControl
     private bool _syncing;
     /// <summary>손가락이 닿아 있다(제목 줄은 마우스로 눌러도) — 표는 닿자마자 고르지만, 목록을 미는 것일 수 있어 뗄 때까지 기다린다.</summary>
     private bool _touching;
+    /// <summary>표에서 고르는 중 — 다른 화면에서 온 게스트는 지킬 자리가 없다.</summary>
+    private bool _picking;
     private bool _rowsChanged;
 
     public GuestListPane()
@@ -133,7 +135,7 @@ public partial class GuestListPane : UserControl
                 FitHeader();
                 break;
             case nameof(MainViewModel.IsDetailOpen):
-                KeepRowsInPlace();
+                if (_picking || !_vm!.IsDetailOpen) KeepRowsInPlace();
                 // 상세가 열려 목록이 줄면 방금 고른 줄이 가려질 수 있다
                 if (_vm!.SelectedGuest is { } guest)
                     Dispatcher.UIThread.Post(() => GuestGrid.ScrollIntoView(guest, null), DispatcherPriority.Background);
@@ -209,7 +211,14 @@ public partial class GuestListPane : UserControl
     {
         if (_syncing || _touching) return;
 
-        _vm?.SelectGuests(GuestGrid.SelectedItems.Cast<PveResource>().ToList(), GuestGrid.SelectedItem as PveResource);
+        Pick(GuestGrid.SelectedItems.Cast<PveResource>().ToList(), GuestGrid.SelectedItem as PveResource);
+    }
+
+    private void Pick(IReadOnlyList<PveResource> guests, PveResource? guest)
+    {
+        _picking = true;
+        _vm?.SelectGuests(guests, guest);
+        _picking = false;
     }
 
     private void SyncSelection()
@@ -258,7 +267,7 @@ public partial class GuestListPane : UserControl
             var picked = vm.SelectedGuests.Contains(guest)
                 ? vm.SelectedGuests.Where(g => g != guest).ToList()
                 : [..vm.SelectedGuests, guest];
-            vm.SelectGuests(picked, picked.LastOrDefault());
+            Pick(picked, picked.LastOrDefault());
             SyncSelection();
         }
     }
@@ -283,7 +292,7 @@ public partial class GuestListPane : UserControl
         if (_vm is not { } vm) return;
 
         _touching = false;
-        if (GuestAt(e.Source) is { } guest && !vm.SelectedGuests.Contains(guest)) vm.SelectGuests([guest], guest);
+        if (GuestAt(e.Source) is { } guest && !vm.SelectedGuests.Contains(guest)) Pick([guest], guest);
         SyncSelection();
         if (vm.SelectedGuest is null || GroupAt(e.Source) is not null) e.Handled = true; // 고른 게스트가 없으면 메뉴도 없다
         else _ = vm.CheckSnapshotAsync();

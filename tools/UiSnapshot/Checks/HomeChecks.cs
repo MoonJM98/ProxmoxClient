@@ -7,6 +7,7 @@ using ProxmoxClient.Core.Models;
 using ProxmoxClient.UI.Localization;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
+using ProxmoxClient.UI.Views.Controls;
 using ProxmoxClient.UI.Views.Datacenter;
 using static UiSnapshot.Checks.Screen;
 
@@ -41,6 +42,7 @@ public static class HomeChecks
         await TellsSlowServerAsync();
         await KeepsOfflineGuestsAsync();
         await FitsLongNodeNameAsync();
+        await StopsAskingDeletedGuestAsync();
         if (c.Desktop) return;
 
         await TellsDeletedGuestAsync();
@@ -307,6 +309,37 @@ public static class HomeChecks
             var buttons = Visible<Button>(_c).Where(b => b.IsEffectivelyEnabled).Select(b => ToolTip.GetTip(b) as string ?? LabelOf(b));
             return $"{chip}: {string.Join(", ", buttons.Intersect(actions))}{detail.ErrorMessage}";
         }
+    }
+
+    /// <summary>요약이나 안쪽 화면으로 들어서기 전에 지워진 게스트 — 없는 게스트에 되풀이해 묻지 않고, 휴대폰 상세는 마지막으로 읽은 메모를 남긴다.</summary>
+    private static async Task StopsAskingDeletedGuestAsync()
+    {
+        const string memo = "지우기 전의 메모";
+        FakeConfig(_c, 200, "description=" + memo);
+        var guest = Guest(_c, 200);
+        if (!_c.Desktop)
+        {
+            await _c.Wait(_c.Cluster.OpenGuestCommand.ExecuteAsync(guest));
+            _c.WaitFor(HasMemo);
+            await OpenAsync(_c, 200, "hardware");
+        }
+
+        _c.Fake("gone=200", "phone");
+        if (_c.Desktop) await OpenAsync(_c, 200, "summary");
+        else await BackAsync(_c);
+        TablesChecks.RunTimers(_c, 6000);
+        var path = _c.Desktop ? "/lxc/200/pending" : "/lxc/200/"; // PC 의 IP 줄은 따로 다시 읽는다
+        var before = Asked(path);
+        TablesChecks.RunTimers(_c, 11000); // 두 주기
+        var again = Asked(path) - before;
+        _c.Shot("home-deleted-behind");
+        _c.Check("보지 않는 사이 지워진 게스트", _c.Desktop ? "읽지 못한 메모를 되풀이해 묻지 않는다" : "마지막으로 읽은 메모는 남고, 오류도 되풀이해 묻는 것도 없다",
+            $"다시 물음 {again}번 · 메모 {HasMemo()} · 오류 {Shows(_c, "does not exist")}", again == 0 && (_c.Desktop || HasMemo() && !Shows(_c, "does not exist")));
+        _c.Fake("back=1", "phone");
+        await BackAsync(_c);
+        await RefreshAsync();
+
+        bool HasMemo() => Visible<MarkdownView>(_c).Any(view => view.Text == memo);
     }
 
     // ---- 게스트가 하나도 없는 서버

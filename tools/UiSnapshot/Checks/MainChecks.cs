@@ -267,6 +267,14 @@ public static class MainChecks
         _c.Pump(300);
         _c.Check("게스트가 많을 때 맨 위의 줄", "상세에 가리지 않고 보임", $"맨 윗줄 {FirstRow()}", FirstRow() == "web-01" && Screen.IsWhole(Row(100)));
         Press(Key.Escape);
+
+        _main.NavIndex = 1;
+        _c.Pump(300);
+        _main.ShowGuestCommand.Execute(_main.Guests.First(g => g.VmId == 5000));
+        _c.Pump(500);
+        _c.Shot("main-many-from-node");
+        _c.Check("게스트가 많을 때 노드 탭에서 연 게스트", "목록은 맨 위부터", $"맨 윗줄 {FirstRow()} · 5000 보임 {Screen.IsWhole(Row(5000))}", FirstRow() == "web-01" && Screen.IsWhole(Row(5000)));
+        Press(Key.Escape);
         _c.Fake("bulk=0", "main2");
         Reload();
         _c.Pump(300);

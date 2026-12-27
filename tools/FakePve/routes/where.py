@@ -1,4 +1,4 @@
-# 화면을 연 채 노드가 꺼지거나 게스트가 옮겨 간 경우를 실서버처럼 — 꺼진 노드나 그 게스트가 없는 노드에 물으면 거절한다.
+# 화면을 연 채 노드가 꺼지거나 게스트가 옮겨 가거나 지워진 경우를 실서버처럼 — 꺼진 노드나 그 게스트가 없는 노드에 물으면 거절한다.
 import re
 
 _ext = STATE.H.ext
@@ -12,9 +12,11 @@ def _refusal(path):
     # 깨우는 요청은 접속한 노드가 처리한다
     if rest != 'wakeonlan' and any(n['node'] == node and n['status'] == 'offline' for n in STATE.NODES):
         return 595, 'No route to host'
-    guest = next((g for g in STATE.GUESTS if vmid and g['vmid'] == int(vmid)), None)
     # 방화벽 설정과 사용량 기록은 클러스터가 함께 가져 어느 노드나 안다
-    if guest and guest['node'] != node and not rest.startswith(('firewall', 'rrd')):
+    if not vmid or rest.startswith(('firewall', 'rrd')):
+        return None
+    guest = next((g for g in STATE.GUESTS if g['vmid'] == int(vmid)), None)
+    if guest is None or guest['node'] != node:
         folder = 'qemu-server' if kind == 'qemu' else 'lxc'
         return 500, f"Configuration file 'nodes/{node}/{folder}/{vmid}.conf' does not exist\n"
     return None

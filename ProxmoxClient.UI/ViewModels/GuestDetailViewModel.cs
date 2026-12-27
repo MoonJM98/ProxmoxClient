@@ -346,7 +346,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
     {
         Session.LastViewed = Guest.Id;
         if (Session.Settings.AutoRefreshOnStart) _refresher.Start();
-        _ = Task.WhenAll(_refresher.RefreshNowAsync(), LoadDetailsAsync());
+        // 돌아왔을 때는 상태를 먼저 읽는다 — 그사이 지워진 게스트면 마지막으로 읽은 것을 남긴다
+        _ = IsLoading ? Task.WhenAll(_refresher.RefreshNowAsync(), LoadDetailsAsync()) : Reload();
     }
 
     public override void OnDisappearing(bool removed)
@@ -388,6 +389,8 @@ public sealed partial class GuestDetailViewModel : ViewModelBase
                 Guest.RunningTask = null;
 
             ErrorMessage = null;
+            if (IsGone) return; // 없는 게스트에는 더 묻지 않는다
+
             foreach (var load in _unread.ToList())
             {
                 _unread.Remove(load);

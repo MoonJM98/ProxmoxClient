@@ -6,6 +6,7 @@ using ProxmoxClient.UI.Platform;
 using ProxmoxClient.UI.Services;
 using ProxmoxClient.UI.ViewModels;
 using ProxmoxClient.UI.Views.Console;
+using ProxmoxClient.UI.Views.Settings;
 
 namespace UiSnapshot.Checks;
 
@@ -21,6 +22,7 @@ public static class WindowPlaceChecks
         await MainAsync(c);
         await LostScreenAsync(c);
         await ConsolesAsync(c);
+        await SettingsAsync(c);
     }
 
     private static async Task MainAsync(CheckContext c)
@@ -91,6 +93,19 @@ public static class WindowPlaceChecks
         ConsoleWindows.IsEnabled = false;
         await c.Wait(new AppSettingsStore().UpdateAsync(s => s with { ShellWindow = null, ScreenWindow = null }));
         c.Check("다시 연 콘솔 창", "셸 900×500, 게스트 화면 700×640", sizes, sizes.Contains("900×500") && sizes.EndsWith("700×640"));
+    }
+
+    /// <summary>설정 화면을 연 사이에 닫은 콘솔 창 — [저장]이 그 크기를 되돌리지 않는다.</summary>
+    private static async Task SettingsAsync(CheckContext c)
+    {
+        var home = c.Nav.CurrentPage;
+        await c.Wait(AppServices.Navigator.PushViewAsync("설정", new AppSettingsPage(Stored)));
+        c.Pump(300);
+        await c.Wait(new AppSettingsStore().UpdateAsync(s => s with { ShellWindow = new WindowPlace(900, 500, 10, 10, false) }));
+        Screen.Click(c, "AppSettingsWindow_12");
+        c.WaitFor(() => c.Nav.CurrentPage == home);
+        c.Check("설정을 저장한 뒤의 셸 창 크기", "900×500", $"{Stored.ShellWindow}", c.Nav.CurrentPage == home && Stored.ShellWindow is { Width: 900, Height: 500 });
+        await c.Wait(new AppSettingsStore().UpdateAsync(s => s with { ShellWindow = null }));
     }
 
     private static Window Open(CheckContext c)

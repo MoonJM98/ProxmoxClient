@@ -223,15 +223,12 @@ public sealed class AppSettingsPage : UserControl
             return;
         }
 
-        var settings = (_current with
-        {
-            RefreshIntervalSeconds = seconds,
-            AutoRefreshOnStart = _autoRefresh.IsChecked == true,
-            TextPercent = TextScale.UserPercent,
-            ByteUnit = Enum.TryParse<ByteDisplayUnit>(ComboChoices.Selected(_byteUnit), out var unit) ? unit : ByteDisplayUnit.Auto,
-            Language = ComboChoices.Selected(_language) is { Length: > 0 } language ? language : AppSettings.AutoLanguage,
-            SecureScreen = _secureScreen?.IsChecked == true || (_secureScreen is null && _current.SecureScreen)
-        }).Normalize();
+        // 칸의 값은 먼저 읽어 둔다 — 파일의 값과 합치는 일은 다른 스레드에서 돈다
+        var autoRefresh = _autoRefresh.IsChecked == true;
+        var textPercent = TextScale.UserPercent;
+        var byteUnit = Enum.TryParse<ByteDisplayUnit>(ComboChoices.Selected(_byteUnit), out var unit) ? unit : ByteDisplayUnit.Auto;
+        var language = ComboChoices.Selected(_language) is { Length: > 0 } picked ? picked : AppSettings.AutoLanguage;
+        var secureScreen = _secureScreen?.IsChecked;
 
         _save.IsEnabled = false;
         try
@@ -242,7 +239,16 @@ public sealed class AppSettingsPage : UserControl
                 return;
             }
 
-            await _store.SaveAsync(settings);
+            // 이 화면의 값만 바꾼다 — 그사이 닫은 콘솔 창의 크기 등은 그대로
+            var settings = await _store.UpdateAsync(now => now with
+            {
+                RefreshIntervalSeconds = seconds,
+                AutoRefreshOnStart = autoRefresh,
+                TextPercent = textPercent,
+                ByteUnit = byteUnit,
+                Language = language,
+                SecureScreen = secureScreen ?? now.SecureScreen
+            });
             if (settings.Language != _current.Language) AppServices.Dialogs.Toast(Loc.T("AppSettingsWindow_06"));
             _current = settings;
             _textPercent = settings.TextPercent;

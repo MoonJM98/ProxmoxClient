@@ -287,11 +287,11 @@ public sealed class SummaryTab : UserControl
     {
         try
         {
-            await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
+            var exists = await GuestStatus.RefreshAsync(_api, _guest, now).WaitAsync(Token);
             _status.IsVisible = false;
             // 열 때 읽지 못한 것이 그대로 남지 않게
-            if (_config.HasFailed) _ = _config.RefreshAsync();
-            if (_lastBackup.HasFailed) _ = _lastBackup.RefreshAsync();
+            if (exists && _config.HasFailed) _ = _config.RefreshAsync();
+            if (exists && _lastBackup.HasFailed) _ = _lastBackup.RefreshAsync();
         }
         catch (Exception ex) when (!Token.IsCancellationRequested)
         {

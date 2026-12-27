@@ -133,17 +133,26 @@ public sealed class BackupTab : UserControl
             Children = { new ScrollViewer { Content = new LeftColumn(body, LeftColumn.Narrow) }, state.Bar, footer }
         };
 
-        var reading = Task.CompletedTask;
+        var reading = false;
         AttachedToVisualTree += (_, _) =>
         {
             // 탭을 다시 보일 때마다 저장소·선택을 되돌리지 않는다
-            if (!_loaded && reading.IsCompleted) reading = state.ReadAsync();
+            if (!_loaded && !reading) _ = state.ReadAsync();
         };
 
         async Task LoadAsync()
         {
-            await ShowSupportedOptionsAsync();
-            await LoadStoragesAsync();
+            reading = true;
+            try
+            {
+                await ShowSupportedOptionsAsync();
+                await LoadStoragesAsync();
+            }
+            finally
+            {
+                reading = false;
+            }
+
             _loaded = form.IsEnabled = true;
             _start.IsEnabled = _storages.Count > 0;
             if (_close is not null && !PlatformInfo.IsTouch) _storage.Focus(); // 맨 위 칸부터

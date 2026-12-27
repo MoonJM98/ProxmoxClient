@@ -742,13 +742,6 @@ public static partial class Restore2Checks
 
     private static string Progress(CheckContext c) =>
         Dialogs.Sheet?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && t.Text?.Contains("/s") == true)?.Text ?? "-";
-
-    private static List<string> ServerLog(string prefix)
-    {
-        var args = Environment.GetCommandLineArgs();
-        using var file = new FileStream(args[Array.IndexOf(args, "--serverlog") + 1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        return [.. new StreamReader(file).ReadToEnd().Split('\n').Where(line => line.StartsWith(prefix, StringComparison.Ordinal))];
-    }
 }
 
 /// <summary>파일 저장 창 흉내 — 권하는 이름 그대로 검사 폴더에 저장한다(헤드리스에는 파일 고르기가 없다).</summary>

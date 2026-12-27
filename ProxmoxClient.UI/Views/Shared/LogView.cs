@@ -93,7 +93,7 @@ public sealed class LogView : UserControl
 
         var iconOnly = !PlatformInfo.IsDesktop;
         var copy = ActionBar.IconButton(L.T("Task_LogCopyAll"), "IconCopy", this, iconOnly);
-        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Text);
+        copy.Click += async (_, _) => await CopyAsync(Text);
         var save = ActionBar.IconButton(L.T("Tables_SaveFile"), "IconDownload", this, iconOnly);
         save.Click += async (_, _) => await TextFile.SaveAsync(this, Text, _fileName);
         _previous = ActionBar.IconButton(L.T("Tables_FindPrevious"), "IconArrowUp", this, true);
@@ -438,6 +438,11 @@ public sealed class LogView : UserControl
         ]);
     }
 
+    /// <summary>비밀 값(복구 코드) — 복사할 때 클립보드 기록에 남지 않게 한다.</summary>
+    public bool IsSecret { get; init; }
+
+    private Task CopyAsync(string text) => IsSecret ? ClipboardHelper.SetSecretAsync(text) : ClipboardHelper.SetTextAsync(text);
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -445,7 +450,7 @@ public sealed class LogView : UserControl
 
         if (IShortcutTarget.IsFind(e)) FocusFind();
         else if (keys.Copy.Any(key => key.Matches(e)) && SelectedText() is { Length: > 0 } text)
-            _ = ClipboardHelper.SetTextAsync(text);
+            _ = CopyAsync(text);
         else if (keys.SelectAll.Any(key => key.Matches(e)) && _lines.Count > 0)
             (_anchor, _caret) = (default, (_lines.Count - 1, Line(_lines.Count - 1).Length));
         else return;
@@ -460,9 +465,9 @@ public sealed class LogView : UserControl
 
         var selected = SelectedText();
         var copy = new MenuItem { Header = L.T(selected.Length > 0 ? "Common_Copy" : "Tables_CopyLine") };
-        copy.Click += async (_, _) => await ClipboardHelper.SetTextAsync(selected.Length > 0 ? selected : line.Text ?? "");
+        copy.Click += async (_, _) => await CopyAsync(selected.Length > 0 ? selected : line.Text ?? "");
         var copyAll = new MenuItem { Header = L.T("Task_LogCopyAll") };
-        copyAll.Click += async (_, _) => await ClipboardHelper.SetTextAsync(Text);
+        copyAll.Click += async (_, _) => await CopyAsync(Text);
         var menu = new MenuFlyout { Items = { copy, copyAll } };
         if (AddressAt(line, e) is { } address)
         {

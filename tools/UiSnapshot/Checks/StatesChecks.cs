@@ -18,6 +18,7 @@ public static class StatesChecks
 {
     private const string Refusal = "got timeout";
     private const string Storages = @"GET /cluster/resources\?type=storage";
+    private const string Defaults = "GET /nodes/pve1/vzdump/defaults.*";
     private const string Config = "GET /nodes/pve1/qemu/100/(config|pending)";
     private const string Snapshots = "GET /nodes/pve1/qemu/100/snapshot";
     private const string Usage = @"GET /nodes/.*/rrddata\?.*";
@@ -74,6 +75,25 @@ public static class StatesChecks
         Click(c, "BackupList_Now");
         c.WaitFor(() => Start().IsEffectivelyEnabled, 3000);
         c.Check("읽지 못한 탭을 다시 엶", "다시 읽음", $"시작 {Start().IsEffectivelyEnabled} · {Errors(c)}", Start().IsEffectivelyEnabled && !Shows(c, Refusal));
+        await BackAsync(c);
+
+        // [다시 시도]가 도는 사이 다른 탭에 다녀옴 — 한 번 더 읽으면 그사이 고른 것을 되돌린다
+        Fail(c, Storages);
+        await OpenAsync(c, 100, "backup");
+        Click(c, "BackupList_Now");
+        c.WaitFor(() => Shows(c, Refusal));
+        Fail(c);
+        Stall(c, Defaults);
+        var asked = Asked("/vzdump/defaults ");
+        ClickAt(c, Retry(c)!);
+        ClickAt(c, SubTabs(c).First());
+        Click(c, "BackupList_Now");
+        c.Pump(500);
+        Stall(c);
+        c.WaitFor(() => Start().IsEffectivelyEnabled, 3000);
+        c.Pump(500);
+        asked = Asked("/vzdump/defaults ") - asked;
+        c.Check("[다시 시도]가 도는 사이 다른 탭에 다녀옴", "한 번만 읽음", $"{asked}번 · 시작 {Start().IsEffectivelyEnabled}", asked == 1 && Start().IsEffectivelyEnabled);
         await BackAsync(c);
 
         Button Start() => Visible<Button>(c).First(b => LabelOf(b) == L.T("BackupWindow_12"));

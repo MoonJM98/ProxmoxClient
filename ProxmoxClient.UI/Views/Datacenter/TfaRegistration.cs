@@ -83,7 +83,7 @@ internal static class TfaRegistration
         if (sent is null || created is null) return null;
 
         var codes = Value(created, "recovery").Replace(", ", Environment.NewLine);
-        TextViewWindow.ShowModal(owner, Loc.T("DcTfa_RecoveryTitle"), Loc.T("DcTfa_RecoveryText", codes));
+        TextViewWindow.ShowModal(owner, Loc.T("DcTfa_RecoveryTitle"), Loc.T("DcTfa_RecoveryText", codes), secret: true);
         return Loc.T("DcTfa_Added");
     }
 

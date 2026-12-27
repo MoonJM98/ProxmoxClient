@@ -34,6 +34,7 @@ public static class CopyChecks
         await ErrorsAsync(home);
         await MemoAsync(home);
         await AddressesAsync(home);
+        await SecretTextAsync(home);
         if (!c.Desktop) RowMenus();
         ServerAddress();
         await LoginChecks.LogoutAsync(c);
@@ -360,6 +361,24 @@ public static class CopyChecks
     }
 
     /// <summary>떠 있는 메뉴의 [주소 열기].</summary>
+    /// <summary>복구 코드처럼 비밀인 글 — 복사하면 클립보드 기록에 남기지 말라는 표시가 붙는다.</summary>
+    private static async Task SecretTextAsync(object? home)
+    {
+        var marked = new List<bool>();
+        foreach (var secret in new[] { false, true })
+        {
+            TextViewWindow.ShowModal(null, "코드", "1234-5678\n9abc-def0", secret);
+            _c.Pump(500);
+            Click(_c, "Task_LogCopyAll");
+            var formats = _c.Window.Clipboard!.GetDataFormatsAsync();
+            _c.WaitFor(() => formats.IsCompleted);
+            marked.Add(Clipboard().Contains("9abc-def0") && formats.Result.Any(f => f.Identifier.Contains("passwordManagerHint") || f.Identifier.Contains("Monitor") || f.Identifier.Contains("Concealed")));
+            await HomeAsync(_c, home);
+        }
+
+        _c.Check("비밀인 글 복사", "그 글에만 비밀 표시", string.Join(" / ", marked), marked is [false, true]);
+    }
+
     private static string OpenAddress()
     {
         if (Menu().FirstOrDefault(i => i.Header as string == L.T("Tables_OpenAddress")) is not { } item)
