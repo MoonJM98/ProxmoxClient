@@ -180,6 +180,7 @@ GPU 경로가 초기화는 되는데 창이 검게 나오면 `PROXMOXCLIENT_REND
 | 콘솔 창·전원·다시 연결·터미널 도구(찾기·저장·확대) | `--target check:consolewindow` | 데스크톱·태블릿·모바일 통과 |
 | 셸·원격 화면 조작(고르기·복사·붙여넣기·끌기·그림 올리기·화면 키보드의 한글) | `--target check:terminal`·`check:remote`·`check:uploads` | 데스크톱·태블릿·모바일 통과 |
 | 화면 크기·글자 크기(접고 펴기, 좁은 창, 글자 배율) | `--target check:layout`·`check:display`·`check:look`·`check:room` | 데스크톱·태블릿·모바일 통과 |
+| 창 자리와 초점(닫은 크기로 다시 열기, Tab 차례, 고르기 칸 위의 휠) | `--target check:windowplace`·`check:focus` | 데스크톱·태블릿·모바일 통과. 창 자리는 Linux(X11) 실제 앱에서도 확인, Windows·macOS 는 실물 확인 필요 |
 | 해석기·순수 논리 | `dotnet run --project tools/TerminalTests` (터미널 제어열·질의·유니코드·다시 감기·입력 부호, RDP 키, 2단계 인증·보안 키(CTAP2·PIN·U2F, 소프트웨어 키), 관리 입력 검사, 터미널 다시 열기 등) | 모두 통과 |
 | Core 단위 검사 | `dotnet test tests/ProxmoxClient.Core.Tests` (RFB 디코딩·VNC 인증·PVE 응답·저장소·UPID) | 모두 통과 |
 | RDP 실제 서버 | xrdp·FreeRDP(NLA) + 가짜 PVE rdpproxy(RDCleanPath) + `--target rdp` (IronRDP 2026.10.29), Windows Server 2025(러너 자신, NLA 필수) + `tools/WinRdpE2E` | 연결·CredSSP/NTLM(HYBRID·HYBRID_EX)·로그인 실패 안내·화면·입력·한글 유니코드 키·해상도 맞춤·다시 연결·Windows 클립보드 양방향 통과 |
