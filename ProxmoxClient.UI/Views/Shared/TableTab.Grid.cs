@@ -317,6 +317,7 @@ public sealed partial class TableTab
         }
 
         FitFillColumns();
+        Dispatcher.UIThread.Post(_grid.InvalidateMeasure); // 다시 재지 않으면 바꾸기 전의 폭으로 옆으로 밀리는 막대가 남는다
     }
 
     /// <summary>태블릿을 돌리거나 폴더블을 폈다 — 좁은 표와 넓은 표는 열 폭이 달라 처음부터 다시 맞춘다.</summary>
@@ -325,7 +326,6 @@ public sealed partial class TableTab
         for (var i = 0; i < _fitted.Length; i++)
             if (!IsResized(i)) _fitted[i] = 0;
         FitColumns();
-        Dispatcher.UIThread.Post(_grid!.InvalidateMeasure); // 배치하는 도중에 바꾼 폭으로는 없어도 될 가로 막대가 남는다
     }
 
     private void SetWidth(int column, double width)

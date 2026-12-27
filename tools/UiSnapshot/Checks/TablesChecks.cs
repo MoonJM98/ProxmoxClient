@@ -192,6 +192,7 @@ public static class TablesChecks
                     {
                         ["name"] = $"disk-{n}", ["size"] = $"{n * 300L * 1024 * 1024}", ["used"] = $"{version}",
                         ["time"] = $"{1_800_000_000 - n * 86400L * 9}", ["status"] = n % 10 == 0 ? "failed" : "running",
+                        ["pool"] = version > 0 ? "production" : "", // 처음에는 모두 비어 열을 숨긴다
                         ["note"] = $"{n}번 디스크 — " + string.Concat(Enumerable.Repeat("아주 긴 설명 ", 12))
                     }).ToList());
             },
@@ -201,6 +202,7 @@ public static class TablesChecks
                 new TableColumn { Key = "size", HeaderKey = "Table_Size", Width = 90, Format = TableFormats.Bytes, Mobile = MobileColumn.Summary },
                 new TableColumn { Key = "used", HeaderKey = "Table_Usage", Width = 60, Mobile = MobileColumn.Summary },
                 new TableColumn { Key = "time", HeaderKey = "Table_NextRun", Width = 140, Format = TableFormats.EpochDate },
+                new TableColumn { Key = "pool", HeaderKey = "Table_Pool", Width = 150, HideWhenEmpty = true },
                 new TableColumn { Key = "note", HeaderKey = "Table_Comment", Width = 0 }
             ], "",
             [
@@ -281,6 +283,10 @@ public static class TablesChecks
             $"{offset:0} → {scroll.Value:0} · 맨 위 {top} → {Rows(c)[0]["name"]} · 고른 줄 {Selected(grid)} · 사용량 {Rows(c)[0]["used"]}",
             offset > 0 && Math.Abs(offset - scroll.Value) < 1 && Rows(c)[0]["name"] == top && Selected(grid) == "disk-30" &&
             Rows(c)[0]["used"] == "1" && delete.IsEnabled);
+        var across = grid.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .First(b => b.Orientation == Avalonia.Layout.Orientation.Horizontal);
+        var pool = Find<TextBlock>(c, t => t.Text == "production") is not null;
+        c.Check("숨었던 열이 나온 뒤", "모든 열이 들어가면 옆으로 밀리지 않음", $"풀 열 {pool} · 가로 막대 {across.IsEffectivelyVisible}({across.Maximum:0})", pool && !across.IsEffectivelyVisible);
 
         // 고른 줄(30)에서 멀리 떨어진 맨 위를 보는 동안
         var moved = new List<string>();
@@ -328,7 +334,7 @@ public static class TablesChecks
         ClickMenu(c, "Tables_CopyRow");
         var line = await ClipboardAsync(c);
         c.Check("오른쪽 클릭 복사", "그 줄이 골라지고 값·줄(탭으로 나눔)이 복사됨", $"{chosen} · '{value}' · {line.Split('\t').Length}칸",
-            chosen == note["name"] && value == note["size"] && line.Split('\t').Length == 6 && line.StartsWith(note["name"] + "\t"));
+            chosen == note["name"] && value == note["size"] && line.Split('\t').Length == 7 && line.StartsWith(note["name"] + "\t"));
 
         grid.Focus();
         AppServices.Dialogs.Toast("-");
