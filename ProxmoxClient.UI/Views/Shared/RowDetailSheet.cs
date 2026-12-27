@@ -15,9 +15,6 @@ namespace ProxmoxClient.UI.Views.Shared;
 /// </summary>
 public sealed class RowDetailSheet : UserControl, IBottomSheet
 {
-    /// <summary>시트가 화면을 덮는 최대 비율 — 위에 원래 화면이 조금 보여 시트임을 알 수 있게.</summary>
-    private const double MaxSheetFraction = 0.88;
-
     /// <summary>이보다 낮으면(눕힌 휴대폰) 단추가 다 들어가지 않는다.</summary>
     private const double LowScreen = 520;
 
@@ -102,14 +99,12 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
         // 손잡이 · 머리 · 정보(남는 높이, 넘치면 스크롤) · 단추와 닫기(늘 보임)
         _layout = new Grid
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(16, 10, 16, 12)
+            RowDefinitions = RowDefinitions.Parse("Auto,*,Auto,Auto"), Margin = new Thickness(16, 10, 16, 12)
         };
-        Grid.SetRow(header, 1);
-        Grid.SetRow(body, 2);
-        Grid.SetRow(_buttons, 3);
-        Grid.SetRow(close, 4);
-        _layout.Children.Add(handle);
-        _layout.Children.Add(header);
+        Grid.SetRow(body, 1);
+        Grid.SetRow(_buttons, 2);
+        Grid.SetRow(close, 3);
+        _layout.Children.Add(new StackPanel { Classes = { "grip" }, Children = { handle, header } });
         _layout.Children.Add(body);
         _layout.Children.Add(_buttons);
         _layout.Children.Add(close);
@@ -135,7 +130,6 @@ public sealed class RowDetailSheet : UserControl, IBottomSheet
     /// <summary>화면이 낮거나 단추뿐인 메뉴면(글자를 키우면 넘친다) 작업 단추도 함께 민다 — [닫기]는 늘 보인다.</summary>
     private void Fit(double screenHeight)
     {
-        _layout.MaxHeight = screenHeight * MaxSheetFraction;
         Panel place = screenHeight < LowScreen || _isMenu ? _scrolled : _layout;
         if (_buttons.Parent == place) return;
 

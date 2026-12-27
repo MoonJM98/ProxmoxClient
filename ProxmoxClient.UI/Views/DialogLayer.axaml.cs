@@ -36,6 +36,8 @@ public partial class DialogLayer : UserControl
         DialogCard.Child = new LowScreenScroll { Middle = DialogText, MiddleMaxHeight = 520, Content = content };
         DataContext = _dialogs;
         SheetOverlay.PointerPressed += OnSheetScrimPressed;
+        SizeChanged += (_, _) => PlaceSheet(); // 시트를 연 채 눕히거나 세우기도 한다
+        WatchSheetDrag();
         NoticeHost.SizeChanged += (_, _) => PlaceNotices();
         // 최소 크기인 단추는 글이 커져도 바깥 크기가 그대로라 Avalonia 가 안의 글을 다시 놓지 않는다 — 배율이 바뀌면 창을 통째로 다시 잰다
         TextScale.Watch(this, _ => LayoutHelper.InvalidateSelfAndChildrenMeasure(_top!));
@@ -193,6 +195,7 @@ public partial class DialogLayer : UserControl
             SheetCard.VerticalAlignment = VerticalAlignment.Bottom;
             SheetCard.Margin = new Thickness(0);
             SheetCard.MaxWidth = 640;
+            SheetCard.MaxHeight = Bounds.Height * 0.92; // 위에 원래 화면이 조금 보여 시트임을 알 수 있게
             SheetCard.CornerRadius = new CornerRadius(16, 16, 0, 0);
             SheetCard.Padding = new Thickness(0, 0, 0, safe.Bottom);
         }
@@ -203,6 +206,7 @@ public partial class DialogLayer : UserControl
             SheetCard.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Center;
             SheetCard.Margin = top ? new Thickness(12, PlatformInfo.IsDesktop ? 60 : 8, 12, 24) : new Thickness(16, 24);
             SheetCard[!MaxWidthProperty] = TextScale.Size(_sheet is IWideSheet ? 900 : top ? 640 : 560);
+            SheetCard.ClearValue(MaxHeightProperty);
             SheetCard.ClearValue(Border.CornerRadiusProperty);
             SheetCard.Padding = new Thickness(0);
         }
