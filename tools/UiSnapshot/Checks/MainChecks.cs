@@ -397,6 +397,7 @@ public static class MainChecks
         _c.Pump(400);
         _c.Shot("main-context-menu");
         var items = MenuTexts();
+        var warned = RedMenus();
         _c.Check("오른쪽 클릭", "그 줄(102)을 고르고 파일·이전·템플릿 변환·삭제가 있음",
             $"{_main.SelectedGuest?.VmId} · {string.Join("/", items)}",
             _main.SelectedGuest?.VmId == 102 && new[] { "GuestFiles_Toggle", "GuestLife_Migrate", "GuestLife_Template", "GuestLife_Delete" }
@@ -434,6 +435,9 @@ public static class MainChecks
         ClickRow(100);
         ClickSplit("SettingsSplit");
         _c.Shot("main-settings-menu");
+        string[] final = [L.T("GuestLife_Template"), L.T("GuestLife_Delete")];
+        _c.Check("되돌릴 수 없는 메뉴", "오른쪽 클릭과 설정에서 템플릿 변환·삭제의 그림이 빨강", $"{string.Join("/", warned)} · {string.Join("/", RedMenus())}",
+            warned.SequenceEqual(final) && RedMenus().SequenceEqual(final));
         ClickMenu(L.T("GuestFiles_Toggle"));
         Confirm(); // 에이전트로 읽어도 되는지 묻는다
         _c.Pump(1500);
@@ -1309,6 +1313,13 @@ public static class MainChecks
     private static List<string> MenuTexts()
     {
         return _c.Window.GetVisualDescendants().OfType<MenuItem>().Where(m => m.IsEffectivelyVisible)
+            .Select(m => m.Header as string ?? "").ToList();
+    }
+
+    private static List<string> RedMenus()
+    {
+        return _c.Window.GetVisualDescendants().OfType<MenuItem>()
+            .Where(m => m.IsEffectivelyVisible && m.Icon is Avalonia.Controls.Shapes.Path icon && ReferenceEquals(icon.Stroke, Application.Current!.FindResource("BrushErr")))
             .Select(m => m.Header as string ?? "").ToList();
     }
 

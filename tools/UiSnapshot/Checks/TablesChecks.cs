@@ -221,7 +221,16 @@ public static class TablesChecks
         else await CardsAsync(c, table, () => version++);
 
         // 걸러서 하나만 남긴 뒤 비우면 모두 돌아온다. 상태 이름으로도 찾는다
+        var box = Find<TextBox>(c)!;
+        var height = box.Bounds.Height;
         Type(c, table, "disk-33");
+        c.Shot("table-find");
+        var clear = (Button)box.InnerRightContent!;
+        var (left, top) = clear.TranslatePoint(new Point(clear.Bounds.Width / 2, 0), c.Window)!.Value;
+        var tall = Enumerable.Range((int)top - 10, 80).Count(y => c.Window.InputHitTest(new Point(left, y + 0.5)) is Visual hit && clear.IsVisualAncestorOf(hit));
+        c.Check("찾기 칸의 지우기 단추", "손가락 화면은 눌리는 곳이 44 이상 · 나와도 칸의 높이는 그대로",
+            $"{clear.Bounds.Width:0}x{tall} · 칸 {height:0} → {box.Bounds.Height:0}",
+            (!PlatformInfo.IsTouch || Math.Min(clear.Bounds.Width, tall) >= 44) && box.Bounds.Height == height);
         var found = string.Join(",", Rows(c).Select(r => r["name"]));
         Type(c, table, L.T("Tables_State_failed"));
         var failed = Rows(c).Count;

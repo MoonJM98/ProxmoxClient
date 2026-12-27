@@ -69,7 +69,7 @@
                 </MenuItem>
             </MenuItem>
             <Separator IsVisible="{Binding Session.Permissions.CanAllocate}" />
-            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile}"
+            <MenuItem Header="{l:Tr GuestLife_Template}" Icon="{vm:MenuIcon IconFile, Brush=BrushErr}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Template" IsVisible="{Binding CanConvertToTemplate}" />
             <MenuItem Header="{l:Tr GuestLife_Delete}" Icon="{vm:MenuIcon IconTrash, Brush=BrushErr}"
                       Command="{Binding RunLifecycleCommand}" CommandParameter="GuestLife_Delete" IsVisible="{Binding Session.Permissions.CanAllocate}" />

@@ -104,7 +104,7 @@
     <value>— (꺼짐)</value>
   </data>
   <data name="Mb_OpenLinkTitle" xml:space="preserve">
-    <value>링크 열기</value>
+    <value>주소 열기</value>
   </data>
   <data name="Mb_OpenLink" xml:space="preserve">
     <value>브라우저로 열기</value>
