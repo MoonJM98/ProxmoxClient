@@ -83,6 +83,7 @@ public partial class AppShell : UserControl
         _topLevel?.AddHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged += OnInputPaneChanged;
+        AppLifecycle.ForegroundChanged += OnForegroundChanged;
         if (_topLevel?.InsetsManager is { } insets)
         {
             insets.SafeAreaChanged += OnSafeAreaChanged;
@@ -107,6 +108,7 @@ public partial class AppShell : UserControl
         _topLevel?.RemoveHandler(KeyDownEvent, OnTextSizeKey);
         _topLevel?.RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
         if (_topLevel?.InputPane is { } pane) pane.StateChanged -= OnInputPaneChanged;
+        AppLifecycle.ForegroundChanged -= OnForegroundChanged;
         if (_topLevel?.InsetsManager is { } insets) insets.SafeAreaChanged -= OnSafeAreaChanged;
         if (ReferenceEquals(ClipboardHelper.TopLevel, _topLevel)) ClipboardHelper.TopLevel = null;
         _topLevel = null;
@@ -128,7 +130,7 @@ public partial class AppShell : UserControl
     }
 
     /// <summary>안전 영역(상태 표시줄·탐색 막대·노치) — 겹침 층과 키보드 여백이 함께 쓴다.</summary>
-    private void ApplySafeArea(Thickness safe)
+    public void ApplySafeArea(Thickness safe)
     {
         _safeArea = safe;
         Overlay.ApplySafeArea(safe);
@@ -148,8 +150,30 @@ public partial class AppShell : UserControl
 
     private void FollowKeyboard(InputPaneState state, Rect covered)
     {
+        if (IsHidden(covered)) return; // 지금 배치하면 돌아온 뒤에도 그 크기로 남는다 — 돌아올 때 다시 본다
+
         var inset = state == InputPaneState.Open ? Math.Max(0, Bounds.Height - covered.Top) : 0;
         if (Math.Abs(inset - KeyboardInset) > 0.5) ApplyKeyboardInset(inset);
+    }
+
+    /// <summary>다른 앱으로 가 있는 동안 Android 는 화면을 1×1 픽셀로 줄이고 가린 자리도 그 크기로 알린다.</summary>
+    private static bool IsHidden(Rect covered)
+    {
+        return covered.Width is > 0 and <= 1;
+    }
+
+    private void OnForegroundChanged(bool foreground)
+    {
+        if (foreground) RefollowKeyboard();
+    }
+
+    /// <summary>키보드를 띄운 채 나갔다 돌아왔다 — 화면이 제 크기를 찾으면 가린 자리를 다시 본다.</summary>
+    private void RefollowKeyboard()
+    {
+        if (_topLevel?.InputPane is not { } pane) return;
+
+        if (IsHidden(pane.OccludedRect)) _topLevel.RequestAnimationFrame(_ => RefollowKeyboard());
+        else FollowKeyboard(pane.State, pane.OccludedRect);
     }
 
     /// <summary>
@@ -172,6 +196,8 @@ public partial class AppShell : UserControl
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, true);
         _untitled = hide && _navigation.CurrentPage is { } page && NavigationPage.GetHasNavigationBar(page) ? page : null;
         if (_untitled is not null) NavigationPage.SetHasNavigationBar(_untitled, false);
+        // 제목 줄이 피하던 상태 막대를 대신 피한다 — NavigationPage 는 이미 연 화면의 안전 영역을 다시 재지 않는다
+        _navigation.Margin = _untitled is null ? default : new Thickness(0, _safeArea.Top, 0, 0);
 
         // 스타일 선택자로 하면 모든 컨트롤이 셸의 클래스를 지켜보아 지나간 화면이 버려지지 않는다
         foreach (var bar in _hidden) bar.IsVisible = true;

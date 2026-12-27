@@ -286,6 +286,9 @@ public static class RoomChecks
         var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
         var hidden = new List<string>();
         var found = 0.0;
+        var status = new Thickness(0, 24, 0, 0); // 상태 막대
+        c.Nav.SafeAreaPadding = status;
+        shell.ApplySafeArea(status);
         Turn(c, 740, 360);
         var search = Box("Cluster_SearchHint");
         TypeInto("첫 화면", search, "we");
@@ -329,7 +332,9 @@ public static class RoomChecks
         TypeInto("로그", Box("Tables_LogFind"), "없는 글"); // 찾으면 그 줄이 보이게 밀린다
         await HomeAsync(c, home);
         Turn(c, 412, 860);
-        c.Check("눕힌 채 적기", "키보드가 떠 있어도 적는 칸이 다 보임", hidden.Count == 0 ? "모두" : string.Join(", ", hidden), hidden.Count == 0);
+        c.Nav.SafeAreaPadding = default;
+        shell.ApplySafeArea(default);
+        c.Check("눕힌 채 적기", "키보드가 떠 있어도 적는 칸이 다 보이고 상태 막대에 가리지 않음", hidden.Count == 0 ? "모두" : string.Join(", ", hidden), hidden.Count == 0);
         c.Check("눕힌 채 찾기", "첫 화면에서 찾은 게스트의 이름이 키보드 위로 보임(40 이상)", $"{found:0}", found >= 40);
 
         TextBox Box(string key) => Visible<TextBox>(c).First(b => b.PlaceholderText == L.T(key));
@@ -343,6 +348,8 @@ public static class RoomChecks
             c.Pump(300);
             c.Shot($"room-typing-{name}");
             if (!IsWhole(box)) hidden.Add(name);
+            var top = Visible<Control>(c).Where(x => x is TextBox or Button or TextBlock).Min(x => x.TranslatePoint(default, c.Window)!.Value.Y);
+            if (top < status.Top) hidden.Add($"{name}의 맨 위 {top:0}");
             if (Visible<Button>(c).FirstOrDefault(b => b.Classes.Contains("row")) is { } row) found = c.Window.Height - 200 - row.TranslatePoint(default, c.Window)!.Value.Y;
             shell.ApplyKeyboardInset(0);
             c.Pump(300);

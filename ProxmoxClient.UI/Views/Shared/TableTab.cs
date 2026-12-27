@@ -93,6 +93,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     private TableRow? _worked; // 실행 중인 작업의 줄 — 고르지 않고 하는 작업이면 null
     private bool _reading;
     private bool _asked; // 다음 읽기는 사용자가 시킨 것
+    private bool _isLow; // 눕힌 휴대폰
     private bool _arranging; // 다시 그리는 동안 고른 행이 잠깐 풀린다 — 그때 단추를 끄면 누르던 것이 끊긴다
     private long? _readAt; // 없으면 다시 보일 때 새로 읽는다
     private string? _error;
@@ -356,6 +357,8 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
     /// <summary>눕힌 휴대폰에서는 단추와 안내를 목록 안으로 옮겨 함께 민다.</summary>
     private void Lay(ListBox list, bool low)
     {
+        _isLow = low;
+        ShowStatus();
         // 목록은 Tab 이 한 번만 멈춘다 — 단추가 그 안에 있는 동안은 하나씩 지난다
         KeyboardNavigation.SetTabNavigation(list, low ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.Once);
         if (low)
@@ -811,6 +814,7 @@ public sealed partial class TableTab : UserControl, IShortcutTarget
             : problem is not null ? (_result is { } done ? $"{done.Text}\n{problem}" : problem, StatusLevel.Error)
             : _result ?? (shown == 0 ? string.Empty : count, StatusLevel.Neutral);
         _status.Show(text, level);
+        _status.IsVisible = !_isLow || text != count; // 눕힌 휴대폰은 낮다 — 개수는 감춰 목록과 찾기 칸에 자리를 준다
         _retry.IsVisible = problem is not null && doing is null;
         _log.IsVisible = _task is not null && (doing is not null || _result is not null);
     }
