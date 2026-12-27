@@ -238,6 +238,7 @@ public partial class DialogLayer : UserControl
     /// <summary>키보드가 떠 있는 동안은 자리가 없다 — 입력하는 칸을 두고 알림을 잠시 감춘다(내려가면 다시 보인다).</summary>
     public void OnKeyboardChanged(bool open)
     {
+        _typing = open;
         NoticeHost.IsVisible = !open;
         PlaceNotices();
     }

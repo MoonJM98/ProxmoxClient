@@ -33,6 +33,7 @@ public partial class DialogLayer
 
     private static bool _ignoreHeld;
     private bool _byKeyboard;
+    private bool _typing; // 화면 키보드가 떠 있다
 
     private object? TopModal => (object?)_dialog ?? (object?)_sheet ?? (_busy ? BusyOverlay : null);
 
@@ -234,6 +235,7 @@ public partial class DialogLayer
         if (_modal is null) return;
 
         if (e.Key == Key.Escape) GoBack();
+        else if (e.Key == Key.Enter && _typing && _modal == _sheet) SheetAnchor.Focus(); // 화면 키보드의 [완료] — 다 적기 전에 보내지 않고 키보드만 내린다
         else if (e.Key == Key.Enter) PressDefault();
         else return;
 
