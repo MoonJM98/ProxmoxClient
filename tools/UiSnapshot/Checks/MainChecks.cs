@@ -55,8 +55,8 @@ public static class MainChecks
             RefreshAgain();
             CertificateChanged();
             Tabs();
-            Search();
             Steady();
+            Search();
             Detail(store);
             await LimitedAsync();
             Menus();

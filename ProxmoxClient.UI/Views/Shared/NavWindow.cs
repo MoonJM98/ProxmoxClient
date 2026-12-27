@@ -41,6 +41,8 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         _kind = kind;
 
         var list = _list;
+        Grid.SetRow(_footer, 1);
+        var menu = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = list }, _footer } }; // 놓은 순서 = Tab 순서
         string? group = null;
         foreach (var tab in tabs.Where(tab => tab.Requires is not { IsAvailable: false }))
         {
@@ -54,8 +56,6 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
         }
 
         list.Pressed += tab => _ = RunAsync(tab);
-        Grid.SetRow(_footer, 1);
-        var menu = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new ScrollViewer { Content = list }, _footer } }; // 놓은 순서 = Tab 순서
         if (PlatformInfo.IsDesktop)
         {
             list.SelectionChanged += (_, _) =>
@@ -119,6 +119,12 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
     /// <summary>바꿔 볼 수 있는 대상 — PC 는 메뉴 위에 고르는 단추를 둔다. <see cref="Session" /> 과 함께 준다.</summary>
     public NavTargets? Targets { get; init; }
 
+    /// <summary>메뉴 아래에 둘 것 — 예: 걸린 작업. 여기서는 나타나도 메뉴가 밀리지 않는다.</summary>
+    public Control FooterContent
+    {
+        init => _footer.Children.Insert(0, value);
+    }
+
     /// <summary>메뉴 위에 둘 것 — 예: 게스트 상태와 전원 단추.</summary>
     public Control? HeaderContent
     {
@@ -128,12 +134,6 @@ public sealed class NavWindow : UserControl, IUnsavedChanges
             _headerContent.Content = value;
             _headerContent.IsVisible = value is not null;
         }
-    }
-
-    /// <summary>메뉴 아래에 둘 것 — 예: 걸린 작업. 여기서는 나타나도 메뉴가 밀리지 않는다.</summary>
-    public Control FooterContent
-    {
-        init => _footer.Children.Insert(0, value);
     }
 
     /// <summary>탭을 연다 — 목록에서 고른 것과 같다. 그 내용을 돌려준다(없는 탭이면 null).</summary>

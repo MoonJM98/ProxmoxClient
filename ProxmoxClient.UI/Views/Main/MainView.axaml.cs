@@ -21,8 +21,11 @@ public partial class MainView : ContentPage
     /// <summary>이보다 좁으면(세로로 편 폴더블) 설정도 — 연결 상태가 자동 새로고침에 가리지 않게.</summary>
     private const double FoldableWidth = 760;
 
-    /// <summary>이보다 좁으면(반으로 나눈 창) 나머지 단추도.</summary>
+    /// <summary>이보다 좁으면(반으로 나눈 창) 서버 전환도.</summary>
     private const double SplitWidth = 670;
+
+    /// <summary>이보다 좁으면 데이터센터도 — 폭 800 태블릿(배율 1.2)에서는 글자를 남긴다.</summary>
+    private const double DatacenterWidth = 660;
 
     private TopLevel? _top;
     private MainViewModel? _vm;
@@ -41,8 +44,8 @@ public partial class MainView : ContentPage
         ApplyDockHeight();
         Layout.Classes.Set("narrow", Bounds.Width < TextScale.Of(NarrowWidth));
         SettingsButton.Classes.Set("short", Bounds.Width < TextScale.Of(FoldableWidth));
-        foreach (var button in new[] { SwitchButton, DatacenterButton })
-            button.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
+        SwitchButton.Classes.Set("short", Bounds.Width < TextScale.Of(SplitWidth));
+        DatacenterButton.Classes.Set("short", Bounds.Width < TextScale.Of(DatacenterWidth));
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

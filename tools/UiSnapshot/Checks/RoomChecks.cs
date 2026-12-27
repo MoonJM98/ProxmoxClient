@@ -167,93 +167,6 @@ public static class RoomChecks
         }
     }
 
-    /// <summary>키보드가 뜬 태블릿 — 요약·상세를 접어 찾기 칸 아래에 결과가 보인다. 결과를 누르면 키보드가 내려간 뒤에 상세가 열린다.</summary>
-    private static async Task SearchingAsync(CheckContext c, Page home)
-    {
-        var (width, height) = (c.Window.Width, c.Window.Height);
-        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
-        var guest = c.Main!.Guests.First(g => g.VmId == 100);
-        var bad = new List<string>();
-        foreach (var (w, h, keyboard) in new[] { (960, 600, 300), (1005, 600, 300), (1280, 800, 350), (690, 829, 330) })
-        foreach (var selected in new[] { null, guest })
-        {
-            Turn(c, w, h);
-            c.Main.SelectedGuest = selected;
-            c.Pump(500);
-            var grid = Visible<DataGrid>(c).First();
-            var rows = RowsOver(keyboard);
-            c.Shot($"room-tablet-{w}{(selected is null ? "" : "-detail")}");
-            var top = TopOf(c, grid);
-            Tap(c, Visible<DataGridRow>(c).MinBy(x => TopOf(c, x))!);
-            var moved = TopOf(c, grid) - top;
-            shell.ApplyKeyboardInset(0);
-            c.Pump(500);
-            var opened = Visible<GuestDetailPane>(c).Any();
-            if (rows < 3 || moved != 0 || !opened) bad.Add($"{w}x{h}{(selected is null ? "" : " 상세")} {rows}줄, 누르면 {moved:0} 밀림, 내려가면 상세 {opened}");
-        }
-
-        c.Check("키보드가 뜬 태블릿에서 게스트 찾기", "찾기 칸과 결과 세 줄, 눌러도 밀리지 않고 키보드가 내려가면 상세", bad.Count == 0 ? "모두" : string.Join(" · ", bad), bad.Count == 0);
-
-        Turn(c, 960, 600);
-        var found = new List<int>();
-        foreach (var tab in new[] { "NodeTab_Services", "GuestTab_Tasks" })
-        {
-            await OpenNodeAsync(c, "pve1", tab);
-            c.WaitFor(() => Visible<DataGridRow>(c).Any());
-            found.Add(RowsOver(300));
-            c.Shot($"room-tablet-{tab}");
-            shell.ApplyKeyboardInset(0);
-            await HomeAsync(c, home);
-        }
-
-        c.Check("키보드가 뜬 작은 태블릿의 노드 창", "서비스와 작업 기록이 한 줄은 보임", string.Join(" · ", found), found.All(rows => rows > 0));
-        c.Main.SelectedGuest = null;
-        Turn(c, width, height);
-
-        // 첫 칸(찾기·거르기)에 적는 동안 키보드 위로 다 보이는 줄
-        int RowsOver(double keyboard)
-        {
-            var box = Visible<TextBox>(c).First();
-            box.Focus();
-            shell.ApplyKeyboardInset(keyboard);
-            c.Pump(500);
-            return IsOver(box) ? Visible<DataGridRow>(c).Count(IsOver) : 0;
-
-            bool IsOver(Control control) => control.GetTransformedBounds() is { } shown && shown.Clip.Y <= TopOf(c, control) + 1
-                && TopOf(c, control) + control.Bounds.Height <= Math.Min(shown.Clip.Bottom, c.Window.Height - keyboard) + 1;
-        }
-    }
-
-    /// <summary>세로로 편 태블릿 — 목록 아래에 남는 자리를 그래프에 쓰고, 끌어서 정한 높이는 돌렸다 와도 그대로다.</summary>
-    private static void Tall(CheckContext c)
-    {
-        Turn(c, 800, 1280);
-        var top = TopOf(c, Visible<DataGrid>(c).First());
-        c.Main!.SelectedGuest = c.Main.Guests.First(g => g.VmId == 100);
-        c.WaitFor(() => Visible<GraphLine>(c).Count() == 4);
-        c.Pump(500);
-        c.Shot("room-tall");
-        var graphs = Visible<GraphLine>(c).Count(IsWhole);
-        var rows = Visible<DataGridRow>(c).Count(IsWhole);
-        var moved = TopOf(c, Visible<DataGrid>(c).First()) - top;
-
-        var pane = Visible<GuestDetailPane>(c).Single();
-        var handle = CenterOf(c, Visible<GridSplitter>(c).Single());
-        c.Window.MouseDown(handle, MouseButton.Left);
-        c.Window.MouseMove(handle - new Vector(0, 200));
-        c.Window.MouseUp(handle - new Vector(0, 200), MouseButton.Left);
-        c.Pump(300);
-        var dragged = pane.Bounds.Height;
-        Turn(c, 1280, 800);
-        Turn(c, 800, 1280);
-        c.Shot("room-tall-dragged");
-        c.Check("세로로 편 태블릿의 상세", "그래프 네 장과 게스트가 모두 보이고 목록은 제자리, 끌어서 정한 높이는 그대로",
-            $"그래프 {graphs} · 줄 {rows} · 밀림 {moved:0} · 끌어서 {dragged:0} → {pane.Bounds.Height:0}",
-            graphs == 4 && rows == c.Main.Guests.Count && moved == 0 && Math.Abs(pane.Bounds.Height - dragged) < 2);
-    }
-
-    private static double TopOf(CheckContext c, Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
-
     private static void Turn(CheckContext c, double width, double height)
     {
         (c.Window.Width, c.Window.Height) = (width, height);
@@ -386,7 +299,100 @@ public static class RoomChecks
         }
     }
 
-    // ---- 태블릿의 줄
+    // ---- 태블릿
+
+    /// <summary>키보드가 뜬 태블릿 — 요약·상세를 접어 찾기 칸 아래에 결과가 보인다. 결과를 누르면 키보드가 내려간 뒤에 상세가 열린다.</summary>
+    private static async Task SearchingAsync(CheckContext c, Page home)
+    {
+        var (width, height) = (c.Window.Width, c.Window.Height);
+        var shell = c.Window.GetVisualDescendants().OfType<AppShell>().First();
+        var guest = c.Main!.Guests.First(g => g.VmId == 100);
+        var bad = new List<string>();
+        foreach (var (w, h, keyboard) in new[] { (960, 600, 300), (1005, 600, 300), (1280, 800, 350), (690, 829, 330) })
+        foreach (var selected in new[] { null, guest })
+        {
+            Turn(c, w, h);
+            c.Main.SelectedGuest = selected;
+            c.Pump(500);
+            var grid = Visible<DataGrid>(c).First();
+            var rows = RowsOver(keyboard);
+            c.Shot($"room-tablet-{w}{(selected is null ? "" : "-detail")}");
+            var top = TopOf(c, grid);
+            Tap(c, Visible<DataGridRow>(c).MinBy(x => TopOf(c, x))!);
+            var moved = TopOf(c, grid) - top;
+            shell.ApplyKeyboardInset(0);
+            c.Pump(500);
+            var opened = Visible<GuestDetailPane>(c).Any();
+            if (rows < 3 || moved != 0 || !opened) bad.Add($"{w}x{h}{(selected is null ? "" : " 상세")} {rows}줄, 누르면 {moved:0} 밀림, 내려가면 상세 {opened}");
+        }
+
+        c.Check("키보드가 뜬 태블릿에서 게스트 찾기", "찾기 칸과 결과 세 줄, 눌러도 밀리지 않고 키보드가 내려가면 상세", bad.Count == 0 ? "모두" : string.Join(" · ", bad), bad.Count == 0);
+
+        Turn(c, 960, 600);
+        var found = new List<int>();
+        foreach (var tab in new[] { "NodeTab_Services", "GuestTab_Tasks" })
+        {
+            await OpenNodeAsync(c, "pve1", tab);
+            c.WaitFor(() => Visible<DataGridRow>(c).Any());
+            found.Add(RowsOver(300));
+            c.Shot($"room-tablet-{tab}");
+            shell.ApplyKeyboardInset(0);
+            await HomeAsync(c, home);
+        }
+
+        c.Check("키보드가 뜬 작은 태블릿의 노드 창", "서비스와 작업 기록이 한 줄은 보임", string.Join(" · ", found), found.All(rows => rows > 0));
+        c.Main.SelectedGuest = null;
+        Turn(c, width, height);
+
+        // 첫 칸(찾기·거르기)에 적는 동안 키보드 위로 다 보이는 줄
+        int RowsOver(double keyboard)
+        {
+            var box = Visible<TextBox>(c).First();
+            box.Focus();
+            shell.ApplyKeyboardInset(keyboard);
+            c.Pump(500);
+            return IsOver(box) ? Visible<DataGridRow>(c).Count(IsOver) : 0;
+
+            bool IsOver(Control control) => control.GetTransformedBounds() is { } shown && shown.Clip.Y <= TopOf(c, control) + 1
+                && TopOf(c, control) + control.Bounds.Height <= Math.Min(shown.Clip.Bottom, c.Window.Height - keyboard) + 1;
+        }
+    }
+
+    /// <summary>세로로 편 태블릿 — 목록 아래에 남는 자리를 그래프에 쓰고, 끌어서 정한 높이는 돌렸다 와도 그대로다.</summary>
+    private static void Tall(CheckContext c)
+    {
+        Turn(c, 800, 1280);
+        var datacenter = Visible<Button>(c).First(b => LabelOf(b) == L.T("MainWindow_Datacenter"));
+        var named = datacenter.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && IsWhole(t));
+        var same = Visible<IconLabel>(c).Where(tab => tab.Icon == IconAssist.GetIcon(datacenter)).Select(tab => tab.Text).ToList();
+        c.Check("세로로 편 태블릿의 데이터센터 단추", "글자가 남고, 아래 탭과 그림이 다름",
+            $"글자 {named} · 같은 그림 {(same.Count == 0 ? "없음" : string.Join(", ", same))}", named && same.Count == 0);
+
+        var top = TopOf(c, Visible<DataGrid>(c).First());
+        c.Main!.SelectedGuest = c.Main.Guests.First(g => g.VmId == 100);
+        c.WaitFor(() => Visible<GraphLine>(c).Count() == 4);
+        c.Pump(500);
+        c.Shot("room-tall");
+        var graphs = Visible<GraphLine>(c).Count(IsWhole);
+        var rows = Visible<DataGridRow>(c).Count(IsWhole);
+        var moved = TopOf(c, Visible<DataGrid>(c).First()) - top;
+
+        var pane = Visible<GuestDetailPane>(c).Single();
+        var handle = CenterOf(c, Visible<GridSplitter>(c).Single());
+        c.Window.MouseDown(handle, MouseButton.Left);
+        c.Window.MouseMove(handle - new Vector(0, 200));
+        c.Window.MouseUp(handle - new Vector(0, 200), MouseButton.Left);
+        c.Pump(300);
+        var dragged = pane.Bounds.Height;
+        Turn(c, 1280, 800);
+        Turn(c, 800, 1280);
+        c.Shot("room-tall-dragged");
+        c.Check("세로로 편 태블릿의 상세", "그래프 네 장과 게스트가 모두 보이고 목록은 제자리, 끌어서 정한 높이는 그대로",
+            $"그래프 {graphs} · 줄 {rows} · 밀림 {moved:0} · 끌어서 {dragged:0} → {pane.Bounds.Height:0}",
+            graphs == 4 && rows == c.Main.Guests.Count && moved == 0 && Math.Abs(pane.Bounds.Height - dragged) < 2);
+    }
+
+    private static double TopOf(CheckContext c, Control control) => control.TranslatePoint(default, c.Window)!.Value.Y;
 
     /// <summary>고른 줄에 할 수 없는 작업의 까닭이 나와도 표가 밀리지 않는다 — 밀리면 두 번 두드릴 때 옆 줄이 열린다.</summary>
     private static async Task RowsAsync(CheckContext c, Page home)

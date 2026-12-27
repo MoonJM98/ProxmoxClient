@@ -57,7 +57,7 @@ public sealed partial class ClusterViewModel : ViewModelBase, IServerHome, IDisp
     {
         var entries = new List<MenuEntry>();
         if (FeatureRegistry.Datacenter is not null)
-            entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconServer", OpenDatacenterCommand));
+            entries.Add(new MenuEntry(L.T("DcWindow_Title"), "IconBuilding", OpenDatacenterCommand));
         entries.AddRange(FeatureRegistry.ClusterFeatures.Where(f => Views.Create.CreateModule.CanRun(Session, f)).OrderBy(f => f.Order)
             .Select(f => new MenuEntry(L.T(f.LabelKey), f.IconKey, RunClusterFeatureCommand, f)));
         return entries;

@@ -133,7 +133,7 @@
                             ToolTip.Tip="{l:Tr Main2_LeaveHint}" Command="{Binding LeaveServerCommand}" />
                     <Button Classes="short" c:IconAssist.Icon="{StaticResource IconRefresh}" Content="{l:Tr MainWindow_03}"
                             ToolTip.Tip="{l:Tr Main2_RefreshHint}" Command="{Binding RefreshCommand}" />
-                    <Button x:Name="DatacenterButton" c:IconAssist.Icon="{StaticResource IconDatabase}" Content="{l:Tr MainWindow_Datacenter}" ToolTip.Tip="{l:Tr MainWindow_Datacenter}"
+                    <Button x:Name="DatacenterButton" c:IconAssist.Icon="{StaticResource IconBuilding}" Content="{l:Tr MainWindow_Datacenter}" ToolTip.Tip="{l:Tr MainWindow_Datacenter}"
                             Command="{Binding OpenDatacenterCommand}" IsEnabled="{Binding HasDatacenter}" />
                     <Button x:Name="FindButton" Classes="short" c:IconAssist.Icon="{StaticResource IconSearch}" Content="{l:Tr Shell_Find}"
                             ToolTip.Tip="{Binding FindHint}" Command="{Binding FindCommand}" />
