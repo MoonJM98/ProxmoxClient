@@ -18,7 +18,7 @@ public sealed partial class ProxmoxApiClient
                 Node = dto.Node ?? string.Empty,
                 Status = dto.Status ?? "unknown",
                 CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-                CpuCount = dto.MaxCpu ?? 0,
+                CpuCount = Cores(dto.MaxCpu),
                 MemBytes = dto.Mem ?? 0,
                 MaxMemBytes = dto.MaxMem ?? 0,
                 DiskBytes = dto.Disk ?? 0,

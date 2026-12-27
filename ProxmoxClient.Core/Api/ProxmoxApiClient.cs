@@ -332,6 +332,10 @@ public sealed partial class ProxmoxApiClient : IDisposable
             IsShared = (dto.Shared ?? 0) != 0
         };
     }
+
+    /// <summary>코어 수 — 코어 없이 CPU 제한만 둔 CT 는 1.5 처럼 준다.</summary>
+    private static int Cores(double? count) => (int)Math.Ceiling(count ?? 0);
+
     private static PveNode MapNode(ResourceDto dto)
     {
         return new PveNode
@@ -339,7 +343,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Node = dto.Node ?? string.Empty,
             Status = dto.Status ?? "unknown",
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = dto.MaxCpu ?? 0,
+            CpuCount = Cores(dto.MaxCpu),
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             DiskBytes = dto.Disk ?? 0,
@@ -782,7 +786,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
             Node = node,
             Status = dto.Status ?? string.Empty,
             CpuUsagePercent = (dto.Cpu ?? 0) * 100.0,
-            CpuCount = dto.MaxCpu ?? dto.Cpus ?? 0,
+            CpuCount = Cores(dto.MaxCpu ?? dto.Cpus),
             MemBytes = dto.Mem ?? 0,
             MaxMemBytes = dto.MaxMem ?? 0,
             HostMemBytes = dto.MemHost ?? dto.Mem ?? 0,
@@ -910,8 +914,8 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("node")] public string? Node { get; set; }
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("cpu")] public double? Cpu { get; set; }
-        [JsonPropertyName("maxcpu")] public int? MaxCpu { get; set; }
-        [JsonPropertyName("cpus")] public int? Cpus { get; set; }
+        [JsonPropertyName("maxcpu")] public double? MaxCpu { get; set; }
+        [JsonPropertyName("cpus")] public double? Cpus { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
         [JsonPropertyName("memhost")] public long? MemHost { get; set; }
@@ -936,7 +940,7 @@ public sealed partial class ProxmoxApiClient : IDisposable
         [JsonPropertyName("node")] public string? Node { get; set; }
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("cpu")] public double? Cpu { get; set; }
-        [JsonPropertyName("maxcpu")] public int? MaxCpu { get; set; }
+        [JsonPropertyName("maxcpu")] public double? MaxCpu { get; set; }
         [JsonPropertyName("mem")] public long? Mem { get; set; }
         [JsonPropertyName("maxmem")] public long? MaxMem { get; set; }
         [JsonPropertyName("disk")] public long? Disk { get; set; }

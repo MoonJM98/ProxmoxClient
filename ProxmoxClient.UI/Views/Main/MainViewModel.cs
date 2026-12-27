@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
+using System.Text.Json;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -458,11 +459,11 @@ public sealed partial class MainViewModel : ViewModelBase, IServerHome, IDisposa
                ?? Nodes[0];
     }
 
-    /// <summary>새로고침·조회 경로에서 삼키고 다음 주기에 재시도할 오류(연결 끊김·타임아웃·연결 해제 중 Dispose 등).</summary>
+    /// <summary>새로고침·조회 경로에서 삼키고 다음 주기에 재시도할 오류(연결 끊김·타임아웃·연결 해제 중 Dispose·알 수 없는 값 등).</summary>
     private static bool IsTransientError(Exception ex)
     {
         return ex is ProxmoxApiException or CertificateTrustException or HttpRequestException or IOException
-            or OperationCanceledException or ObjectDisposedException;
+            or OperationCanceledException or ObjectDisposedException or JsonException;
     }
 
     /// <summary>"서버 전환" — 서버 목록으로 돌아간다(세션은 화면이 떠날 때 정리된다). 도는 작업이 있으면 먼저 묻는다.</summary>

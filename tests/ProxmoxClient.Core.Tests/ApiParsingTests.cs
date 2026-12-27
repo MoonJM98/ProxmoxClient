@@ -27,7 +27,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         ["/api2/json/cluster/resources"] = $$"""
             {"data":[
              {"id":"qemu/100","type":"qemu","vmid":100,"name":"web-01","node":"pve1","status":"running","cpu":0.123,"maxcpu":4,"mem":2400000000,"memhost":3435973837,"maxmem":4294967296,"disk":0,"maxdisk":34359738368,"netin":12345678900,"netout":2345678900,"uptime":277200,"template":0,"tags":"web;prod"},
-             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra","lock":"backup","hastate":"started"},
+             {"id":"lxc/200","type":"lxc","vmid":200,"name":"dns","node":"pve2","status":"running","cpu":0.01,"maxcpu":1.5,"mem":60000000,"maxmem":536870912,"disk":1200000000,"maxdisk":8589934592,"netin":100000,"netout":200000,"uptime":108000,"template":0,"pool":"infra","lock":"backup","hastate":"started"},
              {"id":"qemu/9000","type":"qemu","vmid":9000,"name":"","node":"pve1","status":"stopped","cpu":0,"maxcpu":2,"mem":0,"maxmem":2147483648,"template":1},
              {"id":"node/pve1","type":"node","node":"pve1","status":"online","cpu":0.18,"maxcpu":16,"mem":40000000000,"maxmem":68719476736,"disk":20000000000,"maxdisk":100000000000,"uptime":1036800,"level":""},
              {"id":"storage/pve1/local","type":"storage","storage":"local","node":"pve1","plugintype":"dir","content":"iso,vztmpl,backup","disk":40000000000,"maxdisk":100000000000,"status":"available"},
@@ -235,6 +235,7 @@ public sealed class ApiParsingTests : IAsyncLifetime
         Assert.Equal("infra", ct.Pool);
         Assert.Equal("backup", ct.Lock);
         Assert.Equal("started", ct.HaState);
+        Assert.Equal(2, ct.CpuCount); // 코어 없이 CPU 제한 1.5 만 둔 CT
         Assert.Null(ct.NodeCpuPercent); // 목록에 없는 노드
         Assert.Null(ct.NodeMemPercent);
         Assert.Empty(ct.Tags);
