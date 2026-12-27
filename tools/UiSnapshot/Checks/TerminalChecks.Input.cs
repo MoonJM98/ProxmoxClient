@@ -60,14 +60,15 @@ public static partial class TerminalChecks
     }
 
     private static int _flowed;
+    private static string _flowing = string.Empty;
 
-    /// <summary>글자 하나를 받을 때마다 한 줄을 찍는 프로그램 — 출력이 흐르는 때를 검사가 정한다.</summary>
-    private static void StartFlow()
+    /// <summary>글자 하나를 받을 때마다 한 줄(<paramref name="text" /> 와 번호)을 찍는 프로그램 — 출력이 흐르는 때를 검사가 정한다.</summary>
+    private static void StartFlow(string text = "흐름")
     {
         ShowSample();
-        Terminal.Send("i=0; while read -rsn1; do echo 흐름$((++i)); done\r", false);
+        Terminal.Send($"i=0; while read -rsn1; do echo {text}$((++i)); done\r", false);
         _c.Pump(300);
-        _flowed = 0;
+        (_flowed, _flowing) = (0, text);
         Flow(20);
     }
 
@@ -76,7 +77,7 @@ public static partial class TerminalChecks
     {
         _flowed += lines;
         ((TerminalViewModel)_page.DataContext!).Send(new string('x', lines));
-        Until(() => Terminal.GetAllText().EndsWith($"흐름{_flowed}"));
+        Until(() => Terminal.GetAllText().EndsWith($"{_flowing}{_flowed}"));
         _c.Pump(100);
     }
 

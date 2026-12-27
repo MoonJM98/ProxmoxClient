@@ -77,7 +77,7 @@ public sealed partial class TerminalView
     /// <summary>위로 올려 보거나 고르느라 멈춘 동안 [맨 아래로] — 그사이 새 출력이 왔으면 눈에 띄게.</summary>
     private void UpdateToBottom()
     {
-        var held = _held is { Length: > 0 };
+        var held = HasSelection && _held is { Length: > 0 }; // 손가락을 대고 있을 뿐이면 떼는 대로 그린다
         _toBottom.IsVisible = ScrollOffset > 0 || held;
         _newOutput = held || _newOutput && ScrollOffset > 0;
         _toBottom.Content = L.T(_newOutput ? "Term_NewOutput" : "Tables_LogToEnd");

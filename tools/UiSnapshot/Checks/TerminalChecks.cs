@@ -56,6 +56,7 @@ public static partial class TerminalChecks
         {
             await PickWithFingerAsync();
             CopyLinksWithFinger();
+            TapFlowingLink();
             CloseTopFirst();
             if (c.Window.Width < 600) TypeOnSide();
             await ScrollWithFingerAsync();
@@ -69,6 +70,7 @@ public static partial class TerminalChecks
             await PickBlankAsync();
             PickNothing();
             await PasteWithMouseAsync();
+            PasteInFullScreen();
             await TypeWhilePastingAsync();
             CopyFromProgram();
             UseKeys();
@@ -90,6 +92,7 @@ public static partial class TerminalChecks
         await ConfirmLinesAsync();
         KeepHistory();
         await ReconnectAsync();
+        await ReadLostUpgradeAsync();
         await CloseBlinkingAsync();
         await OpenFilesAsync();
         await CheckFontSizeAsync();
@@ -861,7 +864,12 @@ public static partial class TerminalChecks
         Run("clear; echo 지난출력");
         Terminal.Send("치던 줄", false);
         Until(() => Prompt().EndsWith("치던 줄"));
+        var rows = Terminal.Buffer.Rows;
         Drop();
+        _c.Pump(300);
+        _c.Shot("terminal-lost");
+        _c.Check("노드 셸이 끊긴 화면", $"{L.T("Term_NewShell")} — 셸의 줄 수는 그대로", $"{Vm.Status} · {rows} → {Terminal.Buffer.Rows}줄",
+            Vm.Status?.Contains(L.T("Term_NewShell")) == true && Terminal.Buffer.Rows == rows);
         Reconnect();
         Until(() => Prompt().EndsWith('#'));
         var lines = Lines().Where(l => l.Length > 0).ToList();
@@ -902,6 +910,15 @@ public static partial class TerminalChecks
         _c.Pump(3000);
         _c.Fake("resources_delay_ms=0");
         _c.Check("게스트를 찾는 사이 화면을 닫음", "셸을 열지 않는다", Log()[log..].Contains("TERM termproxy") ? "열었다" : "열지 않음", !Log()[log..].Contains("TERM termproxy"));
+    }
+
+    /// <summary>업그레이드 창이 끊겼다 — 다시 연결하면 새 셸이 아니라 그 명령이 다시 돈다.</summary>
+    private static async Task ReadLostUpgradeAsync()
+    {
+        await OpenAsync(ConsoleTarget.ForNode("pve1", "upgrade"), "pve1 · 업그레이드");
+        Drop();
+        _c.Check("끊긴 업그레이드 창", "새 셸이 열린다고 하지 않는다", $"{Vm.Status}", Vm.Status?.Length > 0 && !Vm.Status.Contains(L.T("Term_NewShell")));
+        await LeaveAsync();
     }
 
     /// <summary>화면 전체를 쓰는 프로그램을 켜 둔 채 끊겼다가 다시 연결한다.</summary>

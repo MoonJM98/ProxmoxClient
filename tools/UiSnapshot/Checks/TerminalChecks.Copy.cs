@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ProxmoxClient.Core.Models;
@@ -24,6 +26,17 @@ public static partial class TerminalChecks
             "trap 'printf \"\\e[?1049l\"; exit' INT\nprintf '\\e[?1049h'\nfor i in {1000..1999}; do printf '\\e[H답변%d 끝\\n다음%d' $i $i; sleep 0.1; done\n");
         Terminal.Send($"clear; bash ~/term-{_c.Port}/redraw\r", false);
         Until(() => Terminal.Buffer.IsAlternateScreen && Text().Contains("답변1"));
+        if (PlatformInfo.IsTouch)
+        {
+            var at = At("답변1");
+            var finger = _c.Window.TouchBegin(at);
+            _c.Pump(300);
+            var told = Shows(_c, L.T("Term_NewOutput"));
+            _c.Window.TouchEnd(finger, at);
+            _c.Pump(600);
+            _c.Check("다시 그리는 프로그램에 손가락만 대기", "고른 것이 없으니 새 출력을 알리지 않는다", $"{told}", !told);
+        }
+
         if (PlatformInfo.IsTouch) Hold(At("답변1"));
         else Drag(At("답변1"), At("답변1"), clicks: 2);
         var picked = Terminal.GetSelectedText();
@@ -58,7 +71,7 @@ public static partial class TerminalChecks
         // 마우스로 끌면 원문을 복사해 주는 프로그램 — 인자는 제목과 복사해 줄 글
         File.WriteAllText($"/tmp/fakepve-shell/home/term-{_c.Port}/wrapped",
             $"stty -echo -icanon; printf '\\e]0;%s\\a\\e[?1049h\\e[?1003h\\e[?1006h\\e[H' \"$1\"\nprintf '  %s\\n' {string.Join(' ', shown.Select(line => $"'{line}'"))}\n" +
-            "while IFS= read -rsn1 c; do case $c in m) [ \"$2\" ] && printf '\\e]52;c;%s\\a' \"$(printf %b \"$2\" | base64 -w0)\";; q) break;; esac; done\n" +
+            "while IFS= read -rsn1 c; do case $c in m) [ \"$2\" ] && { sleep $3; printf '\\e]52;c;%s\\a' \"$(printf %b \"$2\" | base64 -w0)\"; };; q) break;; esac; done\n" +
             "printf '\\e[?1003l\\e[?1006l\\e[?1049l'; stty sane\n");
 
         CopyAll("다른 프로그램", "", "", 0, string.Join('\n', shown));
@@ -66,10 +79,11 @@ public static partial class TerminalChecks
         CopyAll("Claude Code", "✳ Claude Code", text.Replace("\n", "\\n\\n"), 0, text.Replace("\n", "\n\n")); // 화면으로는 알 수 없는 빈 줄까지
         CopyAll("Claude Code 가 다른 글을 줄 때", "✳ Claude Code", "other", 0, text);
         CopyAll("Claude Code 가 답하지 않을 때", "✳ Claude Code", "", 0, text);
+        CopyAll("Claude Code 가 늦게 답할 때", "✳ Claude Code", text.Replace("\n", "\\n\\n"), 0, text, 2);
 
-        void CopyAll(string name, string title, string answer, int button, string expected)
+        void CopyAll(string name, string title, string answer, int button, string expected, int late = 0)
         {
-            Terminal.Send($"clear; bash ~/term-{_c.Port}/wrapped '{title}' '{answer}'\r", false);
+            Terminal.Send($"clear; bash ~/term-{_c.Port}/wrapped '{title}' '{answer}' {late}\r", false);
             Until(() => Text().Contains("Stop the backup.") && Terminal.Buffer.MouseTracking != MouseTracking.None && Terminal.Buffer.IsClaudeCode == title.Length > 0);
             var from = At("The container");
             if (PlatformInfo.IsTouch)
@@ -92,12 +106,32 @@ public static partial class TerminalChecks
                 Choose(MenuItems(), "Term_CopyJoined");
             }
 
-            _c.Pump(answer.Length > 0 ? 400 : 1300);
+            _c.Pump(answer.Length > 0 && late == 0 ? 400 : 1300);
             _c.Check(name, expected.ReplaceLineEndings("↵"), $"{Copied().ReplaceLineEndings("↵")} · {string.Join(" / ", choices)} · {Dialogs.ToastText}",
                 Copied() == expected && (!PlatformInfo.IsTouch || choices.Contains(L.T("Term_CopyJoined")) == (title.Length == 0)));
+            if (late > 0)
+            {
+                _ = Clipboard.SetTextAsync("그사이 복사한 글");
+                _c.Pump(1500);
+                _c.Check("늦게 온 원문", "그사이 복사한 글을 덮지 않는다", Copied(), Copied() == "그사이 복사한 글");
+            }
+
             Terminal.Send("q", false);
             Until(() => !Terminal.Buffer.IsAlternateScreen && Prompt().EndsWith('#'));
         }
+    }
+
+    /// <summary>전체 화면 프로그램(nano)에서 고른 글을 가운데 단추로 붙이기 — 고른 동안은 화면이 멈추므로, 붙이면 풀어야 보인다.</summary>
+    private static void PasteInFullScreen()
+    {
+        Terminal.Send("clear; printf '\\e[?1049h\\e[H고른글\\n'; cat; printf '\\e[?1049l'\r", false);
+        Until(() => Terminal.Buffer.IsAlternateScreen && Lines()[0] == "고른글");
+        Drag(At("고른글"), At("고른글"), clicks: 2);
+        Press(At("고른글"), MouseButton.Middle);
+        _c.WaitFor(() => Lines()[1] == "고른글", 2000);
+        _c.Check("전체 화면 프로그램에 가운데 단추로 붙이기", "붙은 글이 바로 보인다", string.Join(" / ", Lines().Take(2)), Lines()[1] == "고른글" && !Terminal.HasSelection);
+        Terminal.Send("\r\x04", false);
+        Until(() => !Terminal.Buffer.IsAlternateScreen && Prompt().EndsWith('#'));
     }
 
     /// <summary>[더 보기] → 마지막 결과 복사.</summary>

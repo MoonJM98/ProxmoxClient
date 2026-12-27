@@ -144,7 +144,11 @@ public sealed partial class TerminalView
     /// <summary>탭 — 선택 해제, 키보드, (프로그램이 마우스를 받으면) 클릭. 링크면 키보드 대신 복사·열기 막대.</summary>
     private void Tap(Point pos)
     {
-        ClearSelection();
+        TerminalBuffer.Link? link;
+        lock (Buffer.Gate) link = Buffer.LinkAt(_touchCell); // 누르는 사이 글이 밀렸어도 처음 댄 링크
+        if (link is null) ClearSelection();
+        else PickTouched(link.Range); // 멈춰 둔 출력을 먼저 그리면 링크가 달아난다
+
         if (ProgramHasMouse(KeyModifiers.None))
         {
             var cell = ScreenCellAt(pos);
@@ -152,8 +156,7 @@ public sealed partial class TerminalView
             ReportMouse(0, cell, true, KeyModifiers.None);
         }
 
-        if (LinkAt(pos) is { } link) PickTouched(link.Range);
-        else FocusInput();
+        if (link is null) FocusInput();
     }
 
     private void OnLongPress()
@@ -176,7 +179,6 @@ public sealed partial class TerminalView
         if (word is { } picked)
         {
             PickTouched(picked);
-            ScrollBy((int)(CellAt(_touchStart).Row - _touchCell.Row)); // 밀려 올라간 글을 다시 손가락 아래로 — 이어서 끌 수 있게
         }
         else
         {
@@ -191,6 +193,7 @@ public sealed partial class TerminalView
         _unit = SelectUnit.Cell;
         _touchHandles = true;
         Select(range, range);
+        ScrollBy((int)(CellAt(_touchStart).Row - _touchCell.Row)); // 밀려 올라간 글을 다시 손가락 아래로 — 이어서 끌 수 있게
     }
 
     // ------------------------------------------------------------ 손잡이·확대경
@@ -221,16 +224,19 @@ public sealed partial class TerminalView
         if (!_touchHandles || !HasSelection) return false;
 
         var (start, end) = Selected;
-        double To(Cell cell, bool isEnd) => EdgePoint(cell, isEnd) is { } p ? Distance(pos, KnobCenter(p, isEnd)) : double.MaxValue;
-        var (toStart, toEnd) = (To(start, false), To(end, true));
-        if (Math.Min(toStart, toEnd) > HandleGrab) return false;
+        lock (Buffer.Gate)
+        {
+            double To(Cell cell, bool isEnd) => EdgePoint(cell, isEnd) is { } p ? Distance(pos, KnobCenter(p, isEnd)) : double.MaxValue;
+            var (toStart, toEnd) = (To(start, false), To(end, true));
+            if (Math.Min(toStart, toEnd) > HandleGrab) return false;
 
-        var (fixedEnd, moving) = toEnd <= toStart ? (start, end) : (end, start);
-        _unit = SelectUnit.Cell;
-        _from = (fixedEnd, fixedEnd);
-        _to = (moving, moving);
-        _handleY = EdgePoint(moving, false)!.Value.Y - _renderer.CellHeight / 2;
-        return true;
+            var (fixedEnd, moving) = toEnd <= toStart ? (start, end) : (end, start);
+            _unit = SelectUnit.Cell;
+            _from = (fixedEnd, fixedEnd);
+            _to = (moving, moving);
+            _handleY = EdgePoint(moving, false)!.Value.Y - _renderer.CellHeight / 2;
+            return true;
+        }
     }
 
     /// <summary>선택 양 끝 손잡이 — 끝 칸 아래의 세로 막대와 동그라미(Android 텍스트 선택처럼).</summary>

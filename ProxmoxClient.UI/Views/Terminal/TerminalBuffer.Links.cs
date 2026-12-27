@@ -64,29 +64,37 @@ public sealed partial class TerminalBuffer
     /// <summary>보이는 출력의 링크 — 새것부터, 같은 주소는 한 번만. <see cref="Gate" /> 안에서 부른다.</summary>
     public List<Link> Links()
     {
-        var links = new List<Link>();
-        var (at, end) = Everything();
-        while (at.CompareTo(end) <= 0)
+        var (links, seen) = (new List<Link>(), new HashSet<string>());
+        var ((first, _), (row, _)) = Everything();
+        for (; row >= first; row--)
         {
-            var cells = GetAbsoluteLine(at.Row)!.Cells;
-            var mayStart = cells[at.Col].Rune is 'h' or 'H' && (at.Col + 1 == Columns || cells[at.Col + 1].Rune is 't' or 'T');
-            if ((mayStart || cells[at.Col].Link != 0) && LinkAt(at) is { } link)
-            {
-                links.Add(link);
-                at = link.Range.End;
-            }
+            if (Continues(row - 1, AddressJoining)) continue; // 이어진 줄은 그 첫 줄에서 한 번에 본다
 
-            at = at.Col + 1 < Columns ? (at.Row, at.Col + 1) : (at.Row + 1, 0);
+            var line = Join(row, joining: AddressJoining);
+            var written = WebLink.Find(line.Text).Where(x => NumberAt(line, x.Start) == 0).Select(x => (x.Start, Address: line.Text.Substring(x.Start, x.Length)));
+            var linked = Enumerable.Range(0, line.Cells.Count).Where(i => NumberAt(line, i) != 0 && NumberAt(line, i) != NumberAt(line, i - 1))
+                .Select(i => (Start: i, Address: _links[NumberAt(line, i)]));
+            foreach (var (start, address) in written.Concat(linked).OrderByDescending(x => x.Start))
+                if (seen.Add(address) && LinkAt((line.Cells[start].Row, line.Cells[start].Col)) is { } link)
+                    links.Add(link);
         }
 
-        links.Reverse();
-        return [.. links.DistinctBy(link => link.Address.OriginalString)];
+        return links;
     }
 
-    /// <summary>그 칸에 글로 적힌 주소(없으면 null). 전체 화면 프로그램(tmux)은 화면 끝에서 스스로 줄을 끊으므로 맞닿은 줄까지 본다.</summary>
+    /// <summary>이은 줄의 글자에 걸린 링크의 번호(없으면 0).</summary>
+    private ushort NumberAt(JoinedLine line, int index)
+    {
+        return index < 0 || index >= line.Cells.Count ? (ushort)0 : GetAbsoluteLine(line.Cells[index].Row)!.Cells[line.Cells[index].Col].Link;
+    }
+
+    /// <summary>글로 적힌 주소를 찾을 때 — 전체 화면 프로그램(tmux)은 화면 끝에서 스스로 줄을 끊으므로 맞닿은 줄까지 본다.</summary>
+    private Joining AddressJoining => IsAlternateScreen ? Joining.Edges : Joining.Words;
+
+    /// <summary>그 칸에 글로 적힌 주소(없으면 null).</summary>
     private (string Text, CellRange Range)? AddressAt(Cell at)
     {
-        var line = Join(at.Row, LinkReach, IsAlternateScreen ? Joining.Edges : Joining.Words);
+        var line = Join(at.Row, LinkReach, AddressJoining);
         var index = line.IndexOf(at);
         foreach (var (start, length) in WebLink.Find(line.Text))
             if (index >= start && index < start + length)
@@ -99,11 +107,11 @@ public sealed partial class TerminalBuffer
     private CellRange SameLink(Cell at, ushort number)
     {
         var line = Join(at.Row, LinkReach, Joining.Words);
-        bool Same(int i) => i >= 0 && i < line.Cells.Count && GetAbsoluteLine(line.Cells[i].Row)!.Cells[line.Cells[i].Col].Link == number;
-
         var (first, last) = (line.IndexOf(at), line.IndexOf(at));
-        while (Same(first - 1)) first--;
-        while (Same(last + 1)) last++;
+        if (first < 0) return (at, at); // 줄을 이으며 건너뛴 칸(들여쓰기)
+
+        while (NumberAt(line, first - 1) == number) first--;
+        while (NumberAt(line, last + 1) == number) last++;
         return line.RangeOf(first, last - first + 1);
     }
 }

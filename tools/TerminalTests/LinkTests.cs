@@ -101,12 +101,54 @@ public static class LinkTests
         ];
         foreach (var (first, second, why) in apart)
         {
-            t = Screen(41, first, second);
+            t = Screen(41, "\x1b[?1004h" + first, second); // 스스로 줄을 끊는 프로그램(Claude Code)
             c.Equal($"{first}\n{second}", t.GetText([t.Everything()]), why);
+        }
+
+        // 보통 셸의 줄 끝은 정확히 안다 — 인증서·base64 의 줄이 화면 폭과 같아도 붙지 않는다
+        var key = Enumerable.Range(0, 3).Select(i => new string((char)('A' + i), 64)).ToArray();
+        t = Screen(64, key);
+        c.Equal(string.Join('\n', key), t.GetText([t.Everything()]), "화면 폭과 같은 base64");
+
+        // 빈칸처럼 보이는 글자만 있는 다음 줄
+        foreach (var blank in new[] { "\u00a0", "\u3000", "\u00a0 \u00a0" })
+        {
+            t = Screen(41, "\x1b[?1004h" + full, "  " + blank);
+            c.Equal(full, Word(t, 0, 10), "다음 줄이 특수한 빈칸뿐일 때");
         }
 
         t = Screen(20, "가 https://a.b/0123456789", "뒷줄");
         c.Equal("https://a.b/0123456789", Address(t, 1, 0), "저절로 접힌 주소는 그대로");
+    }
+
+    /// <summary>같은 링크가 앞줄 끝과 다음 줄 가운데에 있다 — 그 사이의 글과 링크는 그대로다.</summary>
+    public static void SameLinkTwice(Checker c)
+    {
+        static string Linked(string address, string text) => $"\x1b]8;id=1;{address}\x07{text}\x1b]8;;\x07";
+        var t = Checker.Term(20, 4);
+        Checker.Feed(t, "see the docs " + Linked("https://a.b/1", "install") + "\r\n  " + Linked("https://a.b/2", "둘") + " and " + Linked("https://a.b/1", "install") + " 뒤");
+        c.Equal('l', t.GetAbsoluteLine(t.AbsoluteRow(0, 0))!.Cells[^1].Rune, "링크가 앞줄 끝에 닿았다");
+        c.Equal("see the docs install\n  둘 and install 뒤", t.GetText([t.Everything()]), "사이의 글이 빠지지 않는다");
+        c.Equal("https://a.b/2", Address(t, 1, 2), "사이의 다른 링크");
+        c.Equal("https://a.b/1 https://a.b/2", string.Join(' ', t.Links().Select(l => l.Address.OriginalString).Order()), "모아 보기");
+
+        // 이은 줄에서 건너뛴 칸(들여쓰기)에도 링크가 걸려 있을 수 있다
+        t = Checker.Term(20, 4);
+        Checker.Feed(t, "0123456789012345" + Linked("https://a.b/1", "4567") + "\r\n" + Linked("https://a.b/2", "  ") + Linked("https://a.b/1", "89"));
+        for (var col = 0; col < 20; col++) _ = At(t, 1, col);
+        c.Equal("https://a.b/1", Address(t, 1, 3), "들여 쓴 다음 줄의 링크");
+    }
+
+    /// <summary>링크가 많은 로그 — 한 번만 훑는다.</summary>
+    public static void ManyLinks(Checker c)
+    {
+        var t = Checker.Term(80, 24);
+        var log = new System.Text.StringBuilder();
+        for (var i = 0; i < 3000; i++) log.Append($"GET https://a.b/{i} https://a.b/same 200 {new string('h', 40)}\r\n");
+        Checker.Feed(t, log.ToString());
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var links = t.Links();
+        c.Is(links.Count > 1000 && links[0].Address.OriginalString.EndsWith("/same") && watch.ElapsedMilliseconds < 5000, "링크 수천 개", $"{links.Count}개 · {watch.ElapsedMilliseconds}ms");
     }
 
     /// <summary>출력에 나온 링크 모으기 — 새것부터, 지난 출력까지.</summary>

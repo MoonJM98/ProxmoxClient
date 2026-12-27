@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -72,9 +73,11 @@ public sealed partial class TerminalPage
             return;
         }
 
-        var rows = new StackPanel();
-        rows.Children.AddRange(links.Select(LinkRow));
-        await AppServices.Dialogs.ShowSheetAsync(new PhoneSheet(L.T("Term_Links"), rows));
+        await AppServices.Dialogs.ShowSheetAsync(new PhoneSheet(L.T("Term_Links"), new ItemsControl
+        {
+            ItemsSource = links, ItemTemplate = new FuncDataTemplate<TerminalBuffer.Link>((link, _) => link is null ? null : LinkRow(link)),
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()) // 로그의 링크는 수천 개일 수 있다 — 보이는 줄만 만든다
+        }));
     }
 
     private Grid LinkRow(TerminalBuffer.Link link)

@@ -191,22 +191,28 @@ public sealed partial class TerminalView
         ReportMouse(0, (range.Start.Col, (int)(range.Start.Row - top)), false, KeyModifiers.None);
         ReportMouse(32, (range.End.Col, (int)(range.End.Row - top)), false, KeyModifiers.None);
         ReportMouse(0, (range.End.Col, (int)(range.End.Row - top)), true, KeyModifiers.None);
-        await Task.WhenAny(asked.Task, Task.Delay(patience));
+        if (await Task.WhenAny(asked.Task, Task.Delay(patience)) != asked.Task) _late = Letters(text);
         _asked = null;
         return asked.Task.IsCompletedSuccessfully && Letters(await asked.Task) == Letters(text) ? await asked.Task : null;
-
-        static string Letters(string s) => string.Concat(s.Where(char.IsLetterOrDigit)); // 들여쓰기·목록 표시·표의 선은 다를 수 있다
     }
+
+    /// <summary>글자만 — 들여쓰기·목록 표시·표의 선은 다를 수 있다.</summary>
+    private static string Letters(string text) => string.Concat(text.Where(char.IsLetterOrDigit));
 
     /// <summary>원문을 물어 두었다.</summary>
     private volatile TaskCompletionSource<string>? _asked;
+
+    /// <summary>제때 오지 않은 원문(글자만) — 늦게 오면 버린다. 그사이 복사한 다른 글을 덮지 않게.</summary>
+    private volatile string? _late;
 
     /// <summary>원격 프로그램이 이 기기의 클립보드에 넣으라고 보낸 글(tmux·vim 의 복사). 수신 스레드에서 불린다.</summary>
     public event Action<string>? RemoteCopied;
 
     private void OnRemoteCopy(string text)
     {
-        if (_asked?.TrySetResult(text) != true) RemoteCopied?.Invoke(text);
+        if (_asked?.TrySetResult(text) == true) return;
+        if (_late is { } late && late == Letters(text)) _late = null;
+        else RemoteCopied?.Invoke(text);
     }
 
     public void SelectAll()
@@ -219,7 +225,10 @@ public sealed partial class TerminalView
         Select(all, all);
     }
 
-    /// <summary>가운데 단추 — 고른 글을, 없으면 클립보드를 붙여넣는다. 이어서 또 누를 수 있게 고른 것은 남긴다.</summary>
+    /// <summary>
+    ///     가운데 단추 — 고른 글을, 없으면 클립보드를 붙여넣는다. 이어서 또 누를 수 있게 고른 것은 남긴다. 전체 화면 프로그램(nano)에서는 고른 동안
+    ///     화면이 멈춰 붙은 글이 보이지 않으므로 푼다.
+    /// </summary>
     private async Task PasteSelectionAsync()
     {
         var text = GetSelectedText();
@@ -231,7 +240,7 @@ public sealed partial class TerminalView
 
         var (from, to) = (_from!.Value, _to);
         await PasteAsync(text);
-        Select(from, to);
+        if (!Buffer.IsAlternateScreen) Select(from, to);
     }
 
     public void ClearSelection()

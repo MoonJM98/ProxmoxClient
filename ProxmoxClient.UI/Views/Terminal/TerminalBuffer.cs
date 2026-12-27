@@ -1833,6 +1833,7 @@ public sealed partial class TerminalBuffer
         MouseTracking = MouseTracking.None;
         SgrMouse = false;
         FocusReporting = false;
+        IsClaudeCode = false;
         AlternateScroll = true;
         CursorStyle = 0;
         _newLineMode = false;

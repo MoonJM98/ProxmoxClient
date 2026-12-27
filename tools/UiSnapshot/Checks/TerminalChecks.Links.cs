@@ -117,6 +117,20 @@ public static partial class TerminalChecks
         ClearLine();
     }
 
+    /// <summary>출력이 흐르는 동안 링크 누르기 — 대고 떼는 사이 밀려 올라가도 처음 댄 링크다.</summary>
+    private static void TapFlowingLink()
+    {
+        StartFlow("https://a.b/");
+        var at = At("https://a.b/15");
+        var touch = _c.Window.TouchBegin(at);
+        Flow(3);
+        _c.Window.TouchEnd(touch, at);
+        _c.Pump(200);
+        Picked("흐르는 출력의 링크를 누르기", "https://a.b/15");
+        _c.Check("누른 링크의 자리", "손가락 아래, 막대가 뜬다", $"{Terminal.ScrollOffset}줄 올림 · 막대 {Bar().Count}", At("https://a.b/15") == at && Bar().Count == 2);
+        StopFlow();
+    }
+
     /// <summary>[더 보기] → 링크 모아 보기.</summary>
     private static void ListLinks()
     {

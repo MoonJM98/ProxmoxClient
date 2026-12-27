@@ -208,7 +208,7 @@ public sealed class TerminalViewModel : ConsoleViewModelBase
         {
             var problem = Describe(ex, "ConsoleWindow_M05", "ConsoleWindow_M06");
             if (!opened.TrySetResult(problem) && IsCurrent())
-                OnClosed(Guest is null ? problem + "\n" + L.T("Term_NewShell") : problem, false);
+                OnClosed(Target is { Kind: null, Command: null } ? problem + "\n" + L.T("Term_NewShell") : problem, false);
         });
         session.Resize(_columns, _rows);
 

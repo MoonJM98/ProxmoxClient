@@ -163,7 +163,7 @@ public sealed partial class TerminalPage : ContentPage, IOwnsTouchDrag
         var toolbar = ConsoleToolbar.Bar(buttons, _fullScreen);
         DockPanel.SetDock(toolbar, Dock.Top);
 
-        var stateText = new TextBlock { Classes = { "subtle" }, TextTrimming = TextTrimming.CharacterEllipsis };
+        var stateText = new TextBlock { Classes = { "subtle" }, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis }; // 두 줄이 되면 셸이 줄어든다
         stateText.Bind(TextBlock.TextProperty, new Binding(nameof(TerminalViewModel.StateText)));
         var statusBar = new Border
         {
