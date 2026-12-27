@@ -242,13 +242,16 @@ public static class PhoneChecks
             return c.Cluster.ProblemText;
         }
 
+        // 앱을 다시 켜면 이 기기에 적힌 것만 안다
+        int Reopened(Guid server) => new RecentTasks(c.Session.Api, c.Session.Tasks, server).NewFailures(c.Cluster.Tasks).Count();
+
         var first = c.Cluster.ProblemText;
         Tap(c, Find(c, first)!);
         c.Shot("failure-list");
         c.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
         c.Pump(400);
         var seen = c.Cluster.ProblemText + Refreshed("failure-seen");
-        var kept = GuestListStore.Load(c.Session.Profile.Id).SeenFailures.Count;
+        var (here, elsewhere) = (Reopened(c.Session.Profile.Id), Reopened(Guid.NewGuid()));
 
         c.Fake("running=200", "main2");
         c.Fake("running=&result=job%20errors", "main2"); // 밤사이 예약 백업이 실패했다
@@ -256,9 +259,9 @@ public static class PhoneChecks
         c.Cluster.TaskFilter = TaskFilter.Running; // 실패가 보이지 않는 목록
         Tap(c, Tab(c, L.T("Cluster_TabTasks")));
         Tap(c, Tab(c, L.T("Cluster_TabGuests")));
-        c.Check("본 실패", "배너를 눌러 보고 돌아오면 사라지고 이 기기에 남음, 새 실패만 다시, 진행 중만 보고 오면 그대로",
-            $"'{first}' → '{seen}' · 기억 {kept} → '{next}' → '{c.Cluster.ProblemText}'",
-            first == L.T("Problem_TasksFailed", 1) && seen.Length == 0 && kept == 2 && next == first && c.Cluster.ProblemText.Length > 0);
+        c.Check("본 실패", "배너를 눌러 보고 돌아오면 사라지고 다시 켜도 그대로(다른 서버는 따로), 새 실패만 다시, 진행 중만 보고 오면 그대로",
+            $"'{first}' → '{seen}' · 다시 켜면 {here}, 다른 서버 {elsewhere} → '{next}' → '{c.Cluster.ProblemText}'",
+            first == L.T("Problem_TasksFailed", 1) && seen.Length == 0 && here == 0 && elsewhere > 0 && next == first && c.Cluster.ProblemText.Length > 0);
         c.Cluster.TaskFilter = TaskFilter.All;
     }
 
