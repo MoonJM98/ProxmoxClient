@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace ProxmoxClient.UI.Platform;
 
@@ -25,6 +27,11 @@ internal static class PullSlop
         }, handledEventsToo: true);
         InputElement.PointerMovedEvent.AddClassHandler<RefreshContainer>((_, e) => Move(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         InputElement.PointerCaptureLostEvent.AddClassHandler<RefreshContainer>((_, e) => Pressed.Remove(e.Pointer));
+
+        // 내려간 목록의 줄 사이(빈 곳)를 누르면 Avalonia 는 맨 위가 아니라고 적어 두고 다음에 빈 곳을 누를 때까지 고치지 않아, 맨 위로 와서
+        // 줄을 당겨도 새로 고치지 않는다. 줄을 누를 때처럼 처리된 것으로 해 적지 않게 한다
+        InputElement.PointerPressedEvent.AddClassHandler<ScrollContentPresenter>((inside, e) =>
+            e.Handled |= e.Pointer.Type != PointerType.Mouse && inside.FindAncestorOfType<RefreshContainer>() is not null);
     }
 
     private static void Move(PointerEventArgs e)

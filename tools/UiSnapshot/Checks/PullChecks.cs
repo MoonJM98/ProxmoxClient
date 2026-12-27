@@ -42,6 +42,7 @@ public static class PullChecks
 
         Stop("게스트", Guest().FindAncestorOfType<ScrollViewer>()!, () => (c.Nav.CurrentPage, AppServices.Dialogs.Sheet));
         await GraphAsync();
+        PullAfterGap();
         Pull("게스트", Guest);
         c.Cluster.SectionIndex = 3;
         c.Pump(600);
@@ -108,6 +109,21 @@ public static class PullChecks
         menu |= Drag(CenterOf(_c, row()), Steps(0, 2, 60)).Menu;
         _c.Check($"천천히 당기기 — {list}", "메뉴가 뜨지 않고, 길게 당겼을 때만 한 번 새로 고침", $"메뉴 {menu}, 새로 고침 {afterShort} → {_refreshed - before}번",
             !menu && afterShort == 0 && _refreshed - before == 1);
+    }
+
+    /// <summary>조금 내려간 목록의 줄 사이(빈 곳)를 밀어 맨 위로 온 뒤에도, 줄을 당기면 새로 고친다.</summary>
+    private static void PullAfterGap()
+    {
+        var list = Guest().FindAncestorOfType<ScrollViewer>()!;
+        list.Offset = new Vector(0, 60);
+        _c.Pump(300);
+        var rows = Visible<Button>(_c).Where(b => b.Classes.Contains("row") && b.DataContext is PveResource).OrderBy(b => CenterOf(_c, b).Y).ToList();
+        var gap = (CenterOf(_c, rows[1]).Y + rows[1].Bounds.Height / 2 + CenterOf(_c, rows[2]).Y - rows[2].Bounds.Height / 2) / 2;
+        var before = _refreshed;
+        Drag(new Point(200, gap), Steps(0, 5, 20));
+        var (top, early) = (list.Offset.Y, _refreshed - before);
+        Drag(CenterOf(_c, Guest()), Steps(0, 2, 60));
+        _c.Check("줄 사이를 밀어 맨 위로 온 뒤 당기기", "밀 때는 그대로, 당기면 한 번 새로 고침", $"맨 위까지 {top:0} · 새로 고침 {early} → {_refreshed - before}번", top == 0 && early == 0 && _refreshed - before == 1);
     }
 
     /// <summary>옆으로 움직이는 손가락도 길게 누르는 것이 아니다.</summary>
